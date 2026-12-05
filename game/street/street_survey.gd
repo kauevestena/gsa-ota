@@ -14,18 +14,20 @@ var _hud: Label
 func _ready() -> void:
 	_hud = Label.new()
 	_hud.name = "StreetSurveyStatus"
-	_hud.offset_left = 16
-	_hud.offset_top = -109
-	_hud.offset_bottom = -12
-	_hud.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hud.add_theme_color_override("font_shadow_color", Color.BLACK)
-	_hud.add_theme_constant_override("shadow_offset_x", 2)
-	_hud.add_theme_constant_override("shadow_offset_y", 2)
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud.add_theme_font_size_override("font_size", 15)
+	_hud.add_theme_color_override("font_color", Color("#eee8d8"))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("#161c1be8")
+	plate.border_color = Color("#b19457")
+	plate.border_width_top = 2
+	plate.content_margin_left = 10.0
+	plate.content_margin_right = 10.0
+	plate.content_margin_top = 6.0
+	plate.content_margin_bottom = 8.0
+	_hud.add_theme_stylebox_override("normal", plate)
 	$"../HUD".add_child(_hud)
-	_hud.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_KEEP_SIZE)
-	_hud.offset_left = 16
-	_hud.offset_top = -109
-	_hud.offset_bottom = -12
+	_hud.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hud.visible = false
 	for feature in Job.Contract.FEATURES:
 		var center: Array = Job.SCENE[feature]
@@ -41,7 +43,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_hud.visible = _car.occupied
 	if _job == null and _car.occupied:
-		_hud.text = "F  Accept or resume facade survey"
+		_show_status("F  Accept or resume facade survey")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -92,8 +94,19 @@ func _refresh(status: String) -> void:
 		for cell in [3, 4, 1, 2]:
 			cells.append("■" if cell in known else "□")
 		panel_summary.append("ABC"[index] + " " + "".join(cells))
-	_hud.text = "%s\n%s  ·  %d/12 m²  ·  RMSE %s  ·  %d Coords\n%s\nC  Capture    Q  QC    Enter  Deliver" % [
-		qc, "  ".join(panel_summary), product.area_m2, rmse, state.ledger, status]
+	_show_status("%s\n%s  ·  %d/12 m²  ·  RMSE %s  ·  %d Coords\n%s\nC  Capture    Q  QC    Enter  Deliver" % [
+		qc, "  ".join(panel_summary), product.area_m2, rmse, state.ledger, status])
+
+
+func _show_status(message: String) -> void:
+	if message == _hud.text:
+		return
+	_hud.text = message
+	var card_size := _hud.get_combined_minimum_size()
+	_hud.offset_left = 16.0
+	_hud.offset_right = 16.0 + card_size.x
+	_hud.offset_top = -12.0 - card_size.y
+	_hud.offset_bottom = -12.0
 
 
 func _to_enu(street: Vector3) -> Vector3:
