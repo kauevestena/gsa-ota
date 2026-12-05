@@ -2,11 +2,13 @@ extends Node3D
 
 const Job = preload("res://training/facade_job.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
+const SurveyMap = preload("res://street/survey_route_map.gd")
 const STREET_ORIGIN := Vector3(-25.84, 0.33, 1.0)
 const SLOT := "user://depot-quarter-survey.json"
 
 var _job: Job
 var _hud: Label
+var _route_map := SurveyMap.new()
 
 @onready var _car: SurveyCar = $"../SurveyCar"
 
@@ -29,19 +31,25 @@ func _ready() -> void:
 	$"../HUD".add_child(_hud)
 	_hud.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hud.visible = false
+	_route_map.car = _car
+	_route_map.visible = false
+	$"../HUD".add_child(_route_map)
 	for feature in Job.Contract.FEATURES:
 		var center: Array = Job.SCENE[feature]
 		_marker(_street_position(Vector3(center[0], center[1], center[2])),
 			Vector3(0.045, 2.0, 2.0), Color("#63776b"))
 	for easting in [-3.0, -1.5, 0.0, 1.5, 3.0]:
-		_marker(_street_position(Vector3(easting, 10.0, -0.318)),
-			Vector3(0.35, 0.018, 0.35), Color("#b89053"))
-	_marker(_street_position(Vector3(0, 0, -0.288)),
-		Vector3(0.49, 0.018, 0.49), Color("#668b99"))
+		var near_mark := _street_position(Vector3(easting, 10.0, -0.318))
+		_marker(near_mark, Vector3(0.35, 0.018, 0.35), Color("#b89053"))
+		_route_map.near_marks.append(near_mark)
+	var overview := _street_position(Vector3(0, 0, -0.288))
+	_marker(overview, Vector3(0.49, 0.018, 0.49), Color("#668b99"))
+	_route_map.overview = overview
 
 
 func _process(_delta: float) -> void:
 	_hud.visible = _car.occupied
+	_route_map.visible = _car.occupied and _job != null
 	if _job == null and _car.occupied:
 		_show_status("F  Accept or resume facade survey")
 
