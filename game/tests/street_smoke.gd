@@ -18,6 +18,8 @@ func _run() -> void:
 	var car: SurveyCar = current_scene.get_node("SurveyCar")
 	var pedestrian: Node3D = current_scene.get_node("Pedestrians").get_child(0)
 	var starting_walk := pedestrian.position
+	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
+	var traffic_start := traffic.position
 	if not await _capture("on-foot"):
 		quit(1)
 		return
@@ -26,6 +28,10 @@ func _run() -> void:
 		return
 	if absf(pedestrian.position.z - starting_walk.z) < 1.0 or not is_equal_approx(pedestrian.position.x, starting_walk.x):
 		push_error("Sidewalk pedestrian did not follow the route")
+		quit(1)
+		return
+	if traffic.position.distance_to(traffic_start) < 8.0:
+		push_error("Ambient traffic did not advance around the block")
 		quit(1)
 		return
 	var initial := walker.position
