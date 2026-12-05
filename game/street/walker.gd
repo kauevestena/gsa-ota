@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const FootstepAudio = preload("res://street/footstep_audio.gd")
+const CameraClearance = preload("res://street/camera_clearance.gd")
 const WALK_SPEED := 4.5
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 
@@ -48,7 +49,8 @@ func try_exit_at(target: Vector3, vehicle: RID) -> bool:
 		return false
 	position = target
 	set_riding(false)
-	_camera.position = position + CAMERA_OFFSET
+	_camera.global_position = global_position + CAMERA_OFFSET
+	_update_camera(0.0)
 	return true
 
 
@@ -78,15 +80,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var focus := position + Vector3.UP * 0.50
-	var desired := position + CAMERA_OFFSET
-	var ray := PhysicsRayQueryParameters3D.create(focus, desired, 1, [get_rid()])
-	var obstruction := get_world_3d().direct_space_state.intersect_ray(ray)
-	if not obstruction.is_empty():
-		desired = obstruction.position + obstruction.normal * 0.22
-		_camera.position = desired
-	else:
-		_camera.position = _camera.position.lerp(desired, minf(1.0, delta * 8.0))
+	var focus := global_position + Vector3.UP * 0.50
+	var ideal := global_position + CAMERA_OFFSET
+	var eased := _camera.global_position.lerp(ideal, minf(1.0, delta * 8.0))
+	_camera.global_position = CameraClearance.resolve(
+		get_world_3d().direct_space_state, focus, ideal, eased, get_rid(), 0.22)
 	_camera.look_at(focus)
 
 
