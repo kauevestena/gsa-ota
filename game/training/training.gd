@@ -2,27 +2,16 @@ extends Node3D
 ## The survey cart runs on a flat original practice yard. The camera is fixed
 ## north, with an explicitly ideal mount pose; there is no navigation filter yet.
 
-const Capture := preload("res://science/facade_capture.gd")
-const Contract := preload("res://science/facade_contract.gd")
-const Quality := preload("res://science/facade_qc.gd")
-const Save := preload("res://training/survey_save.gd")
-const SCENE := {"facade-a": [-3.0, 12.0, 2.0], "facade-b": [0.0, 12.0, 2.0], "facade-c": [3.0, 12.0, 2.0]}
-# Separate synthetic check survey; never used to generate images or estimate a point.
-const CHECKS := {"facade-a": [-3.0, 12.0, 2.03], "facade-b": [0.0, 12.0, 2.03], "facade-c": [3.0, 12.0, 2.03]}
+const Job := preload("res://training/facade_job.gd")
 const KEYS := {"west": KEY_A, "east": KEY_D, "south": KEY_S, "north": KEY_W,
 	"capture": KEY_SPACE, "process": KEY_Q, "deliver": KEY_ENTER, "menu": KEY_ESCAPE}
 const SPEED := 3.0
 
 var _profile := "ordinary"
-var _slot: String
+var _job := Job.new()
 var _camera: Camera3D
-var _session := Contract.new()
-var _sequence := 0
-var _save_blocked := false
 var _east := -3.0
 var _north := 10.0
-var _product: Dictionary
-var _report: Dictionary
 var _hud: Dictionary = {}
 
 
@@ -36,18 +25,12 @@ func _ready() -> void:
 			InputMap.action_add_event(action, event)
 	if get_tree().get_meta("survey_profile", "ordinary") == "calm":
 		_profile = "calm"
-	_slot = "user://depot-%s.json" % _profile
-	var stored := Save.load_slot(_slot)
-	if stored.is_empty():
-		_save_blocked = true
-	else:
-		_session = stored.session
-		_sequence = stored.sequence
+	var stored := _job.open("user://depot-%s.json" % _profile)
 	_build_yard()
 	_build_hud()
 	_sync_camera()
 	var message := "Contract accepted. Capture from each orange pad, then from the blue overview pad."
-	if _save_blocked:
+	if stored.blocked:
 		message = "This slot could not be read. Its data were preserved; capture and delivery are disabled."
 	elif stored.resumed:
 		message = "Survey restored. Your cart is back at the start of the near line."
@@ -64,90 +47,38 @@ func _physics_process(delta: float) -> void:
 	_north = clampf(_north + input.y * SPEED * delta, -5.0, 10.0)
 	_sync_camera()
 	if Input.is_action_just_pressed("survey_capture"):
-		_capture((_east - previous.x) / delta, (_north - previous.y) / delta)
+		_refresh(_job.capture([_east, _north, 1.15],
+			[(_east - previous.x) / delta, (_north - previous.y) / delta, 0.0]))
 	elif Input.is_action_just_pressed("survey_process"):
 		_refresh("Reprocessed the committed observations.")
 	elif Input.is_action_just_pressed("survey_deliver"):
-		_deliver()
-
-
-func _capture(velocity_east: float, velocity_north: float) -> void:
-	if _save_blocked:
-		_refresh("Save slot unavailable. No capture kept.")
-		return
-	if _session.is_settled():
-		_refresh("This contract was already delivered.")
-		return
-	var saved := _session.save_json()
-	var count := 0
-	var failures: Array[String] = []
-	var now_s := Time.get_unix_time_from_system()
-	for feature in Contract.FEATURES:
-		var record := Capture.capture("%d-%s" % [_sequence + 1, feature], feature, SCENE[feature],
-			[_east, _north, 1.15], [velocity_east, velocity_north, 0.0], now_s)
-		if record.has("reason"):
-			if not failures.has(record.reason):
-				failures.append(record.reason)
-		else:
-			var outcome := _session.submit(record)
-			if outcome == "accepted":
-				count += 1
-			elif not failures.has(outcome):
-				failures.append(outcome)
-	if count == 0:
-		_refresh("No image accepted: " + ", ".join(failures))
-		return
-	if Save.write_slot(_slot, _session, _sequence + 1) != OK:
-		_session.restore_json(saved)
-		_refresh("Capture could not be saved. No observations from that exposure were kept.")
-		return
-	_sequence += 1
-	_refresh("%d image observation(s) saved." % count)
-
-
-func _deliver() -> void:
-	if _save_blocked:
-		_refresh("Save slot unavailable. No payment committed.")
-		return
-	var old := _session.save_json()
-	var report := Quality.evaluate(_session.process(), CHECKS)
-	var result := _session.settle(report.qc)
-	match result:
-		"approved":
-			if Save.write_slot(_slot, _session, _sequence) != OK:
-				_session.restore_json(old)
-				_refresh("Delivery could not be saved. No payment committed.")
-			else:
-				_refresh("Delivery accepted. 400 Coords deposited.")
-		"already_settled":
-			_refresh("Already delivered. No additional payment.")
-		_:
-			_refresh("Delivery refused. Check QC and recollect the gaps.")
+		_refresh(_job.deliver())
 
 
 func _refresh(message: String) -> void:
-	_product = _session.process()
-	_report = Quality.evaluate(_product, CHECKS)
+	var state := _job.inspect()
+	var product: Dictionary = state.product
+	var report: Dictionary = state.report
 	var quality: String = {
 		"missing_features": "Need distinct viewpoints (at least 1 m apart).",
 		"coverage_limit": "Coverage incomplete. Roll back to the blue overview line.",
 		"approved": "Ready to deliver.",
 		"rmse_limit": "Independent check error is too large.",
 		"quality_limit": "Too few qualified image observations.",
-	}.get(_report.qc, "QC unavailable.")
-	var rmse := "not available" if _report.rmse_m == null else "%.3f m" % _report.rmse_m
+	}.get(report.qc, "QC unavailable.")
+	var rmse := "not available" if report.rmse_m == null else "%.3f m" % report.rmse_m
 	_hud.Status.text = message
-	_hud.Coverage.text = "%d/12 m² covered  ·  %d/3 features" % [_product.area_m2, _product.points.size()]
+	_hud.Coverage.text = "%d/12 m² covered  ·  %d/3 features" % [product.area_m2, product.points.size()]
 	_hud.QC.text = "%s\nIndependent RMSE: %s" % [quality, rmse]
-	_hud.Wallet.text = "Ledger: %d Coords" % _session.ledger()
-	for i in range(Contract.FEATURES.size()):
-		var feature: String = Contract.FEATURES[i]
-		var known: Array = _product.cell_ids[feature]
+	_hud.Wallet.text = "Ledger: %d Coords" % state.ledger
+	for i in range(Job.Contract.FEATURES.size()):
+		var feature: String = Job.Contract.FEATURES[i]
+		var known: Array = product.cell_ids[feature]
 		var squares := PackedStringArray()
 		for cell in [3, 4, 1, 2]:
 			squares.append("■" if cell in known else "□")
 		_hud["Panel" + str(i)].text = "%s  %s %s / %s %s" % ["ABC"[i], squares[0], squares[1], squares[2], squares[3]]
-	if _session.is_settled():
+	if state.settled:
 		_hud.QC.text = "Delivered  ·  Independent RMSE: " + rmse
 
 
@@ -159,8 +90,8 @@ func _sync_camera() -> void:
 func _build_yard() -> void:
 	_box(Vector3(0, -0.2, -4), Vector3(22, 0.4, 22), Color("#26353c"))
 	_box(Vector3(0, 1.5, -12.24), Vector3(12, 3, 0.25), Color("#53605e"))
-	for i in range(Contract.FEATURES.size()):
-		var location: Array = SCENE[Contract.FEATURES[i]]
+	for i in range(Job.Contract.FEATURES.size()):
+		var location: Array = Job.SCENE[Job.Contract.FEATURES[i]]
 		var enu := Vector3(location[0], location[2], -location[1])
 		var ink := [Color("#4ea18b"), Color("#d18e5b"), Color("#527fab")][i] as Color
 		_box(enu, Vector3(2.0, 2.0, 0.08), ink)
