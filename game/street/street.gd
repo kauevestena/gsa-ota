@@ -193,7 +193,7 @@ func _workshop_front(parent: Node3D, face: float) -> void:
 	var petrol := _surface(Color("#415456"), 0.19, 12)
 	var shutter := _surface(Color("#818479"), 0.15, 15)
 	var dull_metal := _surface(Color("#a19b80"))
-	_box(parent, Vector3(0.52, 1.37, face + 0.035), Vector3(7.66, 2.62, 0.07), petrol)
+	_box(parent, Vector3(0.52, 1.37, face + 0.056), Vector3(7.66, 2.62, 0.06), petrol)
 	_box(parent, Vector3(-0.73, 1.37, face + 0.077), Vector3(4.74, 2.33, 0.07), shutter)
 	for rib in 11:
 		var y := 0.27 + float(rib) * 0.20
@@ -203,8 +203,8 @@ func _workshop_front(parent: Node3D, face: float) -> void:
 	_box(parent, Vector3(3.12, 1.91, face + 0.128), Vector3(0.93, 0.53, 0.026), _glass)
 	_shop_label(parent, "SERVIÇO", Vector3(3.12, 1.34, face + 0.133), "#dbc99a", 0.0028)
 	_box(parent, Vector3(-0.3, 3.17, face + 0.10), Vector3(6.95, 0.81, 0.17), petrol)
-	_shop_label(parent, "OFICINA", Vector3(-0.30, 3.30, face + 0.191), "#e0c78c", 0.0098)
-	_shop_label(parent, "AUTO ELÉTRICA", Vector3(-0.30, 2.97, face + 0.191), "#c7b58f", 0.0039)
+	_shop_label(parent, "OFICINA", Vector3(-0.30, 3.30, face + 0.191), "#e0c78c", 0.0086)
+	_shop_label(parent, "AUTO ELÉTRICA", Vector3(-0.30, 2.90, face + 0.191), "#c7b58f", 0.0039)
 
 
 func _shop_label(parent: Node3D, words: String, at: Vector3, ink: String, scale_m: float) -> void:
