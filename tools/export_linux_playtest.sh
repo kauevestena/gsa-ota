@@ -41,8 +41,9 @@ printf 'Source: %s\nGodot: %s\nPlatform: Linux x86_64\n' "$revision" "$version" 
 cat > "$package/PLAY.txt" <<'PLAY'
 Open a terminal here and run ./gsa-ota.x86_64. No Godot or GTA installation is required.
 Choose Explore the Depot Quarter, then WASD to walk or drive, E to enter or exit the
-survey car at a stop, Space to brake, and Esc to return. In the car, F starts or resumes
-the survey, C captures, Q checks quality, and Enter delivers.
+survey car at a stop, Space to brake, and Esc to return. Hold R to look behind the
+car. In the car, F starts or resumes the survey, C captures, Q checks quality, and
+Enter delivers.
 PLAY
 
 # Test the exact tarball, outside the source tree. The portable executable has its own PCK.
