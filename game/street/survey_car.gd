@@ -5,6 +5,7 @@ const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
 const BRAKING := 12.5
 const COASTING := 2.6
+const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 
 var occupied := false
 var body_paint := "#61755b"
@@ -28,7 +29,7 @@ func _ready() -> void:
 	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
-		_body_part(Vector3(0, 0.858, 0.42), Vector3(0.23, 0.12, 0.17), "#c5b79b")
+		_body_part(SURVEY_MOUNT, Vector3(0.23, 0.12, 0.17), "#c5b79b")
 	_body_part(Vector3(0, -0.03, 1.939), Vector3(0.32, 0.13, 0.02), "#bcb6a3")
 	_body_part(Vector3(0, 0.11, -1.91), Vector3(0.74, 0.12, 0.07), "#343b37")
 	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")

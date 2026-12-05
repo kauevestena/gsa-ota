@@ -1,9 +1,11 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://street/street.gd" id="1"]
 [ext_resource type="Script" path="res://street/walker.gd" id="2"]
 
 [ext_resource type="Script" path="res://street/survey_car.gd" id="3"]
+
+[ext_resource type="Script" path="res://street/street_survey.gd" id="4"]
 
 [node name="SaoDatum" type="Node3D"]
 script = ExtResource("1")
@@ -38,3 +40,6 @@ theme_override_colors/font_shadow_color = Color(0.05, 0.05, 0.05, 1)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 text = "E  Enter survey car"
+
+[node name="StreetSurvey" type="Node3D" parent="."]
+script = ExtResource("4")

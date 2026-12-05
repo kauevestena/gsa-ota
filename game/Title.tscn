@@ -39,17 +39,17 @@ horizontal_alignment = 1
 [node name="BuildStatus" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
-text = "Depot Survey · synthetic images, ideal camera pose"
+text = "São Datum · Depot Quarter"
 horizontal_alignment = 1
-
-[node name="Ordinary" type="Button" parent="Center/Content"]
-layout_mode = 2
-text = "Start or resume · Ordinary"
-
-[node name="Calm" type="Button" parent="Center/Content"]
-layout_mode = 2
-text = "Start or resume · Calm"
 
 [node name="Street" type="Button" parent="Center/Content"]
 layout_mode = 2
-text = "Walk the Depot Quarter"
+text = "Explore the Depot Quarter"
+
+[node name="Ordinary" type="Button" parent="Center/Content"]
+layout_mode = 2
+text = "Practice yard · Ordinary"
+
+[node name="Calm" type="Button" parent="Center/Content"]
+layout_mode = 2
+text = "Practice yard · Calm"
