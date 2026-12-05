@@ -1,0 +1,62 @@
+extends RefCounted
+## Synthetic acquisition only. Reconstruction receives pixels and a camera
+## pose, not scene or check coordinates.
+
+const Camera := preload("res://science/camera_kernel.gd")
+const CALIBRATION_ID := "facade-standard-v1"
+const INTRINSICS := {"width": 320, "height": 240, "fx": 160.0, "fy": 160.0,
+	"cx": 160.0, "cy": 120.0, "k1": 0.0, "k2": 0.0}
+const PLATFORM := "level-north"
+const EXPOSURE_S := 1.0 / 125.0
+const MAX_BLUR_PX := 2.0
+
+
+static func capture(id: String, feature: String, center: Array, origin: Array,
+		velocity: Array, tick: int) -> Dictionary:
+	var sample := _sample(center, origin, velocity)
+	if sample.has("reason"):
+		return sample
+	var cells: Array[int] = []
+	for cell in range(4):
+		var east: float = center[0] + (cell % 2) - 0.5
+		var up: float = center[2] + (0 if cell < 2 else 1) - 0.5
+		var visible := true
+		for offset in [[0.0, 0.0], [-0.5, -0.5], [-0.5, 0.5], [0.5, -0.5], [0.5, 0.5]]:
+			if _sample([east + offset[0], center[1], up + offset[1]], origin, velocity).has("reason"):
+				visible = false
+				break
+		if visible:
+			cells.append(cell + 1)
+	return {"id": id, "feature": feature, "center_enu_m": origin.duplicate(),
+		"pixel": sample.pixel, "cells": cells, "blur_px": sample.blur_px, "qualified": true,
+		"calibration": CALIBRATION_ID, "orientation": PLATFORM, "time_s": tick,
+		"exposure_s": EXPOSURE_S, "pose_source": "ideal"}
+
+
+static func make_ray(observation: Dictionary) -> Dictionary:
+	var result := Camera.ray(INTRINSICS, observation.pixel)
+	if result.has("reason"):
+		return result
+	var direction: Array = result.direction
+	return {"origin": observation.center_enu_m,
+		"direction": [direction[0], direction[2], -direction[1]]}
+
+
+static func _sample(point: Array, origin: Array, velocity: Array) -> Dictionary:
+	var right: float = point[0] - origin[0]
+	var down: float = origin[2] - point[2]
+	var forward: float = point[1] - origin[1]
+	var projected := Camera.project(INTRINSICS, [right, down, forward])
+	if projected.has("reason"):
+		return projected
+	if forward / sqrt(right * right + down * down + forward * forward) < 0.5:
+		return {"reason": "grazing_view"}
+	var velocity_right: float = velocity[0]
+	var velocity_down: float = -velocity[2]
+	var velocity_forward: float = velocity[1]
+	var du: float = INTRINSICS.fx * (-velocity_right * forward + right * velocity_forward) / (forward * forward)
+	var dv: float = INTRINSICS.fy * (-velocity_down * forward + down * velocity_forward) / (forward * forward)
+	var blur := sqrt(du * du + dv * dv) * EXPOSURE_S
+	if not is_finite(blur) or blur > MAX_BLUR_PX:
+		return {"reason": "motion_blur"}
+	return {"pixel": projected.pixel, "blur_px": blur}

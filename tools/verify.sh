@@ -43,3 +43,9 @@ rm -f "$evidence/camera-results.json"
 run camera.log "$godot" --headless --path "$root/game" --script res://science/camera_conformance.gd -- \
   "$spec/fixtures/mms-camera/0.2.0/inputs.json" "$evidence/camera-results.json" "$revision"
 "$python" "$spec/tools/check_camera.py" --results "$evidence/camera-results.json"
+"$python" "$spec/tools/check_facade.py"
+facade="$spec/fixtures/mms-facade/0.3.0"
+rm -f "$evidence/facade-results.json"
+run facade.log "$godot" --headless --path "$root/game" --script res://science/facade_conformance.gd -- \
+  "$facade/inputs.json" "$facade/evaluation.json" "$evidence/facade-results.json" "$revision"
+"$python" "$spec/tools/check_facade.py" --results "$evidence/facade-results.json"
