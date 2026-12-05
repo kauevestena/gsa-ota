@@ -49,3 +49,7 @@ text = "Start or resume · Ordinary"
 [node name="Calm" type="Button" parent="Center/Content"]
 layout_mode = 2
 text = "Start or resume · Calm"
+
+[node name="Street" type="Button" parent="Center/Content"]
+layout_mode = 2
+text = "Walk the Depot Quarter"

@@ -2,6 +2,7 @@ extends Control
 
 
 func _ready() -> void:
+	$Center/Content/Street.pressed.connect(_open_street)
 	$Center/Content/Ordinary.pressed.connect(_start.bind("ordinary"))
 	$Center/Content/Calm.pressed.connect(_start.bind("calm"))
 	if OS.get_cmdline_user_args().has("--boot-smoke"):
@@ -15,3 +16,7 @@ func _ready() -> void:
 func _start(profile: String) -> void:
 	get_tree().set_meta("survey_profile", profile)
 	get_tree().change_scene_to_file("res://training/training.tscn")
+
+
+func _open_street() -> void:
+	get_tree().change_scene_to_file("res://street/street.tscn")
