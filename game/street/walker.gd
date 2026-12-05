@@ -7,14 +7,14 @@ const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 var _avatar := Node3D.new()
 var _legs: Array[MeshInstance3D] = []
 var _stride := 0.0
+var _capsule := CapsuleShape3D.new()
 
 
 func _ready() -> void:
-	var capsule := CapsuleShape3D.new()
-	capsule.height = 1.8
-	capsule.radius = 0.27
+	_capsule.height = 1.8
+	_capsule.radius = 0.27
 	var collision := CollisionShape3D.new()
-	collision.shape = capsule
+	collision.shape = _capsule
 	add_child(collision)
 	add_child(_avatar)
 	_part(Vector3(0.42, 0.55, 0.27), Vector3(0, 0.13, 0), "#5b665a")
@@ -24,6 +24,26 @@ func _ready() -> void:
 		_legs.append(_part(Vector3(0.18, 0.65, 0.2), Vector3(side * 0.115, -0.45, 0), "#343d42"))
 	_camera.position = position + CAMERA_OFFSET
 	_camera.look_at(position + Vector3.UP * 0.45)
+
+
+func set_riding(riding: bool) -> void:
+	set_physics_process(not riding)
+	collision_layer = 0 if riding else 1
+	visible = not riding
+	velocity = Vector3.ZERO
+
+
+func try_exit_at(target: Vector3, vehicle: RID) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _capsule
+	query.transform = Transform3D(Basis.IDENTITY, target)
+	query.exclude = [vehicle, get_rid()]
+	if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return false
+	position = target
+	set_riding(false)
+	_camera.position = position + CAMERA_OFFSET
+	return true
 
 
 func _physics_process(delta: float) -> void:

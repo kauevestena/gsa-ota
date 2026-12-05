@@ -1,5 +1,7 @@
 extends SceneTree
 
+const SurveyCar = preload("res://street/survey_car.gd")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -11,6 +13,10 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
+	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	if not await _drive(walker, car):
+		quit(1)
+		return
 	var initial := walker.position
 	var event := InputEventKey.new()
 	event.physical_keycode = KEY_W
@@ -39,4 +45,62 @@ func _run() -> void:
 		quit(1)
 		return
 	print("GSA_OTA_STREET_WALKED")
+	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
+	await _tap(KEY_E)
+	if not car.occupied or walker.visible:
+		return _fail("Could not enter the survey car")
+	var start := car.position
+	_key(KEY_W, true)
+	for frame in range(90):
+		await physics_frame
+	if car.position.z > start.z - 4.0 or car.speed < 5.0:
+		return _fail("Car failed to accelerate on the road")
+	await _tap(KEY_E)
+	if not car.occupied:
+		return _fail("Player could exit the car while moving")
+	var yaw := car.rotation.y
+	_key(KEY_D, true)
+	for frame in range(22):
+		await physics_frame
+	_key(KEY_D, false)
+	_key(KEY_W, false)
+	if is_equal_approx(car.rotation.y, yaw):
+		return _fail("Steering failed to turn the car")
+	if get_root().get_camera_3d().global_position.distance_to(car.global_position) > 9.0:
+		return _fail("Chase camera lost the car")
+	_key(KEY_SPACE, true)
+	for frame in range(75):
+		await physics_frame
+	_key(KEY_SPACE, false)
+	if not is_zero_approx(car.speed):
+		return _fail("Brake failed to stop the car")
+	await _tap(KEY_E)
+	if car.occupied or not walker.visible:
+		return _fail("Could not exit the stopped car")
+	return true
+
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	for frame in range(3):
+		await physics_frame
+	_key(code, false)
+	await physics_frame
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _fail(reason: String) -> bool:
+	push_error(reason)
+	return false
