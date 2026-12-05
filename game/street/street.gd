@@ -208,7 +208,8 @@ func _build_frontage() -> void:
 	_building(Vector3(-7.2, 0, 13.2), 11, 9, 13, -PI / 2, "#897858", "OFICINA")
 	_building(Vector3(-7.2, 0, -13.6), 12, 13, 13, -PI / 2, "#6b7367", "")
 	_building(Vector3(6.7, 0, 9), 18, 15, 12, PI / 2, "#686258", "DEPÓSITO")
-	_building(Vector3(6.7, 0, -11), 15, 9, 12, PI / 2, "#8b7765", "")
+	var flats := _building(Vector3(6.7, 0, -11), 15, 9, 12, PI / 2, "#8b7765", "")
+	_east_quarter_flats(flats, 6.0)
 	_building(Vector3(-36, 0, 14), 22, 10, 13, PI / 2, "#856451", "")
 	_building(Vector3(-36, 0, -10), 20, 13, 13, PI / 2, "#7a7469", "MERCADO")
 	_building(Vector3(36, 0, 12), 24, 11, 13, -PI / 2, "#666f67", "")
@@ -256,6 +257,29 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 			_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
 
 	return building
+
+
+func _east_quarter_flats(building: Node3D, face: float) -> void:
+	building.name = "EastQuarterFlats"
+	var render := _surface(Color("#8f8b7d"), 0.23, 18)
+	var blind := _surface(Color("#55635c"))
+	var sill := _surface(Color("#575754"))
+	for level in [4.4, 7.05]:
+		for bay in [-3.0, 3.0]:
+			_box(building, Vector3(bay, level - 0.81, face + 0.49),
+				Vector3(2.33, 0.18, 1.04), render)
+			_box(building, Vector3(bay, level - 0.26, face + 0.97),
+				Vector3(2.34, 0.075, 0.065), _steel)
+			for post in [-0.98, -0.49, 0.0, 0.49, 0.98]:
+				_box(building, Vector3(bay + post, level - 0.51, face + 0.97),
+					Vector3(0.055, 0.49, 0.055), _steel)
+			for side in [-1.0, 1.0]:
+				_box(building, Vector3(bay + side * 1.13, level - 0.27, face + 0.55),
+					Vector3(0.065, 0.065, 0.84), _steel)
+				_box(building, Vector3(bay + side * 0.96, level, face + 0.14),
+					Vector3(0.41, 1.53, 0.13), blind)
+	_box(building, Vector3(0, 2.91, face + 0.34), Vector3(2.28, 0.16, 0.78), sill)
+	_shop_label(building, "VILA DO PÁTIO", Vector3(0, 2.6, face + 0.25), "#d3b888", 0.0039)
 
 
 func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
