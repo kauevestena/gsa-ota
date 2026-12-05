@@ -127,8 +127,10 @@ func _physics_process(_delta: float) -> void:
 		_vehicle_toggle_requested = false
 		_change_vehicle()
 	if _car.occupied:
-		$HUD/Driving.text = "WASD  Drive    Space  Brake    E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    Esc  Title"
+		$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
 	else:
+		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Walk    Esc  Title"
 		$HUD/Driving.text = "E  Enter survey car" if _can_enter_car() else ""
 
 
