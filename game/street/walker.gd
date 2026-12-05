@@ -5,7 +5,8 @@ const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := Node3D.new()
-var _legs: Array[MeshInstance3D] = []
+var _arms: Array[Node3D] = []
+var _legs: Array[Node3D] = []
 var _stride := 0.0
 var _capsule := CapsuleShape3D.new()
 
@@ -17,11 +18,7 @@ func _ready() -> void:
 	collision.shape = _capsule
 	add_child(collision)
 	add_child(_avatar)
-	_part(Vector3(0.42, 0.55, 0.27), Vector3(0, 0.13, 0), "#5b665a")
-	_part(Vector3(0.24, 0.28, 0.24), Vector3(0, 0.56, 0), "#a67f61")
-	for side in [-1, 1]:
-		_part(Vector3(0.13, 0.48, 0.17), Vector3(side * 0.28, 0.12, 0), "#596254")
-		_legs.append(_part(Vector3(0.18, 0.65, 0.2), Vector3(side * 0.115, -0.45, 0), "#343d42"))
+	_build_avatar()
 	_camera.position = position + CAMERA_OFFSET
 	_camera.look_at(position + Vector3.UP * 0.45)
 
@@ -61,7 +58,9 @@ func _physics_process(delta: float) -> void:
 		_stride += delta * 13.0
 	var amplitude := 0.50 if movement != Vector3.ZERO else 0.0
 	for index in _legs.size():
-		_legs[index].rotation.x = move_toward(_legs[index].rotation.x, sin(_stride + index * PI) * amplitude, delta * 10.0)
+		var swing := sin(_stride + index * PI) * amplitude
+		_legs[index].rotation.x = move_toward(_legs[index].rotation.x, swing, delta * 10.0)
+		_arms[index].rotation.x = move_toward(_arms[index].rotation.x, -swing * 0.68, delta * 10.0)
 	_update_camera(delta)
 
 
@@ -78,14 +77,55 @@ func _update_camera(delta: float) -> void:
 	_camera.look_at(focus)
 
 
-func _part(size: Vector3, center: Vector3, color: String) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
+func _build_avatar() -> void:
+	_box(_avatar, Vector3(0.39, 0.47, 0.25), Vector3(0, 0.17, 0), "#585f51")
+	_box(_avatar, Vector3(0.33, 0.15, 0.23), Vector3(0, -0.12, 0), "#3c4549")
+	_box(_avatar, Vector3(0.27, 0.035, 0.014), Vector3(0, 0.24, 0.13), "#737969")
+	_box(_avatar, Vector3(0.12, 0.12, 0.12), Vector3(0, 0.44, 0), "#9f775d")
+	var head := SphereMesh.new()
+	head.radial_segments = 8
+	head.rings = 4
+	head.radius = 0.12
+	head.height = 0.29
+	_part(_avatar, head, Vector3(0, 0.55, 0), "#a67f61")
+	var hair := SphereMesh.new()
+	hair.radial_segments = 8
+	hair.rings = 3
+	hair.radius = 0.122
+	hair.height = 0.145
+	_part(_avatar, hair, Vector3(0, 0.635, 0.018), "#322b26")
+	for side in [-1, 1]:
+		_box(_avatar, Vector3(0.025, 0.018, 0.009), Vector3(side * 0.045, 0.565, -0.111), "#362d27")
+		var arm := _joint(Vector3(side * 0.23, 0.345, 0))
+		_box(arm, Vector3(0.13, 0.39, 0.16), Vector3(0, -0.16, 0), "#596254")
+		_box(arm, Vector3(0.088, 0.092, 0.11), Vector3(0, -0.38, 0), "#a67f61")
+		_arms.append(arm)
+
+		var leg := _joint(Vector3(side * 0.091, -0.17, 0))
+		_box(leg, Vector3(0.16, 0.59, 0.18), Vector3(0, -0.28, 0), "#343d42")
+		_box(leg, Vector3(0.163, 0.13, 0.26), Vector3(0, -0.56, -0.05), "#292d2c")
+		_legs.append(leg)
+
+
+func _joint(center: Vector3) -> Node3D:
+	var joint := Node3D.new()
+	joint.position = center
+	_avatar.add_child(joint)
+	return joint
+
+
+func _box(parent: Node3D, size: Vector3, center: Vector3, color: String) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
+	_part(parent, mesh, center, color)
+
+
+func _part(parent: Node3D, mesh: Mesh, center: Vector3, color: String) -> void:
+	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	var material := StandardMaterial3D.new()
 	material.albedo_color = Color(color)
+	material.roughness = 0.93
 	node.material_override = material
 	node.position = center
-	_avatar.add_child(node)
-	return node
+	parent.add_child(node)
