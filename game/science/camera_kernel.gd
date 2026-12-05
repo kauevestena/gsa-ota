@@ -1,0 +1,135 @@
+extends RefCounted
+## MMS Gate A: camera right/down/forward and absolute ENU in metres.
+## Scientific coordinates stay in scalar binary64 and PackedFloat64Array.
+
+
+static func _reject(reason: String) -> Dictionary:
+	return {"reason": reason}
+
+
+static func _finite_number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
+
+
+static func _valid_vector(value: Variant, size: int) -> bool:
+	if not (value is Array or value is PackedFloat64Array) or value.size() != size:
+		return false
+	for component in value:
+		if not _finite_number(component):
+			return false
+	return true
+
+
+static func _valid_intrinsics(k: Dictionary) -> bool:
+	for key in ["width", "height", "fx", "fy"]:
+		if not _finite_number(k.get(key)) or k[key] <= 0:
+			return false
+	return (_finite_number(k.get("cx")) and _finite_number(k.get("cy"))
+		and _finite_number(k.get("k1", 0.0)) and _finite_number(k.get("k2", 0.0)))
+
+
+static func _inside(k: Dictionary, u: float, v: float) -> bool:
+	return u >= 0 and v >= 0 and u < k.width and v < k.height
+
+
+static func _dot(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+
+
+static func _length(v: PackedFloat64Array) -> float:
+	return sqrt(_dot(v, v))
+
+
+static func _unit(v: PackedFloat64Array) -> PackedFloat64Array:
+	var n := _length(v)
+	if n <= 1e-12 or not is_finite(n):
+		return PackedFloat64Array()
+	return PackedFloat64Array([v[0] / n, v[1] / n, v[2] / n])
+
+
+static func project(k: Dictionary, position: Variant) -> Dictionary:
+	if not _valid_intrinsics(k) or not _valid_vector(position, 3):
+		return _reject("invalid_input")
+	var z: float = position[2]
+	if z <= 0:
+		return _reject("behind_camera")
+	var x: float = position[0] / z
+	var y: float = position[1] / z
+	var r2 := x * x + y * y
+	var scale: float = 1.0 + k.get("k1", 0.0) * r2 + k.get("k2", 0.0) * r2 * r2
+	var u: float = k.cx + k.fx * scale * x
+	var v: float = k.cy + k.fy * scale * y
+	if not is_finite(u) or not is_finite(v) or scale <= 0.0:
+		return _reject("invalid_projection")
+	if not _inside(k, u, v):
+		return _reject("outside_image")
+	return {"pixel": [u, v]}
+
+
+static func ray(k: Dictionary, pixel: Variant) -> Dictionary:
+	if not _valid_intrinsics(k) or not _valid_vector(pixel, 2):
+		return _reject("invalid_input")
+	if not _inside(k, pixel[0], pixel[1]):
+		return _reject("outside_image")
+	var x: float = (pixel[0] - k.cx) / k.fx
+	var y: float = (pixel[1] - k.cy) / k.fy
+	var rd := sqrt(x * x + y * y)
+	if rd == 0.0:
+		return {"direction": [0.0, 0.0, 1.0]}
+	var ru := rd
+	var k1: float = k.get("k1", 0.0)
+	var k2: float = k.get("k2", 0.0)
+	for _iteration in range(40):
+		var r2 := ru * ru
+		var derivative := 1.0 + 3.0 * k1 * r2 + 5.0 * k2 * r2 * r2
+		if not is_finite(derivative) or derivative <= 1e-12:
+			return _reject("radial_inverse_invalid")
+		var residual := ru * (1.0 + k1 * r2 + k2 * r2 * r2) - rd
+		if absf(residual) <= 1e-12:
+			var direction := _unit(PackedFloat64Array([x * ru / rd, y * ru / rd, 1.0]))
+			if direction.is_empty():
+				return _reject("radial_inverse_invalid")
+			return {"direction": Array(direction)}
+		ru -= residual / derivative
+		if not is_finite(ru) or ru < 0:
+			return _reject("radial_inverse_invalid")
+	return _reject("radial_inverse_nonconvergent")
+
+
+static func triangulate(a: Dictionary, b: Dictionary) -> Dictionary:
+	for view in [a, b]:
+		if not _valid_vector(view.get("origin"), 3) or not _valid_vector(view.get("direction"), 3):
+			return _reject("invalid_input")
+	var u := _unit(PackedFloat64Array(a.direction))
+	var v := _unit(PackedFloat64Array(b.direction))
+	if u.is_empty() or v.is_empty():
+		return _reject("invalid_direction")
+	var base := PackedFloat64Array()
+	for i in range(3):
+		base.append(float(b.origin[i]) - float(a.origin[i]))
+	if not is_finite(_length(base)):
+		return _reject("invalid_input")
+	if _length(base) <= 1e-9:
+		return _reject("coincident_views")
+	var c := clampf(_dot(u, v), -1.0, 1.0)
+	if acos(absf(c)) < deg_to_rad(5.0):
+		return _reject("insufficient_parallax")
+	var d := _dot(u, base)
+	var e := _dot(v, base)
+	var denominator := 1.0 - c * c
+	var s := (d - c * e) / denominator
+	var t := (c * d - e) / denominator
+	if not is_finite(s) or not is_finite(t):
+		return _reject("invalid_input")
+	if s <= 0 or t <= 0:
+		return _reject("behind_ray")
+	var midpoint: Array[float] = []
+	var separation := PackedFloat64Array()
+	for i in range(3):
+		var left := s * u[i]
+		var right := base[i] + t * v[i]
+		midpoint.append(float(a.origin[i]) + 0.5 * (left + right))
+		separation.append(left - right)
+	if not _valid_vector(midpoint, 3) or not is_finite(_length(separation)):
+		return _reject("invalid_input")
+	return {"enu_m": midpoint, "ray_separation_m": _length(separation)}
