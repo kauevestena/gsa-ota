@@ -119,14 +119,15 @@ func _build_frontage() -> void:
 	_building(Vector3(-36, 0, -10), 20, 13, 13, PI / 2, "#7a7469", "MERCADO")
 	_building(Vector3(36, 0, 12), 24, 11, 13, -PI / 2, "#666f67", "")
 	_building(Vector3(36, 0, -13), 19, 14, 13, -PI / 2, "#746253", "")
-	_building(Vector3(-11, 0, -42), 17, 13, 13, 0, "#69655e", "")
+	var pump_house := _building(Vector3(-11, 0, -42), 17, 13, 13, 0, "#69655e", "")
+	_rooftop_water_tower(pump_house, 13.0)
 	_building(Vector3(11, 0, -42), 19, 17, 13, 0, "#7a6b58", "")
 	_building(Vector3(-10, 0, 42), 18, 10, 13, PI, "#7b7164", "")
 	_building(Vector3(12, 0, 42), 18, 15, 13, PI, "#777765", "")
 
 
 func _building(origin: Vector3, width: float, height: float, depth: float,
-		yaw: float, color: String, sign: String) -> void:
+		yaw: float, color: String, sign: String) -> Node3D:
 	var building := Node3D.new()
 	building.position = origin
 	building.rotation.y = yaw
@@ -159,6 +160,51 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 			if not sign.is_empty():
 				_box(building, Vector3(0, 3.05, front + 0.50), Vector3(width * 0.94, 0.72, 1), _steel)
 				_shop_label(building, sign, Vector3(0, 3.05, front + 1.01), "#d8c28f", 0.009)
+
+	return building
+
+
+func _rooftop_water_tower(building: Node3D, roof_height: float) -> void:
+	# An original silhouette at the north end of the route. Art only:
+	# the existing building collision and MMS capture geometry stay unchanged.
+	var tower := Node3D.new()
+	tower.name = "DepotWaterTower"
+	tower.position = Vector3(-3.0, roof_height, 2.5)
+	building.add_child(tower)
+	var rust := _surface(Color("#805144"), 0.36, 19)
+	var roof := _surface(Color("#514948"), 0.24, 16)
+	var frame := _surface(Color("#3a4140"))
+	for x in [-1.40, 1.40]:
+		for z in [-1.40, 1.40]:
+			_box(tower, Vector3(x, 0.12, z), Vector3(0.60, 0.24, 0.60), _concrete)
+			_box(tower, Vector3(x, 1.83, z), Vector3(0.24, 3.34, 0.24), frame)
+		var brace := _box(tower, Vector3(x, 1.77, 0), Vector3(0.16, 3.87, 0.17), frame)
+		brace.rotation.x = deg_to_rad(45.0 if x > 0 else -45.0)
+	for z in [-1.40, 1.40]:
+		var brace := _box(tower, Vector3(0, 1.77, z), Vector3(0.16, 3.87, 0.17), frame)
+		brace.rotation.z = deg_to_rad(45.0 if z > 0 else -45.0)
+	_box(tower, Vector3(0, 3.42, 0), Vector3(3.24, 0.24, 3.24), frame)
+	_tank_section(tower, 3.64, 0.30, 2.10, 1.60, frame)
+	_tank_section(tower, 5.13, 2.76, 2.10, 2.10, rust)
+	for y in [4.11, 5.96]:
+		_tank_section(tower, y, 0.13, 2.15, 2.15, frame)
+	_tank_section(tower, 7.01, 1.00, 0.25, 2.24, roof)
+	_tank_section(tower, 7.58, 0.18, 0.25, 0.25, frame)
+
+
+func _tank_section(parent: Node3D, y: float, height: float,
+		top: float, bottom: float, material: StandardMaterial3D) -> void:
+	var geometry := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.height = height
+	mesh.top_radius = top
+	mesh.bottom_radius = bottom
+	mesh.radial_segments = 8
+	mesh.rings = 0
+	geometry.mesh = mesh
+	geometry.material_override = material
+	geometry.position.y = y
+	parent.add_child(geometry)
 
 
 func _market_front(parent: Node3D, face: float) -> void:
