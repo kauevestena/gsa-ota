@@ -46,12 +46,47 @@ func _ready() -> void:
 			_box(self, Vector3(side * 20, 0.01, step * 5), Vector3(0.11, 0.02, 2.7), _paint)
 		for step in range(-3, 4):
 			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
+	_mark_intersections()
 	_build_frontage()
 	_populate_sidewalks()
 	_start_traffic()
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+
+
+func _mark_intersections() -> void:
+	var stripes: Array[Transform3D] = []
+	for side: float in [-1.0, 1.0]:
+		for end: float in [-1.0, 1.0]:
+			var road_x := 20.0 * side
+			var road_z := 27.0 * end
+			for stripe in range(-4, 5):
+				var offset := stripe * 0.93
+				stripes.append(Transform3D(
+					Basis.from_scale(Vector3(0.37, 0.009, 1.55)),
+					Vector3(road_x + offset, 0.034, 23.4 * end)))
+				stripes.append(Transform3D(
+					Basis.from_scale(Vector3(1.55, 0.009, 0.37)),
+					Vector3(16.8 * side, 0.034, road_z + offset)))
+			stripes.append(Transform3D(
+				Basis.from_scale(Vector3(3.75, 0.009, 0.18)),
+				Vector3(road_x - 2.15 * end, 0.034, 21.6 * end)))
+			stripes.append(Transform3D(
+				Basis.from_scale(Vector3(0.18, 0.009, 3.75)),
+				Vector3(15.0 * side, 0.034, road_z + 2.15 * side)))
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = BoxMesh.new()
+	batch.instance_count = stripes.size()
+	for index in stripes.size():
+		batch.set_instance_transform(index, stripes[index])
+	var markings := MultiMeshInstance3D.new()
+	markings.name = "IntersectionMarkings"
+	markings.multimesh = batch
+	markings.material_override = _surface(Color("#aba897"), 0.39, 16)
+	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(markings)
 
 
 func _start_traffic() -> void:
