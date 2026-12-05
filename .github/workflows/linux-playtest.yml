@@ -1,0 +1,52 @@
+name: Linux playtest package
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/linux-playtest.yml'
+      - 'game/export_presets.cfg'
+      - 'tools/export_linux_playtest.sh'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux-playtest.yml'
+      - 'game/export_presets.cfg'
+      - 'tools/export_linux_playtest.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  linux-playtest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch pinned official Godot files
+        shell: bash
+        run: |
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          source=https://raw.githubusercontent.com/godotengine/godot/ed1daf0bf001b61586d9930840f2f1394092c079
+          inputs="$RUNNER_TEMP/godot-playtest"
+          mkdir -p "$inputs"
+          editor=Godot_v4.7.2-stable_linux.x86_64.zip
+          archive=Godot_v4.7.2-stable_export_templates.tpz
+          curl --fail --silent --show-error --location --retry 3 --max-time 300 --output "$inputs/$editor" "$release/$editor"
+          printf 'cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  %s\n' "$inputs/$editor" | sha256sum --check
+          unzip -q "$inputs/$editor" -d "$inputs"
+          curl --fail --silent --show-error --location --retry 3 --max-time 300 --output "$inputs/$archive" "$release/$archive"
+          for name in LICENSE COPYRIGHT; do
+            curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+              --output "$inputs/GODOT-$name.txt" "$source/$name.txt"
+          done
+          echo "GODOT=$inputs/${editor%.zip}" >> "$GITHUB_ENV"
+      - name: Export and boot the standalone package
+        run: bash tools/export_linux_playtest.sh "$RUNNER_TEMP/godot-playtest" "$RUNNER_TEMP/ota-playtest"
+      - name: Upload the Linux playtest package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gsa-ota-linux-playtest
+          path: ${{ runner.temp }}/ota-playtest/
+          if-no-files-found: error
