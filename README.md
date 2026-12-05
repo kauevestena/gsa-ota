@@ -2,11 +2,11 @@
 
 Standalone Godot implementation of GSA, an educational game about Mobile Mapping Systems.
 
-Start with the [development handoff](docs/bootstrap.md) for the first Godot milestone, shared conformance suites, and the process for tracking parity with GSA MTA.
+The original 2001 PlayStation 2 release of GTA III is the primary reference for the look and feel of GSA OTA, and achieving that presentation is the project's highest development priority. See the [look and feel spec](docs/look-and-feel.md) for what the first playable São Datum block must demonstrate and the [development handoff](docs/bootstrap.md) for the implementation order and shared MMS checks.
 
 ## First runnable build
 
-This build has an original title screen and a keyboard-playable, first-person survey cart at the Depot. It does not yet include road vehicles, external assets or full city driving. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
+This build has an original title screen and a keyboard-playable, first-person survey cart at the Depot. The Depot proves the survey and save loop that the São Datum block will reuse. It is not the required street-level GTA III-style driving demonstration. It does not include road vehicles or city driving. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
 
 Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. Select **Ordinary** or **Calm** to accept or resume the same fixed-camera training job in separate save slots. The practice yard has no hazards in either profile.
 
