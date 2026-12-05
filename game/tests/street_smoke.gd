@@ -104,6 +104,19 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Brake failed to stop the car")
 	if not await _capture("chase-camera"):
 		return false
+	var camera := get_root().get_camera_3d()
+	_key(KEY_R, true)
+	for frame in range(3):
+		await physics_frame
+	if (camera.global_position - car.global_position).dot(car.global_basis.z) >= -0.5:
+		return _fail("Holding R did not reveal the road behind the car")
+	if not await _capture("rear-view"):
+		return false
+	_key(KEY_R, false)
+	for frame in range(3):
+		await physics_frame
+	if (camera.global_position - car.global_position).dot(car.global_basis.z) <= 0.5:
+		return _fail("Releasing R did not restore the chase camera")
 	await _tap(KEY_E)
 	await process_frame
 	if car.occupied or not walker.visible:

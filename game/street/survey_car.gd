@@ -11,6 +11,7 @@ var occupied := false
 var body_paint := "#61755b"
 var show_survey_mount := true
 var speed := 0.0
+var _viewing_rear := false
 var _steering_clearance := BoxShape3D.new()
 
 @onready var _camera: Camera3D = $"../Camera"
@@ -91,13 +92,15 @@ func _read_driver(delta: float) -> void:
 
 func _update_camera(delta: float) -> void:
 	var focus := global_position + Vector3.UP * 0.68
-	var offset := transform.basis * Vector3(0, 1.95, 5.8)
+	var viewing_rear := Input.is_physical_key_pressed(KEY_R)
+	var camera_side := -1.0 if viewing_rear else 1.0
+	var offset := transform.basis * Vector3(0, 1.95, 5.8 * camera_side)
 	var desired := focus + offset
 	var space := get_world_3d().direct_space_state
 	var ray := PhysicsRayQueryParameters3D.create(focus, desired, 1, [get_rid()])
 	var wall := space.intersect_ray(ray)
 	var candidate := desired
-	if wall.is_empty():
+	if wall.is_empty() and viewing_rear == _viewing_rear:
 		candidate = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
 		# The ideal ray can clear a corner before the eased camera does.
 		ray.to = candidate
@@ -106,8 +109,9 @@ func _update_camera(delta: float) -> void:
 		# Retreat along the verified line rather than sliding across a corner.
 		var hit: Vector3 = wall.position
 		candidate = hit.move_toward(focus, 0.24)
+	_viewing_rear = viewing_rear
 	_camera.global_position = candidate
-	_camera.look_at(focus - transform.basis.z * (1.8 if wall.is_empty() else 0.0))
+	_camera.look_at(focus - transform.basis.z * (1.8 * camera_side if wall.is_empty() else 0.0))
 
 
 func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
