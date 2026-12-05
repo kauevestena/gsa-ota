@@ -64,3 +64,12 @@ run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --s
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 run street-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_loop_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_LOOP_COMPLETE' "$evidence/street-loop.log"
+
+# Run the no-teleport survey in its own profile, away from the fixed-viewpoint test.
+mkdir -p "$runtime/driven-survey"
+touch "$runtime/driven-survey/.ota-depot-test-marker"
+export XDG_DATA_HOME="$runtime/driven-survey" GSA_OTA_TEST_DATA="$runtime/driven-survey"
+run driven-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd
+grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/driven-survey.log"
+run driven-survey-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd -- --resume-only
+grep -Fxq GSA_OTA_DRIVEN_SURVEY_RESTORED "$evidence/driven-survey-reopen.log"
