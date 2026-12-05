@@ -153,15 +153,52 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 		"OFICINA":
 			building.name = "Oficina"
 			_workshop_front(building, front)
+		"DEPÓSITO":
+			building.name = "DepotLoadingFront"
+			_depot_loading_front(building, front, width)
 		_:
 			for x in [-width * 0.29, width * 0.29]:
 				_box(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass)
 			_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
-			if not sign.is_empty():
-				_box(building, Vector3(0, 3.05, front + 0.50), Vector3(width * 0.94, 0.72, 1), _steel)
-				_shop_label(building, sign, Vector3(0, 3.05, front + 1.01), "#d8c28f", 0.009)
 
 	return building
+
+
+func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
+	# Wall-mounted only: show the service side without closing or resizing a lane.
+	var vermilion := _surface(Color("#854f42"), 0.29, 18)
+	var rail := _surface(Color("#4b4641"))
+	var panel := _surface(Color("#675e51"), 0.20, 15)
+	var cream := _surface(Color("#bca472"))
+	_box(building, Vector3(-2.7, 1.64, face + 0.075), Vector3(7.34, 3.27, 0.15), rail)
+	_box(building, Vector3(-2.7, 1.66, face + 0.158), Vector3(6.95, 3.1, 0.09), vermilion)
+	for y in [0.38, 0.78, 1.18, 1.58, 1.98, 2.38, 2.78]:
+		_box(building, Vector3(-2.7, y, face + 0.206), Vector3(6.87, 0.048, 0.03), rail)
+	for x in [-6.27, 0.87]:
+		for band in range(5):
+			_box(building, Vector3(x, 0.18 + band * 0.27, face + 0.175),
+				Vector3(0.22, 0.16, 0.10), cream if band % 2 == 0 else rail)
+	_box(building, Vector3(-1.05, 3.57, face + 0.27), Vector3(10.6, 0.49, 0.58), rail)
+	_shop_label(building, "DEPÓSITO   •   CARGA E DESCARGA",
+		Vector3(-1.05, 3.57, face + 0.568), "#dfc58f", 0.007)
+	_box(building, Vector3(4.7, 1.28, face + 0.08), Vector3(1.40, 2.44, 0.16), panel)
+	_box(building, Vector3(4.7, 1.86, face + 0.17), Vector3(0.91, 0.51, 0.05), _glass)
+	_box(building, Vector3(5.13, 1.02, face + 0.166), Vector3(0.14, 0.045, 0.045), cream)
+	_shop_label(building, "PESSOAL", Vector3(4.7, 2.7, face + 0.045), "#d7c48f", 0.0045)
+
+	# The depot's south flank faces the return corner, perpendicular to the bay.
+	var south := Node3D.new()
+	south.name = "SouthServiceWall"
+	south.position.x = -width / 2.0
+	south.rotation.y = -PI / 2.0
+	building.add_child(south)
+	_box(south, Vector3(0, 0.46, 0.065), Vector3(11.8, 0.78, 0.13), _concrete)
+	for x in [-3.2, 0.0, 3.2]:
+		_box(south, Vector3(x, 2.9, 0.052), Vector3(2.35, 0.75, 0.13), rail)
+		_box(south, Vector3(x, 2.9, 0.13), Vector3(2.14, 0.55, 0.046), _glass)
+		_box(south, Vector3(x, 2.9, 0.16), Vector3(0.065, 0.55, 0.035), rail)
+	_box(south, Vector3(-1.5, 4.05, 0.046), Vector3(5.3, 0.63, 0.10), vermilion)
+	_shop_label(south, "DEPÓSITO 07", Vector3(-1.5, 4.05, 0.105), "#d9c597", 0.009)
 
 
 func _rooftop_water_tower(building: Node3D, roof_height: float) -> void:
