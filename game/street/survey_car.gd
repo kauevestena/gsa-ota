@@ -20,12 +20,20 @@ func _ready() -> void:
 	shape.size = Vector3(1.73, 1.24, 3.82)
 	collider.shape = shape
 	add_child(collider)
-	_body_part(Vector3(0, -0.02, 0), Vector3(1.73, 0.57, 3.82), "#798973")
-	_body_part(Vector3(0, 0.43, 0.28), Vector3(1.56, 0.42, 1.81), "#334441")
-	_body_part(Vector3(0, 0.665, 0.38), Vector3(1.59, 0.11, 1.62), "#798973")
+	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), "#61755b")
+	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), "#748571")
+	_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
+	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), "#61755b")
+	_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+	_body_part(Vector3(0, 0.858, 0.42), Vector3(0.23, 0.12, 0.17), "#c5b79b")
+	_body_part(Vector3(0, -0.03, 1.939), Vector3(0.32, 0.13, 0.02), "#bcb6a3")
+	_body_part(Vector3(0, 0.11, -1.91), Vector3(0.74, 0.12, 0.07), "#343b37")
 	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")
 	_body_part(Vector3(0, -0.09, 1.93), Vector3(1.68, 0.15, 0.12), "#777770")
 	for side in [-1, 1]:
+		_body_part(Vector3(side * 0.859, 0.105, 0), Vector3(0.034, 0.06, 1.55), "#384239")
+		_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
+		_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
 		_body_part(Vector3(side * 0.6, 0.065, -1.93), Vector3(0.37, 0.17, 0.11), "#d8d0a5")
 		_body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
 		for axle in [-1.2, 1.2]:
@@ -88,6 +96,23 @@ func _update_camera(delta: float) -> void:
 	else:
 		_camera.global_position = wall.position + wall.normal * 0.24
 	_camera.look_at(focus - transform.basis.z * (1.8 if wall.is_empty() else 0.0))
+
+
+func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
+	var corners: Array[Vector3] = []
+	# Each profile specifies half-width, half-length, height and fore-aft offset.
+	for profile in [lower, upper]:
+		for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append(Vector3(corner.x * profile.x, profile.z, corner.y * profile.y + profile.w))
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for face in [[3, 2, 1, 0], [4, 5, 6, 7], [0, 1, 5, 4],
+			[1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]:
+		mesh.set_smooth_group(-1)
+		for index in [0, 1, 2, 0, 2, 3]:
+			mesh.add_vertex(corners[face[index]])
+	mesh.generate_normals()
+	_part(Vector3.ZERO, mesh.commit(), color)
 
 
 func _body_part(center: Vector3, size: Vector3, color: String) -> void:
