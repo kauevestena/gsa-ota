@@ -75,6 +75,13 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var idle_pitch := engine.pitch_scale
 	if not car.occupied or walker.visible:
 		return _fail("Could not enter the survey car")
+	var left := car.get_node_or_null("LeftBrakeLens") as MeshInstance3D
+	var right := car.get_node_or_null("RightBrakeLens") as MeshInstance3D
+	if left == null or right == null:
+		return _fail("The survey car is missing its rear brake lenses")
+	var lamps := left.material_override as StandardMaterial3D
+	if lamps == null or right.material_override != lamps or lamps.emission_enabled:
+		return _fail("The rear lenses must start unlit and work together")
 	var start := car.position
 	_key(KEY_W, true)
 	for frame in range(90):
@@ -96,12 +103,27 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Steering failed to turn the car")
 	if get_root().get_camera_3d().global_position.distance_to(car.global_position) > 9.0:
 		return _fail("Chase camera lost the car")
+	for frame in range(3):
+		await physics_frame
+	if lamps.emission_enabled:
+		return _fail("Coasting illuminated the brake lenses")
 	_key(KEY_SPACE, true)
+	for frame in range(5):
+		await physics_frame
+	if not lamps.emission_enabled or car.speed <= 0.0:
+		return _fail("Brake lenses did not light while slowing")
 	for frame in range(75):
 		await physics_frame
+	if not is_zero_approx(car.speed) or not lamps.emission_enabled:
+		return _fail("The car must stop with the brake lenses still lit")
+	if not await _capture("brake-held"):
+		return false
 	_key(KEY_SPACE, false)
-	if not is_zero_approx(car.speed):
-		return _fail("Brake failed to stop the car")
+	for frame in range(3):
+		await physics_frame
+	if lamps.emission_enabled or not is_zero_approx(car.speed):
+		return _fail("Releasing the brake did not turn the lenses off at rest")
+	print("GSA_OTA_BRAKE_LENSES_PASS")
 	if not await _capture("chase-camera"):
 		return false
 	var camera := get_root().get_camera_3d()
