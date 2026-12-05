@@ -16,11 +16,11 @@ app=${GODOT:-godot}
   printf 'Commit: %s\n' "$(git -C "$root" rev-parse HEAD)"
   printf 'Godot: %s\n' "$("$app" --version)"
   printf 'Platform: %s\n' "$(uname -sm)"
-  printf 'Renderer: GL Compatibility; 960×540; normal keyboard actions\n'
+  printf 'Renderer: GL Compatibility; 800×450 at 30 FPS; normal keyboard actions\n'
   printf 'Route: title, walk, four corners, brake and capture, recollect, deliver.\n'
 } | tee "$out/review-route.log"
 timeout 210s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
-  --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+  --display-driver x11 --audio-driver Dummy --fixed-fps 30 --resolution 800x450 \
   --write-movie "$runtime/route.avi" --path "$root/game" \
   --script res://tests/drive_survey_smoke.gd -- --review-route \
   2>&1 | tee -a "$out/review-route.log"
