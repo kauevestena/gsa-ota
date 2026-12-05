@@ -14,6 +14,7 @@ var show_survey_mount := true
 var speed := 0.0
 var _viewing_rear := false
 var _steering_clearance := BoxShape3D.new()
+var _brake_lenses := StandardMaterial3D.new()
 
 @onready var _camera: Camera3D = $"../Camera"
 
@@ -25,6 +26,10 @@ func _ready() -> void:
 	shape.size = Vector3(1.73, 1.24, 3.82)
 	collider.shape = shape
 	add_child(collider)
+	_brake_lenses.albedo_color = Color("#973d30")
+	_brake_lenses.roughness = 0.78
+	_brake_lenses.emission = Color("#f1291c")
+	_brake_lenses.emission_energy_multiplier = 1.35
 	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), body_paint)
 	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), Color(body_paint).lightened(0.15).to_html(false))
 	_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
@@ -41,7 +46,9 @@ func _ready() -> void:
 		_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
 		_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
 		_body_part(Vector3(side * 0.6, 0.065, -1.93), Vector3(0.37, 0.17, 0.11), "#d8d0a5")
-		_body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
+		var lens := _body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
+		lens.name = "LeftBrakeLens" if side < 0 else "RightBrakeLens"
+		lens.material_override = _brake_lenses
 		for axle in [-1.2, 1.2]:
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.34
@@ -55,6 +62,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if occupied:
 		_read_driver(delta)
+	else:
+		_brake_lenses.emission_enabled = false
 	velocity = -transform.basis.z * speed + Vector3.DOWN * 2.0
 	move_and_slide()
 	for index in get_slide_collision_count():
@@ -76,6 +85,7 @@ func _read_driver(delta: float) -> void:
 	elif signf(speed) != signf(throttle) and not is_zero_approx(speed):
 		target = 0.0
 		rate = BRAKING
+	_brake_lenses.emission_enabled = rate == BRAKING
 	speed = move_toward(speed, target, rate * delta)
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	var steering_response := clampf(absf(speed) / 2.8, 0.0, 1.0)
@@ -125,10 +135,10 @@ func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
 	_part(Vector3.ZERO, mesh.commit(), color)
 
 
-func _body_part(center: Vector3, size: Vector3, color: String) -> void:
+func _body_part(center: Vector3, size: Vector3, color: String) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	_part(center, mesh, color)
+	return _part(center, mesh, color)
 
 
 func _part(center: Vector3, mesh: Mesh, color: String) -> MeshInstance3D:
