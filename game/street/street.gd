@@ -2,6 +2,7 @@ extends Node3D
 
 const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
+const Pedestrian = preload("res://street/pedestrian.gd")
 
 var _asphalt: StandardMaterial3D
 var _concrete: StandardMaterial3D
@@ -33,9 +34,34 @@ func _ready() -> void:
 		for step in range(-3, 4):
 			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
 	_build_frontage()
+	_populate_sidewalks()
 	for point in [Vector3(-14, 0, -19), Vector3(-14, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-26, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+
+
+func _populate_sidewalks() -> void:
+	var walkers := Node3D.new()
+	walkers.name = "Pedestrians"
+	add_child(walkers)
+	_add_pedestrian(walkers, -14.55, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065")
+	_add_pedestrian(walkers, -14.90, 0.71, 1.35, "#536267", "#424247", "#825a4b")
+	_add_pedestrian(walkers, -26.20, 0.28, 1.10, "#735049", "#424950", "#b28465")
+	_add_pedestrian(walkers, 14.55, 0.49, 1.40, "#6a6352", "#464e51", "#855942")
+	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#4c4543", "#b79471")
+
+
+func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
+		jacket: String, trousers: String, skin: String) -> void:
+	var pedestrian := Pedestrian.new()
+	pedestrian.start = Vector3(x, 0.06, 19)
+	pedestrian.finish = Vector3(x, 0.06, -19)
+	pedestrian.phase = phase
+	pedestrian.pace = pace
+	pedestrian.jacket = Color(jacket)
+	pedestrian.trousers = Color(trousers)
+	pedestrian.skin = Color(skin)
+	parent.add_child(pedestrian)
 
 
 func _build_frontage() -> void:
