@@ -1,0 +1,161 @@
+extends Node3D
+
+var _asphalt: StandardMaterial3D
+var _concrete: StandardMaterial3D
+var _glass: StandardMaterial3D
+var _steel: StandardMaterial3D
+var _trim: StandardMaterial3D
+var _paint: StandardMaterial3D
+
+
+func _ready() -> void:
+	_setup_light()
+	_asphalt = _surface(Color("#474a49"), 0.37, 42)
+	_concrete = _surface(Color("#969087"), 0.22, 33)
+	_glass = _surface(Color("#303e3c"))
+	_steel = _surface(Color("#454c49"))
+	_trim = _surface(Color("#6d6255"))
+	_paint = _surface(Color("#b4a476"))
+	_box(self, Vector3(0, -0.3, 0), Vector3(140, 0.6, 155), _asphalt, true)
+	_box(self, Vector3(0, 0.03, 0), Vector3(31, 0.06, 43), _concrete)
+	for side in [-1, 1]:
+		_box(self, Vector3(side * 27.5, 0.03, 0), Vector3(4, 0.06, 73), _concrete)
+		_box(self, Vector3(0, 0.03, side * 34), Vector3(50, 0.06, 5), _concrete)
+		for step in range(-4, 5):
+			_box(self, Vector3(side * 20, 0.01, step * 5), Vector3(0.11, 0.02, 2.7), _paint)
+		for step in range(-3, 4):
+			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
+	_build_frontage()
+	for point in [Vector3(-14, 0, -19), Vector3(-14, 0, 18), Vector3(14, 0, 19),
+			Vector3(14, 0, -18), Vector3(-26, 0, -4), Vector3(26, 0, 6)]:
+		_street_light(point)
+
+
+func _build_frontage() -> void:
+	_building(Vector3(-7.2, 0, 1), 13, 11, 13, -PI / 2, "#795f4f", "")
+	_building(Vector3(-7.2, 0, 13.2), 11, 9, 13, -PI / 2, "#897858", "OFICINA")
+	_building(Vector3(-7.2, 0, -13.6), 12, 13, 13, -PI / 2, "#6b7367", "")
+	_building(Vector3(6.7, 0, 9), 18, 15, 12, PI / 2, "#686258", "DEPÓSITO")
+	_building(Vector3(6.7, 0, -11), 15, 9, 12, PI / 2, "#8b7765", "")
+	_building(Vector3(-36, 0, 14), 22, 10, 13, PI / 2, "#856451", "")
+	_building(Vector3(-36, 0, -10), 20, 13, 13, PI / 2, "#7a7469", "MERCADO")
+	_building(Vector3(36, 0, 12), 24, 11, 13, -PI / 2, "#666f67", "")
+	_building(Vector3(36, 0, -13), 19, 14, 13, -PI / 2, "#746253", "")
+	_building(Vector3(-11, 0, -42), 17, 13, 13, 0, "#69655e", "")
+	_building(Vector3(11, 0, -42), 19, 17, 13, 0, "#7a6b58", "")
+	_building(Vector3(-10, 0, 42), 18, 10, 13, PI, "#7b7164", "")
+	_building(Vector3(12, 0, 42), 18, 15, 13, PI, "#777765", "")
+
+
+func _building(origin: Vector3, width: float, height: float, depth: float,
+		yaw: float, color: String, sign: String) -> void:
+	var building := Node3D.new()
+	building.position = origin
+	building.rotation.y = yaw
+	add_child(building)
+	var wall := _surface(Color(color), 0.32, 29)
+	var front := depth / 2.0
+	_box(building, Vector3(0, height / 2, 0), Vector3(width, height, depth), wall, true)
+	_box(building, Vector3(0, height - 0.1, 0), Vector3(width + 0.35, 0.3, depth + 0.35), _trim)
+	_box(building, Vector3(0, 0.42, front), Vector3(width, 0.65, 0.14), _concrete)
+	var bays := int(width / 2.8)
+	for floor_number in range(1, int(height / 2.65)):
+		var level := 1.75 + floor_number * 2.65
+		_box(building, Vector3(0, level - 0.91, front), Vector3(width, 0.14, 0.23), _trim)
+		for bay in bays:
+			var x := -width / 2 + (float(bay) + 0.5) * width / bays
+			_box(building, Vector3(x, level, front + 0.06), Vector3(1.35, 1.63, 0.15), _trim)
+			_box(building, Vector3(x, level, front + 0.15), Vector3(1.13, 1.39, 0.06), _glass)
+			_box(building, Vector3(x, level, front + 0.19), Vector3(0.07, 1.39, 0.06), _trim)
+	for x in [-width * 0.29, width * 0.29]:
+		_box(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass)
+	_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
+	if not sign.is_empty():
+		_box(building, Vector3(0, 3.05, front + 0.50), Vector3(width * 0.94, 0.72, 1), _steel)
+		var label := Label3D.new()
+		label.position = Vector3(0, 3.05, front + 1.01)
+		label.text = sign
+		label.font_size = 72
+		label.pixel_size = 0.009
+		label.modulate = Color("#d8c28f")
+		label.outline_size = 0
+		building.add_child(label)
+
+
+func _street_light(point: Vector3) -> void:
+	var reach := -signf(point.x)
+	_box(self, point + Vector3(0, 2.9, 0), Vector3(0.11, 5.5, 0.11), _steel)
+	_box(self, point + Vector3(-reach * 0.61, 5.64, 0), Vector3(1.22, 0.11, 0.11), _steel)
+	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_tree().change_scene_to_file("res://Title.tscn")
+
+
+func _setup_light() -> void:
+	var world_environment := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color("#a1a8a0")
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#aab5ae")
+	environment.ambient_light_energy = 0.56
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_depth_begin = 23.0
+	environment.fog_depth_end = 89.0
+	environment.fog_density = 0.85
+	environment.fog_light_color = Color("#a1a8a0")
+	world_environment.environment = environment
+	add_child(world_environment)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-29, -39, 0)
+	sun.light_color = Color("#f3ddba")
+	sun.light_energy = 0.92
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = 0.94
+	if grain > 0.0:
+		var noise := FastNoiseLite.new()
+		noise.seed = 149
+		noise.frequency = 0.25
+		var texture := NoiseTexture2D.new()
+		texture.width = 64
+		texture.height = 64
+		texture.seamless = true
+		texture.noise = noise
+		var ramp := Gradient.new()
+		ramp.colors = PackedColorArray([Color.WHITE.darkened(grain), Color.WHITE])
+		texture.color_ramp = ramp
+		material.albedo_texture = texture
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		material.uv1_triplanar = true
+		material.uv1_scale = Vector3.ONE / maxf(1.0, scale / 16.0)
+	return material
+
+
+func _box(parent: Node3D, center: Vector3, size: Vector3,
+		material: StandardMaterial3D, solid: bool = false) -> void:
+	var geometry := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	geometry.mesh = mesh
+	geometry.material_override = material
+	geometry.position = center
+	parent.add_child(geometry)
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = center
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
