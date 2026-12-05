@@ -2,6 +2,8 @@ extends SceneTree
 
 const SurveyCar = preload("res://street/survey_car.gd")
 
+var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -14,6 +16,9 @@ func _run() -> void:
 	await scene_changed
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	if not await _capture("on-foot"):
+		quit(1)
+		return
 	if not await _drive(walker, car):
 		quit(1)
 		return
@@ -78,6 +83,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	if not is_zero_approx(car.speed):
 		return _fail("Brake failed to stop the car")
+	if not await _capture("chase-camera"):
+		return false
 	await _tap(KEY_E)
 	if car.occupied or not walker.visible:
 		return _fail("Could not exit the stopped car")
@@ -104,3 +111,22 @@ func _key(code: Key, down: bool) -> void:
 func _fail(reason: String) -> bool:
 	push_error(reason)
 	return false
+
+
+func _capture(name: String) -> bool:
+	if _capture_dir.is_empty():
+		return true
+	if DisplayServer.get_name() == "headless":
+		return _fail("Street capture requires a graphical display")
+	# Give procedural textures and camera smoothing time to settle.
+	for frame in range(20):
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var frame_image := get_root().get_texture().get_image()
+	if frame_image == null or frame_image.is_empty():
+		return _fail("Godot did not render a street frame")
+	var expanded: String = _capture_dir.path_join(name + ".png")
+	if frame_image.save_png(expanded) != OK:
+		return _fail("Could not write " + expanded)
+	print("GSA_OTA_STREET_CAPTURED ", name)
+	return true

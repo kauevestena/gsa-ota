@@ -24,7 +24,7 @@ bash tools/verify.sh ../gsa-spec
 ```
 
 Set `GODOT` to the executable path if it is not on PATH. The evaluator reads the adapter's `evidence/camera-results.json` and checks all 17 shared cases; the game code and adapter do not read the expected answers. The runner also checks the origin-relative ENU-to-Godot conversion at large map coordinates.
-The facade replay reads a separate reference file only for QC, writes `evidence/facade-results.json`, and checks 13 actions at nine probes. Its serialization check is a JSON round trip. The separate Depot smoke uses the title, keyboard mappings and actual save files under a disposable user-data directory. A second Godot process checks the restored settlement in each profile.
+The facade replay reads a separate reference file only for QC, writes `evidence/facade-results.json`, and checks 13 actions at nine probes. Its serialization check is a JSON round trip. The separate Depot smoke uses the title, keyboard mappings and actual save files under a disposable user-data directory. A second Godot process checks the restored settlement in each profile. The GitHub Actions evidence artifact also contains two rendered street views under `street/`, captured during the same input-driven route.
 
 | Scope | MTA reference | OTA evidence |
 | --- | --- | --- |
