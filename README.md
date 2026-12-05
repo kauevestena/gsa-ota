@@ -3,3 +3,24 @@
 Standalone Godot implementation of GSA, an educational game about Mobile Mapping Systems.
 
 Start with the [development handoff](docs/bootstrap.md) for the first Godot milestone, shared conformance suites, and the process for tracking parity with GSA MTA.
+
+## First runnable build
+
+This build has an original title screen and the scientific camera kernel. It does not yet include driving or playable surveys. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
+
+Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. To reproduce the headless boot and Gate A:
+
+```sh
+git clone https://github.com/kauevestena/gsa-spec.git ../gsa-spec
+git -C ../gsa-spec checkout --detach "$(cat SPEC_REVISION)"
+python3 -m pip install -r ../gsa-spec/requirements.txt
+bash tools/verify.sh ../gsa-spec
+```
+
+Set `GODOT` to the executable path if it is not on PATH. The evaluator reads the adapter's `evidence/camera-results.json` and checks all 17 shared cases; the game code and adapter do not read the expected answers. The runner also checks the origin-relative ENU-to-Godot conversion at large map coordinates.
+
+| Scope | MTA reference | OTA evidence |
+| --- | --- | --- |
+| MMS-02 / camera Gate A: projection, rays and triangulation | `5902c76aacb48dd28774aa9d3c078663ad6262f7` tracks the shared camera fixture, with Lua 5.1/5.4 verification. | Same Gate A inputs and external evaluator, with a headless title boot. |
+| Facade acquisition, QC, recollection and settlement (Gate B) | MTA uses real Lua services with simulated engine boundaries. | Not implemented here. |
+| Actual play | Requires an interactive MTA client. | No playable mission or human playtest yet. |
