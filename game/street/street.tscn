@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://street/street.gd" id="1"]
 [ext_resource type="Script" path="res://street/walker.gd" id="2"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://street/survey_car.gd" id="3"]
 
 [ext_resource type="Script" path="res://street/street_survey.gd" id="4"]
+
+[ext_resource type="Script" path="res://street/vehicle_audio.gd" id="5"]
 
 [node name="SaoDatum" type="Node3D"]
 script = ExtResource("1")
@@ -43,3 +45,10 @@ text = "E  Enter survey car"
 
 [node name="StreetSurvey" type="Node3D" parent="."]
 script = ExtResource("4")
+
+[node name="VehicleAudio" type="Node" parent="."]
+script = ExtResource("5")
+
+[node name="Engine" type="AudioStreamPlayer" parent="VehicleAudio"]
+
+[node name="Tires" type="AudioStreamPlayer" parent="VehicleAudio"]

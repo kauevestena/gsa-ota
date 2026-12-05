@@ -67,7 +67,12 @@ func _run() -> void:
 
 
 func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
+	var engine: AudioStreamPlayer = current_scene.get_node("VehicleAudio/Engine")
 	await _tap(KEY_E)
+	await process_frame
+	if DisplayServer.get_name() != "headless" and not engine.playing:
+		return _fail("Engine sound did not start on car entry")
+	var idle_pitch := engine.pitch_scale
 	if not car.occupied or walker.visible:
 		return _fail("Could not enter the survey car")
 	var start := car.position
@@ -79,6 +84,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	await _tap(KEY_E)
 	if not car.occupied:
 		return _fail("Player could exit the car while moving")
+	if engine.pitch_scale <= idle_pitch:
+		return _fail("Engine pitch did not respond to acceleration")
 	var yaw := car.rotation.y
 	_key(KEY_D, true)
 	for frame in range(22):
@@ -98,8 +105,11 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if not await _capture("chase-camera"):
 		return false
 	await _tap(KEY_E)
+	await process_frame
 	if car.occupied or not walker.visible:
 		return _fail("Could not exit the stopped car")
+	if engine.playing:
+		return _fail("Engine sound stayed active after car exit")
 	return true
 
 
