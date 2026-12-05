@@ -145,19 +145,77 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 			_box(building, Vector3(x, level, front + 0.06), Vector3(1.35, 1.63, 0.15), _trim)
 			_box(building, Vector3(x, level, front + 0.15), Vector3(1.13, 1.39, 0.06), _glass)
 			_box(building, Vector3(x, level, front + 0.19), Vector3(0.07, 1.39, 0.06), _trim)
-	for x in [-width * 0.29, width * 0.29]:
-		_box(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass)
-	_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
-	if not sign.is_empty():
-		_box(building, Vector3(0, 3.05, front + 0.50), Vector3(width * 0.94, 0.72, 1), _steel)
-		var label := Label3D.new()
-		label.position = Vector3(0, 3.05, front + 1.01)
-		label.text = sign
-		label.font_size = 72
-		label.pixel_size = 0.009
-		label.modulate = Color("#d8c28f")
-		label.outline_size = 0
-		building.add_child(label)
+	match sign:
+		"MERCADO":
+			building.name = "Mercado"
+			_market_front(building, front)
+		"OFICINA":
+			building.name = "Oficina"
+			_workshop_front(building, front)
+		_:
+			for x in [-width * 0.29, width * 0.29]:
+				_box(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass)
+			_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
+			if not sign.is_empty():
+				_box(building, Vector3(0, 3.05, front + 0.50), Vector3(width * 0.94, 0.72, 1), _steel)
+				_shop_label(building, sign, Vector3(0, 3.05, front + 1.01), "#d8c28f", 0.009)
+
+
+func _market_front(parent: Node3D, face: float) -> void:
+	# Hand-painted colors and small, flat display details read at street speed.
+	var oxblood := _surface(Color("#79473f"), 0.18, 8)
+	var linen := _surface(Color("#baaa82"), 0.10, 8)
+	var mullion := _surface(Color("#b3a279"))
+	var display := _surface(Color("#334240"))
+	_box(parent, Vector3(0, 1.38, face + 0.025), Vector3(9.80, 2.64, 0.05), oxblood)
+	for x in [-3.12, 3.12]:
+		_box(parent, Vector3(x, 1.67, face + 0.052), Vector3(2.91, 1.69, 0.04), mullion)
+		_box(parent, Vector3(x, 1.67, face + 0.077), Vector3(2.71, 1.49, 0.04), display)
+		_box(parent, Vector3(x, 1.18, face + 0.103), Vector3(2.71, 0.05, 0.018), mullion)
+		_box(parent, Vector3(x, 1.67, face + 0.101), Vector3(0.048, 1.49, 0.024), mullion)
+		_shop_label(parent, "FRUTAS" if x < 0 else "SECOS", Vector3(x, 2.04, face + 0.105), "#d2bb7e", 0.0033)
+	for x in [-0.64, 0.64]:
+		_box(parent, Vector3(x, 1.19, face + 0.063), Vector3(1.17, 2.38, 0.07), mullion)
+		_box(parent, Vector3(x, 1.48, face + 0.105), Vector3(0.98, 1.51, 0.01), display)
+		_box(parent, Vector3(x * 0.31, 1.06, face + 0.123), Vector3(0.06, 0.23, 0.03), _steel)
+	for stripe in 13:
+		var x := (float(stripe) - 6.0) * 0.75
+		var canvas := _box(parent, Vector3(x, 2.74, face + 0.36), Vector3(0.75, 0.09, 0.70),
+			oxblood if stripe % 2 == 0 else linen)
+		canvas.rotation.x = 0.23
+		_box(parent, Vector3(x, 2.59, face + 0.69), Vector3(0.75, 0.16, 0.06),
+			oxblood if stripe % 2 == 0 else linen)
+	_box(parent, Vector3(0, 3.17, face + 0.09), Vector3(6.94, 0.71, 0.17), linen)
+	_shop_label(parent, "MERCADO", Vector3(0, 3.18, face + 0.183), "#472c27", 0.0105)
+
+
+func _workshop_front(parent: Node3D, face: float) -> void:
+	var petrol := _surface(Color("#415456"), 0.19, 12)
+	var shutter := _surface(Color("#818479"), 0.15, 15)
+	var dull_metal := _surface(Color("#a19b80"))
+	_box(parent, Vector3(0.52, 1.37, face + 0.035), Vector3(7.66, 2.62, 0.07), petrol)
+	_box(parent, Vector3(-0.73, 1.37, face + 0.077), Vector3(4.74, 2.33, 0.07), shutter)
+	for rib in 11:
+		var y := 0.27 + float(rib) * 0.20
+		_box(parent, Vector3(-0.73, y, face + 0.119), Vector3(4.63, 0.034, 0.014), petrol)
+	_box(parent, Vector3(-0.73, 0.37, face + 0.129), Vector3(0.24, 0.06, 0.022), dull_metal)
+	_box(parent, Vector3(3.12, 1.29, face + 0.075), Vector3(1.22, 2.37, 0.09), _steel)
+	_box(parent, Vector3(3.12, 1.91, face + 0.128), Vector3(0.93, 0.53, 0.026), _glass)
+	_shop_label(parent, "SERVIÇO", Vector3(3.12, 1.34, face + 0.133), "#dbc99a", 0.0028)
+	_box(parent, Vector3(-0.3, 3.17, face + 0.10), Vector3(6.95, 0.81, 0.17), petrol)
+	_shop_label(parent, "OFICINA", Vector3(-0.30, 3.30, face + 0.191), "#e0c78c", 0.0098)
+	_shop_label(parent, "AUTO ELÉTRICA", Vector3(-0.30, 2.97, face + 0.191), "#c7b58f", 0.0039)
+
+
+func _shop_label(parent: Node3D, words: String, at: Vector3, ink: String, scale_m: float) -> void:
+	var label := Label3D.new()
+	label.position = at
+	label.text = words
+	label.font_size = 72
+	label.pixel_size = scale_m
+	label.modulate = Color(ink)
+	label.outline_size = 0
+	parent.add_child(label)
 
 
 func _street_light(point: Vector3) -> void:
