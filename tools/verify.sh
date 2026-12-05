@@ -60,3 +60,5 @@ grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
 run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_WALKED' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_DROVE' "$evidence/street.log"
+run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
+grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"

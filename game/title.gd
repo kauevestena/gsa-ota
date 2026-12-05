@@ -3,6 +3,7 @@ extends Control
 
 func _ready() -> void:
 	$Center/Content/Street.pressed.connect(_open_street)
+	$Center/Content/Street.grab_focus()
 	$Center/Content/Ordinary.pressed.connect(_start.bind("ordinary"))
 	$Center/Content/Calm.pressed.connect(_start.bind("calm"))
 	if OS.get_cmdline_user_args().has("--boot-smoke"):
