@@ -93,12 +93,20 @@ func _update_camera(delta: float) -> void:
 	var focus := global_position + Vector3.UP * 0.68
 	var offset := transform.basis * Vector3(0, 1.95, 5.8)
 	var desired := focus + offset
-	var query := PhysicsRayQueryParameters3D.create(focus, desired, 1, [get_rid()])
-	var wall := get_world_3d().direct_space_state.intersect_ray(query)
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(focus, desired, 1, [get_rid()])
+	var wall := space.intersect_ray(ray)
+	var candidate := desired
 	if wall.is_empty():
-		_camera.global_position = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
-	else:
-		_camera.global_position = wall.position + wall.normal * 0.24
+		candidate = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
+		# The ideal ray can clear a corner before the eased camera does.
+		ray.to = candidate
+		wall = space.intersect_ray(ray)
+	if not wall.is_empty():
+		# Retreat along the verified line rather than sliding across a corner.
+		var hit: Vector3 = wall.position
+		candidate = hit.move_toward(focus, 0.24)
+	_camera.global_position = candidate
 	_camera.look_at(focus - transform.basis.z * (1.8 if wall.is_empty() else 0.0))
 
 
