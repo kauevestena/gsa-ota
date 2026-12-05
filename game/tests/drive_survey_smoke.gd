@@ -2,6 +2,7 @@ extends SceneTree
 ## Reaches the painted survey views through driving inputs, with no car pose writes.
 
 const SurveyCar = preload("res://street/survey_car.gd")
+const REVIEW_LOOP = preload("res://tests/drive_loop_smoke.gd").ROUTE
 
 const APPROACH := [Vector2(-19, 12), Vector2(-16, 6.5)]
 const NEAR_VIEWS := [
@@ -12,6 +13,7 @@ const CROSS_STREET := [Vector2(-19, -6), Vector2(-24.8, -11), Vector2(-25.84, -1
 const REVERSE_TO_OVERVIEW := [Vector2(-25.84, -8), Vector2(-25.84, -3), Vector2(-25.84, 1.35)]
 var _controls: Dictionary[Key, bool] = {}
 var _distance_m := 0.0
+var _review_route := false
 
 
 func _initialize() -> void:
@@ -24,8 +26,12 @@ func _run() -> void:
 			or not FileAccess.file_exists(test_root.path_join(".ota-depot-test-marker")):
 		_fail("Use the verifier to run this route with isolated saves")
 		return
+	_review_route = "--review-route" in OS.get_cmdline_user_args()
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
+	if _review_route:
+		_review_marker("Title")
+		await _hold(55)
 	var car: SurveyCar = await _enter_car()
 	if not car.occupied:
 		_fail("Could not enter the car")
@@ -40,6 +46,13 @@ func _run() -> void:
 			print("GSA_OTA_DRIVEN_SURVEY_RESTORED")
 			quit()
 		return
+	if _review_route:
+		_review_marker("Enter survey car; start four-corner loop")
+		await _hold(30)
+		for target: Vector2 in REVIEW_LOOP:
+			if not await _drive_or_fail(car, target):
+				return
+		_review_marker("Finish loop; approach the amber survey marks")
 	for target: Vector2 in APPROACH:
 		if not await _drive_or_fail(car, target):
 			return
@@ -47,6 +60,7 @@ func _run() -> void:
 		if not await _drive_or_fail(car, target, true):
 			return
 		await _stop()
+		_review_marker("Brake and capture: amber survey mark")
 		await _tap(KEY_C)
 		if not _expect(status, ["image observation(s) saved."]):
 			return
@@ -56,6 +70,9 @@ func _run() -> void:
 	await _tap(KEY_ENTER)
 	if not _expect(status, ["Delivery refused", "0 Coords"]):
 		return
+	if _review_route:
+		_review_marker("6/12 m²; delivery refused. Recollect from across the street")
+		await _hold(90)
 	for target: Vector2 in CROSS_STREET:
 		if not await _drive_or_fail(car, target):
 			return
@@ -66,11 +83,15 @@ func _run() -> void:
 	if absf(car.speed) > 0.1 or _distance_m < 40.0:
 		_fail("Expected to stop after driving at least 40 m")
 		return
+	_review_marker("Brake and capture: blue overview mark")
 	await _tap(KEY_C)
 	if not _expect(status, ["12/12", "0.030 m", "0 Coords"]):
 		return
 	await _tap(KEY_ENTER)
 	if _expect(status, ["Delivery accepted", "400 Coords"]):
+		if _review_route:
+			_review_marker("12/12 m²; delivery accepted")
+			await _hold(120)
 		print("Survey completed after %.1f m driven under keyboard control." % _distance_m)
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
 		quit()
@@ -79,8 +100,30 @@ func _run() -> void:
 func _enter_car() -> SurveyCar:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
+	if _review_route:
+		_review_marker("Street entry; walk toward the car")
+		var walker: Node3D = current_scene.get_node("Walker")
+		var start := walker.position
+		_key(KEY_A, true)
+		_key(KEY_W, true)
+		await _hold(18)
+		_key(KEY_A, false)
+		_key(KEY_W, false)
+		if walker.position.distance_to(start) < 0.5:
+			_fail("Couldn't walk toward the car")
+		await _hold(28)
 	await _tap(KEY_E)
 	return current_scene.get_node("SurveyCar")
+
+
+func _review_marker(label: String) -> void:
+	if _review_route:
+		print("Review route +%.2f s: %s" % [Engine.get_physics_frames() / 60.0, label])
+
+
+func _hold(frames: int) -> void:
+	for frame in frames:
+		await physics_frame
 
 
 func _drive_or_fail(car: SurveyCar, target: Vector2, precision := false,
