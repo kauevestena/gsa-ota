@@ -1,4 +1,4 @@
-name: Godot boot and MMS camera conformance
+name: Godot street and MMS verification
 on:
   pull_request:
   push:
@@ -40,8 +40,24 @@ jobs:
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
           echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
           python -m pip install -r shared-spec/requirements.txt
-      - name: Boot Godot and check shared camera fixtures
+      - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
+      - name: Render the street route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          if ! command -v xvfb-run >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y xvfb xauth
+          fi
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$GSA_OTA_STREET_CAPTURE"
+          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
+            --path game --script res://tests/street_smoke.gd 2>&1 | tee evidence/street-render.log
+          grep -Fxq 'GSA_OTA_STREET_DROVE' evidence/street-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/on-foot.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/chase-camera.png"
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
