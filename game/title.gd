@@ -12,6 +12,8 @@ func _ready() -> void:
 			return
 		print("GSA_OTA_TITLE_READY")
 		get_tree().quit()
+	elif OS.get_cmdline_user_args().has("--boot-street-smoke"):
+		_open_street.call_deferred()
 
 
 func _start(profile: String) -> void:

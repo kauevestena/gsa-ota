@@ -8,6 +8,13 @@ The original 2001 PlayStation 2 release of GTA III is the primary reference for 
 
 The title opens onto a walkable and drivable São Datum block with a vehicle-mounted facade survey. The separate Depot practice yard teaches the same capture and quality-control loop with a camera cart. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
 
+For a standalone Linux x86_64 playtest, open an Actions run of **Linux playtest package**,
+download `gsa-ota-linux-playtest`, and extract the inner `gsa-ota-linux-x86_64.tar.gz`.
+From the extracted folder run `./gsa-ota.x86_64`. The bundle includes its revision,
+Godot notices, and a checksum alongside the tarball. Maintainers can run the packaging
+workflow manually to build a newer revision. CI boots the extracted title and street,
+but this is not a substitute for playing the route.
+
 Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. Select **Practice yard · Ordinary** or **Practice yard · Calm** to accept or resume the same fixed-camera training job in separate save slots. The practice yard has no hazards in either profile. Select **Explore the Depot Quarter** for the original São Datum block. Use **WASD** to walk or drive, **E** to enter the survey car or exit at a stop, **Space** to brake, and **Esc** to return. Pedestrians use the sidewalks and ambient cars follow an outside lane around the block. In the car, press **F** to start or resume the street facade job, **C** to capture, **Q** for QC, and **Enter** to deliver. The route display shows the car heading, amber near marks and blue overview point. Stop at the amber near marks and then at the blue overview mark. The synthetic exposure uses the roof mount’s actual position with a declared ideal east-facing orientation. The street contract has its own save slot.
 
 - Use **WASD** to roll the camera cart, **Space** for an image exposure and **Q** for quality control. The viewfinder marks the fixed north-facing sensor image.

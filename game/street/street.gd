@@ -53,6 +53,9 @@ func _ready() -> void:
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
+		print("GSA_OTA_STREET_READY")
+		get_tree().quit()
 
 
 func _mark_intersections() -> void:

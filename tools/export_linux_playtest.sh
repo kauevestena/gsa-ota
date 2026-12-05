@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+if [[ $# != 2 ]]; then
+    echo "Usage: bash tools/export_linux_playtest.sh TEMPLATE_DIR OUTPUT_DIR" >&2
+    exit 2
+fi
+
+root=$(cd -- "$(dirname -- "$0")/.." && pwd)
+inputs=$(realpath -- "$1")
+mkdir -p -- "$2"
+output=$(realpath -- "$2")
+godot=${GODOT:-godot}
+version=$("$godot" --version)
+[[ "$version" == 4.7.2.stable.official.ed1daf0bf* ]]
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
+
+archive=Godot_v4.7.2-stable_export_templates.tpz
+(
+    cd "$inputs"
+    sha256sum -c <<'SUMS'
+f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011  Godot_v4.7.2-stable_export_templates.tpz
+b0435e3b3e4e55238f05f4b306f30524a1b2e20147810d436eaa554fa6855c80  GODOT-LICENSE.txt
+cb1980c88089573bcacd7221d777c689bb8bbd778799f24c27fca0fe5f774d6d  GODOT-COPYRIGHT.txt
+SUMS
+)
+templates="$XDG_DATA_HOME/godot/export_templates/4.7.2.stable"
+package="$work/gsa-ota-linux-x86_64"
+mkdir -p -- "$templates" "$package"
+unzip -qj "$inputs/$archive" templates/linux_release.x86_64 templates/version.txt -d "$templates"
+chmod +x "$templates/linux_release.x86_64"
+
+"$godot" --headless --path "$root/game" --import
+"$godot" --headless --path "$root/game" --export-release "Linux Playtest" "$package/gsa-ota.x86_64"
+test -x "$package/gsa-ota.x86_64"
+cp -- "$inputs/GODOT-LICENSE.txt" "$inputs/GODOT-COPYRIGHT.txt" "$package/"
+revision=$(git -C "$root" rev-parse HEAD)
+printf 'Source: %s\nGodot: %s\nPlatform: Linux x86_64\n' "$revision" "$version" > "$package/BUILD.txt"
+cat > "$package/PLAY.txt" <<'PLAY'
+Open a terminal here and run ./gsa-ota.x86_64. No Godot or GTA installation is required.
+Choose Explore the Depot Quarter, then WASD to walk or drive, E to enter or exit the
+survey car at a stop, Space to brake, and Esc to return. In the car, F starts or resumes
+the survey, C captures, Q checks quality, and Enter delivers.
+PLAY
+
+# Test the exact tarball, outside the source tree. The portable executable has its own PCK.
+tar -czf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work" gsa-ota-linux-x86_64
+mkdir "$work/review"
+tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
+(
+    cd "$work/review/gsa-ota-linux-x86_64"
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-smoke 2>&1 | tee "$work/title.log"
+    grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke \
+        2>&1 | tee "$work/street.log"
+    grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
+    if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log"; then
+        exit 1
+    fi
+)
+install -m 0644 "$work/gsa-ota-linux-x86_64.tar.gz" "$output/"
+(cd "$output" && sha256sum gsa-ota-linux-x86_64.tar.gz > SHA256SUMS.txt)
