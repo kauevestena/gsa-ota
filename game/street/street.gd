@@ -1,11 +1,18 @@
 extends Node3D
 
+const SurveyCar = preload("res://street/survey_car.gd")
+const Walker = preload("res://street/walker.gd")
+
 var _asphalt: StandardMaterial3D
 var _concrete: StandardMaterial3D
 var _glass: StandardMaterial3D
 var _steel: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
+var _vehicle_toggle_requested := false
+
+@onready var _walker: Walker = $Walker
+@onready var _car: SurveyCar = $SurveyCar
 
 
 func _ready() -> void:
@@ -89,8 +96,41 @@ func _street_light(point: Vector3) -> void:
 	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint)
 
 
+func _physics_process(_delta: float) -> void:
+	if _vehicle_toggle_requested:
+		_vehicle_toggle_requested = false
+		_change_vehicle()
+	if _car.occupied:
+		$HUD/Driving.text = "WASD  Drive    Space  Brake    E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+	else:
+		$HUD/Driving.text = "E  Enter survey car" if _can_enter_car() else ""
+
+
+func _can_enter_car() -> bool:
+	return _walker.position.distance_to(_car.position) < 3.2
+
+
+func _change_vehicle() -> void:
+	if not _car.occupied:
+		if _can_enter_car():
+			_car.occupied = true
+			_walker.set_riding(true)
+		return
+	if absf(_car.speed) >= 0.35:
+		return
+	for side: float in [-1.0, 1.0]:
+		var exit_position := _car.position + _car.transform.basis.x * side * 1.45
+		exit_position.y = 0.93
+		if _walker.try_exit_at(exit_position, _car.get_rid()):
+			_car.speed = 0.0
+			_car.occupied = false
+			return
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
+	if event is InputEventKey and event.physical_keycode == KEY_E and event.pressed and not event.echo:
+		_vehicle_toggle_requested = true
+	elif event.is_action_pressed("ui_cancel"):
 		get_tree().change_scene_to_file("res://Title.tscn")
 
 

@@ -8,7 +8,7 @@ The original 2001 PlayStation 2 release of GTA III is the primary reference for 
 
 The title offers a keyboard-playable survey cart at the Depot and an early walkable street scene. The Depot proves the survey and save loop that the São Datum block will reuse. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
 
-Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. Select **Ordinary** or **Calm** to accept or resume the same fixed-camera training job in separate save slots. The practice yard has no hazards in either profile. Select **Walk the Depot Quarter** for the original São Datum block. Use **WASD** to walk and **Esc** to return. Driving, street activity, and integrated surveying are pending.
+Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. Select **Ordinary** or **Calm** to accept or resume the same fixed-camera training job in separate save slots. The practice yard has no hazards in either profile. Select **Walk the Depot Quarter** for the original São Datum block. Use **WASD** to walk or drive, **E** to enter the survey car or exit at a stop, **Space** to brake, and **Esc** to return. Street activity and integrated surveying are pending.
 
 - Use **WASD** to roll the camera cart, **Space** for an image exposure and **Q** for quality control. The viewfinder marks the fixed north-facing sensor image.
 - Stop and capture from each orange pad on the near line. Check which cells remain empty, then roll south to the blue overview pad and capture again.
