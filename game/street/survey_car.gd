@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const CameraClearance = preload("res://street/camera_clearance.gd")
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
@@ -96,22 +97,15 @@ func _update_camera(delta: float) -> void:
 	var camera_side := -1.0 if viewing_rear else 1.0
 	var offset := transform.basis * Vector3(0, 1.95, 5.8 * camera_side)
 	var desired := focus + offset
-	var space := get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(focus, desired, 1, [get_rid()])
-	var wall := space.intersect_ray(ray)
-	var candidate := desired
-	if wall.is_empty() and viewing_rear == _viewing_rear:
-		candidate = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
-		# The ideal ray can clear a corner before the eased camera does.
-		ray.to = candidate
-		wall = space.intersect_ray(ray)
-	if not wall.is_empty():
-		# Retreat along the verified line rather than sliding across a corner.
-		var hit: Vector3 = wall.position
-		candidate = hit.move_toward(focus, 0.24)
+	var eased := desired
+	if viewing_rear == _viewing_rear:
+		eased = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
+	var candidate := CameraClearance.resolve(
+		get_world_3d().direct_space_state, focus, desired, eased, get_rid(), 0.24)
+	var look_ahead := 1.8 * camera_side if candidate.is_equal_approx(eased) else 0.0
 	_viewing_rear = viewing_rear
 	_camera.global_position = candidate
-	_camera.look_at(focus - transform.basis.z * (1.8 * camera_side if wall.is_empty() else 0.0))
+	_camera.look_at(focus - transform.basis.z * look_ahead)
 
 
 func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
