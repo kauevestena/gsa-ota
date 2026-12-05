@@ -60,6 +60,8 @@ grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
 run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_WALKED' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_DROVE' "$evidence/street.log"
+run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
+grep -Fxq 'GSA_OTA_CHASE_CORNER_PASS' "$evidence/chase-corner.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 run street-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_loop_smoke.gd
