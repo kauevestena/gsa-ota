@@ -7,6 +7,8 @@ const BRAKING := 12.5
 const COASTING := 2.6
 
 var occupied := false
+var body_paint := "#61755b"
+var show_survey_mount := true
 var speed := 0.0
 var _steering_clearance := BoxShape3D.new()
 
@@ -20,12 +22,13 @@ func _ready() -> void:
 	shape.size = Vector3(1.73, 1.24, 3.82)
 	collider.shape = shape
 	add_child(collider)
-	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), "#61755b")
-	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), "#748571")
+	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), body_paint)
+	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), Color(body_paint).lightened(0.15).to_html(false))
 	_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
-	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), "#61755b")
-	_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
-	_body_part(Vector3(0, 0.858, 0.42), Vector3(0.23, 0.12, 0.17), "#c5b79b")
+	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
+	if show_survey_mount:
+		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+		_body_part(Vector3(0, 0.858, 0.42), Vector3(0.23, 0.12, 0.17), "#c5b79b")
 	_body_part(Vector3(0, -0.03, 1.939), Vector3(0.32, 0.13, 0.02), "#bcb6a3")
 	_body_part(Vector3(0, 0.11, -1.91), Vector3(0.74, 0.12, 0.07), "#343b37")
 	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")

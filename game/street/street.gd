@@ -3,6 +3,7 @@ extends Node3D
 const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
+const AmbientCar = preload("res://street/ambient_car.gd")
 
 var _asphalt: StandardMaterial3D
 var _concrete: StandardMaterial3D
@@ -35,9 +36,41 @@ func _ready() -> void:
 			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
 	_build_frontage()
 	_populate_sidewalks()
+	_start_traffic()
 	for point in [Vector3(-14, 0, -19), Vector3(-14, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-26, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+
+
+func _start_traffic() -> void:
+	# One clockwise lane follows the outside of the block. Tangents round off
+	# the corners so traffic turns into the next street instead of snapping.
+	var route := Curve3D.new()
+	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
+	_traffic_corner(route, Vector3(-18, 0, -27), Vector3.RIGHT)
+	_traffic_corner(route, Vector3(18, 0, -27), Vector3.RIGHT)
+	_traffic_corner(route, Vector3(22, 0, -22), Vector3.BACK)
+	_traffic_corner(route, Vector3(22, 0, 22), Vector3.BACK)
+	_traffic_corner(route, Vector3(18, 0, 27), Vector3.LEFT)
+	_traffic_corner(route, Vector3(-18, 0, 27), Vector3.LEFT)
+	_traffic_corner(route, Vector3(-22, 0, 22), Vector3.FORWARD)
+	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
+	_spawn_traffic("TrafficWest", route, 0.91, "#815c50")
+	_spawn_traffic("TrafficEast", route, 0.47, "#667782")
+
+
+func _traffic_corner(route: Curve3D, where: Vector3, direction: Vector3) -> void:
+	route.add_point(where, -direction * 2.6, direction * 2.6)
+
+
+func _spawn_traffic(id: String, route: Curve3D, phase: float, paint: String) -> void:
+	var car := AmbientCar.new()
+	car.name = id
+	car.route = route
+	car.start_fraction = phase
+	car.body_paint = paint
+	car.show_survey_mount = false
+	add_child(car)
 
 
 func _populate_sidewalks() -> void:
