@@ -6,9 +6,15 @@ Start with the [development handoff](docs/bootstrap.md) for the first Godot mile
 
 ## First runnable build
 
-This build has an original title screen and the camera and synthetic facade survey services. It does not yet include driving or playable surveys. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
+This build has an original title screen and a keyboard-playable, first-person survey cart at the Depot. It does not yet include road vehicles, external assets or full city driving. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
 
-Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. To reproduce the headless boot and both conformance gates:
+Use the official **standard**, non-.NET Godot 4.7.2 build. To open the title, run `godot --path game`. Select **Ordinary** or **Calm** to accept or resume the same fixed-camera training job in separate save slots. The practice yard has no hazards in either profile.
+
+- Use **WASD** to roll the camera cart, **Space** for an image exposure and **Q** for quality control. The viewfinder marks the fixed north-facing sensor image.
+- Stop and capture from each orange pad on the near line. Check which cells remain empty, then roll south to the blue overview pad and capture again.
+- Press **Enter** to deliver after QC approves. **Esc** returns to the title; the slot restores saved observations and settlement, and the cart returns to the near line.
+
+To reproduce the headless boot, both conformance gates and the input-driven Depot smoke:
 
 ```sh
 git clone https://github.com/kauevestena/gsa-spec.git ../gsa-spec
@@ -18,10 +24,10 @@ bash tools/verify.sh ../gsa-spec
 ```
 
 Set `GODOT` to the executable path if it is not on PATH. The evaluator reads the adapter's `evidence/camera-results.json` and checks all 17 shared cases; the game code and adapter do not read the expected answers. The runner also checks the origin-relative ENU-to-Godot conversion at large map coordinates.
-The facade replay reads a separate reference file only for QC, writes `evidence/facade-results.json`, and checks 13 actions at nine probes. Its serialization check is a JSON round trip; it does not exercise a save menu or files written during play.
+The facade replay reads a separate reference file only for QC, writes `evidence/facade-results.json`, and checks 13 actions at nine probes. Its serialization check is a JSON round trip. The separate Depot smoke uses the title, keyboard mappings and actual save files under a disposable user-data directory. A second Godot process checks the restored settlement in each profile.
 
 | Scope | MTA reference | OTA evidence |
 | --- | --- | --- |
 | MMS-02 / camera Gate A: projection, rays and triangulation | `5902c76aacb48dd28774aa9d3c078663ad6262f7` tracks the shared camera fixture, with Lua 5.1/5.4 verification. | Same Gate A inputs and external evaluator, with a headless title boot. |
 | Facade acquisition, QC, recollection and settlement (Gate B) | MTA uses real Lua services with simulated engine boundaries. | The headless shared replay reaches 6/12 m², rejects a blurred pass, recollects to 12/12 m² and preserves one 400-Coords payout across reload. |
-| Actual play | Requires an interactive MTA client. | No playable mission or human playtest yet. |
+| Actual play | Requires an interactive MTA client. | Depot survey is keyboard-playable; an automated Godot route exercises both profiles and game restart. Human playtest pending. |

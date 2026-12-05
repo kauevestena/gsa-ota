@@ -12,7 +12,7 @@ const MAX_BLUR_PX := 2.0
 
 
 static func capture(id: String, feature: String, center: Array, origin: Array,
-		velocity: Array, tick: int) -> Dictionary:
+		velocity: Array, sample_time_s: float) -> Dictionary:
 	var sample := _sample(center, origin, velocity)
 	if sample.has("reason"):
 		return sample
@@ -29,7 +29,7 @@ static func capture(id: String, feature: String, center: Array, origin: Array,
 			cells.append(cell + 1)
 	return {"id": id, "feature": feature, "center_enu_m": origin.duplicate(),
 		"pixel": sample.pixel, "cells": cells, "blur_px": sample.blur_px, "qualified": true,
-		"calibration": CALIBRATION_ID, "orientation": PLATFORM, "time_s": tick,
+		"calibration": CALIBRATION_ID, "orientation": PLATFORM, "time_s": sample_time_s,
 		"exposure_s": EXPOSURE_S, "pose_source": "ideal"}
 
 
