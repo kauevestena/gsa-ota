@@ -5,6 +5,13 @@ const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
 
+# Keep the existing camera viewpoints. Recess just the west curbs so the
+# parked survey car and walking lanes occupy different parts of the section.
+const BLOCK_WEST_CURB := -14.45
+const BLOCK_EAST_CURB := 15.5
+const OUTER_WEST_FRONTAGE := -29.5
+const OUTER_WEST_CURB := -27.35
+
 var _asphalt: StandardMaterial3D
 var _concrete: StandardMaterial3D
 var _glass: StandardMaterial3D
@@ -26,9 +33,14 @@ func _ready() -> void:
 	_trim = _surface(Color("#6d6255"))
 	_paint = _surface(Color("#b4a476"))
 	_box(self, Vector3(0, -0.3, 0), Vector3(140, 0.6, 155), _asphalt, true)
-	_box(self, Vector3(0, 0.03, 0), Vector3(31, 0.06, 43), _concrete)
+	var center_x := (BLOCK_WEST_CURB + BLOCK_EAST_CURB) * 0.5
+	_box(self, Vector3(center_x, 0.03, 0),
+		Vector3(BLOCK_EAST_CURB - BLOCK_WEST_CURB, 0.06, 43), _concrete).name = "BlockSidewalk"
+	var west_x := (OUTER_WEST_FRONTAGE + OUTER_WEST_CURB) * 0.5
+	_box(self, Vector3(west_x, 0.03, 0),
+		Vector3(OUTER_WEST_CURB - OUTER_WEST_FRONTAGE, 0.06, 73), _concrete).name = "WestOuterSidewalk"
+	_box(self, Vector3(27.5, 0.03, 0), Vector3(4, 0.06, 73), _concrete)
 	for side in [-1, 1]:
-		_box(self, Vector3(side * 27.5, 0.03, 0), Vector3(4, 0.06, 73), _concrete)
 		_box(self, Vector3(0, 0.03, side * 34), Vector3(50, 0.06, 5), _concrete)
 		for step in range(-4, 5):
 			_box(self, Vector3(side * 20, 0.01, step * 5), Vector3(0.11, 0.02, 2.7), _paint)
@@ -37,8 +49,8 @@ func _ready() -> void:
 	_build_frontage()
 	_populate_sidewalks()
 	_start_traffic()
-	for point in [Vector3(-14, 0, -19), Vector3(-14, 0, 18), Vector3(14, 0, 19),
-			Vector3(14, 0, -18), Vector3(-26, 0, -4), Vector3(26, 0, 6)]:
+	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
+			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
 
 
@@ -77,9 +89,9 @@ func _populate_sidewalks() -> void:
 	var walkers := Node3D.new()
 	walkers.name = "Pedestrians"
 	add_child(walkers)
-	_add_pedestrian(walkers, -14.55, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065")
-	_add_pedestrian(walkers, -14.90, 0.71, 1.35, "#536267", "#424247", "#825a4b")
-	_add_pedestrian(walkers, -26.20, 0.28, 1.10, "#735049", "#424950", "#b28465")
+	_add_pedestrian(walkers, -14.06, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065")
+	_add_pedestrian(walkers, 27.0, 0.71, 1.35, "#536267", "#424247", "#825a4b")
+	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
 	_add_pedestrian(walkers, 14.55, 0.49, 1.40, "#6a6352", "#464e51", "#855942")
 	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#4c4543", "#b79471")
 
@@ -243,7 +255,7 @@ func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardM
 
 
 func _box(parent: Node3D, center: Vector3, size: Vector3,
-		material: StandardMaterial3D, solid: bool = false) -> void:
+		material: StandardMaterial3D, solid: bool = false) -> MeshInstance3D:
 	var geometry := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
@@ -260,3 +272,4 @@ func _box(parent: Node3D, center: Vector3, size: Vector3,
 		shape.size = size
 		collision.shape = shape
 		body.add_child(collision)
+	return geometry

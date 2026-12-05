@@ -13,6 +13,7 @@ const CROSS_STREET := [Vector2(-19, -6), Vector2(-24.8, -11), Vector2(-25.84, -1
 const REVERSE_TO_OVERVIEW := [Vector2(-25.84, -8), Vector2(-25.84, -3), Vector2(-25.84, 1.35)]
 var _controls: Dictionary[Key, bool] = {}
 var _distance_m := 0.0
+var _min_curb_gap_m := INF
 var _review_route := false
 
 
@@ -60,6 +61,8 @@ func _run() -> void:
 		if not await _drive_or_fail(car, target, true):
 			return
 		await _stop()
+		if not _check_west_curb_clearance(car):
+			return
 		_review_marker("Brake and capture: amber survey mark")
 		await _tap(KEY_C)
 		if not _expect(status, ["image observation(s) saved."]):
@@ -80,6 +83,8 @@ func _run() -> void:
 		if not await _drive_or_fail(car, target, true, true):
 			return
 	await _stop()
+	if not _check_west_curb_clearance(car):
+		return
 	if absf(car.speed) > 0.1 or _distance_m < 40.0:
 		_fail("Expected to stop after driving at least 40 m")
 		return
@@ -93,6 +98,7 @@ func _run() -> void:
 			_review_marker("12/12 m²; delivery accepted")
 			await _hold(120)
 		print("Survey completed after %.1f m driven under keyboard control." % _distance_m)
+		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
 		quit()
 
@@ -124,6 +130,33 @@ func _review_marker(label: String) -> void:
 func _hold(frames: int) -> void:
 	for frame in frames:
 		await physics_frame
+
+
+func _check_west_curb_clearance(car: SurveyCar) -> bool:
+	var inner: MeshInstance3D = current_scene.get_node("BlockSidewalk")
+	var outer: MeshInstance3D = current_scene.get_node("WestOuterSidewalk")
+	var inner_edge := inner.global_position.x + inner.get_aabb().position.x
+	var outer_edge := outer.global_position.x + outer.get_aabb().end.x
+	# Include the wheels and bumpers, not just the floor collision shape.
+	for x in [-0.95, 0.95]:
+		for z in [-2.0, 2.0]:
+			var corner := car.to_global(Vector3(x, 0.0, z))
+			var gap := minf(corner.x - outer_edge, inner_edge - corner.x)
+			_min_curb_gap_m = minf(_min_curb_gap_m, gap)
+			if gap < 0.06:
+				_fail("Survey car extends past a west curb at %s; road limits %.2f to %.2f" %
+					[corner, outer_edge, inner_edge])
+				return false
+	# The pedestrians interpolate these straight lanes. Checking both endpoints
+	# keeps their full walking widths behind the curbs for the entire path.
+	for pedestrian in current_scene.get_node("Pedestrians").get_children():
+		for endpoint: Vector3 in [pedestrian.start, pedestrian.finish]:
+			if endpoint.x >= 0.0:
+				continue
+			if endpoint.x - 0.32 < inner_edge and endpoint.x + 0.32 > outer_edge:
+				_fail("West walking lane intrudes on the survey road at %s" % endpoint)
+				return false
+	return true
 
 
 func _drive_or_fail(car: SurveyCar, target: Vector2, precision := false,
