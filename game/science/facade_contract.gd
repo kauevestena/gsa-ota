@@ -29,6 +29,7 @@ func submit(observation: Dictionary) -> String:
 func process() -> Dictionary:
 	var points: Dictionary = {}
 	var area := 0
+	var cell_ids: Dictionary = {}
 	var qualified := 0
 	for feature in FEATURES:
 		var samples: Array[Dictionary] = []
@@ -41,10 +42,11 @@ func process() -> Dictionary:
 			for cell in observation.cells:
 				cells[int(cell)] = true
 		area += cells.size()
+		cell_ids[feature] = cells.keys()
 		var solved := _best_pair(samples)
 		if not solved.is_empty():
 			points[feature] = solved.enu_m
-	return {"points": points, "area_m2": area, "qualified": qualified, "total": _observations.size()}
+	return {"points": points, "area_m2": area, "qualified": qualified, "total": _observations.size(), "cell_ids": cell_ids}
 
 
 ## qc is the internal evaluator's decision for the current product.
@@ -77,7 +79,10 @@ func save_json() -> String:
 
 
 func restore_json(serialized: String) -> bool:
-	var saved: Variant = JSON.parse_string(serialized)
+	var parser := JSON.new()
+	if parser.parse(serialized) != OK:
+		return false
+	var saved: Variant = parser.data
 	if not saved is Dictionary or saved.get("version") != 1 or not saved.get("settled") is bool:
 		return false
 	if not saved.get("observations") is Array or saved.observations.size() > MAX_OBSERVATIONS:

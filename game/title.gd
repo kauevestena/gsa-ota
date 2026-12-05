@@ -2,9 +2,16 @@ extends Control
 
 
 func _ready() -> void:
+	$Center/Content/Ordinary.pressed.connect(_start.bind("ordinary"))
+	$Center/Content/Calm.pressed.connect(_start.bind("calm"))
 	if OS.get_cmdline_user_args().has("--boot-smoke"):
 		if $Center/Content/GameTitle.text != "GSA OTA":
 			get_tree().quit(1)
 			return
 		print("GSA_OTA_TITLE_READY")
 		get_tree().quit()
+
+
+func _start(profile: String) -> void:
+	get_tree().set_meta("survey_profile", profile)
+	get_tree().change_scene_to_file("res://training/training.tscn")

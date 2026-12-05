@@ -49,3 +49,11 @@ rm -f "$evidence/facade-results.json"
 run facade.log "$godot" --headless --path "$root/game" --script res://science/facade_conformance.gd -- \
   "$facade/inputs.json" "$facade/evaluation.json" "$evidence/facade-results.json" "$revision"
 "$python" "$spec/tools/check_facade.py" --results "$evidence/facade-results.json"
+export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
+touch "$GSA_OTA_TEST_DATA/.ota-depot-test-marker"
+run depot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd
+grep -Fxq 'GSA_OTA_DEPOT_PASS Ordinary' "$evidence/depot.log"
+grep -Fxq 'GSA_OTA_DEPOT_PASS Calm' "$evidence/depot.log"
+run depot-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd -- --resume-only
+grep -Fxq 'GSA_OTA_DEPOT_REOPENED Ordinary' "$evidence/depot-reopen.log"
+grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
