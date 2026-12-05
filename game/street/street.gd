@@ -46,6 +46,7 @@ func _ready() -> void:
 			_box(self, Vector3(side * 20, 0.01, step * 5), Vector3(0.11, 0.02, 2.7), _paint)
 		for step in range(-3, 4):
 			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
+	_add_road_wear()
 	_mark_intersections()
 	_build_frontage()
 	_populate_sidewalks()
@@ -90,6 +91,61 @@ func _mark_intersections() -> void:
 	markings.material_override = _surface(Color("#aba897"), 0.39, 16)
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(markings)
+
+
+func _add_road_wear() -> void:
+	# Art only. Real markings sit higher so lane, crossing and survey cues stay
+	# readable. Keep the collision on the original slab and batch the overlays.
+	var patches: Array[Transform3D] = []
+	for repair: Vector4 in [
+			Vector4(-23.1, 8.6, 2.9, 6.1), Vector4(-22.7, 12.0, 2.3, 1.5),
+			Vector4(-17.9, -10.1, 2.45, 5.8), Vector4(-17.4, -13.1, 1.6, 1.1),
+			Vector4(23.0, -4.5, 2.4, 8.2), Vector4(17.5, 12.4, 2.15, 4.1),
+			Vector4(-4.7, -29.5, 8.0, 2.15), Vector4(8.5, 25.2, 6.2, 2.1)]:
+		var yaw := deg_to_rad(2.5 if patches.size() % 2 == 0 else -2.0)
+		# Tiny height ordering keeps adjoining repairs from sharing one depth.
+		patches.append(Transform3D(Basis(Vector3.UP, yaw) *
+			Basis.from_scale(Vector3(repair.z, 0.002, repair.w)),
+			Vector3(repair.x, 0.005 + 0.001 * (patches.size() % 2), repair.y)))
+	_road_batch("AsphaltRepairs", BoxMesh.new(), _surface(Color("#55554f"), 0.39, 37), patches)
+
+	var rims: Array[Transform3D] = []
+	var lids: Array[Transform3D] = []
+	var slots: Array[Transform3D] = []
+	for cover: Vector2 in [
+			Vector2(-21.8, 11.5), Vector2(-18.6, -3.4), Vector2(-23.1, -17.0),
+			Vector2(6.1, -28.9), Vector2(23.0, -7.6), Vector2(-2.1, 24.8)]:
+		rims.append(Transform3D(Basis.from_scale(Vector3(0.9, 0.006, 0.9)),
+			Vector3(cover.x, 0.012, cover.y)))
+		lids.append(Transform3D(Basis.from_scale(Vector3(0.71, 0.006, 0.71)),
+			Vector3(cover.x, 0.016, cover.y)))
+		for offset: float in [-0.13, 0.0, 0.13]:
+			slots.append(Transform3D(Basis.from_scale(Vector3(0.40, 0.002, 0.025)),
+				Vector3(cover.x, 0.020, cover.y + offset)))
+	var disk := CylinderMesh.new()
+	disk.height = 1.0
+	disk.radial_segments = 12
+	disk.rings = 0
+	var iron := _surface(Color("#363b39"))
+	_road_batch("UtilityCoverRims", disk, iron, rims)
+	_road_batch("UtilityCoverLids", disk, _surface(Color("#5e5a50"), 0.26, 15), lids)
+	_road_batch("UtilityCoverSlots", BoxMesh.new(), iron, slots)
+
+
+func _road_batch(batch_name: String, mesh: Mesh, material: Material,
+		transforms: Array[Transform3D]) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = transforms.size()
+	for index in transforms.size():
+		batch.set_instance_transform(index, transforms[index])
+	var detail := MultiMeshInstance3D.new()
+	detail.name = batch_name
+	detail.multimesh = batch
+	detail.material_override = material
+	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(detail)
 
 
 func _start_traffic() -> void:
