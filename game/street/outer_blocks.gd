@@ -35,6 +35,7 @@ func _ready() -> void:
 		materials.append(wall)
 	var roof := StandardMaterial3D.new()
 	roof.albedo_color = Color("#606761")
+	var windows: Array[Transform3D] = []
 	for index in BLOCKS.size():
 		var ground: Vector3 = BLOCKS[index][0]
 		var size: Vector3 = BLOCKS[index][1]
@@ -42,9 +43,47 @@ func _ready() -> void:
 			materials[index % materials.size()], true)
 		_add_box(ground + Vector3.UP * size.y, Vector3(size.x + 0.2, 0.4, size.z + 0.2),
 			roof, false)
+		_add_inward_windows(windows, ground, size, index % 3)
 		if index % 3 == 0:
 			_add_box(ground + Vector3(-size.x * 0.15, size.y + 0.9, 0),
 				Vector3(size.x * 0.38, 1.8, size.z * 0.31), roof, false)
+
+	_build_window_batch(windows)
+
+
+func _add_inward_windows(windows: Array[Transform3D], ground: Vector3,
+		size: Vector3, pattern: int) -> void:
+	var faces_x := absf(ground.x) > absf(ground.z)
+	var normal := Vector3(-signf(ground.x), 0, 0) if faces_x else Vector3(0, 0, -signf(ground.z))
+	var tangent := Vector3.UP.cross(normal)
+	var width := size.z if faces_x else size.x
+	var depth := size.x if faces_x else size.z
+	var bays := maxi(2, int(width / (2.65 + 0.50 * pattern)))
+	var trim := Basis(tangent * (1.06 + 0.19 * pattern), Vector3.UP * 1.22, normal * 0.04)
+	var face := ground + normal * (depth * 0.5 + 0.022)
+	for floor_index in range(1, int((size.y - 0.35) / 2.65)):
+		for bay in bays:
+			var offset := (float(bay) + 0.5) * width / bays - width * 0.5
+			var center := face + tangent * offset + Vector3.UP * (1.37 + floor_index * 2.65)
+			windows.append(Transform3D(trim, center))
+
+
+func _build_window_batch(windows: Array[Transform3D]) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = BoxMesh.new()
+	batch.instance_count = windows.size()
+	for index in windows.size():
+		batch.set_instance_transform(index, windows[index])
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("#454e48")
+	glass.roughness = 0.96
+	var instances := MultiMeshInstance3D.new()
+	instances.name = "OuterFacadeWindows"
+	instances.multimesh = batch
+	instances.material_override = glass
+	instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(instances)
 
 
 func _add_box(center: Vector3, size: Vector3, material: Material, solid: bool) -> void:
