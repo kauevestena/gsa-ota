@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+const FootstepAudio = preload("res://street/footstep_audio.gd")
 const WALK_SPEED := 4.5
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 
@@ -9,6 +10,7 @@ var _arms: Array[Node3D] = []
 var _legs: Array[Node3D] = []
 var _stride := 0.0
 var _capsule := CapsuleShape3D.new()
+var _footsteps: FootstepAudio
 
 
 func _ready() -> void:
@@ -19,6 +21,10 @@ func _ready() -> void:
 	add_child(collision)
 	add_child(_avatar)
 	_build_avatar()
+	if DisplayServer.get_name() != "headless":
+		_footsteps = FootstepAudio.new()
+		_footsteps.position = Vector3.DOWN * 0.8
+		add_child(_footsteps)
 	_camera.position = position + CAMERA_OFFSET
 	_camera.look_at(position + Vector3.UP * 0.45)
 
@@ -28,6 +34,9 @@ func set_riding(riding: bool) -> void:
 	collision_layer = 0 if riding else 1
 	visible = not riding
 	velocity = Vector3.ZERO
+	if _footsteps != null:
+		_footsteps.stop()
+		_footsteps.reset_stride()
 
 
 func try_exit_at(target: Vector3, vehicle: RID) -> bool:
@@ -52,7 +61,11 @@ func _physics_process(delta: float) -> void:
 	velocity.x = movement.x * WALK_SPEED
 	velocity.z = movement.z * WALK_SPEED
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * delta
+	var previous := global_position
 	move_and_slide()
+	if _footsteps != null and is_on_floor():
+		var displacement := global_position - previous
+		_footsteps.walk(Vector2(displacement.x, displacement.z).length())
 	if movement != Vector3.ZERO:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-movement.x, -movement.z), minf(1.0, delta * 12.0))
 		_stride += delta * 13.0
