@@ -17,7 +17,7 @@ app=${GODOT:-godot}
   printf 'Godot: %s\n' "$("$app" --version)"
   printf 'Platform: %s\n' "$(uname -sm)"
   printf 'Renderer: GL Compatibility; 30 FPS; normal keyboard actions. Encoded size reported below.\n'
-  printf 'Route: title, walk, four corners, brake and capture, recollect, deliver.\n'
+  printf 'Route: title, walk, four corners, brake and capture, recollect, deliver, return to title.\n'
 } | tee "$out/review-route.log"
 timeout 210s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
   --display-driver x11 --audio-driver Dummy --fixed-fps 30 --resolution 800x450 \
@@ -25,8 +25,8 @@ timeout 210s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
   --script res://tests/drive_survey_smoke.gd -- --review-route \
   2>&1 | tee -a "$out/review-route.log"
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$out/review-route.log"
-if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$out/review-route.log"; then
-  echo 'Unexpected Godot error during recording' >&2
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$out/review-route.log"; then
+  echo 'Unexpected Godot error or leaked instance during recording' >&2
   exit 1
 fi
 ffmpeg -hide_banner -loglevel error -y -i "$runtime/route.avi" \
