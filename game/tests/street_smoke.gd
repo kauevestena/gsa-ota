@@ -16,10 +16,16 @@ func _run() -> void:
 	await scene_changed
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	var pedestrian: Node3D = current_scene.get_node("Pedestrians").get_child(0)
+	var starting_walk := pedestrian.position
 	if not await _capture("on-foot"):
 		quit(1)
 		return
 	if not await _drive(walker, car):
+		quit(1)
+		return
+	if absf(pedestrian.position.z - starting_walk.z) < 1.0 or not is_equal_approx(pedestrian.position.x, starting_walk.x):
+		push_error("Sidewalk pedestrian did not follow the route")
 		quit(1)
 		return
 	var initial := walker.position
