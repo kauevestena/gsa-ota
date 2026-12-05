@@ -97,6 +97,12 @@ func _run() -> void:
 		if _review_route:
 			_review_marker("12/12 m²; delivery accepted")
 			await _hold(120)
+			_review_marker("Return to the title")
+			_key(KEY_ESCAPE, true)
+			await scene_changed
+			_key(KEY_ESCAPE, false)
+			# Let Movie Maker mix the stopped audio streams before it closes.
+			await _hold(18)
 		print("Survey completed after %.1f m driven under keyboard control." % _distance_m)
 		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
