@@ -82,8 +82,8 @@ func _ready() -> void:
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
 	var torso := _form(_body, Vector3.ZERO, [
 		Vector4(0.891, 0.138 * profile.z, 0.088 * profile.w, 0.012),
-		Vector4(0.904, 0.155 * profile.z, 0.104 * profile.w, 0.013),
-		Vector4(0.932, 0.156 * profile.z, 0.105 * profile.w, 0.011),
+		Vector4(0.904, 0.158 * profile.z, 0.107 * profile.w, 0.013),
+		Vector4(0.932, 0.160 * profile.z, 0.109 * profile.w, 0.011),
 		Vector4(0.975, 0.155 * lerpf(profile.z, profile.y, 0.54), 0.104 * profile.w, 0.008),
 		Vector4(1.035, 0.157 * profile.y, 0.103 * profile.w, 0.006),
 		Vector4(1.160, 0.164 * lerpf(profile.y, profile.x, 0.43), 0.110 * profile.w, -0.005),
@@ -96,7 +96,8 @@ func _ready() -> void:
 	var hips := _form(_leg_rig, Vector3.ZERO, [
 		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
 		Vector4(0.902, 0.148 * profile.z, 0.097 * profile.w, 0.013),
-		Vector4(0.961, 0.147 * profile.z, 0.094 * profile.w, 0.007)], pants, 12)
+		Vector4(0.945, 0.141 * profile.z, 0.090 * profile.w, 0.009),
+		Vector4(0.954, 0.121 * profile.z, 0.071 * profile.w, 0.006)], pants, 12)
 	hips.name = "StreetWaist"
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.413, 0.084, 0.070, 0.001), Vector4(1.475, 0.070, 0.061, 0),
@@ -250,8 +251,9 @@ func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
-		Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)],
-		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0]))
+		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
+		Vector4(0.032, 0.050, 0.055, 0.004)],
+		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]))
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
 

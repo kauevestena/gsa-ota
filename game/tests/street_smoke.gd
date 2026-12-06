@@ -200,7 +200,7 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 				return _fail("Waist weight reached the chest")
 		if hem.size() != 12 or intermediate.size() != 3:
 			return _fail("Jacket hem lacked a full pelvis ring and three soft transition rings")
-		for pose in 4:
+		for pose in 5:
 			match pose:
 				0:
 					model.stride(0.0, 0.0, 0.0)
@@ -211,6 +211,8 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 					model.jog(0.23, 1.0)
 				3:
 					model.seated_at_wheel(0.7, Vector3(-0.18, 1.29, -0.39), Vector3(0.18, 1.29, -0.39))
+				4:
+					model.jog(0.16 + model.face_id * 0.14, 1.0)
 			var skin_transform := rig.get_bone_global_pose(1) * torso.skin.get_bind_pose(1)
 			for point: Vector3 in hem:
 				var intended := model._leg_rig.to_global(point)
@@ -218,11 +220,57 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 				if attached.distance_to(intended) > 0.001:
 					return _fail("Jacket hem slid away from the pelvis in pose " + str(pose))
 				rigid_error = maxf(rigid_error, torso.to_global(point).distance_to(intended))
+			if not _verify_waist_layers(model, torso, skin_transform, pose == 3):
+				return false
 		model.stride(0.0, 0.0, 0.0)
 	if rigid_error < 0.009:
 		return _fail("Waist regression did not exercise visible torso/hip separation")
 	print("Waist rigid control would slide %.3f m" % rigid_error)
 	print("GSA_OTA_FITTED_WAIST_PASS")
+	return true
+
+
+# Sample the upper trouser vertices where cloth layers should cover one
+# another. The seated thighs legitimately project past the bottom hem.
+func _verify_waist_layers(model: StreetHuman, torso: MeshInstance3D, pelvis_pose: Transform3D,
+		seated: bool) -> bool:
+	var reference := model._leg_rig
+	var arrays := torso.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var skin_points := PackedVector3Array()
+	var jacket_to_hip := reference.transform.affine_inverse() * model._body.transform
+	for i in points.size():
+		var vertex := points[i]
+		skin_points.append(jacket_to_hip * vertex.lerp(pelvis_pose * vertex, weights[i * 4 + 1]))
+	var garments: Array[MeshInstance3D] = [reference.get_node("StreetWaist")]
+	if not seated:
+		for hip in model._hips:
+			garments.append(hip.get_node("TrouserCloth"))
+	for garment in garments:
+		var to_hip := reference.global_transform.affine_inverse() * garment.global_transform
+		for vertex: Vector3 in garment.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			# Knee-weighted vertices cannot reach the waist in these poses.
+			if garment.name == "TrouserCloth" and vertex.y < -0.26:
+				continue
+			var point := to_hip * vertex
+			if point.y < 0.916 or point.y > 1.0:
+				continue
+			var origin := Vector3(0.0, point.y, 0.0)
+			var distance := origin.distance_to(point)
+			if distance < 0.001:
+				continue
+			var ray := (point - origin) / distance
+			var edge := 0.0
+			for k in range(0, indices.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(origin, ray,
+					skin_points[indices[k]], skin_points[indices[k + 1]], skin_points[indices[k + 2]])
+				if hit != null:
+					edge = maxf(edge, origin.distance_to(hit))
+			if distance - edge > 0.001:
+				return _fail("Trousers broke through the jacket above the hem: %s, %s, seated %s, %.3f m" %
+					[model.outfit_id, garment.name, seated, distance - edge])
 	return true
 
 
