@@ -421,7 +421,40 @@ func _verify_hair_paint(model: StreetHuman) -> bool:
 		var u := Vector3(uv[indices[j]].x, uv[indices[j + 1]].x, uv[indices[j + 2]].x)
 		if maxf(u.x, maxf(u.y, u.z)) - minf(u.x, minf(u.y, u.z)) > 0.08:
 			return _fail("Hair UVs smear a triangle across the wraparound seam")
+	if model.face_id == 4 and not _verify_close_crop(model, shell):
+		return false
 	return true
+
+
+func _verify_close_crop(model: StreetHuman, shell: MeshInstance3D) -> bool:
+	var face := model._head_pivot.get_node("FaceSkin") as MeshInstance3D
+	var bare := face.mesh.get_faces()
+	var covered := shell.mesh.get_faces()
+	var min_clearance := INF
+	var max_clearance := -INF
+	for y: float in [0.148, 0.157, 0.169, 0.180, 0.191, 0.201, 0.208, 0.213]:
+		for step in 72:
+			var angle := TAU * (step + 0.25) / 72.0
+			var direction := Vector3(cos(angle), 0, sin(angle))
+			var from := Vector3(0, y, 0.013) + 0.25 * direction
+			var skin_distance := _radial_distance(from, -direction, bare)
+			var hair_distance := _radial_distance(from, -direction, covered)
+			if is_inf(skin_distance) or is_inf(hair_distance):
+				return _fail("Close crop left a hole in the covered scalp")
+			var separation := skin_distance - hair_distance
+			min_clearance = minf(min_clearance, separation)
+			max_clearance = maxf(max_clearance, separation)
+	print("GSA_OTA_CLOSE_CROP_CLEARANCE ", 1000.0 * min_clearance, " to ", 1000.0 * max_clearance, " mm")
+	return (min_clearance > 0.0003 and max_clearance < 0.011) or _fail("Close crop cut into the scalp or stood too far above it")
+
+
+func _radial_distance(origin: Vector3, direction: Vector3, triangles: PackedVector3Array) -> float:
+	var nearest := INF
+	for i in range(0, triangles.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(origin, direction, triangles[i], triangles[i + 1], triangles[i + 2])
+		if hit is Vector3:
+			nearest = minf(nearest, origin.distance_to(hit))
+	return nearest
 
 
 func _verify_cast_blinks(sample: Array[StreetHuman]) -> bool:
@@ -1468,6 +1501,15 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	var profile := view.get_texture().get_image()
 	if profile == null or profile.is_empty() or profile.save_png(_capture_dir.path_join("street-headwear-profiles.png")) != OK:
 		return _fail("Could not render the cast's headwear from the side")
+	for i in figures.size():
+		figures[i].rotation_degrees.y = [145.0, -151.0, 145.0, -166.0, 151.0, -155.0][i]
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var rear := view.get_texture().get_image()
+	if rear == null or rear.is_empty() or rear.save_png(_capture_dir.path_join("street-headwear-rear.png")) != OK:
+		return _fail("Could not render the back of the cast's haircuts")
+
 	view.size = Vector2i(960, 540)
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 64.0
