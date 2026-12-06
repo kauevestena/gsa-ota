@@ -90,9 +90,13 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	var triangle_count := 0
 	var outfits := {}
 	var heads := {}
+	var headwear := {}
 	for model in sample:
 		outfits[model.outfit_id] = true
 		heads[model.face_id] = true
+		headwear[model.headwear_id] = true
+		if not _verify_head_silhouette(model):
+			return false
 		if not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
@@ -110,6 +114,9 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if heads.size() != sample.size() or not heads.has(0):
 		return _fail("The street cast reused the same head profile")
 	print("GSA_OTA_STREET_FACES_PASS ", heads.keys())
+	if headwear.size() != sample.size() or not headwear.has("field cap"):
+		return _fail("The cast reused the same hair or hat")
+	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
@@ -118,6 +125,31 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if _capture_dir.is_empty():
 		return true
 	return await _capture_character_lineup(sample)
+
+
+func _verify_head_silhouette(model: StreetHuman) -> bool:
+	var crown := model._head_pivot.get_node_or_null("Headwear") as Node3D
+	if crown == null:
+		return _fail("Missing individual head silhouettes")
+	var low := Vector3.INF
+	var high := -Vector3.INF
+	var summit := Vector3.ZERO
+	for part: MeshInstance3D in crown.find_children("*", "MeshInstance3D", true, false):
+		for point in part.mesh.get_faces():
+			var local := crown.to_local(part.to_global(point))
+			low = low.min(local)
+			high = high.max(local)
+			if local.y > summit.y:
+				summit = local
+	var shaped := false
+	match model.face_id:
+		0: shaped = low.z < -0.16 and high.y > 0.22
+		1: shaped = summit.x < -0.012 and high.y > 0.24
+		2: shaped = high.x - low.x > 0.18 and high.y > 0.267
+		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260
+		4: shaped = high.y < 0.228 and low.z > -0.096
+		5: shaped = high.z > 0.15 and low.y < -0.08
+	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
 
 
 func _verify_face_paint(model: StreetHuman) -> bool:
@@ -310,8 +342,12 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-faces.png")) != OK:
 		view.queue_free()
 		return _fail("Could not render the street character faces")
+	var heads_ok := await _capture_head_angles(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
+	if not heads_ok:
+		view.queue_free()
+		return false
 	var poses_ok := await _capture_arm_cloth(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_foot_contacts(view, camera)
@@ -319,6 +355,36 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	for i in figures.size():
+		var model := figures[i]
+		model.rotation_degrees.y = [61.0, -66.0, 73.0, -71.0, 78.0, -132.0][i]
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var profile := view.get_texture().get_image()
+	if profile == null or profile.is_empty() or profile.save_png(_capture_dir.path_join("street-headwear-profiles.png")) != OK:
+		return _fail("Could not render the cast's headwear from the side")
+	view.size = Vector2i(960, 540)
+	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	camera.fov = 64.0
+	camera.position = Vector3(0, 1.57, -7.5)
+	camera.look_at(Vector3(0, 0.97, 0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.92
+		model.rotation_degrees.y = [20.0, -26.0, 38.0, -35.0, 57.0, -145.0][i]
+		model.stride(0.70 + i * 0.50, 0.65, 0.28)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var distance := view.get_texture().get_image()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
+		return _fail("Could not render the cast at street-camera distance")
+	return true
 
 
 func _capture_arm_cloth(view: SubViewport, camera: Camera3D) -> bool:
