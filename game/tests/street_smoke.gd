@@ -126,7 +126,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
-			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample):
+			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -431,6 +431,57 @@ func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
 				break
 		if not touches:
 			return _fail("Blink lifted an eye detail off the face")
+	return true
+
+
+func _verify_neckline(sample: Array[StreetHuman]) -> bool:
+	var largest := 0.0
+	for model in sample:
+		var mesh: MeshInstance3D = model._body.get_node_or_null("StreetNeck")
+		var collar: MeshInstance3D = model._body.get_node_or_null("StreetCollar")
+		var rig := model._neck_rig
+		if mesh == null or collar == null or rig == null or mesh.skin.get_bind_count() != 2:
+			return _fail("The collar and head are not joined by a tapered flexible neck")
+		var neck := mesh.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = neck[Mesh.ARRAY_VERTEX]
+		var weights: PackedFloat32Array = neck[Mesh.ARRAY_WEIGHTS]
+		var collar_pose := collar.transform
+		var bounds := collar.mesh.get_aabb()
+		var intermediate := 0
+		for yaw: float in [-0.55, 0.55]:
+			model.look_sideways(yaw)
+			model._head_pivot.rotation.x = 0.065 if yaw > 0.0 else -0.065
+			model._fit_neck()
+			if not collar.transform.is_equal_approx(collar_pose):
+				return _fail("The collar was pulled off the shoulders")
+			var head_local := model._head_pivot.transform.affine_inverse()
+			var head_rigid := Transform3D(model._head_pivot.basis.orthonormalized(), model._head_pivot.position)
+			var pivot := model._head_pivot.position
+			var pose := rig.get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
+			for i in vertices.size():
+				var v := vertices[i]
+				var w := weights[i * 4 + 1]
+				var result := v.lerp(pose * v, w)
+				if v.y <= bounds.end.y and v.distance_to(result) > 0.0001:
+					return _fail("The neck pulled out of the collar")
+				if w > 0.02 and w < 0.98:
+					intermediate += 1
+				if w > 0.98:
+					if not result.is_equal_approx(head_rigid * (v - pivot)):
+						return _fail("The upper neck slipped instead of turning with the head")
+					var joined := head_local * result
+					if joined.y < 0.031 or joined.y > 0.058 or absf(joined.x) > 0.061 or absf(joined.z) > 0.059:
+						return _fail("The neck rim left the skull envelope")
+					largest = maxf(largest, result.distance_to(v))
+		if intermediate < 50:
+			return _fail("No blend between neck base and head")
+		model.look_sideways(0.0)
+		model._head_pivot.rotation.x = 0.0
+		model._fit_neck()
+	if largest < 0.023:
+		return _fail("The upper neck did not deform with head movement")
+	print("Neck upper rim moved %.3f m with the head while the collar stayed anchored." % largest)
+	print("GSA_OTA_FITTED_NECKLINE_PASS")
 	return true
 
 
@@ -1033,6 +1084,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		heads_ok = await _capture_lip_contours(view, camera, figures)
 	if heads_ok:
 		heads_ok = await _capture_ear_profiles(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_neckline(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -1199,6 +1252,32 @@ func _capture_ear_profiles(view: SubViewport, camera: Camera3D, figures: Array[S
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-ear-profiles.png")) != OK:
 		return _fail("Could not render ears in profile with a glasses temple")
 	print("GSA_OTA_RENDERED_EAR_PROFILES_PASS")
+	return true
+
+
+func _capture_neckline(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1200, 390)
+	camera.size = 0.45
+	camera.position = Vector3(0.0, 1.47, -5.0)
+	camera.look_at(Vector3(0.0, 1.47, 0.0))
+	for i in figures.size():
+		var model := figures[i]
+		model.visible = i in [0, 1, 3, 5]
+		var placement: float = [0.50, 0.18, 0.0, -0.18, 0.0, -0.50][i]
+		var yaw: float = [0.0, -0.48, 0.0, 0.55, 0.0, -0.40][i]
+		model.position.x = placement
+		model.rotation_degrees.y = [0.0, -10.0, 0.0, 36.0, 0.0, -25.0][i]
+		model.look_sideways(yaw)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var member := figures[3]
+	if not _verify_rendered_skin(member._body.get_node("StreetNeck"), member._neck_rig, 0.023):
+		return false
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-neckline.png")) != OK:
+		return _fail("Could not render the fitted collar and turning neck")
+	print("GSA_OTA_RENDERED_NECKLINE_PASS")
 	return true
 
 
