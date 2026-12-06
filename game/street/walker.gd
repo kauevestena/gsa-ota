@@ -10,6 +10,7 @@ const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 var _avatar := StreetHuman.new()
 var _gait := 0.0
 var _stride := 0.0
+var _rest_clock := 0.0
 var _capsule := CapsuleShape3D.new()
 var _footsteps: FootstepAudio
 
@@ -37,6 +38,9 @@ func set_riding(riding: bool) -> void:
 	collision_layer = 0 if riding else 1
 	visible = not riding
 	velocity = Vector3.ZERO
+	if riding:
+		_gait = 0.0
+		_rest_clock = 0.0
 	if _footsteps != null:
 		_footsteps.stop()
 		_footsteps.reset_stride()
@@ -78,6 +82,8 @@ func _physics_process(delta: float) -> void:
 		_stride += 13.0 * ground_step / WALK_SPEED
 	_gait = move_toward(_gait, float(walking), delta * 8.0)
 	_avatar.stride(_stride, _gait, 0.48)
+	_rest_clock += delta
+	_avatar.rest(_rest_clock, 1.0 - _gait if is_on_floor() else 0.0)
 	_update_camera(delta)
 
 
