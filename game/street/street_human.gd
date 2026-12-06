@@ -85,6 +85,7 @@ var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
 var _shoulder_rest: Array[Transform3D] = []
+var _arms_reaching := false
 
 
 func _ready() -> void:
@@ -397,6 +398,7 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> v
 		_ankles[side].rotation.x = -0.04
 		_fit_ankle(side)
 		_reach_at_wheel(side, left_grip if side == 0 else right_grip)
+	_arms_reaching = true
 
 
 func _reach_at_wheel(side: int, target: Vector3) -> void:
@@ -537,6 +539,12 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 	_body.rotation.x = -profile.x * amount
 	_body.rotation.y = -sin(phase) * 0.044 * profile.y * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
+	# Reaching for the wheel writes the full shoulder basis. Restore the
+	# authored roll and scale before returning to a phase-only arm swing.
+	if _arms_reaching:
+		for side in 2:
+			_shoulders[side].transform = _shoulder_rest[side]
+		_arms_reaching = false
 	for side in 2:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w

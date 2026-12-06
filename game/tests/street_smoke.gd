@@ -184,6 +184,8 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 	var torso_lean: Array[float] = []
 	for variant in range(1, sample.size()):
 		var model := sample[variant]
+		for side in 2:
+			model._shoulders[side].transform = model._shoulder_rest[side]
 		var stride_length := (0.90 + float(model.variant % 5) * 0.025) * model.scale.x
 		var high := Vector2(-INF, -INF)
 		var low := Vector2(INF, INF)
@@ -197,6 +199,14 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 		var amplitude := (high - low) * 0.5
 		left_amplitudes.append(amplitude.x)
 		torso_lean.append(-model._body.rotation.x)
+		var test_distance := stride_length * 0.23
+		model.walk(test_distance, 1.0)
+		var expected: Array[Transform3D] = [model._shoulders[0].transform, model._shoulders[1].transform]
+		model.seated_at_wheel(0.65, Vector3(-0.18, 1.29, -0.39), Vector3(0.18, 1.29, -0.39))
+		model.walk(test_distance, 1.0)
+		for side in 2:
+			if not model._shoulders[side].transform.is_equal_approx(expected[side]):
+				return _fail("A seated reach leaked into the next walking pose")
 		if variant == 2 and (amplitude.x >= 0.42 * amplitude.y or min_elbow < 0.39):
 			return _fail("The commuter still swings the strap-side arm like the other arm")
 		model.walk(stride_length * 0.2, 0.0)
