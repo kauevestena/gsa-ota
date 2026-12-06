@@ -33,7 +33,7 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_foot_contacts() or not _verify_swing_boundaries() or \
-		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
+		not _verify_ramp_footfalls() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -2155,7 +2155,6 @@ func _verify_foot_contacts() -> bool:
 	var intervals := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		var stride_length := (0.90 + float(actor.variant % 5) * 0.025) * model.scale.x
 		for leg in 2:
 			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
 			var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -2164,7 +2163,7 @@ func _verify_foot_contacts() -> bool:
 				var onwards := 3.0 + float(frame) * 0.019
 				actor._sample_pose(return_offset + actor._time_at_distance(onwards))
 				for side in 2:
-					var phase := fposmod((onwards + leg * actor._route_length) / stride_length + side * 0.5, 1.0)
+					var phase := fposmod(model.route_gait(onwards, actor._route_length).x + side * 0.5, 1.0)
 					var ankle := model._ankles[side]
 					var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
 					var toe_gap := ankle.to_global(Vector3(0, -StreetHuman.SOLE_HEIGHT, -0.183)).y - actor.global_position.y
@@ -2197,14 +2196,15 @@ func _verify_swing_boundaries() -> bool:
 	var samples := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		var stride_length := (0.90 + float(actor.variant % 5) * 0.025) * model.scale.x
+		var at_five := model.route_gait(5.0, actor._route_length)
+		var stride := at_five.z * model.scale.x
 		for leg in 2:
 			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
 			for side in 2:
-				var cycle_offset := float(leg) * actor._route_length + float(side) * stride_length * 0.5
-				var cycle_start := ceilf((5.0 + cycle_offset) / stride_length) * stride_length - cycle_offset
+				var cycle := at_five.x + float(side) * 0.5
+				var cycle_start := 5.0 + (ceilf(cycle) - cycle) * stride
 				for boundary: float in [StreetHuman.STANCE_FRACTION, 1.0]:
-					var time_at := return_offset + actor._time_at_distance(cycle_start + boundary * stride_length)
+					var time_at := return_offset + actor._time_at_distance(cycle_start + boundary * stride)
 					var lift_off := boundary < 1.0
 					var swing_side := 1.0 if lift_off else -1.0
 					var ankle := model._ankles[side]
@@ -2233,6 +2233,61 @@ func _verify_swing_boundaries() -> bool:
 	print("Shoe swing starts and finishes smoothly (%d contacts): max %.2f mm / 60 Hz frame, %.3f mm / tenth-frame." %
 		[samples, worst_step * 1000.0, worst_substep * 1000.0])
 	print("GSA_OTA_SMOOTH_SWING_BOUNDARIES_PASS")
+	return true
+
+
+# Check the start and stop strips separately from the steady walk and
+# the in-place turn; a good nominal stride can still skate at a ramp.
+func _verify_ramp_footfalls() -> bool:
+	var drift := 0.0
+	var join := 0.0
+	var contacts := 0
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		var model := actor._avatar
+		for leg in 2:
+			var offset := float(leg) * (actor._travel_time + actor._turn_time)
+			for settling in [false, true]:
+				var start := actor._travel_time - actor._ease_time if settling else 0.0
+				var planted_before: Array[bool] = [false, false]
+				var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+				for step in range(1, 65):
+					var elapsed := start + actor._ease_time * float(step) / 65.0
+					actor._sample_pose(offset + elapsed)
+					var walked := actor.position.distance_to(actor.finish if leg == 1 else actor.start)
+					var cycle := model.route_gait(walked, actor._route_length).x
+					var full_sole := false
+					for side in 2:
+						var ankle := model._ankles[side]
+						var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+						var toe := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)).y - actor.global_position.y
+						var heel := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)).y - actor.global_position.y
+						var sole_grounded := maxf(absf(toe), absf(heel)) < 0.001
+						full_sole = full_sole or sole_grounded
+						var fraction := fposmod(cycle + 0.5 * side, 1.0)
+						var planted := fraction > 0.004 and fraction < StreetHuman.STANCE_FRACTION - 0.004
+						if minf(toe, heel) < -0.001 or (planted and not sole_grounded):
+							return _fail("A ramp step lost the sidewalk: " + model.outfit_id)
+						if planted and planted_before[side]:
+							drift = maxf(drift, sole.distance_to(previous[side]))
+							contacts += 1
+						previous[side] = sole
+						planted_before[side] = planted
+					if not full_sole:
+						return _fail("Both feet left the sidewalk on a walking ramp: " + model.outfit_id)
+				var at := offset + (actor._travel_time if settling else 0.0)
+				actor._sample_pose(at - 0.001)
+				var left := model._ankles[0].global_position
+				var right := model._ankles[1].global_position
+				actor._sample_pose(at + 0.001)
+				join = maxf(join, maxf(left.distance_to(model._ankles[0].global_position),
+					right.distance_to(model._ankles[1].global_position)))
+		actor._sample_pose(actor._elapsed)
+	if contacts < 1000 or drift > 0.001 or join > 0.002:
+		return _fail("Walking ramp measured %.3f mm stance drift and %.3f mm at the turn join over %d pairs" %
+			[drift * 1000.0, join * 1000.0, contacts])
+	print("Walking ramp: %.3f mm planted drift and %.3f mm at the turn join over %d stance pairs." %
+		[drift * 1000.0, join * 1000.0, contacts])
+	print("GSA_OTA_PLANTED_RAMP_FOOTFALLS_PASS")
 	return true
 
 

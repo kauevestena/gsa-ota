@@ -48,6 +48,9 @@ const SHIN := 0.385
 const SOLE_HEIGHT := 0.068
 const HIP_HEIGHT := 0.884
 const STANCE_FRACTION := 0.55
+const ROUTE_ENDPOINT_PHASE := (STANCE_FRACTION - 0.5) * 0.5
+const ROUTE_SHORT_CYCLES := 0.65
+const ROUTE_END_RATIO := 0.86
 const JOG_CYCLE_METRES := 2.36
 const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
@@ -395,11 +398,32 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 		_fit_ankle(side)
 
 
-func walk(distance: float, amount: float) -> void:
+# Cycle phase, route cycle count and nominal local cycle length. A
+# route ends in the same double-support phase in which it starts.
+func route_gait(distance: float, route_length: float) -> Vector3:
+	var nominal := 0.90 + float(variant % 5) * 0.025
+	var travel := distance / scale.x
+	var route_metres := route_length / scale.x
+	if route_metres <= nominal * 3.0:
+		return Vector3(travel / nominal, 0.0, nominal)
+	var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
+	var cycles := roundf(route_metres / nominal + 2.0 * end_discount)
+	var middle := route_metres / (cycles - 2.0 * end_discount)
+	var start_metres := ROUTE_SHORT_CYCLES * middle * ROUTE_END_RATIO
+	var cycle := (travel - start_metres) / middle + ROUTE_SHORT_CYCLES
+	if travel < start_metres:
+		cycle = _route_end_cycle(maxf(0.0, travel) / middle)
+	elif travel > route_metres - start_metres:
+		cycle = cycles - _route_end_cycle(maxf(0.0, route_metres - travel) / middle)
+	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
+
+
+func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	# Two footfalls per cycle. During stance, the foot moves back in local
 	# coordinates by exactly the distance the person moves forward in world space.
 	var stride_length := 0.90 + float(variant % 5) * 0.025
-	var cycle := distance / (scale.x * stride_length)
+	var route := route_gait(distance, route_length)
+	var cycle := route.x
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
 	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
 	# As the weight passes over each shoe, let the chest follow it across
@@ -419,7 +443,8 @@ func walk(distance: float, amount: float) -> void:
 	_leg_rig.rotation = Vector3(0.0, sin(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5)) *
 		hip_turn * smoothstep(0.15, 0.65, amount), 0.0)
 	var counterpose := absf(_leg_rig.rotation.y) > 0.000001
-	if not _walk_shoes(cycle, stride_length, amount, counterpose):
+	var route_shoes := route.y > 0.0 and _route_walk_shoes(cycle, distance / scale.x, route.y, route.z)
+	if not route_shoes and not _walk_shoes(cycle, stride_length, amount, counterpose):
 		# Keep the original targets even if a future style cannot reach
 		# both of them with its hips turned.
 		_leg_rig.rotation.y = 0.0
@@ -435,6 +460,67 @@ func walk(distance: float, amount: float) -> void:
 			target.z -= 0.04 * sin(PI * grip_weight)
 			_reach_arm(0, _body.to_global(target))
 			_arms_reaching = true
+
+
+# Keep contacts in route-distance space, shrinking just the setup and
+# settle steps. At each stationary endpoint both full soles share the
+# turning rig's original anchor positions.
+func _route_end_distance(cycle: float) -> float:
+	var discount := 1.0 - ROUTE_END_RATIO
+	return cycle * (1.0 - 2.0 * discount + discount * cycle / ROUTE_SHORT_CYCLES)
+
+
+# Invert the endpoint distance curve, matching phase speed where the
+# shorter step blends into the ordinary middle of the route.
+func _route_end_cycle(distance: float) -> float:
+	var discount := 1.0 - ROUTE_END_RATIO
+	var slope := 1.0 - 2.0 * discount
+	return 2.0 * distance / (slope + sqrt(slope * slope + 4.0 * discount * distance / ROUTE_SHORT_CYCLES))
+
+
+func _route_stance_anchor(touch: float, cycles: float, middle: float) -> float:
+	if touch <= 0.0:
+		return 0.0
+	var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
+	var length := middle * (cycles - 2.0 * end_discount)
+	if touch + STANCE_FRACTION >= cycles:
+		return length
+	var center := touch + STANCE_FRACTION * 0.5
+	if center < ROUTE_SHORT_CYCLES:
+		return _route_end_distance(center) * middle
+	if center > cycles - ROUTE_SHORT_CYCLES:
+		return length - _route_end_distance(cycles - center) * middle
+	return (center - end_discount) * middle
+
+
+func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float) -> bool:
+	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
+	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
+	var extra_drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	if extra_drop > 0.09:
+		return false
+	_body.position.y -= extra_drop
+	_leg_rig.position.y -= extra_drop
+	return hold_jog_shoe(0, left) and hold_jog_shoe(1, right)
+
+
+func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, middle: float) -> Transform3D:
+	var phase := fposmod(cycle + 0.5 * side, 1.0)
+	var touchdown := cycle - phase - ROUTE_ENDPOINT_PHASE
+	var step_start := _route_stance_anchor(touchdown, cycles, middle)
+	var track := step_start
+	var lift := 0.0
+	var roll := 0.0
+	if phase > STANCE_FRACTION:
+		var step_end := _route_stance_anchor(touchdown + 1.0, cycles, middle)
+		var swing := inverse_lerp(STANCE_FRACTION, 1.0, phase)
+		track = lerpf(step_start, step_end, smoothstep(0.0, 1.0, swing))
+		var length_ratio := minf(absf(step_end - step_start) / middle, 1.0)
+		lift = 0.105 * length_ratio * pow(sin(PI * swing), 2.0)
+		roll = 0.13 * length_ratio * sin(TAU * swing) * sin(PI * swing)
+	var hip := _hips[side].position
+	var target := Transform3D(Basis(Vector3.RIGHT, roll), Vector3(hip.x, SOLE_HEIGHT + lift, hip.z + travel - track))
+	return global_transform * target
 
 
 func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose: bool) -> bool:
