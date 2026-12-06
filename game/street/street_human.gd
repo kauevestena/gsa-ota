@@ -25,6 +25,20 @@ const BODY_PROFILES := [
 	Vector4(0.98, 0.88, 0.89, 0.95), Vector4(0.94, 1.02, 1.15, 1.08),
 ]
 
+# Per resident: forward lean, chest twist, left and right arm swing.
+# Keep the work jacket's existing measured narrow-sidewalk envelope.
+const WALK_STYLES := [
+	Vector4(0.000, 1.00, 1.00, 1.00), # Work jacket: relaxed.
+	Vector4(0.070, 0.64, 0.32, 0.98), # Commuter: one arm near the strap.
+	Vector4(0.037, 1.28, 1.25, 1.25), # Dock worker: broad counter-swing.
+	Vector4(0.099, 0.91, 1.10, 1.18), # Track jacket: inclined, bent elbows.
+	Vector4(-0.026, 0.72, 0.73, 0.84), # Quilted vest: upright, small swing.
+]
+const WALK_ELBOW_BIAS := [
+	Vector2.ZERO, Vector2(0.34, 0.012), Vector2(0.028, 0.034),
+	Vector2(0.17, 0.19), Vector2(0.065, 0.056),
+]
+
 const THIGH := 0.424
 const SHIN := 0.385
 const SOLE_HEIGHT := 0.068
@@ -347,7 +361,9 @@ func walk(distance: float, amount: float) -> void:
 	var stride_length := 0.90 + float(variant % 5) * 0.025
 	var cycle := distance / (scale.x * stride_length)
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
-	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount)
+	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
+	# Pitch around the waist, not the floor. Legs retain the original solve.
+	_body.position.z -= sin(_body.rotation.x) * 0.95
 	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
 	_body.position.y = -dip
 	_leg_rig.position.y = -dip
@@ -510,16 +526,22 @@ func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
 	return true
 
 
-func _swing_upper_body(phase: float, amount: float) -> void:
+func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
+	var profile := Vector4(0.0, 1.0, 1.0, 1.0)
+	var elbow_bias := Vector2.ZERO
+	if walking and not surveyor:
+		profile = WALK_STYLES[variant % WALK_STYLES.size()]
+		elbow_bias = WALK_ELBOW_BIAS[variant % WALK_ELBOW_BIAS.size()]
 	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(sin(phase))) * amount, 0.0)
-	_body.rotation.x = 0.0
-	_body.rotation.y = -sin(phase) * 0.044 * amount
+	_body.rotation.x = -profile.x * amount
+	_body.rotation.y = -sin(phase) * 0.044 * profile.y * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
 	for side in 2:
 		var step := sin(phase + PI * side)
-		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount
-		_bend_elbow(side, 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount)
+		var arm_gain := profile.z if side == 0 else profile.w
+		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
+		_bend_elbow(side, 0.10 + step_offset + (maxf(0.0, -step) * 0.17 * arm_gain + elbow_bias[side]) * amount)
 
 
 # Apply over a freshly sampled gait pose. The pelvis and legs don't move

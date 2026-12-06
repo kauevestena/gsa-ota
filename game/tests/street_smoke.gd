@@ -124,7 +124,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
-	if not _verify_cast_builds(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
+	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
@@ -176,6 +176,39 @@ func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
 	print("GSA_OTA_DISTINCT_BODY_BUILDS_PASS")
 	print("Visual shoulder span %.3f–%.3f m, waist %.3f–%.3f m, chest depth %.3f–%.3f m" %
 		[low.x, high.x, low.y, high.y, low.w, high.w])
+	return true
+
+
+func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
+	var left_amplitudes: Array[float] = []
+	var torso_lean: Array[float] = []
+	for variant in range(1, sample.size()):
+		var model := sample[variant]
+		var stride_length := (0.90 + float(model.variant % 5) * 0.025) * model.scale.x
+		var high := Vector2(-INF, -INF)
+		var low := Vector2(INF, INF)
+		var min_elbow := INF
+		for step in 24:
+			model.walk(stride_length * float(step) / 24.0, 1.0)
+			var arms := Vector2(model._shoulders[0].rotation.x, model._shoulders[1].rotation.x)
+			high = high.max(arms)
+			low = low.min(arms)
+			min_elbow = minf(min_elbow, model._arm_rigs[0].get_bone_pose_rotation(1).get_angle())
+		var amplitude := (high - low) * 0.5
+		left_amplitudes.append(amplitude.x)
+		torso_lean.append(-model._body.rotation.x)
+		if variant == 2 and (amplitude.x >= 0.42 * amplitude.y or min_elbow < 0.39):
+			return _fail("The commuter still swings the strap-side arm like the other arm")
+		model.walk(stride_length * 0.2, 0.0)
+		if absf(model._body.rotation.x) > 0.001 or absf(model._shoulders[0].rotation.x) > 0.001:
+			return _fail("Walking attitude did not release before a stop")
+		model.stride(0.0, 0.0, 0.0)
+	if left_amplitudes[2] < left_amplitudes[4] + 0.14 or \
+			torso_lean[3] - torso_lean[4] < 0.11:
+		return _fail("Upper-body walking silhouettes lack distinct carriage")
+	print("Resident walks: strap side %.2f rad vs dock %.2f rad; track/vest lean difference %.2f rad" %
+		[left_amplitudes[1], left_amplitudes[2], torso_lean[3] - torso_lean[4]])
+	print("GSA_OTA_RESIDENT_GAIT_VARIATION_PASS")
 	return true
 
 
@@ -1119,6 +1152,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		heads_ok = await _capture_neckline(view, camera, figures)
 	if heads_ok:
 		heads_ok = await _capture_shoulder_roll(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_resident_gaits(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -1338,6 +1373,30 @@ func _capture_shoulder_roll(view: SubViewport, camera: Camera3D, figures: Array[
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-rounded-shoulders.png")) != OK:
 		return _fail("Could not render the rounded shoulder contour in motion and at the wheel")
 	print("GSA_OTA_RENDERED_ROUNDED_SHOULDERS_PASS")
+	return true
+
+
+func _capture_resident_gaits(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1200, 440)
+	camera.size = 1.91
+	camera.position = Vector3(0.0, 1.22, -5.0)
+	camera.look_at(Vector3(0.0, 0.91, 0.0))
+	for phase in 2:
+		for i in figures.size():
+			var model := figures[i]
+			model.visible = i != 0
+			model.position = Vector3((3 - i) * 0.91, 0.0, 0.0)
+			model.rotation_degrees.y = -66.0
+			model.look_sideways(0.0)
+			var stride_length := (0.90 + float(model.variant % 5) * 0.025) * model.scale.x
+			model.walk(stride_length * (0.03 + float(phase) * 0.5), 1.0)
+		for frame in 6:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		var still := view.get_texture().get_image()
+		if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-resident-gaits-%d.png" % phase)) != OK:
+			return _fail("Could not render both phases of resident gait")
+	print("GSA_OTA_RENDERED_RESIDENT_GAITS_PASS")
 	return true
 
 
