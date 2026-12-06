@@ -4,6 +4,7 @@ const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
+const SatchelCheck = preload("res://tests/street_satchel_check.gd")
 
 var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 
@@ -27,6 +28,9 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
+		quit(1)
+		return
+	if not SatchelCheck.verify(current_scene.get_node("Pedestrians").get_child(1)):
 		quit(1)
 		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
