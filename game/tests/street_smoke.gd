@@ -124,7 +124,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
-	if not _verify_cast_builds(sample):
+	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -199,6 +199,59 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
+
+
+func _verify_cast_blinks(sample: Array[StreetHuman]) -> bool:
+	var start_times := {}
+	for model in sample:
+		var start: float = StreetHuman.FIRST_BLINK[model.face_id]
+		start_times[start] = true
+		if model._eye_marks.size() != 4 or model._closed_lids.size() != 2 or \
+				not is_equal_approx(model._blink_at(start + 0.074), 1.0) or \
+				model._blink_at(start + 0.033) < 0.35 or model._blink_at(start + 0.033) > 0.65 or \
+				not is_zero_approx(model._blink_at(start + 0.205)):
+			return _fail("Blink did not close quickly, then fully reopen")
+		var head_basis := model._head_pivot.basis
+		model._pose_eyelids(0.5)
+		for mark in model._eye_marks:
+			if not mark.visible or mark.scale.y > 0.6 or mark.scale.y < 0.5:
+				return _fail("The half-closed blink jumped directly to a hidden eye")
+			if not _paint_stays_on_face(model, mark):
+				return false
+		model._pose_eyelids(1.0)
+		for mark in model._eye_marks:
+			if mark.visible:
+				return _fail("A closed eyelid left visible eye whites")
+		for lid in model._closed_lids:
+			if not lid.visible:
+				return _fail("A closed eyelid was missing its narrow crease")
+		model._pose_eyelids(0.0)
+		if not model._head_pivot.basis.is_equal_approx(head_basis):
+			return _fail("Blink incorrectly changed the head direction")
+		for mark in model._eye_marks:
+			if not mark.visible or not mark.scale.is_equal_approx(Vector3.ONE):
+				return _fail("An eye did not fully reopen")
+	if start_times.size() != sample.size():
+		return _fail("The cast blinked in sync")
+	print("GSA_OTA_STAGGERED_BLINKS_PASS")
+	return true
+
+
+func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
+	var skin_mesh: MeshInstance3D = model._head_pivot.get_node("FaceSkin")
+	var triangles := skin_mesh.mesh.get_faces()
+	for original: Vector3 in mark.mesh.get_faces():
+		var vertex := mark.transform * original
+		var touches := false
+		for i in range(0, triangles.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(vertex - Vector3.BACK * 0.0005,
+				Vector3.BACK, triangles[i], triangles[i + 1], triangles[i + 2])
+			if hit != null and absf(vertex.z - hit.z) <= 0.003:
+				touches = true
+				break
+		if not touches:
+			return _fail("Blink lifted an eye detail off the face")
+	return true
 
 
 func _verify_face_paint(model: StreetHuman) -> bool:
@@ -425,7 +478,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if not heads_ok:
 		view.queue_free()
 		return false
-	var poses_ok := await _capture_relaxed_hands(view, camera)
+	var poses_ok := await _capture_blink_poses(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_relaxed_hands(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_jog_turn(view, camera)
 	if poses_ok:
@@ -488,6 +543,31 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
 		return _fail("Could not render the cast at street-camera distance")
+	return true
+
+
+func _capture_blink_poses(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1080, 400)
+	camera.size = 0.24
+	camera.position = Vector3(0, 1.623, -5)
+	camera.look_at(Vector3(0, 1.623, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	for i in 3:
+		var model := StreetHuman.new()
+		model.position.x = (1.0 - i) * 0.213
+		model.skin = Color("#ae8065")
+		model.hair = Color("#382e28")
+		stage.add_child(model)
+		model.set_process(false)
+		model._pose_eyelids([0.0, 0.55, 1.0][i])
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-eyelid-poses.png")) != OK:
+		return _fail("Could not render open, half-closed and closed eye poses")
 	return true
 
 
