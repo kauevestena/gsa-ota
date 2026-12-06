@@ -26,7 +26,7 @@ func _run() -> void:
 	if not await _capture("on-foot"):
 		quit(1)
 		return
-	if not await _verify_street_humans(walker):
+	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
 		quit(1)
 		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
@@ -89,6 +89,26 @@ func _run() -> void:
 	print("GSA_OTA_STREET_WALKED")
 	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _verify_character_sky_bounce() -> bool:
+	var light := current_scene.get_node_or_null("CastSkyBounce") as DirectionalLight3D
+	if (light == null or light.shadow_enabled or light.light_cull_mask != StreetHuman.SKY_BOUNCE_LAYER
+			or light.light_energy < 0.18 or light.light_energy > 0.28 or light.light_specular != 0.0):
+		return _fail("Character fill should be a soft, non-glossy street light")
+	var character_pieces := 0
+	for mesh: GeometryInstance3D in current_scene.find_children("*", "GeometryInstance3D", true, false):
+		var ancestor: Node = mesh.get_parent()
+		while ancestor != null and not ancestor is StreetHuman:
+			ancestor = ancestor.get_parent()
+		var cast_piece := ancestor != null
+		if bool(mesh.layers & StreetHuman.SKY_BOUNCE_LAYER) != cast_piece or mesh.layers & 1 == 0:
+			return _fail("Street sky bounce changed visibility or lit the wrong geometry: " + str(mesh.get_path()))
+		character_pieces += int(cast_piece)
+	if character_pieces < 100:
+		return _fail("Character fill audit missed the active cast")
+	print("GSA_OTA_CHARACTER_SKY_BOUNCE_PASS %d cast pieces, no scenery" % character_pieces)
+	return true
 
 
 func _verify_street_humans(walker: Node3D) -> bool:

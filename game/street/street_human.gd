@@ -6,6 +6,8 @@ const Wardrobe = preload("res://street/street_wardrobe.gd")
 const Footwear = preload("res://street/street_footwear.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
+# Keep the ordinary visibility layer as well as the street sky-bounce layer.
+const SKY_BOUNCE_LAYER := 1 << 1
 # Six original adult casting profiles. (Overall width, face length, jaw
 # width, nose projection); these are deliberately independent of skin tone.
 const HEADS := [
@@ -169,6 +171,8 @@ func _ready() -> void:
 		_knees.append(knee)
 		_ankles.append(ankle)
 		_shoulders.append(shoulder)
+	for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		piece.layers |= SKY_BOUNCE_LAYER
 
 
 func _process(delta: float) -> void:
