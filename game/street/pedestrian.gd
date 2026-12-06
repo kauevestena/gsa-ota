@@ -129,7 +129,7 @@ func _sample_pose(elapsed: float) -> void:
 	var fraction := walked / _route_length
 	position = finish.lerp(start, fraction) if return_leg else start.lerp(finish, fraction)
 	rotation.y = leg_heading
-	_avatar.walk(walked + (_route_length if return_leg else 0.0), speed_ratio)
+	_avatar.walk(walked, speed_ratio, _route_length)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio)
 
 
