@@ -113,6 +113,24 @@ func _build_cabin() -> void:
 	_wheel = _part(Vector3(-0.32, 0.364, -0.175), rim, "#303632")
 	_wheel.rotation.x = deg_to_rad(53.0)
 	_wheel.name = "SteeringWheel"
+	var dash_mount := Vector3(-0.32, 0.267, -0.666)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.026
+	shaft.bottom_radius = 0.036
+	shaft.height = dash_mount.distance_to(_wheel.position)
+	shaft.radial_segments = 8
+	var column := _part(dash_mount.lerp(_wheel.position, 0.5), shaft, "#424944")
+	column.name = "SteeringColumn"
+	column.basis = Basis(Quaternion(Vector3.UP, (_wheel.position - dash_mount).normalized()))
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.034
+	hub.bottom_radius = 0.032
+	hub.height = 0.030
+	hub.radial_segments = 8
+	var center := MeshInstance3D.new()
+	center.mesh = hub
+	center.material_override = _wheel.material_override
+	_wheel.add_child(center)
 	var bar := BoxMesh.new()
 	bar.size = Vector3(0.19, 0.012, 0.024)
 	var spoke := MeshInstance3D.new()

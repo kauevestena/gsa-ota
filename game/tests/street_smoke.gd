@@ -1247,6 +1247,11 @@ func _verify_seated_driver(car: SurveyCar) -> bool:
 
 
 func _verify_wheel_grip(car: SurveyCar) -> bool:
+	var column: MeshInstance3D = car.get_node_or_null("SteeringColumn")
+	var shaft := column.mesh as CylinderMesh if column != null else null
+	if shaft == null or column.to_global(Vector3.UP * shaft.height * 0.5).distance_to(
+			car._wheel.global_position) > 0.001:
+		return _fail("The steering column did not reach the wheel hub")
 	for side in 2:
 		var anchor := SurveyCar.WHEEL_LEFT if side == 0 else SurveyCar.WHEEL_RIGHT
 		var target := car._wheel.to_global(anchor)
