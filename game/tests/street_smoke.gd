@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Pedestrian = preload("res://street/pedestrian.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 
@@ -25,6 +26,9 @@ func _run() -> void:
 		quit(1)
 		return
 	if not await _verify_street_humans(walker):
+		quit(1)
+		return
+	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
 		quit(1)
 		return
 	if not await _cannot_enter_through_wall(walker, car):
@@ -167,9 +171,67 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	image = view.get_texture().get_image()
-	view.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-faces.png")) != OK:
+		view.queue_free()
 		return _fail("Could not render the street character faces")
+	for figure in figures:
+		figure.queue_free()
+	var turn_ok := await _capture_turn_poses(view, camera)
+	view.queue_free()
+	return turn_ok
+
+
+func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(960, 540)
+	camera.size = 2.25
+	camera.position = Vector3(0, 1.12, -5)
+	camera.look_at(Vector3(0, 0.875, 0))
+	for i in 3:
+		var actor := Pedestrian.new()
+		var lane := (1.0 - i) * 0.99
+		actor.start = Vector3(lane, 0, 4.0)
+		actor.finish = Vector3(lane, 0, 0)
+		actor.variant = 2
+		actor.jacket = Color("#735049")
+		view.add_child(actor)
+		actor.set_process(false)
+		var at: float = [actor._travel_time - 0.40,
+			actor._travel_time + actor._turn_time * 0.43,
+			actor._travel_time + actor._turn_time + 0.38][i]
+		actor._sample_pose(at)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-turn.png")) != OK:
+		return _fail("Could not render the pedestrian turn poses")
+	return true
+
+
+func _verify_pedestrian_turn(pedestrian: Pedestrian) -> bool:
+	var travel := pedestrian._travel_time
+	var turn := pedestrian._turn_time
+	var epsilon := 0.025
+	pedestrian._sample_pose(travel - 2.0 * epsilon)
+	var early := pedestrian.position
+	pedestrian._sample_pose(travel - epsilon)
+	var approach := pedestrian.position
+	if early.distance_to(approach) >= pedestrian.pace * epsilon * 0.5:
+		return _fail("Pedestrians did not slow down before reaching the end of the sidewalk")
+	var yaw := pedestrian.rotation.y
+	pedestrian._sample_pose(travel + turn * 0.5)
+	if not pedestrian.position.is_equal_approx(pedestrian.finish) or \
+			absf(absf(angle_difference(yaw, pedestrian.rotation.y)) - PI / 2.0) > 0.001:
+		return _fail("Pedestrian slid or snapped when halfway through the turn")
+	pedestrian._sample_pose(travel + turn + 0.50)
+	if pedestrian.position.distance_to(pedestrian.finish) <= 0.15 or \
+			absf(absf(angle_difference(yaw, pedestrian.rotation.y)) - PI) > 0.001:
+		return _fail("Pedestrian did not walk back from the endpoint after turning")
+	pedestrian._sample_pose(2.0 * travel + turn * 1.5)
+	if not pedestrian.position.is_equal_approx(pedestrian.start):
+		return _fail("The return turn strayed from its sidewalk endpoint")
+	pedestrian._sample_pose(pedestrian._elapsed)
+	print("GSA_OTA_PEDESTRIAN_TURN_PASS")
 	return true
 
 
