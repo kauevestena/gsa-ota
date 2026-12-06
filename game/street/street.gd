@@ -555,17 +555,20 @@ func _setup_light() -> void:
 	sun.shadow_enabled = true
 	add_child(sun)
 
-	# Cool, fixed sky bounce helps faces read on the shaded sidewalk.
-	# Leave the sun, street contrast and silhouettes untouched.
-	var bounce := DirectionalLight3D.new()
-	bounce.name = "CastSkyBounce"
-	bounce.rotation_degrees = Vector3(-36, 32, 0)
-	bounce.light_color = Color("#dce4ef")
-	bounce.light_energy = 0.24
-	bounce.light_specular = 0.0
-	bounce.shadow_enabled = false
-	bounce.light_cull_mask = StreetHuman.SKY_BOUNCE_LAYER
-	add_child(bounce)
+	# Two soft sky fills cover both legs of the sidewalk without adding shadows.
+	# Offset their azimuths so a face still has shape rather than flat front light.
+	var sky_fill := Node3D.new()
+	sky_fill.name = "CastSkyBounce"
+	add_child(sky_fill)
+	for azimuth in [32.0, 212.0]:
+		var bounce := DirectionalLight3D.new()
+		bounce.rotation_degrees = Vector3(-36, azimuth, 0)
+		bounce.light_color = Color("#dce4ef")
+		bounce.light_energy = 0.14
+		bounce.light_specular = 0.0
+		bounce.shadow_enabled = false
+		bounce.light_cull_mask = StreetHuman.SKY_BOUNCE_LAYER
+		sky_fill.add_child(bounce)
 
 
 func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardMaterial3D:
