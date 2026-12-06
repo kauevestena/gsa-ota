@@ -104,6 +104,29 @@ jobs:
           grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
           awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
             evidence/street-cast-motion-render.log
+      - name: Record the surveyor jogging along a facade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 75s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --write-movie "$runtime/wall-jog.avi" --path game --script res://tests/walk_wall_gait_smoke.gd \
+            2>&1 | tee evidence/walk-wall-gait-render.log
+          grep -Fxq 'GSA_OTA_WALL_JOG_PASS' evidence/walk-wall-gait-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/walk-wall-gait-render.log; then
+            exit 1
+          fi
+          ffmpeg -hide_banner -loglevel error -i "$runtime/wall-jog.avi" -map 0:v:0 -map 0:a:0 \
+            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -c:a aac -b:a 96k \
+            -movflags +faststart evidence/street/walk-wall-gait.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate:format=duration \
+            -of compact evidence/street/walk-wall-gait.mp4 | tee -a evidence/walk-wall-gait-render.log
+          test -s evidence/street/walk-wall-gait.mp4
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
