@@ -90,6 +90,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	for model in sample:
 		outfits[model.outfit_id] = true
 		heads[model.face_id] = true
+		if not _verify_face_paint(model):
+			return false
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
 		if is_equal_approx(hips_before, model._hips[0].rotation.x) or model._knees[0].rotation.x >= 0.0:
@@ -111,6 +113,30 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if _capture_dir.is_empty():
 		return true
 	return await _capture_character_lineup(sample)
+
+
+func _verify_face_paint(model: StreetHuman) -> bool:
+	var head := model._head_pivot
+	var skin_mesh: MeshInstance3D = head.get_node("FaceSkin")
+	var triangles := skin_mesh.mesh.get_faces()
+	var painted := 0
+	for part in head.get_children():
+		if not part.has_meta("painted_on_skin"):
+			continue
+		painted += 1
+		for point: Vector3 in part.mesh.get_faces():
+			# Every painted vertex should be within 2.5 mm of the
+			# skin along a ray going inward; eyes must not float in profile.
+			var attached := false
+			for i in range(0, triangles.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(point,
+					Vector3.BACK, triangles[i], triangles[i + 1], triangles[i + 2])
+				if hit != null and point.distance_squared_to(hit) <= 0.0025 * 0.0025:
+					attached = true
+					break
+			if not attached:
+				return _fail("Painted facial detail floated above the cheek: %s at %s" % [model.face_id, point])
+	return painted >= 7 or _fail("Face lost its painted eyes, brows or mouth")
 
 
 func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:

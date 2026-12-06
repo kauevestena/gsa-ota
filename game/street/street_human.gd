@@ -132,12 +132,14 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	_head_pivot = head
 	head.scale = Vector3(profile.x, profile.y, 1.0)
 	# The lower rings define a different chin and jaw on each character.
-	_form(head, Vector3.ZERO, [
+	var face := _form(head, Vector3.ZERO, [
 		Vector4(-0.033, 0.039 * profile.z, 0.053, -0.026),
 		Vector4(0.003, 0.061 * profile.z, 0.068, -0.021),
 		Vector4(0.056, 0.075, 0.081, -0.012), Vector4(0.113, 0.078, 0.083, -0.001),
 		Vector4(0.165, 0.072, 0.078, 0.007), Vector4(0.204, 0.039, 0.050, 0.011),
 		Vector4(0.215, 0.004, 0.007, 0.016)], complexion, 12)
+	face.name = "FaceSkin"
+	var face_triangles := face.mesh.get_faces()
 	_haircut(head, hair_mat)
 	var iris := _material(hair.darkened(0.40))
 	var eye_white := _material(skin.lerp(Color("#e4d4b8"), 0.46))
@@ -151,16 +153,16 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector4(0.023, 0.010, 0.013, 0)], complexion, 6)
 		var y := 0.086 + brow_lift * 0.3
 		_face_line(head, PackedVector3Array([
-			Vector3(side * (eye_spacing - 0.009), y - 0.001, -0.088),
-			Vector3(side * eye_spacing, y + 0.001, -0.088),
-			Vector3(side * (eye_spacing + 0.010), y, -0.084)]), 0.005, eye_white)
+			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
+			Vector3(side * eye_spacing, y + 0.001, 0),
+			Vector3(side * (eye_spacing + 0.010), y, 0)]), 0.005, eye_white, face_triangles, 0.0011)
 		_face_line(head, PackedVector3Array([
-			Vector3(side * eye_spacing, y - 0.002, -0.090),
-			Vector3(side * eye_spacing, y + 0.003, -0.090)]), 0.005, iris)
+			Vector3(side * eye_spacing, y - 0.002, 0),
+			Vector3(side * eye_spacing, y + 0.003, 0)]), 0.005, iris, face_triangles, 0.0018)
 		_face_line(head, PackedVector3Array([
-			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, -0.088),
-			Vector3(side * eye_spacing, y + 0.018, -0.087),
-			Vector3(side * (eye_spacing + 0.014), y + 0.015, -0.079)]), 0.004, brow)
+			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
+			Vector3(side * eye_spacing, y + 0.018, 0),
+			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)]), 0.004, brow, face_triangles, 0.0011)
 	_form(head, Vector3(0, 0.061, -0.086), [
 		Vector4(-0.010, 0.012 * profile.w, 0.010, -0.008 * profile.w),
 		Vector4(0.001, 0.011 * profile.w, 0.018 * profile.w, -0.006),
@@ -168,15 +170,15 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	var emotive: float = [0.003, 0.0, 0.004, -0.001, 0.002, 0.007][face_id]
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	_face_line(head, PackedVector3Array([
-		Vector3(-width, 0.022 + emotive, -0.088), Vector3(0, 0.022, -0.093),
-		Vector3(width, 0.023 + emotive, -0.088)]), 0.0038, mouth)
+		Vector3(-width, 0.022 + emotive, 0), Vector3(0, 0.022, 0),
+		Vector3(width, 0.023 + emotive, 0)]), 0.0038, mouth, face_triangles, 0.0011)
 	if face_id == 2:
 		_glasses(head)
 	elif face_id == 3:
 		var stubble := _material(skin.lerp(hair, 0.45))
 		_face_line(head, PackedVector3Array([
-			Vector3(-0.021, 0.036, -0.088), Vector3(-0.008, 0.039, -0.100),
-			Vector3(0.008, 0.039, -0.100), Vector3(0.021, 0.035, -0.088)]), 0.006, stubble)
+			Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
+			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_triangles, 0.0011)
 
 
 func _haircut(head: Node3D, paint: Material) -> void:
@@ -220,20 +222,47 @@ func _glasses(head: Node3D) -> void:
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
 
 
-func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material) -> void:
+func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
+		skin_triangles := PackedVector3Array(), offset := 0.0) -> void:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
 		var across := Vector3(-(b - a).y, (b - a).x, 0).normalized() * width * 0.5
-		for point: Vector3 in [a - across, b - across, b + across, a - across, b + across, a + across]:
-			builder.set_normal(Vector3.FORWARD)
-			builder.add_vertex(point)
+		var sections := 1 if skin_triangles.is_empty() else maxi(1, ceili(a.distance_to(b) / 0.004))
+		for section in sections:
+			var left := a.lerp(b, float(section) / sections)
+			var right := a.lerp(b, float(section + 1) / sections)
+			for point: Vector3 in [left - across, right - across, right + across,
+					left - across, right + across, left + across]:
+				builder.set_normal(Vector3.FORWARD)
+				if not skin_triangles.is_empty():
+					point = _on_face(point, skin_triangles, offset)
+				builder.add_vertex(point)
 	var mark := MeshInstance3D.new()
 	mark.mesh = builder.commit()
 	mark.material_override = material
+	if not skin_triangles.is_empty():
+		mark.set_meta("painted_on_skin", true)
 	parent.add_child(mark)
+
+
+# Place each painted feature against the actual faceted skin, not a floating
+# sheet in front of the head. The small offset prevents depth flicker.
+func _on_face(point: Vector3, triangles: PackedVector3Array, offset: float) -> Vector3:
+	var nearest := 0.0
+	var origin := Vector3(point.x, point.y, -0.25)
+	for i in range(0, triangles.size(), 3):
+		var a := triangles[i]
+		var b := triangles[i + 1]
+		var c := triangles[i + 2]
+		if point.y < minf(a.y, minf(b.y, c.y)) or point.y > maxf(a.y, maxf(b.y, c.y)):
+			continue
+		var hit: Variant = Geometry3D.ray_intersects_triangle(origin, Vector3.BACK, a, b, c)
+		if hit != null:
+			nearest = minf(nearest, hit.z)
+	return Vector3(point.x, point.y, nearest - offset)
 
 
 func _pivot(parent: Node3D, at: Vector3) -> Node3D:
@@ -252,7 +281,7 @@ func _material(color: Color) -> StandardMaterial3D:
 
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
-		material: Material, sides := 9) -> void:
+		material: Material, sides := 9) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:
@@ -292,6 +321,7 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 	part.mesh = surface.commit()
 	part.material_override = material
 	parent.add_child(part)
+	return part
 
 
 func _vertex(ring: Vector4, angle: float) -> Vector3:
