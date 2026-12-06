@@ -72,6 +72,11 @@ var _irises: Array[MeshInstance3D] = []
 var _iris_meshes: Array[ArrayMesh] = []
 var _eye_step := 0
 const EYE_STEPS := 2
+const BROW_STEPS := 3
+const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
+var _brows: Array[MeshInstance3D] = []
+var _brow_meshes: Array[ArrayMesh] = []
+var _brow_steps := PackedInt32Array([0, 0])
 const IRIS_TRAVEL := 0.004
 const EYE_YAW_LIMIT := deg_to_rad(27.0)
 var _closed_lids: Array[MeshInstance3D] = []
@@ -619,17 +624,27 @@ func rest(seconds: float, strength: float) -> void:
 		_fit_shoulder(side)
 
 
-func look_sideways(yaw: float, eye_yaw := 0.0) -> void:
+func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 	_head_pivot.rotation.y = yaw
 	_fit_neck()
 	# Positive local yaw looks toward -X. Shift both irises in the same
 	# direction within the existing eye paint, without rotating the eyelids.
 	var step := roundi(clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0) * EYE_STEPS)
-	if step == _eye_step:
+	if step != _eye_step:
+		_eye_step = step
+		for side in 2:
+			_irises[side].mesh = _iris_meshes[side * (2 * EYE_STEPS + 1) + step + EYE_STEPS]
+	if surveyor:
 		return
-	_eye_step = step
+	# A brief asymmetric brow lift accompanies noticing someone, not the
+	# whole head turn. Swap only cached, individually fitted paint poses.
+	var bias := clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0)
 	for side in 2:
-		_irises[side].mesh = _iris_meshes[side * (2 * EYE_STEPS + 1) + step + EYE_STEPS]
+		var strength := clampf(notice, 0.0, 1.0) * (0.72 + 0.28 * bias * float(2 * side - 1))
+		var raised := roundi(strength * BROW_STEPS)
+		if raised != _brow_steps[side]:
+			_brow_steps[side] = raised
+			_brows[side].mesh = _brow_meshes[side * (BROW_STEPS + 1) + raised]
 
 
 func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
@@ -718,6 +733,7 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
+	var brow_patch := _brow_fit_patch(face_triangles) if not surveyor else PackedVector3Array()
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
 	var brow := _material(hair.lerp(skin, 0.16))
@@ -760,10 +776,22 @@ func _head(hair_mat: Material) -> void:
 			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, brow, face_triangles, 0.0012)
 		lid.visible = false
 		_closed_lids.append(lid)
-		_face_line(head, PackedVector3Array([
+		var brow_path := PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
 			Vector3(side * eye_spacing, y + 0.018, 0),
-			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)]), 0.004, brow, face_triangles, 0.0011)
+			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)])
+		var brow_mark := _face_line(head, brow_path, 0.004, brow, face_triangles, 0.0011)
+		brow_mark.name = "LeftBrow" if side < 0.0 else "RightBrow"
+		_brows.append(brow_mark)
+		if not surveyor:
+			_brow_meshes.append(brow_mark.mesh)
+			for brow_step in range(1, BROW_STEPS + 1):
+				var raised_path := brow_path.duplicate()
+				var height: float = GLANCE_BROW_LIFT[face_id] * float(brow_step) / BROW_STEPS
+				for point in raised_path.size():
+					raised_path[point] += Vector3.UP * height
+				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_patch, 0.0011))
+
 
 	var lips := MeshInstance3D.new()
 	lips.name = "LipContour"
@@ -778,6 +806,25 @@ func _head(hair_mat: Material) -> void:
 		_face_line(head, PackedVector3Array([
 			Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
 			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_triangles, 0.0011)
+
+
+func _brow_fit_patch(triangles: PackedVector3Array) -> PackedVector3Array:
+	# Every fitted brow point stays between 90 and 123 mm in head-local
+	# height. Keep any front triangle that can meet a +Z projection ray
+	# within that band, in original order. This work is done once per head.
+	var patch := PackedVector3Array()
+	for i in range(0, triangles.size(), 3):
+		var a := triangles[i]
+		var b := triangles[i + 1]
+		var c := triangles[i + 2]
+		if maxf(a.y, maxf(b.y, c.y)) < 0.090 or minf(a.y, minf(b.y, c.y)) > 0.123:
+			continue
+		if minf(a.z, minf(b.z, c.z)) >= 0.0:
+			continue
+		patch.append(a)
+		patch.append(b)
+		patch.append(c)
+	return patch
 
 
 func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:

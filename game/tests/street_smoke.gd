@@ -149,7 +149,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		headwear[model.headwear_id] = true
 		if not _verify_head_silhouette(model) or not _verify_hair_paint(model):
 			return false
-		if not _verify_face_tones(model) or not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
+		if not _verify_face_tones(model) or not _verify_face_paint(model) or not _verify_brow_notice(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
@@ -1018,6 +1018,29 @@ func _facial_depth(triangles: PackedVector3Array, x: float, y: float) -> float:
 		if hit != null:
 			z = minf(z, hit.z)
 	return z
+
+
+func _verify_brow_notice(model: StreetHuman) -> bool:
+	var idle: Array[Mesh] = [model._brows[0].mesh, model._brows[1].mesh]
+	var eye_limit := StreetHuman.EYE_YAW_LIMIT
+	if model.surveyor:
+		model.look_sideways(0.0, eye_limit, 1.0)
+		var stayed := model._brows[0].mesh == idle[0] and model._brows[1].mesh == idle[1]
+		model.look_sideways(0.0)
+		return stayed or _fail("Walking surveyor inherited a pedestrian-only expression")
+	for side in 2:
+		var direction := 1.0 if side == 0 else -1.0
+		model.look_sideways(0.0, direction * eye_limit, 1.0)
+		var raised := model._brows[side].mesh
+		var motion := raised.get_aabb().position.y - idle[side].get_aabb().position.y
+		var lesser := model._brows[1 - side].mesh.get_aabb().position.y - idle[1 - side].get_aabb().position.y
+		if motion < 0.0035 or motion > 0.0061 or lesser >= motion * 0.60 or 				raised.get_faces().size() != idle[side].get_faces().size() or not _verify_face_paint(model):
+			return _fail("Noticing should briefly lift the nearer brow without detaching the paint")
+		model.look_sideways(0.0, direction * eye_limit, 1.0)
+		if raised != model._brows[side].mesh:
+			return _fail("A held expression rebuilt its brow instead of reusing the cached pose")
+	model.look_sideways(0.0)
+	return (model._brows[0].mesh == idle[0] and model._brows[1].mesh == idle[1]) or _fail("The brow did not relax")
 
 
 func _verify_face_tones(model: StreetHuman) -> bool:
@@ -2447,8 +2470,8 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	obstacle.position = place.lerp(beside, 0.5)
 	for frame in 24:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
-		return _fail("A pedestrian looked at the surveyor through a wall")
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0:
+		return _fail("A pedestrian reacted to the surveyor through a wall")
 	obstacle.queue_free()
 	for frame in 4:
 		await physics_frame
@@ -2458,11 +2481,13 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 		await physics_frame
 	if actor._glance_yaw > -0.40 or actor._glance_yaw < -Pedestrian.GLANCE_LIMIT:
 		return _fail("The pedestrian did not turn its head toward the visible player")
+	if actor._notice_expression < 0.80 or actor._avatar._brow_steps[1] <= actor._avatar._brow_steps[0]:
+		return _fail("A visible close pedestrian encounter produced no asymmetric brow response")
 	var glance_yaw := actor._glance_yaw
 	for frame in 120:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
-		return _fail("A pedestrian kept staring at a nearby on-foot surveyor")
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0:
+		return _fail("A pedestrian kept staring or raising its brow at the same surveyor")
 	target.position = place + Vector3(0, 0.90, 1.8)
 	for frame in 15:
 		await physics_frame
@@ -2493,11 +2518,12 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	target.queue_free()
 	for frame in 24:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
-		return _fail("A lost target left the eyes or head locked sideways")
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0:
+		return _fail("A lost target left the eyes, head, or brow locked")
 	fixture.queue_free()
 	print("GSA_OTA_PEDESTRIAN_GLANCE_PASS")
 	print("GSA_OTA_EYES_LEAD_GLANCE_PASS")
+	print("GSA_OTA_BRIEF_BROW_NOTICE_PASS")
 	if _capture_dir.is_empty():
 		return true
 	if not await _capture_glance_poses(resident, glance_yaw):
@@ -2559,22 +2585,34 @@ func _capture_eye_gaze(resident: Pedestrian) -> bool:
 	light.rotation_degrees = Vector3(-15, 163, 0)
 	light.light_energy = 1.35
 	view.add_child(light)
+	var models: Array[StreetHuman] = []
 	for i in 3:
 		var model := StreetHuman.new()
 		model.variant = 2
 		model.skin = resident.skin
 		model.position.x = (1.0 - i) * 0.25
 		view.add_child(model)
+		models.append(model)
 		model.set_process(false)
 		model.look_sideways(0.0, (float(i) - 1.0) * StreetHuman.EYE_YAW_LIMIT)
 	for frame in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
-	view.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-eye-gaze.png")) != OK:
+		view.queue_free()
 		return _fail("Could not render eye gaze with the head held still")
+	for i in models.size():
+		models[i].look_sideways(0.0, (float(i) - 1.0) * StreetHuman.EYE_YAW_LIMIT, 0.0 if i == 1 else 1.0)
+	for frame in 3:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	image = view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-brow-notice.png")) != OK:
+		return _fail("Could not render the brow reaction with the head held still")
 	print("GSA_OTA_RENDERED_EYE_GAZE_PASS")
+	print("GSA_OTA_RENDERED_BROW_NOTICE_PASS")
 	return true
 
 
