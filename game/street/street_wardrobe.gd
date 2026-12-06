@@ -102,7 +102,6 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 			for y in range(23, 85):
 				_block(img, 64 + floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
 				_block(img, 32 - floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
-			_pocket(img, 78, 69, 10, 16, Color("#47382e"), Color("#8a7458"))
 		2:
 			# Loose work tee with a faded yoke, patch pocket and visible undershirt.
 			_block(img, 0, 17, 96, 11, base.lightened(0.15))

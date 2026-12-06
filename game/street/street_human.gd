@@ -152,6 +152,8 @@ func _ready() -> void:
 		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12,
 		PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 3, true)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
+	if not surveyor and top_style == 1:
+		_commuter_satchel()
 	var hips := _form(_leg_rig, Vector3.ZERO, [
 		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
 		Vector4(0.902, 0.148 * profile.z, 0.097 * profile.w, 0.013),
@@ -367,6 +369,65 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+# A soft canvas bag follows the same waist rig as the jacket. Only
+# the back padding nests into the cloth, leaving the rounded lip readable.
+func _commuter_satchel() -> void:
+	var rings: Array[Vector4] = [
+		Vector4(0.941, 0.047, 0.012, -0.010),
+		Vector4(0.952, 0.066, 0.020, -0.018),
+		Vector4(0.982, 0.073, 0.025, -0.020),
+		Vector4(1.021, 0.073, 0.022, -0.016),
+		Vector4(1.027, 0.077, 0.026, -0.018),
+		Vector4(1.063, 0.065, 0.024, -0.011),
+		Vector4(1.073, 0.053, 0.015, -0.006),
+	]
+	var bone_blend := [0.76, 0.69, 0.44, 0.20, 0.17, 0.09, 0.08]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var color := Color("#6c5748")
+	var faces := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
+		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
+	for row in rings.size() - 1:
+		for side in 10:
+			for corner: Vector2i in faces:
+				var layer := row + corner.x
+				var angle := TAU * float(side + corner.y) / 10.0
+				var rim: float = 0.055 if layer == 4 else 0.0
+				var lift := 0.05 * maxf(-sin(angle), 0.0)
+				var tone := color.lightened(rim + lift)
+				surface.set_color(tone.darkened(0.16 if layer in [0, 3] else 0.0))
+				_limb_weights(surface, bone_blend[layer])
+				surface.add_vertex(_satchel_point(rings[layer], angle))
+	for row in [0, rings.size() - 1]:
+		var ring := rings[row]
+		for side in 10:
+			var angles := [float(side), float(side + 1)]
+			if row == 0:
+				angles.reverse()
+			surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
+			_limb_weights(surface, bone_blend[row])
+			surface.add_vertex(Vector3(0.066 - 0.32 * ring.w, ring.x, -0.081 + 0.948 * ring.w))
+			for corner in angles:
+				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
+				_limb_weights(surface, bone_blend[row])
+				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0))
+	surface.generate_normals()
+	var canvas := _material(Color.WHITE)
+	canvas.vertex_color_use_as_albedo = true
+	canvas.vertex_color_is_srgb = true
+	var bag := _finish_form(surface, _body, Vector3.ZERO, canvas)
+	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.03, 0.84, -0.22), Vector3(0.25, 0.31, 0.18)))
+
+
+func _satchel_point(ring: Vector4, theta: float) -> Vector3:
+	var c := cos(theta)
+	var s := sin(theta)
+	var across := signf(c) * pow(absf(c), 0.63) * ring.y * 0.90
+	var outward := signf(s) * pow(absf(s), 0.80) * ring.z + ring.w
+	return Vector3(0.066 + across * 0.948 - outward * 0.32, ring.x,
+		-0.081 + across * 0.32 + outward * 0.948)
 
 
 # The hem follows the pelvis without dragging along the shoes or the jacket's
