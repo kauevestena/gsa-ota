@@ -4,6 +4,7 @@ const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
+const StreetHuman = preload("res://street/street_human.gd")
 
 # Keep the existing camera viewpoints. Recess just the west curbs so the
 # parked survey car and walking lanes occupy different parts of the section.
@@ -553,6 +554,21 @@ func _setup_light() -> void:
 	sun.light_energy = 0.92
 	sun.shadow_enabled = true
 	add_child(sun)
+
+	# Two soft sky fills cover both legs of the sidewalk without adding shadows.
+	# Offset their azimuths so a face still has shape rather than flat front light.
+	var sky_fill := Node3D.new()
+	sky_fill.name = "CastSkyBounce"
+	add_child(sky_fill)
+	for azimuth in [32.0, 212.0]:
+		var bounce := DirectionalLight3D.new()
+		bounce.rotation_degrees = Vector3(-36, azimuth, 0)
+		bounce.light_color = Color("#dce4ef")
+		bounce.light_energy = 0.14
+		bounce.light_specular = 0.0
+		bounce.shadow_enabled = false
+		bounce.light_cull_mask = StreetHuman.SKY_BOUNCE_LAYER
+		sky_fill.add_child(bounce)
 
 
 func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardMaterial3D:

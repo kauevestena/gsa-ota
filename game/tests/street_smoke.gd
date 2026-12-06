@@ -26,7 +26,7 @@ func _run() -> void:
 	if not await _capture("on-foot"):
 		quit(1)
 		return
-	if not await _verify_street_humans(walker):
+	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
 		quit(1)
 		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
@@ -91,6 +91,50 @@ func _run() -> void:
 	quit()
 
 
+func _verify_character_sky_bounce() -> bool:
+	var rig := current_scene.get_node_or_null("CastSkyBounce")
+	if rig == null:
+		return _fail("Street cast is missing its sky fill")
+	var lights: Array[DirectionalLight3D] = []
+	var energy := 0.0
+	for child in rig.get_children():
+		if not child is DirectionalLight3D:
+			return _fail("Street cast fill has an unexpected child")
+		var light := child as DirectionalLight3D
+		if light.shadow_enabled or light.light_cull_mask != StreetHuman.SKY_BOUNCE_LAYER or light.light_specular != 0.0:
+			return _fail("Character fill should be diffuse and restricted to the cast")
+		energy += light.light_energy
+		lights.append(light)
+	if lights.size() != 2 or energy > 0.30:
+		return _fail("Character fill exceeded its two-light budget")
+	# A cast-only lamp on the wrong side still passes the layer check. Inspect
+	# effective diffuse incidence for both routes and plausible glance angles.
+	var minimum_incidence := INF
+	for direction in [Vector3.FORWARD, Vector3.BACK]:
+		for yaw in [-25.0, 0.0, 25.0]:
+			var face_normal: Vector3 = direction.rotated(Vector3.UP, deg_to_rad(yaw))
+			var incidence := 0.0
+			for light in lights:
+				incidence += light.light_energy * maxf(0.0, face_normal.dot(light.global_basis.z.normalized()))
+			minimum_incidence = minf(minimum_incidence, incidence)
+	if minimum_incidence < 0.06:
+		return _fail("One sidewalk heading or glance has no useful character fill")
+	print("Minimum two-heading cast fill incidence: %.3f" % minimum_incidence)
+	var character_pieces := 0
+	for mesh: GeometryInstance3D in current_scene.find_children("*", "GeometryInstance3D", true, false):
+		var ancestor: Node = mesh.get_parent()
+		while ancestor != null and not ancestor is StreetHuman:
+			ancestor = ancestor.get_parent()
+		var cast_piece := ancestor != null
+		if bool(mesh.layers & StreetHuman.SKY_BOUNCE_LAYER) != cast_piece or mesh.layers & 1 == 0:
+			return _fail("Street sky bounce changed visibility or lit the wrong geometry: " + str(mesh.get_path()))
+		character_pieces += int(cast_piece)
+	if character_pieces < 100:
+		return _fail("Character fill audit missed the active cast")
+	print("GSA_OTA_CHARACTER_SKY_BOUNCE_PASS %d cast pieces, no scenery" % character_pieces)
+	return true
+
+
 func _verify_street_humans(walker: Node3D) -> bool:
 	var sample: Array[StreetHuman] = [walker.get_node("StreetHuman")]
 	for pedestrian in current_scene.get_node("Pedestrians").get_children():
@@ -139,7 +183,80 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
 	if _capture_dir.is_empty():
 		return true
-	return await _capture_character_lineup(sample)
+	return await _capture_shaded_faces(sample) and await _capture_character_lineup(sample)
+
+
+func _capture_shaded_faces(sample: Array[StreetHuman]) -> bool:
+	# Use street ambient in isolation from the sun, then capture the identical
+	# pose and camera with the real fill rig off/on. A neutral wall strip uses
+	# the default geometry layer and must not change between the two renders.
+	var view := SubViewport.new()
+	view.size = Vector2i(720, 300)
+	view.world_3d = World3D.new()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var stage := WorldEnvironment.new()
+	var street_environment: WorldEnvironment = current_scene.find_children("*", "WorldEnvironment", false, false)[0]
+	stage.environment = street_environment.environment.duplicate()
+	view.add_child(stage)
+	var sky_fill := current_scene.get_node("CastSkyBounce").duplicate() as Node3D
+	view.add_child(sky_fill)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 0.56
+	view.add_child(camera)
+	camera.make_current()
+	var figures: Array[StreetHuman] = []
+	for index in [0, 2, 3]:
+		var original := sample[index]
+		var figure := StreetHuman.new()
+		figure.jacket = original.jacket
+		figure.trousers = original.trousers
+		figure.skin = original.skin
+		figure.hair = original.hair
+		figure.variant = original.variant
+		figure.surveyor = original.surveyor
+		view.add_child(figure)
+		figures.append(figure)
+		figure.stride(0.0, 0.0, 0.0)
+	var wall := MeshInstance3D.new()
+	var panel := BoxMesh.new()
+	panel.size = Vector3(0.12, 0.6, 0.12)
+	wall.mesh = panel
+	view.add_child(wall)
+	for heading in [0, 180]:
+		for i in figures.size():
+			var figure := figures[i]
+			figure.rotation_degrees.y = heading
+			figure.position.x = (1 - i) * 0.32 * (1 if heading == 0 else -1)
+		var front := -1.0 if heading == 0 else 1.0
+		camera.position = Vector3(0, 1.585, front * 4.0)
+		camera.look_at(Vector3(0, 1.585, 0))
+		wall.position = Vector3(0.61 * front, 1.585, 0)
+		var without: Image
+		for enabled in [false, true]:
+			sky_fill.visible = enabled
+			for frame in 3:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			var image := view.get_texture().get_image()
+			var label := "on" if enabled else "off"
+			if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-shaded-face-%d-%s.png" % [heading, label])) != OK:
+				view.queue_free()
+				return _fail("Could not render shaded faces in both sidewalk directions")
+			if not enabled:
+				without = image
+				continue
+			var panel_area := Rect2i(670, 50, 30, 200)
+			if image.get_region(panel_area).get_data() != without.get_region(panel_area).get_data():
+				view.queue_free()
+				return _fail("Character fill changed the shaded control panel")
+			var portraits := Rect2i(100, 30, 520, 245)
+			if image.get_region(portraits).get_data() == without.get_region(portraits).get_data():
+				view.queue_free()
+				return _fail("Character fill made no rendered difference in one heading")
+	view.queue_free()
+	return true
 
 
 func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
