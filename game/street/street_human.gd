@@ -590,6 +590,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
 		_eye_marks.append(aperture)
+		var lid_triangles := aperture.mesh.get_faces()
 		var iris_mark := MeshInstance3D.new()
 		iris_mark.name = "LeftIris" if side < 0.0 else "RightIris"
 		iris_mark.material_override = iris
@@ -598,7 +599,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 		# Runtime swaps only these tiny cached meshes, even during a blink.
 		for step in range(-EYE_STEPS, EYE_STEPS + 1):
 			var x := side * eye_spacing + float(step) * IRIS_TRAVEL / EYE_STEPS
-			var iris_mesh := _round_iris(Vector2(x, y + 0.00015), face_triangles)
+			var iris_mesh := _round_iris(Vector2(x, y + 0.00015), lid_triangles)
 			_iris_meshes.append(iris_mesh)
 			if step == 0:
 				iris_mark.mesh = iris_mesh
@@ -810,19 +811,40 @@ func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: Pac
 	return builder.commit()
 
 
-func _round_iris(at: Vector2, skin_triangles: PackedVector3Array) -> ArrayMesh:
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var points := PackedVector3Array()
+func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
+	# Clip the pupil to each lid facet and reuse that facet's exact depth.
+	# Independently fitting it to the skin below makes the two meshes cross
+	# at grazing angles, breaking one round mark into scattered pixels.
+	var pupil := PackedVector2Array()
 	for i in 8:
 		var angle := TAU * float(i) / 8.0
-		points.append(_on_face(Vector3(at.x + 0.0024 * cos(angle), at.y + 0.00212 * sin(angle), 0.0),
-			skin_triangles, 0.0018))
-	var center := _on_face(Vector3(at.x, at.y, 0.0), skin_triangles, 0.0018)
-	for i in points.size():
-		for vertex in [center, points[i], points[(i + 1) % points.size()]]:
-			builder.set_normal(Vector3.FORWARD)
-			builder.add_vertex(vertex)
+		pupil.append((at + Vector2(0.0024 * cos(angle), 0.00212 * sin(angle))) * 1000.0)
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for index in range(0, lid_triangles.size(), 3):
+		var a := lid_triangles[index]
+		var b := lid_triangles[index + 1]
+		var c := lid_triangles[index + 2]
+		var origin := Vector2(a.x, a.y) * 1000.0
+		var ab := Vector2(b.x - a.x, b.y - a.y) * 1000.0
+		var ac := Vector2(c.x - a.x, c.y - a.y) * 1000.0
+		var area := ab.cross(ac)
+		if area <= 0.00001:
+			continue
+		var facet := PackedVector2Array([origin, origin + ab, origin + ac])
+		for patch in Geometry2D.intersect_polygons(pupil, facet):
+			for j in range(1, patch.size() - 1):
+				var edge_a: Vector2 = patch[j] - patch[0]
+				var edge_b: Vector2 = patch[j + 1] - patch[0]
+				var winding := edge_a.cross(edge_b)
+				if absf(winding) <= 0.00001:
+					continue
+				for k: int in ([0, j, j + 1] if winding > 0.0 else [0, j + 1, j]):
+					var point: Vector2 = patch[k]
+					var offset := point - origin
+					var z := a.z + (b.z - a.z) * offset.cross(ac) / area + (c.z - a.z) * ab.cross(offset) / area
+					builder.set_normal(Vector3.FORWARD)
+					builder.add_vertex(Vector3(point.x / 1000.0, point.y / 1000.0, z - 0.00038))
 	builder.index()
 	return builder.commit()
 

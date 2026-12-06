@@ -390,7 +390,12 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 			whites.append(Vector2(p.x, p.y))
 	if whites.size() != 30:
 		return _fail("The tapered aperture is missing either point or continuous sclera")
-	for vertex in model._irises[side].mesh.get_faces():
+	var facets := lid.mesh.get_faces()
+	var pupil := model._irises[side].mesh.get_faces()
+	var samples := PackedVector3Array(pupil)
+	for i in range(0, pupil.size(), 3):
+		samples.append((pupil[i] + pupil[i + 1] + pupil[i + 2]) / 3.0)
+	for vertex in samples:
 		var inside := false
 		for i in range(0, whites.size(), 3):
 			if _triangle_contains(Vector2(vertex.x, vertex.y), whites[i], whites[i + 1], whites[i + 2]):
@@ -398,6 +403,9 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 				break
 		if not inside:
 			return _fail("The iris painted over the lid when looking sideways")
+		var rim_depth := _facial_depth(facets, vertex.x, vertex.y)
+		if rim_depth == 0.0 or rim_depth - vertex.z < 0.00025 or rim_depth - vertex.z > 0.00055:
+			return _fail("An iris facet intersected the painted eye opening")
 	return true
 
 
