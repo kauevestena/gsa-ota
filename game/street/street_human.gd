@@ -3,6 +3,16 @@ extends Node3D
 ## Tapered cross-sections retain a PS2-era silhouette without cube limbs.
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
+# Six original adult casting profiles. (Overall width, face length, jaw
+# width, nose projection); these are deliberately independent of skin tone.
+const HEADS := [
+	Vector4(1.00, 1.00, 1.00, 1.00),
+	Vector4(1.02, 0.95, 1.13, 1.06),
+	Vector4(0.95, 1.05, 0.94, 0.92),
+	Vector4(1.05, 0.98, 1.17, 1.12),
+	Vector4(0.95, 1.07, 0.92, 1.08),
+	Vector4(0.98, 1.01, 0.81, 0.86),
+]
 
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
@@ -11,6 +21,7 @@ var hair := Color("#392f2b")
 var variant := 0
 var surveyor := false
 var outfit_id := ""
+var face_id := -1
 
 var _body := Node3D.new()
 var _hips: Array[Node3D] = []
@@ -50,11 +61,7 @@ func _ready() -> void:
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.44, 0.053, 0.050, 0), Vector4(1.57, 0.053, 0.048, -0.008)], complexion)
 	_head(complexion, hair_mat)
-	if not surveyor and variant == 2:
-		_form(_body, Vector3.ZERO, [
-			Vector4(1.658, 0.081, 0.094, 0.006), Vector4(1.693, 0.086, 0.098, 0.006),
-			Vector4(1.747, 0.070, 0.077, 0.012), Vector4(1.773, 0.020, 0.031, 0.015)],
-			_material(Color("#535052")), 10)
+
 	for side: float in [-1.0, 1.0]:
 		var shoulder := _pivot(_body, Vector3(side * 0.174 * build, 1.368, -0.001))
 		shoulder.rotation.z = side * 0.125
@@ -113,33 +120,114 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 
 
 func _head(complexion: Material, hair_mat: Material) -> void:
-	# Jaw, cheeks, brow and crown; the forward edge changes with each ring.
-	_form(_body, Vector3.ZERO, [
-		Vector4(1.502, 0.039, 0.053, -0.026), Vector4(1.538, 0.061, 0.068, -0.021),
-		Vector4(1.591, 0.075, 0.081, -0.012), Vector4(1.648, 0.078, 0.083, -0.001),
-		Vector4(1.700, 0.072, 0.078, 0.007), Vector4(1.739, 0.039, 0.050, 0.011),
-		Vector4(1.750, 0.004, 0.007, 0.016)], complexion, 12)
-	var height := 0.026 if variant == 3 else 0.0
-	_form(_body, Vector3.ZERO, [
-		Vector4(1.665, 0.077, 0.078, 0.008), Vector4(1.705, 0.076, 0.082, 0.010),
-		Vector4(1.744 + height, 0.050, 0.059, 0.013),
-		Vector4(1.757 + height, 0.005, 0.009, 0.014)], hair_mat, 12)
-	_form(_body, Vector3.ZERO, [
-		Vector4(1.530 if variant == 1 or variant == 4 else 1.587, 0.062, 0.032, 0.054),
-		Vector4(1.633, 0.078, 0.047, 0.044), Vector4(1.696, 0.075, 0.055, 0.028)], hair_mat, 10)
-	var eye := _material(hair.darkened(0.35))
-	var lip := _material(skin.darkened(0.27))
+	face_id = 0 if surveyor else variant % 5 + 1
+	var profile: Vector4 = HEADS[face_id]
+	var head := _pivot(_body, Vector3(0, 1.535, 0))
+	head.name = "CharacterHead"
+	head.scale = Vector3(profile.x, profile.y, 1.0)
+	# The lower rings define a different chin and jaw on each character.
+	_form(head, Vector3.ZERO, [
+		Vector4(-0.033, 0.039 * profile.z, 0.053, -0.026),
+		Vector4(0.003, 0.061 * profile.z, 0.068, -0.021),
+		Vector4(0.056, 0.075, 0.081, -0.012), Vector4(0.113, 0.078, 0.083, -0.001),
+		Vector4(0.165, 0.072, 0.078, 0.007), Vector4(0.204, 0.039, 0.050, 0.011),
+		Vector4(0.215, 0.004, 0.007, 0.016)], complexion, 12)
+	_haircut(head, hair_mat)
+	var iris := _material(hair.darkened(0.40))
+	var eye_white := _material(skin.lerp(Color("#e4d4b8"), 0.46))
+	var brow := _material(hair.lerp(skin, 0.16))
+	var mouth := _material(skin.darkened(0.32))
+	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
+	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	for side: float in [-1.0, 1.0]:
-		_form(_body, Vector3(side * 0.073, 1.599, 0.001), [
+		_form(head, Vector3(side * 0.073, 0.064, 0.001), [
 			Vector4(-0.028, 0.009, 0.010, 0), Vector4(-0.002, 0.015, 0.017, 0),
 			Vector4(0.023, 0.010, 0.013, 0)], complexion, 6)
-		_form(_body, Vector3(side * 0.033, 1.621, -0.080), [
-			Vector4(-0.004, 0.009, 0.003, 0), Vector4(0.004, 0.011, 0.004, 0)], eye, 6)
-	_form(_body, Vector3(0, 1.596, -0.086), [
-		Vector4(-0.009, 0.012, 0.010, -0.008), Vector4(0.001, 0.011, 0.018, -0.006),
+		var y := 0.086 + brow_lift * 0.3
+		_face_line(head, PackedVector3Array([
+			Vector3(side * (eye_spacing - 0.009), y - 0.001, -0.088),
+			Vector3(side * eye_spacing, y + 0.001, -0.088),
+			Vector3(side * (eye_spacing + 0.010), y, -0.084)]), 0.005, eye_white)
+		_face_line(head, PackedVector3Array([
+			Vector3(side * eye_spacing, y - 0.002, -0.090),
+			Vector3(side * eye_spacing, y + 0.003, -0.090)]), 0.005, iris)
+		_face_line(head, PackedVector3Array([
+			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, -0.088),
+			Vector3(side * eye_spacing, y + 0.018, -0.087),
+			Vector3(side * (eye_spacing + 0.014), y + 0.015, -0.079)]), 0.004, brow)
+	_form(head, Vector3(0, 0.061, -0.086), [
+		Vector4(-0.010, 0.012 * profile.w, 0.010, -0.008 * profile.w),
+		Vector4(0.001, 0.011 * profile.w, 0.018 * profile.w, -0.006),
 		Vector4(0.035, 0.007, 0.007, 0.002)], complexion, 7)
-	_form(_body, Vector3(0, 1.556, -0.087), [
-		Vector4(-0.003, 0.017, 0.004, 0), Vector4(0.003, 0.018, 0.004, 0)], lip, 8)
+	var emotive: float = [0.003, 0.0, 0.004, -0.001, 0.002, 0.007][face_id]
+	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
+	_face_line(head, PackedVector3Array([
+		Vector3(-width, 0.022 + emotive, -0.088), Vector3(0, 0.022, -0.093),
+		Vector3(width, 0.023 + emotive, -0.088)]), 0.0038, mouth)
+	if face_id == 2:
+		_glasses(head)
+	elif face_id == 3:
+		var stubble := _material(skin.lerp(hair, 0.45))
+		_face_line(head, PackedVector3Array([
+			Vector3(-0.021, 0.036, -0.088), Vector3(-0.008, 0.039, -0.100),
+			Vector3(0.008, 0.039, -0.100), Vector3(0.021, 0.035, -0.088)]), 0.006, stubble)
+
+
+func _haircut(head: Node3D, paint: Material) -> void:
+	if face_id == 3:
+		_form(head, Vector3.ZERO, [
+			Vector4(0.123, 0.081, 0.094, 0.006), Vector4(0.158, 0.086, 0.098, 0.006),
+			Vector4(0.212, 0.070, 0.077, 0.012), Vector4(0.238, 0.020, 0.031, 0.015)],
+			_material(Color("#535052")), 10)
+		return
+	var lift: float = [0.002, 0.011, 0.004, 0.0, 0.020, 0.009][face_id]
+	_form(head, Vector3.ZERO, [
+		Vector4(0.130, 0.077, 0.078, 0.008), Vector4(0.170, 0.076, 0.082, 0.010),
+		Vector4(0.209 + lift, 0.050, 0.059, 0.013),
+		Vector4(0.222 + lift, 0.005, 0.009, 0.014)], paint, 12)
+	var nape := -0.018 if face_id == 5 else (0.019 if face_id == 2 else 0.047)
+	_form(head, Vector3.ZERO, [
+		Vector4(nape, 0.061, 0.035, 0.055), Vector4(0.098, 0.078, 0.047, 0.044),
+		Vector4(0.161, 0.075, 0.055, 0.028)], paint, 10)
+	if face_id == 5:
+		_form(head, Vector3(0, 0, 0.085), [
+			Vector4(-0.099, 0.014, 0.014, 0.012), Vector4(-0.052, 0.022, 0.023, 0.013),
+			Vector4(0.022, 0.024, 0.027, 0.002), Vector4(0.078, 0.021, 0.023, -0.008)], paint, 8)
+	elif face_id == 1:
+		# A slightly offset forelock, rather than the same symmetrical cap.
+		_form(head, Vector3(-0.022, 0, -0.039), [
+			Vector4(0.113, 0.024, 0.012, 0), Vector4(0.151, 0.039, 0.023, 0.007),
+			Vector4(0.186, 0.023, 0.027, 0.015)], paint, 8)
+
+
+func _glasses(head: Node3D) -> void:
+	var frames := _material(Color("#332e2b"))
+	for side: float in [-1.0, 1.0]:
+		var rim := PackedVector3Array()
+		for i in 9:
+			var angle := TAU * float(i) / 8.0
+			var x := side * 0.034 + cos(angle) * 0.022
+			rim.append(Vector3(x, 0.088 + sin(angle) * 0.014, -0.099 + absf(x) * 0.19))
+		_face_line(head, rim, 0.004, frames)
+	_face_line(head, PackedVector3Array([
+		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
+		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
+
+
+func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material) -> void:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in path.size() - 1:
+		var a := path[i]
+		var b := path[i + 1]
+		var across := Vector3(-(b - a).y, (b - a).x, 0).normalized() * width * 0.5
+		for point: Vector3 in [a - across, b - across, b + across, a - across, b + across, a + across]:
+			builder.set_normal(Vector3.FORWARD)
+			builder.add_vertex(point)
+	var mark := MeshInstance3D.new()
+	mark.mesh = builder.commit()
+	mark.material_override = material
+	parent.add_child(mark)
 
 
 func _pivot(parent: Node3D, at: Vector3) -> Node3D:
