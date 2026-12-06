@@ -133,7 +133,7 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	# Both surfaces end on exactly the same cuff ring and bone weights.
 	# There's no cap or hidden skin under the sleeve to poke through during a bend.
 	var skin_rings: Array[Vector4] = [
-		Vector4(-0.555, 0.014, 0.029, -0.017), Vector4(-0.539, 0.019, 0.034, -0.018),
+		Vector4(-0.555, 0.016, 0.032, -0.017), Vector4(-0.539, 0.019, 0.034, -0.018),
 		Vector4(-0.519, 0.020, 0.033, -0.017), Vector4(-0.498, 0.024, 0.027, -0.014),
 		Vector4(-0.473, 0.030, 0.034, -0.012)]
 	if rolled:
@@ -164,8 +164,8 @@ func _hand_digits(surface: SurfaceTool, side: float) -> void:
 		_append_profiles(surface, [
 			Vector4(tip, width * 0.53, width * 0.56, -0.001),
 			Vector4(tip + 0.009, width * 0.84, width * 0.86, -0.001),
-			Vector4(lerpf(tip, -0.540, 0.57), width * 0.93, width, 0.0),
-			Vector4(-0.538, width, width * 1.06, 0.0)], 6, weights, 1,
+			Vector4(lerpf(tip, -0.534, 0.57), width * 1.03, width, 0.0),
+			Vector4(-0.532, width * 1.23, width * 1.15, 0.0)], 6, weights, 1,
 			Vector3(0.0, 0.0, finger_starts[i]), -side * 0.012)
 	_append_profiles(surface, [
 		Vector4(-0.576, 0.006, 0.006, -0.015), Vector4(-0.563, 0.009, 0.009, -0.011),

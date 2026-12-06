@@ -493,7 +493,7 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 
 func _capture_relaxed_hands(view: SubViewport, camera: Camera3D) -> bool:
 	view.size = Vector2i(1000, 560)
-	camera.size = 0.27
+	camera.size = 0.34
 	camera.position = Vector3(0, 0.87, -3.5)
 	camera.look_at(Vector3(0, 0.87, 0))
 	var stage := Node3D.new()
@@ -512,7 +512,7 @@ func _capture_relaxed_hands(view: SubViewport, camera: Camera3D) -> bool:
 		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			part.visible = part == hand or part == sleeve
 		var wrist := hand.to_global(Vector3(0, -0.513, -0.023))
-		model.position += Vector3((0.5 - i) * 0.215 - wrist.x, 0.88 - wrist.y, 0)
+		model.position += Vector3((0.5 - i) * 0.19 - wrist.x, 0.88 - wrist.y, 0)
 	for frame in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
