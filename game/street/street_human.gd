@@ -3,6 +3,7 @@ extends Node3D
 ## Tapered cross-sections retain a PS2-era silhouette without cube limbs.
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
+const Footwear = preload("res://street/street_footwear.gd")
 # Six original adult casting profiles. (Overall width, face length, jaw
 # width, nose projection); these are deliberately independent of skin tone.
 const HEADS := [
@@ -79,7 +80,11 @@ func _ready() -> void:
 	leg_cloth.albedo_texture = Wardrobe.trouser_texture(trousers, top_style, surveyor)
 	leg_cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	leg_cloth.texture_repeat = true
-	var shoes := _material(trousers.darkened(0.52))
+	var shoe_style := 0 if surveyor else top_style + 1
+	var shoes := _material(Color.WHITE)
+	shoes.vertex_color_use_as_albedo = true
+	shoes.vertex_color_is_srgb = true
+	shoes.resource_name = Footwear.LABELS[shoe_style]
 	var complexion := _material(skin)
 	var hair_mat := _material(hair)
 	var collar := _material(jacket.lightened(0.15))
@@ -124,9 +129,11 @@ func _ready() -> void:
 		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
-		_form(ankle, Vector3.UP * SHIN, [
-			Vector4(-0.453, 0.059, 0.126, -0.057), Vector4(-0.421, 0.063, 0.128, -0.057),
-			Vector4(-0.365, 0.046, 0.078, -0.019), Vector4(-0.339, 0.039, 0.050, 0)], shoes, 8)
+		var shoe := MeshInstance3D.new()
+		shoe.name = "StreetShoe"
+		shoe.mesh = Footwear.mesh(shoe_style, side, SOLE_HEIGHT)
+		shoe.material_override = shoes
+		ankle.add_child(shoe)
 		_hips.append(hip)
 		_knees.append(knee)
 		_ankles.append(ankle)

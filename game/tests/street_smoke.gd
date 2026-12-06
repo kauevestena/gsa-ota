@@ -125,7 +125,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample):
+			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -376,6 +376,45 @@ func _verify_face_paint(model: StreetHuman) -> bool:
 			if not attached:
 				return _fail("Painted facial detail floated above the cheek: %s at %s" % [model.face_id, point])
 	return painted >= 7 or _fail("Face lost its painted eyes, brows or mouth")
+
+
+func _verify_cast_footwear(sample: Array[StreetHuman]) -> bool:
+	var cuts := {}
+	var labels := {}
+	for model in sample:
+		for ankle in model._ankles:
+			var shoe: MeshInstance3D = ankle.get_node_or_null("StreetShoe")
+			if shoe == null or shoe.mesh.get_surface_count() != 1 or not shoe.material_override.vertex_color_use_as_albedo:
+				return _fail("A shoe lost its single-surface leather and sole shading")
+			var arrays := shoe.mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+			var sole_z := Vector2(INF, -INF)
+			var style_colors := {}
+			var top := -INF
+			var span := Vector2(INF, -INF)
+			for i in points.size():
+				var p := points[i]
+				top = maxf(top, p.y)
+				span.x = minf(span.x, p.x)
+				span.y = maxf(span.y, p.x)
+				style_colors[colors[i].to_html(false)] = true
+				if p.y < -StreetHuman.SOLE_HEIGHT - 0.0001:
+					return _fail("Shoe geometry extended below its planted sole")
+				if absf(p.y + StreetHuman.SOLE_HEIGHT) < 0.0001:
+					sole_z.x = minf(sole_z.x, p.z)
+					sole_z.y = maxf(sole_z.y, p.z)
+			if sole_z.distance_to(Vector2(-0.183, 0.069)) > 0.001:
+				return _fail("Shoe toe/heel no longer matches the actual gait support")
+			if style_colors.size() < 7:
+				return _fail("Toe, panels and sole all used the same shading")
+			var label: String = shoe.material_override.resource_name
+			labels[label] = true
+			cuts[Vector2(span.y - span.x, top).snapped(Vector2.ONE * 0.002)] = true
+	if cuts.size() != sample.size() or labels.size() != sample.size() or not labels.has("field boot"):
+		return _fail("The cast needed distinct shoe cuts, not palette swaps")
+	print("GSA_OTA_DISTINCT_FOOTWEAR_PASS")
+	return true
 
 
 func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
@@ -653,7 +692,7 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		view.queue_free()
 		return _fail("Could not render the street character lineup")
 	if not await _capture_body_profiles(view, camera, figures) or not await _capture_fitted_waist(view, camera, figures) or \
-			not await _capture_trouser_patterns(view, camera, figures):
+			not await _capture_trouser_patterns(view, camera, figures) or not await _capture_shoe_lineup(view, camera, figures):
 		view.queue_free()
 		return false
 	view.size = Vector2i(1440, 400)
@@ -695,6 +734,26 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_shoe_lineup(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1280, 450)
+	camera.size = 0.46
+	camera.position = Vector3(0, 0.40, -5.0)
+	camera.look_at(Vector3(0, 0.18, 0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.21
+		model.rotation_degrees.y = [64.0, -48.0, 73.0, -68.0, 48.0, -56.0][i]
+		model.walk(0.04 + i * 0.13, 0.60)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-footwear.png")) != OK:
+		return _fail("Could not render the six shaped footwear cuts")
+	print("GSA_OTA_RENDERED_FOOTWEAR_PASS")
+	return true
 
 
 func _capture_trouser_patterns(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
