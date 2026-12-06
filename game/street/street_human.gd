@@ -49,6 +49,7 @@ const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
 const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
 
+static var _close_crop_points := PackedVector3Array()
 static var _hair_maps: Dictionary[int, ImageTexture] = {}
 
 var jacket := Color("#59624f")
@@ -640,7 +641,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	face.material_override = complexion
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
-	_haircut(head, hair_mat)
+	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
 	var facial_paint := _material(Color.WHITE)
 	facial_paint.vertex_color_use_as_albedo = true
@@ -705,7 +706,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_triangles, 0.0011)
 
 
-func _haircut(head: Node3D, paint: Material) -> void:
+func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 	var crown := Node3D.new()
 	crown.name = "Headwear"
 	head.add_child(crown)
@@ -745,9 +746,10 @@ func _haircut(head: Node3D, paint: Material) -> void:
 				_material(Color("#49474f")), 12)
 		4:
 			_hair_shell(crown, [
-				Vector4(0.114, 0.080, 0.087, 0.001), Vector4(0.167, 0.077, 0.082, 0.005),
-				Vector4(0.207, 0.043, 0.055, 0.011), Vector4(0.223, 0.006, 0.008, 0.013)],
-				paint, 3, 14)
+				Vector4(0.113, 0, 0, 0), Vector4(0.165, 0, 0, 0),
+				Vector4(0.204, 0, 0, 0), Vector4(0.212, 0, 0, 0),
+				Vector4(0.217, 0, 0, 0.016)],
+				paint, 3, 14, scalp)
 		5:
 			_hair_shell(crown, [
 				Vector4(0.087, 0.084, 0.092, 0.004), Vector4(0.166, 0.087, 0.093, 0.008),
@@ -763,31 +765,40 @@ func _haircut(head: Node3D, paint: Material) -> void:
 				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
 
 
-func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int) -> void:
+func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int, scalp := PackedVector3Array()) -> void:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last := rings.size() - 1
+	var vertices := _close_crop_points if style == 3 else PackedVector3Array()
+	if vertices.is_empty():
+		for row in rings.size():
+			for side in sides:
+				var theta := TAU * side / sides
+				vertices.append(_crop_vertex(rings[row].x, theta, row, scalp) if style == 3 else
+					_hair_vertex(rings[row], theta, row, style))
+		# This cut is only used on face profile 4; the head node applies its
+		# size/pose after the mesh. Don't ray-fit it again for the render cast.
+		if style == 3:
+			_close_crop_points = vertices
 	for row in last:
 		for side in sides:
 			var left := float(side) / sides
 			var right := float(side + 1) / sides
 			var lower := float(row) / last
 			var upper := float(row + 1) / last
-			var a := TAU * left
-			# The last polygon reaches U=1 but reuses the first angle exactly.
-			var b := TAU * (right if side < sides - 1 else 0.0)
-			var p := _hair_vertex(rings[row], a, row, style)
-			var q := _hair_vertex(rings[row], b, row, style)
-			var r := _hair_vertex(rings[row + 1], b, row + 1, style)
-			var u := _hair_vertex(rings[row + 1], a, row + 1, style)
+			var next := (side + 1) % sides
+			var p := vertices[row * sides + side]
+			var q := vertices[row * sides + next]
+			var r := vertices[(row + 1) * sides + next]
+			var u := vertices[(row + 1) * sides + side]
 			_hair_triangle(shape, p, q, r, Vector2(left, lower), Vector2(right, lower), Vector2(right, upper))
 			_hair_triangle(shape, p, r, u, Vector2(left, lower), Vector2(right, upper), Vector2(left, upper))
 	# Return the open hairline into the head so profile views have no floating edge.
 	for side in sides:
 		var left := float(side) / sides
 		var right := float(side + 1) / sides
-		var p := _hair_vertex(rings[0], TAU * left, 0, style)
-		var q := _hair_vertex(rings[0], TAU * (right if side < sides - 1 else 0.0), 0, style)
+		var p := vertices[side]
+		var q := vertices[(side + 1) % sides]
 		var inside_p := Vector3(0.88 * p.x, p.y - 0.003, p.z * 0.88)
 		var inside_q := Vector3(0.88 * q.x, q.y - 0.003, q.z * 0.88)
 		_hair_triangle(shape, q, p, inside_p, Vector2(right, 0), Vector2(left, 0), Vector2(left, 0))
@@ -796,8 +807,8 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 	for side in sides:
 		var left := float(side) / sides
 		var right := float(side + 1) / sides
-		var p := _hair_vertex(rings[last], TAU * left, last, style)
-		var q := _hair_vertex(rings[last], TAU * (right if side < sides - 1 else 0.0), last, style)
+		var p := vertices[last * sides + side]
+		var q := vertices[last * sides + (side + 1) % sides]
 		_hair_triangle(shape, tip, p, q, Vector2((left + right) * 0.5, 1), Vector2(left, 1), Vector2(right, 1))
 	shape.generate_normals()
 	shape.index()
@@ -852,14 +863,32 @@ static func _hair_map(style: int) -> ImageTexture:
 	return texture
 
 
+func _crop_vertex(height: float, theta: float, row: int, scalp: PackedVector3Array) -> Vector3:
+	var across := Vector3(cos(theta), 0.0, sin(theta))
+	var y := height
+	if row == 0:
+		# A shallow temple recession but a lower hairline at the back.
+		y += 0.028 * maxf(-across.z, 0.0) - 0.014 * maxf(across.z, 0.0)
+		y += 0.014 * pow(absf(across.x), 4.0)
+	var center := Vector3(0, minf(y, 0.214), 0.013)
+	var ray_origin := center + across * 0.20
+	var fitted := center
+	for j in range(0, scalp.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(ray_origin, -across, scalp[j], scalp[j + 1], scalp[j + 2])
+		if hit is Vector3 and across.dot(hit - fitted) > 0.0:
+			fitted = hit
+	var loft: float = [0.0070, 0.0052, 0.0056, 0.0040, 0.0030][row]
+	fitted += across * loft
+	fitted.y = y
+	return fitted
+
+
 func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 	var point := _vertex(ring, theta)
 	if row == 0:
 		var front := maxf(0.0, -sin(theta))
 		var back := maxf(0.0, sin(theta))
-		point.y += front * (0.044 if style != 3 else 0.028) - back * (0.031 if style == 4 else 0.013)
-		if style == 3:
-			point.y += 0.017 * pow(absf(cos(theta)), 2.0)
+		point.y += front * 0.044 - back * (0.031 if style == 4 else 0.013)
 	if style == 1:
 		# Sweep the crown to one side with an offset wave over the temple.
 		point.x -= minf(0.025, row * 0.008)
