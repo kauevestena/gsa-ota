@@ -32,7 +32,7 @@ func _run() -> void:
 	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
 		quit(1)
 		return
-	if not _verify_foot_contacts():
+	if not _verify_foot_contacts() or not _verify_planted_endpoint_turns():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -1250,23 +1250,80 @@ func _verify_foot_contacts() -> bool:
 	return true
 
 
+func _verify_planted_endpoint_turns() -> bool:
+	var maximum_slide := 0.0
+	var smallest_lift := INF
+	var measured := 0
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		for leg in 2:
+			var begins := actor._travel_time + leg * (actor._travel_time + actor._turn_time)
+			var first := (actor.variant + leg) % 2
+			for stage in 3:
+				var airborne := 1 - first if stage == 1 else first
+				var support := 1 - airborne
+				var max_clearance := 0.0
+				var contact := PackedVector3Array()
+				for frame in range(1, 41):
+					var turn_phase := (stage + float(frame) / 41.0) / 3.0
+					actor._sample_pose(begins + turn_phase * actor._turn_time)
+					var feet := [actor._avatar._ankles[support], actor._avatar._ankles[airborne]]
+					for i in 2:
+						var ankle: Node3D = feet[i]
+						var toe := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183))
+						var heel := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069))
+						var ground := actor.global_position.y
+						var lowest := minf(toe.y, heel.y) - ground
+						if lowest < -0.001:
+							return _fail("A turning foot penetrated the sidewalk")
+						if i == 0:
+							if maxf(absf(toe.y - ground), absf(heel.y - ground)) > 0.001:
+								return _fail("A turning character did not plant a full sole")
+							if contact.is_empty():
+								contact = PackedVector3Array([toe, heel])
+							else:
+								maximum_slide = maxf(maximum_slide, maxf(toe.distance_to(contact[0]), heel.distance_to(contact[1])))
+								measured += 1
+						else:
+							max_clearance = maxf(max_clearance, lowest)
+				smallest_lift = minf(smallest_lift, max_clearance)
+		actor._sample_pose(actor._elapsed)
+	if measured != 1170 or maximum_slide > 0.001 or smallest_lift < 0.056:
+		return _fail("Pedestrian endpoint turn moved support %.4f m; weakest swing cleared %.3f m over %d samples" %
+			[maximum_slide, smallest_lift, measured])
+	print("Pedestrian endpoint turns: %.5f m supporting foot drift, at least %.3f m swing lift over %d checks" %
+		[maximum_slide, smallest_lift, measured])
+	print("GSA_OTA_PLANTED_ENDPOINT_TURNS_PASS")
+	return true
+
+
 func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:
-	view.size = Vector2i(960, 540)
-	camera.size = 2.25
+	view.size = Vector2i(1360, 540)
+	camera.size = 2.04
 	camera.position = Vector3(0, 1.12, -5)
 	camera.look_at(Vector3(0, 0.875, 0))
-	for i in 3:
+	var slab := MeshInstance3D.new()
+	var ground := BoxMesh.new()
+	ground.size = Vector3(5.3, 0.04, 3.0)
+	slab.mesh = ground
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#79776d")
+	slab.material_override = paint
+	slab.position.y = -0.02
+	view.add_child(slab)
+	for i in 5:
 		var actor := Pedestrian.new()
-		var lane := (1.0 - i) * 0.99
+		var lane := (2.0 - i) * 0.89
 		actor.start = Vector3(lane, 0, 4.0)
 		actor.finish = Vector3(lane, 0, 0)
 		actor.variant = 2
 		actor.jacket = Color("#735049")
 		view.add_child(actor)
 		actor.set_process(false)
-		var at: float = [actor._travel_time - 0.40,
-			actor._travel_time + actor._turn_time * 0.43,
-			actor._travel_time + actor._turn_time + 0.38][i]
+		var at: float = [actor._travel_time - 0.24,
+			actor._travel_time + actor._turn_time * 0.15,
+			actor._travel_time + actor._turn_time * 0.50,
+			actor._travel_time + actor._turn_time * 0.84,
+			actor._travel_time + actor._turn_time + 0.24][i]
 		actor._sample_pose(at)
 	for frame in 6:
 		await process_frame
@@ -1274,6 +1331,7 @@ func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:
 	var image := view.get_texture().get_image()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-turn.png")) != OK:
 		return _fail("Could not render the pedestrian turn poses")
+	print("GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS")
 	return true
 
 

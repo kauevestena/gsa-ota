@@ -446,6 +446,19 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	_fit_ankle(side)
 
 
+func turn_steps(phase: float, left: Transform3D, right: Transform3D) -> void:
+	var step := sin(PI * phase)
+	_swing_upper_body(phase * 2.0 * TAU, 0.46 * step)
+	_leg_rig.transform = Transform3D.IDENTITY
+	var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	drop = maxf(drop, 0.026 * step)
+	_leg_rig.position.y = -drop
+	_body.position.y = -drop
+	_fit_waist()
+	hold_jog_shoe(0, left)
+	hold_jog_shoe(1, right)
+
+
 func jog_support_drop(side: int, pose: Transform3D) -> float:
 	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
 	var budget := THIGH + SHIN - 0.004

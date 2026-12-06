@@ -106,11 +106,8 @@ func _sample_pose(elapsed: float) -> void:
 	if leg_time >= _travel_time:
 		var pivot := (leg_time - _travel_time) / _turn_time
 		position = turn_start
-		# A short planted turn with two alternating steps, not a sliding U-turn.
 		rotation.y = leg_heading + PI * smoothstep(0.0, 1.0, pivot)
-		var turn_step := sin(PI * pivot)
-		_avatar.stride(pivot * TAU, 0.48 * turn_step, 0.22)
-		_avatar.rest(_rest_clock, 1.0 - turn_step)
+		_turn_feet(pivot, leg_heading, return_leg)
 		return
 	var edge_time := minf(leg_time, _travel_time - leg_time)
 	var speed_ratio := clampf(edge_time / _ease_time, 0.0, 1.0)
@@ -123,6 +120,41 @@ func _sample_pose(elapsed: float) -> void:
 	rotation.y = leg_heading
 	_avatar.walk(walked + (_route_length if return_leg else 0.0), speed_ratio)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio)
+
+
+# Three alternating steps keep one whole sole on the sidewalk as the
+# body turns. Placements are sampled in world space from either route end,
+# so dropped render frames never accumulate foot drift.
+func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
+	var first := (variant + int(return_leg)) % 2
+	var step := mini(floori(pivot * 3.0), 2)
+	var cycle := pivot * 3.0 - step
+	var swing := smoothstep(0.0, 1.0, cycle)
+	var lift := 0.066 * pow(sin(PI * cycle), 2.0)
+	var angles: Array[float] = [0.0, 0.0]
+	var heights: Array[float] = [0.0, 0.0]
+	match step:
+		0:
+			angles[first] = PI * 0.5 * swing
+			heights[first] = lift
+		1:
+			angles[first] = PI * 0.5
+			angles[1 - first] = PI * swing
+			heights[1 - first] = lift
+		2:
+			angles[first] = PI * 0.5 * (1.0 + swing)
+			angles[1 - first] = PI
+			heights[first] = lift
+	var parent := get_parent_node_3d()
+	var frame := parent.global_transform if parent != null else Transform3D.IDENTITY
+	var soles: Array[Transform3D] = []
+	for side in 2:
+		var basis_at := Basis(Vector3.UP, heading + angles[side])
+		var hip := _avatar._hips[side].position
+		var ankle_at := Vector3(hip.x, StreetHuman.SOLE_HEIGHT + heights[side], hip.z)
+		soles.append(frame * Transform3D(basis_at, position + basis_at * (ankle_at * _avatar.scale.x)))
+	_avatar.turn_steps(pivot, soles[0], soles[1])
+	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 
 
 func _time_at_distance(distance: float) -> float:
