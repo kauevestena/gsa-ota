@@ -124,7 +124,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
-	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
+	if not _verify_cast_builds(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
@@ -176,6 +176,37 @@ func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
 	print("GSA_OTA_DISTINCT_BODY_BUILDS_PASS")
 	print("Visual shoulder span %.3f–%.3f m, waist %.3f–%.3f m, chest depth %.3f–%.3f m" %
 		[low.x, high.x, low.y, high.y, low.w, high.w])
+	return true
+
+
+func _verify_shaped_torso(sample: Array[StreetHuman]) -> bool:
+	var max_seam := 0.0
+	for model in sample:
+		var torso: MeshInstance3D = model._body.get_node("StreetTorso")
+		var arrays := torso.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var shared := {}
+		var shoulder_y := model._shoulder_rest[0].origin.y
+		var shoulder_x := absf(model._shoulder_rest[0].origin.x)
+		var left := false
+		var right := false
+		for i in points.size():
+			var point := points[i]
+			if point.y < 1.158 or point.y >= 1.479:
+				continue # The end caps intentionally have independent normals.
+			var key := point.snapped(Vector3.ONE * 0.00001)
+			if shared.has(key):
+				max_seam = maxf(max_seam, normals[i].distance_to(shared[key]))
+			shared[key] = normals[i]
+			if point.y > shoulder_y + 0.070 and absf(point.x) > shoulder_x * 0.88:
+				left = left or point.x < 0.0
+				right = right or point.x > 0.0
+		if not left or not right or shared.size() < 65:
+			return _fail("The collar slopes to a cone instead of rounding over both sleeves")
+	if max_seam > 0.002:
+		return _fail("An upper shirt ring still splits the lighting into horizontal bands")
+	print("GSA_OTA_ROUNDED_SHOULDERS_PASS")
 	return true
 
 
@@ -1086,6 +1117,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		heads_ok = await _capture_ear_profiles(view, camera, figures)
 	if heads_ok:
 		heads_ok = await _capture_neckline(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_shoulder_roll(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -1278,6 +1311,33 @@ func _capture_neckline(view: SubViewport, camera: Camera3D, figures: Array[Stree
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-neckline.png")) != OK:
 		return _fail("Could not render the fitted collar and turning neck")
 	print("GSA_OTA_RENDERED_NECKLINE_PASS")
+	return true
+
+
+func _capture_shoulder_roll(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1200, 440)
+	camera.size = 0.78
+	camera.position = Vector3(0.0, 1.52, -5.0)
+	camera.look_at(Vector3(0.0, 1.32, 0.0))
+	for i in figures.size():
+		var model := figures[i]
+		model.visible = i in [0, 2, 3, 5]
+		model.position.x = [0.79, 0.0, 0.26, -0.26, 0.0, -0.79][i]
+		model.rotation_degrees.y = [-31.0, 0.0, 33.0, 141.0, 0.0, -42.0][i]
+		if i == 5:
+			model.seated_at_wheel(0.0, Vector3(-0.18, 1.29, -0.39), Vector3(0.18, 1.29, -0.39))
+			model.position.y = 0.27
+		elif i == 0:
+			model.walk(0.19, 1.0)
+		else:
+			model.jog(0.23, 1.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-rounded-shoulders.png")) != OK:
+		return _fail("Could not render the rounded shoulder contour in motion and at the wheel")
+	print("GSA_OTA_RENDERED_ROUNDED_SHOULDERS_PASS")
 	return true
 
 
