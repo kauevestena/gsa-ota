@@ -201,6 +201,7 @@ func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
 	pedestrian.jacket = Color(jacket)
 	pedestrian.trousers = Color(trousers)
 	pedestrian.skin = Color(skin)
+	pedestrian.variant = parent.get_child_count()
 	parent.add_child(pedestrian)
 
 

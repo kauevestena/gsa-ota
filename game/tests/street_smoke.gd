@@ -1,5 +1,6 @@
 extends SceneTree
 
+const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 
 var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
@@ -21,6 +22,9 @@ func _run() -> void:
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
 	if not await _capture("on-foot"):
+		quit(1)
+		return
+	if not await _verify_street_humans(walker):
 		quit(1)
 		return
 	if not await _cannot_enter_through_wall(walker, car):
@@ -67,6 +71,78 @@ func _run() -> void:
 	print("GSA_OTA_STREET_WALKED")
 	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _verify_street_humans(walker: Node3D) -> bool:
+	var sample: Array[StreetHuman] = [walker.get_node("StreetHuman")]
+	for pedestrian in current_scene.get_node("Pedestrians").get_children():
+		sample.append(pedestrian.get_node("StreetHuman"))
+	var triangle_count := 0
+	for model in sample:
+		var hips_before := model._hips[0].rotation.x
+		model.stride(PI / 2.0, 1.0, 0.4)
+		if is_equal_approx(hips_before, model._hips[0].rotation.x) or model._knees[0].rotation.x >= 0.0:
+			return _fail("Street character lost articulated legs")
+		model.stride(0.0, 0.0, 0.4)
+		for part in model.find_children("*", "MeshInstance3D", true, false):
+			if not part.mesh is ArrayMesh:
+				return _fail("The street character still uses untapered primitive parts")
+			triangle_count += floori(part.mesh.get_faces().size() / 3.0)
+	if triangle_count <= 0 or triangle_count > 24000:
+		return _fail("Street character meshes exceeded their low-poly geometry budget")
+	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
+	if _capture_dir.is_empty():
+		return true
+	return await _capture_character_lineup(sample)
+
+
+func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
+	var view := SubViewport.new()
+	view.size = Vector2i(960, 540)
+	view.world_3d = World3D.new()
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var stage := WorldEnvironment.new()
+	stage.environment = Environment.new()
+	stage.environment.background_mode = Environment.BG_COLOR
+	stage.environment.background_color = Color("#434d50")
+	stage.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	stage.environment.ambient_light_color = Color("#bec4c1")
+	stage.environment.ambient_light_energy = 0.62
+	view.add_child(stage)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 2.25
+	view.add_child(camera)
+	camera.position = Vector3(0, 1.12, -5)
+	camera.look_at(Vector3(0, 0.875, 0))
+	camera.make_current()
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-32, 147, 0)
+	light.light_energy = 1.25
+	light.light_color = Color("#fff1d8")
+	view.add_child(light)
+	for i in 3:
+		var original := sample[[0, 2, 4][i]]
+		var model := StreetHuman.new()
+		model.jacket = original.jacket
+		model.trousers = original.trousers
+		model.skin = original.skin
+		model.hair = original.hair
+		model.variant = original.variant
+		model.scale = original.scale
+		model.position.x = (1 - i) * 1.01
+		model.rotation_degrees.y = [-20.0, 8.0, 36.0][i]
+		view.add_child(model)
+		model.stride(0.70 + i * 0.50, 0.65, 0.28)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-characters.png")) != OK:
+		return _fail("Could not render the street character lineup")
+	return true
 
 
 func _cannot_enter_through_wall(walker: CharacterBody3D, car: SurveyCar) -> bool:
