@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Pedestrian = preload("res://street/pedestrian.gd")
+const Walker = preload("res://street/walker.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 
@@ -35,6 +36,9 @@ func _run() -> void:
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
+		quit(1)
+		return
+	if not await _verify_grounded_rest(walker):
 		quit(1)
 		return
 	if not await _cannot_enter_through_wall(walker, car):
@@ -393,7 +397,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if not heads_ok:
 		view.queue_free()
 		return false
-	var poses_ok := await _capture_arm_cloth(view, camera)
+	var poses_ok := await _capture_idle_poses(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_arm_cloth(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_foot_contacts(view, camera)
 	if poses_ok:
@@ -448,6 +454,31 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
 		return _fail("Could not render the cast at street-camera distance")
+	return true
+
+
+func _capture_idle_poses(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(960, 540)
+	camera.size = 2.00
+	camera.position = Vector3(0, 1.07, -5)
+	camera.look_at(Vector3(0, 0.90, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	for i in 3:
+		var model := StreetHuman.new()
+		model.surveyor = true
+		model.position.x = (1.0 - i) * 0.78
+		model.rotation_degrees.y = 10.0
+		stage.add_child(model)
+		model.stride(0.0, 0.0, 0.0)
+		model.rest([0.95, 2.55, 4.15][i], 1.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-rest-poses.png")) != OK:
+		return _fail("Could not render the standing weight-shift pose sequence")
 	return true
 
 
@@ -734,6 +765,41 @@ func _capture_glance_poses(resident: Pedestrian, yaw: float) -> bool:
 	view.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-glance.png")) != OK:
 		return _fail("Could not render the pedestrian glance poses")
+	return true
+
+
+func _verify_grounded_rest(walker: Walker) -> bool:
+	for frame in 8:
+		await physics_frame
+	var avatar := walker._avatar
+	var anchor := walker.global_position
+	var camera_anchor := walker._camera.global_position
+	var ankle_anchors := [avatar._ankles[0].global_position, avatar._ankles[1].global_position]
+	var min_shoulder := INF
+	var max_shoulder := -INF
+	var min_breath := INF
+	var max_breath := -INF
+	walker._rest_clock = 2.5
+	for frame in 95:
+		await physics_frame
+		var shoulder := avatar._body.to_global(Vector3(0.0, 1.36, 0.0))
+		min_shoulder = minf(min_shoulder, shoulder.x)
+		max_shoulder = maxf(max_shoulder, shoulder.x)
+		min_breath = minf(min_breath, shoulder.y)
+		max_breath = maxf(max_breath, shoulder.y)
+		for side in 2:
+			if avatar._ankles[side].global_position.distance_to(ankle_anchors[side]) > 0.001:
+				return _fail("A surveyor's shoe slid during a stationary weight shift")
+		if walker.global_position.distance_to(anchor) > 0.001:
+			return _fail("Idle pose moved the surveyor's collision body")
+		if walker._camera.global_position.distance_to(camera_anchor) > 0.001:
+			return _fail("Idle pose moved the on-foot camera")
+	var sway := max_shoulder - min_shoulder
+	var breath := max_breath - min_breath
+	if sway < 0.023 or sway > 0.075 or breath < 0.003 or breath > 0.013:
+		return _fail("Surveyor idle appeared frozen or exaggerated: %.4f m sway, %.4f m breath" % [sway, breath])
+	print("GSA_OTA_GROUNDED_WEIGHT_SHIFT_PASS")
+	print("Standing torso moved %.3f m across and %.3f m vertically; both shoes stayed planted" % [sway, breath])
 	return true
 
 

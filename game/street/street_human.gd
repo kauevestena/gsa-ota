@@ -78,7 +78,7 @@ func _ready() -> void:
 		Vector4(upper_shoulder, 0.158 * profile.x, 0.089 * profile.w, 0.006),
 		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12)
 	torso.name = "StreetTorso"
-	var hips := _form(_body, Vector3.ZERO, [
+	var hips := _form(_leg_rig, Vector3.ZERO, [
 		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
 		Vector4(0.902, 0.148 * profile.z, 0.097 * profile.w, 0.013),
 		Vector4(0.961, 0.147 * profile.z, 0.094 * profile.w, 0.007)], pants, 12)
@@ -235,13 +235,35 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 
 func _swing_upper_body(phase: float, amount: float) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
-	_body.position.y = (0.005 + 0.018 * absf(sin(phase))) * amount
+	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(sin(phase))) * amount, 0.0)
 	_body.rotation.y = -sin(phase) * 0.044 * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
 	for side in 2:
 		var step := sin(phase + PI * side)
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount
 		_bend_elbow(side, 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount)
+
+
+# Apply over a freshly sampled gait pose. The pelvis and legs don't move
+# with this overlay, so a stationary character's soles stay on the ground.
+func rest(seconds: float, strength: float) -> void:
+	var weight := smoothstep(0.0, 1.0, strength)
+	var offset := float(face_id) * 1.17
+	var shift := sin(seconds * TAU / (6.4 + float(face_id % 3) * 0.55) + 0.64 + offset)
+	var breath := sin(seconds * TAU / 3.7 + offset * 0.5)
+	_head_pivot.rotation.x = 0.012 * breath * weight
+	_head_pivot.rotation.z = 0.014 * shift * weight
+	if weight <= 0.0001:
+		return
+	var pivot := Vector3(0, 0.95, 0)
+	var before := _body.basis * pivot
+	_body.rotation.y += 0.028 * shift * weight
+	_body.rotation.z -= 0.037 * shift * weight
+	_body.position += before - _body.basis * pivot
+	_body.position += Vector3(0.010 * shift, 0.005 * breath, -0.003 * breath) * weight
+	for side in 2:
+		var opposite := -1.0 if side == 0 else 1.0
+		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
 
 
 func look_sideways(yaw: float) -> void:

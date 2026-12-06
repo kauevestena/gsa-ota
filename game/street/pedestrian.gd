@@ -7,6 +7,7 @@ const GLANCE_CONE := deg_to_rad(76.0)
 const GLANCE_LIMIT := deg_to_rad(32.0)
 
 var _elapsed := 0.0
+var _rest_clock := 0.0
 var _travel_time := 0.0
 var _ease_time := 0.0
 var _walk_speed := 0.0
@@ -54,6 +55,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_rest_clock += delta
 	_elapsed = fposmod(_elapsed + delta, 2.0 * (_travel_time + _turn_time))
 	_sample_pose(_elapsed)
 
@@ -93,6 +95,7 @@ func _sample_pose(elapsed: float) -> void:
 	if _route_length <= 0.001:
 		position = start
 		_avatar.stride(0.0, 0.0, 0.0)
+		_avatar.rest(_rest_clock, 1.0)
 		return
 	var half_cycle := _travel_time + _turn_time
 	var time := fposmod(elapsed, 2.0 * half_cycle)
@@ -105,7 +108,9 @@ func _sample_pose(elapsed: float) -> void:
 		position = turn_start
 		# A short planted turn with two alternating steps, not a sliding U-turn.
 		rotation.y = leg_heading + PI * smoothstep(0.0, 1.0, pivot)
-		_avatar.stride(pivot * TAU, 0.48 * sin(PI * pivot), 0.22)
+		var turn_step := sin(PI * pivot)
+		_avatar.stride(pivot * TAU, 0.48 * turn_step, 0.22)
+		_avatar.rest(_rest_clock, 1.0 - turn_step)
 		return
 	var edge_time := minf(leg_time, _travel_time - leg_time)
 	var speed_ratio := clampf(edge_time / _ease_time, 0.0, 1.0)
@@ -117,6 +122,7 @@ func _sample_pose(elapsed: float) -> void:
 	position = finish.lerp(start, fraction) if return_leg else start.lerp(finish, fraction)
 	rotation.y = leg_heading
 	_avatar.walk(walked + (_route_length if return_leg else 0.0), speed_ratio)
+	_avatar.rest(_rest_clock, 1.0 - speed_ratio)
 
 
 func _time_at_distance(distance: float) -> float:
