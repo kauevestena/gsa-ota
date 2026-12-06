@@ -60,6 +60,8 @@ const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
+var _neck_rig: Skeleton3D
+var _neck_angles := Vector3.ZERO
 var _waist_rig: Skeleton3D
 var _leg_rig := Node3D.new()
 var _ankles: Array[Node3D] = []
@@ -95,7 +97,7 @@ func _ready() -> void:
 	shoes.resource_name = Footwear.LABELS[shoe_style]
 	var complexion := _material(skin)
 	var hair_mat := _material(hair)
-	var collar := _material(jacket.lightened(0.15))
+	var collar := _material(cloth_tone.lightened(0.052))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
 	var upper_shoulder := 1.414 + 0.029 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
@@ -118,11 +120,7 @@ func _ready() -> void:
 		Vector4(0.945, 0.141 * profile.z, 0.090 * profile.w, 0.009),
 		Vector4(0.954, 0.121 * profile.z, 0.071 * profile.w, 0.006)], pants, 12)
 	hips.name = "StreetWaist"
-	_form(_body, Vector3.ZERO, [
-		Vector4(1.413, 0.084, 0.070, 0.001), Vector4(1.475, 0.070, 0.061, 0),
-		Vector4(1.510, 0.052, 0.047, -0.005)], collar)
-	_form(_body, Vector3.ZERO, [
-		Vector4(1.44, 0.053, 0.050, 0), Vector4(1.57, 0.053, 0.048, -0.008)], complexion)
+	_neckline(collar, complexion, profile.x)
 	_head(complexion, hair_mat)
 
 	for side: float in [-1.0, 1.0]:
@@ -373,6 +371,7 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> v
 	_fit_waist()
 	_head_pivot.rotation.y = steer_amount * 0.12
 	_head_pivot.rotation.x = 0.04
+	_fit_neck()
 	for side in 2:
 		_hips[side].rotation.x = 1.42
 		_bend_knee(side, -1.38)
@@ -529,6 +528,7 @@ func rest(seconds: float, strength: float) -> void:
 	var breath := sin(seconds * TAU / 3.7 + offset * 0.5)
 	_head_pivot.rotation.x = 0.012 * breath * weight
 	_head_pivot.rotation.z = 0.014 * shift * weight
+	_fit_neck()
 	if weight <= 0.0001:
 		return
 	var pivot := Vector3(0, 0.95, 0)
@@ -546,6 +546,7 @@ func rest(seconds: float, strength: float) -> void:
 
 func look_sideways(yaw: float, eye_yaw := 0.0) -> void:
 	_head_pivot.rotation.y = yaw
+	_fit_neck()
 	# Positive local yaw looks toward -X. Shift both irises in the same
 	# direction within the existing eye paint, without rotating the eyelids.
 	var step := roundi(clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0) * EYE_STEPS)
@@ -554,6 +555,41 @@ func look_sideways(yaw: float, eye_yaw := 0.0) -> void:
 	_eye_step = step
 	for side in 2:
 		_irises[side].mesh = _iris_meshes[side * (2 * EYE_STEPS + 1) + step + EYE_STEPS]
+
+
+func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
+	var width := lerpf(0.91, 1.12, inverse_lerp(0.88, 1.26, breadth))
+	var neckline := _form(_body, Vector3.ZERO, [
+		Vector4(1.414, 0.076 * width, 0.066, 0.002),
+		Vector4(1.466, 0.067 * width, 0.058, 0.003),
+		Vector4(1.481, 0.060 * width, 0.052, 0.002),
+		Vector4(1.493, 0.054 * width, 0.047, 0.001)], collar, 10)
+	neckline.name = "StreetCollar"
+	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
+	var neck := _form(_body, Vector3.ZERO, [
+		Vector4(1.443, 0.058 * width, 0.047, 0.003),
+		Vector4(1.472, 0.053 * width, 0.046, 0.005),
+		Vector4(1.491, 0.046 * width, 0.043, 0.006),
+		Vector4(1.511, 0.042 * width, 0.040, 0.008),
+		Vector4(1.534, 0.042 * width, 0.041, 0.010),
+		Vector4(1.560, 0.047 * width, 0.045, 0.011),
+		Vector4(1.581, 0.052 * width, 0.046, 0.009)], complexion, 10,
+		PackedFloat32Array([0.0, 0.0, 0.0, 0.25, 0.62, 0.88, 1.0]))
+	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+
+
+func _fit_neck() -> void:
+	# Transfer the head's turn through the neck without taking the collar
+	# or its chest attachment with it. The head's scale is cast-specific
+	# mesh sizing, not joint movement.
+	var angles := _head_pivot.rotation
+	if angles.is_equal_approx(_neck_angles):
+		return
+	_neck_angles = angles
+	var pivot := _head_pivot.position
+	var rotation := Basis.from_euler(angles)
+	_neck_rig.set_bone_pose_position(1, pivot - rotation * pivot)
+	_neck_rig.set_bone_pose_rotation(1, rotation.get_rotation_quaternion())
 
 
 func _head(complexion: Material, hair_mat: Material) -> void:
