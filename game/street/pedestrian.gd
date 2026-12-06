@@ -1,6 +1,13 @@
 extends Node3D
 
 const StreetHuman = preload("res://street/street_human.gd")
+const EASE_SECONDS := 0.56
+
+var _elapsed := 0.0
+var _travel_time := 0.0
+var _ease_time := 0.0
+var _walk_speed := 0.0
+var _turn_time := 0.0
 
 var start: Vector3
 var finish: Vector3
@@ -11,14 +18,22 @@ var trousers := Color("#3e4948")
 var skin := Color("#a97e61")
 var variant := 0
 
-var _distance := 0.0
 var _route_length := 0.0
 var _avatar := StreetHuman.new()
 
 
 func _ready() -> void:
 	_route_length = start.distance_to(finish)
-	_distance = phase * _route_length * 2.0
+	_walk_speed = maxf(0.01, pace)
+	var nominal_time := _route_length / _walk_speed
+	_ease_time = minf(EASE_SECONDS, nominal_time * 0.42)
+	_travel_time = nominal_time + _ease_time
+	_turn_time = 0.62 + float(variant % 4) * 0.065
+	# Authored phases still describe each character's starting point along
+	# the walk, not along the two new endpoint animation intervals.
+	var seed := fposmod(phase, 1.0) * 2.0
+	var prior_leg := _travel_time + _turn_time if seed >= 1.0 else 0.0
+	_elapsed = prior_leg + _time_at_distance(fposmod(seed, 1.0) * _route_length)
 	_avatar.name = "StreetHuman"
 	_avatar.jacket = jacket
 	_avatar.trousers = trousers
@@ -27,19 +42,49 @@ func _ready() -> void:
 	_avatar.hair = Color(["#332b28", "#42362f", "#6a4b37", "#342c28", "#514335"][variant % 5])
 	_avatar.scale = Vector3.ONE * [0.99, 0.96, 1.01, 1.03, 0.96][variant % 5]
 	add_child(_avatar)
-	_update_pose(0.0)
+	_sample_pose(_elapsed)
 
 
 func _process(delta: float) -> void:
-	_update_pose(delta)
+	_elapsed = fposmod(_elapsed + delta, 2.0 * (_travel_time + _turn_time))
+	_sample_pose(_elapsed)
 
 
-func _update_pose(delta: float) -> void:
-	var forward := finish - start
-	_distance = fposmod(_distance + delta * pace, 2.0 * _route_length)
-	var outbound := _distance < _route_length
-	var fraction := 1.0 - absf(1.0 - _distance / _route_length)
-	position = start.lerp(finish, fraction)
-	var heading := atan2(-forward.x, -forward.z) + (0.0 if outbound else PI)
-	rotation.y = lerp_angle(rotation.y, heading, clampf(delta * 9.0 if delta > 0.0 else 1.0, 0.0, 1.0))
-	_avatar.stride(_distance * 7.0, 1.0, 0.32)
+func _sample_pose(elapsed: float) -> void:
+	var heading := atan2(start.x - finish.x, start.z - finish.z)
+	if _route_length <= 0.001:
+		position = start
+		_avatar.stride(0.0, 0.0, 0.0)
+		return
+	var half_cycle := _travel_time + _turn_time
+	var time := fposmod(elapsed, 2.0 * half_cycle)
+	var return_leg := time >= half_cycle
+	var leg_time := fposmod(time, half_cycle)
+	var turn_start := finish if not return_leg else start
+	var leg_heading := heading + (PI if return_leg else 0.0)
+	if leg_time >= _travel_time:
+		var pivot := (leg_time - _travel_time) / _turn_time
+		position = turn_start
+		# A short planted turn with two alternating steps, not a sliding U-turn.
+		rotation.y = leg_heading + PI * smoothstep(0.0, 1.0, pivot)
+		_avatar.stride(pivot * TAU, 0.48 * sin(PI * pivot), 0.22)
+		return
+	var edge_time := minf(leg_time, _travel_time - leg_time)
+	var speed_ratio := clampf(edge_time / _ease_time, 0.0, 1.0)
+	var walked := (leg_time - _ease_time * 0.5) * _walk_speed
+	if edge_time < _ease_time:
+		var eased := _walk_speed * edge_time * edge_time / (2.0 * _ease_time)
+		walked = eased if leg_time < _ease_time else _route_length - eased
+	var fraction := walked / _route_length
+	position = finish.lerp(start, fraction) if return_leg else start.lerp(finish, fraction)
+	rotation.y = leg_heading
+	_avatar.stride((walked + (_route_length if return_leg else 0.0)) * 7.0, speed_ratio, 0.32)
+
+
+func _time_at_distance(distance: float) -> float:
+	var ramp := _walk_speed * _ease_time * 0.5
+	if distance < ramp:
+		return sqrt(2.0 * _ease_time * distance / _walk_speed)
+	if distance > _route_length - ramp:
+		return _travel_time - sqrt(2.0 * _ease_time * (_route_length - distance) / _walk_speed)
+	return distance / _walk_speed + _ease_time * 0.5
