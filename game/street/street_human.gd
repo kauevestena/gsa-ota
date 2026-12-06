@@ -309,6 +309,7 @@ func _fit_shoulder(side: int) -> void:
 
 func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, drape: float) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
+	# Share normals across the loft so bends and the boot break do not shade as bands.
 	# Keep the ankle and existing foot contacts under the gameplay rig.
 	var rig := _joint_rig(hip, "TrouserRig", "UpperLeg", "LowerLeg", THIGH)
 	rig.add_bone("AnkleCuff")
@@ -329,7 +330,8 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
 		Vector4(0.032, 0.050, 0.055, 0.004)],
 		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
-		3, Vector3.ZERO, 0.0, PackedFloat32Array([1.0, 0.68, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), mirror)
+		3, Vector3.ZERO, 0.0, PackedFloat32Array([1.0, 0.68, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+		mirror, true)
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig

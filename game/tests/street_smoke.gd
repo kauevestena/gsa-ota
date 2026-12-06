@@ -132,6 +132,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
+	print("GSA_OTA_CONTINUOUS_TROUSER_NORMALS_PASS")
 	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
 	print("GSA_OTA_RELAXED_HANDS_PASS")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
@@ -1080,6 +1081,8 @@ func _verify_knee_cloth(model: StreetHuman) -> bool:
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		if weights.size() != vertices.size() * 4 or leg.skin.get_bind_count() != 3:
 			return _fail("Trouser rings did not carry both bone weights")
+		if not _verify_trouser_normals(vertices, arrays[Mesh.ARRAY_NORMAL]):
+			return false
 		var original_bend := model._knees[side].rotation.x
 		model._bend_knee(side, 0.0)
 		rig.force_update_all_bone_transforms()
@@ -1113,6 +1116,36 @@ func _verify_knee_cloth(model: StreetHuman) -> bool:
 		if blend_rings.size() != 3 or longest_cuff_move < 0.68 * (StreetHuman.SHIN - collar + 0.012):
 			return _fail("Trouser cloth did not blend across the knee while following the shin")
 	return true
+
+
+func _verify_trouser_normals(vertices: PackedVector3Array, normals: PackedVector3Array) -> bool:
+	# Use actual indexed-render vertices. Duplicates at the mirrored UV seam and
+	# the two adjoining strips must light as the same cloth after skinning.
+	var bottom := INF
+	var top := -INF
+	for vertex in vertices:
+		bottom = minf(bottom, vertex.y)
+		top = maxf(top, vertex.y)
+	var seen := {}
+	var rings := {}
+	var seam_copies := 0
+	for i in vertices.size():
+		var vertex := vertices[i]
+		if is_equal_approx(vertex.y, bottom) or is_equal_approx(vertex.y, top):
+			continue # Cut faces at the ankle and buried top have hard normals.
+		var normal := normals[i]
+		var key := vertex.snapped(Vector3.ONE * 0.00001)
+		if seen.has(key):
+			if normal.distance_to(seen[key]) > 0.002:
+				return _fail("Trouser lighting split at a shared cloth ring (difference %.3f)" % normal.distance_to(seen[key]))
+			seam_copies += 1
+		seen[key] = normal
+		rings[snappedf(vertex.y, 0.001)] = true
+		if absf(normal.length() - 1.0) > 0.002:
+			return _fail("A cloth normal lost its unit length")
+	# The mesh indexes matching interior vertices but preserves the UV seam.
+	return (seen.size() == 88 and rings.size() == 11 and seam_copies >= 11) or \
+		_fail("Normal check missed an interior trouser ring or its texture seam")
 
 
 func _verify_arm_cloth(model: StreetHuman) -> bool:
