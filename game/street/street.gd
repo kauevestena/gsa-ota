@@ -445,7 +445,7 @@ func _add_corner_signs() -> void:
 	# follow the respective street axes and remain readable from either side.
 	var enamel := _surface(Color("#3d5c60"))
 	var brackets := _surface(Color("#746f60"))
-	_corner_sign(Vector3(-13.35, 0.06, -20.05), "R. DO MERCADO", "TRAVESSA NORTE", enamel, brackets)
+	_corner_sign(Vector3(-14.09, 0.06, -20.95), "R. DO MERCADO", "TRAVESSA NORTE", enamel, brackets)
 	_corner_sign(Vector3(14.10, 0.06, 20.05), "R. DO DEPÓSITO", "TRAVESSA SUL", enamel, brackets)
 
 
