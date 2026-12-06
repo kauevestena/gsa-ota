@@ -14,6 +14,14 @@ const HEADS := [
 	Vector4(0.98, 1.01, 0.81, 0.86),
 ]
 
+# Shoulder span, waist, hip width, and chest depth, independent of face or color.
+# These are mesh dimensions only: no collider, stride length, or speed changes.
+const BODY_PROFILES := [
+	Vector4(1.07, 0.96, 1.00, 1.03), Vector4(1.12, 1.12, 1.07, 1.14),
+	Vector4(0.88, 0.85, 0.94, 0.92), Vector4(1.26, 1.19, 1.13, 1.21),
+	Vector4(0.98, 0.88, 0.89, 0.95), Vector4(0.94, 1.02, 1.15, 1.08),
+]
+
 const THIGH := 0.424
 const SHIN := 0.385
 const SOLE_HEIGHT := 0.068
@@ -58,15 +66,23 @@ func _ready() -> void:
 	var complexion := _material(skin)
 	var hair_mat := _material(hair)
 	var collar := _material(jacket.lightened(0.15))
-	# Waist, ribcage and sloped shoulders. The upper arms start inside the sleeve.
-	var build := [1.0, 0.94, 1.05, 0.97, 1.02][variant % 5] as float
-	_form(_body, Vector3.ZERO, [
-		Vector4(0.89, 0.154 * build, 0.103, 0.015), Vector4(1.02, 0.159 * build, 0.101, 0.003),
-		Vector4(1.18, 0.169 * build, 0.103, -0.009), Vector4(1.36, 0.200 * build, 0.116, -0.006),
-		Vector4(1.43, 0.175 * build, 0.093, 0.006), Vector4(1.48, 0.075, 0.065, 0.003)], top)
-	_form(_body, Vector3.ZERO, [
-		Vector4(0.86, 0.124, 0.079, 0.011), Vector4(0.91, 0.152, 0.100, 0.013),
-		Vector4(0.99, 0.151, 0.092, 0.004)], pants)
+	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
+	var upper_shoulder := 1.414 + 0.029 * (profile.x - 1.0)
+	var torso := _form(_body, Vector3.ZERO, [
+		Vector4(0.886, 0.153 * profile.z, 0.103 * profile.w, 0.013),
+		Vector4(0.914, 0.157 * profile.z, 0.106 * profile.w, 0.012),
+		Vector4(1.035, 0.157 * profile.y, 0.103 * profile.w, 0.006),
+		Vector4(1.160, 0.164 * lerpf(profile.y, profile.x, 0.43), 0.110 * profile.w, -0.005),
+		Vector4(1.317, 0.185 * profile.x, 0.119 * profile.w, -0.008),
+		Vector4(1.363, 0.191 * profile.x, 0.111 * profile.w, -0.004),
+		Vector4(upper_shoulder, 0.158 * profile.x, 0.089 * profile.w, 0.006),
+		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12)
+	torso.name = "StreetTorso"
+	var hips := _form(_body, Vector3.ZERO, [
+		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
+		Vector4(0.902, 0.148 * profile.z, 0.097 * profile.w, 0.013),
+		Vector4(0.961, 0.147 * profile.z, 0.094 * profile.w, 0.007)], pants, 12)
+	hips.name = "StreetWaist"
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.413, 0.084, 0.070, 0.001), Vector4(1.475, 0.070, 0.061, 0),
 		Vector4(1.510, 0.052, 0.047, -0.005)], collar)
@@ -75,10 +91,13 @@ func _ready() -> void:
 	_head(complexion, hair_mat)
 
 	for side: float in [-1.0, 1.0]:
-		var shoulder := _pivot(_body, Vector3(side * 0.174 * build, 1.368, -0.001))
-		shoulder.rotation.z = side * 0.125
+		# Sleeves attach inside the shoulder contour at every breadth.
+		var shoulder := _pivot(_body, Vector3(side * 0.167 * profile.x, 1.357, -0.001))
+		shoulder.rotation.z = side * lerpf(0.137, 0.100, inverse_lerp(0.88, 1.26, profile.x))
+		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
+			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion))
-		var hip := _pivot(_leg_rig, Vector3(side * 0.083, HIP_HEIGHT, 0.006))
+		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, pants))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
