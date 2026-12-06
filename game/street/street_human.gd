@@ -34,6 +34,7 @@ const WALK_STYLES := [
 	Vector4(0.099, 0.91, 1.10, 1.18), # Track jacket: inclined, bent elbows.
 	Vector4(-0.026, 0.72, 0.73, 0.84), # Quilted vest: upright, small swing.
 ]
+const WALK_WEIGHT_SHIFT := [0.92, 0.76, 1.16, 0.98, 0.70]
 const WALK_ELBOW_BIAS := [
 	Vector2.ZERO, Vector2(0.34, 0.012), Vector2(0.028, 0.034),
 	Vector2(0.17, 0.19), Vector2(0.065, 0.056),
@@ -373,10 +374,16 @@ func walk(distance: float, amount: float) -> void:
 	var cycle := distance / (scale.x * stride_length)
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
 	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
-	# Pitch around the waist, not the floor. Legs retain the original solve.
-	_body.position.z -= sin(_body.rotation.x) * 0.95
+	# As the weight passes over each shoe, let the chest follow it across
+	# the waist. The shoulders counter-twist between those loaded moments.
+	# Tilt about the waist rather than sliding the pelvis or the feet.
+	var carriage: float = WALK_WEIGHT_SHIFT[variant % WALK_WEIGHT_SHIFT.size()]
+	var transfer := cos(TAU * (cycle - STANCE_FRACTION * 0.5))
+	_body.rotation.z = (0.008 + 0.047 * carriage * transfer) * amount
+	_body.rotation.y *= 1.42
 	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
-	_body.position.y = -dip
+	var waist := Vector3.UP * HIP_HEIGHT
+	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
 	_leg_rig.rotation = Vector3.ZERO
 	_fit_waist()
