@@ -39,11 +39,11 @@ func set_riding(riding: bool) -> void:
 	visible = not riding
 	velocity = Vector3.ZERO
 	if riding:
+		_stride = 0.0
 		_gait = 0.0
 		_rest_clock = 0.0
 	if _footsteps != null:
 		_footsteps.stop()
-		_footsteps.reset_stride()
 
 
 func try_exit_at(target: Vector3, vehicle: RID) -> bool:
@@ -73,18 +73,28 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var displacement := global_position - previous
 	var ground_step := Vector2(displacement.x, displacement.z).length()
-	if _footsteps != null and is_on_floor():
-		_footsteps.walk(ground_step)
 	if movement != Vector3.ZERO:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-movement.x, -movement.z), minf(1.0, delta * 12.0))
-	var walking := ground_step > 0.003
-	if walking:
-		_stride += 13.0 * ground_step / WALK_SPEED
-	_gait = move_toward(_gait, float(walking), delta * 8.0)
-	_avatar.stride(_stride, _gait, 0.48)
+	var moving := ground_step > 0.003
+	var old_contact := _contact_index(_stride)
+	var alignment := 1.0
+	if moving:
+		_stride += ground_step
+		var heading := atan2(-displacement.x, -displacement.z)
+		var error := absf(angle_difference(_avatar.rotation.y, heading))
+		alignment = 1.0 - smoothstep(0.12, 0.85, error)
+	_gait = move_toward(_gait, float(moving), delta * 8.0)
+	_avatar.jog(_stride, _gait * alignment)
+	var contact := _contact_index(_stride)
+	if _footsteps != null and is_on_floor() and contact > old_contact and alignment > 0.55 and _gait > 0.45:
+		_footsteps.landing(contact % 2 == 0)
 	_rest_clock += delta
 	_avatar.rest(_rest_clock, 1.0 - _gait if is_on_floor() else 0.0)
 	_update_camera(delta)
+
+
+func _contact_index(distance: float) -> int:
+	return floori(distance / (StreetHuman.JOG_CYCLE_METRES * 0.5))
 
 
 func _update_camera(delta: float) -> void:

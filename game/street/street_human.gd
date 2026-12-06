@@ -27,6 +27,8 @@ const SHIN := 0.385
 const SOLE_HEIGHT := 0.068
 const HIP_HEIGHT := 0.884
 const STANCE_FRACTION := 0.55
+const JOG_CYCLE_METRES := 2.36
+const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
 
 var jacket := Color("#59624f")
@@ -223,6 +225,40 @@ func walk(distance: float, amount: float) -> void:
 		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 
 
+func jog(distance: float, amount: float) -> void:
+	var cycle := distance / (JOG_CYCLE_METRES * scale.x)
+	var arm_phase := TAU * (cycle + 0.5 - JOG_STANCE * 0.5)
+	_swing_upper_body(arm_phase, amount)
+	var half_cycle := fposmod(cycle, 0.5)
+	# Drop over the leading shoe at contact, rise during suspension.
+	var dip := 0.101 - 0.052 * sin(PI * half_cycle / JOG_STANCE)
+	if half_cycle > JOG_STANCE:
+		dip = 0.101 - 0.067 * sin(PI * inverse_lerp(JOG_STANCE, 0.5, half_cycle))
+	dip *= amount
+	_body.position.y = -dip
+	_leg_rig.position.y = -dip
+	_leg_rig.rotation = Vector3.ZERO
+	var spine := Vector3(0, 0.95, 0)
+	var before := _body.basis * spine
+	_body.rotation.x = -0.11 * amount
+	_body.position += before - _body.basis * spine
+	var edge := JOG_CYCLE_METRES * JOG_STANCE * 0.5
+	for side in 2:
+		var phase := fposmod(cycle + 0.5 * side, 1.0)
+		var back := JOG_CYCLE_METRES * (phase - JOG_STANCE * 0.5)
+		var lift := 0.0
+		var roll := 0.0
+		if phase > JOG_STANCE:
+			var swing := inverse_lerp(JOG_STANCE, 1.0, phase)
+			back = lerpf(edge, -edge, smoothstep(0.0, 1.0, swing))
+			lift = 0.24 * pow(sin(PI * swing), 2.0)
+			roll = 0.25 * sin(TAU * swing) * sin(PI * swing)
+		_place_foot(side, back * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
+		var arm := sin(arm_phase + PI * side)
+		_shoulders[side].rotation.x -= 0.23 * arm * amount
+		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * maxf(0.0, -arm), amount))
+
+
 func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	var down := HIP_HEIGHT + _leg_rig.position.y - height
 	var bend := acos(clampf((down * down + back * back - THIGH * THIGH - SHIN * SHIN) /
@@ -236,6 +272,7 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 func _swing_upper_body(phase: float, amount: float) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
 	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(sin(phase))) * amount, 0.0)
+	_body.rotation.x = 0.0
 	_body.rotation.y = -sin(phase) * 0.044 * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
 	for side in 2:

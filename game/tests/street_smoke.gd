@@ -41,6 +41,9 @@ func _run() -> void:
 	if not await _verify_grounded_rest(walker):
 		quit(1)
 		return
+	if _capture_dir.is_empty() and not await _verify_surveyor_jog(walker):
+		quit(1)
+		return
 	if not await _cannot_enter_through_wall(walker, car):
 		quit(1)
 		return
@@ -397,7 +400,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if not heads_ok:
 		view.queue_free()
 		return false
-	var poses_ok := await _capture_idle_poses(view, camera)
+	var poses_ok := await _capture_jog_poses(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_idle_poses(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_arm_cloth(view, camera)
 	if poses_ok:
@@ -454,6 +459,38 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
 		return _fail("Could not render the cast at street-camera distance")
+	return true
+
+
+func _capture_jog_poses(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1152, 540)
+	camera.size = 1.98
+	camera.position = Vector3(0, 1.08, -5)
+	camera.look_at(Vector3(0, 0.91, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	for i in 4:
+		var model := StreetHuman.new()
+		model.surveyor = true
+		model.position.x = (1.5 - i) * 0.86
+		model.rotation_degrees.y = 72.0
+		stage.add_child(model)
+		model.jog(StreetHuman.JOG_CYCLE_METRES * [0.04, 0.20, 0.39, 0.54][i], 1.0)
+	var floor_mesh := MeshInstance3D.new()
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(20, 20)
+	floor_mesh.mesh = surface
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#535858")
+	floor_mesh.material_override = paint
+	stage.add_child(floor_mesh)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-surveyor-jog.png")) != OK:
+		return _fail("Could not render the surveyor's full jog poses")
 	return true
 
 
@@ -800,6 +837,74 @@ func _verify_grounded_rest(walker: Walker) -> bool:
 		return _fail("Surveyor idle appeared frozen or exaggerated: %.4f m sway, %.4f m breath" % [sway, breath])
 	print("GSA_OTA_GROUNDED_WEIGHT_SHIFT_PASS")
 	print("Standing torso moved %.3f m across and %.3f m vertically; both shoes stayed planted" % [sway, breath])
+	return true
+
+
+func _verify_surveyor_jog(player: Walker) -> bool:
+	# A disposable walker uses the actual keyboard/collision loop on open asphalt.
+	# Keep the real mission's spawn and survey car untouched.
+	player.set_physics_process(false)
+	var fixture := Node3D.new()
+	current_scene.add_child(fixture)
+	var camera := Camera3D.new()
+	camera.name = "Camera"
+	fixture.add_child(camera)
+	var runner := Walker.new()
+	runner.position = Vector3(-17.0, 0.9, 12.0)
+	fixture.add_child(runner)
+	for frame in 8:
+		await physics_frame
+	var start := runner.global_position
+	var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+	var in_support_before := [false, false]
+	var support_pairs := 0
+	var air := 0
+	var contacts := 0
+	var last_contact := 0
+	var slide := 0.0
+	var stance_gap := 0.0
+	var swing_peak := 0.0
+	_key(KEY_W, true)
+	for frame in 101:
+		await physics_frame
+		var contact := runner._contact_index(runner._stride)
+		if contact != last_contact:
+			contacts += 1
+			last_contact = contact
+		if frame < 14:
+			continue
+		var in_flight := true
+		var ground := runner.global_position.y + runner._avatar.position.y
+		for side in 2:
+			var ankle := runner._avatar._ankles[side]
+			var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+			var phase := fposmod(runner._stride / StreetHuman.JOG_CYCLE_METRES + side * 0.5, 1.0)
+			var supported := phase < StreetHuman.JOG_STANCE - 0.0001
+			var toe := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183))
+			var heel := ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069))
+			var gap := minf(toe.y, heel.y) - ground
+			in_flight = in_flight and gap > 0.020
+			if supported:
+				stance_gap = maxf(stance_gap, maxf(absf(toe.y - ground), absf(heel.y - ground)))
+				if in_support_before[side]:
+					slide = maxf(slide, sole.distance_to(previous[side]))
+					support_pairs += 1
+			else:
+				swing_peak = maxf(swing_peak, gap)
+			previous[side] = sole
+			in_support_before[side] = supported
+		air += int(in_flight)
+	_key(KEY_W, false)
+	var distance := start.distance_to(runner.global_position)
+	fixture.queue_free()
+	player.set_physics_process(true)
+	if distance < 7.3 or distance > 7.7 or contacts != 6 or support_pairs < 40 or air < 18 or \
+			slide > 0.001 or stance_gap > 0.001 or swing_peak < 0.18:
+		return _fail("Jog measured %.3fm, %d contacts, %d support, %d air, %.5fm drift, %.5fm gap, %.3fm swing" %
+			[distance, contacts, support_pairs, air, slide, stance_gap, swing_peak])
+	print("GSA_OTA_SURVEYOR_JOG_PASS")
+	print("Keyboard jog travelled %.2f m with %d contacts, %.5f m support drift and %.3f m swing clearance." %
+		[distance, contacts, slide, swing_peak])
 	return true
 
 

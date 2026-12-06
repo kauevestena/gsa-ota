@@ -1,11 +1,6 @@
 extends AudioStreamPlayer3D
 
-const STEP_LENGTH := 0.64
 const SAMPLE_RATE := 22050
-
-var _travel := 0.0
-var _left := false
-
 
 func _ready() -> void:
 	stream = _make_step()
@@ -14,17 +9,9 @@ func _ready() -> void:
 	unit_size = 3.0
 
 
-func walk(distance: float) -> void:
-	_travel += distance
-	if _travel >= STEP_LENGTH:
-		_travel = fmod(_travel, STEP_LENGTH)
-		pitch_scale = 1.08 if _left else 0.93
-		_left = not _left
-		play()
-
-
-func reset_stride() -> void:
-	_travel = 0.0
+func landing(left: bool) -> void:
+	pitch_scale = 1.08 if left else 0.93
+	play()
 
 
 func _make_step() -> AudioStreamWAV:
