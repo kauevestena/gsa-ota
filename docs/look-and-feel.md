@@ -21,6 +21,12 @@ Start with one compact mixed-use block and a connected driving loop with at leas
 | Handling and feedback | Readable arcade acceleration, braking and steering with a sense of weight. The car can slow, corner and stop at survey viewpoints without fighting the camera. Engine, tire and street sounds respond to what is happening on screen. |
 | HUD and job prompts | Use compact, original navigation and objective indicators that leave the street visible. Display capture and QC information when needed for the survey. |
 
+## Character review at walking-camera distance
+
+The default third-person camera is the comparison view, not a model turntable. The camera CI artifact contains full, uncropped `street-cast-approach.png` and `street-cast-near.png` from a keyboard-driven approach to the Oficina sidewalk. The resident follows the normal route without being repositioned. The log reports the same character at roughly 9 m and 6 m camera depth. Use the closer still for the shoulder/waist joins and the farther still for readable clothing and body shape. Use the ordinary driving clip and a manual pass in both directions for gait, weight transfer, and motion from different angles. A visibility check proves framing, not visual parity.
+
+For the external comparison, use attributable footage of the original 2004 PS2 release, not the mobile port, remaster or a cinematic close-up. Record the title, platform, public link, timestamps, and approximate screen height of the comparison pedestrian. Compare original clothing silhouettes and gait at similar screen heights; no reference assets go in the game. [Rockstar's San Andreas page](https://www.rockstargames.com/games/sanandreas) identifies the title and credits but is not platform verification for every image.
+
 ## Acceptance in the Godot build
 
 1. Record the commit, Godot version, platform, graphics preset and route. From a normal launch, capture an uncut clip that shows the title-to-street transition, walking, entering the survey car, taking an intersection, braking at the survey target and resuming the route. Include street-level stills from the on-foot and driving cameras.
