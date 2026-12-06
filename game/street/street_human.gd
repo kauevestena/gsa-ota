@@ -251,6 +251,22 @@ func walk(distance: float, amount: float) -> void:
 		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 
 
+func seated_at_wheel(steer: float) -> void:
+	stride(0.0, 0.0, 0.0)
+	var steer_amount := clampf(steer, -1.0, 1.0)
+	_body.rotation.x = -0.065
+	_head_pivot.rotation.y = steer_amount * 0.12
+	_head_pivot.rotation.x = 0.04
+	for side in 2:
+		var sign_side := -1.0 if side == 0 else 1.0
+		_hips[side].rotation.x = 1.42
+		_bend_knee(side, -1.38)
+		_ankles[side].rotation.x = -0.04
+		_shoulders[side].rotation.x = 1.24 + steer_amount * sign_side * 0.15
+		_shoulders[side].rotation.z = -sign_side * 0.13
+		_bend_elbow(side, 0.51 - steer_amount * sign_side * 0.055)
+
+
 func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 	var cycle := distance / (JOG_CYCLE_METRES * scale.x)
 	var arm_phase := TAU * (cycle + 0.5 - JOG_STANCE * 0.5)
