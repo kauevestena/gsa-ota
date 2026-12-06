@@ -452,14 +452,29 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	_fit_ankle(side)
 
 
-func turn_steps(phase: float, left: Transform3D, right: Transform3D) -> void:
-	var step := sin(PI * phase)
-	_swing_upper_body(phase * 2.0 * TAU, 0.46 * step)
+func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float) -> void:
+	var turn_weight := sin(PI * phase)
+	_swing_upper_body(0.0, 0.0)
 	_leg_rig.transform = Transform3D.IDENTITY
 	var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
-	drop = maxf(drop, 0.026 * step)
+	drop = maxf(drop, 0.026 * turn_weight)
 	_leg_rig.position.y = -drop
 	_body.position.y = -drop
+	# Bring the chest over the planted shoe and let the other arm trail.
+	# This overlay is zero at each two-foot handover. Keep all ankle and
+	# pelvis targets independent from the chest, as in the ordinary walk.
+	var contact := to_local((left if support == 0 else right).origin)
+	var lean_x := clampf(contact.x / 0.10, -1.0, 1.0)
+	var lean_z := clampf(contact.z / 0.10, -1.0, 1.0)
+	var waist := Vector3(0.0, HIP_HEIGHT, 0.0)
+	_body.rotation = Vector3(0.076 * lean_z * load, -0.105 * turn_weight * turn_weight, -0.076 * lean_x * load)
+	_body.position += waist - _body.basis * waist
+	_body.position += Vector3(lean_x, 0.0, lean_z) * (0.016 * load)
+	var elbow_rest := 0.10 + float(variant % 3 - 1) * 0.035
+	for side in 2:
+		var planted := side == support
+		_shoulders[side].rotation.x = (-0.19 if planted else 0.15) * load
+		_bend_elbow(side, elbow_rest + (0.27 if planted else 0.085) * load)
 	_fit_waist()
 	hold_jog_shoe(0, left)
 	hold_jog_shoe(1, right)

@@ -136,7 +136,8 @@ func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
 	var step := mini(floori(pivot * 3.0), 2)
 	var cycle := pivot * 3.0 - step
 	var swing := smoothstep(0.0, 1.0, cycle)
-	var lift := 0.066 * pow(sin(PI * cycle), 2.0)
+	var load := pow(sin(PI * cycle), 2.0)
+	var lift := 0.066 * load
 	var angles: Array[float] = [0.0, 0.0]
 	var heights: Array[float] = [0.0, 0.0]
 	match step:
@@ -159,7 +160,8 @@ func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
 		var hip := _avatar._hips[side].position
 		var ankle_at := Vector3(hip.x, StreetHuman.SOLE_HEIGHT + heights[side], hip.z)
 		soles.append(frame * Transform3D(basis_at, position + basis_at * (ankle_at * _avatar.scale.x)))
-	_avatar.turn_steps(pivot, soles[0], soles[1])
+	var support := first if step == 1 else 1 - first
+	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 
 
