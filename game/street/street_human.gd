@@ -148,7 +148,7 @@ func _ready() -> void:
 		Vector4(0.945, 0.141 * profile.z, 0.090 * profile.w, 0.009),
 		Vector4(0.954, 0.121 * profile.z, 0.071 * profile.w, 0.006)], pants, 12)
 	hips.name = "StreetWaist"
-	_head(complexion, hair_mat)
+	_head(hair_mat)
 	_neckline(collar, complexion, profile.x)
 
 	for side: float in [-1.0, 1.0]:
@@ -700,24 +700,24 @@ func _fit_neck() -> void:
 	_neck_rig.set_bone_pose_rotation(1, rotation.get_rotation_quaternion())
 
 
-func _head(complexion: Material, hair_mat: Material) -> void:
+func _head(hair_mat: Material) -> void:
 	face_id = 0 if surveyor else variant % 5 + 1
 	var profile: Vector4 = HEADS[face_id]
 	var head := _pivot(_body, Vector3(0, 1.535, 0))
 	head.name = "CharacterHead"
 	_head_pivot = head
 	head.scale = Vector3(profile.x, profile.y, 1.0)
+	var facial_paint := _material(Color.WHITE)
+	facial_paint.vertex_color_use_as_albedo = true
+	facial_paint.vertex_color_is_srgb = true
 	var face := MeshInstance3D.new()
 	face.name = "FaceSkin"
-	face.mesh = Face.mesh(profile.z, profile.w, face_id)
-	face.material_override = complexion
+	face.mesh = Face.mesh(profile.z, profile.w, face_id, skin)
+	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
-	var facial_paint := _material(Color.WHITE)
-	facial_paint.vertex_color_use_as_albedo = true
-	facial_paint.vertex_color_is_srgb = true
 	var brow := _material(hair.lerp(skin, 0.16))
 	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]

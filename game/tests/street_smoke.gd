@@ -149,7 +149,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		headwear[model.headwear_id] = true
 		if not _verify_head_silhouette(model) or not _verify_hair_paint(model):
 			return false
-		if not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
+		if not _verify_face_tones(model) or not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
@@ -166,6 +166,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if heads.size() != sample.size() or not heads.has(0):
 		return _fail("The street cast reused the same head profile")
 	print("GSA_OTA_STREET_FACES_PASS ", heads.keys())
+	print("GSA_OTA_NATURAL_FACE_TONES_PASS")
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
@@ -1016,6 +1017,44 @@ func _facial_depth(triangles: PackedVector3Array, x: float, y: float) -> float:
 		if hit != null:
 			z = minf(z, hit.z)
 	return z
+
+
+func _verify_face_tones(model: StreetHuman) -> bool:
+	var face: MeshInstance3D = model._head_pivot.get_node("FaceSkin")
+	var material := face.material_override as StandardMaterial3D
+	var arrays := face.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	if face.mesh.get_surface_count() != 1 or material == null or not material.vertex_color_use_as_albedo or 			material.albedo_color != Color.WHITE or material.albedo_texture != null or colors.size() != points.size():
+		return _fail("Face pigment must use the existing shell, not an added layer or texture")
+	var shades := {}
+	var rim := {}
+	var shared := {}
+	var warmer := 0
+	var socket := 0
+	for i in points.size():
+		var p := points[i]
+		var tint := colors[i]
+		var key := p.snapped(Vector3.ONE * 0.00001)
+		var changed := Vector3(tint.r - model.skin.r, tint.g - model.skin.g, tint.b - model.skin.b)
+		if changed.abs().length() > 0.086:
+			return _fail("Face pigment overwhelmed a character's complexion")
+		if shared.has(key) and shared[key] != tint:
+			return _fail("A duplicated face vertex split the pigment")
+		shared[key] = tint
+		if p.y <= -0.020:
+			if changed.abs().length() > 0.007:
+				return _fail("Face pigment changed the collar join")
+			rim[key] = true
+		if p.z < -0.064:
+			if p.y >= 0.042 and p.y <= 0.061 and absf(p.x) >= 0.030 and changed.x > 0.008 and changed.y < -0.001:
+				warmer += 1
+			if absf(p.y - 0.086) < 0.001 and absf(p.x) > 0.024 and absf(p.x) < 0.056 and changed.y < -0.008:
+				socket += 1
+		shades[tint.to_html(false)] = true
+	if rim.size() < 20 or shades.size() < 14 or warmer < 2 or socket < 2:
+		return _fail("Face pigment lost its warm cheeks or soft eye shade")
+	return true
 
 
 func _verify_face_paint(model: StreetHuman) -> bool:

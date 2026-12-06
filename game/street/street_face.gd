@@ -22,7 +22,7 @@ static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
 	return [positions, directions]
 
 
-static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
+static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> ArrayMesh:
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -53,6 +53,7 @@ static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 					var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
 					across = across.normalized() + (p - below).normalized()
 				builder.set_normal(across.cross(tangent).normalized())
+				builder.set_color(_complexion(p, angle, character, complexion))
 				builder.add_vertex(p)
 	# Leave the lower edge open: the skinned neck uses the same rim.
 	var crown := rings[-1]
@@ -61,9 +62,26 @@ static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 				_point(crown, TAU * step / SEGMENTS, nose, character),
 				_point(crown, TAU * ((step + 1) % SEGMENTS) / SEGMENTS, nose, character)]:
 			builder.set_normal(Vector3.UP)
+			builder.set_color(complexion)
 			builder.add_vertex(p)
 	builder.index()
 	return builder.commit()
+
+
+static func _complexion(p: Vector3, angle: float, character: int, base: Color) -> Color:
+	# Small amounts of original diffuse pigment. Blend down to the exact neck
+	# swatch at the open rim, so movement cannot reveal a colored jaw seam.
+	var front := smoothstep(0.18, 0.82, -sin(angle)) * smoothstep(-0.010, 0.036, p.y)
+	if front <= 0.0:
+		return base
+	var cheek_x: float = [0.045, 0.049, 0.043, 0.052, 0.046, 0.046][character]
+	var warmth: float = [0.09, 0.07, 0.08, 0.11, 0.07, 0.10][character]
+	var cheek := front * _soft_peak(absf(p.x), cheek_x, 0.019) * _soft_peak(p.y, 0.054, 0.023)
+	var nose := front * _soft_peak(p.x, 0.0, 0.017) * _soft_peak(p.y, 0.072, 0.025)
+	var socket := front * _soft_peak(absf(p.x), 0.037, 0.017) * _soft_peak(p.y, 0.089, 0.012)
+	# Relative to each character's own complexion, not one shared blush color.
+	var warm := Color(clampf(base.r + 0.16, 0.0, 1.0), base.g * 0.89, base.b * 0.91, base.a)
+	return base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066)
 
 
 static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
