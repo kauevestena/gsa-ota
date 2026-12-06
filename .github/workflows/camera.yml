@@ -57,6 +57,8 @@ jobs:
           timeout 150s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
             --path game --script res://tests/street_smoke.gd 2>&1 | tee evidence/street-render.log
           grep -Fxq 'GSA_OTA_STREET_DROVE' evidence/street-render.log
+          grep -Fxq 'GSA_OTA_RENDERED_FACE_SHELL_PASS' evidence/street-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/street-sculpted-faces.png"
           grep -Fxq 'GSA_OTA_RENDERED_FOOTWEAR_PASS' evidence/street-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-footwear.png"
           grep -Fxq 'GSA_OTA_RENDERED_TROUSER_PATTERNS_PASS' evidence/street-render.log
