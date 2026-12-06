@@ -37,6 +37,7 @@ const WALK_STYLES := [
 	Vector4(-0.026, 0.72, 0.73, 0.84), # Quilted vest: upright, small swing.
 ]
 const WALK_WEIGHT_SHIFT := [0.92, 0.76, 1.16, 0.98, 0.70]
+const WALK_HIP_TURN := [0.070, 0.086, 0.118, 0.102, 0.059]
 const WALK_ELBOW_BIAS := [
 	Vector2.ZERO, Vector2(0.34, 0.012), Vector2(0.028, 0.034),
 	Vector2(0.17, 0.19), Vector2(0.065, 0.056),
@@ -411,8 +412,21 @@ func walk(distance: float, amount: float) -> void:
 	var waist := Vector3.UP * HIP_HEIGHT
 	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
-	_leg_rig.rotation = Vector3.ZERO
+	# Counterpose the hips at footfall, then solve each leg back onto its
+	# original shoe target so load transfer cannot yaw or drag the soles.
+	var hip_turn: float = WALK_HIP_TURN[variant % WALK_HIP_TURN.size()]
+	_leg_rig.rotation = Vector3(0.0, sin(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5)) *
+		hip_turn * smoothstep(0.15, 0.65, amount), 0.0)
+	var counterpose := absf(_leg_rig.rotation.y) > 0.000001
+	if not _walk_shoes(cycle, stride_length, amount, counterpose):
+		# Keep the original targets even if a future style cannot reach
+		# both of them with its hips turned.
+		_leg_rig.rotation.y = 0.0
+		_walk_shoes(cycle, stride_length, amount, false)
 	_fit_waist()
+
+
+func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose: bool) -> bool:
 	for side in 2:
 		var foot_phase := fposmod(cycle + 0.5 * side, 1.0)
 		var stance_edge := stride_length * STANCE_FRACTION * 0.5
@@ -428,7 +442,17 @@ func walk(distance: float, amount: float) -> void:
 				smoothstep(0.0, 1.0, swing))
 			lift = 0.105 * pow(sin(PI * swing), 2.0)
 			roll = 0.13 * sin(TAU * swing) * sin(PI * swing)
-		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
+		var height := lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount)
+		var angle := roll * amount
+		var back := foot_z * amount
+		if not counterpose:
+			_place_foot(side, back, height, angle)
+			continue
+		var hip := _hips[side].position
+		var target := Transform3D(Basis(Vector3.RIGHT, angle), Vector3(hip.x, height, hip.z + back))
+		if not hold_jog_shoe(side, global_transform * target):
+			return false
+	return true
 
 
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> void:

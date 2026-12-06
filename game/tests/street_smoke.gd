@@ -313,12 +313,19 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 		var high := Vector2(-INF, -INF)
 		var low := Vector2(INF, INF)
 		var min_elbow := INF
+		var hip_turn := Vector2.ZERO
 		for step in 24:
 			model.walk(stride_length * float(step) / 24.0, 1.0)
+			var hips := model._leg_rig.rotation.y
+			hip_turn = Vector2(minf(hip_turn.x, hips), maxf(hip_turn.y, hips))
+			if absf(hips) > 0.025 and hips * model._body.rotation.y >= 0.0:
+				return _fail("Hips and shoulders turn together in %s" % model.outfit_id)
 			var arms := Vector2(model._shoulders[0].rotation.x, model._shoulders[1].rotation.x)
 			high = high.max(arms)
 			low = low.min(arms)
 			min_elbow = minf(min_elbow, model._arm_rigs[0].get_bone_pose_rotation(1).get_angle())
+		if hip_turn.x > -0.050 or hip_turn.y < 0.050 or hip_turn.y > 0.130:
+			return _fail("Walking hips froze or turned too far in %s" % model.outfit_id)
 		var amplitude := (high - low) * 0.5
 		left_amplitudes.append(amplitude.x)
 		torso_lean.append(-model._body.rotation.x)
@@ -347,7 +354,8 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 			if (model._body.transform * waist).distance_to(model._leg_rig.transform * waist) > 0.001:
 				return _fail("The walking weight transfer pulled the jacket away from its waist pivot")
 		model.walk(stride_length * 0.2, 0.0)
-		if model._body.rotation.length() > 0.001 or absf(model._shoulders[0].rotation.x) > 0.001:
+		if model._body.rotation.length() > 0.001 or absf(model._leg_rig.rotation.y) > 0.001 or \
+			absf(model._shoulders[0].rotation.x) > 0.001:
 			return _fail("Walking attitude did not release before a stop")
 		model.stride(0.0, 0.0, 0.0)
 	if left_amplitudes[2] < left_amplitudes[4] + 0.14 or \
