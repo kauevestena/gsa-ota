@@ -7,6 +7,7 @@ const SurveyCar = preload("res://street/survey_car.gd")
 
 var _car: SurveyCar
 var _status: Label
+var _confirmed := 0
 
 
 func _initialize() -> void:
@@ -25,8 +26,30 @@ func _run() -> void:
 	if not _expect("F  Accept"):
 		return
 	await _tap(KEY_F)
+	var survey: Survey = current_scene.get_node("StreetSurvey")
+	var click: AudioStreamPlayer = survey.get_node("SurveyShutter")
+	if click.stream == null or click.stream.get_length() <= 0.0:
+		_fail("Saved exposures have no shutter audio")
+		return
+	survey._job.capture_saved.connect(_remember_capture)
+	await _capture_at(0.0, 45.0)
+	if not _expect("No image accepted") or _confirmed != 0:
+		_fail("A rejected exposure signalled that observations were saved")
+		return
+	var obstacle := ProjectSettings.globalize_path(Survey.SLOT)
+	if DirAccess.make_dir_absolute(obstacle) != OK:
+		_fail("Could not set up disposable survey write rejection")
+		return
+	await _capture_at(-3.0, 10.0)
+	var cleared := DirAccess.remove_absolute(obstacle)
+	if cleared != OK or not _expect("Capture could not be saved") or _confirmed != 0:
+		_fail("An unsaved exposure signalled that observations were saved")
+		return
 	for east in [-3.0, -1.5, 0.0, 1.5, 3.0]:
 		await _capture_at(east, 10.0)
+	if _confirmed != 5:
+		_fail("Each accepted exposure should signal once, not once per observation")
+		return
 	await _tap(KEY_Q)
 	if not _expect("6/12") or not _expect("Coverage incomplete"):
 		return
@@ -39,6 +62,11 @@ func _run() -> void:
 	await _tap(KEY_ENTER)
 	if not _expect("Delivery accepted") or not _expect("400 Coords"):
 		return
+	await _tap(KEY_C)
+	if not _expect("already delivered") or _confirmed != 6:
+		_fail("An exposure signalled after contract settlement")
+		return
+	print("GSA_OTA_SHUTTER_CONFIRMS_SAVED_EXPOSURE")
 	_send(KEY_ESCAPE, true)
 	await scene_changed
 	_send(KEY_ESCAPE, false)
@@ -51,6 +79,11 @@ func _run() -> void:
 		return
 	print("GSA_OTA_STREET_SURVEY_DELIVERED")
 	quit()
+
+
+func _remember_capture(observation_count: int) -> void:
+	if observation_count > 0:
+		_confirmed += 1
 
 
 func _enter_street_car() -> void:
