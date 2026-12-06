@@ -82,12 +82,21 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var lamps := left.material_override as StandardMaterial3D
 	if lamps == null or right.material_override != lamps or lamps.emission_enabled:
 		return _fail("The rear lenses must start unlit and work together")
+	var left_reverse := car.get_node_or_null("LeftReverseLens") as MeshInstance3D
+	var right_reverse := car.get_node_or_null("RightReverseLens") as MeshInstance3D
+	if left_reverse == null or right_reverse == null:
+		return _fail("The survey car is missing its reverse lenses")
+	var reversing := left_reverse.material_override as StandardMaterial3D
+	if reversing == null or right_reverse.material_override != reversing or reversing.emission_enabled:
+		return _fail("Reverse lenses must start unlit and work together")
 	var start := car.position
 	_key(KEY_W, true)
 	for frame in range(90):
 		await physics_frame
 	if car.position.z > start.z - 4.0 or car.speed < 5.0:
 		return _fail("Car failed to accelerate on the road")
+	if reversing.emission_enabled:
+		return _fail("Driving forward lit the reverse lenses")
 	await _tap(KEY_E)
 	if not car.occupied:
 		return _fail("Player could exit the car while moving")
@@ -139,6 +148,27 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		await physics_frame
 	if (camera.global_position - car.global_position).dot(car.global_basis.z) <= 0.5:
 		return _fail("Releasing R did not restore the chase camera")
+	_key(KEY_S, true)
+	_key(KEY_SPACE, true)
+	for frame in range(5):
+		await physics_frame
+	if reversing.emission_enabled or not is_zero_approx(car.speed):
+		return _fail("Reverse lenses lit without reversing")
+	_key(KEY_SPACE, false)
+	for frame in range(12):
+		await physics_frame
+	if not reversing.emission_enabled or lamps.emission_enabled or car.speed >= -0.25:
+		return _fail("Reverse lenses did not distinguish backing up from braking")
+	if not await _capture("reversing"):
+		return false
+	_key(KEY_S, false)
+	_key(KEY_SPACE, true)
+	for frame in range(30):
+		await physics_frame
+	if not is_zero_approx(car.speed) or reversing.emission_enabled or not lamps.emission_enabled:
+		return _fail("The reverse lenses did not turn off at a braked stop")
+	_key(KEY_SPACE, false)
+	print("GSA_OTA_REVERSE_LENSES_PASS")
 	await _tap(KEY_E)
 	await process_frame
 	if car.occupied or not walker.visible:
