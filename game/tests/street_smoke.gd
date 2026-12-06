@@ -79,8 +79,10 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		sample.append(pedestrian.get_node("StreetHuman"))
 	var triangle_count := 0
 	var outfits := {}
+	var heads := {}
 	for model in sample:
 		outfits[model.outfit_id] = true
+		heads[model.face_id] = true
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
 		if is_equal_approx(hips_before, model._hips[0].rotation.x) or model._knees[0].rotation.x >= 0.0:
@@ -93,6 +95,9 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if outfits.size() != sample.size() or not outfits.has("survey vest"):
 		return _fail("The surveyor and all five pedestrians need distinct outfits")
 	print("GSA_OTA_STREET_WARDROBE_PASS ", outfits.keys())
+	if heads.size() != sample.size() or not heads.has(0):
+		return _fail("The street cast reused the same head profile")
+	print("GSA_OTA_STREET_FACES_PASS ", heads.keys())
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
@@ -127,6 +132,7 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	light.light_energy = 1.25
 	light.light_color = Color("#fff1d8")
 	view.add_child(light)
+	var figures: Array[StreetHuman] = []
 	for i in sample.size():
 		var original := sample[i]
 		var model := StreetHuman.new()
@@ -140,14 +146,30 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		model.position.x = (2.5 - i) * 0.69
 		model.rotation_degrees.y = [-14.0, 6.0, -15.0, 10.0, -22.0, 26.0][i]
 		view.add_child(model)
+		figures.append(model)
 		model.stride(0.70 + i * 0.50, 0.65, 0.28)
 	for frame in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
-	view.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-characters.png")) != OK:
+		view.queue_free()
 		return _fail("Could not render the street character lineup")
+	view.size = Vector2i(1440, 400)
+	camera.size = 0.56
+	camera.position.y = 1.61
+	camera.look_at(Vector3(0, 1.585, 0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.31
+		model.stride(0.0, 0.0, 0.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	image = view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-faces.png")) != OK:
+		return _fail("Could not render the street character faces")
 	return true
 
 
