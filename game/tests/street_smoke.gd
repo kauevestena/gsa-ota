@@ -176,7 +176,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
+			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
@@ -430,8 +430,13 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 				intermediate[snappedf(points[i].y, 0.001)] = influence
 			elif points[i].y >= 1.160 and influence > 0.001:
 				return _fail("Waist weight reached the chest")
-		if hem.size() != 12 or intermediate.size() != 3:
+		if hem.size() != 12 or (model.outfit_id != "quilted vest" and intermediate.size() != 3):
 			return _fail("Jacket hem lacked a full pelvis ring and three soft transition rings")
+		var authored := {0.932: 0.86, 0.975: 0.48, 1.035: 0.12}
+		for y: float in authored:
+			# Mesh bone weights are quantized to 16 bits.
+			if absf(intermediate.get(snappedf(y, 0.001), -1.0) - authored[y]) > 0.000020:
+				return _fail("Jacket lost an authored waist transition weight")
 		for pose in 5:
 			match pose:
 				0:
@@ -1160,6 +1165,42 @@ func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
 	if count != 1:
 		return _fail("Expected just one loose workwear silhouette")
 	print("GSA_OTA_LOOSE_WORKWEAR_PASS")
+	return true
+
+
+func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:
+	var vest := sample[5]._body.get_node("StreetTorso") as MeshInstance3D
+	var vert: PackedVector3Array = vest.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var top := vert[0].y
+	var bottom := vert[0].y
+	for point in vert:
+		top = maxf(top, point.y)
+		bottom = minf(bottom, point.y)
+	var texture := vest.material_override.albedo_texture.get_image() as Image
+	var seams: Array = StreetHuman.Wardrobe.QUILT_BAFFLES
+	var smallest := INF
+	for i in seams.size() - 1:
+		var low: float = seams[i]
+		var high: float = seams[i + 1]
+		var seam_y := lerpf(top, bottom, low / 96.0)
+		var next_y := lerpf(top, bottom, high / 96.0)
+		var center_y := 0.5 * (seam_y + next_y)
+		var slices := Vector3(INF, INF, INF)
+		for point in vert:
+			if absf(point.y - seam_y) < 0.00001:
+				slices.x = minf(slices.x, point.z)
+			if absf(point.y - center_y) < 0.00001:
+				slices.y = minf(slices.y, point.z)
+			if absf(point.y - next_y) < 0.00001:
+				slices.z = minf(slices.z, point.z)
+		var depth := 0.5 * (slices.x + slices.z) - slices.y
+		var center_tone := texture.get_pixel(23, roundi(0.5 * (low + high))).get_luminance()
+		var seam_tone := texture.get_pixel(23, int(low)).get_luminance()
+		if not slices.is_finite() or depth < 0.008 or depth > 0.019 or center_tone - seam_tone < 0.035:
+			return _fail("Vest panel lost its rounded cloth or stitched edge: band %d, %.3f m" % [i, depth])
+		smallest = minf(smallest, depth)
+	print("Quilted vest: %d shaped baffles, at least %.1f mm of padding." % [seams.size() - 1, 1000.0 * smallest])
+	print("GSA_OTA_SCULPTED_QUILT_BAFFLES_PASS")
 	return true
 
 

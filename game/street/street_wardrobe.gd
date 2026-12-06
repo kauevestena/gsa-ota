@@ -3,6 +3,8 @@ extends RefCounted
 ## back is x=24, front x=72. Details are cloth colour, not decal meshes.
 
 const LOOKS := ["work jacket", "crossbody commuter", "dock worker", "track jacket", "quilted vest"]
+# In texture pixels, ordered bottom-to-top, with the first at seam center.
+const QUILT_BAFFLES := [72.0, 58.0, 44.0, 30.0, 17.0]
 
 
 const TROUSER_LOOKS := ["worn denim", "pressed slacks", "dock canvas", "track stripes", "chino seams"]
@@ -120,8 +122,13 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 			_block(img, 0, 36, 96, 2, Color("#a2a79a"))
 		4:
 			_block(img, 0, 17, 96, 70, base.lightened(0.10))
-			for y in [29, 43, 57, 71, 86]:
-				_block(img, 0, y, 96, 2, shade)
+			_block(img, 0, 86, 96, 2, shade)
+			for edge: float in QUILT_BAFFLES:
+				if edge > 17.0:
+					_block(img, 0, int(edge) - 1, 96, 2, base.darkened(0.16))
+			for band in QUILT_BAFFLES.size() - 1:
+				var middle := roundi(0.5 * (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]))
+				_block(img, 0, middle - 1, 96, 3, base.lightened(0.125))
 			_block(img, 71, 19, 2, 67, shade)
 	if surveyor:
 		# Slightly faded survey utility vest, seen from the chase camera too.

@@ -86,6 +86,12 @@ jobs:
           grep -Fxq 'GSA_OTA_LIVE_COMMUTER_PASS' evidence/street-commuter-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-commuter-passing-1.png"
           test -s "$GSA_OTA_STREET_CAPTURE/street-commuter-passing-2.png"
+          timeout 120s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/street_commuter_review.gd -- --quilted-vest \
+            2>&1 | tee evidence/street-quilted-vest-render.log
+          grep -Fxq 'GSA_OTA_LIVE_QUILTED_VEST_PASS' evidence/street-quilted-vest-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/street-quilted-vest-passing-1.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/street-quilted-vest-passing-2.png"
       - name: Record continuous pedestrian motion from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
