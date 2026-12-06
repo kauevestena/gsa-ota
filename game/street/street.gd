@@ -49,6 +49,7 @@ func _ready() -> void:
 	_add_road_wear()
 	_mark_intersections()
 	_build_frontage()
+	_add_corner_signs()
 	_populate_sidewalks()
 	_start_traffic()
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
@@ -437,6 +438,40 @@ func _shop_label(parent: Node3D, words: String, at: Vector3, ink: String, scale_
 	label.modulate = Color(ink)
 	label.outline_size = 0
 	parent.add_child(label)
+
+
+func _add_corner_signs() -> void:
+	# Put them well inside the two diagonal sidewalk corners. The plates
+	# follow the respective street axes and remain readable from either side.
+	var enamel := _surface(Color("#3d5c60"))
+	var brackets := _surface(Color("#746f60"))
+	_corner_sign(Vector3(-13.35, 0.06, -20.05), "R. DO MERCADO", "TRAVESSA NORTE", enamel, brackets)
+	_corner_sign(Vector3(14.10, 0.06, 20.05), "R. DO DEPÓSITO", "TRAVESSA SUL", enamel, brackets)
+
+
+func _corner_sign(at: Vector3, street: String, cross_street: String, enamel: Material,
+		brackets: Material) -> void:
+	var post := Node3D.new()
+	post.position = at
+	add_child(post)
+	_box(post, Vector3(0, 1.40, 0), Vector3(0.075, 2.80, 0.075), brackets)
+	_street_plate(post, Vector3(0, 2.59, 0), 0.0, cross_street, enamel)
+	_street_plate(post, Vector3(0, 2.27, 0), PI / 2.0, street, enamel)
+
+
+func _street_plate(post: Node3D, at: Vector3, yaw: float, words: String,
+		enamel: Material) -> void:
+	var plate := Node3D.new()
+	plate.position = at
+	plate.rotation.y = yaw
+	post.add_child(plate)
+	_box(plate, Vector3.ZERO, Vector3(2.10, 0.29, 0.085), enamel)
+	for side in [-1.0, 1.0]:
+		var face := Node3D.new()
+		face.position.z = side * 0.048
+		face.rotation.y = 0.0 if side > 0.0 else PI
+		plate.add_child(face)
+		_shop_label(face, words, Vector3.ZERO, "#f2e5ba", 0.0034)
 
 
 func _street_light(point: Vector3) -> void:
