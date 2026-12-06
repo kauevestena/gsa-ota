@@ -3,12 +3,29 @@ extends RefCounted
 ## nose, cheeks and brow are shaped into the same shell, not stacked pieces.
 
 const SEGMENTS := 24
+const NECK_RIM := Vector4(-0.033, 0.036, 0.053, -0.026)
+const JAW_ABOVE_RIM := Vector4(-0.016, 0.049, 0.060, -0.024)
+
+
+# Every sector contributes six indices; the initial strip starts at the
+# neck opening. Export the exact stored positions and normals for skinning.
+static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
+	var arrays := mesh_surface.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var positions := PackedVector3Array()
+	var directions := PackedVector3Array()
+	for i in SEGMENTS:
+		positions.append(vertices[indices[6 * i]])
+		directions.append(normals[indices[6 * i]])
+	return [positions, directions]
 
 
 static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 	var rings: Array[Vector4] = [
-		Vector4(-0.033, 0.036 * jaw, 0.053, -0.026),
-		Vector4(-0.016, 0.049 * jaw, 0.060, -0.024),
+		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
+		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
 		Vector4(0.003, 0.061 * jaw, 0.068, -0.021),
 		Vector4(0.022, 0.067 * lerpf(1.0, jaw, 0.50), 0.074, -0.018),
 		Vector4(0.042, 0.073 * lerpf(1.0, jaw, 0.21), 0.079, -0.015),
@@ -22,7 +39,7 @@ static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 	for row in rings.size() - 1:
 		for step in SEGMENTS:
 			var a := TAU * step / SEGMENTS
-			var b := TAU * (step + 1) / SEGMENTS
+			var b := TAU * ((step + 1) % SEGMENTS) / SEGMENTS
 			for corner in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
 					Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
 				var i := row + int(corner.x)
@@ -32,22 +49,25 @@ static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 				var across := _point(rings[mini(i + 1, rings.size() - 1)], angle, nose, character) - 					_point(rings[maxi(i - 1, 0)], angle, nose, character)
 				builder.set_normal(across.cross(tangent).normalized())
 				builder.add_vertex(p)
-	for row in [0, rings.size() - 1]:
-		for step in SEGMENTS:
-			var points := [Vector3(0.0, rings[row].x, rings[row].w),
-				_point(rings[row], TAU * step / SEGMENTS, nose, character),
-				_point(rings[row], TAU * (step + 1) / SEGMENTS, nose, character)]
-			if row == 0:
-				points.reverse()
-			for p in points:
-				builder.set_normal(Vector3.DOWN if row == 0 else Vector3.UP)
-				builder.add_vertex(p)
+	# Leave the lower edge open: the skinned neck uses the same rim.
+	var crown := rings[-1]
+	for step in SEGMENTS:
+		for p in [Vector3(0.0, crown.x, crown.w),
+				_point(crown, TAU * step / SEGMENTS, nose, character),
+				_point(crown, TAU * ((step + 1) % SEGMENTS) / SEGMENTS, nose, character)]:
+			builder.set_normal(Vector3.UP)
+			builder.add_vertex(p)
 	builder.index()
 	return builder.commit()
 
 
 static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
 	var p := Vector3(ring.y * cos(angle), ring.x, ring.w + ring.z * sin(angle))
+	if is_equal_approx(ring.x, NECK_RIM.x):
+		# Raise the sides and nape without moving the point under the chin.
+		var behind := maxf(0.0, sin(angle))
+		p.y += 0.010 * (1.0 - maxf(0.0, -sin(angle)))
+		p.z += 0.008 * behind
 	var front := smoothstep(0.30, 0.93, -sin(angle))
 	if front <= 0.0:
 		return p
