@@ -239,7 +239,8 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		seam_weights[sleeve_rings.size() - 4 + i] = [0.18, 0.53, 0.84, 1.0][i]
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2, Vector3.ZERO, 0.0, seam_weights)
+	# Keep the rounded fabric lit continuously across the elbow and shoulder.
+	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2, Vector3.ZERO, 0.0, seam_weights, false, true)
 	var sleeve := _finish_form(surface, shoulder, Vector3.ZERO, cloth)
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	# Both surfaces end on exactly the same cuff ring and bone weights.
@@ -264,7 +265,8 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	skin_weights.append(0.0 if short else 1.0)
 	var skin_surface := SurfaceTool.new()
 	skin_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1)
+	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1,
+		Vector3.ZERO, 0.0, PackedFloat32Array(), false, true)
 	_hand_digits(skin_surface, side)
 	var skin_mesh := _finish_form(skin_surface, shoulder, Vector3.ZERO, complexion)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
