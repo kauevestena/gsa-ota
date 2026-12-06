@@ -73,6 +73,12 @@ jobs:
           test -s "$GSA_OTA_STREET_CAPTURE/street-steering-grip.png"
           test -s "$GSA_OTA_STREET_CAPTURE/on-foot.png"
           test -s "$GSA_OTA_STREET_CAPTURE/chase-camera.png"
+          timeout 60s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/street_cast_review.gd \
+            2>&1 | tee evidence/street-cast-render.log
+          grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' evidence/street-cast-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/street-cast-approach.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/street-cast-near.png"
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

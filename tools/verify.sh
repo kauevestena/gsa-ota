@@ -79,6 +79,8 @@ grep -Fxq 'GSA_OTA_PLANTED_FOOTFALLS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_PEDESTRIAN_GLANCE_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_WALKED' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_DROVE' "$evidence/street.log"
+run street-cast-review.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_cast_review.gd
+grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' "$evidence/street-cast-review.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
 grep -Fxq 'GSA_OTA_CHASE_CORNER_PASS' "$evidence/chase-corner.log"
 run walk-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_camera_corner_smoke.gd
