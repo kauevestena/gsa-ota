@@ -19,6 +19,7 @@ const SHIN := 0.385
 const SOLE_HEIGHT := 0.068
 const HIP_HEIGHT := 0.884
 const STANCE_FRACTION := 0.55
+const UPPER_ARM := 0.266
 
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
@@ -37,7 +38,7 @@ var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
-var _elbows: Array[Node3D] = []
+var _arm_rigs: Array[Skeleton3D] = []
 
 
 func _ready() -> void:
@@ -51,7 +52,6 @@ func _ready() -> void:
 	top.resource_name = outfit_id
 	top.albedo_texture = Wardrobe.texture(cloth_tone, top_style, surveyor)
 	top.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	var seams := _material(cloth_tone.darkened(0.12))
 	var pants := _material(trousers)
 	var shoes := _material(trousers.darkened(0.52))
 	var complexion := _material(skin)
@@ -76,28 +76,7 @@ func _ready() -> void:
 	for side: float in [-1.0, 1.0]:
 		var shoulder := _pivot(_body, Vector3(side * 0.174 * build, 1.368, -0.001))
 		shoulder.rotation.z = side * 0.125
-		_form(shoulder, Vector3.ZERO, [
-			Vector4(-0.288, 0.046, 0.050, 0.002), Vector4(-0.164, 0.061, 0.062, 0.003),
-			Vector4(-0.033, 0.073, 0.076, 0.006), Vector4(0.047, 0.053, 0.062, 0.008)], cloth, 7)
-		var elbow := _pivot(shoulder, Vector3(side * 0.011, -0.266, 0.003))
-		var rolled := variant == 2 or variant == 4
-		var sleeve_end := -0.075 if rolled else -0.191
-		var cuff_width := 0.044 if rolled else 0.037
-		# End skin geometry inside each cuff instead of layering an entire
-		# forearm underneath it, which can show skin through a bent sleeve.
-		var wrist: Array[Vector4] = [Vector4(-0.229, 0.029, 0.030, -0.016)]
-		if rolled:
-			wrist.append(Vector4(-0.140, 0.037, 0.039, -0.010))
-		wrist.append(Vector4(sleeve_end + 0.020, cuff_width - 0.003, 0.037, -0.008))
-		_form(elbow, Vector3.ZERO, wrist, complexion, 7)
-		_form(elbow, Vector3.ZERO, [
-			Vector4(sleeve_end, cuff_width, 0.043, -0.008),
-			Vector4(sleeve_end + 0.019, cuff_width + 0.001, 0.045, -0.007),
-			Vector4(-0.015, 0.048, 0.052, 0.001),
-			Vector4(0.054, 0.045, 0.048, 0.004)], seams, 7)
-		_form(elbow, Vector3.ZERO, [
-			Vector4(-0.321, 0.021, 0.024, -0.026), Vector4(-0.269, 0.033, 0.033, -0.022),
-			Vector4(-0.218, 0.029, 0.028, -0.017)], complexion, 7)
+		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, pants))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
@@ -109,20 +88,70 @@ func _ready() -> void:
 		_knees.append(knee)
 		_ankles.append(ankle)
 		_shoulders.append(shoulder)
-		_elbows.append(elbow)
+
+
+func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material) -> Skeleton3D:
+	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
+	var rolled := variant == 2 or variant == 4
+	var cuff := Vector4(-0.341, 0.045, 0.044, -0.006) if rolled else Vector4(-0.457, 0.037, 0.039, -0.009)
+	var sleeve_rings: Array[Vector4] = [cuff,
+		Vector4(cuff.x + 0.016, cuff.y + 0.003, cuff.z + 0.003, cuff.w)]
+	var sleeve_weights := PackedFloat32Array([1.0, 1.0])
+	if not rolled:
+		sleeve_rings.append(Vector4(-0.376, 0.046, 0.045, -0.004))
+		sleeve_weights.append(1.0)
+	sleeve_rings.append_array([
+		Vector4(-0.317, 0.048, 0.050, -0.001), Vector4(-0.291, 0.050, 0.053, 0.002),
+		Vector4(-0.266, 0.052, 0.055, 0.003), Vector4(-0.239, 0.054, 0.057, 0.003),
+		Vector4(-0.212, 0.057, 0.059, 0.003), Vector4(-0.160, 0.061, 0.063, 0.003),
+		Vector4(-0.033, 0.070, 0.072, 0.006), Vector4(0.044, 0.054, 0.059, 0.008)])
+	sleeve_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0, 0.0, 0.0, 0.0])
+	var sleeve := _form(shoulder, Vector3.ZERO, sleeve_rings, cloth, 8, sleeve_weights, 2)
+	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.10, -0.62, -0.40), Vector3(0.20, 0.72, 0.50)))
+	# Both surfaces end on exactly the same cuff ring and bone weights.
+	# There's no cap or hidden skin under the sleeve to poke through during a bend.
+	var skin_rings: Array[Vector4] = [
+		Vector4(-0.583, 0.013, 0.017, -0.025), Vector4(-0.565, 0.024, 0.025, -0.025),
+		Vector4(-0.534, 0.032, 0.033, -0.020), Vector4(-0.500, 0.027, 0.031, -0.015),
+		Vector4(-0.473, 0.030, 0.034, -0.012)]
+	if rolled:
+		skin_rings.append(Vector4(-0.406, 0.037, 0.040, -0.007))
+	skin_rings.append(cuff)
+	var skin_weights := PackedFloat32Array()
+	skin_weights.resize(skin_rings.size())
+	skin_weights.fill(1.0)
+	var skin_mesh := _form(shoulder, Vector3.ZERO, skin_rings, complexion, 8, skin_weights, 1)
+	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
+	return rig
+
+
+func _joint_rig(joint: Node3D, name_tag: String, upper: String, lower: String, length: float) -> Skeleton3D:
+	var rig := Skeleton3D.new()
+	rig.name = name_tag
+	rig.add_bone(upper)
+	rig.add_bone(lower)
+	rig.set_bone_parent(1, 0)
+	rig.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3.DOWN * length))
+	rig.reset_bone_poses()
+	joint.add_child(rig)
+	return rig
+
+
+func _attach_cloth(piece: MeshInstance3D, rig: Skeleton3D, name_tag: String, bounds: AABB) -> void:
+	piece.name = name_tag
+	piece.skin = rig.create_skin_from_rest_transforms()
+	piece.skeleton = piece.get_path_to(rig)
+	piece.custom_aabb = bounds
+
+
+func _bend_elbow(side: int, angle: float) -> void:
+	_arm_rigs[side].set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, angle))
 
 
 func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
 	# Keep the ankle and existing foot contacts under the gameplay rig.
-	var rig := Skeleton3D.new()
-	rig.name = "TrouserRig"
-	rig.add_bone("UpperLeg")
-	rig.add_bone("LowerLeg")
-	rig.set_bone_parent(1, 0)
-	rig.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3.DOWN * THIGH))
-	rig.reset_bone_poses()
-	hip.add_child(rig)
+	var rig := _joint_rig(hip, "TrouserRig", "UpperLeg", "LowerLeg", THIGH)
 	var leg := _form(hip, Vector3.ZERO, [
 		Vector4(-0.805, 0.046, 0.052, 0.004), Vector4(-0.635, 0.056, 0.061, 0.014),
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
@@ -130,10 +159,7 @@ func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
 		Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)],
 		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0]))
-	leg.name = "TrouserCloth"
-	leg.skin = rig.create_skin_from_rest_transforms()
-	leg.skeleton = leg.get_path_to(rig)
-	leg.custom_aabb = AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69))
+	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
 
 
@@ -195,7 +221,7 @@ func _swing_upper_body(phase: float, amount: float) -> void:
 	for side in 2:
 		var step := sin(phase + PI * side)
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount
-		_elbows[side].rotation.x = 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount
+		_bend_elbow(side, 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount)
 
 
 func look_sideways(yaw: float) -> void:
@@ -359,7 +385,7 @@ func _material(color: Color) -> StandardMaterial3D:
 
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
-		material: Material, sides := 9, skin_weights := PackedFloat32Array()) -> MeshInstance3D:
+		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:
@@ -383,6 +409,8 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 				surface.add_vertex(vertices[i])
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
+		if (caps & (1 if end == 0 else 2)) == 0:
+			continue
 		var ring := rings[end]
 		var normal := Vector3.DOWN if end == 0 else Vector3.UP
 		for side in sides:
