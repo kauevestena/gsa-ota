@@ -79,9 +79,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var displacement := global_position - previous
 	var ground_step := Vector2(displacement.x, displacement.z).length()
-	if movement != Vector3.ZERO:
-		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-movement.x, -movement.z), minf(1.0, delta * 12.0))
 	var moving := ground_step > 0.003
+	if movement != Vector3.ZERO:
+		# When a wall redirects a grounded jog, face the path we actually
+		# travel. Keep key-led turns in free space and when blocked head-on.
+		var facing := displacement if moving and is_on_floor() and is_on_wall() else movement
+		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
 	if moving:
