@@ -32,7 +32,8 @@ func _run() -> void:
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
 		quit(1)
 		return
-	if not _verify_foot_contacts() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
+	if not _verify_foot_contacts() or not _verify_swing_boundaries() or \
+		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -1965,6 +1966,51 @@ func _verify_foot_contacts() -> bool:
 	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
 	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
 		[max_slide, max_ground_gap, max_clearance, intervals])
+	return true
+
+
+func _verify_swing_boundaries() -> bool:
+	var worst_step := 0.0
+	var worst_substep := 0.0
+	var samples := 0
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		var model := actor._avatar
+		var stride_length := (0.90 + float(actor.variant % 5) * 0.025) * model.scale.x
+		for leg in 2:
+			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
+			for side in 2:
+				var cycle_offset := float(leg) * actor._route_length + float(side) * stride_length * 0.5
+				var cycle_start := ceilf((5.0 + cycle_offset) / stride_length) * stride_length - cycle_offset
+				for boundary: float in [StreetHuman.STANCE_FRACTION, 1.0]:
+					var time_at := return_offset + actor._time_at_distance(cycle_start + boundary * stride_length)
+					var lift_off := boundary < 1.0
+					var swing_side := 1.0 if lift_off else -1.0
+					var ankle := model._ankles[side]
+					var direction := actor.start.direction_to(actor.finish) * (1.0 if leg == 0 else -1.0)
+					actor._sample_pose(time_at)
+					var at_contact := ankle.global_position
+					actor._sample_pose(time_at - swing_side / 60.0)
+					var plant_shift := absf((ankle.global_position - at_contact).dot(direction))
+					actor._sample_pose(time_at + swing_side / 60.0)
+					var swing_step := (ankle.global_position - at_contact).dot(direction) * swing_side
+					var rise := ankle.global_position.y - at_contact.y
+					actor._sample_pose(time_at + swing_side / 600.0)
+					var substep := (ankle.global_position - at_contact).dot(direction) * swing_side
+					if plant_shift > 0.001 or swing_step > 0.010 or swing_step < 0.002 or \
+						substep > 0.0002 or substep < -0.00002 or rise < 0.001:
+						return _fail("Shoe snapped into or out of stance: %s, leg %d, side %d, lift-off %s, " %
+							[model.outfit_id, leg, side, lift_off] +
+							"plant %.3f, swing %.3f, substep %.3f, rise %.3f mm" %
+							[plant_shift * 1000.0, swing_step * 1000.0, substep * 1000.0, rise * 1000.0])
+					worst_step = maxf(worst_step, swing_step)
+					worst_substep = maxf(worst_substep, substep)
+					samples += 1
+		actor._sample_pose(actor._elapsed)
+	if samples != 40:
+		return _fail("Shoe boundary audit lost a resident, direction, foot or stance transition")
+	print("Shoe swing starts and finishes smoothly (%d contacts): max %.2f mm / 60 Hz frame, %.3f mm / tenth-frame." %
+		[samples, worst_step * 1000.0, worst_substep * 1000.0])
+	print("GSA_OTA_SMOOTH_SWING_BOUNDARIES_PASS")
 	return true
 
 

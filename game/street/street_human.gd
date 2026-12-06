@@ -395,7 +395,11 @@ func walk(distance: float, amount: float) -> void:
 		var roll := 0.0
 		if foot_phase > STANCE_FRACTION:
 			var swing := inverse_lerp(STANCE_FRACTION, 1.0, foot_phase)
-			foot_z = lerpf(stance_edge, -stance_edge, smoothstep(0.0, 1.0, swing))
+			# Cancel route translation as in stance, then ease the actual
+			# forward travel of the raised shoe. The world-space ankle
+			# starts and finishes swing at the planted foot's zero speed.
+			foot_z = stance_edge + stride_length * ((1.0 - STANCE_FRACTION) * swing -
+				smoothstep(0.0, 1.0, swing))
 			lift = 0.105 * pow(sin(PI * swing), 2.0)
 			roll = 0.13 * sin(TAU * swing) * sin(PI * swing)
 		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
