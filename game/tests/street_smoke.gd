@@ -472,6 +472,8 @@ func _verify_shaped_ears(sample: Array[StreetHuman]) -> bool:
 				if edges[key] != 1 or edges.get([key[1], key[0]], 0) != 1:
 					return _fail("The ear was not one closed connected surface")
 			if model.face_id == 2:
+				if not _glasses_arm_clears_head(model, side):
+					return false
 				# Verify the end of the temple lands inside the shaped ear.
 				var temple_end := Vector3(side * 0.077, 0.081, 0.008)
 				var before := 0
@@ -491,6 +493,49 @@ func _verify_shaped_ears(sample: Array[StreetHuman]) -> bool:
 	if profiles.size() < 5:
 		return _fail("The ears reused the same outlines across the cast")
 	print("GSA_OTA_SCULPTED_EAR_SHELLS_PASS")
+	return true
+
+
+func _glasses_arm_clears_head(model: StreetHuman, side: float) -> bool:
+	var head := model._head_pivot
+	var temple: Node3D = head.get_node("GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight")
+	var part := temple as MeshInstance3D
+	if part == null:
+		for child in temple.get_children():
+			if child is MeshInstance3D:
+				part = child
+				break
+	if part == null:
+		return _fail("The glasses temple is missing from the head")
+	var outline := PackedVector3Array()
+	for p: Vector3 in part.mesh.get_faces():
+		outline.append(head.to_local(part.to_global(p)))
+	var skin: MeshInstance3D = head.get_node("FaceSkin")
+	var skin_facets := skin.mesh.get_faces()
+	var min_clearance := INF
+	for i in 35:
+		var z := -0.078 + float(i) * 0.002
+		var outer := Vector3.ZERO
+		for j in range(0, outline.size(), 3):
+			for k in 3:
+				var a := outline[j + k]
+				var b := outline[j + (k + 1) % 3]
+				if (a.z < z) == (b.z < z):
+					continue
+				var p := a.lerp(b, inverse_lerp(a.z, b.z, z))
+				if side * p.x > side * outer.x:
+					outer = p
+		if outer.is_zero_approx():
+			return _fail("The glasses arm has a break between frame and ear")
+		var origin := Vector3(side * 0.25, outer.y, z)
+		for j in range(0, skin_facets.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -side * Vector3.RIGHT,
+				skin_facets[j], skin_facets[j + 1], skin_facets[j + 2])
+			if hit != null:
+				min_clearance = minf(min_clearance, side * (outer.x - hit.x))
+	if min_clearance < 0.0015 or min_clearance == INF:
+		return _fail("A glasses arm entered the face: %.3f mm outer clearance" % (min_clearance * 1000.0))
+	print("Glasses arm kept %.2f mm minimum outer clearance across 35 sections." % (min_clearance * 1000.0))
 	return true
 
 

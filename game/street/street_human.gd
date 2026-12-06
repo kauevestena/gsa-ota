@@ -626,7 +626,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	lips.set_meta("painted_on_skin", true)
 	head.add_child(lips)
 	if face_id == 2:
-		_glasses(head)
+		_glasses(head, face_triangles)
 	elif face_id == 3:
 		var stubble := _material(skin.lerp(hair, 0.45))
 		_face_line(head, PackedVector3Array([
@@ -748,7 +748,7 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 	return point
 
 
-func _glasses(head: Node3D) -> void:
+func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 	var frames := _material(Color("#332e2b"))
 	for side: float in [-1.0, 1.0]:
 		var rim := PackedVector3Array()
@@ -757,17 +757,63 @@ func _glasses(head: Node3D) -> void:
 			var x := side * 0.034 + cos(angle) * 0.022
 			rim.append(Vector3(x, 0.088 + sin(angle) * 0.014, -0.099 + absf(x) * 0.19))
 		_face_line(head, rim, 0.004, frames)
-		var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
-		var ear := Vector3(side * 0.077, 0.081, 0.008)
-		var temple := _pivot(head, hinge)
+		var temple := MeshInstance3D.new()
 		temple.name = "GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight"
-		temple.basis = Basis(Quaternion(Vector3.UP, (ear - hinge).normalized()))
-		_form(temple, Vector3.ZERO, [
-			Vector4(0.0, 0.0028, 0.0031, 0.0),
-			Vector4(hinge.distance_to(ear), 0.0025, 0.0026, 0.0)], frames, 5)
+		temple.mesh = _glasses_arm(side, skin_triangles)
+		temple.material_override = frames
+		head.add_child(temple)
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
+
+
+func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
+	var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
+	var path := PackedVector3Array([hinge])
+	# The old straight arm met the ear at both ends but ran under the
+	# curved temples in between. Wrap around the skull before turning in.
+	for z: float in [-0.077, -0.065, -0.053, -0.041, -0.029, -0.017, -0.006, 0.003]:
+		var fraction := inverse_lerp(hinge.z, 0.008, z)
+		var y := lerpf(hinge.y, 0.084, fraction)
+		var x := lerpf(absf(hinge.x), 0.077, fraction)
+		var origin := Vector3(side * 0.25, y, z)
+		for i in range(0, skin_triangles.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -side * Vector3.RIGHT,
+				skin_triangles[i], skin_triangles[i + 1], skin_triangles[i + 2])
+			if hit != null:
+				x = maxf(x, side * hit.x + 0.0032)
+		path.append(Vector3(side * x, y, z))
+	path.append(Vector3(side * 0.077, 0.081, 0.008))
+	var profiles: Array[PackedVector3Array] = []
+	for i in path.size():
+		var before := path[maxi(0, i - 1)]
+		var after := path[mini(path.size() - 1, i + 1)]
+		var along := (after - before).normalized()
+		var right := Vector3.UP.cross(along).normalized()
+		var up := along.cross(right)
+		var ring := PackedVector3Array()
+		for j in 6:
+			var theta := TAU * float(j) / 6.0
+			ring.append(path[i] + right * (0.00125 * cos(theta)) + up * (0.00205 * sin(theta)))
+		profiles.append(ring)
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in profiles.size() - 1:
+		for j in 6:
+			var k := (j + 1) % 6
+			for point: Vector2i in [Vector2i(row, j), Vector2i(row + 1, k), Vector2i(row, k),
+					Vector2i(row, j), Vector2i(row + 1, j), Vector2i(row + 1, k)]:
+				builder.add_vertex(profiles[point.x][point.y])
+	# Small caps at the hinge and behind the lobe share the rod profile.
+	for i in [0, profiles.size() - 1]:
+		for j in 6:
+			var k := (j + 1) % 6
+			builder.add_vertex(path[i])
+			builder.add_vertex(profiles[i][j if i == 0 else k])
+			builder.add_vertex(profiles[i][k if i == 0 else j])
+	builder.generate_normals()
+	builder.index()
+	return builder.commit()
 
 
 func _lip_contour(skin_triangles: PackedVector3Array) -> ArrayMesh:
