@@ -3,6 +3,7 @@ extends Node3D
 ## Tapered cross-sections retain a PS2-era silhouette without cube limbs.
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
+const Footwear = preload("res://street/street_footwear.gd")
 # Six original adult casting profiles. (Overall width, face length, jaw
 # width, nose projection); these are deliberately independent of skin tone.
 const HEADS := [
@@ -79,7 +80,11 @@ func _ready() -> void:
 	leg_cloth.albedo_texture = Wardrobe.trouser_texture(trousers, top_style, surveyor)
 	leg_cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	leg_cloth.texture_repeat = true
-	var shoes := _material(trousers.darkened(0.52))
+	var shoe_style := 0 if surveyor else top_style + 1
+	var shoes := _material(Color.WHITE)
+	shoes.vertex_color_use_as_albedo = true
+	shoes.vertex_color_is_srgb = true
+	shoes.resource_name = Footwear.LABELS[shoe_style]
 	var complexion := _material(skin)
 	var hair_mat := _material(hair)
 	var collar := _material(jacket.lightened(0.15))
@@ -121,12 +126,14 @@ func _ready() -> void:
 		_shoulder_rest.append(shoulder.transform)
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
-		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0))
+		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
-		_form(ankle, Vector3.UP * SHIN, [
-			Vector4(-0.453, 0.059, 0.126, -0.057), Vector4(-0.421, 0.063, 0.128, -0.057),
-			Vector4(-0.365, 0.046, 0.078, -0.019), Vector4(-0.339, 0.039, 0.050, 0)], shoes, 8)
+		var shoe := MeshInstance3D.new()
+		shoe.name = "StreetShoe"
+		shoe.mesh = Footwear.mesh(shoe_style, side, SOLE_HEIGHT)
+		shoe.material_override = shoes
+		ankle.add_child(shoe)
 		_hips.append(hip)
 		_knees.append(knee)
 		_ankles.append(ankle)
@@ -270,21 +277,27 @@ func _fit_shoulder(side: int) -> void:
 	rig.set_bone_pose_scale(2, fit.basis.get_scale())
 
 
-func _trouser_leg(hip: Node3D, pants: Material, mirror: bool) -> Skeleton3D:
+func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
 	# Keep the ankle and existing foot contacts under the gameplay rig.
 	var rig := _joint_rig(hip, "TrouserRig", "UpperLeg", "LowerLeg", THIGH)
+	rig.add_bone("AnkleCuff")
+	rig.set_bone_parent(2, 1)
+	rig.set_bone_rest(2, Transform3D(Basis.IDENTITY, Vector3.DOWN * SHIN))
+	rig.reset_bone_poses()
+	var hem := -THIGH - SHIN + collar - 0.012
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_profiles(surface, [
-		Vector4(-0.805, 0.046, 0.052, 0.004), Vector4(-0.635, 0.056, 0.061, 0.014),
+		Vector4(hem, 0.035, 0.041, -0.006), Vector4(hem + 0.016, 0.046, 0.052, -0.006),
+		Vector4(hem + 0.047, 0.051, 0.055, 0.001), Vector4(-0.635, 0.056, 0.061, 0.014),
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
 		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
 		Vector4(0.032, 0.050, 0.055, 0.004)],
-		8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
-		3, Vector3.ZERO, 0.0, PackedFloat32Array(), mirror)
+		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
+		3, Vector3.ZERO, 0.0, PackedFloat32Array([1.0, 0.68, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), mirror)
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
@@ -303,6 +316,10 @@ func _bend_knee(side: int, angle: float) -> void:
 	_trouser_rigs[side].set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, angle))
 
 
+func _fit_ankle(side: int) -> void:
+	_trouser_rigs[side].set_bone_pose_rotation(2, _ankles[side].basis.get_rotation_quaternion())
+
+
 func stride(phase: float, amount: float, leg_swing: float) -> void:
 	_swing_upper_body(phase, amount)
 	_leg_rig.transform = _body.transform
@@ -312,6 +329,7 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 		_hips[side].rotation.x = step * amount * leg_swing
 		_bend_knee(side, -maxf(0.0, step) * 0.31 * amount)
 		_ankles[side].rotation.x = 0.0
+		_fit_ankle(side)
 
 
 func walk(distance: float, amount: float) -> void:
@@ -351,6 +369,7 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> v
 		_hips[side].rotation.x = 1.42
 		_bend_knee(side, -1.38)
 		_ankles[side].rotation.x = -0.04
+		_fit_ankle(side)
 		_reach_at_wheel(side, left_grip if side == 0 else right_grip)
 
 
@@ -423,6 +442,7 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	_hips[side].rotation = Vector3(hip, 0, 0)
 	_bend_knee(side, -bend)
 	_ankles[side].rotation = Vector3(bend - hip + roll, 0, 0)
+	_fit_ankle(side)
 
 
 func jog_support_drop(side: int, pose: Transform3D) -> float:
@@ -448,6 +468,7 @@ func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
 	_bend_knee(side, -bend)
 	# Counter the leg rotations so the shoe keeps its original world yaw too.
 	_ankles[side].basis = _knees[side].global_basis.orthonormalized().inverse() * pose.basis.orthonormalized()
+	_fit_ankle(side)
 	return true
 
 
