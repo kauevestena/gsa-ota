@@ -41,6 +41,13 @@ var surveyor := false
 var outfit_id := ""
 var face_id := -1
 var headwear_id := ""
+var _blink_clock := 0.0
+var _blink_closure := 0.0
+var _eye_marks: Array[MeshInstance3D] = []
+var _closed_lids: Array[MeshInstance3D] = []
+var _eye_line_y := 0.086
+const BLINK_SPACING := [4.25, 5.10, 4.63, 5.47, 3.86, 4.92]
+const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
@@ -111,6 +118,38 @@ func _ready() -> void:
 		_knees.append(knee)
 		_ankles.append(ankle)
 		_shoulders.append(shoulder)
+
+
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	_blink_clock += delta
+	_pose_eyelids(_blink_at(_blink_clock))
+
+
+func _blink_at(seconds: float) -> float:
+	var pulse := fposmod(seconds - FIRST_BLINK[face_id], BLINK_SPACING[face_id])
+	if pulse < 0.066:
+		return smoothstep(0.0, 0.066, pulse)
+	if pulse <= 0.082:
+		return 1.0
+	return 1.0 - smoothstep(0.082, 0.198, pulse)
+
+
+func _pose_eyelids(closure: float) -> void:
+	if is_equal_approx(closure, _blink_closure):
+		return
+	_blink_closure = closure
+	# Collapse the fitted paint toward the lower lid, then reveal a dark
+	# skin crease at full closure. Keep the cheek, brows and gaze unchanged.
+	var aperture := lerpf(1.0, 0.12, closure)
+	var pivot := _eye_line_y - 0.0015
+	for mark in _eye_marks:
+		mark.scale.y = aperture
+		mark.position.y = pivot * (1.0 - aperture)
+		mark.visible = closure < 0.92
+	for lid in _closed_lids:
+		lid.visible = closure >= 0.92
 
 
 func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float) -> Skeleton3D:
@@ -427,13 +466,20 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector4(-0.028, 0.009, 0.010, 0), Vector4(-0.002, 0.015, 0.017, 0),
 			Vector4(0.023, 0.010, 0.013, 0)], complexion, 6)
 		var y := 0.086 + brow_lift * 0.3
-		_face_line(head, PackedVector3Array([
+		_eye_line_y = y
+		_eye_marks.append(_face_line(head, PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
 			Vector3(side * eye_spacing, y + 0.001, 0),
-			Vector3(side * (eye_spacing + 0.010), y, 0)]), 0.005, eye_white, face_triangles, 0.0011)
-		_face_line(head, PackedVector3Array([
+			Vector3(side * (eye_spacing + 0.010), y, 0)]), 0.005, eye_white, face_triangles, 0.0011))
+		_eye_marks.append(_face_line(head, PackedVector3Array([
 			Vector3(side * eye_spacing, y - 0.002, 0),
-			Vector3(side * eye_spacing, y + 0.003, 0)]), 0.005, iris, face_triangles, 0.0018)
+			Vector3(side * eye_spacing, y + 0.003, 0)]), 0.005, iris, face_triangles, 0.0018))
+		var lid := _face_line(head, PackedVector3Array([
+			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
+			Vector3(side * eye_spacing, y - 0.003, 0),
+			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, brow, face_triangles, 0.0012)
+		lid.visible = false
+		_closed_lids.append(lid)
 		_face_line(head, PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
 			Vector3(side * eye_spacing, y + 0.018, 0),
@@ -593,7 +639,7 @@ func _glasses(head: Node3D) -> void:
 
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
-		skin_triangles := PackedVector3Array(), offset := 0.0) -> void:
+		skin_triangles := PackedVector3Array(), offset := 0.0) -> MeshInstance3D:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in path.size() - 1:
@@ -616,6 +662,7 @@ func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material
 	if not skin_triangles.is_empty():
 		mark.set_meta("painted_on_skin", true)
 	parent.add_child(mark)
+	return mark
 
 
 # Place each painted feature against the actual faceted skin, not a floating
