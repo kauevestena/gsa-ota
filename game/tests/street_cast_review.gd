@@ -27,7 +27,7 @@ func _run() -> void:
 
 	# Jog east across the crossing, then north toward the Oficina pavement.
 	_key(KEY_D, true)
-	for i in 61:
+	for i in 59:
 		await physics_frame
 	_key(KEY_D, false)
 	if walker.global_position.x < origin.x + 4.0 or not walker.is_on_floor():
@@ -36,7 +36,7 @@ func _run() -> void:
 	_key(KEY_W, true)
 	var recorded := 0
 	var previous := resident_origin
-	for i in 260:
+	for i in 300:
 		await physics_frame
 		if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 			break

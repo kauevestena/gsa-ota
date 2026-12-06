@@ -29,7 +29,7 @@ func _run() -> void:
 	if not await _verify_street_humans(walker):
 		quit(1)
 		return
-	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
+	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
 		quit(1)
 		return
 	if not _verify_foot_contacts() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
@@ -1779,6 +1779,69 @@ func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-turn.png")) != OK:
 		return _fail("Could not render the pedestrian turn poses")
 	print("GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS")
+	return true
+
+
+func _verify_oficina_clearance(resident: Pedestrian) -> bool:
+	# Measure the actual skinned silhouette against the deepest ground-floor
+	# trim, not just the solid wall, and keep both shoes on the sidewalk.
+	var sidewalk: MeshInstance3D = current_scene.get_node("BlockSidewalk")
+	var curb := (sidewalk.global_transform * sidewalk.get_aabb()).position.x
+	var facade: Array[AABB] = []
+	var poles: Array[AABB] = []
+	for item in current_scene.get_children():
+		if item is MeshInstance3D and item.mesh is BoxMesh and \
+				is_equal_approx(item.mesh.size.y, 5.5) and absf(item.position.x - resident.position.x) < 0.5:
+			poles.append(item.global_transform * item.get_aabb())
+		elif item is Node3D and is_equal_approx(item.position.x, -7.2) and item.rotation.y < -1.0:
+			for detail in item.get_children():
+				if detail is MeshInstance3D:
+					var bounds: AABB = detail.global_transform * detail.get_aabb()
+					if bounds.position.y < 1.84 and bounds.end.y > 0.06:
+						facade.append(bounds)
+	if facade.is_empty() or poles.size() != 2:
+		return _fail("Could not measure Oficina trim and sidewalk posts")
+	var margins := Vector3(INF, INF, INF)
+	var half := resident._travel_time + resident._turn_time
+	for direction in 2:
+		for frame in 80:
+			var local_time := float(frame) / 64.0 * resident._travel_time if frame < 64 else \
+				resident._travel_time + (float(frame) - 64.0) / 16.0 * resident._turn_time
+			resident._sample_pose(direction * half + local_time)
+			for part: MeshInstance3D in resident._avatar.find_children("*", "MeshInstance3D", true, false):
+				var arrays := part.mesh.surface_get_arrays(0)
+				var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] if part.skin != null else PackedFloat32Array()
+				var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] if part.skin != null else PackedInt32Array()
+				var transforms: Array[Transform3D] = []
+				if part.skin != null:
+					var rig: Skeleton3D = part.get_node(part.skeleton)
+					for i in part.skin.get_bind_count():
+						transforms.append(part.global_transform * rig.get_bone_global_pose(i) * part.skin.get_bind_pose(i))
+				for i in vertices.size():
+					var point := Vector3.ZERO
+					if transforms.is_empty():
+						point = part.to_global(vertices[i])
+					else:
+						for slot in range(i * 4, i * 4 + 4):
+							if weights[slot] > 0.0:
+								point += (transforms[bones[slot]] * vertices[i]) * weights[slot]
+					for detail in facade:
+						var dz := maxf(detail.position.z - point.z, point.z - detail.end.z)
+						var dy := maxf(detail.position.y - point.y, point.y - detail.end.y)
+						margins.x = minf(margins.x, maxf(detail.position.x - point.x, maxf(dy, dz)))
+					if String(part.name) == "StreetShoe":
+						margins.y = minf(margins.y, point.x - curb)
+					for pole in poles:
+						# Bounding intervals give a conservative post clearance.
+						var dx := maxf(pole.position.x - point.x, point.x - pole.end.x)
+						var dz := maxf(pole.position.z - point.z, point.z - pole.end.z)
+						margins.z = minf(margins.z, maxf(dx, dz))
+	resident._sample_pose(resident._elapsed)
+	print("Oficina clearance: %.3f m facade, %.3f m shoe-to-curb, %.3f m posts" % [margins.x, margins.y, margins.z])
+	if margins.x < 0.035 or margins.y < 0.017 or margins.z < 0.28:
+		return _fail("The Oficina walker clips trim, steps off the pavement, or turns into a post")
+	print("GSA_OTA_OFICINA_SIDEWALK_CLEARANCE_PASS")
 	return true
 
 
