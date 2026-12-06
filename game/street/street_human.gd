@@ -74,6 +74,11 @@ func _ready() -> void:
 	top.albedo_texture = Wardrobe.texture(cloth_tone, top_style, surveyor)
 	top.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var pants := _material(trousers)
+	var leg_cloth := _material(Color.WHITE)
+	leg_cloth.resource_name = "survey cargo" if surveyor else Wardrobe.TROUSER_LOOKS[top_style]
+	leg_cloth.albedo_texture = Wardrobe.trouser_texture(trousers, top_style, surveyor)
+	leg_cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	leg_cloth.texture_repeat = true
 	var shoes := _material(trousers.darkened(0.52))
 	var complexion := _material(skin)
 	var hair_mat := _material(hair)
@@ -116,7 +121,7 @@ func _ready() -> void:
 		_shoulder_rest.append(shoulder.transform)
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
-		_trouser_rigs.append(_trouser_leg(hip, pants))
+		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
 		_form(ankle, Vector3.UP * SHIN, [
@@ -265,18 +270,22 @@ func _fit_shoulder(side: int) -> void:
 	rig.set_bone_pose_scale(2, fit.basis.get_scale())
 
 
-func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
+func _trouser_leg(hip: Node3D, pants: Material, mirror: bool) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
 	# Keep the ankle and existing foot contacts under the gameplay rig.
 	var rig := _joint_rig(hip, "TrouserRig", "UpperLeg", "LowerLeg", THIGH)
-	var leg := _form(hip, Vector3.ZERO, [
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_profiles(surface, [
 		Vector4(-0.805, 0.046, 0.052, 0.004), Vector4(-0.635, 0.056, 0.061, 0.014),
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
 		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
 		Vector4(0.032, 0.050, 0.055, 0.004)],
-		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]))
+		8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
+		3, Vector3.ZERO, 0.0, PackedFloat32Array(), mirror)
+	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
 
@@ -750,7 +759,8 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
-		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array()) -> void:
+		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array(),
+		mirror_uv := false) -> void:
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -771,7 +781,8 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				var incline := (_vertex(upper, angle) + upper_center - _vertex(lower, angle) - lower_center).normalized()
 				surface.set_normal(radial.slide(incline).normalized())
 				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
-				surface.set_uv(Vector2(angle / TAU, 1.0 - height_uv))
+				var u := angle / TAU
+				surface.set_uv(Vector2(0.5 - u if mirror_uv else u, 1.0 - height_uv))
 				if not skin_weights.is_empty():
 					var ring_index := row if i in [0, 1, 3] else row + 1
 					_limb_weights(surface, skin_weights[ring_index], seam[ring_index] if not seam.is_empty() else 0.0)
