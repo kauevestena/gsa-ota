@@ -117,6 +117,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
+	if not _verify_cast_builds(sample):
+		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
@@ -125,6 +127,44 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if _capture_dir.is_empty():
 		return true
 	return await _capture_character_lineup(sample)
+
+
+func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
+	var low := Vector4(INF, INF, INF, INF)
+	var high := -low
+	var cast := {}
+	for model in sample:
+		var torso: MeshInstance3D = model._body.get_node_or_null("StreetTorso")
+		if torso == null:
+			return _fail("The street cast has no fitted torso geometry")
+		var shoulder := Vector3.ZERO
+		var waist := Vector3.ZERO
+		var chest := Vector3.ZERO
+		for point: Vector3 in torso.mesh.get_faces():
+			if absf(point.y - 1.363) < 0.001:
+				shoulder.x = maxf(shoulder.x, absf(point.x))
+			elif absf(point.y - 1.035) < 0.001:
+				waist.x = maxf(waist.x, absf(point.x))
+			elif absf(point.y - 1.317) < 0.001:
+				chest.z = maxf(chest.z, absf(point.z + 0.008))
+		var hip_span := absf(model._hips[1].position.x - model._hips[0].position.x)
+		var dimensions := Vector4(2.0 * shoulder.x, 2.0 * waist.x, hip_span, 2.0 * chest.z)
+		if minf(minf(dimensions.x, dimensions.y), minf(dimensions.z, dimensions.w)) <= 0.1:
+			return _fail("A body profile lost its proper chest, waist or pelvis")
+		for side in 2:
+			var sleeve := model._shoulders[side]
+			if absf(sleeve.position.x) >= shoulder.x or not is_equal_approx(model._hips[side].position.y, StreetHuman.HIP_HEIGHT):
+				return _fail("Body profile detached a shoulder or moved planted-foot rig height")
+		cast[dimensions.snapped(Vector4.ONE * 0.001)] = true
+		low = low.min(dimensions)
+		high = high.max(dimensions)
+	if cast.size() != sample.size() or high.x < low.x * 1.35 or high.y < low.y * 1.32 or \
+			high.z < low.z * 1.24 or high.w < low.w * 1.26:
+		return _fail("Cast dimensions were too similar to distinguish their outlines")
+	print("GSA_OTA_DISTINCT_BODY_BUILDS_PASS")
+	print("Visual shoulder span %.3f–%.3f m, waist %.3f–%.3f m, chest depth %.3f–%.3f m" %
+		[low.x, high.x, low.y, high.y, low.w, high.w])
+	return true
 
 
 func _verify_head_silhouette(model: StreetHuman) -> bool:
@@ -328,6 +368,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-characters.png")) != OK:
 		view.queue_free()
 		return _fail("Could not render the street character lineup")
+	if not await _capture_body_profiles(view, camera, figures):
+		view.queue_free()
+		return false
 	view.size = Vector2i(1440, 400)
 	camera.size = 0.56
 	camera.position.y = 1.61
@@ -335,6 +378,7 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	for i in figures.size():
 		var model := figures[i]
 		model.position.x = (2.5 - i) * 0.31
+		model.rotation_degrees.y = [-14.0, 6.0, -15.0, 10.0, -22.0, 26.0][i]
 		model.stride(0.0, 0.0, 0.0)
 	for frame in 6:
 		await process_frame
@@ -356,6 +400,25 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_body_profiles(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1280, 480)
+	camera.size = 1.98
+	camera.position = Vector3(0, 1.05, -5)
+	camera.look_at(Vector3(0, 0.92, 0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.76
+		model.rotation_degrees.y = 19.0
+		model.stride(0.0, 0.0, 0.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var result := view.get_texture().get_image()
+	if result == null or result.is_empty() or result.save_png(_capture_dir.path_join("street-body-builds.png")) != OK:
+		return _fail("Could not render the six body silhouettes in a matched pose")
+	return true
 
 
 func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
