@@ -5,6 +5,7 @@ extends Node3D
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 const Footwear = preload("res://street/street_footwear.gd")
 const Face = preload("res://street/street_face.gd")
+const Ear = preload("res://street/street_ear.gd")
 # Six original adult casting profiles. (Overall width, face length, jaw
 # width, nose projection); these are deliberately independent of skin tone.
 const HEADS := [
@@ -570,22 +571,24 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	var face_triangles := face.mesh.get_faces()
 	_haircut(head, hair_mat)
 	var iris := _material(hair.darkened(0.40))
-	var eye_paint := _material(Color.WHITE)
-	eye_paint.vertex_color_use_as_albedo = true
-	eye_paint.vertex_color_is_srgb = true
+	var facial_paint := _material(Color.WHITE)
+	facial_paint.vertex_color_use_as_albedo = true
+	facial_paint.vertex_color_is_srgb = true
 	var brow := _material(hair.lerp(skin, 0.16))
 	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	for side: float in [-1.0, 1.0]:
-		_form(head, Vector3(side * 0.073, 0.064, 0.001), [
-			Vector4(-0.028, 0.009, 0.010, 0), Vector4(-0.002, 0.015, 0.017, 0),
-			Vector4(0.023, 0.010, 0.013, 0)], complexion, 6)
+		var ear := MeshInstance3D.new()
+		ear.name = "LeftEar" if side < 0.0 else "RightEar"
+		ear.mesh = Ear.mesh(side, face_id, skin)
+		ear.material_override = facial_paint
+		head.add_child(ear)
 		var y := 0.086 + brow_lift * 0.3
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()
 		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
 		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_triangles)
-		aperture.material_override = eye_paint
+		aperture.material_override = facial_paint
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
 		_eye_marks.append(aperture)
@@ -619,7 +622,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	var lips := MeshInstance3D.new()
 	lips.name = "LipContour"
 	lips.mesh = _lip_contour(face_triangles)
-	lips.material_override = eye_paint
+	lips.material_override = facial_paint
 	lips.set_meta("painted_on_skin", true)
 	head.add_child(lips)
 	if face_id == 2:
