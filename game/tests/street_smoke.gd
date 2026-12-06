@@ -184,6 +184,7 @@ func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
 func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 	var left_amplitudes: Array[float] = []
 	var torso_lean: Array[float] = []
+	var loaded_shift := Vector2(INF, 0.0)
 	for variant in range(1, sample.size()):
 		var model := sample[variant]
 		for side in 2:
@@ -211,8 +212,22 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 				return _fail("A seated reach leaked into the next walking pose")
 		if variant == 2 and (amplitude.x >= 0.42 * amplitude.y or min_elbow < 0.39):
 			return _fail("The commuter still swings the strap-side arm like the other arm")
+		var waist := Vector3.UP * StreetHuman.HIP_HEIGHT
+		var chest := Vector3.UP * 1.36
+		for side in 2:
+			var load_time := StreetHuman.STANCE_FRACTION * 0.5 + float(side) * 0.5
+			model.walk(stride_length * load_time, 1.0)
+			var shift := (model._body.transform * chest).x
+			var intended := -1.0 if side == 0 else 1.0
+			loaded_shift.x = minf(loaded_shift.x, shift * intended)
+			loaded_shift.y = maxf(loaded_shift.y, shift * intended)
+			if shift * intended < 0.011 or shift * intended > 0.034:
+				return _fail("Chest did not move over the supporting side in %s: %.3f m" %
+					[model.outfit_id, shift])
+			if (model._body.transform * waist).distance_to(model._leg_rig.transform * waist) > 0.001:
+				return _fail("The walking weight transfer pulled the jacket away from its waist pivot")
 		model.walk(stride_length * 0.2, 0.0)
-		if absf(model._body.rotation.x) > 0.001 or absf(model._shoulders[0].rotation.x) > 0.001:
+		if model._body.rotation.length() > 0.001 or absf(model._shoulders[0].rotation.x) > 0.001:
 			return _fail("Walking attitude did not release before a stop")
 		model.stride(0.0, 0.0, 0.0)
 	if left_amplitudes[2] < left_amplitudes[4] + 0.14 or \
@@ -220,6 +235,7 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 		return _fail("Upper-body walking silhouettes lack distinct carriage")
 	print("Resident walks: strap side %.2f rad vs dock %.2f rad; track/vest lean difference %.2f rad" %
 		[left_amplitudes[1], left_amplitudes[2], torso_lean[3] - torso_lean[4]])
+	print("Loaded chest shift over support: %.1f–%.1f mm" % [loaded_shift.x * 1000.0, loaded_shift.y * 1000.0])
 	print("GSA_OTA_RESIDENT_GAIT_VARIATION_PASS")
 	return true
 
