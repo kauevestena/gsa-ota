@@ -31,6 +31,9 @@ func _run() -> void:
 	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
 		quit(1)
 		return
+	if not await _verify_pedestrian_glance(pedestrian, walker):
+		quit(1)
+		return
 	if not await _cannot_enter_through_wall(walker, car):
 		quit(1)
 		return
@@ -232,6 +235,117 @@ func _verify_pedestrian_turn(pedestrian: Pedestrian) -> bool:
 		return _fail("The return turn strayed from its sidewalk endpoint")
 	pedestrian._sample_pose(pedestrian._elapsed)
 	print("GSA_OTA_PEDESTRIAN_TURN_PASS")
+	return true
+
+
+func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) -> bool:
+	if resident.attention_target != walker:
+		return _fail("Street pedestrians cannot see the on-foot player")
+	var fixture := Node3D.new()
+	current_scene.add_child(fixture)
+	var actor := Pedestrian.new()
+	actor.start = Vector3(39, 0.06, 19)
+	actor.finish = Vector3(39, 0.06, 12)
+	actor.variant = 2
+	var target := CharacterBody3D.new()
+	fixture.add_child(target)
+	actor.attention_target = target
+	fixture.add_child(actor)
+	actor.set_process(false)
+	var sample_at := 1.70
+	actor._sample_pose(sample_at)
+	var place := actor.position
+	var facing := actor.rotation.y
+	var beside := place + Vector3(1.8, 0.9, -1.3)
+	target.position = beside
+	var obstacle := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var wall := BoxShape3D.new()
+	wall.size = Vector3(0.20, 3, 2)
+	collider.shape = wall
+	obstacle.add_child(collider)
+	fixture.add_child(obstacle)
+	obstacle.position = place.lerp(beside, 0.5)
+	for frame in 24:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw):
+		return _fail("A pedestrian looked at the surveyor through a wall")
+	obstacle.queue_free()
+	for frame in 18:
+		await physics_frame
+	if actor._glance_yaw > -0.40 or actor._glance_yaw < -Pedestrian.GLANCE_LIMIT:
+		return _fail("The pedestrian did not turn its head toward the visible player")
+	var glance_yaw := actor._glance_yaw
+	for frame in 120:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw):
+		return _fail("A pedestrian kept staring at a nearby on-foot surveyor")
+	target.position = place + Vector3(0, 0.90, 1.8)
+	for frame in 15:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw):
+		return _fail("A pedestrian looked behind itself")
+	target.position = place + Vector3(-5, 0.90, -4)
+	for frame in 15:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw):
+		return _fail("A pedestrian reacted to a faraway surveyor")
+	target.hide()
+	target.position = beside
+	for frame in 15:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw):
+		return _fail("A pedestrian reacted while the surveyor was riding")
+	target.show()
+	target.position = place + Vector3(-1.8, 0.90, -1.3)
+	for frame in 18:
+		await physics_frame
+	if actor._glance_yaw < 0.40 or actor._glance_yaw > Pedestrian.GLANCE_LIMIT:
+		return _fail("A pedestrian did not rearm or looked away from a player on the other side")
+	var head: Node3D = actor._avatar.find_child("CharacterHead", true, false)
+	if not is_equal_approx(head.rotation.y, actor._glance_yaw) or actor.position != place or actor.rotation.y != facing:
+		return _fail("The glance did not animate the head independently of the route")
+	fixture.queue_free()
+	print("GSA_OTA_PEDESTRIAN_GLANCE_PASS")
+	if _capture_dir.is_empty():
+		return true
+	return await _capture_glance_poses(resident, glance_yaw)
+
+
+func _capture_glance_poses(resident: Pedestrian, yaw: float) -> bool:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.size = Vector2i(960, 540)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 0.80
+	view.add_child(camera)
+	camera.position = Vector3(0, 1.52, -4)
+	camera.look_at(Vector3(0, 1.50, 0))
+	camera.make_current()
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-28, 145, 0)
+	light.light_energy = 1.30
+	view.add_child(light)
+	for i in 3:
+		var model := StreetHuman.new()
+		model.variant = 2
+		model.skin = resident.skin
+		model.jacket = resident.jacket
+		model.position.x = (1.0 - i) * 0.42
+		model.rotation.y = -0.20
+		view.add_child(model)
+		model.stride(0.85, 0.75, 0.32)
+		model.look_sideways([0.0, yaw, -yaw][i])
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-glance.png")) != OK:
+		return _fail("Could not render the pedestrian glance poses")
 	return true
 
 

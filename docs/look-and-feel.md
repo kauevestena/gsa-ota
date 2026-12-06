@@ -6,7 +6,7 @@ Use the [original PlayStation 2 screenshot gallery](https://thegta.wiki/wiki/gra
 
 ### Character readability target
 
-Use the original PS2 **San Andreas** as the quality bar for the people, while retaining GTA III as the reference for the streets, lighting and camera. From the normal walking or driving view, the surveyor should be recognisable by field clothing, and residents by their silhouette, clothes and gait rather than just a recolour. Keep all characters and clothing artwork original. A lineup checks close details; a normal-route recording and hands-on review check what actually reads at gameplay distance.
+Use the original PS2 **San Andreas** as the quality bar for the people, while retaining GTA III as the reference for the streets, lighting and camera. From the normal walking or driving view, the surveyor should be recognisable by field clothing, and residents by their silhouette, clothes and gait rather than just a recolour. Keep all characters and clothing artwork original. A lineup checks close details; a normal-route recording and hands-on review check what actually reads at gameplay distance. Passing residents may give the on-foot surveyor a brief glance, without staring, looking through walls, or changing their route.
 
 ## First playable block
 

@@ -24,6 +24,7 @@ var outfit_id := ""
 var face_id := -1
 
 var _body := Node3D.new()
+var _head_pivot: Node3D
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _shoulders: Array[Node3D] = []
@@ -119,11 +120,16 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 		_elbows[side].rotation.x = 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount
 
 
+func look_sideways(yaw: float) -> void:
+	_head_pivot.rotation.y = yaw
+
+
 func _head(complexion: Material, hair_mat: Material) -> void:
 	face_id = 0 if surveyor else variant % 5 + 1
 	var profile: Vector4 = HEADS[face_id]
 	var head := _pivot(_body, Vector3(0, 1.535, 0))
 	head.name = "CharacterHead"
+	_head_pivot = head
 	head.scale = Vector3(profile.x, profile.y, 1.0)
 	# The lower rings define a different chin and jaw on each character.
 	_form(head, Vector3.ZERO, [

@@ -2,6 +2,9 @@ extends Node3D
 
 const StreetHuman = preload("res://street/street_human.gd")
 const EASE_SECONDS := 0.56
+const GLANCE_RANGE := 3.4
+const GLANCE_CONE := deg_to_rad(76.0)
+const GLANCE_LIMIT := deg_to_rad(32.0)
 
 var _elapsed := 0.0
 var _travel_time := 0.0
@@ -17,6 +20,11 @@ var jacket := Color("#8a684e")
 var trousers := Color("#3e4948")
 var skin := Color("#a97e61")
 var variant := 0
+var attention_target: CharacterBody3D
+
+var _glance_time := 0.0
+var _glance_yaw := 0.0
+var _noticed := false
 
 var _route_length := 0.0
 var _avatar := StreetHuman.new()
@@ -48,6 +56,36 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_elapsed = fposmod(_elapsed + delta, 2.0 * (_travel_time + _turn_time))
 	_sample_pose(_elapsed)
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(attention_target):
+		return
+	var yaw := 0.0
+	var nearby := false
+	var eye := global_position + Vector3.UP * 1.60
+	var target_eye := attention_target.global_position + Vector3.UP * 0.65
+	if attention_target.visible and eye.distance_squared_to(target_eye) <= GLANCE_RANGE * GLANCE_RANGE:
+		var offset := global_basis.inverse() * (target_eye - eye)
+		yaw = atan2(-offset.x, -offset.z)
+		nearby = Vector2(offset.x, offset.z).length_squared() >= 0.16 and absf(yaw) < GLANCE_CONE
+	var visible := false
+	if nearby and (not _noticed or _glance_time > 0.0):
+		var ray := PhysicsRayQueryParameters3D.create(eye, target_eye)
+		ray.exclude = [attention_target.get_rid()]
+		visible = get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	if not nearby:
+		_noticed = false
+	if not visible:
+		_glance_time = 0.0
+	elif not _noticed:
+		_noticed = true
+		_glance_time = 0.82 + float(variant % 3) * 0.10
+	# A brief, bounded head turn; the feet and route never follow the player.
+	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if _glance_time > 0.0 else 0.0
+	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if _glance_time > 0.0 else 1.8))
+	_avatar.look_sideways(_glance_yaw)
+	_glance_time = maxf(0.0, _glance_time - delta)
 
 
 func _sample_pose(elapsed: float) -> void:
