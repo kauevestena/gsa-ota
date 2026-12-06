@@ -58,6 +58,7 @@ run depot-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --sc
 grep -Fxq 'GSA_OTA_DEPOT_REOPENED Ordinary' "$evidence/depot-reopen.log"
 grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
 run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_smoke.gd
+grep -Fxq 'GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_PLANTED_FOOTFALLS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_PEDESTRIAN_GLANCE_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_WALKED' "$evidence/street.log"
