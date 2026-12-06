@@ -169,9 +169,60 @@ func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
 	if cast.size() != sample.size() or high.x < low.x * 1.35 or high.y < low.y * 1.32 or \
 			high.z < low.z * 1.24 or high.w < low.w * 1.26:
 		return _fail("Cast dimensions were too similar to distinguish their outlines")
+	if not _verify_waist_cloth(sample):
+		return false
 	print("GSA_OTA_DISTINCT_BODY_BUILDS_PASS")
 	print("Visual shoulder span %.3f–%.3f m, waist %.3f–%.3f m, chest depth %.3f–%.3f m" %
 		[low.x, high.x, low.y, high.y, low.w, high.w])
+	return true
+
+
+func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
+	var rigid_error := 0.0
+	for model in sample:
+		var torso: MeshInstance3D = model._body.get_node("StreetTorso")
+		var rig := model._waist_rig
+		if torso.get_node_or_null(torso.skeleton) != rig or torso.get_skin_reference() == null:
+			return _fail("Jacket was not skinned at the waist")
+		var arrays := torso.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var hem := {}
+		var intermediate := {}
+		for i in points.size():
+			var influence := weights[i * 4 + 1]
+			if is_equal_approx(points[i].y, 0.891) and influence > 0.999:
+				if Vector2(points[i].x, points[i].z - 0.012).length() > 0.03:
+					hem[points[i].snapped(Vector3.ONE * 0.00001)] = true
+			elif influence > 0.01 and influence < 0.99:
+				intermediate[snappedf(points[i].y, 0.001)] = influence
+			elif points[i].y >= 1.160 and influence > 0.001:
+				return _fail("Waist weight reached the chest")
+		if hem.size() != 12 or intermediate.size() != 3:
+			return _fail("Jacket hem lacked a full pelvis ring and three soft transition rings")
+		for pose in 4:
+			match pose:
+				0:
+					model.stride(0.0, 0.0, 0.0)
+					model.rest(1.2, 1.0)
+				1:
+					model.walk(0.19, 1.0)
+				2:
+					model.jog(0.23, 1.0)
+				3:
+					model.seated_at_wheel(0.7, Vector3(-0.18, 1.29, -0.39), Vector3(0.18, 1.29, -0.39))
+			var skin_transform := rig.get_bone_global_pose(1) * torso.skin.get_bind_pose(1)
+			for point: Vector3 in hem:
+				var intended := model._leg_rig.to_global(point)
+				var attached := torso.to_global(skin_transform * point)
+				if attached.distance_to(intended) > 0.001:
+					return _fail("Jacket hem slid away from the pelvis in pose " + str(pose))
+				rigid_error = maxf(rigid_error, torso.to_global(point).distance_to(intended))
+		model.stride(0.0, 0.0, 0.0)
+	if rigid_error < 0.009:
+		return _fail("Waist regression did not exercise visible torso/hip separation")
+	print("Waist rigid control would slide %.3f m" % rigid_error)
+	print("GSA_OTA_FITTED_WAIST_PASS")
 	return true
 
 
@@ -453,7 +504,7 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-characters.png")) != OK:
 		view.queue_free()
 		return _fail("Could not render the street character lineup")
-	if not await _capture_body_profiles(view, camera, figures):
+	if not await _capture_body_profiles(view, camera, figures) or not await _capture_fitted_waist(view, camera, figures):
 		view.queue_free()
 		return false
 	view.size = Vector2i(1440, 400)
@@ -495,6 +546,29 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_fitted_waist(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1280, 420)
+	camera.size = 0.94
+	camera.position = Vector3(0.0, 1.04, -5.0)
+	camera.look_at(Vector3(0.0, 0.88, 0.0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.45
+		model.rotation_degrees.y = [-30.0, 42.0, -50.0, 55.0, -41.0, 35.0][i]
+		model.jog(0.16 + i * 0.14, 1.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	for model in figures:
+		if not _verify_rendered_skin(model._body.get_node("StreetTorso"), model._waist_rig, 0.004):
+			return false
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-fitted-waist.png")) != OK:
+		return _fail("Could not render the six fitted jacket hems in motion")
+	print("GSA_OTA_RENDERED_WAIST_PASS")
+	return true
 
 
 func _capture_body_profiles(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
