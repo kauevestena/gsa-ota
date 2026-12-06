@@ -93,7 +93,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	for model in sample:
 		outfits[model.outfit_id] = true
 		heads[model.face_id] = true
-		if not _verify_face_paint(model) or not _verify_knee_cloth(model):
+		if not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
@@ -113,6 +113,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
+	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
 	if _capture_dir.is_empty():
 		return true
@@ -177,29 +178,71 @@ func _verify_knee_cloth(model: StreetHuman) -> bool:
 	return true
 
 
-func _verify_rendered_knee_skeleton(model: StreetHuman) -> bool:
+func _verify_arm_cloth(model: StreetHuman) -> bool:
+	for side in 2:
+		var sleeve: MeshInstance3D = model._shoulders[side].get_node_or_null("Sleeve")
+		var hand: MeshInstance3D = model._shoulders[side].get_node_or_null("ForearmAndHand")
+		var rig := model._arm_rigs[side]
+		if sleeve == null or hand == null or sleeve.get_node_or_null(sleeve.skeleton) != rig or \
+				hand.get_node_or_null(hand.skeleton) != rig or sleeve.get_skin_reference() == null or \
+				hand.get_skin_reference() == null:
+			return _fail("Sleeve and forearm were not attached to the same elbow")
+		var cuff := -0.341 if model.variant == 2 or model.variant == 4 else -0.457
+		var fabric_ring := _cuff_edge(sleeve, cuff)
+		var hand_ring := _cuff_edge(hand, cuff)
+		if fabric_ring.size() != 8 or hand_ring.size() != 8:
+			return _fail("The open cuff must have eight shared edge vertices and no cap")
+		for vertex: Vector3 in fabric_ring:
+			if not hand_ring.has(vertex):
+				return _fail("Sleeve fabric did not meet the hand at the exact cuff edge")
+		var sleeve_arrays := sleeve.mesh.surface_get_arrays(0)
+		var blend_rings := {}
+		var fabric: PackedVector3Array = sleeve_arrays[Mesh.ARRAY_VERTEX]
+		var weights: PackedFloat32Array = sleeve_arrays[Mesh.ARRAY_WEIGHTS]
+		for i in fabric.size():
+			var influence := weights[i * 4 + 1]
+			if influence > 0.01 and influence < 0.99:
+				blend_rings[snappedf(fabric[i].y, 0.001)] = true
+		if blend_rings.size() != 3:
+			return _fail("Sleeve fabric did not blend across the elbow")
+	return true
+
+
+func _cuff_edge(mesh: MeshInstance3D, cuff: float) -> Dictionary:
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var edge := {}
+	for i in verts.size():
+		var vertex := verts[i]
+		if absf(vertex.y - cuff) < 0.0001:
+			if weights.size() != verts.size() * 4 or weights[i * 4 + 1] < 0.999:
+				return {}
+			edge[vertex.snapped(Vector3.ONE * 0.00001)] = true
+	return edge
+
+
+func _verify_rendered_skin(mesh: MeshInstance3D, rig: Skeleton3D, min_motion: float) -> bool:
 	# The dummy headless renderer cannot bake matrices. This runs in the
 	# graphical job, against the skin actually used by the mesh instance.
-	var mesh: MeshInstance3D = model._hips[0].get_node("TrouserCloth")
 	var skinned := mesh.bake_mesh_from_current_skeleton_pose()
 	if skinned == null:
-		return _fail("Could not bake the rendered trouser pose")
+		return _fail("Could not bake the rendered pose of " + String(mesh.name))
 	var arrays := mesh.mesh.surface_get_arrays(0)
 	var before: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var after: PackedVector3Array = skinned.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var matrix := model._trouser_rigs[0].get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
+	var matrix := rig.get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
 	if before.size() != after.size():
-		return _fail("Knee pose changed the garment topology")
+		return _fail("Joint pose changed the topology of " + String(mesh.name))
 	var biggest_motion := 0.0
 	for i in before.size():
 		var expected := before[i].lerp(matrix * before[i], weights[i * 4 + 1])
 		if expected.distance_to(after[i]) > 0.001:
-			return _fail("Rendered trouser vertices did not follow the knee weights")
+			return _fail("Rendered mesh did not follow the weights of " + String(mesh.name))
 		biggest_motion = maxf(biggest_motion, before[i].distance_to(after[i]))
-	if biggest_motion < 0.13:
-		return _fail("The graphics job rendered a rigid, unbent trouser leg")
-	print("GSA_OTA_RENDERED_KNEE_CLOTH_PASS")
+	if biggest_motion < min_motion:
+		return _fail("The graphics job rendered a rigid " + String(mesh.name))
 	return true
 
 
@@ -269,11 +312,49 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		return _fail("Could not render the street character faces")
 	for figure in figures:
 		figure.queue_free()
-	var poses_ok := await _capture_foot_contacts(view, camera)
+	var poses_ok := await _capture_arm_cloth(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_foot_contacts(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_arm_cloth(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1152, 540)
+	camera.size = 1.00
+	camera.position = Vector3(0, 1.23, -5)
+	camera.look_at(Vector3(0, 1.15, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	var bent: Array[StreetHuman] = []
+	for i in 4:
+		var model := StreetHuman.new()
+		model.variant = 0 if i < 2 else 2
+		model.position.x = (1.5 - i) * 0.51
+		model.rotation_degrees.y = -53.0
+		stage.add_child(model)
+		model.stride(0.0, 0.0, 0.0)
+		model._bend_elbow(0, 0.10 if i % 2 == 0 else 0.86)
+		if i % 2 == 1:
+			bent.append(model)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	for model in bent:
+		var sleeve: MeshInstance3D = model._shoulders[0].get_node("Sleeve")
+		var hand: MeshInstance3D = model._shoulders[0].get_node("ForearmAndHand")
+		if not _verify_rendered_skin(sleeve, model._arm_rigs[0], 0.05) or \
+				not _verify_rendered_skin(hand, model._arm_rigs[0], 0.20):
+			stage.queue_free()
+			return false
+	stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-sleeve-and-cuff.png")) != OK:
+		return _fail("Could not render the long and rolled sleeve bends")
+	print("GSA_OTA_RENDERED_ARM_CLOTH_PASS")
+	return true
 
 
 func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
@@ -307,10 +388,12 @@ func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
-	var valid_pose := _verify_rendered_knee_skeleton(bent_model)
+	var leg: MeshInstance3D = bent_model._hips[0].get_node("TrouserCloth")
+	var valid_pose := _verify_rendered_skin(leg, bent_model._trouser_rigs[0], 0.13)
 	shoe_stage.queue_free()
 	if not valid_pose:
 		return false
+	print("GSA_OTA_RENDERED_KNEE_CLOTH_PASS")
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-plant-and-swing.png")) != OK:
 		return _fail("Could not render stance and swing phases")
 	return true
