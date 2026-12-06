@@ -31,6 +31,9 @@ func _run() -> void:
 	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
 		quit(1)
 		return
+	if not _verify_foot_contacts():
+		quit(1)
+		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
 		quit(1)
 		return
@@ -205,9 +208,88 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		return _fail("Could not render the street character faces")
 	for figure in figures:
 		figure.queue_free()
-	var turn_ok := await _capture_turn_poses(view, camera)
+	var poses_ok := await _capture_foot_contacts(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
-	return turn_ok
+	return poses_ok
+
+
+func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1152, 540)
+	camera.size = 1.32
+	camera.position = Vector3(0, 0.74, -5)
+	camera.look_at(Vector3(0, 0.59, 0))
+	var shoe_stage := Node3D.new()
+	view.add_child(shoe_stage)
+	for i in 4:
+		var model := StreetHuman.new()
+		model.variant = 2
+		model.position.x = (1.5 - i) * 0.66
+		model.rotation_degrees.y = 64.0
+		model.jacket = Color("#735049")
+		model.trousers = Color("#424950")
+		shoe_stage.add_child(model)
+		model.walk(float(i) * 0.95 * 0.125, 1.0)
+	var stage_floor := MeshInstance3D.new()
+	var floor_plane := PlaneMesh.new()
+	floor_plane.size = Vector2(20, 20)
+	stage_floor.mesh = floor_plane
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#535858")
+	stage_floor.material_override = paint
+	shoe_stage.add_child(stage_floor)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	shoe_stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-plant-and-swing.png")) != OK:
+		return _fail("Could not render stance and swing phases")
+	return true
+
+
+func _verify_foot_contacts() -> bool:
+	var max_slide := 0.0
+	var max_ground_gap := 0.0
+	var max_clearance := 0.0
+	var intervals := 0
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		var model := actor._avatar
+		var stride_length := (0.90 + float(actor.variant % 5) * 0.025) * model.scale.x
+		for leg in 2:
+			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
+			var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+			var previous_stance := [false, false]
+			for frame in 121:
+				var onwards := 3.0 + float(frame) * 0.019
+				actor._sample_pose(return_offset + actor._time_at_distance(onwards))
+				for side in 2:
+					var phase := fposmod((onwards + leg * actor._route_length) / stride_length + side * 0.5, 1.0)
+					var ankle := model._ankles[side]
+					var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+					var toe_gap := ankle.to_global(Vector3(0, -StreetHuman.SOLE_HEIGHT, -0.183)).y - actor.global_position.y
+					var heel_gap := ankle.to_global(Vector3(0, -StreetHuman.SOLE_HEIGHT, 0.069)).y - actor.global_position.y
+					var in_stance := phase < StreetHuman.STANCE_FRACTION - 0.001
+					if in_stance:
+						max_ground_gap = maxf(max_ground_gap, maxf(absf(toe_gap), absf(heel_gap)))
+						if previous_stance[side]:
+							max_slide = maxf(max_slide, sole.distance_to(previous[side]))
+							intervals += 1
+					else:
+						max_clearance = maxf(max_clearance, minf(toe_gap, heel_gap))
+					if minf(toe_gap, heel_gap) < -0.003:
+						return _fail("A pedestrian's shoe passed through the sidewalk")
+					previous[side] = sole
+					previous_stance[side] = in_stance
+		actor._sample_pose(actor._elapsed)
+	if intervals < 800 or max_slide > 0.001 or max_ground_gap > 0.001 or max_clearance < 0.085:
+		return _fail("Sidewalk gait measured %.5f m slide, %.5f m ground gap, %.5f m swing over %d pairs" %
+			[max_slide, max_ground_gap, max_clearance, intervals])
+	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
+	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
+		[max_slide, max_ground_gap, max_clearance, intervals])
+	return true
 
 
 func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:

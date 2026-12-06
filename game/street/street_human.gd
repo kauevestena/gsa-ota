@@ -14,6 +14,12 @@ const HEADS := [
 	Vector4(0.98, 1.01, 0.81, 0.86),
 ]
 
+const THIGH := 0.424
+const SHIN := 0.385
+const SOLE_HEIGHT := 0.068
+const HIP_HEIGHT := 0.884
+const STANCE_FRACTION := 0.55
+
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
 var skin := Color("#a67f61")
@@ -25,6 +31,8 @@ var face_id := -1
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
+var _leg_rig := Node3D.new()
+var _ankles: Array[Node3D] = []
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _shoulders: Array[Node3D] = []
@@ -33,6 +41,7 @@ var _elbows: Array[Node3D] = []
 
 func _ready() -> void:
 	add_child(_body)
+	add_child(_leg_rig)
 	var top_style := variant % Wardrobe.LOOKS.size()
 	outfit_id = "survey vest" if surveyor else Wardrobe.LOOKS[top_style]
 	var cloth_tone := Wardrobe.cloth_tone(jacket, top_style, surveyor)
@@ -88,34 +97,79 @@ func _ready() -> void:
 		_form(elbow, Vector3.ZERO, [
 			Vector4(-0.321, 0.021, 0.024, -0.026), Vector4(-0.269, 0.033, 0.033, -0.022),
 			Vector4(-0.218, 0.029, 0.028, -0.017)], complexion, 7)
-		var hip := _pivot(_body, Vector3(side * 0.083, 0.884, 0.006))
+		var hip := _pivot(_leg_rig, Vector3(side * 0.083, HIP_HEIGHT, 0.006))
 		_form(hip, Vector3.ZERO, [
 			Vector4(-0.469, 0.055, 0.054, -0.015), Vector4(-0.407, 0.066, 0.066, -0.012),
 			Vector4(-0.253, 0.071, 0.076, -0.004),
 			Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)], pants, 7)
-		var knee := _pivot(hip, Vector3(0, -0.424, -0.010))
+		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		_form(knee, Vector3.ZERO, [
 			Vector4(-0.381, 0.046, 0.052, 0.004), Vector4(-0.211, 0.056, 0.061, 0.014),
 			Vector4(-0.078, 0.063, 0.066, 0.009), Vector4(0.002, 0.066, 0.067, 0),
 			Vector4(0.054, 0.054, 0.055, 0.001)], pants, 7)
-		_form(knee, Vector3.ZERO, [
+		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
+		_form(ankle, Vector3.UP * SHIN, [
 			Vector4(-0.453, 0.059, 0.126, -0.057), Vector4(-0.421, 0.063, 0.128, -0.057),
 			Vector4(-0.365, 0.046, 0.078, -0.019), Vector4(-0.339, 0.039, 0.050, 0)], shoes, 8)
 		_hips.append(hip)
 		_knees.append(knee)
+		_ankles.append(ankle)
 		_shoulders.append(shoulder)
 		_elbows.append(elbow)
 
 
 func stride(phase: float, amount: float, leg_swing: float) -> void:
+	_swing_upper_body(phase, amount)
+	_leg_rig.transform = _body.transform
+	for side in 2:
+		var step := sin(phase + PI * side)
+		_hips[side].rotation.x = step * amount * leg_swing
+		_knees[side].rotation.x = -maxf(0.0, step) * 0.31 * amount
+		_ankles[side].rotation.x = 0.0
+
+
+func walk(distance: float, amount: float) -> void:
+	# Two footfalls per cycle. During stance, the foot moves back in local
+	# coordinates by exactly the distance the person moves forward in world space.
+	var stride_length := 0.90 + float(variant % 5) * 0.025
+	var cycle := distance / (scale.x * stride_length)
+	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
+	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount)
+	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
+	_body.position.y = -dip
+	_leg_rig.position.y = -dip
+	_leg_rig.rotation = Vector3.ZERO
+	for side in 2:
+		var foot_phase := fposmod(cycle + 0.5 * side, 1.0)
+		var stance_edge := stride_length * STANCE_FRACTION * 0.5
+		var foot_z := stride_length * (foot_phase - STANCE_FRACTION * 0.5)
+		var lift := 0.0
+		var roll := 0.0
+		if foot_phase > STANCE_FRACTION:
+			var swing := inverse_lerp(STANCE_FRACTION, 1.0, foot_phase)
+			foot_z = lerpf(stance_edge, -stance_edge, smoothstep(0.0, 1.0, swing))
+			lift = 0.105 * pow(sin(PI * swing), 2.0)
+			roll = 0.13 * sin(TAU * swing) * sin(PI * swing)
+		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
+
+
+func _place_foot(side: int, back: float, height: float, roll: float) -> void:
+	var down := HIP_HEIGHT + _leg_rig.position.y - height
+	var bend := acos(clampf((down * down + back * back - THIGH * THIGH - SHIN * SHIN) /
+		(2.0 * THIGH * SHIN), -1.0, 1.0))
+	var hip := atan2(-back, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
+	_hips[side].rotation.x = hip
+	_knees[side].rotation.x = -bend
+	_ankles[side].rotation.x = bend - hip + roll
+
+
+func _swing_upper_body(phase: float, amount: float) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
 	_body.position.y = (0.005 + 0.018 * absf(sin(phase))) * amount
 	_body.rotation.y = -sin(phase) * 0.044 * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
 	for side in 2:
 		var step := sin(phase + PI * side)
-		_hips[side].rotation.x = step * amount * leg_swing
-		_knees[side].rotation.x = -maxf(0.0, step) * 0.31 * amount
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount
 		_elbows[side].rotation.x = 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount
 
