@@ -32,7 +32,7 @@ func _run() -> void:
 	if not _verify_pedestrian_turn(current_scene.get_node("Pedestrians").get_child(0)):
 		quit(1)
 		return
-	if not _verify_foot_contacts() or not _verify_planted_endpoint_turns():
+	if not _verify_foot_contacts() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -1324,6 +1324,49 @@ func _verify_planted_endpoint_turns() -> bool:
 	print("Pedestrian endpoint turns: %.5f m supporting foot drift, at least %.3f m swing lift over %d checks" %
 		[maximum_slide, smallest_lift, measured])
 	print("GSA_OTA_PLANTED_ENDPOINT_TURNS_PASS")
+	return true
+
+
+func _verify_turn_balance() -> bool:
+	var smallest_shift := INF
+	var largest_shift := 0.0
+	var transfers := 0
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		var model := actor._avatar
+		for leg in 2:
+			var begins := actor._travel_time + leg * (actor._travel_time + actor._turn_time)
+			var first := (actor.variant + leg) % 2
+			for stage in 3:
+				var support := first if stage == 1 else 1 - first
+				actor._sample_pose(begins + (stage + 0.5) * actor._turn_time / 3.0)
+				var arm_counter := model._shoulders[support].rotation.x - model._shoulders[1 - support].rotation.x
+				var planted_elbow := model._arm_rigs[support].get_bone_pose_rotation(1).get_angle()
+				var swing_elbow := model._arm_rigs[1 - support].get_bone_pose_rotation(1).get_angle()
+				if arm_counter > -0.30 or planted_elbow - swing_elbow < 0.16:
+					return _fail("The arms did not trade counterbalance with the supporting foot")
+				var ankle := model.to_local(model._ankles[support].global_position)
+				var chest := model._body.transform * Vector3(0.0, 1.34, 0.0)
+				var shift := Vector2(chest.x, chest.z)
+				var toward := Vector2(ankle.x, ankle.z).normalized()
+				var advance := shift.dot(toward)
+				if advance < 0.025 or shift.length() > 0.080:
+					return _fail("The chest did not transfer weight over the planted shoe")
+				smallest_shift = minf(smallest_shift, advance)
+				largest_shift = maxf(largest_shift, advance)
+				transfers += 1
+			for handover in [1.0 / 3.0, 2.0 / 3.0]:
+				actor._sample_pose(begins + (handover - 0.001) * actor._turn_time)
+				var prior: Array[float] = [model._shoulders[0].rotation.x, model._shoulders[1].rotation.x]
+				actor._sample_pose(begins + (handover + 0.001) * actor._turn_time)
+				for side in 2:
+					if absf(model._shoulders[side].rotation.x - prior[side]) > 0.013:
+						return _fail("The counterbalancing arms snapped at a two-foot handover")
+		actor._sample_pose(actor._elapsed)
+	if transfers != 30:
+		return _fail("Missed a pedestrian turn in the weight transfer check")
+	print("Chest shifted %.3f–%.3f m toward the support shoe across %d transfers." %
+		[smallest_shift, largest_shift, transfers])
+	print("GSA_OTA_TURN_BALANCE_PASS")
 	return true
 
 
