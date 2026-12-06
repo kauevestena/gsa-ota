@@ -98,7 +98,7 @@ func _ready() -> void:
 		shoulder.rotation.z = side * lerpf(0.137, 0.100, inverse_lerp(0.88, 1.26, profile.x))
 		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
 			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
-		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion))
+		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, pants))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
@@ -112,7 +112,7 @@ func _ready() -> void:
 		_shoulders.append(shoulder)
 
 
-func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material) -> Skeleton3D:
+func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	var rolled := variant == 2 or variant == 4
 	var cuff := Vector4(-0.341, 0.045, 0.044, -0.006) if rolled else Vector4(-0.457, 0.037, 0.039, -0.009)
@@ -133,8 +133,8 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material) -> Sk
 	# Both surfaces end on exactly the same cuff ring and bone weights.
 	# There's no cap or hidden skin under the sleeve to poke through during a bend.
 	var skin_rings: Array[Vector4] = [
-		Vector4(-0.583, 0.013, 0.017, -0.025), Vector4(-0.565, 0.024, 0.025, -0.025),
-		Vector4(-0.534, 0.032, 0.033, -0.020), Vector4(-0.500, 0.027, 0.031, -0.015),
+		Vector4(-0.555, 0.016, 0.032, -0.017), Vector4(-0.539, 0.019, 0.034, -0.018),
+		Vector4(-0.519, 0.020, 0.033, -0.017), Vector4(-0.498, 0.024, 0.027, -0.014),
 		Vector4(-0.473, 0.030, 0.034, -0.012)]
 	if rolled:
 		skin_rings.append(Vector4(-0.406, 0.037, 0.040, -0.007))
@@ -142,9 +142,35 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material) -> Sk
 	var skin_weights := PackedFloat32Array()
 	skin_weights.resize(skin_rings.size())
 	skin_weights.fill(1.0)
-	var skin_mesh := _form(shoulder, Vector3.ZERO, skin_rings, complexion, 8, skin_weights, 1)
+	var skin_surface := SurfaceTool.new()
+	skin_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1)
+	_hand_digits(skin_surface, side)
+	var skin_mesh := _finish_form(skin_surface, shoulder, Vector3.ZERO, complexion)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+func _hand_digits(surface: SurfaceTool, side: float) -> void:
+	# The palm faces in toward the thigh. Four staggered fingers curl inward;
+	# the offset thumb makes each hand read as handed, not a symmetric mitten.
+	var finger_starts := [-0.042, -0.025, -0.008, 0.008]
+	var finger_tips := [-0.610, -0.622, -0.615, -0.597]
+	var radius := [0.0085, 0.0091, 0.0086, 0.0071]
+	var weights := PackedFloat32Array([1.0, 1.0, 1.0, 1.0])
+	for i in 4:
+		var tip: float = finger_tips[i]
+		var width: float = radius[i]
+		_append_profiles(surface, [
+			Vector4(tip, width * 0.53, width * 0.56, -0.001),
+			Vector4(tip + 0.009, width * 0.84, width * 0.86, -0.001),
+			Vector4(lerpf(tip, -0.534, 0.57), width * 1.03, width, 0.0),
+			Vector4(-0.532, width * 1.23, width * 1.15, 0.0)], 6, weights, 1,
+			Vector3(0.0, 0.0, finger_starts[i]), -side * 0.012)
+	_append_profiles(surface, [
+		Vector4(-0.576, 0.006, 0.006, -0.015), Vector4(-0.563, 0.009, 0.009, -0.011),
+		Vector4(-0.538, 0.010, 0.010, -0.004), Vector4(-0.514, 0.009, 0.009, 0.006)],
+		6, weights, 1, Vector3(-side * 0.010, 0, -0.049), -side * 0.010)
 
 
 func _joint_rig(joint: Node3D, name_tag: String, upper: String, lower: String, length: float) -> Skeleton3D:
@@ -588,25 +614,36 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_profiles(surface, rings, sides, skin_weights, caps)
+	return _finish_form(surface, parent, offset, material)
+
+
+func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
+		caps: int, offset := Vector3.ZERO, curl := 0.0) -> void:
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
 			var b := TAU * (side + 1) / sides
 			var lower := rings[row]
 			var upper := rings[row + 1]
-			var vertices := [_vertex(lower, a), _vertex(lower, b), _vertex(upper, b),
-				_vertex(lower, a), _vertex(upper, b), _vertex(upper, a)]
+			var minimum := rings[0].x
+			var maximum := rings[-1].x
+			var lower_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, lower.x), 2.0) if curl != 0.0 else Vector3.ZERO
+			var upper_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, upper.x), 2.0) if curl != 0.0 else Vector3.ZERO
+			var vertices := [_vertex(lower, a) + lower_center, _vertex(lower, b) + lower_center,
+				_vertex(upper, b) + upper_center, _vertex(lower, a) + lower_center,
+				_vertex(upper, b) + upper_center, _vertex(upper, a) + upper_center]
 			for i in 6:
 				var angle: float = a if i in [0, 3, 5] else b
 				var ring := lower if i in [0, 1, 3] else upper
 				var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
-				var incline := (_vertex(upper, angle) - _vertex(lower, angle)).normalized()
+				var incline := (_vertex(upper, angle) + upper_center - _vertex(lower, angle) - lower_center).normalized()
 				surface.set_normal(radial.slide(incline).normalized())
 				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
 				surface.set_uv(Vector2(angle / TAU, 1.0 - height_uv))
 				if not skin_weights.is_empty():
-					_leg_weights(surface, skin_weights[row if i in [0, 1, 3] else row + 1])
-				surface.add_vertex(vertices[i])
+					_limb_weights(surface, skin_weights[row if i in [0, 1, 3] else row + 1])
+				surface.add_vertex(vertices[i] + offset)
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
 		if (caps & (1 if end == 0 else 2)) == 0:
@@ -623,8 +660,12 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 				surface.set_normal(normal)
 				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
 				if not skin_weights.is_empty():
-					_leg_weights(surface, skin_weights[end])
-				surface.add_vertex(point)
+					_limb_weights(surface, skin_weights[end])
+				var cap_center := Vector3.RIGHT * curl if end == 0 else Vector3.ZERO
+				surface.add_vertex(point + offset + cap_center)
+
+
+func _finish_form(surface: SurfaceTool, parent: Node3D, offset: Vector3, material: Material) -> MeshInstance3D:
 	surface.index()
 	var part := MeshInstance3D.new()
 	part.position = offset
@@ -634,7 +675,7 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 	return part
 
 
-func _leg_weights(surface: SurfaceTool, lower: float) -> void:
+func _limb_weights(surface: SurfaceTool, lower: float) -> void:
 	surface.set_bones(PackedInt32Array([0, 1, 0, 0]))
 	surface.set_weights(PackedFloat32Array([1.0 - lower, lower, 0.0, 0.0]))
 
