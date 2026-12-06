@@ -1097,8 +1097,19 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var idle_pitch := engine.pitch_scale
 	if not car.occupied or walker.visible:
 		return _fail("Could not enter the survey car")
-	if not _verify_seated_driver(car) or not await _capture_seated_driver(car):
+	if not _verify_seated_driver(car) or not _verify_wheel_grip(car) or not await _capture_seated_driver(car):
 		return false
+	_key(KEY_A, true)
+	for frame in 16:
+		await physics_frame
+	var left_contact := car._wheel_roll > 0.90 and _verify_wheel_grip(car)
+	if left_contact:
+		left_contact = await _capture_seated_driver(car, true)
+	_key(KEY_A, false)
+	for frame in 16:
+		await physics_frame
+	if not left_contact:
+		return _fail("The left turn did not keep both driver palms on the wheel")
 	var left := car.get_node_or_null("LeftBrakeLens") as MeshInstance3D
 	var right := car.get_node_or_null("RightBrakeLens") as MeshInstance3D
 	if left == null or right == null:
@@ -1136,8 +1147,9 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		print("GSA_OTA_CORNER_SCRUB_PASS")
 	else:
 		return _fail("Corner scrub did not respond to a moving turn")
-	if absf(car._wheel_roll) < 0.8 or absf(car._driver._head_pivot.rotation.y) < 0.09:
-		return _fail("Steering input did not animate the seated surveyor and wheel")
+	if car._wheel_roll > -0.80 or absf(car._driver._head_pivot.rotation.y) < 0.09 or not _verify_wheel_grip(car):
+		return _fail("The right turn did not keep both driver palms on the wheel")
+	print("GSA_OTA_DRIVER_WHEEL_GRIP_PASS")
 	_key(KEY_D, false)
 	_key(KEY_W, false)
 	if is_equal_approx(car.rotation.y, yaw):
@@ -1234,7 +1246,18 @@ func _verify_seated_driver(car: SurveyCar) -> bool:
 	return true
 
 
-func _capture_seated_driver(car: SurveyCar) -> bool:
+func _verify_wheel_grip(car: SurveyCar) -> bool:
+	for side in 2:
+		var anchor := SurveyCar.WHEEL_LEFT if side == 0 else SurveyCar.WHEEL_RIGHT
+		var target := car._wheel.to_global(anchor)
+		var palm := car._driver.wheel_palm_position(side)
+		var gap := palm.distance_to(target)
+		if gap > 0.004:
+			return _fail("Driver palm separated from the wheel by %.5f m" % gap)
+	return true
+
+
+func _capture_seated_driver(car: SurveyCar, grip_detail := false) -> bool:
 	if _capture_dir.is_empty():
 		return true
 	# Use the real occupied world and a second camera. The player's chase
@@ -1246,17 +1269,20 @@ func _capture_seated_driver(car: SurveyCar) -> bool:
 	root.add_child(view)
 	var camera := Camera3D.new()
 	view.add_child(camera)
-	camera.global_position = car.to_global(Vector3(-1.65, 0.91, -2.22))
-	camera.look_at(car.to_global(Vector3(-0.24, 0.47, -0.20)))
-	camera.fov = 50.0
+	var camera_point := Vector3(0.24, 0.618, -0.52) if grip_detail else Vector3(-1.65, 0.91, -2.22)
+	var look := Vector3(-0.31, 0.394, -0.15) if grip_detail else Vector3(-0.24, 0.47, -0.20)
+	camera.global_position = car.to_global(camera_point)
+	camera.look_at(car.to_global(look))
+	camera.fov = 55.0 if grip_detail else 50.0
 	camera.make_current()
 	for i in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
 	view.queue_free()
-	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-seated-surveyor.png")) != OK:
-		return _fail("Could not render the surveyor through the actual windshield")
+	var name := "street-steering-grip.png" if grip_detail else "street-seated-surveyor.png"
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join(name)) != OK:
+		return _fail("Could not render the surveyor at the wheel")
 	return true
 
 
