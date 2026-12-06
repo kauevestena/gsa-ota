@@ -31,7 +31,7 @@ func _ready() -> void:
 		Vector4(1.18, 0.169 * build, 0.103, -0.009), Vector4(1.36, 0.200 * build, 0.116, -0.006),
 		Vector4(1.43, 0.175 * build, 0.093, 0.006), Vector4(1.48, 0.075, 0.065, 0.003)], cloth)
 	_form(_body, Vector3.ZERO, [
-		Vector4(0.80, 0.135, 0.085, 0.005), Vector4(0.89, 0.157, 0.108, 0.013),
+		Vector4(0.86, 0.124, 0.079, 0.011), Vector4(0.91, 0.152, 0.100, 0.013),
 		Vector4(0.99, 0.151, 0.092, 0.004)], pants)
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.413, 0.084, 0.070, 0.001), Vector4(1.475, 0.070, 0.061, 0),
@@ -46,24 +46,34 @@ func _ready() -> void:
 			Vector4(-0.288, 0.046, 0.050, 0.002), Vector4(-0.164, 0.061, 0.062, 0.003),
 			Vector4(-0.033, 0.073, 0.076, 0.006), Vector4(0.047, 0.053, 0.062, 0.008)], cloth, 7)
 		var elbow := _pivot(shoulder, Vector3(side * 0.011, -0.266, 0.003))
-		var sleeve_end := -0.075 if variant == 2 or variant == 4 else -0.191
+		var rolled := variant == 2 or variant == 4
+		var sleeve_end := -0.075 if rolled else -0.191
+		var cuff_width := 0.044 if rolled else 0.037
+		# End skin geometry inside each cuff instead of layering an entire
+		# forearm underneath it, which can show skin through a bent sleeve.
+		var wrist: Array[Vector4] = [Vector4(-0.229, 0.029, 0.030, -0.016)]
+		if rolled:
+			wrist.append(Vector4(-0.140, 0.037, 0.039, -0.010))
+		wrist.append(Vector4(sleeve_end + 0.020, cuff_width - 0.003, 0.037, -0.008))
+		_form(elbow, Vector3.ZERO, wrist, complexion, 7)
 		_form(elbow, Vector3.ZERO, [
-			Vector4(-0.223, 0.032, 0.032, -0.016), Vector4(-0.10, 0.039, 0.042, -0.008),
-			Vector4(0.023, 0.045, 0.046, 0.002)], complexion, 7)
-		_form(elbow, Vector3.ZERO, [
-			Vector4(sleeve_end, 0.044 if sleeve_end > -0.10 else 0.036, 0.044, -0.008),
-			Vector4(0.028, 0.048, 0.052, 0.003)], seams, 7)
+			Vector4(sleeve_end, cuff_width, 0.043, -0.008),
+			Vector4(sleeve_end + 0.019, cuff_width + 0.001, 0.045, -0.007),
+			Vector4(-0.015, 0.048, 0.052, 0.001),
+			Vector4(0.054, 0.045, 0.048, 0.004)], seams, 7)
 		_form(elbow, Vector3.ZERO, [
 			Vector4(-0.321, 0.021, 0.024, -0.026), Vector4(-0.269, 0.033, 0.033, -0.022),
 			Vector4(-0.218, 0.029, 0.028, -0.017)], complexion, 7)
 		var hip := _pivot(_body, Vector3(side * 0.083, 0.884, 0.006))
 		_form(hip, Vector3.ZERO, [
-			Vector4(-0.439, 0.064, 0.061, -0.012), Vector4(-0.253, 0.071, 0.076, -0.004),
+			Vector4(-0.469, 0.055, 0.054, -0.015), Vector4(-0.407, 0.066, 0.066, -0.012),
+			Vector4(-0.253, 0.071, 0.076, -0.004),
 			Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)], pants, 7)
 		var knee := _pivot(hip, Vector3(0, -0.424, -0.010))
 		_form(knee, Vector3.ZERO, [
 			Vector4(-0.381, 0.046, 0.052, 0.004), Vector4(-0.211, 0.056, 0.061, 0.014),
-			Vector4(-0.078, 0.063, 0.066, 0.009), Vector4(0.024, 0.064, 0.063, 0)], pants, 7)
+			Vector4(-0.078, 0.063, 0.066, 0.009), Vector4(0.002, 0.066, 0.067, 0),
+			Vector4(0.054, 0.054, 0.055, 0.001)], pants, 7)
 		_form(knee, Vector3.ZERO, [
 			Vector4(-0.453, 0.059, 0.126, -0.057), Vector4(-0.421, 0.063, 0.128, -0.057),
 			Vector4(-0.365, 0.046, 0.078, -0.019), Vector4(-0.339, 0.039, 0.050, 0)], shoes, 8)
