@@ -382,7 +382,10 @@ func _verify_cast_footwear(sample: Array[StreetHuman]) -> bool:
 	var cuts := {}
 	var labels := {}
 	for model in sample:
-		for ankle in model._ankles:
+		for side in 2:
+			var ankle := model._ankles[side]
+			if not _verify_ankle_fit(model, side):
+				return false
 			var shoe: MeshInstance3D = ankle.get_node_or_null("StreetShoe")
 			if shoe == null or shoe.mesh.get_surface_count() != 1 or not shoe.material_override.vertex_color_use_as_albedo:
 				return _fail("A shoe lost its single-surface leather and sole shading")
@@ -415,6 +418,39 @@ func _verify_cast_footwear(sample: Array[StreetHuman]) -> bool:
 		return _fail("The cast needed distinct shoe cuts, not palette swaps")
 	print("GSA_OTA_DISTINCT_FOOTWEAR_PASS")
 	return true
+
+
+func _verify_ankle_fit(model: StreetHuman, side: int) -> bool:
+	var ankle := model._ankles[side]
+	var leg: MeshInstance3D = model._hips[side].get_node("TrouserCloth")
+	var rig := model._trouser_rigs[side]
+	var data := leg.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = data[Mesh.ARRAY_WEIGHTS]
+	var ring := {}
+	for i in points.size():
+		if weights[i * 4 + 2] > 0.999 and Vector2(points[i].x, points[i].z + 0.006).length() > 0.02:
+			ring[points[i].snapped(Vector3.ONE * 0.00001)] = true
+	if ring.size() != 8:
+		return _fail("The trouser hem was not attached along the whole ankle")
+	var collar: float = StreetHuman.Footwear.CUTS[0 if model.surveyor else model.variant % 5 + 1].z
+	var before := ankle.rotation
+	var max_shift := 0.0
+	for tilt in [-0.40, 0.36]:
+		ankle.rotation = Vector3(tilt, 0.09, 0.06)
+		model._fit_ankle(side)
+		var matrix := rig.get_bone_global_pose(2) * leg.skin.get_bind_pose(2)
+		for point: Vector3 in ring:
+			var target := point + Vector3.UP * (StreetHuman.THIGH + StreetHuman.SHIN)
+			var actual := ankle.to_local(leg.to_global(matrix * point))
+			max_shift = maxf(max_shift, actual.distance_to(target))
+			if absf(actual.y - (collar - 0.012)) > 0.001 or 					Vector2(actual.x / 0.046, (actual.z + 0.006) / 0.052).length() > 0.92:
+				ankle.rotation = before
+				model._fit_ankle(side)
+				return _fail("Trouser hem escaped the shoe collar during a turn or lift")
+	ankle.rotation = before
+	model._fit_ankle(side)
+	return max_shift <= 0.001 or _fail("The trouser hem did not follow the ankle bone")
 
 
 func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
@@ -473,27 +509,39 @@ func _verify_knee_cloth(model: StreetHuman) -> bool:
 		var arrays := leg.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-		if weights.size() != vertices.size() * 4 or leg.skin.get_bind_count() != 2:
+		if weights.size() != vertices.size() * 4 or leg.skin.get_bind_count() != 3:
 			return _fail("Trouser rings did not carry both bone weights")
 		var original_bend := model._knees[side].rotation.x
+		model._bend_knee(side, 0.0)
+		rig.force_update_all_bone_transforms()
+		var original_ankle := rig.get_bone_global_pose(2) * leg.skin.get_bind_pose(2)
 		model._bend_knee(side, -0.72)
 		rig.force_update_all_bone_transforms()
 		var transform := rig.get_bone_global_pose(1) * leg.skin.get_bind_pose(1)
+		var ankle_transform := rig.get_bone_global_pose(2) * leg.skin.get_bind_pose(2)
 		var longest_cuff_move := 0.0
 		var blend_rings := {}
 		for i in vertices.size():
 			var weight := weights[i * 4 + 1]
 			var vertex := vertices[i]
-			if absf(weight + weights[i * 4] - 1.0) > 0.00004:
+			var ankle_weight := weights[i * 4 + 2]
+			if absf(weight + ankle_weight + weights[i * 4] - 1.0) > 0.00004:
 				return _fail("Garment skin weights did not add to one")
-			if weight > 0.01 and weight < 0.99:
+			if vertex.y > -0.55 and weight > 0.01 and weight < 0.99:
 				blend_rings[snappedf(vertex.y, 0.001)] = true
-			elif vertex.y < -0.80 and weight > 0.99:
-				longest_cuff_move = maxf(longest_cuff_move, vertex.distance_to(transform * vertex))
+			elif vertex.y < -0.60 and weight + ankle_weight > 0.99:
+				var posed := (transform * vertex) * weight + (ankle_transform * vertex) * ankle_weight
+				var unbent := vertex * weight + (original_ankle * vertex) * ankle_weight
+				var intended := Basis(Vector3.RIGHT, -0.72) * (unbent + Vector3.UP * StreetHuman.THIGH)
+				intended -= Vector3.UP * StreetHuman.THIGH
+				if posed.distance_to(intended) > 0.001:
+					return _fail("The lower cloth failed to rotate about the knee")
+				longest_cuff_move = maxf(longest_cuff_move, unbent.distance_to(posed))
 			elif vertex.y > -0.30 and weight > 0.001:
 				return _fail("Knee bend incorrectly pulled the upper leg")
 		model._bend_knee(side, original_bend)
-		if blend_rings.size() < 3 or longest_cuff_move < 0.24:
+		var collar: float = StreetHuman.Footwear.CUTS[0 if model.surveyor else model.variant % 5 + 1].z
+		if blend_rings.size() != 3 or longest_cuff_move < 0.68 * (StreetHuman.SHIN - collar + 0.012):
 			return _fail("Trouser cloth did not blend across the knee while following the shin")
 	return true
 
@@ -738,17 +786,20 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 
 func _capture_shoe_lineup(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
 	view.size = Vector2i(1280, 450)
-	camera.size = 0.46
+	camera.size = 0.64
 	camera.position = Vector3(0, 0.40, -5.0)
 	camera.look_at(Vector3(0, 0.18, 0))
 	for i in figures.size():
 		var model := figures[i]
-		model.position.x = (2.5 - i) * 0.21
+		model.position.x = (2.5 - i) * 0.265
 		model.rotation_degrees.y = [64.0, -48.0, 73.0, -68.0, 48.0, -56.0][i]
 		model.walk(0.04 + i * 0.13, 0.60)
 	for frame in 6:
 		await process_frame
 	await RenderingServer.frame_post_draw
+	var reference := figures[0]
+	if not _verify_rendered_skin(reference._hips[0].get_node("TrouserCloth"), reference._trouser_rigs[0], 0.025):
+		return false
 	var still := view.get_texture().get_image()
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-footwear.png")) != OK:
 		return _fail("Could not render the six shaped footwear cuts")
