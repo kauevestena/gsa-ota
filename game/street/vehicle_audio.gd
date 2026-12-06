@@ -2,6 +2,10 @@ extends Node
 
 const SurveyCar = preload("res://street/survey_car.gd")
 const SAMPLE_RATE := 22050
+const SCRUB_FLOOR_DB := -60.0
+
+var _scrub := AudioStreamPlayer.new()
+var _scrub_gain := 0.0
 
 @onready var _car: SurveyCar = $"../SurveyCar"
 @onready var _engine: AudioStreamPlayer = $Engine
@@ -11,13 +15,20 @@ const SAMPLE_RATE := 22050
 func _ready() -> void:
 	_engine.stream = _engine_loop()
 	_tires.stream = _road_loop()
+	_scrub.name = "CornerScrub"
+	_scrub.volume_db = SCRUB_FLOOR_DB
+	_scrub.stream = _scrub_loop()
+	add_child(_scrub)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _car.occupied:
 		if _engine.playing:
 			_engine.stop()
 			_tires.stop()
+			_scrub.stop()
+		_scrub_gain = 0.0
+		_scrub.volume_db = SCRUB_FLOOR_DB
 		return
 	var speed := clampf(absf(_car.speed) / SurveyCar.TOP_SPEED, 0.0, 1.0)
 	var pedal := Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S)
@@ -26,14 +37,22 @@ func _process(_delta: float) -> void:
 	_engine.volume_db = lerpf(-25.0, -14.0, speed) + (2.0 if pedal else 0.0)
 	_tires.volume_db = linear_to_db(maxf(0.001, speed * (0.26 if brake else 0.13)))
 	_tires.pitch_scale = 0.75 + speed * 0.55
+	# Couple the sound to actual steering. Holding a blocked steering key,
+	# parking, and gentle survey manoeuvres are intentionally quiet.
+	var turn_load := smoothstep(3.8, 8.6, absf(_car.speed)) * clampf(_car.steering_yaw_rate, 0.0, 1.0)
+	_scrub_gain = move_toward(_scrub_gain, 0.18 * turn_load, delta * 1.6)
+	_scrub.volume_db = linear_to_db(maxf(0.001, _scrub_gain))
+	_scrub.pitch_scale = 0.82 + 0.42 * speed
 	if DisplayServer.get_name() != "headless" and not _engine.playing:
 		_engine.play()
 		_tires.play()
+		_scrub.play()
 
 
 func _exit_tree() -> void:
 	_engine.stop()
 	_tires.stop()
+	_scrub.stop()
 
 
 func _engine_loop() -> AudioStreamWAV:
@@ -57,6 +76,26 @@ func _road_loop() -> AudioStreamWAV:
 		filtered = lerpf(filtered, rng.randf_range(-1.0, 1.0), 0.29)
 		var ramp := clampf(float(mini(index, SAMPLE_RATE - 1 - index)) / 96.0, 0.0, 1.0)
 		samples.encode_s16(index * 2, roundi(filtered * ramp * 32767.0))
+	return _loop(samples)
+
+
+func _scrub_loop() -> AudioStreamWAV:
+	var samples := PackedByteArray()
+	samples.resize(SAMPLE_RATE * 2)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2406
+	var slow_noise := 0.0
+	var fast_noise := 0.0
+	for index in SAMPLE_RATE:
+		var t := TAU * float(index) / SAMPLE_RATE
+		var noise := rng.randf_range(-1.0, 1.0)
+		slow_noise = lerpf(slow_noise, noise, 0.09)
+		fast_noise = lerpf(fast_noise, noise, 0.43)
+		var rubber := sin(683.0 * t + 0.75 * sin(7.0 * t))
+		var grain := 0.58 + 0.24 * sin(27.0 * t) + 0.14 * cos(39.0 * t)
+		var sound := (0.38 * rubber + 0.65 * (fast_noise - slow_noise)) * grain
+		var ramp := clampf(float(mini(index, SAMPLE_RATE - 1 - index)) / 96.0, 0.0, 1.0)
+		samples.encode_s16(index * 2, roundi(sound * ramp * 32767.0))
 	return _loop(samples)
 
 

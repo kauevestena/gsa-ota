@@ -12,6 +12,7 @@ var occupied := false
 var body_paint := "#61755b"
 var show_survey_mount := true
 var speed := 0.0
+var steering_yaw_rate := 0.0
 var _viewing_rear := false
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
@@ -68,6 +69,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	steering_yaw_rate = 0.0
 	if occupied:
 		_read_driver(delta)
 	else:
@@ -108,6 +110,7 @@ func _read_driver(delta: float) -> void:
 		wall_check.exclude = [get_rid()]
 		if get_world_3d().direct_space_state.intersect_shape(wall_check, 1).is_empty():
 			rotation.y += yaw
+			steering_yaw_rate = absf(yaw) / delta
 
 
 func _update_camera(delta: float) -> void:
