@@ -318,6 +318,10 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 			model.walk(stride_length * float(step) / 24.0, 1.0)
 			var hips := model._leg_rig.rotation.y
 			hip_turn = Vector2(minf(hip_turn.x, hips), maxf(hip_turn.y, hips))
+			if variant == 2:
+				var palm := model._body.to_local(model.wheel_palm_position(0))
+				if palm.distance_to(StreetHuman.COMMUTER_STRAP_REACH) > 0.003:
+					return _fail("The commuter's walking hand drifts away from the strap")
 			if absf(hips) > 0.025 and hips * model._body.rotation.y >= 0.0:
 				return _fail("Hips and shoulders turn together in %s" % model.outfit_id)
 			var arms := Vector2(model._shoulders[0].rotation.x, model._shoulders[1].rotation.x)
@@ -354,6 +358,8 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 			if (model._body.transform * waist).distance_to(model._leg_rig.transform * waist) > 0.001:
 				return _fail("The walking weight transfer pulled the jacket away from its waist pivot")
 		model.walk(stride_length * 0.2, 0.0)
+		if variant == 2 and model._body.to_local(model.wheel_palm_position(0)).y > 0.95:
+			return _fail("The commuter's strap pose leaked into the idle arm")
 		if model._body.rotation.length() > 0.001 or absf(model._leg_rig.rotation.y) > 0.001 or \
 			absf(model._shoulders[0].rotation.x) > 0.001:
 			return _fail("Walking attitude did not release before a stop")

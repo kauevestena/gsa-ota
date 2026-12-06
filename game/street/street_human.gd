@@ -53,6 +53,7 @@ const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
 const DOCK_TEE_CUFF := -0.190
 const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
+const COMMUTER_STRAP_REACH := Vector3(-0.016, 1.234, -0.158)
 
 static var _close_crop_points := PackedVector3Array()
 static var _hair_maps: Dictionary[int, ImageTexture] = {}
@@ -424,6 +425,16 @@ func walk(distance: float, amount: float) -> void:
 		_leg_rig.rotation.y = 0.0
 		_walk_shoes(cycle, stride_length, amount, false)
 	_fit_waist()
+	if not surveyor and variant % Wardrobe.LOOKS.size() == 1:
+		# Keep the strap hand near the chest while the other arm swings.
+		# Aim in chest space so the grip follows the torso, not the camera.
+		var grip_weight := smoothstep(0.38, 0.91, amount)
+		if grip_weight > 0.001:
+			var palm := _body.to_local(wheel_palm_position(0))
+			var target := palm.lerp(COMMUTER_STRAP_REACH, grip_weight)
+			target.z -= 0.04 * sin(PI * grip_weight)
+			_reach_arm(0, _body.to_global(target))
+			_arms_reaching = true
 
 
 func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose: bool) -> bool:
@@ -468,11 +479,11 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> v
 		_bend_knee(side, -1.38)
 		_ankles[side].rotation.x = -0.04
 		_fit_ankle(side)
-		_reach_at_wheel(side, left_grip if side == 0 else right_grip)
+		_reach_arm(side, left_grip if side == 0 else right_grip)
 	_arms_reaching = true
 
 
-func _reach_at_wheel(side: int, target: Vector3) -> void:
+func _reach_arm(side: int, target: Vector3) -> void:
 	# Fit the existing two-bone arm to the palm contact, with elbows
 	# biased down and slightly out. This solve moves visuals only.
 	var shoulder := _shoulders[side]
