@@ -53,9 +53,12 @@ jobs:
           fi
           export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
           mkdir -p "$GSA_OTA_STREET_CAPTURE"
-          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
+          # Software rendering includes the cast poses, cabin, and full drive smoke.
+          timeout 150s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
             --path game --script res://tests/street_smoke.gd 2>&1 | tee evidence/street-render.log
           grep -Fxq 'GSA_OTA_STREET_DROVE' evidence/street-render.log
+          grep -Fxq 'GSA_OTA_DRIVER_WHEEL_GRIP_PASS' evidence/street-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/street-steering-grip.png"
           test -s "$GSA_OTA_STREET_CAPTURE/on-foot.png"
           test -s "$GSA_OTA_STREET_CAPTURE/chase-camera.png"
       - name: Record the continuous driving and survey review route

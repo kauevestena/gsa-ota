@@ -8,6 +8,8 @@ const ACCELERATION := 5.6
 const BRAKING := 12.5
 const COASTING := 2.6
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
+const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
+const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
 
 var occupied := false:
 	set(value):
@@ -108,9 +110,27 @@ func _build_cabin() -> void:
 	rim.outer_radius = 0.108
 	rim.rings = 12
 	rim.ring_segments = 6
-	_wheel = _part(Vector3(-0.32, 0.364, -0.29), rim, "#303632")
+	_wheel = _part(Vector3(-0.32, 0.364, -0.175), rim, "#303632")
 	_wheel.rotation.x = deg_to_rad(53.0)
 	_wheel.name = "SteeringWheel"
+	var dash_mount := Vector3(-0.32, 0.267, -0.666)
+	var shaft := CylinderMesh.new()
+	shaft.top_radius = 0.026
+	shaft.bottom_radius = 0.036
+	shaft.height = dash_mount.distance_to(_wheel.position)
+	shaft.radial_segments = 8
+	var column := _part(dash_mount.lerp(_wheel.position, 0.5), shaft, "#424944")
+	column.name = "SteeringColumn"
+	column.basis = Basis(Quaternion(Vector3.UP, (_wheel.position - dash_mount).normalized()))
+	var hub := CylinderMesh.new()
+	hub.top_radius = 0.034
+	hub.bottom_radius = 0.032
+	hub.height = 0.030
+	hub.radial_segments = 8
+	var center := MeshInstance3D.new()
+	center.mesh = hub
+	center.material_override = _wheel.material_override
+	_wheel.add_child(center)
 	var bar := BoxMesh.new()
 	bar.size = Vector3(0.19, 0.012, 0.024)
 	var spoke := MeshInstance3D.new()
@@ -124,7 +144,7 @@ func _build_cabin() -> void:
 	_driver.position = Vector3(-0.32, -0.472, 0.16)
 	_driver.scale = Vector3.ONE * 0.66
 	add_child(_driver)
-	_driver.seated_at_wheel(0.0)
+	_update_wheel_pose()
 	_driver.visible = occupied
 
 
@@ -180,8 +200,7 @@ func _read_driver(delta: float) -> void:
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	if _driver != null:
 		_wheel_roll = move_toward(_wheel_roll, steering, delta * 4.5)
-		_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
-		_driver.seated_at_wheel(_wheel_roll)
+		_update_wheel_pose()
 	var steering_response := clampf(absf(speed) / 2.8, 0.0, 1.0)
 	var steering_rate := lerpf(1.65, 0.85, clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
 	var yaw := steering * steering_response * steering_rate * signf(speed) * delta
@@ -194,6 +213,11 @@ func _read_driver(delta: float) -> void:
 		if get_world_3d().direct_space_state.intersect_shape(wall_check, 1).is_empty():
 			rotation.y += yaw
 			steering_yaw_rate = absf(yaw) / delta
+
+
+func _update_wheel_pose() -> void:
+	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
+	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT))
 
 
 func _update_camera(delta: float) -> void:

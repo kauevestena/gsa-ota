@@ -30,6 +30,7 @@ const STANCE_FRACTION := 0.55
 const JOG_CYCLE_METRES := 2.36
 const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
+const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
 
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
@@ -251,20 +252,43 @@ func walk(distance: float, amount: float) -> void:
 		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 
 
-func seated_at_wheel(steer: float) -> void:
+func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> void:
 	stride(0.0, 0.0, 0.0)
 	var steer_amount := clampf(steer, -1.0, 1.0)
 	_body.rotation.x = -0.065
 	_head_pivot.rotation.y = steer_amount * 0.12
 	_head_pivot.rotation.x = 0.04
 	for side in 2:
-		var sign_side := -1.0 if side == 0 else 1.0
 		_hips[side].rotation.x = 1.42
 		_bend_knee(side, -1.38)
 		_ankles[side].rotation.x = -0.04
-		_shoulders[side].rotation.x = 1.24 + steer_amount * sign_side * 0.15
-		_shoulders[side].rotation.z = -sign_side * 0.13
-		_bend_elbow(side, 0.51 - steer_amount * sign_side * 0.055)
+		_reach_at_wheel(side, left_grip if side == 0 else right_grip)
+
+
+func _reach_at_wheel(side: int, target: Vector3) -> void:
+	# Fit the existing two-bone arm to the palm contact, with elbows
+	# biased down and slightly out. This solve moves visuals only.
+	var shoulder := _shoulders[side]
+	var delta := _body.to_local(target) - shoulder.position
+	var palm_length := WHEEL_PALM.length()
+	var reach := clampf(delta.length(), 0.05, UPPER_ARM + palm_length - 0.003)
+	var forward := delta.normalized()
+	var sign_side := -1.0 if side == 0 else 1.0
+	var pole := Vector3(sign_side * 0.36, -0.92, 0.24).slide(forward).normalized()
+	var along := (reach * reach + UPPER_ARM * UPPER_ARM - palm_length * palm_length) / (2.0 * reach)
+	var elbow := forward * along + pole * sqrt(maxf(0.0, UPPER_ARM * UPPER_ARM - along * along))
+	var upper := elbow.normalized()
+	var forearm := (forward * reach - elbow).normalized()
+	var axis := upper.cross(forearm).normalized()
+	var up := -upper
+	shoulder.basis = Basis(axis, up, axis.cross(up)).orthonormalized()
+	var bend := acos(clampf(upper.dot(forearm), -1.0, 1.0))
+	_bend_elbow(side, bend - atan2(-WHEEL_PALM.z, -WHEEL_PALM.y))
+
+
+func wheel_palm_position(side: int) -> Vector3:
+	var rig := _arm_rigs[side]
+	return rig.to_global(rig.get_bone_pose(1) * WHEEL_PALM)
 
 
 func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
