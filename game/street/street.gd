@@ -7,7 +7,7 @@ const AmbientCar = preload("res://street/ambient_car.gd")
 
 # Keep the existing camera viewpoints. Recess just the west curbs so the
 # parked survey car and walking lanes occupy different parts of the section.
-const BLOCK_WEST_CURB := -14.45
+const BLOCK_WEST_CURB := -14.60
 const BLOCK_EAST_CURB := 15.5
 const OUTER_WEST_FRONTAGE := -29.5
 const OUTER_WEST_CURB := -27.35
@@ -184,7 +184,8 @@ func _populate_sidewalks() -> void:
 	var walkers := Node3D.new()
 	walkers.name = "Pedestrians"
 	add_child(walkers)
-	_add_pedestrian(walkers, -14.06, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065")
+	# Leave room for the whole arm swing, and turn before the lamp posts.
+	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065", 17.1)
 	_add_pedestrian(walkers, 27.0, 0.71, 1.35, "#536267", "#424247", "#825a4b")
 	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
 	_add_pedestrian(walkers, 14.55, 0.49, 1.40, "#6a6352", "#464e51", "#855942")
@@ -192,10 +193,10 @@ func _populate_sidewalks() -> void:
 
 
 func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
-		jacket: String, trousers: String, skin: String) -> void:
+		jacket: String, trousers: String, skin: String, extent := 19.0) -> void:
 	var pedestrian := Pedestrian.new()
-	pedestrian.start = Vector3(x, 0.06, 19)
-	pedestrian.finish = Vector3(x, 0.06, -19)
+	pedestrian.start = Vector3(x, 0.06, extent)
+	pedestrian.finish = Vector3(x, 0.06, -extent)
 	pedestrian.phase = phase
 	pedestrian.pace = pace
 	pedestrian.jacket = Color(jacket)
