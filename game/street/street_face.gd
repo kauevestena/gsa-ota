@@ -3,7 +3,7 @@ extends RefCounted
 ## nose, cheeks and brow are shaped into the same shell, not stacked pieces.
 
 const SEGMENTS := 24
-const NECK_RIM := Vector4(-0.033, 0.036, 0.053, -0.026)
+const NECK_RIM := Vector4(-0.033, 0.040, 0.053, -0.026)
 const JAW_ABOVE_RIM := Vector4(-0.016, 0.049, 0.060, -0.024)
 
 
@@ -47,6 +47,11 @@ static func mesh(jaw: float, nose: float, character: int) -> ArrayMesh:
 				var p := _point(rings[i], angle, nose, character)
 				var tangent := _point(rings[i], angle + 0.002, nose, character) - _point(rings[i], angle - 0.002, nose, character)
 				var across := _point(rings[mini(i + 1, rings.size() - 1)], angle, nose, character) - 					_point(rings[maxi(i - 1, 0)], angle, nose, character)
+				if i == 0:
+					# Continue the jaw slope into the throat rather than
+					# letting the open rim shade like the end of a separate mesh.
+					var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
+					across = across.normalized() + (p - below).normalized()
 				builder.set_normal(across.cross(tangent).normalized())
 				builder.add_vertex(p)
 	# Leave the lower edge open: the skinned neck uses the same rim.
@@ -66,8 +71,11 @@ static func _point(ring: Vector4, angle: float, nose: float, character: int) -> 
 	if is_equal_approx(ring.x, NECK_RIM.x):
 		# Raise the sides and nape without moving the point under the chin.
 		var behind := maxf(0.0, sin(angle))
-		p.y += 0.010 * (1.0 - maxf(0.0, -sin(angle)))
-		p.z += 0.008 * behind
+		var front := maxf(0.0, -sin(angle))
+		p.y += 0.012 * (1.0 - front)
+		# The chin is shaped by the ring above. Tuck its attachment
+		# back under that chin so the throat does not stretch into it.
+		p.z += 0.023 * front * front + 0.010 * behind
 	var front := smoothstep(0.30, 0.93, -sin(angle))
 	if front <= 0.0:
 		return p

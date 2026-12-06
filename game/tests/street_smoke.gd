@@ -605,6 +605,17 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 		var head_arrays := face.mesh.surface_get_arrays(0)
 		var head_vertices: PackedVector3Array = head_arrays[Mesh.ARRAY_VERTEX]
 		var head_normals: PackedVector3Array = head_arrays[Mesh.ARRAY_NORMAL]
+		var jaw_tip := INF
+		var throat := INF
+		var throat_width := 0.0
+		for v in head_vertices:
+			if absf(v.y + 0.016) < 0.0001:
+				jaw_tip = minf(jaw_tip, v.z)
+			if v.y < -0.017:
+				throat = minf(throat, v.z)
+				throat_width = maxf(throat_width, absf(v.x))
+		if throat - jaw_tip < 0.020 or throat_width < 0.032:
+			return _fail("The throat is too far forward under the chin or pinches at the sides: profile %s, setback %.3f m, half-width %.3f m" % [model.face_id, throat - jaw_tip, throat_width])
 		var collar_pose := collar.transform
 		var bounds := collar.mesh.get_aabb()
 		var intermediate := 0

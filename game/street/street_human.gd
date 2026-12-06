@@ -605,7 +605,7 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var rings: Array[Vector4] = [
 		Vector4(1.443, 0.058 * width, 0.047, 0.003),
 		Vector4(1.472, 0.053 * width, 0.046, 0.005),
-		Vector4(1.493, 0.043 * width, 0.039, -0.004),
+		Vector4(1.493, 0.039 * width, 0.038, 0.000),
 	]
 	var head_profile: Vector4 = HEADS[face_id]
 	var head_size := Vector3(head_profile.x, head_profile.y, 1.0)
@@ -640,6 +640,8 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 					var b := ((step + 1) % Face.SEGMENTS) * (top + 1) + level
 					var slope := neck_points[i + 1] - neck_points[i - (1 if level > 0 else 0)]
 					n = slope.cross(neck_points[b] - neck_points[a]).normalized()
+					if level >= 3:
+						n = n.slerp(rim_normals[step], 0.28 if level == 3 else 0.62).normalized()
 				surface.set_normal(n)
 				_limb_weights(surface, skin_weights[level])
 				surface.add_vertex(neck_points[i])
