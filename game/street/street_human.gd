@@ -29,6 +29,7 @@ var variant := 0
 var surveyor := false
 var outfit_id := ""
 var face_id := -1
+var headwear_id := ""
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
@@ -286,30 +287,117 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 
 
 func _haircut(head: Node3D, paint: Material) -> void:
-	if face_id == 3:
-		_form(head, Vector3.ZERO, [
-			Vector4(0.123, 0.081, 0.094, 0.006), Vector4(0.158, 0.086, 0.098, 0.006),
-			Vector4(0.212, 0.070, 0.077, 0.012), Vector4(0.238, 0.020, 0.031, 0.015)],
-			_material(Color("#535052")), 10)
-		return
-	var lift: float = [0.002, 0.011, 0.004, 0.0, 0.020, 0.009][face_id]
-	_form(head, Vector3.ZERO, [
-		Vector4(0.130, 0.077, 0.078, 0.008), Vector4(0.170, 0.076, 0.082, 0.010),
-		Vector4(0.209 + lift, 0.050, 0.059, 0.013),
-		Vector4(0.222 + lift, 0.005, 0.009, 0.014)], paint, 12)
-	var nape := -0.018 if face_id == 5 else (0.019 if face_id == 2 else 0.047)
-	_form(head, Vector3.ZERO, [
-		Vector4(nape, 0.061, 0.035, 0.055), Vector4(0.098, 0.078, 0.047, 0.044),
-		Vector4(0.161, 0.075, 0.055, 0.028)], paint, 10)
-	if face_id == 5:
-		_form(head, Vector3(0, 0, 0.085), [
-			Vector4(-0.099, 0.014, 0.014, 0.012), Vector4(-0.052, 0.022, 0.023, 0.013),
-			Vector4(0.022, 0.024, 0.027, 0.002), Vector4(0.078, 0.021, 0.023, -0.008)], paint, 8)
-	elif face_id == 1:
-		# A slightly offset forelock, rather than the same symmetrical cap.
-		_form(head, Vector3(-0.022, 0, -0.039), [
-			Vector4(0.113, 0.024, 0.012, 0), Vector4(0.151, 0.039, 0.023, 0.007),
-			Vector4(0.186, 0.023, 0.027, 0.015)], paint, 8)
+	var crown := Node3D.new()
+	crown.name = "Headwear"
+	head.add_child(crown)
+	headwear_id = ["field cap", "side sweep", "tight curls", "knit cap", "close crop", "ponytail"][face_id]
+	match face_id:
+		0:
+			var cap := _material(Color("#444c43"))
+			_form(crown, Vector3.ZERO, [
+				Vector4(0.138, 0.079, 0.091, 0.003), Vector4(0.165, 0.083, 0.093, 0.003),
+				Vector4(0.207, 0.073, 0.077, 0.010), Vector4(0.228, 0.034, 0.046, 0.011),
+				Vector4(0.231, 0.004, 0.007, 0.010)], cap, 12)
+			var bill := _pivot(crown, Vector3(0, 0.152, -0.087))
+			bill.rotation.x = -0.105
+			_form(bill, Vector3.ZERO, [
+				Vector4(-0.003, 0.073, 0.087, -0.002), Vector4(0.003, 0.075, 0.088, -0.002),
+				Vector4(0.007, 0.071, 0.085, -0.001)], _material(Color("#596054")), 12)
+		1:
+			_hair_shell(crown, [
+				Vector4(0.095, 0.084, 0.092, 0.002), Vector4(0.161, 0.088, 0.094, 0.005),
+				Vector4(0.213, 0.073, 0.086, 0.000), Vector4(0.240, 0.046, 0.048, -0.010),
+				Vector4(0.248, 0.006, 0.009, -0.013)], paint, 1, 14)
+		2:
+			_hair_shell(crown, [
+				Vector4(0.099, 0.082, 0.091, 0.003), Vector4(0.168, 0.098, 0.101, 0.008),
+				Vector4(0.224, 0.092, 0.088, 0.013), Vector4(0.258, 0.060, 0.066, 0.012),
+				Vector4(0.274, 0.025, 0.030, 0.009), Vector4(0.279, 0.004, 0.006, 0.008)],
+				paint, 2, 24)
+		3:
+			var knit := _material(Color("#56535b"))
+			_form(crown, Vector3.ZERO, [
+				Vector4(0.129, 0.084, 0.092, 0.002), Vector4(0.160, 0.092, 0.099, 0.004),
+				Vector4(0.207, 0.081, 0.084, 0.011), Vector4(0.241, 0.051, 0.060, 0.016),
+				Vector4(0.251, 0.006, 0.012, 0.016)], knit, 12)
+			_form(crown, Vector3.ZERO, [
+				Vector4(0.122, 0.081, 0.090, 0.000), Vector4(0.130, 0.088, 0.096, 0.002),
+				Vector4(0.152, 0.093, 0.101, 0.004), Vector4(0.158, 0.089, 0.098, 0.004)],
+				_material(Color("#49474f")), 12)
+		4:
+			_hair_shell(crown, [
+				Vector4(0.114, 0.080, 0.087, 0.001), Vector4(0.167, 0.077, 0.082, 0.005),
+				Vector4(0.207, 0.043, 0.055, 0.011), Vector4(0.223, 0.006, 0.008, 0.013)],
+				paint, 3, 14)
+		5:
+			_hair_shell(crown, [
+				Vector4(0.087, 0.084, 0.092, 0.004), Vector4(0.166, 0.087, 0.093, 0.008),
+				Vector4(0.215, 0.058, 0.071, 0.013), Vector4(0.232, 0.006, 0.009, 0.014)],
+				paint, 4, 14)
+			_form(crown, Vector3(0.005, 0, 0.079), [
+				Vector4(0.038, 0.015, 0.016, 0.005), Vector4(0.063, 0.022, 0.023, 0.006),
+				Vector4(0.092, 0.023, 0.023, 0.002), Vector4(0.106, 0.012, 0.013, -0.002)],
+				_material(Color("#a0644d")), 8)
+			_form(crown, Vector3(0.005, 0, 0.103), [
+				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
+				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
+				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
+
+
+func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int) -> void:
+	var shape := SurfaceTool.new()
+	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in rings.size() - 1:
+		for side in sides:
+			var a := TAU * side / sides
+			var b := TAU * ((side + 1) % sides) / sides
+			var p := _hair_vertex(rings[row], a, row, style)
+			var q := _hair_vertex(rings[row], b, row, style)
+			var r := _hair_vertex(rings[row + 1], b, row + 1, style)
+			var u := _hair_vertex(rings[row + 1], a, row + 1, style)
+			for point: Vector3 in [p, q, r, p, r, u]:
+				shape.add_vertex(point)
+	# Return the open hairline into the head so profile views have no floating edge.
+	for side in sides:
+		var a := TAU * side / sides
+		var b := TAU * ((side + 1) % sides) / sides
+		var p := _hair_vertex(rings[0], a, 0, style)
+		var q := _hair_vertex(rings[0], b, 0, style)
+		var inside_p := Vector3(0.88 * p.x, p.y - 0.003, p.z * 0.88)
+		var inside_q := Vector3(0.88 * q.x, q.y - 0.003, q.z * 0.88)
+		for point: Vector3 in [q, p, inside_p, q, inside_p, inside_q]:
+			shape.add_vertex(point)
+	for side in sides:
+		var last := rings.size() - 1
+		shape.add_vertex(Vector3(-0.025 if style == 1 else 0.0, rings[last].x + 0.001, rings[last].w))
+		shape.add_vertex(_hair_vertex(rings[last], TAU * side / sides, last, style))
+		shape.add_vertex(_hair_vertex(rings[last], TAU * ((side + 1) % sides) / sides, last, style))
+	shape.generate_normals()
+	shape.index()
+	var piece := MeshInstance3D.new()
+	piece.mesh = shape.commit()
+	piece.material_override = paint
+	parent.add_child(piece)
+
+
+func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
+	var point := _vertex(ring, theta)
+	if row == 0:
+		var front := maxf(0.0, -sin(theta))
+		var back := maxf(0.0, sin(theta))
+		point.y += front * (0.044 if style != 3 else 0.028) - back * (0.031 if style == 4 else 0.013)
+		if style == 3:
+			point.y += 0.017 * pow(absf(cos(theta)), 2.0)
+	if style == 1:
+		# Sweep the crown to one side with an offset wave over the temple.
+		point.x -= minf(0.025, row * 0.008)
+		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
+		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
+	elif style == 2 and row > 0 and row < 5:
+		# Broad connected lobes read as curls even under the low-poly lighting.
+		var curl := 0.009 * sin(8.0 * theta + 0.56 * row) + 0.005 * cos(5.0 * theta - 1.3 * row)
+		point += Vector3(cos(theta) * curl, 0.78 * curl, sin(theta) * curl)
+	return point
 
 
 func _glasses(head: Node3D) -> void:
@@ -321,6 +409,14 @@ func _glasses(head: Node3D) -> void:
 			var x := side * 0.034 + cos(angle) * 0.022
 			rim.append(Vector3(x, 0.088 + sin(angle) * 0.014, -0.099 + absf(x) * 0.19))
 		_face_line(head, rim, 0.004, frames)
+		var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
+		var ear := Vector3(side * 0.077, 0.081, 0.008)
+		var temple := _pivot(head, hinge)
+		temple.name = "GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight"
+		temple.basis = Basis(Quaternion(Vector3.UP, (ear - hinge).normalized()))
+		_form(temple, Vector3.ZERO, [
+			Vector4(0.0, 0.0028, 0.0031, 0.0),
+			Vector4(hinge.distance_to(ear), 0.0025, 0.0026, 0.0)], frames, 5)
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
