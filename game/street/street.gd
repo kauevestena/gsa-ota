@@ -299,6 +299,7 @@ func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
 	_box(building, Vector3(-1.05, 3.57, face + 0.27), Vector3(10.6, 0.49, 0.58), rail)
 	_shop_label(building, "DEPÓSITO   •   CARGA E DESCARGA",
 		Vector3(-1.05, 3.57, face + 0.568), "#dfc58f", 0.007)
+	_depot_loading_canopy(building, face, rail)
 	_box(building, Vector3(4.7, 1.28, face + 0.08), Vector3(1.40, 2.44, 0.16), panel)
 	_box(building, Vector3(4.7, 1.86, face + 0.17), Vector3(0.91, 0.51, 0.05), _glass)
 	_box(building, Vector3(5.13, 1.02, face + 0.166), Vector3(0.14, 0.045, 0.045), cream)
@@ -317,6 +318,25 @@ func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
 		_box(south, Vector3(x, 2.9, 0.16), Vector3(0.065, 0.55, 0.035), rail)
 	_box(south, Vector3(-1.5, 4.05, 0.046), Vector3(5.3, 0.63, 0.10), vermilion)
 	_shop_label(south, "DEPÓSITO 07", Vector3(-1.5, 4.05, 0.105), "#d9c597", 0.009)
+
+
+func _depot_loading_canopy(building: Node3D, face: float, rail: Material) -> void:
+	# A shallow loading roof shelters the shutter, not the adjoining crew door.
+	# Keep all its parts above the walkway and independent of road collision.
+	var canopy := Node3D.new()
+	canopy.name = "LoadingCanopy"
+	canopy.position = Vector3(-2.7, 4.18, face)
+	building.add_child(canopy)
+	var roof := _surface(Color("#62675d"), 0.31, 19)
+	var lip := _surface(Color("#797765"), 0.20, 15)
+	var deck := _box(canopy, Vector3(0, 0.11, 0.86), Vector3(8.22, 0.11, 1.70), roof)
+	deck.rotation.x = 0.075
+	_box(canopy, Vector3(0, 0.05, 1.71), Vector3(8.27, 0.21, 0.14), lip)
+	for x in [-3.75, -1.25, 1.25, 3.75]:
+		_box(canopy, Vector3(x, 0.0, 0.87), Vector3(0.09, 0.12, 1.66), rail)
+		_box(canopy, Vector3(x, -0.30, 0.10), Vector3(0.17, 0.60, 0.15), rail)
+		var brace := _box(canopy, Vector3(x, -0.29, 0.79), Vector3(0.075, 0.075, 1.48), rail)
+		brace.rotation.x = -0.35
 
 
 func _rooftop_water_tower(building: Node3D, roof_height: float) -> void:
