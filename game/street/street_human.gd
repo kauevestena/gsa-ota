@@ -570,7 +570,9 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	var face_triangles := face.mesh.get_faces()
 	_haircut(head, hair_mat)
 	var iris := _material(hair.darkened(0.40))
-	var eye_white := _material(skin.lerp(Color("#e4d4b8"), 0.46))
+	var eye_paint := _material(Color.WHITE)
+	eye_paint.vertex_color_use_as_albedo = true
+	eye_paint.vertex_color_is_srgb = true
 	var brow := _material(hair.lerp(skin, 0.16))
 	var mouth := _material(skin.darkened(0.32))
 	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
@@ -581,10 +583,13 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector4(0.023, 0.010, 0.013, 0)], complexion, 6)
 		var y := 0.086 + brow_lift * 0.3
 		_eye_line_y = y
-		_eye_marks.append(_face_line(head, PackedVector3Array([
-			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
-			Vector3(side * eye_spacing, y + 0.001, 0),
-			Vector3(side * (eye_spacing + 0.010), y, 0)]), 0.005, eye_white, face_triangles, 0.0011))
+		var aperture := MeshInstance3D.new()
+		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
+		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_triangles)
+		aperture.material_override = eye_paint
+		aperture.set_meta("painted_on_skin", true)
+		head.add_child(aperture)
+		_eye_marks.append(aperture)
 		var iris_mark := MeshInstance3D.new()
 		iris_mark.name = "LeftIris" if side < 0.0 else "RightIris"
 		iris_mark.material_override = iris
@@ -593,8 +598,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 		# Runtime swaps only these tiny cached meshes, even during a blink.
 		for step in range(-EYE_STEPS, EYE_STEPS + 1):
 			var x := side * eye_spacing + float(step) * IRIS_TRAVEL / EYE_STEPS
-			var iris_mesh := _face_line_mesh(PackedVector3Array([
-				Vector3(x, y - 0.002, 0), Vector3(x, y + 0.003, 0)]), 0.005, face_triangles, 0.0018)
+			var iris_mesh := _round_iris(Vector2(x, y + 0.00015), face_triangles)
 			_iris_meshes.append(iris_mesh)
 			if step == 0:
 				iris_mark.mesh = iris_mesh
@@ -760,6 +764,67 @@ func _glasses(head: Node3D) -> void:
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
+
+
+func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
+	# Profile follows the skin, with separate warm lower and shaded upper
+	# margins in the same surface. A pointed aperture avoids a white bar.
+	var radius_x: float = [0.0106, 0.0101, 0.0103, 0.0105, 0.0098, 0.0108][face_id]
+	var lid_lift: float = [0.0037, 0.00355, 0.0039, 0.00355, 0.0037, 0.0040][face_id]
+	var colors: Array[Color] = [skin.lerp(Color("#bd8c76"), 0.40),
+		skin.lerp(Color("#e4d4b8"), 0.44), skin.lerp(Color("#e4d4b8"), 0.53),
+		skin.lerp(Color("#594941"), 0.58)]
+	var columns: Array[PackedVector3Array] = []
+	for column in 7:
+		var u := (float(column) - 3.0) / 3.0
+		var x := side * (center_x + radius_x * u)
+		var corner := y + 0.00085 * u
+		var taper := pow(maxf(0.0, 1.0 - u * u), 0.79)
+		var lower := corner - 0.0032 * taper
+		var upper := corner + lid_lift * taper
+		var samples := PackedVector3Array()
+		for at_y: float in [lower - 0.00105 * taper, lower, upper, upper + 0.00155 * taper]:
+			samples.append(_on_face(Vector3(x, at_y, 0.0), skin_triangles, 0.0012))
+		columns.append(samples)
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for column in columns.size() - 1:
+		for row in colors.size() - 1:
+			var a := Vector2i(column, row)
+			var b := Vector2i(column + 1, row)
+			var c := Vector2i(column + 1, row + 1)
+			var d := Vector2i(column, row + 1)
+			# The first and last columns share one tip. Skip degenerate halves.
+			var face: Array[Vector2i] = []
+			if column > 0:
+				face.append_array([a, c, d])
+			if column < columns.size() - 2:
+				face.append_array([a, b, c])
+			if side < 0.0:
+				face.reverse()
+			for index in face:
+				builder.set_normal(Vector3.FORWARD)
+				builder.set_color(colors[index.y])
+				builder.add_vertex(columns[index.x][index.y])
+	builder.index()
+	return builder.commit()
+
+
+func _round_iris(at: Vector2, skin_triangles: PackedVector3Array) -> ArrayMesh:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points := PackedVector3Array()
+	for i in 8:
+		var angle := TAU * float(i) / 8.0
+		points.append(_on_face(Vector3(at.x + 0.0024 * cos(angle), at.y + 0.00212 * sin(angle), 0.0),
+			skin_triangles, 0.0018))
+	var center := _on_face(Vector3(at.x, at.y, 0.0), skin_triangles, 0.0018)
+	for i in points.size():
+		for vertex in [center, points[i], points[(i + 1) % points.size()]]:
+			builder.set_normal(Vector3.FORWARD)
+			builder.add_vertex(vertex)
+	builder.index()
+	return builder.commit()
 
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,

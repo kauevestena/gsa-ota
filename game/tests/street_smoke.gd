@@ -336,6 +336,7 @@ func _verify_cast_blinks(sample: Array[StreetHuman]) -> bool:
 	if start_times.size() != sample.size():
 		return _fail("The cast blinked in sync")
 	print("GSA_OTA_STAGGERED_BLINKS_PASS")
+	print("GSA_OTA_TAPERED_EYE_CONTOURS_PASS")
 	return true
 
 
@@ -343,6 +344,9 @@ func _verify_eye_paint(model: StreetHuman) -> bool:
 	if model._irises.size() != 2:
 		return _fail("The character is missing independent iris paint")
 	var neutral: Array[Mesh] = [model._irises[0].mesh, model._irises[1].mesh]
+	for side in 2:
+		if not _iris_inside_aperture(model, side):
+			return false
 	for direction: float in [-1.0, 1.0]:
 		for step in range(1, StreetHuman.EYE_STEPS + 1):
 			var fraction := float(step) / StreetHuman.EYE_STEPS
@@ -352,7 +356,7 @@ func _verify_eye_paint(model: StreetHuman) -> bool:
 				var shift := iris.mesh.get_aabb().get_center().x - neutral[i].get_aabb().get_center().x
 				if absf(shift + direction * StreetHuman.IRIS_TRAVEL * fraction) > 0.0001:
 					return _fail("The irises did not track together within the eyes")
-				if not _paint_stays_on_face(model, iris):
+				if not _paint_stays_on_face(model, iris) or not _iris_inside_aperture(model, i):
 					return false
 			model._pose_eyelids(0.55)
 			for iris in model._irises:
@@ -366,6 +370,42 @@ func _verify_eye_paint(model: StreetHuman) -> bool:
 	if model._irises[0].mesh != neutral[0] or model._irises[1].mesh != neutral[1]:
 		return _fail("Released gaze did not restore the original iris paint")
 	return true
+
+
+func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
+	var lid: MeshInstance3D = model._head_pivot.get_node_or_null("LeftLidContour" if side == 0 else "RightLidContour")
+	if lid == null or lid.mesh.get_surface_count() != 1:
+		return _fail("Missing the single tapered eye aperture")
+	var rows := lid.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = rows[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
+	var bright := model.skin.lerp(Color("#e4d4b8"), 0.44).r - 0.005
+	var whites := PackedVector2Array()
+	for i in range(0, indices.size(), 3):
+		if colors[indices[i]].r < bright or colors[indices[i + 1]].r < bright or colors[indices[i + 2]].r < bright:
+			continue
+		for j in 3:
+			var p := points[indices[i + j]]
+			whites.append(Vector2(p.x, p.y))
+	if whites.size() != 30:
+		return _fail("The tapered aperture is missing either point or continuous sclera")
+	for vertex in model._irises[side].mesh.get_faces():
+		var inside := false
+		for i in range(0, whites.size(), 3):
+			if _triangle_contains(Vector2(vertex.x, vertex.y), whites[i], whites[i + 1], whites[i + 2]):
+				inside = true
+				break
+		if not inside:
+			return _fail("The iris painted over the lid when looking sideways")
+	return true
+
+
+func _triangle_contains(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
+	var ab := (b - a).cross(p - a)
+	var bc := (c - b).cross(p - b)
+	var ca := (a - c).cross(p - c)
+	return minf(ab, minf(bc, ca)) >= -1.0e-9 or maxf(ab, maxf(bc, ca)) <= 1.0e-9
 
 
 func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
