@@ -23,6 +23,9 @@ func _run() -> void:
 	if not await _capture("on-foot"):
 		quit(1)
 		return
+	if not await _cannot_enter_through_wall(walker, car):
+		quit(1)
+		return
 	if not await _drive(walker, car):
 		quit(1)
 		return
@@ -64,6 +67,29 @@ func _run() -> void:
 	print("GSA_OTA_STREET_WALKED")
 	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _cannot_enter_through_wall(walker: CharacterBody3D, car: SurveyCar) -> bool:
+	# The normal opening positions are within reach. Put a solid wall between
+	# them and exercise the actual key and UI, then restore the normal scene.
+	var obstacle := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.18, 3.0, 3.0)
+	collider.shape = box
+	obstacle.add_child(collider)
+	current_scene.add_child(obstacle)
+	obstacle.global_position = walker.global_position.lerp(car.global_position, 0.5)
+	for frame in range(3):
+		await physics_frame
+	await _tap(KEY_E)
+	var blocked: bool = not car.occupied and walker.visible and current_scene.get_node("HUD/Driving").text.is_empty()
+	obstacle.queue_free()
+	await physics_frame
+	if not blocked:
+		return _fail("An intervening wall did not block vehicle entry and its prompt")
+	print("GSA_OTA_CAR_ENTRY_BLOCKS_WALL")
+	return true
 
 
 func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:

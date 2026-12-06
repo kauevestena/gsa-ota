@@ -459,7 +459,14 @@ func _physics_process(_delta: float) -> void:
 
 
 func _can_enter_car() -> bool:
-	return _walker.position.distance_to(_car.position) < 3.2
+	if _walker.global_position.distance_squared_to(_car.global_position) >= 3.2 * 3.2:
+		return false
+	# Check reach at the door's height, ignoring only the player and target car.
+	# A parked vehicle or a wall in between should block the same prompt and key.
+	var reach := PhysicsRayQueryParameters3D.create(
+		_walker.global_position, _car.global_position + Vector3.UP * 0.26)
+	reach.exclude = [_walker.get_rid(), _car.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(reach).is_empty()
 
 
 func _change_vehicle() -> void:
