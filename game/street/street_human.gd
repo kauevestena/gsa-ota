@@ -49,6 +49,8 @@ const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
 const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
 
+static var _hair_maps: Dictionary[int, ImageTexture] = {}
+
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
 var skin := Color("#a67f61")
@@ -764,37 +766,90 @@ func _haircut(head: Node3D, paint: Material) -> void:
 func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int) -> void:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row in rings.size() - 1:
+	var last := rings.size() - 1
+	for row in last:
 		for side in sides:
-			var a := TAU * side / sides
-			var b := TAU * ((side + 1) % sides) / sides
+			var left := float(side) / sides
+			var right := float(side + 1) / sides
+			var lower := float(row) / last
+			var upper := float(row + 1) / last
+			var a := TAU * left
+			# The last polygon reaches U=1 but reuses the first angle exactly.
+			var b := TAU * (right if side < sides - 1 else 0.0)
 			var p := _hair_vertex(rings[row], a, row, style)
 			var q := _hair_vertex(rings[row], b, row, style)
 			var r := _hair_vertex(rings[row + 1], b, row + 1, style)
 			var u := _hair_vertex(rings[row + 1], a, row + 1, style)
-			for point: Vector3 in [p, q, r, p, r, u]:
-				shape.add_vertex(point)
+			_hair_triangle(shape, p, q, r, Vector2(left, lower), Vector2(right, lower), Vector2(right, upper))
+			_hair_triangle(shape, p, r, u, Vector2(left, lower), Vector2(right, upper), Vector2(left, upper))
 	# Return the open hairline into the head so profile views have no floating edge.
 	for side in sides:
-		var a := TAU * side / sides
-		var b := TAU * ((side + 1) % sides) / sides
-		var p := _hair_vertex(rings[0], a, 0, style)
-		var q := _hair_vertex(rings[0], b, 0, style)
+		var left := float(side) / sides
+		var right := float(side + 1) / sides
+		var p := _hair_vertex(rings[0], TAU * left, 0, style)
+		var q := _hair_vertex(rings[0], TAU * (right if side < sides - 1 else 0.0), 0, style)
 		var inside_p := Vector3(0.88 * p.x, p.y - 0.003, p.z * 0.88)
 		var inside_q := Vector3(0.88 * q.x, q.y - 0.003, q.z * 0.88)
-		for point: Vector3 in [q, p, inside_p, q, inside_p, inside_q]:
-			shape.add_vertex(point)
+		_hair_triangle(shape, q, p, inside_p, Vector2(right, 0), Vector2(left, 0), Vector2(left, 0))
+		_hair_triangle(shape, q, inside_p, inside_q, Vector2(right, 0), Vector2(left, 0), Vector2(right, 0))
+	var tip := Vector3(-0.025 if style == 1 else 0.0, rings[last].x + 0.001, rings[last].w)
 	for side in sides:
-		var last := rings.size() - 1
-		shape.add_vertex(Vector3(-0.025 if style == 1 else 0.0, rings[last].x + 0.001, rings[last].w))
-		shape.add_vertex(_hair_vertex(rings[last], TAU * side / sides, last, style))
-		shape.add_vertex(_hair_vertex(rings[last], TAU * ((side + 1) % sides) / sides, last, style))
+		var left := float(side) / sides
+		var right := float(side + 1) / sides
+		var p := _hair_vertex(rings[last], TAU * left, last, style)
+		var q := _hair_vertex(rings[last], TAU * (right if side < sides - 1 else 0.0), last, style)
+		_hair_triangle(shape, tip, p, q, Vector2((left + right) * 0.5, 1), Vector2(left, 1), Vector2(right, 1))
 	shape.generate_normals()
 	shape.index()
 	var piece := MeshInstance3D.new()
+	piece.name = "HairShell"
 	piece.mesh = shape.commit()
-	piece.material_override = paint
+	var painted := paint.duplicate() as StandardMaterial3D
+	painted.albedo_texture = _hair_map(style)
+	painted.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	painted.albedo_color = painted.albedo_color.lightened(0.055)
+	piece.material_override = painted
 	parent.add_child(piece)
+
+
+func _hair_triangle(shape: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_c: Vector2) -> void:
+	shape.set_uv(Vector2(uv_a.x, (0.5 + 31.0 * uv_a.y) / 32.0))
+	shape.add_vertex(a)
+	shape.set_uv(Vector2(uv_b.x, (0.5 + 31.0 * uv_b.y) / 32.0))
+	shape.add_vertex(b)
+	shape.set_uv(Vector2(uv_c.x, (0.5 + 31.0 * uv_c.y) / 32.0))
+	shape.add_vertex(c)
+
+
+static func _hair_map(style: int) -> ImageTexture:
+	if _hair_maps.has(style):
+		return _hair_maps[style]
+	# Original directional paint, one 64×32 shared map per cut. Integer
+	# angular frequencies wrap; the tiny crown tip fades to a single tone.
+	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)
+	for y in paint.get_height():
+		var v := float(y) / (paint.get_height() - 1)
+		var fade := 1.0 - smoothstep(0.74, 1.0, v)
+		for x in paint.get_width():
+			var theta := TAU * (float(x) + 0.5) / paint.get_width()
+			var grain := 0.0
+			match style:
+				1: # Broad locks swept toward the part.
+					var swept := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
+					grain = 0.090 * cos(7.0 * swept) + 0.055 * cos(13.0 * swept - 0.5)
+				2: # Offset clusters rather than parallel stripes.
+					grain = 0.059 * sin(9.0 * theta + 13.0 * v) * cos(7.0 * theta - 17.0 * v) 						+ 0.060 * cos(8.0 * theta + 4.0 * v) + 0.027 * sin(23.0 * theta - 8.0 * v)
+				3: # Crop fades toward skin at the temples and nape.
+					grain = 0.046 * cos(17.0 * theta + 6.0 * v) * sin(29.0 * v - 7.0 * theta) 						+ 0.082 * (1.0 - smoothstep(0.0, 0.34, v))
+				4: # Gathered toward the tie at the back.
+					var gathered := theta + (0.36 - 0.32 * v) * sin(theta - PI * 0.5)
+					grain = 0.076 * cos(9.0 * gathered - 3.0 * v) 						+ 0.037 * cos(16.0 * gathered + 1.0)
+			var value := 0.82 + fade * (grain + 0.032 * cos(2.0 * theta - 3.0 * v) + 0.022 * cos(31.0 * theta + 9.0 * v))
+			paint.set_pixel(x, y, Color(value, value, value))
+	paint.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(paint)
+	_hair_maps[style] = texture
+	return texture
 
 
 func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:

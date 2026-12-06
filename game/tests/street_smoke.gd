@@ -102,7 +102,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		outfits[model.outfit_id] = true
 		heads[model.face_id] = true
 		headwear[model.headwear_id] = true
-		if not _verify_head_silhouette(model):
+		if not _verify_head_silhouette(model) or not _verify_hair_paint(model):
 			return false
 		if not _verify_face_paint(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
@@ -124,6 +124,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
+	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
@@ -374,6 +375,53 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
+
+
+func _verify_hair_paint(model: StreetHuman) -> bool:
+	var shell := model._head_pivot.get_node_or_null("Headwear/HairShell") as MeshInstance3D
+	if model.face_id in [0, 3]:
+		return shell == null or _fail("Hair paint replaced the survey cap or beanie")
+	if shell == null or shell.mesh.get_surface_count() != 1:
+		return _fail("Hair paint must stay on the existing shell surface")
+	var style := model.face_id if model.face_id < 3 else model.face_id - 1
+	var material := shell.material_override as StandardMaterial3D
+	var pattern := StreetHuman._hair_map(style)
+	if material.albedo_texture != pattern or material.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+		return _fail("Hair shell lost its cached mipmapped directional paint")
+	var image := pattern.get_image()
+	if image.get_size() != Vector2i(64, 32) or not image.has_mipmaps():
+		return _fail("Hair paint exceeded its tile budget or lost its mip chain")
+	var low := 1.0
+	var high := 0.0
+	for x in image.get_width():
+		var value := image.get_pixel(x, 10).r
+		low = minf(low, value)
+		high = maxf(high, value)
+		if absf(image.get_pixel(x, 31).r - image.get_pixel(0, 31).r) > 0.001:
+			return _fail("Hair paint pinched at the crown tip")
+	if high - low < 0.075 or high - low > 0.38:
+		return _fail("Hair paint is flat or too contrasty for the street camera")
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var first_side := PackedVector3Array()
+	var last_side := PackedVector3Array()
+	for j in uv.size():
+		if is_zero_approx(uv[j].x):
+			first_side.append(points[j])
+		if is_equal_approx(uv[j].x, 1.0):
+			last_side.append(points[j])
+	for point in first_side:
+		if not last_side.has(point):
+			return _fail("Hair texture seam opened a gap in the shell")
+	if first_side.size() < 4 or last_side.size() != first_side.size():
+		return _fail("Hair UVs did not split at the wraparound seam")
+	for j in range(0, indices.size(), 3):
+		var u := Vector3(uv[indices[j]].x, uv[indices[j + 1]].x, uv[indices[j + 2]].x)
+		if maxf(u.x, maxf(u.y, u.z)) - minf(u.x, minf(u.y, u.z)) > 0.08:
+			return _fail("Hair UVs smear a triangle across the wraparound seam")
+	return true
 
 
 func _verify_cast_blinks(sample: Array[StreetHuman]) -> bool:
