@@ -2,6 +2,8 @@ extends RefCounted
 ## Commits fixture observations and settles a single persistent facade job.
 ## The host supplies the camera pose and velocity in the level-north scene frame.
 
+signal capture_saved(observation_count: int)
+
 const Capture := preload("res://science/facade_capture.gd")
 const Contract := preload("res://science/facade_contract.gd")
 const Quality := preload("res://science/facade_qc.gd")
@@ -53,6 +55,7 @@ func capture(origin: Array, velocity: Array) -> String:
 		_session.restore_json(saved)
 		return "Capture could not be saved. No observations from that exposure were kept."
 	_sequence += 1
+	capture_saved.emit(count)
 	return "%d image observation(s) saved." % count
 
 
