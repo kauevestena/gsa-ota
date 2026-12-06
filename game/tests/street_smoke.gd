@@ -1088,6 +1088,8 @@ func _cannot_enter_through_wall(walker: CharacterBody3D, car: SurveyCar) -> bool
 func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var engine: AudioStreamPlayer = current_scene.get_node("VehicleAudio/Engine")
 	var scrub: AudioStreamPlayer = current_scene.get_node("VehicleAudio/CornerScrub")
+	if car._driver == null or car._driver.visible or current_scene.get_node("TrafficEast")._driver != null:
+		return _fail("The parked survey car or ambient traffic showed a duplicate surveyor")
 	await _tap(KEY_E)
 	await process_frame
 	if DisplayServer.get_name() != "headless" and not engine.playing:
@@ -1095,6 +1097,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var idle_pitch := engine.pitch_scale
 	if not car.occupied or walker.visible:
 		return _fail("Could not enter the survey car")
+	if not _verify_seated_driver(car) or not await _capture_seated_driver(car):
+		return false
 	var left := car.get_node_or_null("LeftBrakeLens") as MeshInstance3D
 	var right := car.get_node_or_null("RightBrakeLens") as MeshInstance3D
 	if left == null or right == null:
@@ -1132,6 +1136,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		print("GSA_OTA_CORNER_SCRUB_PASS")
 	else:
 		return _fail("Corner scrub did not respond to a moving turn")
+	if absf(car._wheel_roll) < 0.8 or absf(car._driver._head_pivot.rotation.y) < 0.09:
+		return _fail("Steering input did not animate the seated surveyor and wheel")
 	_key(KEY_D, false)
 	_key(KEY_W, false)
 	if is_equal_approx(car.rotation.y, yaw):
@@ -1199,10 +1205,58 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	print("GSA_OTA_REVERSE_LENSES_PASS")
 	await _tap(KEY_E)
 	await process_frame
-	if car.occupied or not walker.visible:
-		return _fail("Could not exit the stopped car")
+	if car.occupied or not walker.visible or car._driver.visible:
+		return _fail("The driver representation stayed visible after leaving the car")
+	print("GSA_OTA_SEATED_SURVEYOR_PASS")
 	if engine.playing or scrub.playing:
 		return _fail("Vehicle sound stayed active after car exit")
+	return true
+
+
+func _verify_seated_driver(car: SurveyCar) -> bool:
+	if not car._driver.visible or not car._driver.surveyor:
+		return _fail("The occupied cabin did not show the seated surveyor")
+	for i in 4:
+		var pane: MeshInstance3D = car.get_node_or_null("CabinPane%d" % i)
+		var glass := pane.material_override as StandardMaterial3D if pane != null else null
+		if glass == null or glass.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or \
+				glass.albedo_color.a >= 0.75:
+			return _fail("An opaque panel hid the seated driver")
+	var hat := car._driver._head_pivot.get_node("Headwear")
+	var roof_clearance := INF
+	for part: MeshInstance3D in hat.find_children("*", "MeshInstance3D", true, false):
+		for vertex in part.mesh.get_faces():
+			var point := car.to_local(part.to_global(vertex))
+			roof_clearance = minf(roof_clearance, 0.6985 - point.y)
+	var driver_head := car.to_local(car._driver._head_pivot.global_position)
+	if roof_clearance < 0.003 or driver_head.y < 0.43 or driver_head.x > -0.20:
+		return _fail("The surveyor did not fit the driver’s side below the roof: %.4f m" % roof_clearance)
+	return true
+
+
+func _capture_seated_driver(car: SurveyCar) -> bool:
+	if _capture_dir.is_empty():
+		return true
+	# Use the real occupied world and a second camera. The player's chase
+	# camera never changes position or focus for the diagnostic.
+	var view := SubViewport.new()
+	view.world_3d = current_scene.get_viewport().world_3d
+	view.size = Vector2i(960, 540)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera := Camera3D.new()
+	view.add_child(camera)
+	camera.global_position = car.to_global(Vector3(-1.65, 0.91, -2.22))
+	camera.look_at(car.to_global(Vector3(-0.24, 0.47, -0.20)))
+	camera.fov = 50.0
+	camera.make_current()
+	for i in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-seated-surveyor.png")) != OK:
+		return _fail("Could not render the surveyor through the actual windshield")
 	return true
 
 

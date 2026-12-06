@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const CameraClearance = preload("res://street/camera_clearance.gd")
+const StreetHuman = preload("res://street/street_human.gd")
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
@@ -8,12 +9,19 @@ const BRAKING := 12.5
 const COASTING := 2.6
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 
-var occupied := false
+var occupied := false:
+	set(value):
+		occupied = value
+		if _driver != null:
+			_driver.visible = value
 var body_paint := "#61755b"
 var show_survey_mount := true
 var speed := 0.0
 var steering_yaw_rate := 0.0
 var _viewing_rear := false
+var _driver: StreetHuman
+var _wheel: MeshInstance3D
+var _wheel_roll := 0.0
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _reverse_lenses := StandardMaterial3D.new()
@@ -38,7 +46,10 @@ func _ready() -> void:
 	_reverse_lenses.emission_energy_multiplier = 1.12
 	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), body_paint)
 	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), Color(body_paint).lightened(0.15).to_html(false))
-	_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
+	if show_survey_mount:
+		_build_cabin()
+	else:
+		_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
 	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
@@ -66,6 +77,74 @@ func _ready() -> void:
 			wheel.radial_segments = 10
 			var tire := _part(Vector3(side * 0.82, -0.28, axle), wheel, "#242624")
 			tire.rotation.z = PI / 2
+
+
+func _build_cabin() -> void:
+	# Match the old cabin envelope. Four panes and narrow pillars replace
+	# only the opaque presentation mesh on the player's survey car.
+	var lower: Array[Vector3] = [
+		Vector3(-0.76, 0.278, -1.08), Vector3(0.76, 0.278, -1.08),
+		Vector3(0.76, 0.278, 1.36), Vector3(-0.76, 0.278, 1.36)]
+	var upper: Array[Vector3] = [
+		Vector3(-0.62, 0.726, -0.62), Vector3(0.62, 0.726, -0.62),
+		Vector3(0.62, 0.726, 1.12), Vector3(-0.62, 0.726, 1.12)]
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.31, 0.43, 0.41, 0.31)
+	glass.roughness = 0.42
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in 4:
+		var next := (i + 1) % 4
+		_window_pane(lower[i], lower[next], upper[next], upper[i], glass, i)
+		_cabin_pillar(lower[i], upper[i], 0.050 if i < 2 else 0.074)
+		if i % 2 == 1:
+			_cabin_pillar(lower[i].lerp(lower[next], 0.48), upper[i].lerp(upper[next], 0.48), 0.058)
+	for side in [-1.0, 1.0]:
+		_body_part(Vector3(side * 0.32, 0.207, 0.55), Vector3(0.43, 0.39, 0.15), "#424b43")
+		_body_part(Vector3(side * 0.32, 0.435, 0.53), Vector3(0.24, 0.14, 0.13), "#444943")
+	_body_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
+	var rim := TorusMesh.new()
+	rim.inner_radius = 0.084
+	rim.outer_radius = 0.108
+	rim.rings = 12
+	rim.ring_segments = 6
+	_wheel = _part(Vector3(-0.32, 0.364, -0.29), rim, "#303632")
+	_wheel.rotation.x = deg_to_rad(53.0)
+	_wheel.name = "SteeringWheel"
+	var bar := BoxMesh.new()
+	bar.size = Vector3(0.19, 0.012, 0.024)
+	var spoke := MeshInstance3D.new()
+	spoke.mesh = bar
+	spoke.material_override = _wheel.material_override
+	_wheel.add_child(spoke)
+	_driver = StreetHuman.new()
+	_driver.name = "SeatedSurveyor"
+	_driver.surveyor = true
+	_driver.jacket = Color("#59624f")
+	_driver.position = Vector3(-0.32, -0.472, 0.16)
+	_driver.scale = Vector3.ONE * 0.66
+	add_child(_driver)
+	_driver.seated_at_wheel(0.0)
+	_driver.visible = occupied
+
+
+func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material, index: int) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point in [a, b, c, a, c, d]:
+		surface.add_vertex(point)
+	surface.generate_normals()
+	var pane := MeshInstance3D.new()
+	pane.name = "CabinPane%d" % index
+	pane.mesh = surface.commit()
+	pane.material_override = material
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pane)
+
+
+func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
+	var post := _body_part((lower + upper) * 0.5, Vector3(width, lower.distance_to(upper), width), body_paint)
+	post.basis = Basis(Quaternion(Vector3.UP, (upper - lower).normalized()))
 
 
 func _physics_process(delta: float) -> void:
@@ -99,6 +178,10 @@ func _read_driver(delta: float) -> void:
 	_brake_lenses.emission_enabled = rate == BRAKING
 	speed = move_toward(speed, target, rate * delta)
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
+	if _driver != null:
+		_wheel_roll = move_toward(_wheel_roll, steering, delta * 4.5)
+		_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
+		_driver.seated_at_wheel(_wheel_roll)
 	var steering_response := clampf(absf(speed) / 2.8, 0.0, 1.0)
 	var steering_rate := lerpf(1.65, 0.85, clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
 	var yaw := steering * steering_response * steering_rate * signf(speed) * delta
