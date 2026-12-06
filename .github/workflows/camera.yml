@@ -79,6 +79,31 @@ jobs:
           grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' evidence/street-cast-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-cast-approach.png"
           test -s "$GSA_OTA_STREET_CAPTURE/street-cast-near.png"
+      - name: Record continuous pedestrian motion from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 110s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --write-movie "$runtime/cast.avi" --path game --script res://tests/street_cast_motion.gd \
+            2>&1 | tee evidence/street-cast-motion-render.log
+          grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' evidence/street-cast-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-motion-render.log; then
+            exit 1
+          fi
+          ffmpeg -hide_banner -loglevel error -i "$runtime/cast.avi" -map 0:v:0 -an \
+            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart \
+            evidence/street/street-cast-motion.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate:format=duration \
+            -of compact evidence/street/street-cast-motion.mp4 | tee -a evidence/street-cast-motion-render.log
+          grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
+          awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
+            evidence/street-cast-motion-render.log
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

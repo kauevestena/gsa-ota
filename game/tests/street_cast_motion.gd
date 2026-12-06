@@ -1,0 +1,109 @@
+extends "res://tests/street_cast_review.gd"
+## Continuous motion review from the unmodified player camera. Positions,
+## routing, animation and traffic all belong to the ordinary street scene.
+
+const _VIEW_MIN := 75.0
+const _VIEW_MAX := 125.0
+const _MIN_READABLE_FRAMES := 90
+# At 60 physics ticks/s: approach Oficina, pause, cross west, then wait
+# near the Mercado sidewalk while the dock worker reaches its normal U-turn.
+const _ROUTE := [[KEY_D, 59], [KEY_W, 241], [0, 96], [KEY_A, 143], [KEY_W, 274], [0, 274]]
+
+
+func _run() -> void:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker: CharacterBody3D = current_scene.get_node("Walker")
+	var origin := walker.global_position
+	var camera: Camera3D = root.get_camera_3d()
+	var residents := current_scene.get_node("Pedestrians").get_children()
+	var jacket: Node3D = residents[0]
+	var dock: Node3D = residents[2]
+	var jacket_model: Node3D = jacket.get_node("StreetHuman")
+	var dock_model: Node3D = dock.get_node("StreetHuman")
+	if jacket_model.outfit_id != "work jacket" or dock_model.outfit_id != "dock worker":
+		_fail("Natural cast route no longer shows the expected distinct outfits")
+		return
+	var traffic: Node3D = current_scene.get_node("TrafficWest")
+	var traffic_origin := traffic.global_position
+	var traffic_travel := 0.0
+	var ticks := 0
+	var current_runs := [0, 0]
+	var longest_runs := [0, 0]
+	var minimum_heights := [INF, INF]
+	var maximum_heights := [0.0, 0.0]
+	var first_views := [-1, -1]
+	var last_views := [-1, -1]
+	var dock_turn_start := -1
+	var dock_turn_finish := -1
+	var dock_departure_z := dock.global_position.z
+	for leg in _ROUTE:
+		var key: Key = leg[0]
+		if key != 0:
+			_key(key, true)
+		for _tick in leg[1]:
+			await physics_frame
+			ticks += 1
+			if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+				if key != 0:
+					_key(key, false)
+				_fail("The continuous review left the production walking camera")
+				return
+			traffic_travel = maxf(traffic_travel, traffic_origin.distance_to(traffic.global_position))
+			for index in 2:
+				var model := jacket_model if index == 0 else dock_model
+				var height := _natural_height(walker, camera, model)
+				if height == 0.0:
+					if index == 1 and dock_turn_finish == -1:
+						dock_turn_start = -1
+					current_runs[index] = 0
+					continue
+				if first_views[index] == -1:
+					first_views[index] = ticks
+				last_views[index] = ticks
+				current_runs[index] += 1
+				longest_runs[index] = maxi(longest_runs[index], current_runs[index])
+				minimum_heights[index] = minf(minimum_heights[index], height)
+				maximum_heights[index] = maxf(maximum_heights[index], height)
+				if index == 1:
+					var heading_change := absf(angle_difference(0.0, dock.rotation.y))
+					if heading_change > 0.12 and heading_change < 2.98 and dock_turn_start == -1:
+						dock_turn_start = ticks
+					if dock_turn_start >= 0 and heading_change >= 3.0 and dock_turn_finish == -1:
+						dock_turn_finish = ticks
+						dock_departure_z = dock.global_position.z
+		if key != 0:
+			_key(key, false)
+	for index in 2:
+		print("GSA_OTA_MOTION_VIEW %s readable ticks %d..%d, longest %.2f s, %.1f..%.1f px at 540p" % [
+			jacket_model.outfit_id if index == 0 else dock_model.outfit_id,
+			first_views[index], last_views[index], longest_runs[index] / 60.0,
+			minimum_heights[index], maximum_heights[index]])
+	var turn_ticks := dock_turn_finish - dock_turn_start
+	var travel := walker.global_position - origin
+	if (longest_runs[0] < _MIN_READABLE_FRAMES or longest_runs[1] < _MIN_READABLE_FRAMES
+			or dock_turn_start < 0 or turn_ticks < 15 or turn_ticks > 60
+			or dock.global_position.z < dock_departure_z + 0.60
+			or travel.z > -35.0 or not walker.is_on_floor() or traffic_travel < 12.0):
+		_fail("Incomplete natural motion review: walker delta %s, dock turn ticks %d, traffic %.1f m" %
+			[str(travel), turn_ticks, traffic_travel])
+		return
+	print("GSA_OTA_MOTION_TURN visible from %.2f s for %.2f s; traffic moved %.1f m" %
+		[dock_turn_start / 60.0, turn_ticks / 60.0, traffic_travel])
+	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
+	quit()
+
+
+func _natural_height(walker: CharacterBody3D, camera: Camera3D, model: Node3D) -> float:
+	if not walker.is_on_floor():
+		return 0.0
+	var feet := model.to_global(Vector3(0.0, 0.04, 0.0))
+	var head := model.to_global(Vector3(0.0, 1.72, 0.0))
+	if camera.is_position_behind(feet):
+		return 0.0
+	var height := _height(camera, feet, head)
+	if height < _VIEW_MIN or height > _VIEW_MAX or not _readable(walker, camera, feet, head, 8.0):
+		return 0.0
+	return height
