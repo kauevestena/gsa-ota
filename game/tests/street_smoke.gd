@@ -126,7 +126,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
-			not _verify_lip_contours(sample):
+			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -431,6 +431,111 @@ func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
 				break
 		if not touches:
 			return _fail("Blink lifted an eye detail off the face")
+	return true
+
+
+func _verify_shaped_ears(sample: Array[StreetHuman]) -> bool:
+	var profiles := {}
+	for model in sample:
+		for side in [-1.0, 1.0]:
+			var part: MeshInstance3D = model._head_pivot.get_node_or_null("LeftEar" if side < 0.0 else "RightEar")
+			if part == null or part.mesh.get_surface_count() != 1:
+				return _fail("Missing a one-piece shaped ear")
+			var triangles := part.mesh.get_faces()
+			var outline := part.mesh.get_aabb()
+			var reach: float = outline.end.x if side > 0 else -outline.position.x
+			if outline.size.y < 0.047 or outline.size.y > 0.060 or reach < 0.086 or reach > 0.092:
+				return _fail("The cast lost the tapered ear outline")
+			profiles[snappedf(outline.size.y, 0.0005)] = true
+			var edges := {}
+			var inner := 0.0
+			var outward_normal := 0.0
+			for i in range(0, triangles.size(), 3):
+				var a := triangles[i]
+				var b := triangles[i + 1]
+				var c := triangles[i + 2]
+				var edge_normal := (c - a).cross(b - a)
+				if edge_normal.length_squared() < 1.0e-15:
+					return _fail("The shaped ear has a degenerate fold")
+				if side * (a.x + b.x + c.x) / 3.0 > 0.071:
+					outward_normal += edge_normal.x * side
+				for k in 3:
+					var p := triangles[i + k]
+					var q := triangles[i + (k + 1) % 3]
+					var key := [p, q]
+					edges[key] = int(edges.get(key, 0)) + 1
+					if absf(p.y - 0.063) < 0.0001 and absf(p.z + 0.004) < 0.0001:
+						inner = side * p.x
+			if outward_normal <= 0.0004 or inner < 0.073 or reach - inner < 0.011:
+				return _fail("The ear is hollow outside, flat, or inverted")
+			for key: Array in edges:
+				if edges[key] != 1 or edges.get([key[1], key[0]], 0) != 1:
+					return _fail("The ear was not one closed connected surface")
+			if model.face_id == 2:
+				if not _glasses_arm_clears_head(model, side):
+					return false
+				# Verify the end of the temple lands inside the shaped ear.
+				var temple_end := Vector3(side * 0.077, 0.081, 0.008)
+				var before := 0
+				var after := 0
+				var origin := Vector3(0.0, temple_end.y, temple_end.z)
+				for i in range(0, triangles.size(), 3):
+					var hit: Variant = Geometry3D.ray_intersects_triangle(origin, Vector3.RIGHT * side,
+						triangles[i], triangles[i + 1], triangles[i + 2])
+					if hit == null:
+						continue
+					if side * hit.x < side * temple_end.x:
+						before += 1
+					else:
+						after += 1
+				if before == 0 or after == 0:
+					return _fail("A glasses temple no longer reaches the ear")
+	if profiles.size() < 5:
+		return _fail("The ears reused the same outlines across the cast")
+	print("GSA_OTA_SCULPTED_EAR_SHELLS_PASS")
+	return true
+
+
+func _glasses_arm_clears_head(model: StreetHuman, side: float) -> bool:
+	var head := model._head_pivot
+	var temple: Node3D = head.get_node("GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight")
+	var part := temple as MeshInstance3D
+	if part == null:
+		for child in temple.get_children():
+			if child is MeshInstance3D:
+				part = child
+				break
+	if part == null:
+		return _fail("The glasses temple is missing from the head")
+	var outline := PackedVector3Array()
+	for p: Vector3 in part.mesh.get_faces():
+		outline.append(head.to_local(part.to_global(p)))
+	var skin: MeshInstance3D = head.get_node("FaceSkin")
+	var skin_facets := skin.mesh.get_faces()
+	var min_clearance := INF
+	for i in 35:
+		var z := -0.078 + float(i) * 0.002
+		var outer := Vector3.ZERO
+		for j in range(0, outline.size(), 3):
+			for k in 3:
+				var a := outline[j + k]
+				var b := outline[j + (k + 1) % 3]
+				if (a.z < z) == (b.z < z):
+					continue
+				var p := a.lerp(b, inverse_lerp(a.z, b.z, z))
+				if side * p.x > side * outer.x:
+					outer = p
+		if outer.is_zero_approx():
+			return _fail("The glasses arm has a break between frame and ear")
+		var origin := Vector3(side * 0.25, outer.y, z)
+		for j in range(0, skin_facets.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -side * Vector3.RIGHT,
+				skin_facets[j], skin_facets[j + 1], skin_facets[j + 2])
+			if hit != null:
+				min_clearance = minf(min_clearance, side * (outer.x - hit.x))
+	if min_clearance < 0.0015 or min_clearance == INF:
+		return _fail("A glasses arm entered the face: %.3f mm outer clearance" % (min_clearance * 1000.0))
+	print("Glasses arm kept %.2f mm minimum outer clearance across 35 sections." % (min_clearance * 1000.0))
 	return true
 
 
@@ -926,6 +1031,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		heads_ok = await _capture_face_sculpt(view, camera, figures)
 	if heads_ok:
 		heads_ok = await _capture_lip_contours(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_ear_profiles(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -1073,6 +1180,25 @@ func _capture_lip_contours(view: SubViewport, camera: Camera3D, figures: Array[S
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-lip-contours.png")) != OK:
 		return _fail("Could not render the distinct mouth contours")
 	print("GSA_OTA_RENDERED_LIP_CONTOURS_PASS")
+	return true
+
+
+func _capture_ear_profiles(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1200, 320)
+	camera.size = 0.26
+	camera.position = Vector3(0.0, 1.60, -5.0)
+	camera.look_at(Vector3(0.0, 1.60, 0.0))
+	for i in figures.size():
+		figures[i].visible = i == 0 or i == 2 or i == 3
+		figures[i].position.x = 0.31 if i == 0 else (-0.31 if i == 3 else 0.0)
+		figures[i].rotation_degrees.y = 75.0 if i == 0 else (-84.0 if i == 3 else -66.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-ear-profiles.png")) != OK:
+		return _fail("Could not render ears in profile with a glasses temple")
+	print("GSA_OTA_RENDERED_EAR_PROFILES_PASS")
 	return true
 
 
