@@ -600,6 +600,22 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 		var neck := mesh.mesh.surface_get_arrays(0)
 		var vertices: PackedVector3Array = neck[Mesh.ARRAY_VERTEX]
 		var weights: PackedFloat32Array = neck[Mesh.ARRAY_WEIGHTS]
+		var neck_normals: PackedVector3Array = neck[Mesh.ARRAY_NORMAL]
+		var face: MeshInstance3D = model._head_pivot.get_node("FaceSkin")
+		var head_arrays := face.mesh.surface_get_arrays(0)
+		var head_vertices: PackedVector3Array = head_arrays[Mesh.ARRAY_VERTEX]
+		var head_normals: PackedVector3Array = head_arrays[Mesh.ARRAY_NORMAL]
+		var jaw_tip := INF
+		var throat := INF
+		var throat_width := 0.0
+		for v in head_vertices:
+			if absf(v.y + 0.016) < 0.0001:
+				jaw_tip = minf(jaw_tip, v.z)
+			if v.y < -0.017:
+				throat = minf(throat, v.z)
+				throat_width = maxf(throat_width, absf(v.x))
+		if throat - jaw_tip < 0.020 or throat_width < 0.032:
+			return _fail("The throat is too far forward under the chin or pinches at the sides: profile %s, setback %.3f m, half-width %.3f m" % [model.face_id, throat - jaw_tip, throat_width])
 		var collar_pose := collar.transform
 		var bounds := collar.mesh.get_aabb()
 		var intermediate := 0
@@ -610,6 +626,8 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 			if not collar.transform.is_equal_approx(collar_pose):
 				return _fail("The collar was pulled off the shoulders")
 			var head_local := model._head_pivot.transform.affine_inverse()
+			var head_normal_basis := head_local.basis.transposed()
+			var rim_count := 0
 			var head_rigid := Transform3D(model._head_pivot.basis.orthonormalized(), model._head_pivot.position)
 			var pivot := model._head_pivot.position
 			var pose := rig.get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
@@ -625,9 +643,21 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 					if not result.is_equal_approx(head_rigid * (v - pivot)):
 						return _fail("The upper neck slipped instead of turning with the head")
 					var joined := head_local * result
-					if joined.y < 0.031 or joined.y > 0.058 or absf(joined.x) > 0.061 or absf(joined.z) > 0.059:
-						return _fail("The neck rim left the skull envelope")
+					var matched := false
+					for j in head_vertices.size():
+						if joined.distance_to(head_vertices[j]) > 0.00002:
+							continue
+						var neck_normal := (pose.basis * neck_normals[i]).normalized()
+						var head_normal := (head_normal_basis * head_normals[j]).normalized()
+						if neck_normal.dot(head_normal) > 0.99999:
+							matched = true
+							break
+					if not matched:
+						return _fail("A turning face and neck must share every rim point and normal")
+					rim_count += 1
 					largest = maxf(largest, result.distance_to(v))
+			if rim_count != 24:
+				return _fail("The head and neck did not meet along one closed 24-point rim")
 		if intermediate < 50:
 			return _fail("No blend between neck base and head")
 		model.look_sideways(0.0)
@@ -636,6 +666,7 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 	if largest < 0.023:
 		return _fail("The upper neck did not deform with head movement")
 	print("Neck upper rim moved %.3f m with the head while the collar stayed anchored." % largest)
+	print("GSA_OTA_MATCHED_HEAD_NECK_RIM_PASS")
 	print("GSA_OTA_FITTED_NECKLINE_PASS")
 	return true
 
@@ -801,16 +832,41 @@ func _verify_face_sculpt(sample: Array[StreetHuman]) -> bool:
 			if absf(p.y + 0.016) < 0.0001:
 				jaw_width = maxf(jaw_width, absf(p.x))
 		jaw_shapes[snappedf(jaw_width, 0.001)] = true
+		# Face and flexible neck are two mesh resources but one skin shell.
+		# The only open edges are the lower rim buried inside the collar.
+		var whole := PackedVector3Array()
+		var cast: Vector4 = StreetHuman.HEADS[model.face_id]
+		var rest_scale := Vector3(cast.x, cast.y, 1.0)
+		var neck: MeshInstance3D = model._body.get_node("StreetNeck")
+		# Use the actual render vertices; get_faces() rounds physics triangles
+		# before the face's cast scale is applied.
+		for part in [face, neck]:
+			var rows: Array = part.mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
+			var indices: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
+			for j in indices:
+				var point := points[j]
+				whole.append(model._head_pivot.position + point * rest_scale if part == face else point)
 		var edges := {}
-		for i in range(0, shell.size(), 3):
+		var buried := {}
+		for i in range(0, whole.size(), 3):
 			for j in 3:
-				var a := str(shell[i + j].snapped(Vector3.ONE * 0.00001))
-				var b := str(shell[i + (j + 1) % 3].snapped(Vector3.ONE * 0.00001))
+				var p := whole[i + j]
+				var q := whole[i + (j + 1) % 3]
+				var a := str(p.snapped(Vector3.ONE * 0.00001))
+				var b := str(q.snapped(Vector3.ONE * 0.00001))
 				var edge := a + "|" + b if a < b else b + "|" + a
 				edges[edge] = int(edges.get(edge, 0)) + 1
+				if is_equal_approx(p.y, 1.443) and is_equal_approx(q.y, 1.443):
+					buried[edge] = true
+		var holes := 0
 		for edge in edges:
-			if edges[edge] != 2:
-				return _fail("Sculpted facial shell had an open or overlapping seam")
+			if edges[edge] == 1 and buried.has(edge):
+				holes += 1
+			elif edges[edge] != 2:
+				return _fail("Sculpted face and neck had an open or overlapping seam: %s, face %s, adjacency %s" % [edge, model.face_id, edges[edge]])
+		if holes != 24:
+			return _fail("Only the lower rim inside the collar should be open")
 	if nose_shapes.size() != sample.size() or jaw_shapes.size() != sample.size():
 		return _fail("The cast reused a nose or jaw shape")
 	print("GSA_OTA_SCULPTED_FACE_SHELL_PASS")
@@ -1436,6 +1492,16 @@ func _capture_neckline(view: SubViewport, camera: Camera3D, figures: Array[Stree
 	var still := view.get_texture().get_image()
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-neckline.png")) != OK:
 		return _fail("Could not render the fitted collar and turning neck")
+	camera.position.y = 1.54
+	camera.look_at(Vector3(0.0, 1.54, 0.0))
+	for i in figures.size():
+		figures[i].rotation_degrees.y = [153.0, -146.0, 0.0, -169.0, 0.0, 149.0][i]
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var rear := view.get_texture().get_image()
+	if rear == null or rear.is_empty() or rear.save_png(_capture_dir.path_join("street-neckline-rear.png")) != OK:
+		return _fail("Could not render the turning neck from behind")
 	print("GSA_OTA_RENDERED_NECKLINE_PASS")
 	return true
 

@@ -141,8 +141,8 @@ func _ready() -> void:
 		Vector4(0.945, 0.141 * profile.z, 0.090 * profile.w, 0.009),
 		Vector4(0.954, 0.121 * profile.z, 0.071 * profile.w, 0.006)], pants, 12)
 	hips.name = "StreetWaist"
-	_neckline(collar, complexion, profile.x)
 	_head(complexion, hair_mat)
+	_neckline(collar, complexion, profile.x)
 
 	for side: float in [-1.0, 1.0]:
 		# Sleeves attach inside the shoulder contour at every breadth.
@@ -602,15 +602,50 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		Vector4(1.493, 0.054 * width, 0.047, 0.001)], collar, 10)
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
-	var neck := _form(_body, Vector3.ZERO, [
+	var rings: Array[Vector4] = [
 		Vector4(1.443, 0.058 * width, 0.047, 0.003),
 		Vector4(1.472, 0.053 * width, 0.046, 0.005),
-		Vector4(1.491, 0.046 * width, 0.043, 0.006),
-		Vector4(1.511, 0.042 * width, 0.040, 0.008),
-		Vector4(1.534, 0.042 * width, 0.041, 0.010),
-		Vector4(1.560, 0.047 * width, 0.045, 0.011),
-		Vector4(1.581, 0.052 * width, 0.046, 0.009)], complexion, 10,
-		PackedFloat32Array([0.0, 0.0, 0.0, 0.25, 0.62, 0.88, 1.0]))
+		Vector4(1.493, 0.039 * width, 0.038, 0.000),
+	]
+	var head_profile: Vector4 = HEADS[face_id]
+	var head_size := Vector3(head_profile.x, head_profile.y, 1.0)
+	var normal_basis := Basis.from_scale(head_size).inverse().transposed()
+	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
+	var rim := Face.neck_rim(face_mesh.mesh)
+	var top := 5
+	var neck_points := PackedVector3Array()
+	var rim_normals := PackedVector3Array()
+	for i in Face.SEGMENTS:
+		var theta := TAU * i / Face.SEGMENTS
+		for ring in rings:
+			neck_points.append(_vertex(ring, theta))
+		var join := _head_pivot.position + rim[0][i] * head_size
+		neck_points.append(_vertex(rings[-1], theta).lerp(join, 0.34))
+		neck_points.append(_vertex(rings[-1], theta).lerp(join, 0.70))
+		neck_points.append(join)
+		rim_normals.append((normal_basis * rim[1][i]).normalized())
+	var skin_weights := PackedFloat32Array([0.0, 0.0, 0.0, 0.29, 0.71, 1.0])
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in top:
+		for side in Face.SEGMENTS:
+			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1),
+					Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+				var step := (side + corner.x) % Face.SEGMENTS
+				var level := row + corner.y
+				var i := step * (top + 1) + level
+				var n := rim_normals[step]
+				if level < top:
+					var a := ((step + Face.SEGMENTS - 1) % Face.SEGMENTS) * (top + 1) + level
+					var b := ((step + 1) % Face.SEGMENTS) * (top + 1) + level
+					var slope := neck_points[i + 1] - neck_points[i - (1 if level > 0 else 0)]
+					n = slope.cross(neck_points[b] - neck_points[a]).normalized()
+					if level >= 3:
+						n = n.slerp(rim_normals[step], 0.28 if level == 3 else 0.62).normalized()
+				surface.set_normal(n)
+				_limb_weights(surface, skin_weights[level])
+				surface.add_vertex(neck_points[i])
+	var neck := _finish_form(surface, _body, Vector3.ZERO, complexion)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 
 
