@@ -26,6 +26,7 @@ var attention_target: CharacterBody3D
 var _glance_time := 0.0
 var _glance_yaw := 0.0
 var _eye_yaw := 0.0
+var _notice_expression := 0.0
 var _noticed := false
 
 var _route_length := 0.0
@@ -92,7 +93,11 @@ func _physics_process(delta: float) -> void:
 	var eye_target := clampf(yaw - _glance_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT) \
 		if _glance_time > 0.0 else 0.0
 	_eye_yaw = move_toward(_eye_yaw, eye_target, delta * 12.0)
-	_avatar.look_sideways(_glance_yaw, _eye_yaw)
+	# Startle is too strong for an ordinary sidewalk encounter. Lift a brow
+	# on first notice, then let the expression settle before sight moves on.
+	var reaction := smoothstep(0.35, 0.68, _glance_time) if visible else 0.0
+	_notice_expression = move_toward(_notice_expression, reaction, delta * (5.5 if reaction > _notice_expression else 3.0))
+	_avatar.look_sideways(_glance_yaw, _eye_yaw, _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
 
 
