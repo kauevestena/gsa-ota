@@ -50,6 +50,7 @@ const STANCE_FRACTION := 0.55
 const JOG_CYCLE_METRES := 2.36
 const JOG_STANCE := 0.31
 const UPPER_ARM := 0.266
+const DOCK_TEE_CUFF := -0.190
 const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
 
 static var _close_crop_points := PackedVector3Array()
@@ -210,22 +211,28 @@ func _pose_eyelids(closure: float) -> void:
 func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	rig.add_bone("ShoulderSeam")
-	var rolled := variant == 2 or variant == 4
+	var short := not surveyor and variant == 2
+	var rolled := not surveyor and variant == 4
 	var cuff := Vector4(-0.341, 0.045, 0.044, -0.006) if rolled else Vector4(-0.457, 0.037, 0.039, -0.009)
+	if short:
+		cuff = Vector4(DOCK_TEE_CUFF, 0.057, 0.058, 0.003)
 	var sleeve_rings: Array[Vector4] = [cuff,
 		Vector4(cuff.x + 0.016, cuff.y + 0.003, cuff.z + 0.003, cuff.w)]
-	var sleeve_weights := PackedFloat32Array([1.0, 1.0])
-	if not rolled:
-		sleeve_rings.append(Vector4(-0.376, 0.046, 0.045, -0.004))
-		sleeve_weights.append(1.0)
+	var sleeve_weights := PackedFloat32Array([0.0, 0.0] if short else [1.0, 1.0])
+	if not short:
+		if not rolled:
+			sleeve_rings.append(Vector4(-0.376, 0.046, 0.045, -0.004))
+			sleeve_weights.append(1.0)
+		sleeve_rings.append_array([
+			Vector4(-0.317, 0.048, 0.050, -0.001), Vector4(-0.291, 0.050, 0.053, 0.002),
+			Vector4(-0.266, 0.052, 0.055, 0.003), Vector4(-0.239, 0.054, 0.057, 0.003),
+			Vector4(-0.212, 0.057, 0.059, 0.003)])
+		sleeve_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0])
 	sleeve_rings.append_array([
-		Vector4(-0.317, 0.048, 0.050, -0.001), Vector4(-0.291, 0.050, 0.053, 0.002),
-		Vector4(-0.266, 0.052, 0.055, 0.003), Vector4(-0.239, 0.054, 0.057, 0.003),
-		Vector4(-0.212, 0.057, 0.059, 0.003), Vector4(-0.160, 0.061, 0.063, 0.003),
-		Vector4(-0.074, 0.065, 0.067, 0.005), Vector4(-0.033, 0.069, 0.072, 0.006),
-		Vector4(0.012, 0.063, 0.065, 0.007), Vector4(0.040, 0.050, 0.054, 0.008),
-		Vector4(0.055, 0.033, 0.040, 0.009)])
-	sleeve_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+		Vector4(-0.160, 0.061, 0.063, 0.003), Vector4(-0.074, 0.065, 0.067, 0.005),
+		Vector4(-0.033, 0.069, 0.072, 0.006), Vector4(0.012, 0.063, 0.065, 0.007),
+		Vector4(0.040, 0.050, 0.054, 0.008), Vector4(0.055, 0.033, 0.040, 0.009)])
+	sleeve_weights.append_array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	var seam_weights := PackedFloat32Array()
 	seam_weights.resize(sleeve_rings.size())
 	for i in 4:
@@ -241,12 +248,20 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		Vector4(-0.555, 0.016, 0.032, -0.017), Vector4(-0.539, 0.019, 0.034, -0.018),
 		Vector4(-0.519, 0.020, 0.033, -0.017), Vector4(-0.498, 0.024, 0.027, -0.014),
 		Vector4(-0.473, 0.030, 0.034, -0.012)]
-	if rolled:
+	var skin_weights := PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
+	if rolled or short:
 		skin_rings.append(Vector4(-0.406, 0.037, 0.040, -0.007))
+		skin_weights.append(1.0)
+	if short:
+		# The elbow crease moves onto bare skin; preserve the same three
+		# bend-weight rings and carry the garment seam on the upper arm.
+		skin_rings.append_array([
+			Vector4(-0.317, 0.041, 0.046, -0.001), Vector4(-0.291, 0.043, 0.046, 0.002),
+			Vector4(-UPPER_ARM, 0.043, 0.046, 0.003), Vector4(-0.239, 0.048, 0.050, 0.003),
+			Vector4(-0.212, 0.053, 0.055, 0.003)])
+		skin_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0])
 	skin_rings.append(cuff)
-	var skin_weights := PackedFloat32Array()
-	skin_weights.resize(skin_rings.size())
-	skin_weights.fill(1.0)
+	skin_weights.append(0.0 if short else 1.0)
 	var skin_surface := SurfaceTool.new()
 	skin_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1)
