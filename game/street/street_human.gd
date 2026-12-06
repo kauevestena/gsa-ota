@@ -35,6 +35,7 @@ var _leg_rig := Node3D.new()
 var _ankles: Array[Node3D] = []
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
+var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
 var _elbows: Array[Node3D] = []
 
@@ -98,15 +99,8 @@ func _ready() -> void:
 			Vector4(-0.321, 0.021, 0.024, -0.026), Vector4(-0.269, 0.033, 0.033, -0.022),
 			Vector4(-0.218, 0.029, 0.028, -0.017)], complexion, 7)
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083, HIP_HEIGHT, 0.006))
-		_form(hip, Vector3.ZERO, [
-			Vector4(-0.469, 0.055, 0.054, -0.015), Vector4(-0.407, 0.066, 0.066, -0.012),
-			Vector4(-0.253, 0.071, 0.076, -0.004),
-			Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)], pants, 7)
+		_trouser_rigs.append(_trouser_leg(hip, pants))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
-		_form(knee, Vector3.ZERO, [
-			Vector4(-0.381, 0.046, 0.052, 0.004), Vector4(-0.211, 0.056, 0.061, 0.014),
-			Vector4(-0.078, 0.063, 0.066, 0.009), Vector4(0.002, 0.066, 0.067, 0),
-			Vector4(0.054, 0.054, 0.055, 0.001)], pants, 7)
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
 		_form(ankle, Vector3.UP * SHIN, [
 			Vector4(-0.453, 0.059, 0.126, -0.057), Vector4(-0.421, 0.063, 0.128, -0.057),
@@ -118,13 +112,43 @@ func _ready() -> void:
 		_elbows.append(elbow)
 
 
+func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
+	# One continuous garment, with three transition rings around the knee.
+	# Keep the ankle and existing foot contacts under the gameplay rig.
+	var rig := Skeleton3D.new()
+	rig.name = "TrouserRig"
+	rig.add_bone("UpperLeg")
+	rig.add_bone("LowerLeg")
+	rig.set_bone_parent(1, 0)
+	rig.set_bone_rest(1, Transform3D(Basis.IDENTITY, Vector3.DOWN * THIGH))
+	rig.reset_bone_poses()
+	hip.add_child(rig)
+	var leg := _form(hip, Vector3.ZERO, [
+		Vector4(-0.805, 0.046, 0.052, 0.004), Vector4(-0.635, 0.056, 0.061, 0.014),
+		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
+		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
+		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
+		Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)],
+		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0]))
+	leg.name = "TrouserCloth"
+	leg.skin = rig.create_skin_from_rest_transforms()
+	leg.skeleton = leg.get_path_to(rig)
+	leg.custom_aabb = AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69))
+	return rig
+
+
+func _bend_knee(side: int, angle: float) -> void:
+	_knees[side].rotation.x = angle
+	_trouser_rigs[side].set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, angle))
+
+
 func stride(phase: float, amount: float, leg_swing: float) -> void:
 	_swing_upper_body(phase, amount)
 	_leg_rig.transform = _body.transform
 	for side in 2:
 		var step := sin(phase + PI * side)
 		_hips[side].rotation.x = step * amount * leg_swing
-		_knees[side].rotation.x = -maxf(0.0, step) * 0.31 * amount
+		_bend_knee(side, -maxf(0.0, step) * 0.31 * amount)
 		_ankles[side].rotation.x = 0.0
 
 
@@ -159,7 +183,7 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 		(2.0 * THIGH * SHIN), -1.0, 1.0))
 	var hip := atan2(-back, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
 	_hips[side].rotation.x = hip
-	_knees[side].rotation.x = -bend
+	_bend_knee(side, -bend)
 	_ankles[side].rotation.x = bend - hip + roll
 
 
@@ -335,7 +359,7 @@ func _material(color: Color) -> StandardMaterial3D:
 
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
-		material: Material, sides := 9) -> MeshInstance3D:
+		material: Material, sides := 9, skin_weights := PackedFloat32Array()) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:
@@ -354,6 +378,8 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 				surface.set_normal(radial.slide(incline).normalized())
 				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
 				surface.set_uv(Vector2(angle / TAU, 1.0 - height_uv))
+				if not skin_weights.is_empty():
+					_leg_weights(surface, skin_weights[row if i in [0, 1, 3] else row + 1])
 				surface.add_vertex(vertices[i])
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
@@ -368,6 +394,8 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 			for point in points:
 				surface.set_normal(normal)
 				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
+				if not skin_weights.is_empty():
+					_leg_weights(surface, skin_weights[end])
 				surface.add_vertex(point)
 	surface.index()
 	var part := MeshInstance3D.new()
@@ -376,6 +404,11 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 	part.material_override = material
 	parent.add_child(part)
 	return part
+
+
+func _leg_weights(surface: SurfaceTool, lower: float) -> void:
+	surface.set_bones(PackedInt32Array([0, 1, 0, 0]))
+	surface.set_weights(PackedFloat32Array([1.0 - lower, lower, 0.0, 0.0]))
 
 
 func _vertex(ring: Vector4, angle: float) -> Vector3:

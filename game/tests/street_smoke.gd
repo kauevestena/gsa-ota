@@ -93,7 +93,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	for model in sample:
 		outfits[model.outfit_id] = true
 		heads[model.face_id] = true
-		if not _verify_face_paint(model):
+		if not _verify_face_paint(model) or not _verify_knee_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
@@ -112,6 +112,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_STREET_FACES_PASS ", heads.keys())
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
+	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
 	if _capture_dir.is_empty():
 		return true
@@ -140,6 +141,66 @@ func _verify_face_paint(model: StreetHuman) -> bool:
 			if not attached:
 				return _fail("Painted facial detail floated above the cheek: %s at %s" % [model.face_id, point])
 	return painted >= 7 or _fail("Face lost its painted eyes, brows or mouth")
+
+
+func _verify_knee_cloth(model: StreetHuman) -> bool:
+	for side in 2:
+		var leg: MeshInstance3D = model._hips[side].get_node_or_null("TrouserCloth")
+		var rig := model._trouser_rigs[side]
+		if leg == null or leg.get_node_or_null(leg.skeleton) != rig or leg.get_skin_reference() == null:
+			return _fail("Trouser mesh was not bound to its knee")
+		var arrays := leg.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		if weights.size() != vertices.size() * 4 or leg.skin.get_bind_count() != 2:
+			return _fail("Trouser rings did not carry both bone weights")
+		var original_bend := model._knees[side].rotation.x
+		model._bend_knee(side, -0.72)
+		rig.force_update_all_bone_transforms()
+		var transform := rig.get_bone_global_pose(1) * leg.skin.get_bind_pose(1)
+		var longest_cuff_move := 0.0
+		var blend_rings := {}
+		for i in vertices.size():
+			var weight := weights[i * 4 + 1]
+			var vertex := vertices[i]
+			if absf(weight + weights[i * 4] - 1.0) > 0.00004:
+				return _fail("Garment skin weights did not add to one")
+			if weight > 0.01 and weight < 0.99:
+				blend_rings[snappedf(vertex.y, 0.001)] = true
+			elif vertex.y < -0.80 and weight > 0.99:
+				longest_cuff_move = maxf(longest_cuff_move, vertex.distance_to(transform * vertex))
+			elif vertex.y > -0.30 and weight > 0.001:
+				return _fail("Knee bend incorrectly pulled the upper leg")
+		model._bend_knee(side, original_bend)
+		if blend_rings.size() < 3 or longest_cuff_move < 0.24:
+			return _fail("Trouser cloth did not blend across the knee while following the shin")
+	return true
+
+
+func _verify_rendered_knee_skeleton(model: StreetHuman) -> bool:
+	# The dummy headless renderer cannot bake matrices. This runs in the
+	# graphical job, against the skin actually used by the mesh instance.
+	var mesh: MeshInstance3D = model._hips[0].get_node("TrouserCloth")
+	var skinned := mesh.bake_mesh_from_current_skeleton_pose()
+	if skinned == null:
+		return _fail("Could not bake the rendered trouser pose")
+	var arrays := mesh.mesh.surface_get_arrays(0)
+	var before: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var after: PackedVector3Array = skinned.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var matrix := model._trouser_rigs[0].get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
+	if before.size() != after.size():
+		return _fail("Knee pose changed the garment topology")
+	var biggest_motion := 0.0
+	for i in before.size():
+		var expected := before[i].lerp(matrix * before[i], weights[i * 4 + 1])
+		if expected.distance_to(after[i]) > 0.001:
+			return _fail("Rendered trouser vertices did not follow the knee weights")
+		biggest_motion = maxf(biggest_motion, before[i].distance_to(after[i]))
+	if biggest_motion < 0.13:
+		return _fail("The graphics job rendered a rigid, unbent trouser leg")
+	print("GSA_OTA_RENDERED_KNEE_CLOTH_PASS")
+	return true
 
 
 func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
@@ -222,6 +283,7 @@ func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
 	camera.look_at(Vector3(0, 0.59, 0))
 	var shoe_stage := Node3D.new()
 	view.add_child(shoe_stage)
+	var bent_model: StreetHuman
 	for i in 4:
 		var model := StreetHuman.new()
 		model.variant = 2
@@ -231,6 +293,8 @@ func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
 		model.trousers = Color("#424950")
 		shoe_stage.add_child(model)
 		model.walk(float(i) * 0.95 * 0.125, 1.0)
+		if i == 3:
+			bent_model = model
 	var stage_floor := MeshInstance3D.new()
 	var floor_plane := PlaneMesh.new()
 	floor_plane.size = Vector2(20, 20)
@@ -243,7 +307,10 @@ func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
+	var valid_pose := _verify_rendered_knee_skeleton(bent_model)
 	shoe_stage.queue_free()
+	if not valid_pose:
+		return false
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-plant-and-swing.png")) != OK:
 		return _fail("Could not render stance and swing phases")
 	return true
