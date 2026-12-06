@@ -51,6 +51,7 @@ const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
+var _waist_rig: Skeleton3D
 var _leg_rig := Node3D.new()
 var _ankles: Array[Node3D] = []
 var _hips: Array[Node3D] = []
@@ -78,20 +79,25 @@ func _ready() -> void:
 	var collar := _material(jacket.lightened(0.15))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
 	var upper_shoulder := 1.414 + 0.029 * (profile.x - 1.0)
+	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
 	var torso := _form(_body, Vector3.ZERO, [
-		Vector4(0.886, 0.153 * profile.z, 0.103 * profile.w, 0.013),
-		Vector4(0.914, 0.157 * profile.z, 0.106 * profile.w, 0.012),
+		Vector4(0.891, 0.138 * profile.z, 0.088 * profile.w, 0.012),
+		Vector4(0.904, 0.158 * profile.z, 0.107 * profile.w, 0.013),
+		Vector4(0.932, 0.160 * profile.z, 0.109 * profile.w, 0.011),
+		Vector4(0.975, 0.155 * lerpf(profile.z, profile.y, 0.54), 0.104 * profile.w, 0.008),
 		Vector4(1.035, 0.157 * profile.y, 0.103 * profile.w, 0.006),
 		Vector4(1.160, 0.164 * lerpf(profile.y, profile.x, 0.43), 0.110 * profile.w, -0.005),
 		Vector4(1.317, 0.185 * profile.x, 0.119 * profile.w, -0.008),
 		Vector4(1.363, 0.191 * profile.x, 0.111 * profile.w, -0.004),
 		Vector4(upper_shoulder, 0.158 * profile.x, 0.089 * profile.w, 0.006),
-		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12)
-	torso.name = "StreetTorso"
+		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12,
+		PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0]))
+	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	var hips := _form(_leg_rig, Vector3.ZERO, [
 		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
 		Vector4(0.902, 0.148 * profile.z, 0.097 * profile.w, 0.013),
-		Vector4(0.961, 0.147 * profile.z, 0.094 * profile.w, 0.007)], pants, 12)
+		Vector4(0.945, 0.141 * profile.z, 0.090 * profile.w, 0.009),
+		Vector4(0.954, 0.121 * profile.z, 0.071 * profile.w, 0.006)], pants, 12)
 	hips.name = "StreetWaist"
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.413, 0.084, 0.070, 0.001), Vector4(1.475, 0.070, 0.061, 0),
@@ -245,10 +251,19 @@ func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
-		Vector4(-0.061, 0.078, 0.090, 0.003), Vector4(0.054, 0.068, 0.081, 0.004)],
-		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0]))
+		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
+		Vector4(0.032, 0.050, 0.055, 0.004)],
+		pants, 8, PackedFloat32Array([1.0, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]))
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+# The hem follows the pelvis without dragging along the shoes or the jacket's
+# shoulders. Sway is distributed across the fabric instead of at a rigid seam.
+func _fit_waist() -> void:
+	var pelvis := _body.transform.affine_inverse() * _leg_rig.transform
+	_waist_rig.set_bone_pose_position(1, pelvis.origin)
+	_waist_rig.set_bone_pose_rotation(1, pelvis.basis.get_rotation_quaternion())
 
 
 func _bend_knee(side: int, angle: float) -> void:
@@ -259,6 +274,7 @@ func _bend_knee(side: int, angle: float) -> void:
 func stride(phase: float, amount: float, leg_swing: float) -> void:
 	_swing_upper_body(phase, amount)
 	_leg_rig.transform = _body.transform
+	_fit_waist()
 	for side in 2:
 		var step := sin(phase + PI * side)
 		_hips[side].rotation.x = step * amount * leg_swing
@@ -277,6 +293,7 @@ func walk(distance: float, amount: float) -> void:
 	_body.position.y = -dip
 	_leg_rig.position.y = -dip
 	_leg_rig.rotation = Vector3.ZERO
+	_fit_waist()
 	for side in 2:
 		var foot_phase := fposmod(cycle + 0.5 * side, 1.0)
 		var stance_edge := stride_length * STANCE_FRACTION * 0.5
@@ -295,6 +312,7 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> v
 	stride(0.0, 0.0, 0.0)
 	var steer_amount := clampf(steer, -1.0, 1.0)
 	_body.rotation.x = -0.065
+	_fit_waist()
 	_head_pivot.rotation.y = steer_amount * 0.12
 	_head_pivot.rotation.x = 0.04
 	for side in 2:
@@ -347,6 +365,7 @@ func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 	var before := _body.basis * spine
 	_body.rotation.x = -0.11 * amount
 	_body.position += before - _body.basis * spine
+	_fit_waist()
 	var edge := JOG_CYCLE_METRES * JOG_STANCE * 0.5
 	for side in 2:
 		var phase := fposmod(cycle + 0.5 * side, 1.0)
@@ -429,6 +448,7 @@ func rest(seconds: float, strength: float) -> void:
 	_body.rotation.z -= 0.037 * shift * weight
 	_body.position += before - _body.basis * pivot
 	_body.position += Vector3(0.010 * shift, 0.005 * breath, -0.003 * breath) * weight
+	_fit_waist()
 	for side in 2:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
