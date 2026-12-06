@@ -94,6 +94,7 @@ func _cannot_enter_through_wall(walker: CharacterBody3D, car: SurveyCar) -> bool
 
 func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	var engine: AudioStreamPlayer = current_scene.get_node("VehicleAudio/Engine")
+	var scrub: AudioStreamPlayer = current_scene.get_node("VehicleAudio/CornerScrub")
 	await _tap(KEY_E)
 	await process_frame
 	if DisplayServer.get_name() != "headless" and not engine.playing:
@@ -128,10 +129,16 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Player could exit the car while moving")
 	if engine.pitch_scale <= idle_pitch:
 		return _fail("Engine pitch did not respond to acceleration")
+	if scrub.volume_db > -55.0:
+		return _fail("Corner scrub is audible while accelerating straight")
 	var yaw := car.rotation.y
 	_key(KEY_D, true)
 	for frame in range(22):
 		await physics_frame
+	if scrub.volume_db > -40.0 and car.steering_yaw_rate > 0.0:
+		print("GSA_OTA_CORNER_SCRUB_PASS")
+	else:
+		return _fail("Corner scrub did not respond to a moving turn")
 	_key(KEY_D, false)
 	_key(KEY_W, false)
 	if is_equal_approx(car.rotation.y, yaw):
@@ -149,6 +156,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Brake lenses did not light while slowing")
 	for frame in range(75):
 		await physics_frame
+	if scrub.volume_db > -55.0:
+		return _fail("Corner scrub is audible at a stop")
 	if not is_zero_approx(car.speed) or not lamps.emission_enabled:
 		return _fail("The car must stop with the brake lenses still lit")
 	if not await _capture("brake-held"):
@@ -199,8 +208,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	await process_frame
 	if car.occupied or not walker.visible:
 		return _fail("Could not exit the stopped car")
-	if engine.playing:
-		return _fail("Engine sound stayed active after car exit")
+	if engine.playing or scrub.playing:
+		return _fail("Vehicle sound stayed active after car exit")
 	return true
 
 
