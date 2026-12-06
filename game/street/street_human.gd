@@ -2,11 +2,15 @@ extends Node3D
 ## Original low-poly street character. Geometry is in metres, with -Z forward.
 ## Tapered cross-sections retain a PS2-era silhouette without cube limbs.
 
+const Wardrobe = preload("res://street/street_wardrobe.gd")
+
 var jacket := Color("#59624f")
 var trousers := Color("#3a454c")
 var skin := Color("#a67f61")
 var hair := Color("#392f2b")
 var variant := 0
+var surveyor := false
+var outfit_id := ""
 
 var _body := Node3D.new()
 var _hips: Array[Node3D] = []
@@ -17,8 +21,15 @@ var _elbows: Array[Node3D] = []
 
 func _ready() -> void:
 	add_child(_body)
-	var cloth := _material(jacket)
-	var seams := _material(jacket.darkened(0.19))
+	var top_style := variant % Wardrobe.LOOKS.size()
+	outfit_id = "survey vest" if surveyor else Wardrobe.LOOKS[top_style]
+	var cloth_tone := Wardrobe.cloth_tone(jacket, top_style, surveyor)
+	var cloth := _material(cloth_tone)
+	var top := _material(Color.WHITE)
+	top.resource_name = outfit_id
+	top.albedo_texture = Wardrobe.texture(cloth_tone, top_style, surveyor)
+	top.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var seams := _material(cloth_tone.darkened(0.12))
 	var pants := _material(trousers)
 	var shoes := _material(trousers.darkened(0.52))
 	var complexion := _material(skin)
@@ -29,7 +40,7 @@ func _ready() -> void:
 	_form(_body, Vector3.ZERO, [
 		Vector4(0.89, 0.154 * build, 0.103, 0.015), Vector4(1.02, 0.159 * build, 0.101, 0.003),
 		Vector4(1.18, 0.169 * build, 0.103, -0.009), Vector4(1.36, 0.200 * build, 0.116, -0.006),
-		Vector4(1.43, 0.175 * build, 0.093, 0.006), Vector4(1.48, 0.075, 0.065, 0.003)], cloth)
+		Vector4(1.43, 0.175 * build, 0.093, 0.006), Vector4(1.48, 0.075, 0.065, 0.003)], top)
 	_form(_body, Vector3.ZERO, [
 		Vector4(0.86, 0.124, 0.079, 0.011), Vector4(0.91, 0.152, 0.100, 0.013),
 		Vector4(0.99, 0.151, 0.092, 0.004)], pants)
@@ -39,6 +50,11 @@ func _ready() -> void:
 	_form(_body, Vector3.ZERO, [
 		Vector4(1.44, 0.053, 0.050, 0), Vector4(1.57, 0.053, 0.048, -0.008)], complexion)
 	_head(complexion, hair_mat)
+	if not surveyor and variant == 2:
+		_form(_body, Vector3.ZERO, [
+			Vector4(1.658, 0.081, 0.094, 0.006), Vector4(1.693, 0.086, 0.098, 0.006),
+			Vector4(1.747, 0.070, 0.077, 0.012), Vector4(1.773, 0.020, 0.031, 0.015)],
+			_material(Color("#535052")), 10)
 	for side: float in [-1.0, 1.0]:
 		var shoulder := _pivot(_body, Vector3(side * 0.174 * build, 1.368, -0.001))
 		shoulder.rotation.z = side * 0.125
@@ -84,13 +100,16 @@ func _ready() -> void:
 
 
 func stride(phase: float, amount: float, leg_swing: float) -> void:
-	_body.position.y = (0.007 + 0.016 * absf(sin(phase))) * amount
+	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
+	_body.position.y = (0.005 + 0.018 * absf(sin(phase))) * amount
+	_body.rotation.y = -sin(phase) * 0.044 * amount
+	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
 	for side in 2:
 		var step := sin(phase + PI * side)
 		_hips[side].rotation.x = step * amount * leg_swing
 		_knees[side].rotation.x = -maxf(0.0, step) * 0.31 * amount
-		_shoulders[side].rotation.x = -step * 0.30 * amount
-		_elbows[side].rotation.x = 0.09 + maxf(0.0, -step) * 0.19 * amount
+		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount
+		_elbows[side].rotation.x = 0.10 + step_offset + maxf(0.0, -step) * 0.17 * amount
 
 
 func _head(complexion: Material, hair_mat: Material) -> void:
@@ -156,6 +175,8 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 				var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
 				var incline := (_vertex(upper, angle) - _vertex(lower, angle)).normalized()
 				surface.set_normal(radial.slide(incline).normalized())
+				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
+				surface.set_uv(Vector2(angle / TAU, 1.0 - height_uv))
 				surface.add_vertex(vertices[i])
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
@@ -169,6 +190,7 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 				points.reverse()
 			for point in points:
 				surface.set_normal(normal)
+				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
 				surface.add_vertex(point)
 	surface.index()
 	var part := MeshInstance3D.new()

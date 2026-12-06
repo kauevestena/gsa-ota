@@ -4,6 +4,10 @@ The original 2001 PlayStation 2 release of GTA III is the primary reference for 
 
 Use the [original PlayStation 2 screenshot gallery](https://thegta.wiki/wiki/grand-theft-auto-iii/screenshots/) to align on street composition, asset treatment and atmosphere. For camera and driving review, identify gameplay footage from the same release and record the source and timecodes. Use public references for comparison and track the origin and redistribution terms of assets included in the build.
 
+### Character readability target
+
+Use the original PS2 **San Andreas** as the quality bar for the people, while retaining GTA III as the reference for the streets, lighting and camera. From the normal walking or driving view, the surveyor should be recognisable by field clothing, and residents by their silhouette, clothes and gait rather than just a recolour. Keep all characters and clothing artwork original. A lineup checks close details; a normal-route recording and hands-on review check what actually reads at gameplay distance.
+
 ## First playable block
 
 Start with one compact mixed-use block and a connected driving loop with at least one intersection, a side street or alley and a recognizable landmark. Enter from the title screen, walk to the survey car, drive the loop, and stop for several views of the target facade. If the art or driving falls short, keep the area small and improve it before expanding the map or doing broad MTA feature catch-up.

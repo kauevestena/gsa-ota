@@ -21,6 +21,7 @@ func _ready() -> void:
 	collision.shape = _capsule
 	add_child(collision)
 	_avatar.name = "StreetHuman"
+	_avatar.surveyor = true
 	_avatar.position.y = -0.90
 	add_child(_avatar)
 	if DisplayServer.get_name() != "headless":

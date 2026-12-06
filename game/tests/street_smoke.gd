@@ -78,7 +78,9 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	for pedestrian in current_scene.get_node("Pedestrians").get_children():
 		sample.append(pedestrian.get_node("StreetHuman"))
 	var triangle_count := 0
+	var outfits := {}
 	for model in sample:
+		outfits[model.outfit_id] = true
 		var hips_before := model._hips[0].rotation.x
 		model.stride(PI / 2.0, 1.0, 0.4)
 		if is_equal_approx(hips_before, model._hips[0].rotation.x) or model._knees[0].rotation.x >= 0.0:
@@ -88,6 +90,9 @@ func _verify_street_humans(walker: Node3D) -> bool:
 			if not part.mesh is ArrayMesh:
 				return _fail("The street character still uses untapered primitive parts")
 			triangle_count += floori(part.mesh.get_faces().size() / 3.0)
+	if outfits.size() != sample.size() or not outfits.has("survey vest"):
+		return _fail("The surveyor and all five pedestrians need distinct outfits")
+	print("GSA_OTA_STREET_WARDROBE_PASS ", outfits.keys())
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
@@ -112,7 +117,7 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	view.add_child(stage)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 2.25
+	camera.size = 2.58
 	view.add_child(camera)
 	camera.position = Vector3(0, 1.12, -5)
 	camera.look_at(Vector3(0, 0.875, 0))
@@ -122,17 +127,18 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	light.light_energy = 1.25
 	light.light_color = Color("#fff1d8")
 	view.add_child(light)
-	for i in 3:
-		var original := sample[[0, 2, 4][i]]
+	for i in sample.size():
+		var original := sample[i]
 		var model := StreetHuman.new()
 		model.jacket = original.jacket
 		model.trousers = original.trousers
 		model.skin = original.skin
 		model.hair = original.hair
 		model.variant = original.variant
+		model.surveyor = original.surveyor
 		model.scale = original.scale
-		model.position.x = (1 - i) * 1.01
-		model.rotation_degrees.y = [-20.0, 8.0, 36.0][i]
+		model.position.x = (2.5 - i) * 0.69
+		model.rotation_degrees.y = [-14.0, 6.0, -15.0, 10.0, -22.0, 26.0][i]
 		view.add_child(model)
 		model.stride(0.70 + i * 0.50, 0.65, 0.28)
 	for frame in 6:
