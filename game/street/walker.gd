@@ -11,6 +11,10 @@ var _avatar := StreetHuman.new()
 var _gait := 0.0
 var _stride := 0.0
 var _rest_clock := 0.0
+var _cut_dip := 0.0
+var _in_stance := [false, false]
+var _shoe_held := [false, false]
+var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _capsule := CapsuleShape3D.new()
 var _footsteps: FootstepAudio
 
@@ -40,6 +44,8 @@ func set_riding(riding: bool) -> void:
 	velocity = Vector3.ZERO
 	if riding:
 		_stride = 0.0
+		_clear_contacts()
+		_cut_dip = 0.0
 		_gait = 0.0
 		_rest_clock = 0.0
 	if _footsteps != null:
@@ -84,13 +90,51 @@ func _physics_process(delta: float) -> void:
 		var error := absf(angle_difference(_avatar.rotation.y, heading))
 		alignment = 1.0 - smoothstep(0.12, 0.85, error)
 	_gait = move_toward(_gait, float(moving), delta * 8.0)
-	_avatar.jog(_stride, _gait * alignment)
+	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
+	var jog_strength := _gait * maxf(alignment, support_weight)
+	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
+	_avatar.jog(_stride, jog_strength, _cut_dip)
+	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
 	var contact := _contact_index(_stride)
 	if _footsteps != null and is_on_floor() and contact > old_contact and alignment > 0.55 and _gait > 0.45:
 		_footsteps.landing(contact % 2 == 0)
 	_rest_clock += delta
 	_avatar.rest(_rest_clock, 1.0 - _gait if is_on_floor() else 0.0)
 	_update_camera(delta)
+
+
+func _clear_contacts() -> void:
+	for side in 2:
+		_in_stance[side] = false
+		_shoe_held[side] = false
+
+
+func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float) -> void:
+	if not moving_on_ground or _gait < 0.98:
+		_clear_contacts()
+		return
+	for side in 2:
+		var phase := fposmod(_stride / StreetHuman.JOG_CYCLE_METRES + 0.5 * side, 1.0)
+		var on_ground := phase < StreetHuman.JOG_STANCE
+		var nominal := _avatar._ankles[side].global_transform
+		if on_ground and not _in_stance[side]:
+			_shoe_held[side] = alignment > 0.94
+			_planted_shoes[side] = nominal
+		_in_stance[side] = on_ground
+		if not on_ground:
+			_shoe_held[side] = false
+		elif _shoe_held[side]:
+			# Let the foot release into its swing arc at the end of support.
+			var release := smoothstep(0.73, 1.0, phase / StreetHuman.JOG_STANCE)
+			var target := _planted_shoes[side].interpolate_with(nominal, release)
+			var drop := _avatar.jog_support_drop(side, target)
+			if drop > 0.0001 and drop + _cut_dip <= 0.056:
+				# Bend into a sharp cut before releasing; the collision body
+				# keeps moving immediately at the original speed.
+				_cut_dip += drop
+				_avatar.jog(_stride, jog_strength, _cut_dip)
+			if not _avatar.hold_jog_shoe(side, target):
+				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
 
 
 func _contact_index(distance: float) -> int:

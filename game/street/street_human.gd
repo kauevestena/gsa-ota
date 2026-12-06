@@ -225,7 +225,7 @@ func walk(distance: float, amount: float) -> void:
 		_place_foot(side, foot_z * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 
 
-func jog(distance: float, amount: float) -> void:
+func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 	var cycle := distance / (JOG_CYCLE_METRES * scale.x)
 	var arm_phase := TAU * (cycle + 0.5 - JOG_STANCE * 0.5)
 	_swing_upper_body(arm_phase, amount)
@@ -234,7 +234,7 @@ func jog(distance: float, amount: float) -> void:
 	var dip := 0.101 - 0.052 * sin(PI * half_cycle / JOG_STANCE)
 	if half_cycle > JOG_STANCE:
 		dip = 0.101 - 0.067 * sin(PI * inverse_lerp(JOG_STANCE, 0.5, half_cycle))
-	dip *= amount
+	dip = dip * amount + turn_dip
 	_body.position.y = -dip
 	_leg_rig.position.y = -dip
 	_leg_rig.rotation = Vector3.ZERO
@@ -264,9 +264,35 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	var bend := acos(clampf((down * down + back * back - THIGH * THIGH - SHIN * SHIN) /
 		(2.0 * THIGH * SHIN), -1.0, 1.0))
 	var hip := atan2(-back, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
-	_hips[side].rotation.x = hip
+	_hips[side].rotation = Vector3(hip, 0, 0)
 	_bend_knee(side, -bend)
-	_ankles[side].rotation.x = bend - hip + roll
+	_ankles[side].rotation = Vector3(bend - hip + roll, 0, 0)
+
+
+func jog_support_drop(side: int, pose: Transform3D) -> float:
+	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
+	var budget := THIGH + SHIN - 0.004
+	var available_height := budget * budget - offset.x * offset.x - offset.z * offset.z
+	if available_height < 0.0:
+		return INF
+	return maxf(0.0, -offset.y - sqrt(available_height))
+
+
+func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
+	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
+	var lateral := atan2(offset.x, -offset.y)
+	var reach := offset.length()
+	if reach > THIGH + SHIN - 0.001 or absf(lateral) > 0.48 or offset.y >= 0.0:
+		return false
+	var down := Vector2(offset.x, offset.y).length()
+	var bend := acos(clampf((reach * reach - THIGH * THIGH - SHIN * SHIN) /
+		(2.0 * THIGH * SHIN), -1.0, 1.0))
+	var hip := atan2(-offset.z, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
+	_hips[side].basis = Basis(Vector3.BACK, lateral) * Basis(Vector3.RIGHT, hip)
+	_bend_knee(side, -bend)
+	# Counter the leg rotations so the shoe keeps its original world yaw too.
+	_ankles[side].basis = _knees[side].global_basis.orthonormalized().inverse() * pose.basis.orthonormalized()
+	return true
 
 
 func _swing_upper_body(phase: float, amount: float) -> void:

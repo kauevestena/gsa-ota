@@ -400,7 +400,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if not heads_ok:
 		view.queue_free()
 		return false
-	var poses_ok := await _capture_jog_poses(view, camera)
+	var poses_ok := await _capture_jog_turn(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_jog_poses(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_idle_poses(view, camera)
 	if poses_ok:
@@ -459,6 +461,51 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
 		return _fail("Could not render the cast at street-camera distance")
+	return true
+
+
+func _capture_jog_turn(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1100, 540)
+	camera.size = 2.00
+	camera.position = Vector3(0, 1.20, -5)
+	camera.look_at(Vector3(0, 0.91, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	for i in 3:
+		var group := Node3D.new()
+		group.position.x = (1.0 - i) * 0.99
+		stage.add_child(group)
+		var model := StreetHuman.new()
+		model.surveyor = true
+		group.add_child(model)
+		model.rotation_degrees.y = 14.0
+		model.jog(StreetHuman.JOG_CYCLE_METRES * 0.06, 1.0)
+		var contact := model._ankles[0].global_transform
+		model.position.x = -i * 0.077
+		model.rotation_degrees.y += i * 19.0
+		var stride := StreetHuman.JOG_CYCLE_METRES * 0.06 + i * 0.077
+		model.jog(stride, 1.0)
+		var drop := model.jog_support_drop(0, contact)
+		if drop <= 0.056:
+			model.jog(stride, 1.0, drop)
+		if not model.hold_jog_shoe(0, contact):
+			stage.queue_free()
+			return _fail("Could not pose the rendered turn around its supporting shoe")
+	var deck := MeshInstance3D.new()
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(20, 20)
+	deck.mesh = floor_mesh
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = Color("#535858")
+	deck.material_override = paint
+	stage.add_child(deck)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var frame := view.get_texture().get_image()
+	stage.queue_free()
+	if frame == null or frame.is_empty() or frame.save_png(_capture_dir.path_join("street-jog-turn.png")) != OK:
+		return _fail("Could not render the supported direction change")
 	return true
 
 
@@ -894,10 +941,13 @@ func _verify_surveyor_jog(player: Walker) -> bool:
 			previous[side] = sole
 			in_support_before[side] = supported
 		air += int(in_flight)
-	_key(KEY_W, false)
 	var distance := start.distance_to(runner.global_position)
+	var turn_ok := await _check_live_jog_turn(runner)
+	_key(KEY_W, false)
 	fixture.queue_free()
 	player.set_physics_process(true)
+	if not turn_ok:
+		return false
 	if distance < 7.3 or distance > 7.7 or contacts != 6 or support_pairs < 40 or air < 18 or \
 			slide > 0.001 or stance_gap > 0.001 or swing_peak < 0.18:
 		return _fail("Jog measured %.3fm, %d contacts, %d support, %d air, %.5fm drift, %.5fm gap, %.3fm swing" %
@@ -905,6 +955,51 @@ func _verify_surveyor_jog(player: Walker) -> bool:
 	print("GSA_OTA_SURVEYOR_JOG_PASS")
 	print("Keyboard jog travelled %.2f m with %d contacts, %.5f m support drift and %.3f m swing clearance." %
 		[distance, contacts, slide, swing_peak])
+	return true
+
+
+func _check_live_jog_turn(runner: Walker) -> bool:
+	var side := -1
+	for frame in 20:
+		var phase := fposmod(runner._stride / StreetHuman.JOG_CYCLE_METRES, 0.5)
+		var support := runner._contact_index(runner._stride) % 2
+		if phase >= 0.035 and phase <= 0.095 and runner._shoe_held[support]:
+			side = support
+			break
+		await physics_frame
+	if side < 0:
+		return _fail("Could not find a live planted foot before the turn")
+	var shoe := runner._avatar._ankles[side]
+	var planted := shoe.global_transform
+	var start := runner.global_position
+	_key(KEY_W, false)
+	_key(KEY_A, true)
+	var held_frames := 0
+	var hold_error := 0.0
+	var yaw_error := 0.0
+	var release_seen := false
+	var fastest_input := 0.0
+	for frame in 11:
+		await physics_frame
+		if frame == 0:
+			fastest_input = start.x - runner.global_position.x
+		var distance := shoe.global_position.distance_to(planted.origin)
+		if not release_seen and distance <= 0.002:
+			held_frames += 1
+			hold_error = maxf(hold_error, distance)
+			yaw_error = maxf(yaw_error, shoe.global_basis.get_rotation_quaternion().angle_to(
+				planted.basis.get_rotation_quaternion()))
+		else:
+			release_seen = true
+	_key(KEY_A, false)
+	var west := start.x - runner.global_position.x
+	if fastest_input < 0.070 or west < 0.79 or absf(start.z - runner.global_position.z) > 0.002 or \
+			held_frames < 3 or not release_seen or yaw_error > 0.002:
+		return _fail("Jog turn: first response %.4f m, travel %.4f m, %d frames of support, %.5f rad yaw" %
+			[fastest_input, west, held_frames, yaw_error])
+	print("GSA_OTA_PLANTED_JOG_TURN_PASS")
+	print("Keyboard 90-degree cut moved %.3f m immediately and held the shoe for %d frames within %.5f m." %
+		[fastest_input, held_frames, hold_error])
 	return true
 
 
