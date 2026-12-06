@@ -313,7 +313,7 @@ func _haircut(head: Node3D, paint: Material) -> void:
 				Vector4(0.099, 0.082, 0.091, 0.003), Vector4(0.168, 0.098, 0.101, 0.008),
 				Vector4(0.224, 0.092, 0.088, 0.013), Vector4(0.258, 0.060, 0.066, 0.012),
 				Vector4(0.274, 0.025, 0.030, 0.009), Vector4(0.279, 0.004, 0.006, 0.008)],
-				paint, 2, 18)
+				paint, 2, 24)
 		3:
 			var knit := _material(Color("#56535b"))
 			_form(crown, Vector3.ZERO, [
@@ -386,14 +386,17 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 		var front := maxf(0.0, -sin(theta))
 		var back := maxf(0.0, sin(theta))
 		point.y += front * (0.044 if style != 3 else 0.028) - back * (0.031 if style == 4 else 0.013)
+		if style == 3:
+			point.y += 0.017 * pow(absf(cos(theta)), 2.0)
 	if style == 1:
 		# Sweep the crown to one side with an offset wave over the temple.
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
 	elif style == 2 and row > 0 and row < 5:
-		var curl := 0.006 * sin(7.0 * theta + 0.9 * row) + 0.004 * cos(11.0 * theta - 0.7 * row)
-		point += Vector3(cos(theta) * curl, 0.5 * curl, sin(theta) * curl)
+		# Broad connected lobes read as curls even under the low-poly lighting.
+		var curl := 0.009 * sin(8.0 * theta + 0.56 * row) + 0.005 * cos(5.0 * theta - 1.3 * row)
+		point += Vector3(cos(theta) * curl, 0.78 * curl, sin(theta) * curl)
 	return point
 
 
@@ -406,6 +409,14 @@ func _glasses(head: Node3D) -> void:
 			var x := side * 0.034 + cos(angle) * 0.022
 			rim.append(Vector3(x, 0.088 + sin(angle) * 0.014, -0.099 + absf(x) * 0.19))
 		_face_line(head, rim, 0.004, frames)
+		var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
+		var ear := Vector3(side * 0.077, 0.081, 0.008)
+		var temple := _pivot(head, hinge)
+		temple.name = "GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight"
+		temple.basis = Basis(Quaternion(Vector3.UP, (ear - hinge).normalized()))
+		_form(temple, Vector3.ZERO, [
+			Vector4(0.0, 0.0028, 0.0031, 0.0),
+			Vector4(hinge.distance_to(ear), 0.0025, 0.0026, 0.0)], frames, 5)
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)

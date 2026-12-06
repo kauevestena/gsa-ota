@@ -145,7 +145,8 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 	match model.face_id:
 		0: shaped = low.z < -0.16 and high.y > 0.22
 		1: shaped = summit.x < -0.012 and high.y > 0.24
-		2: shaped = high.x - low.x > 0.18 and high.y > 0.267
+		2: shaped = high.x - low.x > 0.18 and high.y > 0.267 and \
+			model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
 		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
