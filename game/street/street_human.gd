@@ -574,7 +574,6 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	eye_paint.vertex_color_use_as_albedo = true
 	eye_paint.vertex_color_is_srgb = true
 	var brow := _material(hair.lerp(skin, 0.16))
-	var mouth := _material(skin.darkened(0.32))
 	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	for side: float in [-1.0, 1.0]:
@@ -617,11 +616,12 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector3(side * eye_spacing, y + 0.018, 0),
 			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)]), 0.004, brow, face_triangles, 0.0011)
 
-	var emotive: float = [0.003, 0.0, 0.004, -0.001, 0.002, 0.007][face_id]
-	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
-	_face_line(head, PackedVector3Array([
-		Vector3(-width, 0.022 + emotive, 0), Vector3(0, 0.022, 0),
-		Vector3(width, 0.023 + emotive, 0)]), 0.0038, mouth, face_triangles, 0.0011)
+	var lips := MeshInstance3D.new()
+	lips.name = "LipContour"
+	lips.mesh = _lip_contour(face_triangles)
+	lips.material_override = eye_paint
+	lips.set_meta("painted_on_skin", true)
+	head.add_child(lips)
 	if face_id == 2:
 		_glasses(head)
 	elif face_id == 3:
@@ -767,6 +767,33 @@ func _glasses(head: Node3D) -> void:
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
 
 
+func _lip_contour(skin_triangles: PackedVector3Array) -> ArrayMesh:
+	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
+	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
+	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
+	var lower: float = [0.0047, 0.0042, 0.0056, 0.0048, 0.0039, 0.0053][face_id]
+	var lower_tint := skin.lerp(Color("#bd7d73"), 0.26)
+	var crease := skin.darkened(0.27).lerp(Color("#75453f"), 0.20)
+	var upper_tint := skin.lerp(Color("#ad665e"), 0.22).darkened(0.12)
+	var colors: Array[Color] = [skin, lower_tint, crease, crease, upper_tint, skin]
+	var columns: Array[PackedVector3Array] = []
+	for column in 11:
+		var u := (float(column) - 5.0) / 5.0
+		var taper := pow(maxf(0.0, 1.0 - u * u), 0.80)
+		var center := 0.022 + corner_rise * u * u + 0.00055 * u
+		# Slight paired peaks form the upper lip; a fuller lower edge fades
+		# into the chin. The closed mouth keeps a narrow crease between them.
+		var bow := 0.64 + 0.36 * exp(-pow((absf(u) - 0.27) / 0.20, 2.0))
+		var top := center + upper * taper * bow
+		var bottom := center - lower * taper
+		var rows := PackedVector3Array()
+		for y: float in [bottom, lerpf(bottom, center, 0.48), center - 0.00055 * taper,
+				center + 0.00033 * taper, lerpf(top, center, 0.46), top]:
+			rows.append(_on_face(Vector3(width * u, y, 0.0), skin_triangles, 0.00145))
+		columns.append(rows)
+	return _face_ribbon(columns, colors, false, true)
+
+
 func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 	# Profile follows the skin, with separate warm lower and shaded upper
 	# margins in the same surface. A pointed aperture avoids a white bar.
@@ -787,6 +814,11 @@ func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: Pac
 		for at_y: float in [lower - 0.00105 * taper, lower, upper, upper + 0.00155 * taper]:
 			samples.append(_on_face(Vector3(x, at_y, 0.0), skin_triangles, 0.0012))
 		columns.append(samples)
+	return _face_ribbon(columns, colors, side < 0.0)
+
+
+func _face_ribbon(columns: Array[PackedVector3Array], colors: Array[Color],
+		mirrored: bool, follow_surface := false) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for column in columns.size() - 1:
@@ -801,10 +833,15 @@ func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: Pac
 				face.append_array([a, c, d])
 			if column < columns.size() - 2:
 				face.append_array([a, b, c])
-			if side < 0.0:
+			if mirrored:
 				face.reverse()
 			for index in face:
-				builder.set_normal(Vector3.FORWARD)
+				var normal := Vector3.FORWARD
+				if follow_surface and index.x > 0 and index.x < columns.size() - 1:
+					var across := columns[index.x + 1][index.y] - columns[index.x - 1][index.y]
+					var rise := columns[index.x][colors.size() - 1] - columns[index.x][0]
+					normal = rise.cross(across).normalized()
+				builder.set_normal(normal)
 				builder.set_color(colors[index.y])
 				builder.add_vertex(columns[index.x][index.y])
 	builder.index()

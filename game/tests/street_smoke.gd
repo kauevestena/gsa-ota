@@ -125,7 +125,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample):
+			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
+			not _verify_lip_contours(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -430,6 +431,44 @@ func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
 				break
 		if not touches:
 			return _fail("Blink lifted an eye detail off the face")
+	return true
+
+
+func _verify_lip_contours(sample: Array[StreetHuman]) -> bool:
+	var widths := {}
+	var corner_heights := {}
+	for model in sample:
+		var lips: MeshInstance3D = model._head_pivot.get_node_or_null("LipContour")
+		var skin_mesh: MeshInstance3D = model._head_pivot.get_node("FaceSkin")
+		if lips == null or lips.mesh.get_surface_count() != 1:
+			return _fail("Lips are missing continuous upper and lower contour paint")
+		var bounds := lips.mesh.get_aabb()
+		if bounds.size.x < 0.029 or bounds.size.x > 0.043 or bounds.size.y < 0.006 or bounds.size.y > 0.014:
+			return _fail("A lip contour lost its natural local size")
+		widths[snappedf(bounds.size.x, 0.001)] = true
+		var dark := 1.0
+		var light := 0.0
+		var data := lips.mesh.surface_get_arrays(0)
+		var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+		for color in colors:
+			dark = minf(dark, color.get_luminance())
+			light = maxf(light, color.get_luminance())
+		if light - dark < 0.12:
+			return _fail("The lips lost their shaded center crease")
+		var skin_facets := skin_mesh.mesh.get_faces()
+		var lip_facets := lips.mesh.get_faces()
+		for i in range(0, lip_facets.size(), 3):
+			var point := (lip_facets[i] + lip_facets[i + 1] + lip_facets[i + 2]) / 3.0
+			var relief := _facial_depth(skin_facets, point.x, point.y) - point.z
+			if relief <= 0.0001 or relief > 0.0030:
+				return _fail("Lip paint clipped through or floated off the face")
+			for j in 3:
+				var p := lip_facets[i + j]
+				if absf(p.x - bounds.position.x) < 0.0001:
+					corner_heights[snappedf(p.y, 0.0005)] = true
+	if widths.size() != sample.size() or corner_heights.size() < 5:
+		return _fail("The cast lost distinct mouth widths and resting expressions")
+	print("GSA_OTA_CONTOURED_LIPS_PASS")
 	return true
 
 
@@ -885,6 +924,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	var heads_ok := await _capture_head_angles(view, camera, figures)
 	if heads_ok:
 		heads_ok = await _capture_face_sculpt(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_lip_contours(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -1013,6 +1054,25 @@ func _capture_face_sculpt(view: SubViewport, camera: Camera3D, figures: Array[St
 	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-sculpted-faces.png")) != OK:
 		return _fail("Could not render the tailored faces from three-quarter views")
 	print("GSA_OTA_RENDERED_FACE_SHELL_PASS")
+	return true
+
+
+func _capture_lip_contours(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1200, 320)
+	camera.size = 0.265
+	camera.position = Vector3(0.0, 1.60, -5.0)
+	camera.look_at(Vector3(0.0, 1.60, 0.0))
+	for i in figures.size():
+		figures[i].visible = i == 0 or i == 3 or i == 5
+		figures[i].position.x = 0.32 if i == 0 else (-0.32 if i == 5 else 0.0)
+		figures[i].rotation_degrees.y = -18.0 if i == 0 else (14.0 if i == 5 else 30.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-lip-contours.png")) != OK:
+		return _fail("Could not render the distinct mouth contours")
+	print("GSA_OTA_RENDERED_LIP_CONTOURS_PASS")
 	return true
 
 
