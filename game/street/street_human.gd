@@ -59,6 +59,7 @@ var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
+var _shoulder_rest: Array[Transform3D] = []
 
 
 func _ready() -> void:
@@ -112,6 +113,7 @@ func _ready() -> void:
 		shoulder.rotation.z = side * lerpf(0.137, 0.100, inverse_lerp(0.88, 1.26, profile.x))
 		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
 			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
+		_shoulder_rest.append(shoulder.transform)
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, pants))
@@ -160,6 +162,7 @@ func _pose_eyelids(closure: float) -> void:
 
 func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
+	rig.add_bone("ShoulderSeam")
 	var rolled := variant == 2 or variant == 4
 	var cuff := Vector4(-0.341, 0.045, 0.044, -0.006) if rolled else Vector4(-0.457, 0.037, 0.039, -0.009)
 	var sleeve_rings: Array[Vector4] = [cuff,
@@ -172,10 +175,19 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		Vector4(-0.317, 0.048, 0.050, -0.001), Vector4(-0.291, 0.050, 0.053, 0.002),
 		Vector4(-0.266, 0.052, 0.055, 0.003), Vector4(-0.239, 0.054, 0.057, 0.003),
 		Vector4(-0.212, 0.057, 0.059, 0.003), Vector4(-0.160, 0.061, 0.063, 0.003),
-		Vector4(-0.033, 0.070, 0.072, 0.006), Vector4(0.044, 0.054, 0.059, 0.008)])
-	sleeve_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0, 0.0, 0.0, 0.0])
-	var sleeve := _form(shoulder, Vector3.ZERO, sleeve_rings, cloth, 8, sleeve_weights, 2)
-	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.10, -0.62, -0.40), Vector3(0.20, 0.72, 0.50)))
+		Vector4(-0.074, 0.065, 0.067, 0.005), Vector4(-0.033, 0.069, 0.072, 0.006),
+		Vector4(0.012, 0.063, 0.065, 0.007), Vector4(0.040, 0.050, 0.054, 0.008),
+		Vector4(0.055, 0.033, 0.040, 0.009)])
+	sleeve_weights.append_array([1.0, 0.82, 0.50, 0.18, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	var seam_weights := PackedFloat32Array()
+	seam_weights.resize(sleeve_rings.size())
+	for i in 4:
+		seam_weights[sleeve_rings.size() - 4 + i] = [0.18, 0.53, 0.84, 1.0][i]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2, Vector3.ZERO, 0.0, seam_weights)
+	var sleeve := _finish_form(surface, shoulder, Vector3.ZERO, cloth)
+	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	# Both surfaces end on exactly the same cuff ring and bone weights.
 	# There's no cap or hidden skin under the sleeve to poke through during a bend.
 	var skin_rings: Array[Vector4] = [
@@ -240,6 +252,17 @@ func _attach_cloth(piece: MeshInstance3D, rig: Skeleton3D, name_tag: String, bou
 
 func _bend_elbow(side: int, angle: float) -> void:
 	_arm_rigs[side].set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, angle))
+	_fit_shoulder(side)
+
+
+func _fit_shoulder(side: int) -> void:
+	# Pin the top of the sleeve to the jacket instead of turning the whole
+	# shoulder cap with the reaching arm. Elbow and hand skin are independent.
+	var fit := _shoulders[side].transform.affine_inverse() * _shoulder_rest[side]
+	var rig := _arm_rigs[side]
+	rig.set_bone_pose_position(2, fit.origin)
+	rig.set_bone_pose_rotation(2, fit.basis.orthonormalized().get_rotation_quaternion())
+	rig.set_bone_pose_scale(2, fit.basis.get_scale())
 
 
 func _trouser_leg(hip: Node3D, pants: Material) -> Skeleton3D:
@@ -452,6 +475,7 @@ func rest(seconds: float, strength: float) -> void:
 	for side in 2:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
+		_fit_shoulder(side)
 
 
 func look_sideways(yaw: float) -> void:
@@ -726,7 +750,7 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
-		caps: int, offset := Vector3.ZERO, curl := 0.0) -> void:
+		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array()) -> void:
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -749,7 +773,8 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
 				surface.set_uv(Vector2(angle / TAU, 1.0 - height_uv))
 				if not skin_weights.is_empty():
-					_limb_weights(surface, skin_weights[row if i in [0, 1, 3] else row + 1])
+					var ring_index := row if i in [0, 1, 3] else row + 1
+					_limb_weights(surface, skin_weights[ring_index], seam[ring_index] if not seam.is_empty() else 0.0)
 				surface.add_vertex(vertices[i] + offset)
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
@@ -767,7 +792,7 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				surface.set_normal(normal)
 				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
 				if not skin_weights.is_empty():
-					_limb_weights(surface, skin_weights[end])
+					_limb_weights(surface, skin_weights[end], seam[end] if not seam.is_empty() else 0.0)
 				var cap_center := Vector3.RIGHT * curl if end == 0 else Vector3.ZERO
 				surface.add_vertex(point + offset + cap_center)
 
@@ -782,9 +807,9 @@ func _finish_form(surface: SurfaceTool, parent: Node3D, offset: Vector3, materia
 	return part
 
 
-func _limb_weights(surface: SurfaceTool, lower: float) -> void:
-	surface.set_bones(PackedInt32Array([0, 1, 0, 0]))
-	surface.set_weights(PackedFloat32Array([1.0 - lower, lower, 0.0, 0.0]))
+func _limb_weights(surface: SurfaceTool, lower: float, seam := 0.0) -> void:
+	surface.set_bones(PackedInt32Array([0, 1, 2 if seam > 0.0 else 0, 0]))
+	surface.set_weights(PackedFloat32Array([1.0 - lower - seam, lower, seam, 0.0]))
 
 
 func _vertex(ring: Vector4, angle: float) -> Vector3:

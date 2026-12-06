@@ -124,7 +124,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
-	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample):
+	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -479,6 +479,52 @@ func _cuff_edge(mesh: MeshInstance3D, cuff: float) -> Dictionary:
 	return edge
 
 
+func _verify_shoulder_seams(sample: Array[StreetHuman]) -> bool:
+	var max_shift := 0.0
+	var rigid_shift := 0.0
+	for model in sample:
+		for pose in 4:
+			match pose:
+				0:
+					model.stride(0.0, 0.0, 0.0)
+					model.rest(1.6, 1.0)
+				1: model.walk(0.19, 1.0)
+				2: model.jog(0.23, 1.0)
+				3: model.seated_at_wheel(0.7, Vector3(-0.18, 1.29, -0.39), Vector3(0.18, 1.29, -0.39))
+			for side in 2:
+				var sleeve: MeshInstance3D = model._shoulders[side].get_node("Sleeve")
+				var rig := model._arm_rigs[side]
+				var arrays := sleeve.mesh.surface_get_arrays(0)
+				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+				var pinned := {}
+				var blends := {}
+				var joint := rig.get_bone_global_pose(2) * sleeve.skin.get_bind_pose(2)
+				for i in points.size():
+					var mark := points[i]
+					var influence := weights[i * 4 + 2]
+					if influence > 0.999:
+						if Vector2(mark.x, mark.z - 0.009).length() < 0.02:
+							continue
+						pinned[mark.snapped(Vector3.ONE * 0.00001)] = true
+						var intended := model._shoulder_rest[side] * mark
+						var fitted := model._shoulders[side].transform * joint * mark
+						max_shift = maxf(max_shift, fitted.distance_to(intended))
+						rigid_shift = maxf(rigid_shift, (model._shoulders[side].transform * mark).distance_to(intended))
+					elif influence > 0.01:
+						blends[snappedf(mark.y, 0.001)] = true
+				if pinned.size() != 8 or blends.size() != 3:
+					return _fail("Sleeve needed a full attached shoulder seam with three blend rings")
+		for side in 2:
+			model._shoulders[side].transform = model._shoulder_rest[side]
+		model.stride(0.0, 0.0, 0.0)
+	if max_shift > 0.006 or rigid_shift < 0.034:
+		return _fail("Shoulder seam moved %.3f m (rigid control %.3f m)" % [max_shift, rigid_shift])
+	print("Shoulder seams moved %.4f m; rigid control moved %.4f m" % [max_shift, rigid_shift])
+	print("GSA_OTA_SHOULDER_SEAMS_PASS")
+	return true
+
+
 func _verify_rendered_skin(mesh: MeshInstance3D, rig: Skeleton3D, min_motion: float) -> bool:
 	# The dummy headless renderer cannot bake matrices. This runs in the
 	# graphical job, against the skin actually used by the mesh instance.
@@ -489,12 +535,18 @@ func _verify_rendered_skin(mesh: MeshInstance3D, rig: Skeleton3D, min_motion: fl
 	var before: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 	var after: PackedVector3Array = skinned.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-	var matrix := rig.get_bone_global_pose(1) * mesh.skin.get_bind_pose(1)
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+	var matrices: Array[Transform3D] = []
+	for binding in mesh.skin.get_bind_count():
+		matrices.append(rig.get_bone_global_pose(binding) * mesh.skin.get_bind_pose(binding))
 	if before.size() != after.size():
 		return _fail("Joint pose changed the topology of " + String(mesh.name))
 	var biggest_motion := 0.0
 	for i in before.size():
-		var expected := before[i].lerp(matrix * before[i], weights[i * 4 + 1])
+		var expected := Vector3.ZERO
+		for slot in range(i * 4, i * 4 + 4):
+			if weights[slot] > 0.0:
+				expected += matrices[bones[slot]] * before[i] * weights[slot]
 		if expected.distance_to(after[i]) > 0.001:
 			return _fail("Rendered mesh did not follow the weights of " + String(mesh.name))
 		biggest_motion = maxf(biggest_motion, before[i].distance_to(after[i]))
@@ -842,6 +894,8 @@ func _capture_arm_cloth(view: SubViewport, camera: Camera3D) -> bool:
 		model.rotation_degrees.y = -53.0
 		stage.add_child(model)
 		model.stride(0.0, 0.0, 0.0)
+		if i % 2 == 1:
+			model._shoulders[0].rotation.x = -0.55 if i == 1 else 0.55
 		model._bend_elbow(0, 0.10 if i % 2 == 0 else 0.86)
 		if i % 2 == 1:
 			bent.append(model)
@@ -860,6 +914,7 @@ func _capture_arm_cloth(view: SubViewport, camera: Camera3D) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-sleeve-and-cuff.png")) != OK:
 		return _fail("Could not render the long and rolled sleeve bends")
 	print("GSA_OTA_RENDERED_ARM_CLOTH_PASS")
+	print("GSA_OTA_RENDERED_SHOULDER_SEAMS_PASS")
 	return true
 
 
