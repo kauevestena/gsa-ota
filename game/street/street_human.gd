@@ -117,14 +117,17 @@ func _ready() -> void:
 	var hair_mat := _material(hair)
 	var collar := _material(cloth_tone.lightened(0.052))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
+	# Heavy workwear drapes clear of the hips without changing the body rig.
+	var workwear := not surveyor and top_style == 2
+	var drape := 1.0 if workwear else 0.0
 	var shoulder_lift := 0.021 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
 	var torso := _form(_body, Vector3.ZERO, [
-		Vector4(0.891, 0.138 * profile.z, 0.088 * profile.w, 0.012),
-		Vector4(0.904, 0.158 * profile.z, 0.107 * profile.w, 0.013),
-		Vector4(0.932, 0.160 * profile.z, 0.109 * profile.w, 0.011),
-		Vector4(0.975, 0.155 * lerpf(profile.z, profile.y, 0.54), 0.104 * profile.w, 0.008),
-		Vector4(1.035, 0.157 * profile.y, 0.103 * profile.w, 0.006),
+		Vector4(0.891, 0.138 * profile.z + 0.040 * drape, 0.088 * profile.w + 0.029 * drape, 0.012),
+		Vector4(0.904, 0.158 * profile.z + 0.026 * drape, 0.107 * profile.w + 0.019 * drape, 0.013),
+		Vector4(0.932, 0.160 * profile.z + 0.019 * drape, 0.109 * profile.w + 0.016 * drape, 0.011),
+		Vector4(0.975, 0.155 * lerpf(profile.z, profile.y, 0.54) + 0.014 * drape, 0.104 * profile.w + 0.012 * drape, 0.008),
+		Vector4(1.035, 0.157 * profile.y + 0.009 * drape, 0.103 * profile.w + 0.007 * drape, 0.006),
 		Vector4(1.160, 0.164 * lerpf(profile.y, profile.x, 0.43), 0.110 * profile.w, -0.005),
 		Vector4(1.317, 0.185 * profile.x, 0.119 * profile.w, -0.008),
 		Vector4(1.363, 0.191 * profile.x, 0.111 * profile.w, -0.004),
@@ -153,7 +156,7 @@ func _ready() -> void:
 		_shoulder_rest.append(shoulder.transform)
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
-		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z))
+		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, drape))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
 		var shoe := MeshInstance3D.new()
@@ -304,7 +307,7 @@ func _fit_shoulder(side: int) -> void:
 	rig.set_bone_pose_scale(2, fit.basis.get_scale())
 
 
-func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float) -> Skeleton3D:
+func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, drape: float) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
 	# Keep the ankle and existing foot contacts under the gameplay rig.
 	var rig := _joint_rig(hip, "TrouserRig", "UpperLeg", "LowerLeg", THIGH)
@@ -316,8 +319,10 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float) -> 
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_profiles(surface, [
-		Vector4(hem, 0.035, 0.041, -0.006), Vector4(hem + 0.016, 0.046, 0.052, -0.006),
-		Vector4(hem + 0.047, 0.051, 0.055, 0.001), Vector4(-0.635, 0.056, 0.061, 0.014),
+		Vector4(hem, 0.035, 0.041, -0.006),
+		Vector4(hem + 0.016, 0.046 + 0.022 * drape, 0.052 + 0.014 * drape, -0.006),
+		Vector4(hem + 0.047, 0.051 + 0.019 * drape, 0.055 + 0.012 * drape, 0.001 - 0.010 * drape),
+		Vector4(-0.635, 0.056 + 0.012 * drape, 0.061 + 0.006 * drape, 0.014),
 		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
 		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),

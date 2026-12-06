@@ -104,10 +104,16 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 				_block(img, 32 - floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
 			_pocket(img, 78, 69, 10, 16, Color("#47382e"), Color("#8a7458"))
 		2:
-			# Faded crew tee with a two-tone shoulder yoke and small patch pocket.
+			# Loose work tee with a faded yoke, patch pocket and visible undershirt.
 			_block(img, 0, 17, 96, 11, base.lightened(0.15))
 			_block(img, 0, 28, 96, 2, thread)
 			_pocket(img, 77, 39, 8, 13, shade, thread)
+			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
+			for x in 96:
+				# Soft rise at each side seam, lower around the front and back.
+				var edge := 91 + roundi(2.0 * absf(sin(TAU * x / 96.0)))
+				_block(img, x, edge - 1, 1, 1, shade)
+				_block(img, x, edge, 1, 96 - edge, underlayer)
 		3:
 			_block(img, 71, 13, 2, 73, Color("#c6c1ab"))
 			for x in [2, 45, 49, 92]:
