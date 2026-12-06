@@ -126,7 +126,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
+			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
@@ -905,6 +905,46 @@ func _verify_face_paint(model: StreetHuman) -> bool:
 			if not attached:
 				return _fail("Painted facial detail floated above the cheek: %s at %s" % [model.face_id, point])
 	return painted >= 7 or _fail("Face lost its painted eyes, brows or mouth")
+
+
+func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
+	var count := 0
+	for model in sample:
+		var is_dock := model.outfit_id == "dock worker"
+		var torso: MeshInstance3D = model._body.get_node("StreetTorso")
+		var hip: MeshInstance3D = model._leg_rig.get_node("StreetWaist")
+		var lip := 0.0
+		var hip_width := 0.0
+		for point: Vector3 in torso.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if is_equal_approx(point.y, 0.891):
+				lip = maxf(lip, absf(point.x))
+		for point: Vector3 in hip.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			hip_width = maxf(hip_width, absf(point.x))
+		var overhang := lip - hip_width
+		if (is_dock and overhang < 0.025) or (not is_dock and overhang > 0.0):
+			return _fail("Workwear hem must hang free without widening other outfits")
+		for side in 2:
+			var leg: MeshInstance3D = model._hips[side].get_node("TrouserCloth")
+			var hem: float = -StreetHuman.THIGH - StreetHuman.SHIN + \
+				StreetHuman.Footwear.CUTS[0 if model.surveyor else model.variant % 5 + 1].z - 0.012
+			var half_width := 0.0
+			for point: Vector3 in leg.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if is_equal_approx(point.y, hem + 0.016):
+					half_width = maxf(half_width, absf(point.x))
+			if (is_dock and half_width < 0.066) or (not is_dock and not is_equal_approx(half_width, 0.046)):
+				return _fail("Dock canvas must break above the shoe without widening other cuffs")
+		if not is_dock:
+			continue
+		count += 1
+		var texture: Texture2D = torso.material_override.albedo_texture
+		var pattern := texture.get_image()
+		var contrast := pattern.get_pixel(24, 95).get_luminance() - pattern.get_pixel(24, 89).get_luminance()
+		if contrast < 0.07 or torso.mesh.get_surface_count() != 1:
+			return _fail("The visible undershirt must read on the existing cloth surface")
+	if count != 1:
+		return _fail("Expected just one loose workwear silhouette")
+	print("GSA_OTA_LOOSE_WORKWEAR_PASS")
+	return true
 
 
 func _verify_cast_footwear(sample: Array[StreetHuman]) -> bool:
