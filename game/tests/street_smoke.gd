@@ -1291,24 +1291,29 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 				hand.get_node_or_null(hand.skeleton) != rig or sleeve.get_skin_reference() == null or \
 				hand.get_skin_reference() == null:
 			return _fail("Sleeve and forearm were not attached to the same elbow")
-		var cuff := -0.341 if model.variant == 2 or model.variant == 4 else -0.457
-		var fabric_ring := _cuff_edge(sleeve, cuff)
-		var hand_ring := _cuff_edge(hand, cuff)
+		var short := model.outfit_id == "dock worker"
+		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if model.outfit_id == "quilted vest" else -0.457)
+		var cuff_bone := 0 if short else 1
+		var fabric_ring := _cuff_edge(sleeve, cuff, cuff_bone)
+		var hand_ring := _cuff_edge(hand, cuff, cuff_bone)
 		if fabric_ring.size() != 8 or hand_ring.size() != 8:
-			return _fail("The open cuff must have eight shared edge vertices and no cap")
+			return _fail("The open cuff must have eight shared edges on its intended arm bone")
 		for vertex: Vector3 in fabric_ring:
 			if not hand_ring.has(vertex):
-				return _fail("Sleeve fabric did not meet the hand at the exact cuff edge")
-		var sleeve_arrays := sleeve.mesh.surface_get_arrays(0)
+				return _fail("Sleeve fabric did not meet the skin at the exact cuff edge")
+		var bend_surface := hand if short else sleeve
+		var arrays := bend_surface.mesh.surface_get_arrays(0)
 		var blend_rings := {}
-		var fabric: PackedVector3Array = sleeve_arrays[Mesh.ARRAY_VERTEX]
-		var weights: PackedFloat32Array = sleeve_arrays[Mesh.ARRAY_WEIGHTS]
-		for i in fabric.size():
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		for i in vertices.size():
 			var influence := weights[i * 4 + 1]
 			if influence > 0.01 and influence < 0.99:
-				blend_rings[snappedf(fabric[i].y, 0.001)] = true
+				blend_rings[snappedf(vertices[i].y, 0.001)] = true
 		if blend_rings.size() != 3:
-			return _fail("Sleeve fabric did not blend across the elbow")
+			return _fail("The continuous arm surface did not blend across the elbow")
+		if short and (cuff + StreetHuman.UPPER_ARM < 0.070 or sleeve.mesh.get_aabb().position.y < cuff - 0.001):
+			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
 		if not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
 			return false
 	return true
@@ -1336,7 +1341,7 @@ func _verify_hand_shape(hand: MeshInstance3D, side: float) -> bool:
 	return true
 
 
-func _cuff_edge(mesh: MeshInstance3D, cuff: float) -> Dictionary:
+func _cuff_edge(mesh: MeshInstance3D, cuff: float, expected_bone: int) -> Dictionary:
 	var arrays := mesh.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
@@ -1344,7 +1349,7 @@ func _cuff_edge(mesh: MeshInstance3D, cuff: float) -> Dictionary:
 	for i in verts.size():
 		var vertex := verts[i]
 		if absf(vertex.y - cuff) < 0.0001:
-			if weights.size() != verts.size() * 4 or weights[i * 4 + 1] < 0.999:
+			if weights.size() != verts.size() * 4 or weights[i * 4 + expected_bone] < 0.999:
 				return {}
 			edge[vertex.snapped(Vector3.ONE * 0.00001)] = true
 	return edge
@@ -1989,13 +1994,14 @@ func _capture_arm_cloth(view: SubViewport, camera: Camera3D) -> bool:
 	for model in bent:
 		var sleeve: MeshInstance3D = model._shoulders[0].get_node("Sleeve")
 		var hand: MeshInstance3D = model._shoulders[0].get_node("ForearmAndHand")
-		if not _verify_rendered_skin(sleeve, model._arm_rigs[0], 0.05) or \
+		var sleeve_motion := 0.012 if model.outfit_id == "dock worker" else 0.05
+		if not _verify_rendered_skin(sleeve, model._arm_rigs[0], sleeve_motion) or \
 				not _verify_rendered_skin(hand, model._arm_rigs[0], 0.20):
 			stage.queue_free()
 			return false
 	stage.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-sleeve-and-cuff.png")) != OK:
-		return _fail("Could not render the long and rolled sleeve bends")
+		return _fail("Could not render long and short sleeves with bent elbows")
 	print("GSA_OTA_RENDERED_ARM_CLOTH_PASS")
 	print("GSA_OTA_RENDERED_SHOULDER_SEAMS_PASS")
 	return true
