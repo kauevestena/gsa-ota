@@ -46,6 +46,12 @@ var headwear_id := ""
 var _blink_clock := 0.0
 var _blink_closure := 0.0
 var _eye_marks: Array[MeshInstance3D] = []
+var _irises: Array[MeshInstance3D] = []
+var _iris_meshes: Array[ArrayMesh] = []
+var _eye_step := 0
+const EYE_STEPS := 2
+const IRIS_TRAVEL := 0.004
+const EYE_YAW_LIMIT := deg_to_rad(27.0)
 var _closed_lids: Array[MeshInstance3D] = []
 var _eye_line_y := 0.086
 const BLINK_SPACING := [4.25, 5.10, 4.63, 5.47, 3.86, 4.92]
@@ -522,8 +528,16 @@ func rest(seconds: float, strength: float) -> void:
 		_fit_shoulder(side)
 
 
-func look_sideways(yaw: float) -> void:
+func look_sideways(yaw: float, eye_yaw := 0.0) -> void:
 	_head_pivot.rotation.y = yaw
+	# Positive local yaw looks toward -X. Shift both irises in the same
+	# direction within the existing eye paint, without rotating the eyelids.
+	var step := roundi(clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0) * EYE_STEPS)
+	if step == _eye_step:
+		return
+	_eye_step = step
+	for side in 2:
+		_irises[side].mesh = _iris_meshes[side * (2 * EYE_STEPS + 1) + step + EYE_STEPS]
 
 
 func _head(complexion: Material, hair_mat: Material) -> void:
@@ -556,9 +570,22 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
 			Vector3(side * eye_spacing, y + 0.001, 0),
 			Vector3(side * (eye_spacing + 0.010), y, 0)]), 0.005, eye_white, face_triangles, 0.0011))
-		_eye_marks.append(_face_line(head, PackedVector3Array([
-			Vector3(side * eye_spacing, y - 0.002, 0),
-			Vector3(side * eye_spacing, y + 0.003, 0)]), 0.005, iris, face_triangles, 0.0018))
+		var iris_mark := MeshInstance3D.new()
+		iris_mark.name = "LeftIris" if side < 0.0 else "RightIris"
+		iris_mark.material_override = iris
+		iris_mark.set_meta("painted_on_skin", true)
+		# Fit each painted iris pose to the actual cheek and socket mesh once.
+		# Runtime swaps only these tiny cached meshes, even during a blink.
+		for step in range(-EYE_STEPS, EYE_STEPS + 1):
+			var x := side * eye_spacing + float(step) * IRIS_TRAVEL / EYE_STEPS
+			var iris_mesh := _face_line_mesh(PackedVector3Array([
+				Vector3(x, y - 0.002, 0), Vector3(x, y + 0.003, 0)]), 0.005, face_triangles, 0.0018)
+			_iris_meshes.append(iris_mesh)
+			if step == 0:
+				iris_mark.mesh = iris_mesh
+		head.add_child(iris_mark)
+		_irises.append(iris_mark)
+		_eye_marks.append(iris_mark)
 		var lid := _face_line(head, PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
 			Vector3(side * eye_spacing, y - 0.003, 0),
@@ -722,6 +749,17 @@ func _glasses(head: Node3D) -> void:
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
 		skin_triangles := PackedVector3Array(), offset := 0.0) -> MeshInstance3D:
+	var mark := MeshInstance3D.new()
+	mark.mesh = _face_line_mesh(path, width, skin_triangles, offset)
+	mark.material_override = material
+	if not skin_triangles.is_empty():
+		mark.set_meta("painted_on_skin", true)
+	parent.add_child(mark)
+	return mark
+
+
+func _face_line_mesh(path: PackedVector3Array, width: float,
+		skin_triangles: PackedVector3Array, offset: float) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in path.size() - 1:
@@ -738,13 +776,7 @@ func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material
 				if not skin_triangles.is_empty():
 					point = _on_face(point, skin_triangles, offset)
 				builder.add_vertex(point)
-	var mark := MeshInstance3D.new()
-	mark.mesh = builder.commit()
-	mark.material_override = material
-	if not skin_triangles.is_empty():
-		mark.set_meta("painted_on_skin", true)
-	parent.add_child(mark)
-	return mark
+	return builder.commit()
 
 
 # Place each painted feature against the actual faceted skin, not a floating

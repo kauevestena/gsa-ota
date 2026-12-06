@@ -25,6 +25,7 @@ var attention_target: CharacterBody3D
 
 var _glance_time := 0.0
 var _glance_yaw := 0.0
+var _eye_yaw := 0.0
 var _noticed := false
 
 var _route_length := 0.0
@@ -61,16 +62,16 @@ func _process(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not is_instance_valid(attention_target):
-		return
 	var yaw := 0.0
 	var nearby := false
 	var eye := global_position + Vector3.UP * 1.60
-	var target_eye := attention_target.global_position + Vector3.UP * 0.65
-	if attention_target.visible and eye.distance_squared_to(target_eye) <= GLANCE_RANGE * GLANCE_RANGE:
-		var offset := global_basis.inverse() * (target_eye - eye)
-		yaw = atan2(-offset.x, -offset.z)
-		nearby = Vector2(offset.x, offset.z).length_squared() >= 0.16 and absf(yaw) < GLANCE_CONE
+	var target_eye := Vector3.ZERO
+	if is_instance_valid(attention_target) and attention_target.visible:
+		target_eye = attention_target.global_position + Vector3.UP * 0.65
+		if eye.distance_squared_to(target_eye) <= GLANCE_RANGE * GLANCE_RANGE:
+			var offset := global_basis.inverse() * (target_eye - eye)
+			yaw = atan2(-offset.x, -offset.z)
+			nearby = Vector2(offset.x, offset.z).length_squared() >= 0.16 and absf(yaw) < GLANCE_CONE
 	var visible := false
 	if nearby and (not _noticed or _glance_time > 0.0):
 		var ray := PhysicsRayQueryParameters3D.create(eye, target_eye)
@@ -86,7 +87,12 @@ func _physics_process(delta: float) -> void:
 	# A brief, bounded head turn; the feet and route never follow the player.
 	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if _glance_time > 0.0 else 0.0
 	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if _glance_time > 0.0 else 1.8))
-	_avatar.look_sideways(_glance_yaw)
+	# The eyes acquire the visible target faster than the head, then track
+	# only the residual angle as the head catches up. Release both on loss.
+	var eye_target := clampf(yaw - _glance_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT) \
+		if _glance_time > 0.0 else 0.0
+	_eye_yaw = move_toward(_eye_yaw, eye_target, delta * 12.0)
+	_avatar.look_sideways(_glance_yaw, _eye_yaw)
 	_glance_time = maxf(0.0, _glance_time - delta)
 
 

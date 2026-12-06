@@ -331,9 +331,40 @@ func _verify_cast_blinks(sample: Array[StreetHuman]) -> bool:
 		for mark in model._eye_marks:
 			if not mark.visible or not mark.scale.is_equal_approx(Vector3.ONE):
 				return _fail("An eye did not fully reopen")
+		if not _verify_eye_paint(model):
+			return false
 	if start_times.size() != sample.size():
 		return _fail("The cast blinked in sync")
 	print("GSA_OTA_STAGGERED_BLINKS_PASS")
+	return true
+
+
+func _verify_eye_paint(model: StreetHuman) -> bool:
+	if model._irises.size() != 2:
+		return _fail("The character is missing independent iris paint")
+	var neutral: Array[Mesh] = [model._irises[0].mesh, model._irises[1].mesh]
+	for direction: float in [-1.0, 1.0]:
+		for step in range(1, StreetHuman.EYE_STEPS + 1):
+			var fraction := float(step) / StreetHuman.EYE_STEPS
+			model.look_sideways(0.0, StreetHuman.EYE_YAW_LIMIT * direction * fraction)
+			for i in 2:
+				var iris: MeshInstance3D = model._irises[i]
+				var shift := iris.mesh.get_aabb().get_center().x - neutral[i].get_aabb().get_center().x
+				if absf(shift + direction * StreetHuman.IRIS_TRAVEL * fraction) > 0.0001:
+					return _fail("The irises did not track together within the eyes")
+				if not _paint_stays_on_face(model, iris):
+					return false
+			model._pose_eyelids(0.55)
+			for iris in model._irises:
+				if not iris.visible or not _paint_stays_on_face(model, iris):
+					return false
+			model._pose_eyelids(1.0)
+			if model._irises[0].visible or model._irises[1].visible:
+				return _fail("The glancing irises showed through closed lids")
+			model._pose_eyelids(0.0)
+	model.look_sideways(0.0)
+	if model._irises[0].mesh != neutral[0] or model._irises[1].mesh != neutral[1]:
+		return _fail("Released gaze did not restore the original iris paint")
 	return true
 
 
@@ -1392,17 +1423,21 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	obstacle.position = place.lerp(beside, 0.5)
 	for frame in 24:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw):
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
 		return _fail("A pedestrian looked at the surveyor through a wall")
 	obstacle.queue_free()
-	for frame in 18:
+	for frame in 4:
+		await physics_frame
+	if actor._eye_yaw >= -0.19 or absf(actor._eye_yaw) <= absf(actor._glance_yaw):
+		return _fail("The eyes did not acquire the surveyor before the head")
+	for frame in 14:
 		await physics_frame
 	if actor._glance_yaw > -0.40 or actor._glance_yaw < -Pedestrian.GLANCE_LIMIT:
 		return _fail("The pedestrian did not turn its head toward the visible player")
 	var glance_yaw := actor._glance_yaw
 	for frame in 120:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw):
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
 		return _fail("A pedestrian kept staring at a nearby on-foot surveyor")
 	target.position = place + Vector3(0, 0.90, 1.8)
 	for frame in 15:
@@ -1429,11 +1464,21 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	var head: Node3D = actor._avatar.find_child("CharacterHead", true, false)
 	if not is_equal_approx(head.rotation.y, actor._glance_yaw) or actor.position != place or actor.rotation.y != facing:
 		return _fail("The glance did not animate the head independently of the route")
+	if actor._eye_yaw <= 0.18:
+		return _fail("A pedestrian's eyes did not follow the surveyor to the other side")
+	target.queue_free()
+	for frame in 24:
+		await physics_frame
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw):
+		return _fail("A lost target left the eyes or head locked sideways")
 	fixture.queue_free()
 	print("GSA_OTA_PEDESTRIAN_GLANCE_PASS")
+	print("GSA_OTA_EYES_LEAD_GLANCE_PASS")
 	if _capture_dir.is_empty():
 		return true
-	return await _capture_glance_poses(resident, glance_yaw)
+	if not await _capture_glance_poses(resident, glance_yaw):
+		return false
+	return await _capture_eye_gaze(resident)
 
 
 func _capture_glance_poses(resident: Pedestrian, yaw: float) -> bool:
@@ -1470,6 +1515,42 @@ func _capture_glance_poses(resident: Pedestrian, yaw: float) -> bool:
 	view.queue_free()
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-pedestrian-glance.png")) != OK:
 		return _fail("Could not render the pedestrian glance poses")
+	return true
+
+
+func _capture_eye_gaze(resident: Pedestrian) -> bool:
+	var view := SubViewport.new()
+	view.own_world_3d = true
+	view.size = Vector2i(960, 320)
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 0.30
+	view.add_child(camera)
+	camera.position = Vector3(0, 1.625, -4.0)
+	camera.look_at(Vector3(0, 1.625, 0.0))
+	camera.make_current()
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-15, 163, 0)
+	light.light_energy = 1.35
+	view.add_child(light)
+	for i in 3:
+		var model := StreetHuman.new()
+		model.variant = 2
+		model.skin = resident.skin
+		model.position.x = (1.0 - i) * 0.25
+		view.add_child(model)
+		model.set_process(false)
+		model.look_sideways(0.0, (float(i) - 1.0) * StreetHuman.EYE_YAW_LIMIT)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	view.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-eye-gaze.png")) != OK:
+		return _fail("Could not render eye gaze with the head held still")
+	print("GSA_OTA_RENDERED_EYE_GAZE_PASS")
 	return true
 
 
