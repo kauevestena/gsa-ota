@@ -99,7 +99,7 @@ func _ready() -> void:
 	var hair_mat := _material(hair)
 	var collar := _material(cloth_tone.lightened(0.052))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
-	var upper_shoulder := 1.414 + 0.029 * (profile.x - 1.0)
+	var shoulder_lift := 0.021 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
 	var torso := _form(_body, Vector3.ZERO, [
 		Vector4(0.891, 0.138 * profile.z, 0.088 * profile.w, 0.012),
@@ -110,9 +110,12 @@ func _ready() -> void:
 		Vector4(1.160, 0.164 * lerpf(profile.y, profile.x, 0.43), 0.110 * profile.w, -0.005),
 		Vector4(1.317, 0.185 * profile.x, 0.119 * profile.w, -0.008),
 		Vector4(1.363, 0.191 * profile.x, 0.111 * profile.w, -0.004),
-		Vector4(upper_shoulder, 0.158 * profile.x, 0.089 * profile.w, 0.006),
+		# Keep breadth over the sleeve before rolling into the trapezius and collar.
+		Vector4(1.416 + shoulder_lift, 0.177 * profile.x, 0.096 * profile.w, 0.005),
+		Vector4(1.443 + shoulder_lift, 0.151 * profile.x, 0.081 * profile.w, 0.010),
+		Vector4(1.461 + shoulder_lift * 0.5, 0.113 * profile.x, 0.072 * profile.w, 0.008),
 		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12,
-		PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0]))
+		PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 3, true)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	var hips := _form(_leg_rig, Vector3.ZERO, [
 		Vector4(0.857, 0.127 * profile.z, 0.082 * profile.w, 0.009),
@@ -1036,16 +1039,16 @@ func _material(color: Color) -> StandardMaterial3D:
 
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
-		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3) -> MeshInstance3D:
+		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, rings, sides, skin_weights, caps)
+	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile)
 	return _finish_form(surface, parent, offset, material)
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
 		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array(),
-		mirror_uv := false) -> void:
+		mirror_uv := false, smooth_profile := false) -> void:
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -1064,12 +1067,23 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				var ring := lower if i in [0, 1, 3] else upper
 				var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
 				var incline := (_vertex(upper, angle) + upper_center - _vertex(lower, angle) - lower_center).normalized()
-				surface.set_normal(radial.slide(incline).normalized())
+				var ring_index := row if i in [0, 1, 3] else row + 1
+				if smooth_profile:
+					# A single normal per ring/angle, even when the UV seam duplicates a
+					# vertex. Averaging the unit slopes handles uneven ring spacing.
+					var prev := maxi(0, ring_index - 1)
+					var next := mini(rings.size() - 1, ring_index + 1)
+					var current := _vertex(ring, angle)
+					var slope := (current - _vertex(rings[prev], angle)).normalized() + \
+						(_vertex(rings[next], angle) - current).normalized()
+					var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
+					surface.set_normal(slope.cross(around).normalized())
+				else:
+					surface.set_normal(radial.slide(incline).normalized())
 				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
 				var u := angle / TAU
 				surface.set_uv(Vector2(0.5 - u if mirror_uv else u, 1.0 - height_uv))
 				if not skin_weights.is_empty():
-					var ring_index := row if i in [0, 1, 3] else row + 1
 					_limb_weights(surface, skin_weights[ring_index], seam[ring_index] if not seam.is_empty() else 0.0)
 				surface.add_vertex(vertices[i] + offset)
 	# Flat soles/caps, with separate normals from the shaded contour.
