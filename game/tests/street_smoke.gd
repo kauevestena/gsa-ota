@@ -180,6 +180,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
 	print("GSA_OTA_CONTINUOUS_TROUSER_NORMALS_PASS")
 	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
+	print("GSA_OTA_CONTINUOUS_ARM_NORMALS_PASS")
 	print("GSA_OTA_RELAXED_HANDS_PASS")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
 	if _capture_dir.is_empty():
@@ -1353,8 +1354,30 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("The continuous arm surface did not blend across the elbow")
 		if short and (cuff + StreetHuman.UPPER_ARM < 0.070 or sleeve.mesh.get_aabb().position.y < cuff - 0.001):
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
-		if not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
+		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
 			return false
+	return true
+
+
+func _verify_arm_profile_normals(sleeve: MeshInstance3D, forearm: MeshInstance3D) -> bool:
+	# Uneven cross-sections share a lighting normal at each point. Only compare
+	# within a surface: the hidden sleeve cap, wrist, fingers, and cloth/skin
+	# material break need not have the same shading as the open profiles.
+	for part in [sleeve, forearm]:
+		var arrays: Array = part.mesh.surface_get_arrays(0)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var shared := {}
+		for i in positions.size():
+			var p := positions[i]
+			if (part == sleeve and p.y >= 0.0549) or (part == forearm and p.y < -0.4729):
+				continue
+			var key := p.snapped(Vector3.ONE * 0.00001)
+			if shared.has(key) and normals[i].distance_to(shared[key]) > 0.002:
+				return _fail("An arm ring split the lighting at the same mesh point")
+			shared[key] = normals[i]
+		if shared.size() < 8:
+			return _fail("Arm normal check did not sample one complete ring")
 	return true
 
 
