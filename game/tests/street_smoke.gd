@@ -130,6 +130,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
 	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
+	print("GSA_OTA_RELAXED_HANDS_PASS")
 	print("GSA_OTA_STREET_HUMANS_PASS ", triangle_count, " triangles for ", sample.size(), " characters")
 	if _capture_dir.is_empty():
 		return true
@@ -285,6 +286,30 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 				blend_rings[snappedf(fabric[i].y, 0.001)] = true
 		if blend_rings.size() != 3:
 			return _fail("Sleeve fabric did not blend across the elbow")
+		if not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
+			return false
+	return true
+
+
+func _verify_hand_shape(hand: MeshInstance3D, side: float) -> bool:
+	if hand.mesh.get_surface_count() != 1:
+		return _fail("Hand detail exceeded its single-surface budget")
+	var arrays := hand.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	# The five rounded end caps are different lengths and locations, not a
+	# texture painted onto a mitten. The thumb must mirror between the hands.
+	for tip: Vector3 in [
+		Vector3(-side * 0.012, -0.610, -0.043), Vector3(-side * 0.012, -0.622, -0.026),
+		Vector3(-side * 0.012, -0.615, -0.009), Vector3(-side * 0.012, -0.597, 0.007),
+		Vector3(-side * 0.020, -0.576, -0.064)]:
+		var found := false
+		for i in points.size():
+			if points[i].distance_to(tip) < 0.0001 and weights[i * 4 + 1] > 0.999:
+				found = true
+				break
+		if not found:
+			return _fail("Hand geometry lost a shaped thumb or fingertip")
 	return true
 
 
@@ -400,7 +425,9 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if not heads_ok:
 		view.queue_free()
 		return false
-	var poses_ok := await _capture_jog_turn(view, camera)
+	var poses_ok := await _capture_relaxed_hands(view, camera)
+	if poses_ok:
+		poses_ok = await _capture_jog_turn(view, camera)
 	if poses_ok:
 		poses_ok = await _capture_jog_poses(view, camera)
 	if poses_ok:
@@ -461,6 +488,38 @@ func _capture_head_angles(view: SubViewport, camera: Camera3D, figures: Array[St
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	if distance == null or distance.is_empty() or distance.save_png(_capture_dir.path_join("street-cast-at-distance.png")) != OK:
 		return _fail("Could not render the cast at street-camera distance")
+	return true
+
+
+func _capture_relaxed_hands(view: SubViewport, camera: Camera3D) -> bool:
+	view.size = Vector2i(1000, 560)
+	camera.size = 0.27
+	camera.position = Vector3(0, 0.87, -3.5)
+	camera.look_at(Vector3(0, 0.87, 0))
+	var stage := Node3D.new()
+	view.add_child(stage)
+	for i in 2:
+		var model := StreetHuman.new()
+		model.variant = 0 if i == 0 else 2
+		model.skin = Color("#ae8065") if i == 0 else Color("#825a4b")
+		model.jacket = Color("#687457") if i == 0 else Color("#556b6b")
+		model.rotation_degrees.y = -50.0 if i == 0 else 50.0
+		stage.add_child(model)
+		model.stride(0.0, 0.0, 0.0)
+		model._bend_elbow(i, 0.20 if i == 0 else 0.37)
+		var hand: MeshInstance3D = model._shoulders[i].get_node("ForearmAndHand")
+		var sleeve: MeshInstance3D = model._shoulders[i].get_node("Sleeve")
+		for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			part.visible = part == hand or part == sleeve
+		var wrist := hand.to_global(Vector3(0, -0.513, -0.023))
+		model.position += Vector3((0.5 - i) * 0.215 - wrist.x, 0.88 - wrist.y, 0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	stage.queue_free()
+	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-relaxed-hands.png")) != OK:
+		return _fail("Could not render mirrored relaxed hands and cuffs")
 	return true
 
 
