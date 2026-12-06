@@ -5,6 +5,68 @@ extends RefCounted
 const LOOKS := ["work jacket", "crossbody commuter", "dock worker", "track jacket", "quilted vest"]
 
 
+const TROUSER_LOOKS := ["worn denim", "pressed slacks", "dock canvas", "track stripes", "chino seams"]
+static var _trouser_patterns: Dictionary = {}
+
+
+# The seam wraps at x=0/64; x=16 is the back of each leg and x=48 the
+# front. Each thigh mirrors its UVs so the same map fits both sides.
+static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
+	var key := "%s:%d:%s" % [base.to_html(false), look, surveyor]
+	if _trouser_patterns.has(key):
+		return _trouser_patterns[key]
+	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
+	var shade := base.darkened(0.32)
+	var crease := base.lightened(0.13)
+	for y in 80:
+		for x in 64:
+			var grain := (float((x * 17 + y * 23 + x * y * 3) % 17) - 8.0) / 420.0
+			var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
+			var front := maxf(0.0, 1.0 - absf(float(x) - 48.0) / 17.0)
+			var fade := knee * front * (0.14 if look == 0 and not surveyor else 0.07)
+			img.set_pixel(x, y, base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
+	_block(img, 0, 74, 64, 1, shade)
+	_block(img, 0, 75, 64, 2, crease)
+	_block(img, 31, 13, 2, 63, shade)
+	_block(img, 0, 15, 1, 60, shade)
+	_block(img, 63, 15, 1, 60, shade)
+	for y in range(18, 75, 4):
+		_block(img, 2, y, 1, 2, crease)
+	if surveyor:
+		# A utility pocket straddles the outside seam, below the jacket.
+		for x in [0, 58]:
+			_block(img, x, 22, 6, 18, base.darkened(0.20))
+			_block(img, x, 22, 6, 3, base.lightened(0.25))
+			_block(img, x, 38, 6, 2, shade)
+		_block(img, 0, 34, 3, 2, shade)
+		_block(img, 61, 34, 3, 2, shade)
+	else:
+		match look:
+			0:
+				_pocket(img, 9, 10, 14, 15, shade, crease)
+				_block(img, 13, 21, 7, 1, crease)
+			1:
+				_block(img, 47, 18, 1, 54, crease)
+				_block(img, 48, 20, 1, 52, shade)
+			2:
+				_pocket(img, 49, 25, 11, 15, shade, base.lightened(0.21))
+				_block(img, 42, 46, 13, 2, base.darkened(0.17))
+			3:
+				for x in [0, 61]:
+					_block(img, x, 15, 3, 59, base.lerp(Color("#a2a79a"), 0.69))
+			4:
+				for n in 7:
+					_block(img, 43 + n, 10 + n, 2, 1, shade)
+				_block(img, 12, 13, 13, 2, crease)
+	img.generate_mipmaps()
+	var cloth := ImageTexture.create_from_image(img)
+	# The playable cast is fixed. Bound the cache for diagnostic alternate palettes.
+	if _trouser_patterns.size() >= 24:
+		_trouser_patterns.clear()
+	_trouser_patterns[key] = cloth
+	return cloth
+
+
 static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if surveyor:
 		return Color("#646851")

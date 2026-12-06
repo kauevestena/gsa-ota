@@ -124,7 +124,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if headwear.size() != sample.size() or not headwear.has("field cap"):
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
-	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample):
+	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
+			not _verify_trouser_patterns(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -377,6 +378,53 @@ func _verify_face_paint(model: StreetHuman) -> bool:
 	return painted >= 7 or _fail("Face lost its painted eyes, brows or mouth")
 
 
+func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
+	var names := {}
+	var wardrobe = StreetHuman.Wardrobe
+	var swatches := {}
+	for model in sample:
+		var first: Material
+		for side in 2:
+			var leg: MeshInstance3D = model._hips[side].get_node("TrouserCloth")
+			var cloth: StandardMaterial3D = leg.material_override
+			if cloth.albedo_texture == null or cloth.albedo_texture.get_size() != Vector2(64, 80) or 					not cloth.texture_repeat or leg.mesh.get_surface_count() != 1:
+				return _fail("Trousers lost their small, one-surface cloth pattern")
+			if side == 0:
+				first = cloth
+			elif cloth != first:
+				return _fail("Mirrored trouser legs should share a material")
+			var arrays := leg.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var outer := -1.0 if side == 0 else 1.0
+			var found := 0
+			for i in verts.size():
+				if absf(verts[i].y + 0.061) > 0.0001:
+					continue
+				if verts[i].x * outer > 0.074:
+					if absf(uvs[i].x - roundf(uvs[i].x)) > 0.001:
+						return _fail("Trouser seam did not align with the outside leg")
+					found += 1
+				elif absf(verts[i].x) < 0.0001 and verts[i].z < -0.070:
+					if absf(fposmod(uvs[i].x, 1.0) - 0.75) > 0.001:
+						return _fail("Trouser knee fades should face forward on both legs")
+					found += 1
+			if found < 2:
+				return _fail("Trouser UV test did not cover the outseam and knee")
+			names[cloth.resource_name] = true
+		var swatch: ImageTexture = wardrobe.trouser_texture(Color("#4b5054"), model.variant % 5, model.surveyor)
+		if swatch != wardrobe.trouser_texture(Color("#4b5054"), model.variant % 5, model.surveyor):
+			return _fail("The same trouser pattern was rendered into separate textures")
+		var pixels := swatch.get_image()
+		if pixels == null or not pixels.has_mipmaps():
+			return _fail("Trouser swatches lacked consistent mipmapped image data")
+		swatches[pixels.get_data().hex_encode().sha256_text()] = true
+	if names.size() != sample.size() or swatches.size() != sample.size() or not names.has("survey cargo"):
+		return _fail("Character trousers must differ by pattern, not just by dye color")
+	print("GSA_OTA_DISTINCT_TROUSER_PATTERNS_PASS")
+	return true
+
+
 func _verify_knee_cloth(model: StreetHuman) -> bool:
 	for side in 2:
 		var leg: MeshInstance3D = model._hips[side].get_node_or_null("TrouserCloth")
@@ -604,7 +652,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-characters.png")) != OK:
 		view.queue_free()
 		return _fail("Could not render the street character lineup")
-	if not await _capture_body_profiles(view, camera, figures) or not await _capture_fitted_waist(view, camera, figures):
+	if not await _capture_body_profiles(view, camera, figures) or not await _capture_fitted_waist(view, camera, figures) or \
+			not await _capture_trouser_patterns(view, camera, figures):
 		view.queue_free()
 		return false
 	view.size = Vector2i(1440, 400)
@@ -646,6 +695,26 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		poses_ok = await _capture_turn_poses(view, camera)
 	view.queue_free()
 	return poses_ok
+
+
+func _capture_trouser_patterns(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1280, 480)
+	camera.size = 1.04
+	camera.position = Vector3(0.0, 0.78, -5.0)
+	camera.look_at(Vector3(0.0, 0.53, 0.0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.49
+		model.rotation_degrees.y = [47.0, 133.0, 14.0, -20.0, -60.0, 18.0][i]
+		model.walk(0.14 + i * 0.16, 0.82)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-trouser-fabrics.png")) != OK:
+		return _fail("Could not render the six original trouser treatments")
+	print("GSA_OTA_RENDERED_TROUSER_PATTERNS_PASS")
+	return true
 
 
 func _capture_fitted_waist(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
