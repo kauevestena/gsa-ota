@@ -4,6 +4,7 @@ extends Node3D
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 const Footwear = preload("res://street/street_footwear.gd")
+const Face = preload("res://street/street_face.gd")
 # Six original adult casting profiles. (Overall width, face length, jaw
 # width, nose projection); these are deliberately independent of skin tone.
 const HEADS := [
@@ -519,14 +520,11 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 	head.name = "CharacterHead"
 	_head_pivot = head
 	head.scale = Vector3(profile.x, profile.y, 1.0)
-	# The lower rings define a different chin and jaw on each character.
-	var face := _form(head, Vector3.ZERO, [
-		Vector4(-0.033, 0.039 * profile.z, 0.053, -0.026),
-		Vector4(0.003, 0.061 * profile.z, 0.068, -0.021),
-		Vector4(0.056, 0.075, 0.081, -0.012), Vector4(0.113, 0.078, 0.083, -0.001),
-		Vector4(0.165, 0.072, 0.078, 0.007), Vector4(0.204, 0.039, 0.050, 0.011),
-		Vector4(0.215, 0.004, 0.007, 0.016)], complexion, 12)
+	var face := MeshInstance3D.new()
 	face.name = "FaceSkin"
+	face.mesh = Face.mesh(profile.z, profile.w, face_id)
+	face.material_override = complexion
+	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
 	_haircut(head, hair_mat)
 	var iris := _material(hair.darkened(0.40))
@@ -558,10 +556,7 @@ func _head(complexion: Material, hair_mat: Material) -> void:
 			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
 			Vector3(side * eye_spacing, y + 0.018, 0),
 			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)]), 0.004, brow, face_triangles, 0.0011)
-	_form(head, Vector3(0, 0.061, -0.086), [
-		Vector4(-0.010, 0.012 * profile.w, 0.010, -0.008 * profile.w),
-		Vector4(0.001, 0.011 * profile.w, 0.018 * profile.w, -0.006),
-		Vector4(0.035, 0.007, 0.007, 0.002)], complexion, 7)
+
 	var emotive: float = [0.003, 0.0, 0.004, -0.001, 0.002, 0.007][face_id]
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	_face_line(head, PackedVector3Array([

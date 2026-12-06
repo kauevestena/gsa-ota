@@ -125,7 +125,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	if not _verify_cast_builds(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample):
+			not _verify_trouser_patterns(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -352,6 +352,50 @@ func _paint_stays_on_face(model: StreetHuman, mark: MeshInstance3D) -> bool:
 		if not touches:
 			return _fail("Blink lifted an eye detail off the face")
 	return true
+
+
+func _verify_face_sculpt(sample: Array[StreetHuman]) -> bool:
+	var nose_shapes := {}
+	var jaw_shapes := {}
+	for model in sample:
+		var face: MeshInstance3D = model._head_pivot.get_node("FaceSkin")
+		var shell := face.mesh.get_faces()
+		var tip := _facial_depth(shell, 0.001, 0.0585)
+		var bridge := _facial_depth(shell, 0.001, 0.095)
+		var cheek := _facial_depth(shell, 0.040, 0.0585)
+		var socket := _facial_depth(shell, 0.040, 0.0860)
+		if tip > -0.109 or bridge >= -0.086 or cheek - tip < 0.017 or socket - cheek < 0.004:
+			return _fail("The continuous face shell lost its nose relief or cheek contour: %s %s" % [model.face_id, Vector4(tip, bridge, cheek, socket)])
+		nose_shapes[snappedf(tip, 0.0002)] = true
+		var jaw_width := 0.0
+		for p in shell:
+			if absf(p.y + 0.016) < 0.0001:
+				jaw_width = maxf(jaw_width, absf(p.x))
+		jaw_shapes[snappedf(jaw_width, 0.001)] = true
+		var edges := {}
+		for i in range(0, shell.size(), 3):
+			for j in 3:
+				var a := str(shell[i + j].snapped(Vector3.ONE * 0.00001))
+				var b := str(shell[i + (j + 1) % 3].snapped(Vector3.ONE * 0.00001))
+				var edge := a + "|" + b if a < b else b + "|" + a
+				edges[edge] = int(edges.get(edge, 0)) + 1
+		for edge in edges:
+			if edges[edge] != 2:
+				return _fail("Sculpted facial shell had an open or overlapping seam")
+	if nose_shapes.size() != sample.size() or jaw_shapes.size() != sample.size():
+		return _fail("The cast reused a nose or jaw shape")
+	print("GSA_OTA_SCULPTED_FACE_SHELL_PASS")
+	return true
+
+
+func _facial_depth(triangles: PackedVector3Array, x: float, y: float) -> float:
+	var z := 0.0
+	var from := Vector3(x, y, -0.25)
+	for i in range(0, triangles.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(from, Vector3.BACK, triangles[i], triangles[i + 1], triangles[i + 2])
+		if hit != null:
+			z = minf(z, hit.z)
+	return z
 
 
 func _verify_face_paint(model: StreetHuman) -> bool:
@@ -760,6 +804,8 @@ func _capture_character_lineup(sample: Array[StreetHuman]) -> bool:
 		view.queue_free()
 		return _fail("Could not render the street character faces")
 	var heads_ok := await _capture_head_angles(view, camera, figures)
+	if heads_ok:
+		heads_ok = await _capture_face_sculpt(view, camera, figures)
 	for figure in figures:
 		figure.queue_free()
 	if not heads_ok:
@@ -866,6 +912,28 @@ func _capture_body_profiles(view: SubViewport, camera: Camera3D, figures: Array[
 	var result := view.get_texture().get_image()
 	if result == null or result.is_empty() or result.save_png(_capture_dir.path_join("street-body-builds.png")) != OK:
 		return _fail("Could not render the six body silhouettes in a matched pose")
+	return true
+
+
+func _capture_face_sculpt(view: SubViewport, camera: Camera3D, figures: Array[StreetHuman]) -> bool:
+	view.size = Vector2i(1440, 420)
+	camera.size = 0.52
+	camera.position = Vector3(0.0, 1.59, -5.0)
+	camera.look_at(Vector3(0.0, 1.58, 0.0))
+	for i in figures.size():
+		var model := figures[i]
+		model.position.x = (2.5 - i) * 0.287
+		model.rotation_degrees.y = [35.0, -45.0, 45.0, -39.0, 46.0, -38.0][i]
+		model.stride(0.0, 0.0, 0.0)
+		model.set_process(false)
+		model._pose_eyelids(0.0)
+	for frame in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	var still := view.get_texture().get_image()
+	if still == null or still.is_empty() or still.save_png(_capture_dir.path_join("street-sculpted-faces.png")) != OK:
+		return _fail("Could not render the tailored faces from three-quarter views")
+	print("GSA_OTA_RENDERED_FACE_SHELL_PASS")
 	return true
 
 
