@@ -15,6 +15,7 @@ var speed := 0.0
 var _viewing_rear := false
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
+var _reverse_lenses := StandardMaterial3D.new()
 
 @onready var _camera: Camera3D = $"../Camera"
 
@@ -30,6 +31,10 @@ func _ready() -> void:
 	_brake_lenses.roughness = 0.78
 	_brake_lenses.emission = Color("#f1291c")
 	_brake_lenses.emission_energy_multiplier = 1.35
+	_reverse_lenses.albedo_color = Color("#888578")
+	_reverse_lenses.roughness = 0.78
+	_reverse_lenses.emission = Color("#eee6ca")
+	_reverse_lenses.emission_energy_multiplier = 1.12
 	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), body_paint)
 	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), Color(body_paint).lightened(0.15).to_html(false))
 	_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
@@ -49,6 +54,9 @@ func _ready() -> void:
 		var lens := _body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
 		lens.name = "LeftBrakeLens" if side < 0 else "RightBrakeLens"
 		lens.material_override = _brake_lenses
+		var reverse_lens := _body_part(Vector3(side * 0.464, 0.075, 1.93), Vector3(0.102, 0.116, 0.09), "#888578")
+		reverse_lens.name = "LeftReverseLens" if side < 0 else "RightReverseLens"
+		reverse_lens.material_override = _reverse_lenses
 		for axle in [-1.2, 1.2]:
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.34
@@ -69,6 +77,7 @@ func _physics_process(delta: float) -> void:
 	for index in get_slide_collision_count():
 		if absf(get_slide_collision(index).get_normal().y) < 0.5:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
+	_reverse_lenses.emission_enabled = occupied and speed < -0.05
 	if occupied:
 		_update_camera(delta)
 
