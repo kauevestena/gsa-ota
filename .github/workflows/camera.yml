@@ -133,6 +133,7 @@ jobs:
             --write-movie "$runtime/wall-jog.avi" --path game --script res://tests/walk_wall_gait_smoke.gd \
             2>&1 | tee evidence/walk-wall-gait-render.log
           grep -Fxq 'GSA_OTA_WALL_JOG_PASS' evidence/walk-wall-gait-render.log
+          grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' evidence/walk-wall-gait-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/walk-wall-gait-render.log; then
             exit 1
           fi

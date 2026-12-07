@@ -27,6 +27,8 @@ The default third-person camera is the comparison view, not a model turntable. T
 
 For the external comparison, use attributable footage of the original 2004 PS2 release, not the mobile port, remaster or a cinematic close-up. Record the title, platform, public link, timestamps, and approximate screen height of the comparison pedestrian. Compare original clothing silhouettes and gait at similar screen heights; no reference assets go in the game. An initial comparison is the Ganton passerby at 13:57.2–14:00.3 in [Spazbo4’s PlayStation 2 recording](https://archive.org/details/ps2-longplay-grand-theft-auto-san-andreas?t=837.2). The resident is roughly 106–112 px tall when scaled to 540p, close to the dock worker in the ordinary GSA walking clip. Use it to judge relative hip and shoulder motion, not lighting or precise stride length: the reference camera starts on a bicycle, and the time of day differs. [Rockstar's San Andreas page](https://www.rockstargames.com/games/sanandreas) identifies the title and credits but is not platform verification for every image.
 
+When a corner blocks movement completely, keep both feet in place rather than pivoting the whole body on the pavement. A small look follows the blocked direction. When the player moves clear, resume the normal jog and keep the same camera.
+
 ## Acceptance in the Godot build
 
 1. Record the commit, Godot version, platform, graphics preset and route. From a normal launch, capture an uncut clip that shows the title-to-street transition, walking, entering the survey car, taking an intersection, braking at the survey target and resuming the route. Include street-level stills from the on-foot and driving cameras.
