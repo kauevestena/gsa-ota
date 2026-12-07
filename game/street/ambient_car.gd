@@ -1,8 +1,11 @@
 extends "res://street/survey_car.gd"
 
+const VehicleArt = preload("res://street/street_vehicle_art.gd")
+
 const SPEED := 5.0
 const CAR_HEIGHT := 0.67
 
+var body_style := VehicleArt.Style.SEDAN
 var route: Curve3D
 var start_fraction := 0.0
 var _distance := 0.0
@@ -15,6 +18,12 @@ func _ready() -> void:
 	_distance = start_fraction * _route_length
 	position = _sample(_distance)
 	_face(_distance)
+
+
+func _build_visual() -> void:
+	var shell := VehicleArt.new().make_car(body_style, Color(body_paint))
+	shell.name = "TrafficSedan" if body_style == VehicleArt.Style.SEDAN else "TrafficHatchback"
+	add_child(shell)
 
 
 func _physics_process(delta: float) -> void:

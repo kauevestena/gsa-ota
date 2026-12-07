@@ -1,0 +1,243 @@
+extends RefCounted
+## Original early-1990s bodywork for background traffic. No part of this
+## presentation mesh is used by traffic collision, steering, or MMS.
+
+enum Style { SEDAN, HATCHBACK }
+
+const AXLES: Array[float] = [-1.2, 1.2]
+const HUB_Y := -0.33
+const WHEEL_RADIUS := 0.34
+const ARCH_RADIUS := 0.367
+const TIRE := Color("#252724")
+const TRIM := Color("#323633")
+const PANE := Color("#495c60")
+
+var _surface := SurfaceTool.new()
+var _paint: Color
+
+
+func make_car(style: Style, paint: Color) -> MeshInstance3D:
+	_paint = paint
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hatch := style == Style.HATCHBACK
+	_body(hatch)
+	_greenhouse(hatch)
+	_fascia(hatch)
+	for side: float in [-1.0, 1.0]:
+		for axle in AXLES:
+			_wheel(side, axle, hatch)
+	var skin := StandardMaterial3D.new()
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	skin.roughness = 0.78
+	var shell := MeshInstance3D.new()
+	_surface.index()
+	shell.mesh = _surface.commit()
+	shell.material_override = skin
+	return shell
+
+
+func _body(hatch: bool) -> void:
+	# Cross-sections describe half-width at the belt and hood/deck height.
+	# Both bodies fit the old traffic envelope and share its axle locations.
+	var nose := -1.86 if hatch else -1.93
+	var tail := 1.82 if hatch else 1.93
+	var sections := PackedVector3Array([
+		Vector3(nose, 0.70 if hatch else 0.74, 0.141),
+		Vector3(nose + 0.18, 0.831 if hatch else 0.862, 0.208),
+		Vector3(-0.88, 0.855 if hatch else 0.875, 0.277),
+		Vector3(1.34, 0.851 if hatch else 0.878, 0.268),
+		Vector3(tail - 0.16, 0.804 if hatch else 0.854, 0.235 if hatch else 0.251),
+		Vector3(tail, 0.728 if hatch else 0.765, 0.210 if hatch else 0.229)])
+	var rows := PackedFloat32Array()
+	for section in sections:
+		rows.append(section.x)
+	for axle in AXLES:
+		for fraction: float in [-1.0, -0.83, -0.46, 0.0, 0.46, 0.83, 1.0]:
+			rows.append(axle + ARCH_RADIUS * fraction)
+	rows.sort()
+	for index in range(rows.size() - 1):
+		var za := rows[index]
+		var zb := rows[index + 1]
+		var a := _profile(sections, za)
+		var b := _profile(sections, zb)
+		var center_a := Vector3(0.0, a.y + 0.016, za)
+		var center_b := Vector3(0.0, b.y + 0.016, zb)
+		for side: float in [-1.0, 1.0]:
+			var sideways := Vector3.RIGHT * side
+			var shoulder_a := Vector3(a.x * side, a.y, za)
+			var shoulder_b := Vector3(b.x * side, b.y, zb)
+			_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
+			var belt_a := Vector3(a.x * side, 0.11, za)
+			var belt_b := Vector3(b.x * side, 0.11, zb)
+			_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
+			var low_a := _lower_edge(a, za, side)
+			var low_b := _lower_edge(b, zb, side)
+			_quad(low_a, low_b, belt_b, belt_a, _paint.darkened(0.11), sideways)
+			if low_a.y > -0.25 or low_b.y > -0.25:
+				var inner_a := low_a - sideways * 0.045 - Vector3.UP * 0.028
+				var inner_b := low_b - sideways * 0.045 - Vector3.UP * 0.028
+				_quad(inner_a, inner_b, low_b, low_a, TRIM, Vector3.DOWN)
+	# Close the floor and wheel backs; the low view can see between axles.
+	_quad(Vector3(-0.73, -0.256, nose), Vector3(0.73, -0.256, nose),
+		Vector3(0.73, -0.256, tail), Vector3(-0.73, -0.256, tail), TRIM, Vector3.DOWN)
+	# Close the broad front/rear deck so the recessed mask below reads as
+	# bodywork rather than a rectangular bar perched in front of the car.
+	for end: float in [-1.0, 1.0]:
+		var z := nose if end < 0.0 else tail
+		var at := _profile(sections, z)
+		_quad(Vector3(-at.x, -0.195, z), Vector3(at.x, -0.195, z),
+			Vector3(at.x, at.y, z), Vector3(-at.x, at.y, z), _paint.darkened(0.10), Vector3.BACK * end)
+		_quad(Vector3(-at.x, at.y, z), Vector3(at.x, at.y, z), Vector3(0, at.y + 0.016, z),
+			Vector3(0, at.y + 0.016, z), _paint.darkened(0.08), Vector3.BACK * end)
+	for side: float in [-1.0, 1.0]:
+		# The narrow rubbing strip ties the door panels to the fenders.
+		var x := side * (0.859 if hatch else 0.881)
+		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
+			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _profile(sections: PackedVector3Array, z: float) -> Vector2:
+	for i in range(sections.size() - 1):
+		var a := sections[i]
+		var b := sections[i + 1]
+		if z <= b.x + 0.0001:
+			var at := clampf(inverse_lerp(a.x, b.x, z), 0.0, 1.0)
+			return Vector2(lerpf(a.y, b.y, at), lerpf(a.z, b.z, at))
+	return Vector2(sections[-1].y, sections[-1].z)
+
+
+func _lower_edge(at: Vector2, z: float, side: float) -> Vector3:
+	var rise := -0.275
+	for axle in AXLES:
+		var span := absf(z - axle) / ARCH_RADIUS
+		if span < 0.999:
+			rise = maxf(rise, HUB_Y + ARCH_RADIUS * sqrt(maxf(0.0, 1.0 - span * span)))
+	var inward := 0.049 if rise < -0.242 else 0.028
+	return Vector3((at.x - inward) * side, rise, z)
+
+
+func _greenhouse(hatch: bool) -> void:
+	# Longer roof and upright hatch glass versus a low roof, raked back
+	# light and exposed horizontal parcel deck on the notchback.
+	var low_front := -1.08
+	var low_rear := 1.61 if hatch else 1.29
+	var high_front := -0.66 if hatch else -0.58
+	var high_rear := 1.34 if hatch else 0.74
+	var deck := 0.270 if hatch else 0.274
+	var top := 0.739 if hatch else 0.665
+	var low_width := 0.734 if hatch else 0.764
+	var top_width := 0.630 if hatch else 0.610
+	var lower := PackedVector3Array([Vector3(-low_width, deck, low_front), Vector3(low_width, deck, low_front),
+		Vector3(low_width, deck, low_rear), Vector3(-low_width, deck, low_rear)])
+	var upper := PackedVector3Array([Vector3(-top_width, top, high_front), Vector3(top_width, top, high_front),
+		Vector3(top_width, top, high_rear), Vector3(-top_width, top, high_rear)])
+	_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
+	for edge in 4:
+		var next := (edge + 1) % 4
+		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
+		var a := lower[edge]
+		var b := lower[next]
+		var c := upper[next]
+		var d := upper[edge]
+		var side := edge % 2 == 1
+		if side:
+			var split := 0.52 if edge == 1 else 0.48
+			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, PANE)
+			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, PANE.darkened(0.11))
+		else:
+			_window(a, b, c, d, outward, 0.087, PANE.darkened(0.08) if edge == 2 else PANE)
+
+
+func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		outward: Vector3, inset: float, glass: Color) -> void:
+	var lower_a := a.lerp(b, inset).lerp(d.lerp(c, inset), 0.12)
+	var lower_b := b.lerp(a, inset).lerp(c.lerp(d, inset), 0.12)
+	var upper_a := d.lerp(c, inset).lerp(a.lerp(b, inset), 0.09)
+	var upper_b := c.lerp(d, inset).lerp(b.lerp(a, inset), 0.09)
+	_quad(a, b, lower_b, lower_a, TRIM, outward)
+	_quad(a, lower_a, upper_a, d, _paint, outward)
+	_quad(lower_b, b, c, upper_b, _paint, outward)
+	_quad(upper_a, upper_b, c, d, _paint.lightened(0.047), outward)
+	_quad(lower_a, lower_b, upper_b, upper_a, glass, outward)
+
+
+func _fascia(hatch: bool) -> void:
+	var front := -1.866 if hatch else -1.936
+	var rear := 1.826 if hatch else 1.936
+	var lip := 0.719 if hatch else 0.752
+	for end: float in [-1.0, 1.0]:
+		var z := front if end < 0.0 else rear
+		var forward := Vector3.BACK * end
+		_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
+		_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
+	_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
+	_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
+	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
+	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
+	for side: float in [-1.0, 1.0]:
+		var head_in := 0.416 if hatch else 0.366
+		var head_out := 0.655 if hatch else 0.676
+		var top := 0.106 if hatch else 0.124
+		_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
+		_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
+		_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
+			Color("#b2814e"), Vector3.FORWARD)
+		var tail_in := 0.541 if hatch else 0.381
+		var tail_top := 0.174 if hatch else 0.114
+		_flat_panel(side * tail_in, side * 0.685, -0.013, tail_top, rear + 0.005, Color("#a34636"), Vector3.BACK)
+		_flat_panel(side * tail_in, side * (0.627 if hatch else 0.549), tail_top * 0.70, tail_top,
+			rear + 0.007, Color("#c7834e"), Vector3.BACK)
+
+
+func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Color, outward: Vector3) -> void:
+	_quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), paint, outward)
+
+
+func _wheel(side: float, axle: float, hatch: bool) -> void:
+	# Painted rings and inset steel hubs instead of an extra mesh per wheel.
+	# The rubber stays darker than the alloy/steel so the circle reads at distance.
+	var rim := Color("#89918a") if hatch else Color("#b5b7a6")
+	var profiles := PackedVector2Array([Vector2(0.743, WHEEL_RADIUS),
+		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
+	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])
+	var outward := Vector3.RIGHT * side
+	for i in 10:
+		var a := TAU * float(i) / 10.0
+		var b := TAU * float(i + 1) / 10.0
+		var radial := Vector3(0, -cos((a + b) * 0.5), sin((a + b) * 0.5))
+		for row in range(profiles.size() - 1):
+			var p := profiles[row]
+			var q := profiles[row + 1]
+			var normal := radial if row < 2 else outward
+			var color := colors[row]
+			_quad(_circle(side, axle, p, a), _circle(side, axle, p, b), _circle(side, axle, q, b),
+				_circle(side, axle, q, a), color, normal)
+		var center := Vector3(side * 0.949, HUB_Y, axle)
+		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
+			rim.lightened(0.04) if i % 2 == 0 else rim.darkened(0.27), outward)
+	var inner := _circle(side, axle, profiles[0], 0.0)
+	for i in range(1, 9):
+		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / 10.0),
+			_circle(side, axle, profiles[0], TAU * (i + 1) / 10.0), TIRE, -outward)
+
+
+func _circle(side: float, z: float, profile: Vector2, angle: float) -> Vector3:
+	return Vector3(side * profile.x, HUB_Y - cos(angle) * profile.y, z + sin(angle) * profile.y)
+
+
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, outward: Vector3) -> void:
+	_triangle(a, b, c, paint, outward)
+	_triangle(a, c, d, paint, outward)
+
+
+func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector3) -> void:
+	var normal := (c - a).cross(b - a)
+	if normal.length_squared() < 0.0000000001:
+		return
+	var facing := normal.dot(outward) >= 0.0
+	normal = normal.normalized() * (1.0 if facing else -1.0)
+	for vertex in [a, b if facing else c, c if facing else b]:
+		_surface.set_color(paint)
+		_surface.set_normal(normal)
+		_surface.add_vertex(vertex)

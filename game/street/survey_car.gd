@@ -65,6 +65,10 @@ func _ready() -> void:
 	_reverse_lenses.roughness = 0.78
 	_reverse_lenses.emission = Color("#eee6ca")
 	_reverse_lenses.emission_energy_multiplier = 1.12
+	_build_visual()
+
+
+func _build_visual() -> void:
 	var belt_paint := Color(body_paint).lightened(0.15).to_html(false)
 	var floor_profile := Vector4(0.79, 1.83, -0.28, 0)
 	var body_profile := Vector4(0.88, 1.91, 0.08, 0)
