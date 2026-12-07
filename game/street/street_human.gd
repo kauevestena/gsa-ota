@@ -91,6 +91,10 @@ const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
 var _head_pivot: Node3D
+var _hair_tail: Node3D
+var _tail_step := Vector2.ZERO
+var _tail_previous_yaw := 0.0
+var _tail_heading_ready := false
 var _neck_rig: Skeleton3D
 var _neck_angles := Vector3.ZERO
 var _waist_rig: Skeleton3D
@@ -196,6 +200,26 @@ func _process(delta: float) -> void:
 		return
 	_blink_clock += delta
 	_pose_eyelids(_blink_at(_blink_clock))
+	if _hair_tail != null:
+		_update_hair_tail(delta)
+
+
+func _update_hair_tail(delta: float) -> void:
+	var forward := _head_pivot.global_basis.z
+	var yaw := atan2(forward.x, forward.z)
+	var turn_speed := 0.0
+	if _tail_heading_ready and delta > 0.001:
+		turn_speed = angle_difference(_tail_previous_yaw, yaw) / delta
+	_tail_previous_yaw = yaw
+	_tail_heading_ready = true
+	var pitch := _tail_step.x
+	var roll := clampf(_tail_step.y - turn_speed * 0.045, -0.24, 0.24)
+	# Ease the free length without translating the tie (or swinging into
+	# the neck). The crown and band stay rigidly attached to the head.
+	var damping := 1.0 - exp(-11.0 * delta)
+	_hair_tail.rotation.x = lerpf(_hair_tail.rotation.x, pitch, damping)
+	_hair_tail.rotation.z = lerpf(_hair_tail.rotation.z, roll, damping)
+
 
 
 func _blink_at(seconds: float) -> float:
@@ -492,6 +516,7 @@ func _fit_ankle(side: int) -> void:
 
 
 func stride(phase: float, amount: float, leg_swing: float) -> void:
+	_tail_step = Vector2.ZERO
 	_swing_upper_body(phase, amount)
 	_leg_rig.transform = _body.transform
 	_fit_waist()
@@ -529,6 +554,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	var stride_length := 0.90 + float(variant % 5) * 0.025
 	var route := route_gait(distance, route_length)
 	var cycle := route.x
+	if _hair_tail != null:
+		_tail_step = Vector2(-0.072 * (1.0 + cos(2.0 * TAU * cycle)), 0.17 * sin(TAU * cycle)) * amount
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
 	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
 	# As the weight passes over each shoe, let the chest follow it across
@@ -858,6 +885,7 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 
 
 func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float) -> void:
+	_tail_step = Vector2.ZERO
 	var turn_weight := sin(PI * phase)
 	_swing_upper_body(0.0, 0.0)
 	_leg_rig.transform = Transform3D.IDENTITY
@@ -1129,7 +1157,6 @@ func _head(hair_mat: Material) -> void:
 					raised_path[point] += Vector3.UP * height
 				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_patch, 0.0011))
 
-
 	var lips := MeshInstance3D.new()
 	lips.name = "LipContour"
 	lips.mesh = _lip_contour(face_triangles)
@@ -1217,7 +1244,10 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 				Vector4(0.038, 0.015, 0.016, 0.005), Vector4(0.063, 0.022, 0.023, 0.006),
 				Vector4(0.092, 0.023, 0.023, 0.002), Vector4(0.106, 0.012, 0.013, -0.002)],
 				_material(Color("#a0644d")), 8)
-			_form(crown, Vector3(0.005, 0, 0.103), [
+			var tie := Vector3(0.005, 0.092, 0.101)
+			_hair_tail = _pivot(crown, tie)
+			_hair_tail.name = "PonytailSwing"
+			_form(_hair_tail, Vector3(0.005, 0, 0.103) - tie, [
 				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
 				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
 				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
