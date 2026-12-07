@@ -5,13 +5,16 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const STOCK_TRIANGLES := 720
+const SHELL_TRIANGLES := 706
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
+const ROLL_FRAMES := 25
+const RIM_ORIGIN := Vector2(0.25, 0.75)
 
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock_control := "--baseline" in OS.get_cmdline_user_args()
+var _record_roll := "--record-roll" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
@@ -39,12 +42,20 @@ func _run() -> void:
 		print("Traffic camera %s: (%s) at yaw %.4f" %
 			[car.name, car.global_position, car.rotation.y])
 		if not _output.is_empty():
+			var kind: String = ["hatchback", "sedan"][side]
 			await RenderingServer.frame_post_draw
-			var shot := root.get_texture().get_image()
-			var filename := "traffic-%s.png" % ["hatchback", "sedan"][side]
-			if shot == null or shot.is_empty() or shot.save_png(_output.path_join(filename)) != OK:
-				_fail("Could not save ordinary traffic camera view")
+			if not _save_capture("traffic-%s.png" % kind):
 				return
+			if _record_roll:
+				for sample in ROLL_FRAMES:
+					if sample > 0:
+						await physics_frame
+						await RenderingServer.frame_post_draw
+					_report_hubs(car, kind, sample)
+					if not _save_capture("traffic-%s-roll-%02d.png" % [kind, sample]):
+						return
+		if not _stock_control and side == 1 and not await _verify_roll(car):
+			return
 	print("GSA_OTA_TRAFFIC_ART_PASS")
 	quit()
 
@@ -62,8 +73,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if not _verify_glass(body):
 		return false
 	var vertices := body.mesh.get_faces()
-	if vertices.size() / 3 > STOCK_TRIANGLES:
-		return _fail("Traffic art exceeded the stock triangle budget")
+	if vertices.size() / 3 != SHELL_TRIANGLES:
+		return _fail("Traffic trim changed the silhouette triangle count")
 	var bbox := body.mesh.get_aabb()
 	if bbox.position.y < -0.672 or bbox.position.y > -0.668 or 			bbox.end.y > 0.78 or bbox.size.x > 1.92 or bbox.size.z > 3.97:
 		return _fail("Traffic art penetrates the road or exceeds the original envelope")
@@ -79,23 +90,39 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 
 
 func _verify_glass(body: MeshInstance3D) -> bool:
-	var paint := body.material_override as StandardMaterial3D
-	if paint == null or paint.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or paint.albedo_texture != Glass.atlas():
-		return _fail("Traffic glass must use the shared one-pass opaque atlas")
-	var atlas := paint.albedo_texture.get_image()
+	var paint := body.material_override as ShaderMaterial
+	if paint == null or paint.next_pass != null or paint.get_shader_parameter(&"albedo_atlas") != Glass.atlas():
+		return _fail("Traffic paint must use the shared one-pass atlas")
+	var atlas := Glass.atlas().get_image()
 	if atlas.get_size() != Vector2i(128, 128) or not atlas.has_mipmaps() or \
 			not atlas.get_pixel(64, 96).is_equal_approx(Color.WHITE):
 		return _fail("The cabin atlas is not bounded, mipmapped, and neutral away from panes")
-	var uv := body.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var arrays := body.mesh.surface_get_arrays(0)
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var glass_vertices := 0
 	var seen_panes := {}
-	for point in uv:
+	var rim_indices := {}
+	for index in uv.size():
+		var point := uv[index]
 		if point.is_equal_approx(Glass.SOLID_UV):
+			continue
+		if point.distance_to(RIM_ORIGIN) <= 0.188:
+			rim_indices[index] = true
 			continue
 		if point.y <= 0.0 or point.y >= 0.25:
 			return _fail("Cabin UV left its opaque glass band")
 		glass_vertices += 1
 		seen_panes[int(point.x * 4.0)] = true
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var rim_triangles := 0
+	for index in range(0, indices.size(), 3):
+		var painted := int(rim_indices.has(indices[index])) + int(rim_indices.has(indices[index + 1])) + \
+			int(rim_indices.has(indices[index + 2]))
+		if painted != 0 and painted != 3:
+			return _fail("A rim coordinate leaks onto a static body triangle")
+		rim_triangles += int(painted == 3)
+	if rim_triangles != 40:
+		return _fail("Exactly four ten-sided hub faces must map to the spinning stamp")
 	if glass_vertices < 24 or seen_panes.size() != 4:
 		return _fail("Windscreen, backlight and both side pane treatments must remain mapped")
 	var cabin := atlas.get_pixel(11, 17).get_luminance()
@@ -103,7 +130,88 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 	var sky := atlas.get_pixel(17, 5).get_luminance()
 	if clearer - cabin < 0.025 or sky - clearer < 0.045:
 		return _fail("Painted windscreen lost its restrained driver and sky tones")
-	print("Traffic glass: shared opaque atlas, %d pane vertices, distinct cabin and sky tones." % glass_vertices)
+	print("Traffic paint: shared opaque atlas, %d pane vertices and %d rotating rim triangles." %
+		[glass_vertices, rim_triangles])
+	return true
+
+
+func _verify_roll(car: CharacterBody3D) -> bool:
+	var other := current_scene.get_node(TRAFFIC_NAMES[0]) as CharacterBody3D
+	var shell := car.get_node(BODY_NAMES[1]) as MeshInstance3D
+	var control := other.get_node(BODY_NAMES[0]) as MeshInstance3D
+	if shell.material_override != control.material_override:
+		return _fail("Ambient cars duplicated the common material to rotate their wheels")
+	car.set_physics_process(false)
+	other.set_physics_process(false)
+	var other_basis: Vector2 = control.get_instance_shader_parameter(&"wheel_basis")
+	# Only this engine assertion stages the car at its existing route seam;
+	# the ordinary-camera captures above never alter traffic positions.
+	car._distance = car._route_length - 0.04
+	car.position = car._sample(car._distance)
+	car._face(car._distance)
+	await physics_frame
+	await physics_frame
+	var start := car.position
+	var angle: float = car._wheel_angle
+	car._physics_process(1.0 / 60.0)
+	var traveled := start.distance_to(car.position)
+	var turn := fposmod(car._wheel_angle - angle, TAU)
+	if car._distance > 0.05 or traveled < 0.055 or traveled > 0.09 or \
+			absf(turn - traveled / car.VehicleArt.WHEEL_RADIUS) > 0.0001:
+		return _fail("Route wrap did not produce one physical step of rim rotation: %.5f m, %.5f rad, offset %.5f" %
+			[traveled, turn, car._distance])
+	var basis := Vector2.from_angle(car._wheel_angle)
+	if not basis.is_equal_approx(shell.get_instance_shader_parameter(&"wheel_basis")) or \
+			not other_basis.is_equal_approx(control.get_instance_shader_parameter(&"wheel_basis")):
+		return _fail("Rolling basis was not published independently per traffic car")
+	# Place a real obstacle ahead. The existing forward sweep must stop both
+	# the vehicle and its rim phase without any visual-only stop condition.
+	var obstacle := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 1, 0.2)
+	collider.shape = box
+	obstacle.add_child(collider)
+	current_scene.add_child(obstacle)
+	obstacle.global_position = car.global_position + (-car.basis.z) * 2.4
+	obstacle.rotation.y = car.rotation.y
+	await physics_frame
+	await physics_frame
+	var blocked_position := car.position
+	var blocked_offset: float = car._distance
+	var blocked_angle: float = car._wheel_angle
+	for _sample in 7:
+		car._physics_process(1.0 / 60.0)
+	if car.position != blocked_position or car._distance != blocked_offset or car._wheel_angle != blocked_angle or \
+			not basis.is_equal_approx(shell.get_instance_shader_parameter(&"wheel_basis")):
+		return _fail("An obstructed ambient car moved or kept winding its rims")
+	obstacle.queue_free()
+	await physics_frame
+	await physics_frame
+	car._physics_process(1.0 / 60.0)
+	if car.position.distance_to(blocked_position) < 0.045 or is_equal_approx(car._wheel_angle, blocked_angle):
+		return _fail("Traffic wheels did not resume turning when the obstruction cleared")
+	print("Traffic wheel roll: %.3f m seam step, %.3f rad; stopped across seven blocked steps, resumed clear." %
+		[traveled, turn])
+	return true
+
+
+func _report_hubs(car: CharacterBody3D, style: String, frame: int) -> void:
+	var camera := root.get_camera_3d()
+	var side := signf(car.to_local(camera.global_position).x)
+	for axle: float in [-1.2, 1.2]:
+		var origin := Vector3(side * 0.949, -0.33, axle)
+		var center := camera.unproject_position(car.to_global(origin))
+		var around_y := camera.unproject_position(car.to_global(origin - Vector3.UP * 0.174)) - center
+		var around_z := camera.unproject_position(car.to_global(origin + Vector3.BACK * 0.174)) - center
+		print("TRAFFIC_ROLL_FRAME %s %d %.1f %s %s %s" %
+			[style, frame, axle, center, around_y, around_z])
+
+
+func _save_capture(filename: String) -> bool:
+	var shot := root.get_texture().get_image()
+	if shot == null or shot.is_empty() or shot.save_png(_output.path_join(filename)) != OK:
+		return _fail("Could not save ordinary traffic camera view")
 	return true
 
 
