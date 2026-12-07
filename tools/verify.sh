@@ -126,6 +126,7 @@ grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_BONNET_PASS' "$evidence/survey-front-art.log"
 run depot-pickup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_pickup_smoke.gd
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/depot-pickup.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_PASS' "$evidence/depot-pickup.log"
 run survey-road-wheels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_road_wheel_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_ROAD_WHEELS_PASS' "$evidence/survey-road-wheels.log"
 grep -Fxq 'GSA_OTA_FRONT_WHEEL_STEER_PASS' "$evidence/survey-road-wheels.log"

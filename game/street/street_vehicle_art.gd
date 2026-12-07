@@ -2,7 +2,7 @@ extends RefCounted
 ## Original early-1990s bodywork for background traffic. No part of this
 ## presentation mesh is used by traffic collision, steering, or MMS.
 
-enum Style { SEDAN, HATCHBACK }
+enum Style { SEDAN, HATCHBACK, WAGON }
 
 const Glass = preload("res://street/street_traffic_glass.gd")
 const Finish = preload("res://street/street_traffic_finish.gdshader")
@@ -24,9 +24,12 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hatch := style == Style.HATCHBACK
+	var wagon := style == Style.WAGON
 	_body(hatch)
-	_greenhouse(hatch)
+	_greenhouse(hatch, wagon)
 	_fascia(hatch)
+	if wagon:
+		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
 		for axle in AXLES:
 			_wheel(side, axle, hatch)
@@ -121,15 +124,15 @@ func _lower_edge(at: Vector2, z: float, side: float) -> Vector3:
 	return Vector3((at.x - inward) * side, rise, z)
 
 
-func _greenhouse(hatch: bool) -> void:
+func _greenhouse(hatch: bool, wagon: bool) -> void:
 	# Longer roof and upright hatch glass versus a low roof, raked back
 	# light and exposed horizontal parcel deck on the notchback.
 	var low_front := -1.08
-	var low_rear := 1.61 if hatch else 1.29
+	var low_rear := 1.84 if wagon else (1.61 if hatch else 1.29)
 	var high_front := -0.66 if hatch else -0.58
-	var high_rear := 1.34 if hatch else 0.74
+	var high_rear := 1.59 if wagon else (1.34 if hatch else 0.74)
 	var deck := 0.270 if hatch else 0.274
-	var top := 0.739 if hatch else 0.665
+	var top := 0.717 if wagon else (0.739 if hatch else 0.665)
 	var low_width := 0.734 if hatch else 0.764
 	var top_width := 0.630 if hatch else 0.610
 	var lower := PackedVector3Array([Vector3(-low_width, deck, low_front), Vector3(low_width, deck, low_front),
@@ -145,7 +148,21 @@ func _greenhouse(hatch: bool) -> void:
 		var c := upper[next]
 		var d := upper[edge]
 		var side := edge % 2 == 1
-		if side:
+		if side and wagon:
+			# The wagon has a separate cargo pane behind its back door.
+			# Draw in front-to-back order on both flanks, with mirrored UVs.
+			var f0 := a if edge == 1 else b
+			var f1 := d if edge == 1 else c
+			var r0 := b if edge == 1 else a
+			var r1 := c if edge == 1 else d
+			var splits := PackedFloat32Array([0.0, 0.39, 0.72, 1.0])
+			for window in 3:
+				var u := splits[window]
+				var v := splits[window + 1]
+				var treatment := Glass.Pane.SIDE_FRONT if window == 0 else Glass.Pane.SIDE_REAR
+				_window(f0.lerp(r0, u), f0.lerp(r0, v), f1.lerp(r1, v), f1.lerp(r1, u),
+					outward, 0.085 if window < 2 else 0.12, treatment, edge == 3)
+		elif side:
 			var split := 0.52 if edge == 1 else 0.48
 			var first := Glass.Pane.SIDE_FRONT if edge == 1 else Glass.Pane.SIDE_REAR
 			var second := Glass.Pane.SIDE_REAR if edge == 1 else Glass.Pane.SIDE_FRONT
@@ -153,6 +170,31 @@ func _greenhouse(hatch: bool) -> void:
 			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3)
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
+
+
+func _wagon_roof_bars() -> void:
+	# Two low molded roof rails. Vertex-painted into
+	# the original shell, not transparent or another draw surface.
+	for side: float in [-1.0, 1.0]:
+		var center := side * 0.41
+		var outer := center + side * 0.032
+		var inner := center - side * 0.022
+		var low := 0.717
+		var high := 0.762
+		var z0 := -0.22
+		var z1 := 1.36
+		var front := Vector3.FORWARD
+		var rear := Vector3.BACK
+		_quad(Vector3(inner, high, z0 + 0.04), Vector3(outer, high, z0 + 0.04),
+			Vector3(outer, high, z1 - 0.04), Vector3(inner, high, z1 - 0.04), TRIM, Vector3.UP)
+		_quad(Vector3(outer, low, z0), Vector3(outer, low, z1), Vector3(outer, high, z1 - 0.04),
+			Vector3(outer, high, z0 + 0.04), TRIM.darkened(0.1), Vector3.RIGHT * side)
+		_quad(Vector3(inner, low, z0), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
+			Vector3(inner, high, z0 + 0.04), TRIM, Vector3.LEFT * side)
+		_quad(Vector3(outer, low, z0), Vector3(inner, low, z0), Vector3(inner, high, z0 + 0.04),
+			Vector3(outer, high, z0 + 0.04), TRIM, front)
+		_quad(Vector3(outer, low, z1), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
+			Vector3(outer, high, z1 - 0.04), TRIM, rear)
 
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
