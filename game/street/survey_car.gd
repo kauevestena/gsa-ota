@@ -19,6 +19,7 @@ const DOOR_LATCH_Z := 0.22
 const DOOR_OPEN_ANGLE := deg_to_rad(64.0)
 const DOOR_SEAM := 0.006
 const DOOR_SWEEP_STEPS := 16
+const ROAD_VISUAL_CURVATURE_LIMIT := 0.15
 
 var occupied := false:
 	set(value):
@@ -42,6 +43,7 @@ var _front_seat_mesh: ArrayMesh
 var _wheel_roll := 0.0
 var _road_wheels: Array[MeshInstance3D] = []
 var _road_wheel_angle := 0.0
+var _road_steer := PackedFloat32Array([0.0, 0.0])
 var _driver_roll := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
@@ -492,7 +494,10 @@ func _physics_process(delta: float) -> void:
 	velocity = -transform.basis.z * speed + Vector3.DOWN * 2.0
 	move_and_slide()
 	if occupied:
-		_update_road_wheels(get_position_delta().dot(-global_basis.z))
+		_update_road_wheels(get_position_delta().dot(-global_basis.z),
+			angle_difference(heading_before, rotation.y), delta)
+	elif not is_zero_approx(_road_steer[0]) or not is_zero_approx(_road_steer[1]):
+		_update_road_wheels(0.0, 0.0, delta)
 	for index in get_slide_collision_count():
 		if absf(get_slide_collision(index).get_normal().y) < 0.5:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
@@ -511,15 +516,32 @@ func _physics_process(delta: float) -> void:
 		_update_camera(delta)
 
 
-func _update_road_wheels(signed_travel: float) -> void:
-	if is_zero_approx(signed_travel):
-		return
-	# Only real longitudinal ground travel rolls the cosmetic wheels. A
-	# held throttle against a wall leaves them still; reverse unwinds them.
-	_road_wheel_angle = wrapf(_road_wheel_angle - signed_travel / SurveyRoadWheel.RADIUS, -PI, PI)
+func _update_road_wheels(signed_travel: float, heading_change: float, delta: float) -> void:
+	# Only real longitudinal ground travel rolls the tires. The steering
+	# pose likewise follows accepted movement, not a blocked turn input.
+	var moved := not is_zero_approx(signed_travel)
+	if moved:
+		_road_wheel_angle = wrapf(_road_wheel_angle - signed_travel / SurveyRoadWheel.RADIUS, -PI, PI)
+	var curvature := 0.0
+	if absf(signed_travel) > 0.001:
+		curvature = clampf(heading_change / signed_travel, -ROAD_VISUAL_CURVATURE_LIMIT, ROAD_VISUAL_CURVATURE_LIMIT)
 	var roll := Basis(Vector3.RIGHT, _road_wheel_angle)
 	for tire in _road_wheels:
-		tire.basis = roll * Basis(Vector3.UP, PI if tire.position.x < 0.0 else 0.0)
+		var side := signf(tire.position.x)
+		var pose := Basis.IDENTITY
+		if tire.position.z < 0.0:
+			var i := 0 if side < 0.0 else 1
+			# The inner tire needs a tighter angle because its axle is
+			# closer to the turn centre. The bound keeps it under the arch.
+			var desired := atan2(2.4 * curvature, 1.0 + tire.position.x * curvature)
+			var steered := move_toward(_road_steer[i], desired, delta * 6.0)
+			if not moved and is_equal_approx(_road_steer[i], steered):
+				continue
+			_road_steer[i] = steered
+			pose = Basis(Vector3.UP, steered)
+		elif not moved:
+			continue
+		tire.basis = pose * roll * Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 
 
 func _read_driver(delta: float) -> void:
