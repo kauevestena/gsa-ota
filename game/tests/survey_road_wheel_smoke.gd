@@ -9,6 +9,8 @@ var _baseline := "--baseline" in OS.get_cmdline_user_args()
 var _car: SurveyCar
 var _wheels: Array[MeshInstance3D] = []
 var _worst_error := 0.0
+var _positive_toe := 0.0
+var _negative_toe := 0.0
 var _was_rendering := true
 
 
@@ -90,6 +92,13 @@ func _run() -> void:
 	await _wait(23)
 	if not await _capture("side"):
 		return
+	if not _baseline:
+		if _positive_toe < 0.05 or _negative_toe < 0.05:
+			_fail("Both actual turn directions should show the tighter inner front wheel")
+			return
+		print("Road wheel steering: %.1f° and %.1f° maximum inner/outer angle difference." %
+			[rad_to_deg(_positive_toe), rad_to_deg(_negative_toe)])
+		print("GSA_OTA_FRONT_WHEEL_STEER_PASS")
 	# Return to the same car. Check a measured obstacle only after all
 	# ordinary walking and chase camera captures.
 	if not _baseline:
@@ -146,7 +155,7 @@ func _verify_art() -> bool:
 
 func _check_travel(ticks: int, required: float, held := false) -> bool:
 	var moved := 0.0
-	var start_phase := 0.0 if _baseline else atan2(_wheels[0].basis.y.z, _wheels[0].basis.y.y)
+	var start_phase := 0.0 if _baseline else atan2(_wheels[1].basis.y.z, _wheels[1].basis.y.y)
 	for tick in ticks:
 		var position := _car.global_position
 		await physics_frame
@@ -154,10 +163,18 @@ func _check_travel(ticks: int, required: float, held := false) -> bool:
 		moved += travel
 		if not _baseline:
 			var desired := start_phase - moved / 0.34
+			var left_angle := _steer_angle(_wheels[0])
+			var right_angle := _steer_angle(_wheels[2])
+			if left_angle > 0.24 and right_angle > 0.24:
+				_positive_toe = maxf(_positive_toe, left_angle - right_angle)
+			elif left_angle < -0.24 and right_angle < -0.24:
+				_negative_toe = maxf(_negative_toe, left_angle - right_angle)
 			for wheel in _wheels:
-				if absf(absf(wheel.basis.x.dot(Vector3.RIGHT)) - 1.0) > 0.00001:
-					return _fail("A wheel tilted out of the unchanged axle")
-				var measured := atan2(wheel.basis.y.z, wheel.basis.y.y)
+				var steering := _steer_angle(wheel)
+				if absf(wheel.basis.x.y) > 0.00001 or absf(steering) > 0.40 or wheel.position.z > 0.0 and absf(steering) > 0.00001:
+					return _fail("Only the front axles can yaw; wheels must not tilt")
+				var straight := Basis(Vector3.UP, -steering) * wheel.basis
+				var measured := atan2(straight.y.z, straight.y.y)
 				var error := absf(angle_difference(measured, desired))
 				_worst_error = maxf(_worst_error, error)
 				if error > 0.0001:
@@ -166,6 +183,11 @@ func _check_travel(ticks: int, required: float, held := false) -> bool:
 		return _fail("The test did not reach the expected signed travel: %.6f vs %.6f m" % [moved, required])
 	print("Survey wheels: %d t, %+.6f m, max phase error %.7f rad." % [ticks, moved, _worst_error])
 	return true
+
+
+func _steer_angle(wheel: MeshInstance3D) -> float:
+	var outward := wheel.basis.x * signf(wheel.position.x)
+	return atan2(-outward.z, outward.x)
 
 
 func _add_stop() -> void:
