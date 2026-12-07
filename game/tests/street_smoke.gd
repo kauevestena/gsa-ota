@@ -544,8 +544,12 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 				silver.get_luminance() > 0.42 and front_temple > 0.141 and front_temple < 0.171
 			print("Older resident crown: %.1f mm temple, %.1f mm height, %.2f luminance" % \
 				[front_temple * 1000.0, high.y * 1000.0, silver.get_luminance()])
-		2: shaped = high.x - low.x > 0.18 and high.y > 0.267 and \
-			model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
+		2:
+			# Curly hair retains breadth, but its tip stays closer to the scalp
+			# than the former tall, vertical-sided mass.
+			print("Commuter crown: %.1f mm high, %.1f mm wide" % [high.y * 1000.0, (high.x - low.x) * 1000.0])
+			shaped = high.x - low.x > 0.165 and high.y > 0.243 and high.y < 0.256 and \
+				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
 		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
