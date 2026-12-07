@@ -88,7 +88,7 @@ func _build_visual() -> void:
 	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
-		_body_part(SURVEY_MOUNT, Vector3(0.23, 0.12, 0.17), "#c5b79b")
+		_build_survey_receiver()
 	_build_rear_fascia(Color(belt_paint))
 	_build_front_fascia(Color(belt_paint))
 	for side in [-1, 1]:
@@ -113,6 +113,56 @@ func _build_visual() -> void:
 			wheel.radial_segments = 10
 			var tire := _part(Vector3(side * 0.82, -0.28, axle), wheel, "#242624")
 			tire.rotation.z = PI / 2
+
+
+func _build_survey_receiver() -> void:
+	# This housing is only the visible receiver. SURVEY_MOUNT remains the
+	# observation origin and the crossbar and vehicle collision are unchanged.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lower := _receiver_ring(0.097, 0.070, -0.060, 0.020)
+	var waist := _receiver_ring(0.115, 0.085, -0.025, 0.022)
+	var rim := _receiver_ring(0.115, 0.085, 0.026, 0.022)
+	var crown := _receiver_ring(0.093, 0.064, 0.060, 0.018)
+	var shell := Color("#c5b79b")
+	var window := Color("#56605a")
+	for i in 8:
+		var j := (i + 1) % 8
+		var edge := (waist[i] + waist[j]) * 0.5
+		var outward := Vector3(edge.x, 0.0, edge.z)
+		_rear_quad(mesh, lower[i], lower[j], waist[j], waist[i], shell.darkened(0.22), outward)
+		_rear_quad(mesh, waist[i], waist[j], rim[j], rim[i], window, outward)
+		_rear_quad(mesh, rim[i], rim[j], crown[j], crown[i], shell, outward)
+		_receiver_cap_triangle(mesh, lower[j], lower[i], Vector3.DOWN, shell.darkened(0.22))
+		_receiver_cap_triangle(mesh, crown[i], crown[j], Vector3.UP, shell.lightened(0.09))
+	mesh.index()
+	var housing := MeshInstance3D.new()
+	housing.name = "SurveyReceiverHousing"
+	housing.position = SURVEY_MOUNT
+	housing.mesh = mesh.commit()
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.roughness = 0.76
+	housing.material_override = finish
+	add_child(housing)
+
+
+func _receiver_ring(x: float, z: float, y: float, clip: float) -> PackedVector3Array:
+	return PackedVector3Array([
+		Vector3(-x + clip, y, -z), Vector3(x - clip, y, -z),
+		Vector3(x, y, -z + clip), Vector3(x, y, z - clip),
+		Vector3(x - clip, y, z), Vector3(-x + clip, y, z),
+		Vector3(-x, y, z - clip), Vector3(-x, y, -z + clip)])
+
+
+func _receiver_cap_triangle(mesh: SurfaceTool, a: Vector3, b: Vector3,
+		normal: Vector3, shade: Color) -> void:
+	var center := Vector3(0.0, a.y, 0.0)
+	var front := (b - center).cross(a - center).dot(normal) > 0.0
+	mesh.set_normal(normal)
+	mesh.set_color(shade)
+	for vertex in ([center, a, b] if front else [center, b, a]):
+		mesh.add_vertex(vertex)
 
 
 func _build_front_fascia(hood_paint: Color) -> void:

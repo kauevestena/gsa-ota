@@ -55,6 +55,8 @@ The character and survey review jobs run in parallel. Open `ota-character-eviden
 2. Compare the clip and stills with the original-release references. Record a pass or rework for each table row, with a timestamp or still and a short reason. Review driving and camera response by playing the route in the actual build. All rows must pass to accept the first playable block.
 3. Complete the same MMS job in the build. Accept the contract, capture from several viewpoints, process, inspect and fill a coverage gap, deliver, then restart and check that payment occurred once. Report this result alongside the automated MMS conformance results in the PR.
 
+Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances.
+
 Use presentation settings for atmosphere and visual fidelity. Keep the scientific camera calibration, observation geometry, timing, coverage and QC governed by the shared MMS requirements.
 
 At a planted sidewalk wait, a resident may give one restrained nod if the surveyor is in clear view. It cancels on release or loss of sight and does not repeat while waiting; passing residents do not nod on every encounter.

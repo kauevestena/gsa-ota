@@ -26,7 +26,7 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
-	if not await _capture("on-foot"):
+	if not _verify_survey_receiver(car) or not await _capture("on-foot"):
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
@@ -97,6 +97,46 @@ func _run() -> void:
 	print("GSA_OTA_STREET_WALKED")
 	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _verify_survey_receiver(car: SurveyCar) -> bool:
+	var receiver := car.get_node_or_null("SurveyReceiverHousing") as MeshInstance3D
+	if receiver == null or receiver.mesh.get_surface_count() != 1:
+		push_error("The survey receiver must have one beveled housing surface")
+		return false
+	var finish := receiver.material_override as StandardMaterial3D
+	if finish == null or not finish.vertex_color_use_as_albedo or \
+			finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		push_error("The receiver window and shell should share one opaque painted surface")
+		return false
+	var bounds := receiver.mesh.get_aabb()
+	if not receiver.position.is_equal_approx(Vector3(0.0, 0.858, 0.42)) or \
+			not SurveyCar.SURVEY_MOUNT.is_equal_approx(receiver.position) or \
+			not bounds.position.is_equal_approx(Vector3(-0.115, -0.060, -0.085)) or \
+			not bounds.size.is_equal_approx(Vector3(0.23, 0.12, 0.17)):
+		push_error("The receiver moved outside the old envelope or calibration origin")
+		return false
+	var arrays := receiver.mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var band_vertices := 0
+	for i in positions.size():
+		if colors[i].is_equal_approx(Color("#56605a")) and absf(positions[i].y) <= 0.027:
+			band_vertices += 1
+		if is_equal_approx(positions[i].y, 0.06) and \
+				(absf(positions[i].x) > 0.09301 or absf(positions[i].z) > 0.06401):
+			push_error("The top of the receiver must taper into a bevel")
+			return false
+	var triangles := receiver.mesh.get_faces()
+	if triangles.size() != 192 or band_vertices < 16:
+		push_error("The compact bevel and window band are incomplete")
+		return false
+	for i in range(0, triangles.size(), 3):
+		if (triangles[i + 1] - triangles[i]).cross(triangles[i + 2] - triangles[i]).length_squared() < 1e-10:
+			push_error("Receiver surface has a degenerate triangle")
+			return false
+	print("GSA_OTA_SURVEY_HEAD_HOUSING_PASS")
+	return true
 
 
 func _verify_character_sky_bounce() -> bool:
