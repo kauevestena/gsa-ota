@@ -26,7 +26,8 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
-	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or not await _capture("on-foot"):
+	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or \
+			not _verify_seatbacks(car) or not await _capture("on-foot"):
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
@@ -193,6 +194,52 @@ func _verify_door_mirrors(car: SurveyCar) -> bool:
 		push_error("Door mirrors should be symmetric when closed")
 		return false
 	print("GSA_OTA_SURVEY_DOOR_MIRROR_PASS")
+	return true
+
+
+func _verify_seatbacks(car: SurveyCar) -> bool:
+	var left := car.get_node_or_null("LeftClothSeatback") as MeshInstance3D
+	var right := car.get_node_or_null("RightClothSeatback") as MeshInstance3D
+	if left == null or right == null or left.mesh != right.mesh or left.mesh.get_surface_count() != 1:
+		push_error("Both cloth seatbacks must use the same batched shape")
+		return false
+	if not left.position.is_equal_approx(Vector3(-0.32, 0.0, 0.0)) or \
+			not right.position.is_equal_approx(Vector3(0.32, 0.0, 0.0)):
+		push_error("Upholstery must not move the seats inside the cabin")
+		return false
+	var box := left.mesh.get_aabb()
+	if box.position.x < -0.21501 or box.end.x > 0.21501 or \
+			box.position.y < 0.01199 or box.end.y > 0.50501 or \
+			box.position.z < 0.46499 or box.end.z > 0.62501:
+		push_error("Cloth backs and headrests must stay within the former cabin clearance")
+		return false
+	var finish := left.material_override as StandardMaterial3D
+	if finish == null or finish.roughness < 0.85 or not finish.vertex_color_use_as_albedo:
+		push_error("Cloth should be visibly matte with panel shading")
+		return false
+	var arrays := left.mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var post_signs := {}
+	var crown_extent := 0.0
+	for i in positions.size():
+		var v := positions[i]
+		if colors[i].is_equal_approx(Color("#7b8072")):
+			post_signs[signf(v.x)] = true
+		if is_equal_approx(v.y, 0.505):
+			crown_extent = maxf(crown_extent, absf(v.x))
+	if post_signs.size() != 2 or not is_equal_approx(crown_extent, 0.092):
+		push_error("The narrowed headrest crown must sit on two separate rails")
+		return false
+	var faces := left.mesh.get_faces()
+	if faces.size() != 360:
+		push_error("A cloth seatback should contain 120 batched triangles")
+		return false
+	for i in range(0, faces.size(), 3):
+		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
+			push_error("Seatback has a degenerate triangle")
+			return false
+	print("GSA_OTA_SURVEY_UPHOLSTERY_PASS")
 	return true
 
 

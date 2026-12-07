@@ -55,6 +55,8 @@ The character and survey review jobs run in parallel. Open `ota-character-eviden
 2. Compare the clip and stills with the original-release references. Record a pass or rework for each table row, with a timestamp or still and a short reason. Review driving and camera response by playing the route in the actual build. All rows must pass to accept the first playable block.
 3. Complete the same MMS job in the build. Accept the contract, capture from several viewpoints, process, inspect and fill a coverage gap, deliver, then restart and check that payment occurred once. Report this result alongside the automated MMS conformance results in the PR.
 
+Give the survey car two matte cloth front seatbacks with shaped shoulders and separate rounded headrests on paired posts. Keep the surveyor’s original seat and steering grip. Review the upholstery through the rear glass and through an open door.
+
 Shape the front door mirrors with a dark stalk, tapered housing and a recessed, rear-facing glass insert. Keep them attached to the doors as they open; the glass uses a fixed painted finish, not a live reflection.
 
 Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances.

@@ -60,6 +60,7 @@ grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
 run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_HEAD_HOUSING_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_MIRROR_PASS' "$evidence/street.log"
+grep -Fxq 'GSA_OTA_SURVEY_UPHOLSTERY_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_PLANTED_ENDPOINT_TURNS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_PLANTED_RAMP_FOOTFALLS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SATCHEL_PASS' "$evidence/street.log"

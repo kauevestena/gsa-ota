@@ -38,6 +38,7 @@ var _front_doors: Array[Node3D] = []
 var _door_handles: Array[MeshInstance3D] = []
 var _door_clearance := BoxShape3D.new()
 var _wheel: MeshInstance3D
+var _front_seat_mesh: ArrayMesh
 var _wheel_roll := 0.0
 var _road_wheels: Array[MeshInstance3D] = []
 var _road_wheel_angle := 0.0
@@ -120,10 +121,10 @@ func _build_survey_receiver() -> void:
 	# observation origin and the crossbar and vehicle collision are unchanged.
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lower := _receiver_ring(0.097, 0.070, -0.060, 0.020)
-	var waist := _receiver_ring(0.115, 0.085, -0.025, 0.022)
-	var rim := _receiver_ring(0.115, 0.085, 0.026, 0.022)
-	var crown := _receiver_ring(0.093, 0.064, 0.060, 0.018)
+	var lower := _horizontal_octagon(0.097, 0.070, -0.060, 0.020)
+	var waist := _horizontal_octagon(0.115, 0.085, -0.025, 0.022)
+	var rim := _horizontal_octagon(0.115, 0.085, 0.026, 0.022)
+	var crown := _horizontal_octagon(0.093, 0.064, 0.060, 0.018)
 	var shell := Color("#c5b79b")
 	var window := Color("#56605a")
 	for i in 8:
@@ -147,7 +148,7 @@ func _build_survey_receiver() -> void:
 	add_child(housing)
 
 
-func _receiver_ring(x: float, z: float, y: float, clip: float) -> PackedVector3Array:
+func _horizontal_octagon(x: float, z: float, y: float, clip: float) -> PackedVector3Array:
 	return PackedVector3Array([
 		Vector3(-x + clip, y, -z), Vector3(x - clip, y, -z),
 		Vector3(x, y, -z + clip), Vector3(x, y, z - clip),
@@ -350,8 +351,7 @@ func _build_cabin() -> void:
 		_door_frame(pivot, glass_high, latch_high)
 		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
-		_body_part(Vector3(side * 0.32, 0.207, 0.55), Vector3(0.43, 0.39, 0.15), "#424b43")
-		_body_part(Vector3(side * 0.32, 0.435, 0.53), Vector3(0.24, 0.14, 0.13), "#444943")
+		_build_front_seat(side)
 	_body_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
@@ -394,6 +394,74 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose()
 	_driver.visible = occupied
+
+
+func _build_front_seat(side: float) -> void:
+	if _front_seat_mesh == null:
+		var mesh := SurfaceTool.new()
+		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var cloth := Color("#4c5851")
+		var back := Color("#3d493f")
+		var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
+		var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
+		var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
+		var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
+		_seat_join(mesh, foot, lower, cloth.darkened(0.13), back)
+		_seat_join(mesh, lower, shoulder, cloth, back)
+		_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back)
+		_octagon_cap(mesh, foot, back, Vector3.DOWN)
+		_octagon_cap(mesh, crest, cloth, Vector3.UP)
+		# Steel posts carry a separate rounded cloth head pad above the shoulders.
+		for post: float in [-0.066, 0.066]:
+			_seat_post(mesh, post, Color("#7b8072"))
+		var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
+		var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
+		var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
+		_seat_join(mesh, underside, pad, cloth, back)
+		_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
+		_octagon_cap(mesh, underside, back, Vector3.DOWN)
+		_octagon_cap(mesh, top, cloth, Vector3.UP)
+		mesh.index()
+		_front_seat_mesh = mesh.commit()
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.roughness = 0.92
+	var seat := MeshInstance3D.new()
+	seat.name = "LeftClothSeatback" if side < 0.0 else "RightClothSeatback"
+	seat.position.x = side * 0.32
+	seat.mesh = _front_seat_mesh
+	seat.material_override = finish
+	add_child(seat)
+
+
+func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> PackedVector3Array:
+	var points := _horizontal_octagon(x, depth, y, clip)
+	for i in points.size():
+		points[i] += Vector3(0.0, 0.0, z)
+	return points
+
+
+func _seat_join(mesh: SurfaceTool, low: PackedVector3Array, high: PackedVector3Array,
+		cloth: Color, back: Color) -> void:
+	var center := (low[0] + low[4]) * 0.5
+	for i in low.size():
+		var j := (i + 1) % low.size()
+		var edge := (low[i] + low[j]) * 0.5 - center
+		var color := cloth if i == 0 else back
+		if i == 1 or i == 7:
+			color = cloth.lightened(0.13)
+		_rear_quad(mesh, low[i], low[j], high[j], high[i], color, edge)
+
+
+func _seat_post(mesh: SurfaceTool, x: float, shade: Color) -> void:
+	var lower := PackedVector3Array([
+		Vector3(x - 0.008, 0.387, 0.525), Vector3(x + 0.008, 0.387, 0.525),
+		Vector3(x + 0.008, 0.387, 0.543), Vector3(x - 0.008, 0.387, 0.543)])
+	var rise := Vector3(0.0, 0.038, 0.0)
+	for i in 4:
+		var j := (i + 1) % 4
+		var edge := (lower[i] + lower[j]) * 0.5 - Vector3(x, 0.387, 0.534)
+		_rear_quad(mesh, lower[i], lower[j], lower[j] + rise, lower[i] + rise, shade, edge)
 
 
 func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material,
@@ -629,8 +697,8 @@ func _build_door_mirror(hinge: Node3D, side: float) -> void:
 	_rear_quad(surface, root[0], root[1], root[2], root[3], Color("#343b35"), Vector3(-side, 0, 0))
 	_rear_quad(surface, tip[0], tip[1], tip[2], tip[3], Color("#343b35"), Vector3(side, 0, 0))
 	# An eight-sided flat face uses six triangles, not a separate surface.
-	_mirror_face(surface, nose, shell.darkened(0.09), Vector3.FORWARD)
-	_mirror_face(surface, lens, Color("#8b9b96"), Vector3.BACK)
+	_octagon_cap(surface, nose, shell.darkened(0.09), Vector3.FORWARD)
+	_octagon_cap(surface, lens, Color("#8b9b96"), Vector3.BACK)
 	surface.index()
 	var mirror := MeshInstance3D.new()
 	mirror.name = "DoorMirror"
@@ -658,7 +726,7 @@ func _mirror_stalk_end(x: float, y: float, z: float, dy: float, dz: float) -> Pa
 		Vector3(x, y + dy, z + dz), Vector3(x, y + dy, z - dz)])
 
 
-func _mirror_face(surface: SurfaceTool, ring: PackedVector3Array, shade: Color, normal: Vector3) -> void:
+func _octagon_cap(surface: SurfaceTool, ring: PackedVector3Array, shade: Color, normal: Vector3) -> void:
 	var front := (ring[2] - ring[0]).cross(ring[1] - ring[0]).dot(normal) > 0.0
 	surface.set_normal(normal)
 	surface.set_color(shade)
