@@ -144,8 +144,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 			else:
 				_work_jacket(img, base, shade, thread)
 		1:
-			# Broad diagonal sling over a soft button-front jacket.
-			_block(img, 71, 18, 2, 71, shade)
+			_commuter_shell(img, base)
+			# Keep the bag and its fabric shadow above the jacket finish.
 			for y in range(23, 85):
 				_block(img, 64 + floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
 				_block(img, 32 - floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
@@ -236,6 +236,34 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 	_block(img, x, y, w, h, shade)
 	_block(img, x + 1, y + 2, w - 2, h - 3, shade.lightened(0.16))
 	_block(img, x, y, w, 2, thread)
+
+
+static func _commuter_shell(img: Image, base: Color) -> void:
+	# A half-zipped nylon shell, different from the open work jacket and
+	# track top. Its seams and pocket welts are painted on the same cloth.
+	var inside := Color("#969587")
+	var fold := base.lightened(0.18)
+	var trim := base.darkened(0.38)
+	var seam := base.darkened(0.18)
+	for y in range(2, 34):
+		var opening := maxi(1, roundi(9.0 * (1.0 - smoothstep(5.0, 35.0, float(y)))))
+		_block(img, 72 - opening, y, opening * 2, 1, inside.darkened(0.025 * float(y % 3)))
+		var facing := 4 if y < 16 else 2
+		_block(img, 72 - opening - facing, y, facing, 1, fold)
+		_block(img, 72 + opening, y, facing, 1, fold)
+	_block(img, 70, 32, 4, 57, trim)
+	_block(img, 72, 36, 1, 50, base.lightened(0.24))
+	_block(img, 71, 32, 2, 5, Color("#b6ad86"))
+	for y in range(58, 74):
+		var rise := floori(float(y - 58) * 0.32)
+		_block(img, 60 - rise, y, 2, 1, trim)
+		_block(img, 82 + rise, y, 2, 1, trim)
+		_block(img, 62 - rise, y, 1, 1, fold)
+		_block(img, 81 + rise, y, 1, 1, fold)
+	for x in range(5, 43):
+		var y := 24 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
+		_block(img, x, y, 1, 2, seam)
+		_block(img, x, y - 1, 1, 1, fold)
 
 
 static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
