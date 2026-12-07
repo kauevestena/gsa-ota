@@ -4,13 +4,14 @@ extends RefCounted
 
 enum Style { SEDAN, HATCHBACK }
 
+const Glass = preload("res://street/street_traffic_glass.gd")
+
 const AXLES: Array[float] = [-1.2, 1.2]
 const HUB_Y := -0.33
 const WHEEL_RADIUS := 0.34
 const ARCH_RADIUS := 0.367
 const TIRE := Color("#252724")
 const TRIM := Color("#323633")
-const PANE := Color("#495c60")
 
 var _surface := SurfaceTool.new()
 var _paint: Color
@@ -30,6 +31,8 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true
 	skin.roughness = 0.78
+	skin.albedo_texture = Glass.atlas()
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var shell := MeshInstance3D.new()
 	_surface.index()
 	shell.mesh = _surface.commit()
@@ -143,14 +146,16 @@ func _greenhouse(hatch: bool) -> void:
 		var side := edge % 2 == 1
 		if side:
 			var split := 0.52 if edge == 1 else 0.48
-			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, PANE)
-			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, PANE.darkened(0.11))
+			var first := Glass.Pane.SIDE_FRONT if edge == 1 else Glass.Pane.SIDE_REAR
+			var second := Glass.Pane.SIDE_REAR if edge == 1 else Glass.Pane.SIDE_FRONT
+			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, first, edge == 3)
+			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3)
 		else:
-			_window(a, b, c, d, outward, 0.087, PANE.darkened(0.08) if edge == 2 else PANE)
+			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
 
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		outward: Vector3, inset: float, glass: Color) -> void:
+		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false) -> void:
 	var lower_a := a.lerp(b, inset).lerp(d.lerp(c, inset), 0.12)
 	var lower_b := b.lerp(a, inset).lerp(c.lerp(d, inset), 0.12)
 	var upper_a := d.lerp(c, inset).lerp(a.lerp(b, inset), 0.09)
@@ -159,7 +164,12 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	_quad(a, lower_a, upper_a, d, _paint, outward)
 	_quad(lower_b, b, c, upper_b, _paint, outward)
 	_quad(upper_a, upper_b, c, d, _paint.lightened(0.047), outward)
-	_quad(lower_a, lower_b, upper_b, upper_a, glass, outward)
+	var ta := Glass.texcoord(pane, Vector2(0, 1), mirror)
+	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
+	var tc := Glass.texcoord(pane, Vector2(1, 0), mirror)
+	var td := Glass.texcoord(pane, Vector2(0, 0), mirror)
+	_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
+	_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
 
 
 func _fascia(hatch: bool) -> void:
@@ -231,13 +241,17 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, outward
 	_triangle(a, c, d, paint, outward)
 
 
-func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector3) -> void:
+func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector3,
+		ta := Glass.SOLID_UV, tb := Glass.SOLID_UV, tc := Glass.SOLID_UV) -> void:
 	var normal := (c - a).cross(b - a)
 	if normal.length_squared() < 0.0000000001:
 		return
 	var facing := normal.dot(outward) >= 0.0
 	normal = normal.normalized() * (1.0 if facing else -1.0)
-	for vertex in [a, b if facing else c, c if facing else b]:
+	var vertices := [a, b, c]
+	var coords := [ta, tb, tc]
+	for point in ([0, 1, 2] if facing else [0, 2, 1]):
 		_surface.set_color(paint)
 		_surface.set_normal(normal)
-		_surface.add_vertex(vertex)
+		_surface.set_uv(coords[point])
+		_surface.add_vertex(vertices[point])
