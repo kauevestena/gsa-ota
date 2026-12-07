@@ -21,6 +21,7 @@ var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
 var _vehicle_toggle_requested := false
 var _boarding_side := -1
+var _exiting_car := false
 var _boarding_seconds := -1.0
 var _boarding_walk_seconds := 0.0
 var _boarding_blocked_hint := 0.0
@@ -33,6 +34,10 @@ var _boarding_pose_finish: Array[Transform3D] = []
 const BOARD_DUCK_COMPLETE := 0.94
 const BOARD_SEAT_COMPLETE := 1.64
 const BOARD_LATCHED := 1.88
+const EXIT_OPEN := 0.28
+const EXIT_TRANSFER := 0.98
+const EXIT_STAND := 1.26
+const EXIT_LATCHED := 1.53
 
 @onready var _walker: Walker = $Walker
 @onready var _car: SurveyCar = $SurveyCar
@@ -504,14 +509,20 @@ func _physics_process(delta: float) -> void:
 		_vehicle_toggle_requested = false
 		_change_vehicle()
 	if _boarding_side >= 0:
-		_step_boarding(delta)
+		if _exiting_car:
+			_step_car_exit(delta)
+		else:
+			_step_boarding(delta)
 	if _car.occupied:
 		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
-		$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+		if _boarding_blocked_hint > 0.0:
+			$HUD/Driving.text = "Both doors are blocked."
+		else:
+			$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
 	else:
 		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Walk    Esc  Title"
 		if _boarding_side >= 0:
-			$HUD/Driving.text = "Getting in…"
+			$HUD/Driving.text = "Getting out…" if _exiting_car else "Getting in…"
 		elif _boarding_blocked_hint > 0.0:
 			$HUD/Driving.text = "Door blocked. Try the other side."
 		else:
@@ -547,13 +558,70 @@ func _change_vehicle() -> void:
 		return
 	if absf(_car.speed) >= 0.35:
 		return
-	for side: float in [-1.0, 1.0]:
-		var exit_position := _car.position + _car.transform.basis.x * side * 1.45
-		exit_position.y = 0.93
-		if _walker.try_exit_at(exit_position, _car.get_rid()):
-			_car.speed = 0.0
-			_car.occupied = false
+	for side in 2:
+		if _start_car_exit(side):
 			return
+	_boarding_blocked_hint = 1.6
+
+
+func _start_car_exit(side: int) -> bool:
+	if not _car.front_door_has_clearance(side):
+		return false
+	var sign_side := 1.0 if side == 1 else -1.0
+	var outside := _car.to_global(Vector3(sign_side * 1.22, 0.28, 0.48))
+	var ray := PhysicsRayQueryParameters3D.create(outside, outside + Vector3.DOWN * 1.8,
+		1, [_walker.get_rid(), _car.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty():
+		return false
+	outside.y = hit.position.y + 0.93
+	if not _walker.can_stand_at(outside, _car.get_rid()):
+		return false
+	var actor := _walker._avatar
+	_walker.global_position = outside
+	actor.position = Vector3.DOWN * 0.90
+	actor.scale = Vector3.ONE
+	var toward := _car.front_door_handle(side) - outside
+	actor.rotation = Vector3(0, atan2(-toward.x, -toward.z), 0)
+	actor.jog(0.0, 0.0)
+	_boarding_left = _board_shoe_anchor(0)
+	_boarding_right = _board_shoe_anchor(1)
+	actor.duck_toward_door(1.0, _boarding_left, _boarding_right)
+	_boarding_source = actor.global_transform
+	_boarding_pose_start = actor.entry_pose()
+	_boarding_pose_finish = _car._driver.entry_pose()
+	actor.global_transform = _car._driver.global_transform
+	actor.apply_entry_pose(_boarding_pose_start, _boarding_pose_finish, 1.0)
+	_car.speed = 0.0
+	_car.occupied = false
+	_walker.visible = true
+	_boarding_blocked_hint = 0.0
+	_exiting_car = true
+	_boarding_side = side
+	_boarding_seconds = 0.0
+	return true
+
+
+func _step_car_exit(delta: float) -> void:
+	_boarding_seconds += delta
+	var phase := _boarding_seconds
+	var door := smoothstep(0.0, EXIT_OPEN, phase) * (1.0 - smoothstep(EXIT_STAND, EXIT_LATCHED, phase))
+	_car.set_front_door_open(_boarding_side, door)
+	if phase < EXIT_TRANSFER:
+		_sample_cabin_transfer(1.0 - smoothstep(EXIT_OPEN, EXIT_TRANSFER, phase))
+	else:
+		var actor := _walker._avatar
+		actor.global_transform = _boarding_source
+		var crouch := 1.0 - smoothstep(EXIT_TRANSFER, EXIT_STAND, phase)
+		actor.duck_toward_door(crouch, _boarding_left, _boarding_right)
+		_walker.ease_exit_camera(delta)
+		if phase >= EXIT_LATCHED:
+			_car.set_front_door_open(_boarding_side, 0.0)
+			_walker.set_riding(false)
+			_boarding_side = -1
+			_exiting_car = false
+			_boarding_pose_start.clear()
+			_boarding_pose_finish.clear()
 
 
 func _step_boarding(delta: float) -> void:
@@ -627,13 +695,20 @@ func _move_into_seat() -> void:
 		_boarding_source = actor.global_transform
 		_boarding_pose_start = actor.entry_pose()
 		_boarding_pose_finish = _car._driver.entry_pose()
-	var u := smoothstep(BOARD_DUCK_COMPLETE, BOARD_SEAT_COMPLETE, _boarding_seconds)
+	_sample_cabin_transfer(smoothstep(BOARD_DUCK_COMPLETE, BOARD_SEAT_COMPLETE, _boarding_seconds))
+
+
+func _sample_cabin_transfer(u: float) -> void:
+	var actor := _walker._avatar
 	actor.global_transform = _boarding_source.interpolate_with(_car._driver.global_transform, u)
 	actor.apply_entry_pose(_boarding_pose_start, _boarding_pose_finish, u)
 	var head := _car.to_local(actor._head_pivot.global_position)
 	# During the transfer keep the head below the roof line before rising
 	# back toward the live seated pose. Offset vanishes at both endpoints.
-	var roof_dip := sin(PI * u) * 0.13 * smoothstep(0.08, 0.25, u)
+	# The exit stance is slightly taller than the moving entry stance.
+	# Stay tucked until the cap reaches the outer door before standing.
+	var dip_weight := smoothstep(0.01, 0.11, u) if _exiting_car else smoothstep(0.08, 0.25, u)
+	var roof_dip := sin(PI * u) * (0.19 if _exiting_car else 0.13) * dip_weight
 	actor.global_position.y -= roof_dip
 	_raise_boarding_shoes(u)
 	# Shift focus from the exterior stance toward the moving silhouette,

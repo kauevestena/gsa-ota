@@ -59,18 +59,12 @@ func set_riding(riding: bool) -> void:
 		_footsteps.stop()
 
 
-func try_exit_at(target: Vector3, vehicle: RID) -> bool:
+func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _capsule
 	query.transform = Transform3D(Basis.IDENTITY, target)
 	query.exclude = [vehicle, get_rid()]
-	if not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
-		return false
-	position = target
-	set_riding(false)
-	_camera.global_position = global_position + CAMERA_OFFSET
-	_update_camera(0.0)
-	return true
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func start_door_approach() -> void:
@@ -210,10 +204,17 @@ func _contact_index(distance: float) -> int:
 	return floori(distance / (StreetHuman.JOG_CYCLE_METRES * 0.5))
 
 
-func _update_camera(delta: float) -> void:
+func ease_exit_camera(delta: float) -> void:
+	# Ease back toward the on-foot offset while the door is closing.
+	_update_camera(delta, 5.4)
+
+
+func _update_camera(delta: float, max_camera_speed := INF) -> void:
 	var focus := global_position + Vector3.UP * 0.50
 	var ideal := global_position + CAMERA_OFFSET
 	var eased := _camera.global_position.lerp(ideal, minf(1.0, delta * 8.0))
+	if is_finite(max_camera_speed):
+		eased = _camera.global_position.move_toward(eased, max_camera_speed * delta)
 	_camera.global_position = CameraClearance.resolve(
 		get_world_3d().direct_space_state, focus, ideal, eased, get_rid(), 0.22)
 	_camera.look_at(focus)
