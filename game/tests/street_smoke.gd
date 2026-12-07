@@ -178,7 +178,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
-			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
+			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
@@ -1205,6 +1205,36 @@ func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
 	if count != 1:
 		return _fail("Expected just one loose workwear silhouette")
 	print("GSA_OTA_LOOSE_WORKWEAR_PASS")
+	return true
+
+
+func _verify_survey_vest(model: StreetHuman) -> bool:
+	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
+	if torso.mesh.get_surface_count() != 1:
+		return _fail("Survey pockets added a separate draw surface")
+	var arrays := torso.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	for patch: Vector4 in StreetHuman.Wardrobe.FIELD_POCKETS:
+		var samples := PackedVector3Array([Vector3.INF, Vector3.INF, Vector3.INF])
+		var rows := [patch.z, 44.0, patch.w]
+		for i in uv.size():
+			if absf(uv[i].x * 96.0 - patch.x) > 0.001:
+				continue
+			for j in rows.size():
+				if absf(uv[i].y * 96.0 - rows[j]) <= 0.001:
+					if weights[i * 4 + 1] > 0.0001:
+						return _fail("A utility pocket deforms independently of the chest")
+					samples[j] = vertices[i]
+		if not samples[0].is_finite() or not samples[1].is_finite() or not samples[2].is_finite():
+			return _fail("Field vest pocket did not follow the painted outline")
+		var base := samples[0].lerp(samples[2], inverse_lerp(patch.z, patch.w, 44.0))
+		var relief := (samples[1].z - base.z) * (1.0 if patch.x == 24.0 else -1.0)
+		print("Field vest relief at atlas %d: %.1f mm" % [int(patch.x), relief * 1000.0])
+		if relief < 0.009 or relief > 0.018:
+			return _fail("A field vest pocket was flat or stuck too far out")
+	print("GSA_OTA_FIELD_VEST_RELIEF_PASS")
 	return true
 
 

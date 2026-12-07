@@ -5,6 +5,11 @@ extends RefCounted
 const LOOKS := ["work jacket", "crossbody commuter", "dock worker", "track jacket", "quilted vest"]
 # In texture pixels, ordered bottom-to-top, with the first at seam center.
 const QUILT_BAFFLES := [72.0, 58.0, 44.0, 30.0, 17.0]
+# Field vest pocket outlines in the same wrapped 96 px atlas used by
+# the skinned torso. Front pockets sit at x=64/80, notebook at x=24.
+# The last edge lands on the existing 1.160 m chest ring.
+const FIELD_POCKET_ROWS := [35.0, 44.0]
+const FIELD_POCKETS := [Vector4(64, 6, 35, 52.156197), Vector4(80, 7, 35, 52.156197), Vector4(24, 10, 35, 52.156197)]
 
 
 const TROUSER_LOOKS := ["worn denim", "pressed slacks", "dock canvas", "track stripes", "chino seams"]
@@ -138,10 +143,11 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 			_block(img, x, 12, 9, 71, khaki)
 			_block(img, x + 2, 23, 2, 43, tape)
 		_block(img, 0, 65, 96, 4, tape)
-		_pocket(img, 60, 43, 9, 15, shade, Color("#d3c399"))
-		_pocket(img, 76, 46, 10, 14, shade, Color("#d3c399"))
-		_block(img, 67, 31, 11, 5, Color("#d1c6a6"))
-		_block(img, 19, 38, 13, 5, Color("#d1c6a6"))
+		for pocket: Vector4 in FIELD_POCKETS:
+			_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
+				roundi(pocket.w - pocket.z + 1.0), shade, base.lightened(0.18))
+		_block(img, 67, 28, 11, 5, Color("#d1c6a6"))
+		_block(img, 19, 26, 13, 4, Color("#d1c6a6"))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
