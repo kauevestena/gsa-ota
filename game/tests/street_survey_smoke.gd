@@ -1,4 +1,6 @@
 extends SceneTree
+
+const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Tests acquisition and settlement at known street viewpoints. The separate
 ## street smoke exercises real motion; this test positions a stopped car.
 
@@ -128,6 +130,8 @@ func _enter_street_car() -> void:
 	_car = current_scene.get_node("SurveyCar")
 	_status = current_scene.get_node("HUD/StreetSurveyStatus")
 	await _tap(KEY_E)
+	if not await BoardingWait.until_seated(self, _car):
+		_fail("Could not enter the survey car")
 
 
 func _capture_at(east: float, north: float) -> void:

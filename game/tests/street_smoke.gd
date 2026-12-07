@@ -1,5 +1,7 @@
 extends SceneTree
 
+const BoardingWait = preload("res://tests/boarding_wait.gd")
+
 const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
 const StreetHuman = preload("res://street/street_human.gd")
@@ -2910,6 +2912,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if car._driver == null or car._driver.visible or current_scene.get_node("TrafficEast")._driver != null:
 		return _fail("The parked survey car or ambient traffic showed a duplicate surveyor")
 	await _tap(KEY_E)
+	if not await BoardingWait.until_seated(self, car):
+		return _fail("Could not enter the survey car")
 	await process_frame
 	if DisplayServer.get_name() != "headless" and not engine.playing:
 		return _fail("Engine sound did not start on car entry")

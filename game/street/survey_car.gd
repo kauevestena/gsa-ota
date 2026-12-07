@@ -13,6 +13,11 @@ const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
 const CABIN_ROLL_LIMIT := 0.060
 const CABIN_ROLL_PER_LATERAL_ACCEL := 0.016
 const CAPTURE_GESTURE_SECONDS := 0.56
+const DOOR_HINGE_Z := -0.78
+const DOOR_LATCH_Z := 0.22
+const DOOR_OPEN_ANGLE := deg_to_rad(64.0)
+const DOOR_SEAM := 0.006
+const DOOR_SWEEP_STEPS := 16
 
 var occupied := false:
 	set(value):
@@ -28,6 +33,9 @@ var speed := 0.0
 var steering_yaw_rate := 0.0
 var _viewing_rear := false
 var _driver: StreetHuman
+var _front_doors: Array[Node3D] = []
+var _door_handles: Array[MeshInstance3D] = []
+var _door_clearance := BoxShape3D.new()
 var _wheel: MeshInstance3D
 var _wheel_roll := 0.0
 var _driver_roll := 0.0
@@ -41,6 +49,9 @@ var _reverse_lenses := StandardMaterial3D.new()
 
 func _ready() -> void:
 	_steering_clearance.size = Vector3(1.73, 0.92, 3.82)
+	# Extend the sweep at the latch by the chord between neighboring
+	# samples so a thin obstruction is not skipped between poses.
+	_door_clearance.size = Vector3(0.26, 0.94, 1.05)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.73, 1.24, 3.82)
@@ -54,11 +65,18 @@ func _ready() -> void:
 	_reverse_lenses.roughness = 0.78
 	_reverse_lenses.emission = Color("#eee6ca")
 	_reverse_lenses.emission_energy_multiplier = 1.12
-	_hull(Vector4(0.79, 1.83, -0.28, 0), Vector4(0.88, 1.91, 0.08, 0), body_paint)
-	_hull(Vector4(0.88, 1.91, 0.08, 0), Vector4(0.81, 1.81, 0.28, 0), Color(body_paint).lightened(0.15).to_html(false))
+	var belt_paint := Color(body_paint).lightened(0.15).to_html(false)
+	var floor_profile := Vector4(0.79, 1.83, -0.28, 0)
+	var body_profile := Vector4(0.88, 1.91, 0.08, 0)
+	var belt_profile := Vector4(0.81, 1.81, 0.28, 0)
 	if show_survey_mount:
+		_hull(floor_profile, body_profile, body_paint, true)
+		_hull(body_profile, belt_profile, belt_paint, true)
+		_build_front_doors(floor_profile, body_profile, belt_profile, belt_paint)
 		_build_cabin()
 	else:
+		_hull(floor_profile, body_profile, body_paint)
+		_hull(body_profile, belt_profile, belt_paint)
 		_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
 	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
@@ -69,9 +87,10 @@ func _ready() -> void:
 	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")
 	_body_part(Vector3(0, -0.09, 1.93), Vector3(1.68, 0.15, 0.12), "#777770")
 	for side in [-1, 1]:
-		_body_part(Vector3(side * 0.859, 0.105, 0), Vector3(0.034, 0.06, 1.55), "#384239")
-		_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
-		_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
+		if not show_survey_mount:
+			_body_part(Vector3(side * 0.859, 0.105, 0), Vector3(0.034, 0.06, 1.55), "#384239")
+			_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
+			_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
 		_body_part(Vector3(side * 0.6, 0.065, -1.93), Vector3(0.37, 0.17, 0.11), "#d8d0a5")
 		var lens := _body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
 		lens.name = "LeftBrakeLens" if side < 0 else "RightBrakeLens"
@@ -105,10 +124,31 @@ func _build_cabin() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 4:
 		var next := (i + 1) % 4
-		_window_pane(lower[i], lower[next], upper[next], upper[i], glass, i)
+		if i % 2 == 0:
+			_window_pane(lower[i], lower[next], upper[next], upper[i], glass, i)
 		_cabin_pillar(lower[i], upper[i], 0.050 if i < 2 else 0.074)
-		if i % 2 == 1:
-			_cabin_pillar(lower[i].lerp(lower[next], 0.48), upper[i].lerp(upper[next], 0.48), 0.058)
+	for side in [-1.0, 1.0]:
+		var index := 0 if side < 0.0 else 1
+		var b_lower := Vector3(side * 0.76, 0.278, DOOR_LATCH_Z)
+		var b_upper := Vector3(side * 0.62, 0.726, DOOR_LATCH_Z)
+		var a_lower := Vector3(side * 0.76, 0.278, -1.08)
+		var a_upper := Vector3(side * 0.62, 0.726, -0.62)
+		var c_lower := Vector3(side * 0.76, 0.278, 1.36)
+		var c_upper := Vector3(side * 0.62, 0.726, 1.12)
+		var pivot := _front_doors[index]
+		# The glass starts at the windshield rake near the roof and at the
+		# actual hinge along the belt. Leave the small forward vent fixed.
+		var glass_low := Vector3(side * 0.76, 0.278, DOOR_HINGE_Z + DOOR_SEAM)
+		var glass_high := Vector3(side * 0.62, 0.719, -0.591)
+		var latch_low := b_lower - Vector3(0.0, 0.0, DOOR_SEAM)
+		var latch_high := b_upper - Vector3(0.0, 0.007, DOOR_SEAM)
+		_window_pane(a_lower, glass_low, glass_high, a_upper, glass, 4 + index)
+		_window_pane(b_lower, c_lower, c_upper, b_upper, glass, 3 if side < 0.0 else 1)
+		_window_pane(glass_low, latch_low, latch_high, glass_high, glass, 6 + index, pivot)
+		_cabin_pillar(b_lower, b_upper, 0.052)
+		_door_frame(pivot, glass_low, glass_high)
+		_door_frame(pivot, glass_high, latch_high)
+		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
 		_body_part(Vector3(side * 0.32, 0.207, 0.55), Vector3(0.43, 0.39, 0.15), "#424b43")
 		_body_part(Vector3(side * 0.32, 0.435, 0.53), Vector3(0.24, 0.14, 0.13), "#444943")
@@ -156,18 +196,22 @@ func _build_cabin() -> void:
 	_driver.visible = occupied
 
 
-func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material, index: int) -> void:
+func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Material,
+		index: int, hinge: Node3D = null) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for point in [a, b, c, a, c, d]:
-		surface.add_vertex(point)
+		surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
 	surface.generate_normals()
 	var pane := MeshInstance3D.new()
 	pane.name = "CabinPane%d" % index
 	pane.mesh = surface.commit()
 	pane.material_override = material
 	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(pane)
+	if hinge == null:
+		add_child(pane)
+	else:
+		hinge.add_child(pane)
 
 
 func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
@@ -266,7 +310,34 @@ func _update_camera(delta: float) -> void:
 	_camera.look_at(focus - transform.basis.z * look_ahead)
 
 
-func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
+func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) -> void:
+	if cut_doors:
+		# Keep the front and rear clips closed while freeing both moving
+		# door leaves. The fixed narrow sill is below the opening.
+		for side in [-1.0, 1.0]:
+			for end in [-1.0, 1.0]:
+				var at := DOOR_HINGE_Z if end < 0.0 else DOOR_LATCH_Z
+				_panel_strip(self, side, lower, upper, end * lower.y, at,
+					end * upper.y, at, color)
+			if lower.z < 0.0:
+				var sill := lower.lerp(upper, 0.20)
+				_panel_strip(self, side, lower, sill, DOOR_HINGE_Z, DOOR_LATCH_Z,
+					DOOR_HINGE_Z, DOOR_LATCH_Z, color)
+		var front_low := lower.w - lower.y
+		var back_low := lower.w + lower.y
+		var front_high := upper.w - upper.y
+		var back_high := upper.w + upper.y
+		_shell_quad(self, Vector3(-lower.x, lower.z, front_low), Vector3(lower.x, lower.z, front_low),
+			Vector3(upper.x, upper.z, front_high), Vector3(-upper.x, upper.z, front_high), color)
+		_shell_quad(self, Vector3(lower.x, lower.z, back_low), Vector3(-lower.x, lower.z, back_low),
+			Vector3(-upper.x, upper.z, back_high), Vector3(upper.x, upper.z, back_high), color)
+		if lower.z < 0.0:
+			_body_part(Vector3(0, lower.z + 0.029, 0.0), Vector3(1.52, 0.045, 3.63), "#444741")
+		else:
+			for ranges in [Vector2(front_high, -1.08), Vector2(1.36, back_high)]:
+				_body_part(Vector3(0, upper.z - 0.014, (ranges.x + ranges.y) * 0.5),
+					Vector3(upper.x * 2.0, 0.028, ranges.y - ranges.x), color)
+		return
 	var corners: Array[Vector3] = []
 	# Each profile specifies half-width, half-length, height and fore-aft offset.
 	for profile in [lower, upper]:
@@ -281,6 +352,97 @@ func _hull(lower: Vector4, upper: Vector4, color: String) -> void:
 			mesh.add_vertex(corners[face[index]])
 	mesh.generate_normals()
 	_part(Vector3.ZERO, mesh.commit(), color)
+
+
+func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_paint: String) -> void:
+	var sill := lower.lerp(middle, 0.20)
+	for side in [-1.0, 1.0]:
+		var pivot := Node3D.new()
+		pivot.name = "LeftFrontDoor" if side < 0.0 else "RightFrontDoor"
+		pivot.position = Vector3(side * upper.x, 0.0, DOOR_HINGE_Z)
+		add_child(pivot)
+		_front_doors.append(pivot)
+		var nose := DOOR_HINGE_Z + DOOR_SEAM
+		var tail := DOOR_LATCH_Z - DOOR_SEAM
+		var bottom := lower.lerp(middle, 0.22)
+		_panel_strip(pivot, side, bottom, middle, nose, tail, nose, tail, body_paint)
+		_panel_strip(pivot, side, middle, upper, nose, tail, nose, tail, upper_paint)
+		# Add a thin inner door card so an open door has a finished edge.
+		var card_lo := Vector4(sill.x - 0.035, sill.y, bottom.z, 0)
+		var card_mid := Vector4(middle.x - 0.035, middle.y, middle.z, 0)
+		var card_up := Vector4(upper.x - 0.035, upper.y, upper.z, 0)
+		_panel_strip(pivot, side, card_lo, card_mid, nose, tail, nose, tail, "#474942")
+		_panel_strip(pivot, side, card_mid, card_up, nose, tail, nose, tail, "#52564c")
+		for end in [nose, tail]:
+			_shell_quad(pivot, Vector3(side * bottom.x, bottom.z, end),
+				Vector3(side * card_lo.x, bottom.z, end),
+				Vector3(side * card_mid.x, middle.z, end), Vector3(side * middle.x, middle.z, end), body_paint)
+			_shell_quad(pivot, Vector3(side * middle.x, middle.z, end),
+				Vector3(side * card_mid.x, middle.z, end),
+				Vector3(side * card_up.x, upper.z, end), Vector3(side * upper.x, upper.z, end), upper_paint)
+		var trim := _body_part(Vector3(side * 0.874, 0.108, -0.28), Vector3(0.022, 0.048, 0.95), "#384239")
+		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
+		var mirror := _body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
+		for piece in [trim, handle, mirror]:
+			piece.reparent(pivot)
+		_door_handles.append(handle)
+
+
+func _panel_strip(target: Node3D, side: float, lower: Vector4, upper: Vector4,
+		z0: float, z1: float, z2: float, z3: float, color: String) -> void:
+	_shell_quad(target, Vector3(side * lower.x, lower.z, z0), Vector3(side * lower.x, lower.z, z1),
+		Vector3(side * upper.x, upper.z, z3), Vector3(side * upper.x, upper.z, z2), color)
+
+
+func _shell_quad(target: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: String) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for point in [a, b, c, a, c, d]:
+		surface.add_vertex(point)
+	surface.generate_normals()
+	var panel := _part(Vector3.ZERO, surface.commit(), color)
+	var material := panel.material_override as StandardMaterial3D
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if target != self:
+		panel.reparent(target)
+
+
+func _door_frame(pivot: Node3D, start: Vector3, finish: Vector3) -> void:
+	var beam := _body_part((start + finish) * 0.5, Vector3(0.028, start.distance_to(finish), 0.029), "#414a3e")
+	beam.basis = Basis(Quaternion(Vector3.UP, (finish - start).normalized()))
+	beam.reparent(pivot)
+
+
+func set_front_door_open(side: int, fraction: float) -> void:
+	# This is a visual hinge; occupancy, inputs and collision do not change.
+	if side >= 0 and side < _front_doors.size():
+		_front_doors[side].rotation.y = _front_door_angle(side, fraction)
+
+
+func front_door_has_clearance(side: int) -> bool:
+	if side < 0 or side >= _front_doors.size():
+		return false
+	var pivot := _front_doors[side]
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _door_clearance
+	query.exclude = [get_rid()]
+	var space := get_world_3d().direct_space_state
+	for step in range(DOOR_SWEEP_STEPS + 1):
+		var angle := _front_door_angle(side, float(step) / DOOR_SWEEP_STEPS)
+		var rotated := Basis(Vector3.UP, angle)
+		var center := pivot.position + rotated * Vector3(-0.05 if side == 1 else 0.05, 0.25, 0.5)
+		query.transform = global_transform * Transform3D(rotated, center)
+		if not space.intersect_shape(query, 1).is_empty():
+			return false
+	return true
+
+
+func _front_door_angle(side: int, fraction: float) -> float:
+	return (-1.0 if side == 0 else 1.0) * DOOR_OPEN_ANGLE * clampf(fraction, 0.0, 1.0)
+
+
+func front_door_handle(side: int) -> Vector3:
+	return _door_handles[side].global_position
 
 
 func _body_part(center: Vector3, size: Vector3, color: String) -> MeshInstance3D:

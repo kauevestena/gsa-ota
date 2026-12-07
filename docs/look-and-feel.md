@@ -29,6 +29,8 @@ For the external comparison, use attributable footage of the original 2004 PS2 r
 
 When a corner blocks movement completely, keep both feet in place rather than pivoting the whole body on the pavement. A small look follows the blocked direction. When the player moves clear, resume the normal jog and keep the same camera.
 
+When entering the parked survey car, approach the clear front door, reach for the handle, crouch beneath the roof, lift the shoes past the sill and settle into the same visible seated pose before driving. Review the transition at normal camera distance from both sides using the entry stills and the ordinary keyboard route. Entry changes presentation and the short input lock, not the survey mount, capture conditions, or geometry. Exit remains the existing stopped-vehicle interaction.
+
 ## Acceptance in the Godot build
 
 The character and survey review jobs run in parallel. Open `ota-character-evidence` for pedestrian stills and motion, and `ota-survey-evidence` for the conformance logs and uncut `review-route.mp4`. Use both artifacts from the same successful run and revision; the `camera` check requires both jobs to pass.

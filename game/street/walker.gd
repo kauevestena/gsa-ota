@@ -6,6 +6,7 @@ const CameraClearance = preload("res://street/camera_clearance.gd")
 const WALK_SPEED := 4.5
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
+const DOOR_APPROACH_SPEED := 2.15
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -19,6 +20,8 @@ var _shoe_held := [false, false]
 var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _capsule := CapsuleShape3D.new()
 var _footsteps: FootstepAudio
+var _door_walk_start := Vector3.ZERO
+var _door_walk_distance := 0.0
 
 
 func _ready() -> void:
@@ -68,6 +71,56 @@ func try_exit_at(target: Vector3, vehicle: RID) -> bool:
 	_camera.global_position = global_position + CAMERA_OFFSET
 	_update_camera(0.0)
 	return true
+
+
+func start_door_approach() -> void:
+	set_physics_process(false)
+	velocity = Vector3.ZERO
+	_clear_contacts()
+	_door_walk_start = global_position
+	_door_walk_distance = 0.0
+	if _footsteps != null:
+		_footsteps.stop()
+
+
+func approach_door(target: Vector3, handle: Vector3, delta: float) -> int:
+	# Route to the handle under the ordinary player capsule; do not drag
+	# through the car or through a curbside obstacle. -1 means interrupted.
+	var horizontal := target - global_position
+	horizontal.y = 0.0
+	if horizontal.length() <= 0.012:
+		var toward := handle - global_position
+		var wanted := atan2(-toward.x, -toward.z)
+		_avatar.rotation.y = rotate_toward(_avatar.rotation.y, wanted, delta * 9.0)
+		_avatar.jog(0.0, 0.0)
+		_update_camera(delta)
+		return 1 if absf(angle_difference(_avatar.rotation.y, wanted)) < 0.01 else 0
+	var before := global_position
+	var step := horizontal.limit_length(DOOR_APPROACH_SPEED * delta)
+	velocity = step / delta + Vector3.DOWN * 2.0
+	move_and_slide()
+	var actual := global_position - before
+	actual.y = 0.0
+	if actual.length_squared() < 0.000001 or actual.normalized().dot(step.normalized()) < 0.45:
+		return -1
+	_door_walk_distance += actual.length()
+	var path := target - _door_walk_start
+	path.y = 0.0
+	var heading := atan2(-actual.x, -actual.z)
+	_avatar.rotation.y = rotate_toward(_avatar.rotation.y, heading, delta * 9.0)
+	var strength := minf(smoothstep(0.0, 0.15, _door_walk_distance),
+		smoothstep(0.0, 0.18, horizontal.length()))
+	_avatar.walk(_door_walk_distance, strength, path.length())
+	_update_camera(delta)
+	return 0
+
+
+func stop_door_approach() -> void:
+	set_physics_process(true)
+	velocity = Vector3.ZERO
+	_stride = 0.0
+	_gait = 0.0
+	_avatar.jog(0.0, 0.0)
 
 
 func _physics_process(delta: float) -> void:

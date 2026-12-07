@@ -97,6 +97,8 @@ grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' "$evidence/walk-wall-gait.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 grep -Fxq 'GSA_OTA_SAVED_SHOT_GLANCE_PASS' "$evidence/street-survey.log"
+run entry-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/entry_motion_smoke.gd
+grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$evidence/entry-motion.log"
 run street-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_loop_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_LOOP_COMPLETE' "$evidence/street-loop.log"
 

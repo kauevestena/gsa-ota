@@ -1,4 +1,6 @@
 extends SceneTree
+
+const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Reaches the painted survey views through driving inputs, with no car pose writes.
 
 const SurveyCar = preload("res://street/survey_car.gd")
@@ -140,7 +142,10 @@ func _enter_car() -> SurveyCar:
 			_fail("Couldn't walk toward the car")
 		await _hold(28)
 	await _tap(KEY_E)
-	return current_scene.get_node("SurveyCar")
+	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	if not await BoardingWait.until_seated(self, car):
+		_fail("Could not enter the survey car")
+	return car
 
 
 func _capture_driver_profile(car: SurveyCar, filename: String) -> bool:
