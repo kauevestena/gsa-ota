@@ -530,7 +530,20 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 	var shaped := false
 	match model.face_id:
 		0: shaped = low.z < -0.16 and high.y > 0.22
-		1: shaped = summit.x < -0.012 and high.y > 0.24
+		1:
+			var hair := crown.get_node_or_null("HairShell") as MeshInstance3D
+			if hair == null:
+				return _fail("Older resident is missing the single swept crown")
+			var silver := (hair.material_override as StandardMaterial3D).albedo_color
+			var points: PackedVector3Array = hair.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var front_temple := INF
+			for point: Vector3 in points:
+				if point.x > 0.044 and point.x < 0.067 and point.z < -0.047:
+					front_temple = minf(front_temple, point.y)
+			shaped = summit.x < -0.012 and high.y > 0.24 and high.y < 0.246 and \
+				silver.get_luminance() > 0.42 and front_temple > 0.141 and front_temple < 0.171
+			print("Older resident crown: %.1f mm temple, %.1f mm height, %.2f luminance" % \
+				[front_temple * 1000.0, high.y * 1000.0, silver.get_luminance()])
 		2: shaped = high.x - low.x > 0.18 and high.y > 0.267 and \
 			model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
 		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260

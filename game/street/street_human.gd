@@ -1195,7 +1195,7 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 	var crown := Node3D.new()
 	crown.name = "Headwear"
 	head.add_child(crown)
-	headwear_id = ["field cap", "side sweep", "tight curls", "knit cap", "close crop", "ponytail"][face_id]
+	headwear_id = ["field cap", "silver side sweep", "tight curls", "knit cap", "close crop", "ponytail"][face_id]
 	match face_id:
 		0:
 			var cap := _material(Color("#444c43"))
@@ -1211,8 +1211,8 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 		1:
 			_hair_shell(crown, [
 				Vector4(0.095, 0.084, 0.092, 0.002), Vector4(0.161, 0.088, 0.094, 0.005),
-				Vector4(0.213, 0.073, 0.086, 0.000), Vector4(0.240, 0.046, 0.048, -0.010),
-				Vector4(0.248, 0.006, 0.009, -0.013)], paint, 1, 14)
+				Vector4(0.213, 0.073, 0.086, 0.000), Vector4(0.234, 0.046, 0.048, -0.010),
+				Vector4(0.242, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
 		2:
 			_hair_shell(crown, [
 				Vector4(0.099, 0.082, 0.091, 0.003), Vector4(0.168, 0.098, 0.101, 0.008),
@@ -1378,7 +1378,11 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 		var back := maxf(0.0, sin(theta))
 		point.y += front * 0.044 - back * (0.031 if style == 4 else 0.013)
 	if style == 1:
-		# Sweep the crown to one side with an offset wave over the temple.
+		# Sweep a lower crown over the receded temples. Keep the nape
+		# down so the shape still reads as hair in the rear camera.
+		if row == 0:
+			var temple := maxf(0.0, -sin(theta)) * smoothstep(0.15, 0.80, absf(cos(theta)))
+			point.y += 0.041 * temple
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
