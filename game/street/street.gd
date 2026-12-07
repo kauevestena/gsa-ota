@@ -4,6 +4,7 @@ const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
+const ServicePickup = preload("res://street/street_service_pickup.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 
 # Keep the existing camera viewpoints. Recess just the west curbs so the
@@ -68,6 +69,7 @@ func _ready() -> void:
 	_add_road_wear()
 	_mark_intersections()
 	_build_frontage()
+	_park_depot_pickup()
 	_add_corner_signs()
 	_populate_sidewalks()
 	_start_traffic()
@@ -166,6 +168,15 @@ func _road_batch(batch_name: String, mesh: Mesh, material: Material,
 	detail.material_override = material
 	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(detail)
+
+
+func _park_depot_pickup() -> void:
+	# Leave both east through lanes and the adjoining footway free.
+	var pickup := ServicePickup.new().make_pickup()
+	pickup.name = "DepotServicePickup"
+	pickup.position = Vector3(16.56, 0.67, 10.8)
+	pickup.rotation.y = PI
+	add_child(pickup)
 
 
 func _start_traffic() -> void:

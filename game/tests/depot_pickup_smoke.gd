@@ -1,0 +1,196 @@
+extends "res://tests/drive_loop_smoke.gd"
+## Authentic keyboard walking and driving. Headless covers the original
+## route; optional renderer review begins from a staged East Street mark.
+
+const WALK_MARK := Vector3(19.56, 0.93, 15.28)
+const WALK_SIDE := Vector3(15.08, 0.93, 14.68)
+const PARKING := Vector3(16.56, 0.67, 10.8)
+const PARCEL := Vector3(1.88, 1.54, 4.12)
+const CHASE_MARK := Vector2(19, 10.30)
+
+var _stock := "--baseline" in OS.get_cmdline_user_args()
+var _short_review := "--short-review" in OS.get_cmdline_user_args()
+var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _minimum_lane_gap := INF
+
+
+func _run() -> void:
+	if not _output.is_empty() and DisplayServer.get_name() == "headless":
+		_fail("Pickup image needs a renderer")
+		return
+	await _street()
+	var pickup := current_scene.get_node_or_null("DepotServicePickup") as StaticBody3D
+	if not _stock and not _verify_pickup(pickup):
+		return
+	var walker := current_scene.get_node("Walker") as CharacterBody3D
+	walker.global_position = WALK_MARK
+	await _ticks(36)
+	if not await _capture("walk", 0.10):
+		return
+	if not _stock and not _short_review:
+		walker.global_position = WALK_SIDE
+		await _ticks(2)
+		var start := walker.position
+		_key(KEY_W, true)
+		await _ticks(94)
+		_key(KEY_W, false)
+		if start.z - walker.position.z < 6.0 or absf(walker.position.x - start.x) > 0.04:
+			_fail("Surveyor could not walk past the complete cargo flank")
+			return
+		var walked := start.z - walker.position.z
+		walker.global_position = Vector3(WALK_SIDE.x, 0.93, PARKING.z)
+		await _ticks(4)
+		_key(KEY_D, true)
+		await _ticks(24)
+		_key(KEY_D, false)
+		if walker.position.x < 15.30 or walker.position.x > 15.54:
+			_fail("Player did not physically stop at the parked pickup's flank: %s" % walker.position)
+			return
+		_key(KEY_E, true)
+		await _ticks(4)
+		_key(KEY_E, false)
+		var survey := current_scene.get_node("SurveyCar") as SurveyCar
+		if survey.occupied:
+			_fail("Parked scenery became an alternate survey mount")
+			return
+		print("Depot pickup: walked %.3f m beside it; actual walker stopped at x %.3f." %
+			[walked, walker.position.x])
+	await _street()
+	var car := current_scene.get_node("SurveyCar") as SurveyCar
+	if _short_review:
+		# Narrow the render job to the east passage. No camera transform or
+		# motion is staged; both variants still board, steer and drive.
+		car.position = Vector3(19.03, 0.67, 2.1)
+		car.rotation.y = PI
+		walker = current_scene.get_node("Walker") as CharacterBody3D
+		walker.position = car.to_global(Vector3(2.0, 0.26, 2.0))
+		await _ticks(4)
+	_key(KEY_E, true)
+	await _ticks(4)
+	_key(KEY_E, false)
+	if not await BoardingWait.until_seated(self, car):
+		_fail("Could not E-board from the chosen street start")
+		return
+	var clearance_sample := _sample_pickup_clearance.bind(car)
+	physics_frame.connect(clearance_sample)
+	for i in range(0 if _short_review else 7):
+		if not await _drive_toward(car, ROUTE[i]):
+			_fail("Could not reach the east review corridor by keyboard")
+			return
+	if not await _drive_toward(car, CHASE_MARK):
+		_fail("Could not reach the ordinary chase viewing mark")
+		return
+	if not await _capture("chase", 0.09):
+		return
+	if not await _drive_toward(car, ROUTE[7]):
+		_fail("Could not drive past the loaded depot curb")
+		return
+	if not is_finite(_minimum_lane_gap) or _minimum_lane_gap < 0.32:
+		_fail("The actual keyboard-driven survey path lacks safe pickup clearance: %.3f m" % _minimum_lane_gap)
+		return
+	for key: Key in [KEY_W, KEY_A, KEY_D, KEY_SPACE]:
+		_key(key, false)
+	print("Depot pickup drive %.3f m, minimum lane gap %.3f m, final car transform %s." %
+		[_distance_m, _minimum_lane_gap, car.global_transform])
+	physics_frame.disconnect(clearance_sample)
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	if not _output.is_empty():
+		await RenderingServer.frame_post_draw
+	print("GSA_OTA_DEPOT_PICKUP_PASS")
+	quit()
+
+
+func _street() -> void:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+
+
+func _verify_pickup(pickup: StaticBody3D) -> bool:
+	if pickup == null or not pickup.global_position.is_equal_approx(PARKING) or 			current_scene.get_node_or_null("TrafficWest") == null or current_scene.get_node_or_null("TrafficEast") == null:
+		_fail("Change neither the parked art placement nor the two live traffic actors")
+		return false
+	var meshes := pickup.find_children("*", "MeshInstance3D", true, false)
+	var colliders := pickup.find_children("*", "CollisionShape3D", false, false)
+	if meshes.size() != 1 or colliders.size() != 1 or meshes[0].mesh.get_surface_count() != 1:
+		_fail("Depot pickup needs one art draw and one static street collider")
+		return false
+	var faces := (meshes[0].mesh as Mesh).get_faces()
+	if faces.size() / 3 > 706 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(PARCEL):
+		_fail("Depot pickup exceeded the moving vehicle mesh budget or grew its footprint")
+		return false
+	var low := -INF
+	var rail := -INF
+	var roof_extent := -INF
+	for point in faces:
+		if point.z > 0.75 and point.z < 1.93 and absf(point.x) < 0.64:
+			low = maxf(low, point.y)
+		if point.z > 0.75 and absf(point.x) > 0.7:
+			rail = maxf(rail, point.y)
+		if point.y > 0.65:
+			roof_extent = maxf(roof_extent, point.z)
+	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
+		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
+		return false
+	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
+		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _sample_pickup_clearance(car: SurveyCar) -> void:
+	if car.global_position.x < 15.5:
+		return
+	var left_x := INF
+	var min_z := INF
+	var max_z := -INF
+	for x: float in [-0.865, 0.865]:
+		for z: float in [-1.91, 1.91]:
+			var corner := car.to_global(Vector3(x, 0, z))
+			left_x = minf(left_x, corner.x)
+			min_z = minf(min_z, corner.z)
+			max_z = maxf(max_z, corner.z)
+	if max_z >= PARKING.z - PARCEL.z * 0.5 and min_z <= PARKING.z + PARCEL.z * 0.5:
+		_minimum_lane_gap = minf(_minimum_lane_gap, left_x - PARKING.x - PARCEL.x * 0.5)
+
+
+func _capture(label: String, minimum_width: float) -> bool:
+	var camera := root.get_camera_3d()
+	if camera != current_scene.get_node("Camera"):
+		_fail("Review replaced the real street camera")
+		return false
+	var low := Vector2.INF
+	var high := -Vector2.INF
+	for x: float in [-0.94, 0.94]:
+		for y: float in [-0.67, 0.87]:
+			for z: float in [-2.06, 2.06]:
+				var corner := PARKING + Vector3(x, y, z)
+				if camera.is_position_behind(corner):
+					_fail("Depot art is behind the ordinary %s camera" % label)
+					return false
+				var screen := camera.unproject_position(corner)
+				low = low.min(screen)
+				high = high.max(screen)
+	var projected := Rect2(low, high - low)
+	if projected.size.x < minimum_width * root.size.x or not root.get_visible_rect().grow(-8).encloses(projected):
+		_fail("Unreadable depot pickup in the ordinary %s camera: %s" % [label, projected])
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, PARKING + Vector3.UP * 0.25)
+	var first := camera.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not _stock and (first.is_empty() or first.collider.name != "DepotServicePickup"):
+		_fail("Foreground geometry hides the pickup from the %s camera" % label)
+		return false
+	if not _output.is_empty():
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		if shot == null or shot.is_empty() or shot.save_png(_output.path_join("pickup-%s.png" % label)) != OK:
+			_fail("Could not capture the ordinary %s camera" % label)
+			return false
+	print("Depot pickup %s camera %s projected %s" % [label, camera.global_transform, projected])
+	return true
+
+
+func _ticks(count: int) -> void:
+	for tick in count:
+		await physics_frame
