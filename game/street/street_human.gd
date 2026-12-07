@@ -657,13 +657,20 @@ func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose:
 	return true
 
 
-func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3) -> void:
+func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3, roll := 0.0) -> void:
 	stride(0.0, 0.0, 0.0)
 	var steer_amount := clampf(steer, -1.0, 1.0)
 	_body.rotation.x = -0.065
+	# Pivot at the seat instead of the character origin. Leave the thighs
+	# and shoes fixed, and solve both palm contacts after shifting the chest.
+	var seat := Vector3.UP * HIP_HEIGHT
+	var neutral_seat := _body.basis * seat
+	_body.rotation.z = roll
+	_body.position = neutral_seat - _body.basis * seat
 	_fit_waist()
 	_head_pivot.rotation.y = steer_amount * 0.12
 	_head_pivot.rotation.x = 0.04
+	_head_pivot.rotation.z = -0.34 * roll
 	_fit_neck()
 	for side in 2:
 		_hips[side].rotation.x = 1.42

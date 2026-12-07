@@ -2921,6 +2921,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_A, true)
 	for frame in 16:
 		await physics_frame
+	if not is_zero_approx(car._driver._body.rotation.z):
+		return _fail("Turning the wheel while parked threw the surveyor sideways")
 	var left_contact := car._wheel_roll > 0.90 and _verify_wheel_grip(car)
 	if left_contact:
 		left_contact = await _capture_seated_driver(car, true)
@@ -2969,6 +2971,17 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if car._wheel_roll > -0.80 or absf(car._driver._head_pivot.rotation.y) < 0.09 or not _verify_wheel_grip(car):
 		return _fail("The right turn did not keep both driver palms on the wheel")
 	print("GSA_OTA_DRIVER_WHEEL_GRIP_PASS")
+	var lean := car._driver._body.rotation.z
+	if lean < 0.030 or lean > SurveyCar.CABIN_ROLL_LIMIT + 0.0001:
+		return _fail("The moving right turn did not produce a bounded outward weight shift")
+	if not _verify_seated_driver(car):
+		return false
+	var seat := Vector3.UP * StreetHuman.HIP_HEIGHT
+	var neutral_seat := Basis(Vector3.RIGHT, -0.065) * seat
+	if (car._driver._body.transform * seat).distance_to(neutral_seat) > 0.0001:
+		return _fail("The surveyor slid away from the seat during the weight shift")
+	if not await _capture_seated_driver(car, true, "street-corner-weight-shift.png"):
+		return false
 	_key(KEY_D, false)
 	_key(KEY_W, false)
 	if is_equal_approx(car.rotation.y, yaw):
@@ -2990,6 +3003,9 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Corner scrub is audible at a stop")
 	if not is_zero_approx(car.speed) or not lamps.emission_enabled:
 		return _fail("The car must stop with the brake lenses still lit")
+	if not is_zero_approx(car._driver._body.rotation.z) or not _verify_wheel_grip(car):
+		return _fail("The driver failed to settle back into the seat after the corner")
+	print("GSA_OTA_SEATED_WEIGHT_SHIFT_PASS")
 	if not await _capture("brake-held"):
 		return false
 	_key(KEY_SPACE, false)
@@ -3081,7 +3097,7 @@ func _verify_wheel_grip(car: SurveyCar) -> bool:
 	return true
 
 
-func _capture_seated_driver(car: SurveyCar, grip_detail := false) -> bool:
+func _capture_seated_driver(car: SurveyCar, grip_detail := false, name := "") -> bool:
 	if _capture_dir.is_empty():
 		return true
 	# Use the real occupied world and a second camera. The player's chase
@@ -3101,10 +3117,13 @@ func _capture_seated_driver(car: SurveyCar, grip_detail := false) -> bool:
 	camera.make_current()
 	for i in 6:
 		await process_frame
+		camera.global_position = car.to_global(camera_point)
+		camera.look_at(car.to_global(look))
 	await RenderingServer.frame_post_draw
 	var image := view.get_texture().get_image()
 	view.queue_free()
-	var name := "street-steering-grip.png" if grip_detail else "street-seated-surveyor.png"
+	if name.is_empty():
+		name = "street-steering-grip.png" if grip_detail else "street-seated-surveyor.png"
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join(name)) != OK:
 		return _fail("Could not render the surveyor at the wheel")
 	return true
