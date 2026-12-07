@@ -966,12 +966,12 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 
 # Apply over a freshly sampled gait pose. The pelvis and legs don't move
 # with this overlay, so a stationary character's soles stay on the ground.
-func rest(seconds: float, strength: float) -> void:
+func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 	var weight := smoothstep(0.0, 1.0, strength)
 	var offset := float(face_id) * 1.17
 	var shift := sin(seconds * TAU / (6.4 + float(face_id % 3) * 0.55) + 0.64 + offset)
 	var breath := sin(seconds * TAU / 3.7 + offset * 0.5)
-	_head_pivot.rotation.x = 0.012 * breath * weight
+	_head_pivot.rotation.x = (0.012 * breath + pitch_overlay) * weight
 	_head_pivot.rotation.z = 0.014 * shift * weight
 	_fit_neck()
 	if weight <= 0.0001:

@@ -10,6 +10,9 @@ const YIELD_HALF_WIDTH := 0.48
 const YIELD_MIN_GAP := 0.70
 const YIELD_RATE_CHANGE := 3.8
 const YIELD_PHASE_MARGIN := 0.012
+const ACK_DELAY := 0.18
+const ACK_DURATION := 0.54
+const ACK_REARM := 0.34
 
 var _elapsed := 0.0
 var _rest_clock := 0.0
@@ -35,6 +38,11 @@ var _glance_yaw := 0.0
 var _eye_yaw := 0.0
 var _notice_expression := 0.0
 var _noticed := false
+var _ack_wait := 0.0
+var _ack_clear := 0.0
+var _ack_time := -1.0
+var _ack_pitch := 0.0
+var _ack_spent := false
 
 var _route_length := 0.0
 var _avatar := StreetHuman.new()
@@ -140,8 +148,9 @@ func _physics_process(delta: float) -> void:
 			var offset := global_basis.inverse() * (target_eye - eye)
 			yaw = atan2(-offset.x, -offset.z)
 			nearby = Vector2(offset.x, offset.z).length_squared() >= 0.16 and absf(yaw) < GLANCE_CONE
+	var held := _yield_mark >= 0.0 and _yield_rate < 0.005
 	var visible := false
-	if nearby and (not _noticed or _glance_time > 0.0):
+	if nearby and (not _noticed or _glance_time > 0.0 or (held and (not _ack_spent or _ack_time >= 0.0))):
 		var ray := PhysicsRayQueryParameters3D.create(eye, target_eye)
 		ray.exclude = [attention_target.get_rid()]
 		visible = get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
@@ -152,13 +161,15 @@ func _physics_process(delta: float) -> void:
 	elif not _noticed:
 		_noticed = true
 		_glance_time = 0.82 + float(variant % 3) * 0.10
-	# A brief, bounded head turn; the body does not turn toward the player.
-	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if _glance_time > 0.0 else 0.0
-	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if _glance_time > 0.0 else 1.8))
+	_update_wait_ack(delta, held, visible)
+	# Maintain eye contact for one quiet acknowledgment, not the entire wait.
+	var attending := _glance_time > 0.0 or _ack_time >= 0.0
+	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if attending else 0.0
+	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if attending else 1.8))
 	# The eyes acquire the visible target faster than the head, then track
 	# only the residual angle as the head catches up. Release both on loss.
 	var eye_target := clampf(yaw - _glance_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT) \
-		if _glance_time > 0.0 else 0.0
+		if attending else 0.0
 	_eye_yaw = move_toward(_eye_yaw, eye_target, delta * 12.0)
 	# Startle is too strong for an ordinary sidewalk encounter. Lift a brow
 	# on first notice, then let the expression settle before sight moves on.
@@ -166,6 +177,32 @@ func _physics_process(delta: float) -> void:
 	_notice_expression = move_toward(_notice_expression, reaction, delta * (5.5 if reaction > _notice_expression else 3.0))
 	_avatar.look_sideways(_glance_yaw, _eye_yaw, _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
+	if not held:
+		_ack_clear = minf(ACK_REARM, _ack_clear + delta)
+		if _ack_clear >= ACK_REARM:
+			_ack_spent = false
+	else:
+		_ack_clear = 0.0
+	if not held or not visible:
+		_ack_wait = 0.0
+		_ack_time = -1.0
+	elif not _ack_spent:
+		_ack_wait += delta
+		if _ack_wait >= ACK_DELAY:
+			_ack_spent = true
+			_ack_time = 0.0
+	var pitch := 0.0
+	if _ack_time >= 0.0:
+		_ack_time += delta
+		if _ack_time >= ACK_DURATION:
+			_ack_time = -1.0
+		else:
+			var arc := sin(PI * _ack_time / ACK_DURATION)
+			pitch = -deg_to_rad(7.0 + float(variant % 3) * 0.65) * arc * arc
+	_ack_pitch = move_toward(_ack_pitch, pitch, delta * 1.8)
 
 
 func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
@@ -194,7 +231,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	position = finish.lerp(start, fraction) if return_leg else start.lerp(finish, fraction)
 	rotation.y = leg_heading
 	_avatar.walk(walked, speed_ratio, _route_length)
-	_avatar.rest(_rest_clock, 1.0 - speed_ratio)
+	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
 
 
 # Three alternating steps keep one whole sole on the sidewalk as the

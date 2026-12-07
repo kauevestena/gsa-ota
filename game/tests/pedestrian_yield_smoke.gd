@@ -19,7 +19,7 @@ func _run() -> void:
 	var camera := root.get_camera_3d()
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
-			not await _case(walker, resident, camera, true, capture):
+			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident):
 		quit(1)
 		return
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
@@ -43,6 +43,11 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		await physics_frame
 	var minimum_gap := INF
 	var held_frames := 0
+	var dip_peak := 0.0
+	var beats := 0
+	var first_beat := -1
+	var dipping := false
+	var recorded_dip := false
 	var upper_motion := 0.0
 	var planted_drift := 0.0
 	var prior_rate := 1.0
@@ -73,10 +78,30 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		for side in 2:
 			planted_drift = maxf(planted_drift, first_feet[side].distance_to(feet[side]))
 		upper_motion = maxf(upper_motion, first_head.distance_to(model._head_pivot.global_position))
+		var dip := -model._head_pivot.rotation.x
+		dip_peak = maxf(dip_peak, dip)
+		if dip > deg_to_rad(4.0) and not dipping:
+			dipping = true
+			beats += 1
+			if first_beat < 0:
+				first_beat = held_frames
+		elif dip < deg_to_rad(3.0):
+			dipping = false
+		if not capture.is_empty() and not recorded_dip and dip >= deg_to_rad(6.0):
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-nod.png" % revision)) != OK:
+				push_error("Could not save the sidewalk acknowledgment")
+				return false
+			recorded_dip = true
 		held_frames += 1
 		if held_frames == 90:
 			break
 	var held_at := resident.global_position
+	print("%s: %d acknowledgment, first at held tick %d; head dip %.1f degrees" % [
+		revision, beats, first_beat, rad_to_deg(dip_peak)])
+	if beats != 1 or first_beat < 5 or dip_peak < deg_to_rad(6.0) or dip_peak > deg_to_rad(10.0) or dipping:
+		push_error("Expected one restrained nod only after settling into the wait")
+		return false
 	if not capture.is_empty():
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-held.png" % revision)) != OK:
@@ -108,6 +133,35 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-cleared.png" % revision)) != OK:
 			push_error("Could not save the cleared sidewalk camera pose")
 			return false
+	return true
+
+
+func _blocked_view(resident: Pedestrian) -> bool:
+	# Feed a lost line of sight to the same state update used by physics.
+	# Run after the live encounters so this cannot alter either route/camera.
+	for tick in 30:
+		resident._update_wait_ack(1.0 / 60.0, false, true)
+	for tick in 45:
+		resident._update_wait_ack(1.0 / 60.0, true, false)
+	if absf(resident._ack_pitch) > 0.0001 or resident._ack_spent:
+		push_error("An occluded yield must not trigger acknowledgment")
+		return false
+	for tick in 24:
+		resident._update_wait_ack(1.0 / 60.0, true, true)
+	if absf(resident._ack_pitch) < deg_to_rad(6.0):
+		push_error("Visible hold did not commit to a nod")
+		return false
+	for tick in 15:
+		resident._update_wait_ack(1.0 / 60.0, true, false)
+	if absf(resident._ack_pitch) > 0.0001:
+		push_error("An interrupted acknowledgment did not settle")
+		return false
+	for tick in 75:
+		resident._update_wait_ack(1.0 / 60.0, true, true)
+		if absf(resident._ack_pitch) > 0.0001:
+			push_error("The same wait replayed its acknowledgment")
+			return false
+	print("GSA_OTA_YIELD_ACK_OCCLUSION_PASS")
 	return true
 
 
