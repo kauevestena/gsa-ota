@@ -22,6 +22,9 @@ func _run() -> void:
 		return
 	var stage := 0
 	var readable := 0
+	var eyes_first := false
+	var head_lead := 0.0
+	var settle_yaw := INF
 	for tick in 380:
 		await physics_frame
 		if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
@@ -29,16 +32,20 @@ func _run() -> void:
 			return
 		var where := resident.global_position
 		var heading := angle_difference(0.0, resident.rotation.y)
+		var head_yaw: float = model._head_pivot.rotation.y
 		var feet := model.to_global(Vector3(0, 0.04, 0))
 		var head := model.to_global(Vector3(0, 1.72, 0))
 		var depth := -(camera.global_transform.affine_inverse() * feet).z
 		if not _readable(walker, camera, feet, head, depth):
 			continue
 		readable += 1
+		if absf(heading) < 0.02 and where.z > CORNER.z:
+			eyes_first = eyes_first or (model._eye_step <= -2 and absf(head_yaw) < deg_to_rad(6.0))
+			head_lead = maxf(head_lead, head_yaw)
 		var matches := false
 		match stage:
 			0:
-				matches = where.z > CORNER.z + 0.10 and where.z < CORNER.z + 0.48 and absf(heading) < 0.03
+				matches = where.z > CORNER.z + 0.09 and where.z < CORNER.z + 0.18 and absf(heading) < 0.03
 			1:
 				matches = where.distance_to(CORNER) < 0.005 and absf(heading - PI / 4.0) < 0.09
 			2:
@@ -55,10 +62,17 @@ func _run() -> void:
 				return
 		stage += 1
 		if stage == 3:
+			settle_yaw = absf(head_yaw)
 			break
 	if stage != 3 or readable < 45:
 		_fail("Missed a readable approach, planted turn, or onwards walk: %d poses, %d frames" % [stage, readable])
 		return
+	if not eyes_first or head_lead < deg_to_rad(20.0) or settle_yaw > deg_to_rad(2.0):
+		_fail("No eyes-first anticipation, insufficient head lead, or gaze held after the turn: %s, %.1f°, %.1f°" %
+			[eyes_first, rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
+		return
+	print("Eyes led the turn, head led the body %.1f°, and settled within %.1f°." %
+		[rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
 	print("GSA_OTA_RESIDENT_CORNER_PASS")
 	quit()
 

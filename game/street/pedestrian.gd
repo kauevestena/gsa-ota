@@ -13,6 +13,9 @@ const YIELD_PHASE_MARGIN := 0.012
 const ACK_DELAY := 0.18
 const ACK_DURATION := 0.54
 const ACK_REARM := 0.34
+const CORNER_EYE_LEAD := 0.70
+const CORNER_HEAD_LEAD := 0.52
+const CORNER_HEAD_LIMIT := deg_to_rad(25.0)
 
 var _elapsed := 0.0
 var _rest_clock := 0.0
@@ -220,12 +223,14 @@ func _physics_process(delta: float) -> void:
 	_update_wait_ack(delta, held, visible)
 	# Maintain eye contact for one quiet acknowledgment, not the entire wait.
 	var attending := _glance_time > 0.0 or _ack_time >= 0.0
-	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if attending else 0.0
-	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if attending else 1.8))
-	# The eyes acquire the visible target faster than the head, then track
-	# only the residual angle as the head catches up. Release both on loss.
-	var eye_target := clampf(yaw - _glance_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT) \
-		if attending else 0.0
+	var corner := _corner_look() if not attending and _yield_mark < 0.0 else Vector2.ZERO
+	var target_yaw := clampf(yaw * 0.72, -GLANCE_LIMIT, GLANCE_LIMIT) if attending else corner.x
+	_glance_yaw = move_toward(_glance_yaw, target_yaw, delta * (2.5 if attending or corner.x != 0.0 else 1.8))
+	# The eyes acquire the target faster than the head, then track only
+	# the residual angle as the head and eventually the body catch up.
+	var gaze := yaw if attending else corner.y
+	var eye_target := clampf(gaze - _glance_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT) \
+		if attending or corner.y != 0.0 else 0.0
 	_eye_yaw = move_toward(_eye_yaw, eye_target, delta * 12.0)
 	# Startle is too strong for an ordinary sidewalk encounter. Lift a brow
 	# on first notice, then let the expression settle before sight moves on.
@@ -233,6 +238,25 @@ func _physics_process(delta: float) -> void:
 	_notice_expression = move_toward(_notice_expression, reaction, delta * (5.5 if reaction > _notice_expression else 3.0))
 	_avatar.look_sideways(_glance_yaw, _eye_yaw, _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+func _corner_look() -> Vector2:
+	if _legs.is_empty():
+		return Vector2.ZERO
+	var leg := _legs[_active_leg(_elapsed)]
+	var angle := absf(leg.turn_angle)
+	# Don't stare behind the shoulder during an ordinary dead-end turnaround.
+	if angle < deg_to_rad(30.0) or angle > deg_to_rad(125.0):
+		return Vector2.ZERO
+	var until := leg.starts_at + leg.travel_time - _elapsed
+	if until >= CORNER_EYE_LEAD:
+		return Vector2.ZERO
+	var turn := smoothstep(0.0, leg.turn_time, maxf(0.0, -until))
+	var remaining := angle * (1.0 - turn)
+	var facing := signf(leg.turn_angle)
+	var head := minf(CORNER_HEAD_LIMIT, remaining * 0.52) * (1.0 - smoothstep(0.03, CORNER_HEAD_LEAD, until))
+	var focus := minf(deg_to_rad(38.0), remaining) * (1.0 - smoothstep(0.23, CORNER_EYE_LEAD, until))
+	return Vector2(head, focus) * facing
 
 
 func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
