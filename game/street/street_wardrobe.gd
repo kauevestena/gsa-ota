@@ -184,20 +184,52 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 				_block(img, 0, middle - 1, 96, 3, base.lightened(0.125))
 			_block(img, 71, 19, 2, 67, shade)
 	if surveyor:
-		# Slightly faded survey utility vest, seen from the chase camera too.
-		var khaki := Color("#a49869")
-		var tape := Color("#c9bb83")
-		for x in [10, 31, 58, 79]:
-			_block(img, x, 12, 9, 71, khaki)
-			_block(img, x + 2, 23, 2, 43, tape)
-		_block(img, 0, 65, 96, 4, tape)
-		for pocket: Vector4 in FIELD_POCKETS:
-			_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
-				roundi(pocket.w - pocket.z + 1.0), shade, base.lightened(0.18))
-		_block(img, 67, 28, 11, 5, Color("#d1c6a6"))
-		_block(img, 19, 26, 13, 4, Color("#d1c6a6"))
+		_field_canvas(img, base)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func _field_canvas(img: Image, shirt: Color) -> void:
+	# Read as two garments even when the torso is only a few dozen pixels
+	# tall. Paint the hem, side cutouts and open neck into the existing map.
+	var canvas := Color("#8b805f")
+	var binding := Color("#514e3d")
+	var tape := Color("#b9aa78")
+	var stitch := canvas.lightened(0.16)
+	for y in range(6, 91):
+		for x in 96:
+			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
+			var armhole := 2.0 + 9.0 * (1.0 - smoothstep(15.0, 44.0, y))
+			var neck := maxf(0.0, 11.0 * (1.0 - smoothstep(7.0, 35.0, y)))
+			var seam := side - armhole
+			if x >= 56 and x < 88 and y < 35:
+				seam = minf(seam, absf(x - 72.0) - neck)
+			# End higher over the sides, a little lower over the back.
+			var hem := 87.0 + 2.0 * smoothstep(6.0, 24.0, side)
+			seam = minf(seam, hem - y)
+			var fleck := (float((x * 11 + y * 7 + x * y) % 17) - 8.0) / 390.0
+			if seam < -1.0:
+				img.set_pixel(x, y, shirt.darkened(0.13).lightened(maxf(fleck, 0.0)))
+			elif seam < 1.0:
+				img.set_pixel(x, y, binding.lightened(0.05 * float((x + y) % 3)))
+			else:
+				var fade := 0.025 * sin(PI * y / 96.0)
+				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
+				img.set_pixel(x, y, canvas.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
+	# Two worn strips on the rear panel and a little front tape. Stop at
+	# the vest opening instead of projecting the paint into either sleeve.
+	for x in [15, 31]:
+		_block(img, x, 23, 2, 46, tape)
+	_block(img, 13, 64, 22, 3, tape)
+	for x in [60, 83]:
+		_block(img, x, 27, 2, 35, tape)
+	_block(img, 71, 35, 2, 50, binding)
+	_block(img, 72, 36, 1, 8, stitch)
+	for pocket: Vector4 in FIELD_POCKETS:
+		_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
+			roundi(pocket.w - pocket.z + 1.0), binding, stitch)
+	_block(img, 18, 27, 12, 4, Color("#b9b48f"))
+	_block(img, 75, 29, 6, 4, Color("#b9b48f"))
 
 
 static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, thread: Color) -> void:
