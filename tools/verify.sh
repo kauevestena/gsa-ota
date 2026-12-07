@@ -100,6 +100,8 @@ run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" 
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"
 run pedestrian-yield-30.log "$godot" --headless --fixed-fps 30 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield-30.log"
+run ponytail-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/ponytail_motion_smoke.gd
+grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' "$evidence/ponytail-motion.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 grep -Fxq 'GSA_OTA_SAVED_SHOT_GLANCE_PASS' "$evidence/street-survey.log"

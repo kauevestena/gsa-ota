@@ -245,6 +245,21 @@ jobs:
               test -s "$GSA_OTA_STREET_CAPTURE/sidewalk-yield-$leg-$pose.png"
             done
           done
+      - name: Verify tied hair in the walking and turnaround views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 85s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/ponytail_motion_smoke.gd \
+            2>&1 | tee evidence/ponytail-motion-render.log
+          grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' evidence/ponytail-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/ponytail-motion-render.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_STREET_CAPTURE/tail-walk.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/tail-turn.png"
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
