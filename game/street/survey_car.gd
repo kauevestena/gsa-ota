@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const CameraClearance = preload("res://street/camera_clearance.gd")
 const StreetHuman = preload("res://street/street_human.gd")
+const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
@@ -38,6 +39,8 @@ var _door_handles: Array[MeshInstance3D] = []
 var _door_clearance := BoxShape3D.new()
 var _wheel: MeshInstance3D
 var _wheel_roll := 0.0
+var _road_wheels: Array[MeshInstance3D] = []
+var _road_wheel_angle := 0.0
 var _driver_roll := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
@@ -94,6 +97,15 @@ func _build_visual() -> void:
 			_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
 			_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
 		for axle in [-1.2, 1.2]:
+			if show_survey_mount:
+				var tire := SurveyRoadWheel.make()
+				tire.name = "%s%sRoadWheel" % ["Left" if side < 0 else "Right",
+					"Front" if axle < 0 else "Rear"]
+				tire.position = Vector3(side * 0.82, -0.28, axle)
+				tire.basis = Basis(Vector3.UP, PI if side < 0 else 0.0)
+				add_child(tire)
+				_road_wheels.append(tire)
+				continue
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.34
 			wheel.bottom_radius = 0.34
@@ -366,6 +378,8 @@ func _physics_process(delta: float) -> void:
 		_brake_lenses.emission_enabled = false
 	velocity = -transform.basis.z * speed + Vector3.DOWN * 2.0
 	move_and_slide()
+	if occupied:
+		_update_road_wheels(get_position_delta().dot(-global_basis.z))
 	for index in get_slide_collision_count():
 		if absf(get_slide_collision(index).get_normal().y) < 0.5:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
@@ -382,6 +396,17 @@ func _physics_process(delta: float) -> void:
 			_update_wheel_pose()
 			_capture_gesture_age = minf(_capture_gesture_age + delta, CAPTURE_GESTURE_SECONDS)
 		_update_camera(delta)
+
+
+func _update_road_wheels(signed_travel: float) -> void:
+	if is_zero_approx(signed_travel):
+		return
+	# Only real longitudinal ground travel rolls the cosmetic wheels. A
+	# held throttle against a wall leaves them still; reverse unwinds them.
+	_road_wheel_angle = wrapf(_road_wheel_angle - signed_travel / SurveyRoadWheel.RADIUS, -PI, PI)
+	var roll := Basis(Vector3.RIGHT, _road_wheel_angle)
+	for tire in _road_wheels:
+		tire.basis = roll * Basis(Vector3.UP, PI if tire.position.x < 0.0 else 0.0)
 
 
 func _read_driver(delta: float) -> void:

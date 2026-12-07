@@ -1,0 +1,215 @@
+extends SceneTree
+## Observe real wheel travel through ordinary street and chase cameras.
+
+const BoardingWait = preload("res://tests/boarding_wait.gd")
+const SurveyCar = preload("res://street/survey_car.gd")
+
+var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _baseline := "--baseline" in OS.get_cmdline_user_args()
+var _car: SurveyCar
+var _wheels: Array[MeshInstance3D] = []
+var _worst_error := 0.0
+var _was_rendering := true
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if not _output.is_empty() and DisplayServer.get_name() == "headless":
+		_fail("Road-wheel screenshots require a renderer")
+		return
+	_was_rendering = RenderingServer.render_loop_enabled
+	if not _output.is_empty():
+		RenderingServer.render_loop_enabled = false
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	_car = current_scene.get_node("SurveyCar") as SurveyCar
+	if not _baseline and not _verify_art():
+		return
+	_key(KEY_W, true)
+	_key(KEY_A, true)
+	await _wait(18)
+	_key(KEY_W, false)
+	_key(KEY_A, false)
+	await _wait(18)
+	if not await _capture("walk"):
+		return
+	_key(KEY_E, true)
+	await _wait(2)
+	_key(KEY_E, false)
+	if not await BoardingWait.until_seated(self, _car):
+		_fail("E did not board the ordinary parked survey car")
+		return
+	await _wait(28)
+	if not await _capture("parked"):
+		return
+	_key(KEY_W, true)
+	if not await _check_travel(30, 0.52):
+		return
+	_key(KEY_D, true)
+	if not await _check_travel(26, 1.50) or not await _capture("turn"):
+		return
+	_key(KEY_D, false)
+	_key(KEY_W, false)
+	_key(KEY_SPACE, true)
+	if not await _check_travel(32, 0.85):
+		return
+	if not await _check_travel(12, 0.0, true):
+		return
+	_key(KEY_SPACE, false)
+	_key(KEY_R, true)
+	_key(KEY_S, true)
+	if not await _check_travel(27, -0.50) or not await _capture("reverse"):
+		return
+	_key(KEY_R, false)
+	_key(KEY_A, true)
+	if not await _check_travel(25, -1.0):
+		return
+	_key(KEY_A, false)
+	_key(KEY_S, false)
+	_key(KEY_SPACE, true)
+	if not await _check_travel(34, -0.60):
+		return
+	_key(KEY_SPACE, false)
+	_key(KEY_E, true)
+	await _wait(2)
+	_key(KEY_E, false)
+	var exited := false
+	for tick in 240:
+		await physics_frame
+		if not _car.occupied and current_scene.get_node("Walker").is_physics_processing():
+			exited = true
+			break
+	if not exited:
+		_fail("Could not walk beside the survey car after parking")
+		return
+	await _wait(23)
+	if not await _capture("side"):
+		return
+	# Return to the same car. Check a measured obstacle only after all
+	# ordinary walking and chase camera captures.
+	if not _baseline:
+		_key(KEY_E, true)
+		await _wait(2)
+		_key(KEY_E, false)
+		if not await BoardingWait.until_seated(self, _car):
+			_fail("Could not reboard for the low-speed stop check")
+			return
+		_add_stop()
+		_key(KEY_S, true)
+		if not await _check_travel(18, -0.002) or not await _check_travel(12, 0.0, true):
+			return
+		_key(KEY_S, false)
+	_key(KEY_ESCAPE, true)
+	await scene_changed
+	_key(KEY_ESCAPE, false)
+	await process_frame
+	RenderingServer.render_loop_enabled = _was_rendering
+	print("GSA_OTA_SURVEY_ROAD_WHEELS_BASELINE_CAPTURED" if _baseline else "GSA_OTA_SURVEY_ROAD_WHEELS_PASS")
+	quit()
+
+
+func _verify_art() -> bool:
+	var stock := CylinderMesh.new()
+	stock.radial_segments = 10
+	var per_wheel := stock.get_faces().size() / 3
+	for side in ["Left", "Right"]:
+		for axle in ["Front", "Rear"]:
+			var wheel := _car.get_node_or_null(side + axle + "RoadWheel") as MeshInstance3D
+			var pos := Vector3(-0.82 if side == "Left" else 0.82, -0.28,
+				-1.2 if axle == "Front" else 1.2)
+			if wheel == null or not wheel.position.is_equal_approx(pos):
+				return _fail("Both original axle center positions are required")
+			if wheel.mesh.get_surface_count() != 1 or wheel.mesh.get_faces().size() / 3 > per_wheel:
+				return _fail("A replacement wheel must fit its original mesh budget")
+			if not wheel.mesh.get_aabb().size.is_equal_approx(Vector3(0.24, 0.68, 0.68)):
+				return _fail("Wheel width and diameter must fit the unchanged silhouette")
+			if not _wheels.is_empty() and (wheel.mesh != _wheels[0].mesh or
+					wheel.material_override != _wheels[0].material_override):
+				return _fail("Share a single wheel mesh and opaque rim atlas")
+			var finish := wheel.material_override as StandardMaterial3D
+			if (finish == null or finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or
+					finish.albedo_texture == null or not finish.albedo_texture.get_image().has_mipmaps()):
+				return _fail("The original rim and sidewall need one opaque mipmapped atlas")
+			_wheels.append(wheel)
+	var colliders := _car.find_children("*", "CollisionShape3D", false, false)
+	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
+		return _fail("Wheel art changed the original physics envelope")
+	print("Survey road wheels: %d/%d triangles per wheel, 4 draw surfaces, original axles and collider." %
+		[_wheels[0].mesh.get_faces().size() / 3, per_wheel])
+	return true
+
+
+func _check_travel(ticks: int, required: float, held := false) -> bool:
+	var moved := 0.0
+	var start_phase := 0.0 if _baseline else atan2(_wheels[0].basis.y.z, _wheels[0].basis.y.y)
+	for tick in ticks:
+		var position := _car.global_position
+		await physics_frame
+		var travel := (_car.global_position - position).dot(-_car.global_basis.z)
+		moved += travel
+		if not _baseline:
+			var desired := start_phase - moved / 0.34
+			for wheel in _wheels:
+				if absf(absf(wheel.basis.x.dot(Vector3.RIGHT)) - 1.0) > 0.00001:
+					return _fail("A wheel tilted out of the unchanged axle")
+				var measured := atan2(wheel.basis.y.z, wheel.basis.y.y)
+				var error := absf(angle_difference(measured, desired))
+				_worst_error = maxf(_worst_error, error)
+				if error > 0.0001:
+					return _fail("Road wheels must roll with accepted ground motion at the unchanged radius")
+	if (held and absf(moved) > 0.001) or (required < 0.0 and moved > required) or (required > 0.0 and moved < required):
+		return _fail("The test did not reach the expected signed travel: %.6f vs %.6f m" % [moved, required])
+	print("Survey wheels: %d t, %+.6f m, max phase error %.7f rad." % [ticks, moved, _worst_error])
+	return true
+
+
+func _add_stop() -> void:
+	var block := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.1, 1.2, 0.18)
+	collision.shape = box
+	block.add_child(collision)
+	current_scene.add_child(block)
+	block.global_transform = _car.global_transform.translated_local(Vector3(0, 0, 2.05))
+
+
+func _capture(label: String) -> bool:
+	var camera := root.get_camera_3d()
+	if camera != current_scene.get_node("Camera"):
+		return _fail("The test must keep the ordinary street camera")
+	if not _output.is_empty():
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		var shot := root.get_texture().get_image()
+		RenderingServer.render_loop_enabled = false
+		if shot == null or shot.is_empty() or shot.save_png(_output.path_join("survey-wheels-%s.png" % label)) != OK:
+			return _fail("Could not preserve ordinary camera frame")
+	print("%s car %s camera %s" % [label, _car.global_transform, camera.global_transform])
+	return true
+
+
+func _wait(frames: int) -> void:
+	for tick in frames:
+		await physics_frame
+
+
+func _key(code: Key, pressed: bool) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = pressed
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+
+
+func _fail(reason: String) -> bool:
+	RenderingServer.render_loop_enabled = _was_rendering
+	push_error(reason)
+	quit(1)
+	return false
