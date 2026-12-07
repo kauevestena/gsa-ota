@@ -657,6 +657,109 @@ func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose:
 	return true
 
 
+func reach_car_handle(amount: float, target: Vector3, hand: int, left: Transform3D, right: Transform3D) -> bool:
+	amount = clampf(amount, 0.0, 1.0)
+	_swing_upper_body(0.0, 0.0)
+	_leg_rig.transform = Transform3D.IDENTITY
+	var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	if not is_finite(drop):
+		return false
+	drop = maxf(drop + 0.005, 0.13 * amount)
+	_leg_rig.position.y = -drop
+	_body.position.y = -drop
+	var hip := Vector3.UP * HIP_HEIGHT
+	_body.rotation.x = -0.33 * amount
+	_body.position += hip - _body.basis * hip
+	_head_pivot.rotation.x = 0.20 * amount
+	_head_pivot.rotation.y = 0.0
+	_fit_neck()
+	_fit_waist()
+	var neutral := wheel_palm_position(hand)
+	_reach_arm(hand, neutral.lerp(target, amount))
+	_arms_reaching = true
+	var left_ok := hold_jog_shoe(0, left)
+	var right_ok := hold_jog_shoe(1, right)
+	return left_ok and right_ok
+
+
+func duck_toward_door(amount: float, left: Transform3D, right: Transform3D) -> bool:
+	_swing_upper_body(0.0, 0.0)
+	_leg_rig.transform = Transform3D.IDENTITY
+	var support := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	if not is_finite(support):
+		return false
+	var drop := maxf(support + 0.005, 0.235 * amount)
+	_leg_rig.position.y = -drop
+	_body.position.y = -drop
+	var hips := Vector3.UP * HIP_HEIGHT
+	_body.rotation.x = -0.87 * amount
+	_body.position += hips - _body.basis * hips
+	_head_pivot.rotation = Vector3(0.28 * amount, 0.0, 0.0)
+	_fit_neck()
+	for side in 2:
+		_shoulders[side].rotation.x -= 0.39 * amount
+		_bend_elbow(side, 0.10 + 0.60 * amount)
+	_fit_waist()
+	var left_ok := hold_jog_shoe(0, left)
+	var right_ok := hold_jog_shoe(1, right)
+	return left_ok and right_ok
+
+
+func entry_pose() -> Array[Transform3D]:
+	var pose: Array[Transform3D] = []
+	for joint in _entry_joints():
+		pose.append(joint.transform)
+	for rig in _arm_rigs:
+		pose.append(rig.get_bone_pose(1))
+	return pose
+
+
+func apply_entry_pose(from: Array[Transform3D], to: Array[Transform3D], weight: float) -> void:
+	var joints := _entry_joints()
+	for i in joints.size():
+		joints[i].transform = from[i].interpolate_with(to[i], weight)
+	for side in 2:
+		var elbow := joints.size() + side
+		_arm_rigs[side].set_bone_pose(1, from[elbow].interpolate_with(to[elbow], weight))
+		_trouser_rigs[side].set_bone_pose_rotation(1, _knees[side].basis.get_rotation_quaternion())
+		_fit_ankle(side)
+		_fit_shoulder(side)
+	_fit_neck()
+	_fit_waist()
+	_arms_reaching = true
+
+
+func _entry_joints() -> Array[Node3D]:
+	var joints: Array[Node3D] = [_body, _leg_rig, _head_pivot]
+	for side in 2:
+		joints.append_array([_shoulders[side], _hips[side], _knees[side], _ankles[side]])
+	return joints
+
+
+func lift_boarding_boot(side: int, pose: Transform3D) -> bool:
+	# A bent two-bone leg can take a sideways step over a sill. The normal
+	# grounded gait uses a tighter lateral joint envelope.
+	var delta := _leg_rig.to_local(pose.origin) - _hips[side].position
+	var reach := delta.length()
+	if reach < 0.09 or reach > THIGH + SHIN - 0.002:
+		return false
+	var axis := delta / reach
+	var bias := Vector3.FORWARD.slide(axis)
+	if bias.length_squared() < 0.01:
+		bias = Vector3.UP.slide(axis)
+	var along := (THIGH * THIGH - SHIN * SHIN + reach * reach) / (2.0 * reach)
+	var upper_link := axis * along + bias.normalized() * sqrt(maxf(0.0, THIGH * THIGH - along * along))
+	var upper := upper_link.normalized()
+	var lower := (delta - upper_link).normalized()
+	var right := lower.cross(upper).normalized()
+	var up := -upper
+	_hips[side].basis = Basis(right, up, right.cross(up)).orthonormalized()
+	_bend_knee(side, -acos(clampf(upper.dot(lower), -1.0, 1.0)))
+	_ankles[side].basis = _knees[side].global_basis.orthonormalized().inverse() * pose.basis.orthonormalized()
+	_fit_ankle(side)
+	return true
+
+
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 		roll := 0.0, capture_glance := 0.0) -> void:
 	stride(0.0, 0.0, 0.0)

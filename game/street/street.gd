@@ -20,6 +20,19 @@ var _steel: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
 var _vehicle_toggle_requested := false
+var _boarding_side := -1
+var _boarding_seconds := -1.0
+var _boarding_walk_seconds := 0.0
+var _boarding_blocked_hint := 0.0
+var _boarding_left := Transform3D.IDENTITY
+var _boarding_right := Transform3D.IDENTITY
+var _boarding_ground := Vector2.ZERO
+var _boarding_source := Transform3D.IDENTITY
+var _boarding_pose_start: Array[Transform3D] = []
+var _boarding_pose_finish: Array[Transform3D] = []
+const BOARD_DUCK_COMPLETE := 0.94
+const BOARD_SEAT_COMPLETE := 1.64
+const BOARD_LATCHED := 1.88
 
 @onready var _walker: Walker = $Walker
 @onready var _car: SurveyCar = $SurveyCar
@@ -485,16 +498,24 @@ func _street_light(point: Vector3) -> void:
 	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint)
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
+	_boarding_blocked_hint = maxf(0.0, _boarding_blocked_hint - delta)
 	if _vehicle_toggle_requested:
 		_vehicle_toggle_requested = false
 		_change_vehicle()
+	if _boarding_side >= 0:
+		_step_boarding(delta)
 	if _car.occupied:
 		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
 		$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
 	else:
 		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Walk    Esc  Title"
-		$HUD/Driving.text = "E  Enter survey car" if _can_enter_car() else ""
+		if _boarding_side >= 0:
+			$HUD/Driving.text = "Getting in…"
+		elif _boarding_blocked_hint > 0.0:
+			$HUD/Driving.text = "Door blocked. Try the other side."
+		else:
+			$HUD/Driving.text = "E  Enter survey car" if _can_enter_car() else ""
 
 
 func _can_enter_car() -> bool:
@@ -509,10 +530,20 @@ func _can_enter_car() -> bool:
 
 
 func _change_vehicle() -> void:
+	if _boarding_side >= 0:
+		return
 	if not _car.occupied:
 		if _can_enter_car():
-			_car.occupied = true
-			_walker.set_riding(true)
+			var relative := _car.to_local(_walker.global_position)
+			var side := 1 if relative.x >= 0.0 else 0
+			if not _car.front_door_has_clearance(side):
+				_boarding_blocked_hint = 1.6
+				return
+			_boarding_blocked_hint = 0.0
+			_boarding_side = side
+			_boarding_seconds = -1.0
+			_boarding_walk_seconds = 0.0
+			_walker.start_door_approach()
 		return
 	if absf(_car.speed) >= 0.35:
 		return
@@ -523,6 +554,128 @@ func _change_vehicle() -> void:
 			_car.speed = 0.0
 			_car.occupied = false
 			return
+
+
+func _step_boarding(delta: float) -> void:
+	var side := _boarding_side
+	var handle := _car.front_door_handle(side)
+	if _boarding_seconds < 0.0:
+		var sign_side := 1.0 if side == 1 else -1.0
+		var goal := _car.to_global(Vector3(sign_side * 1.22, 0.281, 0.48))
+		var reached := _walker.approach_door(goal, handle, delta)
+		_boarding_walk_seconds += delta
+		if reached < 0 or _boarding_walk_seconds > 2.0:
+			_walker.stop_door_approach()
+			_boarding_side = -1
+			_boarding_blocked_hint = 1.6
+		elif reached > 0:
+			_boarding_seconds = 0.0
+			_boarding_left = _board_shoe_anchor(0)
+			_boarding_right = _board_shoe_anchor(1)
+		return
+	_boarding_seconds += delta
+	var reach := smoothstep(0.0, 0.22, _boarding_seconds)
+	var swing := smoothstep(0.22, 0.66, _boarding_seconds)
+	var shut := smoothstep(BOARD_SEAT_COMPLETE, BOARD_LATCHED, _boarding_seconds)
+	_car.set_front_door_open(side, swing * (1.0 - shut))
+	if _boarding_seconds < 0.66:
+		# Hold both shoe contacts during the reach. The hand releases as the
+		# latch swings toward the body instead of pulling through the ribs.
+		reach *= 1.0 - smoothstep(0.25, 0.37, _boarding_seconds)
+		_walker._avatar.reach_car_handle(reach, handle, 1 - side, _boarding_left, _boarding_right)
+	elif _boarding_seconds < BOARD_DUCK_COMPLETE:
+		var duck := smoothstep(0.66, BOARD_DUCK_COMPLETE, _boarding_seconds)
+		_walker._avatar.duck_toward_door(duck, _boarding_left, _boarding_right)
+	elif _boarding_seconds < BOARD_SEAT_COMPLETE:
+		_move_into_seat()
+	else:
+		if not _walker._avatar.global_transform.is_equal_approx(_car._driver.global_transform):
+			_walker._avatar.global_transform = _car._driver.global_transform
+			_walker._avatar.apply_entry_pose(_boarding_pose_start, _boarding_pose_finish, 1.0)
+		if _boarding_seconds >= BOARD_LATCHED:
+			_car.set_front_door_open(side, 0.0)
+			_car.occupied = true
+			_walker.set_riding(true)
+			_walker._avatar.position = Vector3.DOWN * 0.90
+			_walker._avatar.scale = Vector3.ONE
+			_boarding_pose_start.clear()
+			_boarding_pose_finish.clear()
+			_boarding_side = -1
+
+
+func _board_shoe_anchor(side: int) -> Transform3D:
+	var foot := _walker._avatar._ankles[side]
+	var shoe: MeshInstance3D = foot.get_node("StreetShoe")
+	var anchor := foot.global_transform
+	var sole := INF
+	for vertex in shoe.mesh.get_faces():
+		sole = minf(sole, shoe.to_global(vertex).y)
+	var center := Vector3(anchor.origin.x, sole, anchor.origin.z)
+	var ray := PhysicsRayQueryParameters3D.create(center + Vector3.UP * 0.23,
+		center + Vector3.DOWN * 0.23, 1, [_walker.get_rid(), _car.get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	var ground: float = hit.position.y if not hit.is_empty() else sole
+	_boarding_ground[side] = ground - _car.global_position.y
+	anchor.origin.y += ground - sole + 0.002
+	return anchor
+
+
+func _move_into_seat() -> void:
+	var actor := _walker._avatar
+	if _boarding_pose_start.is_empty():
+		actor.duck_toward_door(1.0, _boarding_left, _boarding_right)
+		_boarding_source = actor.global_transform
+		_boarding_pose_start = actor.entry_pose()
+		_boarding_pose_finish = _car._driver.entry_pose()
+	var u := smoothstep(BOARD_DUCK_COMPLETE, BOARD_SEAT_COMPLETE, _boarding_seconds)
+	actor.global_transform = _boarding_source.interpolate_with(_car._driver.global_transform, u)
+	actor.apply_entry_pose(_boarding_pose_start, _boarding_pose_finish, u)
+	var head := _car.to_local(actor._head_pivot.global_position)
+	# During the transfer keep the head below the roof line before rising
+	# back toward the live seated pose. Offset vanishes at both endpoints.
+	var roof_dip := sin(PI * u) * 0.13 * smoothstep(0.08, 0.25, u)
+	actor.global_position.y -= roof_dip
+	_raise_boarding_shoes(u)
+	# Shift focus from the exterior stance toward the moving silhouette,
+	# but leave the player's actual chase controller locked until seated.
+	var camera: Camera3D = $Camera
+	var focus := camera.global_position - camera.global_basis.z * 4.4
+	focus = focus.lerp(_car.to_global(head), 0.08)
+	camera.look_at(focus)
+
+
+func _raise_boarding_shoes(progress: float) -> void:
+	var actor := _walker._avatar
+	for side in 2:
+		var ankle := actor._ankles[side].global_transform
+		var point := _car.to_local(ankle.origin)
+		var floor_blend := 1.0 - smoothstep(1.00, 1.19, absf(point.x))
+		var sill := 1.0 - smoothstep(0.07, 0.26, absf(absf(point.x) - 0.82))
+		var pad := -0.132 + 0.030 * sill
+		var height := lerpf(point.y, maxf(point.y, pad), floor_blend)
+		var settle := smoothstep(0.94, 1.0, progress)
+		height = lerpf(height, point.y, settle)
+		var forward := lerpf(point.z, minf(point.z, 0.115), floor_blend)
+		var front := -ankle.basis.z
+		front.y = 0.0
+		var flat := Basis.looking_at(front.normalized())
+		ankle.basis = ankle.basis.orthonormalized().slerp(flat, floor_blend * (1.0 - settle))
+		# Maintain clearance for the actual model (including the sole or
+		# toe dipping as the foot rotates), not just the ankle joint.
+		var shoe: MeshInstance3D = actor._ankles[side].get_node("StreetShoe")
+		var shoe_basis := ankle.basis.scaled(Vector3.ONE * actor.global_basis.get_scale().x)
+		var bounds := shoe.mesh.get_aabb()
+		var lowest_corner := INF
+		for corner in 8:
+			lowest_corner = minf(lowest_corner, (shoe_basis * bounds.get_endpoint(corner)).y)
+		var hard_floor := -0.229 if absf(point.x) < 0.89 else _boarding_ground[side]
+		height = maxf(height, hard_floor - lowest_corner)
+		if height <= point.y + 0.001 and is_equal_approx(forward, point.z):
+			continue
+		point.y = height
+		point.z = forward
+		ankle.origin = _car.to_global(point)
+		actor.lift_boarding_boot(side, ankle)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

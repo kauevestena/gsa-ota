@@ -1,4 +1,6 @@
 extends SceneTree
+
+const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Reaches the painted survey views through driving inputs, with no car pose writes.
 
 const SurveyCar = preload("res://street/survey_car.gd")
@@ -94,6 +96,9 @@ func _run() -> void:
 	for target: Vector2 in CROSS_STREET:
 		if not await _drive_or_fail(car, target):
 			return
+	# Finish braking and release the forward key before steering in reverse.
+	# Otherwise positive speed can initially steer the opposite way.
+	await _stop()
 	for target: Vector2 in REVERSE_TO_OVERVIEW:
 		if not await _drive_or_fail(car, target, true, true):
 			return
@@ -140,7 +145,10 @@ func _enter_car() -> SurveyCar:
 			_fail("Couldn't walk toward the car")
 		await _hold(28)
 	await _tap(KEY_E)
-	return current_scene.get_node("SurveyCar")
+	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	if not await BoardingWait.until_seated(self, car):
+		_fail("Could not enter the survey car")
+	return car
 
 
 func _capture_driver_profile(car: SurveyCar, filename: String) -> bool:
@@ -237,6 +245,7 @@ func _stop() -> void:
 
 
 func _drive_toward(car: SurveyCar, target: Vector2, precision := false, reverse := false) -> bool:
+	_key(KEY_W if reverse else KEY_S, false)
 	for frame in range(720):
 		var displacement := target - Vector2(car.position.x, car.position.z)
 		if displacement.length_squared() < (0.075 if precision else 2.56):

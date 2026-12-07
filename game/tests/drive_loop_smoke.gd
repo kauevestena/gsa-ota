@@ -1,4 +1,6 @@
 extends SceneTree
+
+const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Follows the public road loop using normal steering, throttle and brake inputs.
 
 const SurveyCar = preload("res://street/survey_car.gd")
@@ -28,7 +30,7 @@ func _run() -> void:
 	for frame in range(4):
 		await physics_frame
 	_key(KEY_E, false)
-	if not car.occupied:
+	if not await BoardingWait.until_seated(self, car):
 		_fail("Could not enter the car")
 		return
 	for target: Vector2 in ROUTE:

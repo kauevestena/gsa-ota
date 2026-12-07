@@ -97,6 +97,8 @@ grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' "$evidence/walk-wall-gait.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 grep -Fxq 'GSA_OTA_SAVED_SHOT_GLANCE_PASS' "$evidence/street-survey.log"
+run entry-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/entry_motion_smoke.gd
+grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$evidence/entry-motion.log"
 run street-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_loop_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_LOOP_COMPLETE' "$evidence/street-loop.log"
 
@@ -108,3 +110,12 @@ run driven-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --s
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/driven-survey.log"
 run driven-survey-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd -- --resume-only
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_RESTORED "$evidence/driven-survey-reopen.log"
+
+# Replay the long camera route at the recording cadence as well, so a
+# timing-dependent curb or direction-change regression fails without a renderer.
+mkdir -p "$runtime/review-survey"
+touch "$runtime/review-survey/.ota-depot-test-marker"
+export XDG_DATA_HOME="$runtime/review-survey" GSA_OTA_TEST_DATA="$runtime/review-survey"
+run review-survey.log "$godot" --headless --fixed-fps 30 --path "$root/game" \
+  --script res://tests/drive_survey_smoke.gd -- --review-route
+grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/review-survey.log"
