@@ -174,7 +174,6 @@ func _build_front_fascia(hood_paint: Color) -> void:
 	var mask := Color("#3e443b")
 	var rubber := Color("#3e4238")
 	var molding := Color("#717669")
-	var seam := hood_paint.darkened(0.25)
 	_front_panel(mesh, -0.785, 0.785, -0.049, 0.218, -1.939, -1.856, mask)
 	for side: float in [-1.0, 1.0]:
 		_rear_quad(mesh, Vector3(side * 0.785, -0.049, -1.939), Vector3(side * 0.876, -0.030, -1.831),
@@ -185,10 +184,6 @@ func _build_front_fascia(hood_paint: Color) -> void:
 		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894, Color("#afb09c"))
 		_front_panel(mesh, side * 0.426, side * 0.667, 0.105, 0.143, -1.915, -1.899, Color("#dad8ba"))
 		_front_panel(mesh, side * 0.688, side * 0.766, 0.014, 0.125, -1.945, -1.905, Color("#b3864f"))
-		_rear_quad(mesh, Vector3(side * 0.704, 0.282, -1.631), Vector3(side * 0.723, 0.282, -1.631),
-			Vector3(side * 0.722, 0.282, -1.748), Vector3(side * 0.698, 0.282, -1.769), seam, Vector3.UP)
-	_rear_quad(mesh, Vector3(-0.698, 0.282, -1.769), Vector3(0.698, 0.282, -1.769),
-		Vector3(0.722, 0.282, -1.748), Vector3(-0.722, 0.282, -1.748), seam, Vector3.UP)
 	_front_panel(mesh, -0.382, 0.382, 0.006, 0.153, -1.934, -1.888, Color("#292f2a"))
 	_front_panel(mesh, -0.361, 0.361, 0.047, 0.062, -1.924, -1.920, Color("#616558"))
 	_front_panel(mesh, -0.361, 0.361, 0.100, 0.116, -1.909, -1.902, Color("#55594e"))
@@ -618,9 +613,9 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 		if lower.z < 0.0:
 			_body_part(Vector3(0, lower.z + 0.029, 0.0), Vector3(1.52, 0.045, 3.63), "#444741")
 		else:
-			for ranges in [Vector2(front_high, -1.08), Vector2(1.36, back_high)]:
-				_body_part(Vector3(0, upper.z - 0.014, (ranges.x + ranges.y) * 0.5),
-					Vector3(upper.x * 2.0, 0.028, ranges.y - ranges.x), color)
+			_build_front_bonnet(front_high, -1.08, upper.x, upper.z, Color(color))
+			_body_part(Vector3(0, upper.z - 0.014, (1.36 + back_high) * 0.5),
+				Vector3(upper.x * 2.0, 0.028, back_high - 1.36), color)
 		return
 	var corners: Array[Vector3] = []
 	# Each profile specifies half-width, half-length, height and fore-aft offset.
@@ -636,6 +631,49 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 			mesh.add_vertex(corners[face[index]])
 	mesh.generate_normals()
 	_part(Vector3.ZERO, mesh.commit(), color)
+
+
+func _build_front_bonnet(front: float, rear: float, half: float, belt_y: float, paint: Color) -> void:
+	# Retain the exact top perimeter and windshield junction of the flat
+	# slab. Shape a shallow crease inside it rather than adding decals.
+	var stops := PackedFloat32Array([0.0, 0.04, 0.065, 0.21, 0.66, 0.966, 1.0])
+	var width := PackedFloat32Array([-1.0, -0.91, -0.882, -0.72, 0.0, 0.72, 0.882, 0.91, 1.0])
+	var shades := PackedColorArray([
+		paint.darkened(0.035), paint.darkened(0.20), paint.darkened(0.04), paint.lightened(0.041),
+		paint.lightened(0.041), paint.darkened(0.04), paint.darkened(0.20), paint.darkened(0.035)])
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in range(stops.size() - 1):
+		for col in range(width.size() - 1):
+			var shade := shades[col]
+			if row == 1:
+				shade = shade.darkened(0.20)
+			elif row == 0 or row == 5:
+				shade = paint
+			_rear_quad(mesh, _bonnet_point(width[col], stops[row], front, rear, half, belt_y),
+				_bonnet_point(width[col + 1], stops[row], front, rear, half, belt_y),
+				_bonnet_point(width[col + 1], stops[row + 1], front, rear, half, belt_y),
+				_bonnet_point(width[col], stops[row + 1], front, rear, half, belt_y),
+				shade, Vector3.UP)
+	mesh.index()
+	var surface := MeshInstance3D.new()
+	surface.name = "SurveyFrontBonnet"
+	surface.mesh = mesh.commit()
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = true
+	finish.roughness = 0.81
+	surface.material_override = finish
+	add_child(surface)
+
+
+func _bonnet_point(x: float, t: float, front: float, rear: float, half: float, height: float) -> Vector3:
+	var fade := smoothstep(0.0, 0.17, t) * (1.0 - smoothstep(0.72, 1.0, t))
+	var shoulder := 1.0 - smoothstep(0.0, 0.12, absf(absf(x) - 0.892))
+	var recess := (0.003 + 0.014 * shoulder) * fade * (1.0 - smoothstep(0.95, 1.0, absf(x)))
+	var front_lip := 0.011 * smoothstep(0.0, 0.012, t) * \
+		(1.0 - smoothstep(0.0, 0.05, absf(t - 0.046))) * (1.0 - absf(x))
+	return Vector3(x * half, height - recess - front_lip, lerpf(front, rear, t))
 
 
 func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
