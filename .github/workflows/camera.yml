@@ -71,6 +71,7 @@ jobs:
           grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' evidence/street-cast-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-cast-approach.png"
           test -s "$GSA_OTA_STREET_CAPTURE/street-cast-near.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/street-cast-return.png"
           timeout 120s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
             --fixed-fps 60 --resolution 960x540 --path game --script res://tests/street_commuter_review.gd \
             2>&1 | tee evidence/street-commuter-render.log

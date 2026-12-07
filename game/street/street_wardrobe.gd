@@ -120,9 +120,12 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	_block(img, 0, 90, 96, 5, base.darkened(0.12))
 	match look:
 		0:
-			_block(img, 71, 14, 2, 74, shade)
-			_pocket(img, 61, 42, 8, 15, shade, thread)
-			_pocket(img, 76, 42, 8, 15, shade, thread)
+			if surveyor:
+				_block(img, 71, 14, 2, 74, shade)
+				_pocket(img, 61, 42, 8, 15, shade, thread)
+				_pocket(img, 76, 42, 8, 15, shade, thread)
+			else:
+				_work_jacket(img, base, shade, thread)
 		1:
 			# Broad diagonal sling over a soft button-front jacket.
 			_block(img, 71, 18, 2, 71, shade)
@@ -176,6 +179,38 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 	_block(img, x, y, w, h, shade)
 	_block(img, x + 1, y + 2, w - 2, h - 3, shade.lightened(0.16))
 	_block(img, x, y, w, 2, thread)
+
+
+static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
+	# Separate the old jacket from its faded undershirt with a wide collar
+	# opening that still reads when the whole resident is only 65 px tall.
+	var shirt := Color("#aaa89a")
+	var facing := base.darkened(0.35)
+	var collar := base.lightened(0.19)
+	for y in range(3, 52):
+		var opening := roundi(lerpf(10.0, 0.0, smoothstep(13.0, 51.0, y)))
+		if opening > 0:
+			_block(img, 72 - opening, y, opening * 2, 1, shirt.darkened(0.024 * float(y % 3)))
+		var fold := roundi(lerpf(6.0, 1.0, smoothstep(24.0, 43.0, y)))
+		if y >= 11:
+			_block(img, 72 - opening - fold, y, fold, 1, collar)
+			_block(img, 72 + opening, y, fold, 1, collar)
+			_block(img, 71 - opening, y, 1, 1, facing)
+			_block(img, 72 + opening, y, 1, 1, facing)
+	_block(img, 70, 51, 4, 37, facing)
+	for y in [56, 68, 80]:
+		_block(img, 71, y, 2, 2, base.lightened(0.31))
+	_pocket(img, 58, 45, 9, 13, shade, thread)
+	_pocket(img, 77, 45, 9, 13, shade, thread)
+	# The back is closed cloth, with a shallow shoulder yoke between seams.
+	for x in range(5, 43):
+		var y := 25 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
+		var strength := 0.19 * smoothstep(0.0, 6.0, float(mini(x - 5, 43 - x)))
+		for row in range(6, y - 1):
+			var grain := smoothstep(6.0, 15.0, float(row))
+			img.set_pixel(x, row, img.get_pixel(x, row).darkened(strength * grain))
+		_block(img, x, y - 1, 1, 1, thread)
+		_block(img, x, y, 1, 1, shade)
 
 
 static func _block(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:

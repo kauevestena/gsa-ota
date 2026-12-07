@@ -181,7 +181,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
-			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample):
+			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or not _verify_work_jacket(sample[1]):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -1237,6 +1237,24 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		if relief < 0.009 or relief > 0.018:
 			return _fail("A field vest pocket was flat or stuck too far out")
 	print("GSA_OTA_FIELD_VEST_RELIEF_PASS")
+	return true
+
+
+func _verify_work_jacket(model: StreetHuman) -> bool:
+	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
+	var cloth := torso.material_override as StandardMaterial3D
+	if model.outfit_id != "work jacket" or torso.mesh.get_surface_count() != 1 or cloth == null or cloth.albedo_texture == null:
+		return _fail("The work jacket layers should share the skinned torso surface")
+	var map := cloth.albedo_texture.get_image()
+	if map.get_size() != Vector2i(96, 96) or not map.has_mipmaps():
+		return _fail("The work jacket needs a mipmapped low-resolution atlas")
+	var shirt := map.get_pixel(72, 24).get_luminance()
+	if shirt - maxf(map.get_pixel(24, 24).get_luminance(), map.get_pixel(72, 62).get_luminance()) < 0.17:
+		return _fail("The pale undershirt must read on the open front, not below the closure or at the back")
+	for side in [-1, 1]:
+		if map.get_pixel(72 + side * 12, 24).get_luminance() - map.get_pixel(72 + side * 23, 24).get_luminance() < 0.06:
+			return _fail("Both collar folds must read against the jacket cloth")
+	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
 	return true
 
 
