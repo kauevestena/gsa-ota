@@ -86,22 +86,15 @@ func _build_visual() -> void:
 	if show_survey_mount:
 		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
 		_body_part(SURVEY_MOUNT, Vector3(0.23, 0.12, 0.17), "#c5b79b")
-	_body_part(Vector3(0, -0.03, 1.939), Vector3(0.32, 0.13, 0.02), "#bcb6a3")
+	_build_rear_fascia(Color(belt_paint))
 	_body_part(Vector3(0, 0.11, -1.91), Vector3(0.74, 0.12, 0.07), "#343b37")
 	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")
-	_body_part(Vector3(0, -0.09, 1.93), Vector3(1.68, 0.15, 0.12), "#777770")
 	for side in [-1, 1]:
 		if not show_survey_mount:
 			_body_part(Vector3(side * 0.859, 0.105, 0), Vector3(0.034, 0.06, 1.55), "#384239")
 			_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
 			_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
 		_body_part(Vector3(side * 0.6, 0.065, -1.93), Vector3(0.37, 0.17, 0.11), "#d8d0a5")
-		var lens := _body_part(Vector3(side * 0.66, 0.075, 1.93), Vector3(0.27, 0.17, 0.09), "#973d30")
-		lens.name = "LeftBrakeLens" if side < 0 else "RightBrakeLens"
-		lens.material_override = _brake_lenses
-		var reverse_lens := _body_part(Vector3(side * 0.464, 0.075, 1.93), Vector3(0.102, 0.116, 0.09), "#888578")
-		reverse_lens.name = "LeftReverseLens" if side < 0 else "RightReverseLens"
-		reverse_lens.material_override = _reverse_lenses
 		for axle in [-1.2, 1.2]:
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.34
@@ -110,6 +103,91 @@ func _build_visual() -> void:
 			wheel.radial_segments = 10
 			var tire := _part(Vector3(side * 0.82, -0.28, axle), wheel, "#242624")
 			tire.rotation.z = PI / 2
+
+
+func _build_rear_fascia(deck_paint: Color) -> void:
+	# Everything here is appearance: the old hull, bumper clearance, collider,
+	# cabin, steering and survey mount stay in their original coordinates.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var panel := Color("#3b4238")
+	var rubber := Color("#373a34")
+	var molding := Color("#696e61")
+	var crease := deck_paint.darkened(0.24)
+	_rear_panel(mesh, -0.789, 0.789, -0.057, 0.148, 1.932, 1.902, panel)
+	for side: float in [-1.0, 1.0]:
+		# A chamfered end cap leads back into the existing rear quarter.
+		_rear_quad(mesh, Vector3(side * 0.789, -0.057, 1.932), Vector3(side * 0.873, -0.046, 1.817),
+			Vector3(side * 0.855, 0.126, 1.811), Vector3(side * 0.789, 0.148, 1.902),
+			deck_paint.darkened(0.22), Vector3(side, 0.0, 0.55))
+		var prefix := "Left" if side < 0.0 else "Right"
+		_rear_light(prefix + "BrakeLens", side, 0.536, 0.790, -0.006, 0.116, _brake_lenses)
+		_rear_light(prefix + "ReverseLens", side, 0.455, 0.519, -0.006, 0.092, _reverse_lenses)
+		_rear_panel(mesh, side * 0.555, side * 0.780, 0.122, 0.148, 1.934, 1.922, Color("#ae774c"))
+		# Feather the deck-line onto the retained hull behind the backlight.
+		_rear_quad(mesh, Vector3(side * 0.688, 0.282, 1.405), Vector3(side * 0.708, 0.282, 1.405),
+			Vector3(side * 0.718, 0.282, 1.771), Vector3(side * 0.696, 0.282, 1.752),
+			crease, Vector3.UP)
+	_rear_quad(mesh, Vector3(-0.696, 0.282, 1.752), Vector3(0.696, 0.282, 1.752),
+		Vector3(0.718, 0.282, 1.771), Vector3(-0.718, 0.282, 1.771), crease, Vector3.UP)
+	# Three visible faces on the bumper: softened upper lip, flat rubbing
+	# strip and shallow lower roll. Its ends wrap within the old envelope.
+	var widths := [-0.842, -0.768, -0.653, 0.653, 0.768, 0.842]
+	var depths := [1.866, 1.947, 1.975, 1.975, 1.947, 1.866]
+	for i in range(widths.size() - 1):
+		var x0: float = widths[i]
+		var x1: float = widths[i + 1]
+		var z0: float = depths[i]
+		var z1: float = depths[i + 1]
+		_rear_quad(mesh, Vector3(x0, -0.083, z0), Vector3(x1, -0.083, z1),
+			Vector3(x1, -0.043, z1 - 0.024), Vector3(x0, -0.043, z0 - 0.024), molding, Vector3.UP)
+		_rear_quad(mesh, Vector3(x0, -0.122, z0), Vector3(x1, -0.122, z1),
+			Vector3(x1, -0.083, z1), Vector3(x0, -0.083, z0), rubber, Vector3.BACK)
+		_rear_quad(mesh, Vector3(x0, -0.164, z0 - 0.026), Vector3(x1, -0.164, z1 - 0.026),
+			Vector3(x1, -0.122, z1), Vector3(x0, -0.122, z0), molding.darkened(0.21), Vector3.DOWN)
+	_rear_panel(mesh, -0.173, 0.173, -0.057, 0.048, 1.943, 1.943, rubber.darkened(0.22))
+	_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
+	_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 0.78
+	mesh.index()
+	var trim := MeshInstance3D.new()
+	trim.name = "SurveyRearFascia"
+	trim.mesh = mesh.commit()
+	trim.material_override = paint
+	add_child(trim)
+
+
+func _rear_light(lens_name: String, side: float, lo: float, hi: float,
+		bottom: float, top: float, material: Material) -> void:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_rear_quad(mesh, Vector3(side * lo, bottom, 1.951), Vector3(side * hi, bottom, 1.944),
+		Vector3(side * (hi - 0.014), top, 1.926), Vector3(side * lo, top, 1.932),
+		Color.WHITE, Vector3.BACK)
+	var lens := MeshInstance3D.new()
+	lens.name = lens_name
+	lens.mesh = mesh.commit()
+	lens.material_override = material
+	add_child(lens)
+
+
+func _rear_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
+		z0: float, z1: float, paint: Color) -> void:
+	_rear_quad(mesh, Vector3(x0, y0, z0), Vector3(x1, y0, z0),
+		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.BACK)
+
+
+func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		paint: Color, outward: Vector3) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	var front := normal.dot(outward) >= 0.0
+	mesh.set_normal(normal if front else -normal)
+	mesh.set_color(paint)
+	for vertex in ([a, b, c, a, c, d] if front else [a, c, b, a, d, c]):
+		mesh.add_vertex(vertex)
 
 
 func _build_cabin() -> void:
