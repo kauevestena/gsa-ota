@@ -12,12 +12,14 @@ const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
 const CABIN_ROLL_LIMIT := 0.060
 const CABIN_ROLL_PER_LATERAL_ACCEL := 0.016
+const CAPTURE_GESTURE_SECONDS := 0.56
 
 var occupied := false:
 	set(value):
 		occupied = value
 		if not value:
 			_driver_roll = 0.0
+			_capture_gesture_age = CAPTURE_GESTURE_SECONDS
 		if _driver != null:
 			_driver.visible = value
 var body_paint := "#61755b"
@@ -29,6 +31,7 @@ var _driver: StreetHuman
 var _wheel: MeshInstance3D
 var _wheel_roll := 0.0
 var _driver_roll := 0.0
+var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _reverse_lenses := StandardMaterial3D.new()
@@ -195,6 +198,7 @@ func _physics_process(delta: float) -> void:
 			var goal := clampf(-lateral * CABIN_ROLL_PER_LATERAL_ACCEL, -CABIN_ROLL_LIMIT, CABIN_ROLL_LIMIT)
 			_driver_roll = move_toward(_driver_roll, goal, delta * 0.45)
 			_update_wheel_pose()
+			_capture_gesture_age = minf(_capture_gesture_age + delta, CAPTURE_GESTURE_SECONDS)
 		_update_camera(delta)
 
 
@@ -229,9 +233,20 @@ func _read_driver(delta: float) -> void:
 			steering_yaw_rate = absf(yaw) / delta
 
 
+func confirm_saved_exposure() -> void:
+	if occupied and _driver != null:
+		_capture_gesture_age = 0.0
+
+
 func _update_wheel_pose() -> void:
 	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
-	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT), _driver_roll)
+	var gesture := smoothstep(0.0, 0.14, _capture_gesture_age) * \
+		(1.0 - smoothstep(0.19, CAPTURE_GESTURE_SECONDS, _capture_gesture_age))
+	# A quick glance toward the dash after confirmation, not another input.
+	# Release the glance if the player immediately drives away.
+	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
+	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
+		_driver_roll, gesture)
 
 
 func _update_camera(delta: float) -> void:

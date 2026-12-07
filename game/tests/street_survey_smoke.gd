@@ -33,7 +33,7 @@ func _run() -> void:
 		return
 	survey._job.capture_saved.connect(_remember_capture)
 	await _capture_at(0.0, 45.0)
-	if not _expect("No image accepted") or _confirmed != 0:
+	if not _expect("No image accepted") or _confirmed != 0 or not _pose_neutral():
 		_fail("A rejected exposure signalled that observations were saved")
 		return
 	var obstacle := ProjectSettings.globalize_path(Survey.SLOT)
@@ -42,10 +42,20 @@ func _run() -> void:
 		return
 	await _capture_at(-3.0, 10.0)
 	var cleared := DirAccess.remove_absolute(obstacle)
-	if cleared != OK or not _expect("Capture could not be saved") or _confirmed != 0:
+	if cleared != OK or not _expect("Capture could not be saved") or _confirmed != 0 or not _pose_neutral():
 		_fail("An unsaved exposure signalled that observations were saved")
 		return
-	for east in [-3.0, -1.5, 0.0, 1.5, 3.0]:
+	await _capture_at(-3.0, 10.0)
+	for step in 8:
+		await physics_frame
+	if not _verify_saved_glance():
+		return
+	for step in 36:
+		await physics_frame
+	if not _pose_neutral():
+		_fail("The surveyor did not look up again after a saved image")
+		return
+	for east in [-1.5, 0.0, 1.5, 3.0]:
 		await _capture_at(east, 10.0)
 	if _confirmed != 5:
 		_fail("Each accepted exposure should signal once, not once per observation")
@@ -62,11 +72,14 @@ func _run() -> void:
 	await _tap(KEY_ENTER)
 	if not _expect("Delivery accepted") or not _expect("400 Coords"):
 		return
+	for step in 36:
+		await physics_frame
 	await _tap(KEY_C)
-	if not _expect("already delivered") or _confirmed != 6:
+	if not _expect("already delivered") or _confirmed != 6 or not _pose_neutral():
 		_fail("An exposure signalled after contract settlement")
 		return
 	print("GSA_OTA_SHUTTER_CONFIRMS_SAVED_EXPOSURE")
+	print("GSA_OTA_SAVED_SHOT_GLANCE_PASS")
 	_send(KEY_ESCAPE, true)
 	await scene_changed
 	_send(KEY_ESCAPE, false)
@@ -79,6 +92,29 @@ func _run() -> void:
 		return
 	print("GSA_OTA_STREET_SURVEY_DELIVERED")
 	quit()
+
+
+func _pose_neutral() -> bool:
+	return absf(_car._driver._head_pivot.rotation.x - 0.04) < 0.0001 and \
+		_car._capture_gesture_age >= SurveyCar.CAPTURE_GESTURE_SECONDS
+
+
+func _verify_saved_glance() -> bool:
+	if _car._driver._head_pivot.rotation.x > -0.09 or _confirmed != 1:
+		_fail("The first persisted exposure did not produce a brief dashboard glance")
+		return false
+	for side in 2:
+		var grip: Vector3 = SurveyCar.WHEEL_LEFT if side == 0 else SurveyCar.WHEEL_RIGHT
+		if _car._driver.wheel_palm_position(side).distance_to(_car._wheel.to_global(grip)) > 0.004:
+			_fail("The saved exposure gesture broke the wheel grip")
+			return false
+	var hat := _car._driver._head_pivot.get_node("Headwear")
+	for piece: MeshInstance3D in hat.find_children("*", "MeshInstance3D", true, false):
+		for vertex in piece.mesh.get_faces():
+			if _car.to_local(piece.to_global(vertex)).y > 0.6955:
+				_fail("The dashboard glance pushed the hat into the cabin roof")
+				return false
+	return true
 
 
 func _remember_capture(observation_count: int) -> void:

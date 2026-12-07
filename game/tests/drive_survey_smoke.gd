@@ -15,6 +15,7 @@ var _controls: Dictionary[Key, bool] = {}
 var _distance_m := 0.0
 var _min_curb_gap_m := INF
 var _review_route := false
+var _glance_frames := OS.get_environment("GSA_OTA_CAPTURE_REVIEW_DIR")
 
 
 func _initialize() -> void:
@@ -64,9 +65,23 @@ func _run() -> void:
 		if not _check_west_curb_clearance(car):
 			return
 		_review_marker("Brake and capture: amber survey mark")
+		var first_review_capture := _review_route and target == NEAR_VIEWS[0]
+		var compare_glance := first_review_capture and not _glance_frames.is_empty()
+		if compare_glance and not await _capture_driver_profile(car, "street-saved-shot-before.png"):
+			return
 		await _tap(KEY_C)
 		if not _expect(status, ["image observation(s) saved."]):
 			return
+		if first_review_capture:
+			await _hold(6)
+			if car._driver._head_pivot.rotation.x > -0.09:
+				_fail("Saved image did not produce a dashboard glance in the driven route")
+				return
+			if compare_glance:
+				if not await _capture_driver_profile(car, "street-saved-shot-confirmed.png"):
+					return
+				print("GSA_OTA_DRIVEN_CAPTURE_GLANCE_RENDERED")
+			print("GSA_OTA_DRIVEN_CAPTURE_GLANCE_PASS")
 	await _tap(KEY_Q)
 	if not _expect(status, ["6/12", "Coverage incomplete", "0 Coords"]):
 		return
@@ -126,6 +141,29 @@ func _enter_car() -> SurveyCar:
 		await _hold(28)
 	await _tap(KEY_E)
 	return current_scene.get_node("SurveyCar")
+
+
+func _capture_driver_profile(car: SurveyCar, filename: String) -> bool:
+	# Use a second camera for the real keyboard-captured exposure. The
+	# ordinary route camera never leaves the player or loses a frame.
+	var view := SubViewport.new()
+	view.world_3d = current_scene.get_viewport().world_3d
+	view.size = Vector2i(720, 405)
+	root.add_child(view)
+	var profile := Camera3D.new()
+	view.add_child(profile)
+	profile.global_position = car.to_global(Vector3(0.24, 0.62, -0.54))
+	profile.look_at(car.to_global(Vector3(-0.31, 0.48, -0.12)))
+	profile.fov = 49.0
+	profile.make_current()
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	var shot := view.get_texture().get_image()
+	view.queue_free()
+	if shot == null or shot.is_empty() or shot.save_png(_glance_frames.path_join(filename)) != OK:
+		_fail("Could not save the driver’s capture confirmation")
+		return false
+	return true
 
 
 func _review_marker(label: String) -> void:
