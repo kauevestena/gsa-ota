@@ -96,6 +96,9 @@ func _run() -> void:
 	for target: Vector2 in CROSS_STREET:
 		if not await _drive_or_fail(car, target):
 			return
+	# Finish braking and release the forward key before steering in reverse.
+	# Otherwise positive speed can initially steer the opposite way.
+	await _stop()
 	for target: Vector2 in REVERSE_TO_OVERVIEW:
 		if not await _drive_or_fail(car, target, true, true):
 			return
@@ -242,6 +245,7 @@ func _stop() -> void:
 
 
 func _drive_toward(car: SurveyCar, target: Vector2, precision := false, reverse := false) -> bool:
+	_key(KEY_W if reverse else KEY_S, false)
 	for frame in range(720):
 		var displacement := target - Vector2(car.position.x, car.position.z)
 		if displacement.length_squared() < (0.075 if precision else 2.56):
