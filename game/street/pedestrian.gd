@@ -16,11 +16,14 @@ const ACK_REARM := 0.34
 const CORNER_EYE_LEAD := 0.70
 const CORNER_HEAD_LEAD := 0.52
 const CORNER_HEAD_LIMIT := deg_to_rad(25.0)
+const CORNER_RADIUS := 0.50
+const CORNER_SPEED_RAMP := 0.20
 
 var _elapsed := 0.0
 var _rest_clock := 0.0
 var _walk_speed := 0.0
 var _yield_mark := -1.0
+var _yield_at_corner := false
 var _yield_rate := 1.0
 
 var start: Vector3
@@ -52,6 +55,7 @@ class WalkLeg:
 	var heading: float
 	var starts_at: float
 	var turn_angle: float
+	var corner_radius: float
 	var travel_time: float
 	var ease_time: float
 	var turn_time: float
@@ -85,16 +89,41 @@ func _build_route() -> void:
 	# signed turns; keep the established turn direction at dead ends.
 	for index in range(points.size() - 2, 0, -1):
 		points.append(points[index])
+	var angles: Array[float] = []
+	var radii: Array[float] = []
+	var trims: Array[float] = []
+	for i in points.size():
+		var here := points[i]
+		var prior := points[posmod(i - 1, points.size())]
+		var next := points[(i + 1) % points.size()]
+		var incoming := atan2(prior.x - here.x, prior.z - here.z)
+		var outgoing := atan2(here.x - next.x, here.z - next.z)
+		var angle := PI if prior == next else angle_difference(incoming, outgoing)
+		var magnitude := absf(angle)
+		var trim := 0.0
+		var radius := 0.0
+		if magnitude >= deg_to_rad(30.0) and magnitude <= deg_to_rad(125.0):
+			var tangent_factor := tan(magnitude * 0.5)
+			trim = minf(CORNER_RADIUS * tangent_factor, 0.24 * minf(prior.distance_to(here), next.distance_to(here)))
+			radius = trim / tangent_factor
+		angles.append(angle)
+		radii.append(radius)
+		trims.append(trim)
 	var itinerary_length := 0.0
 	var pivot_duration := 0.62 + float(variant % 4) * 0.065
 	for index in points.size():
-		var from := points[index]
-		var to := points[(index + 1) % points.size()]
-		var after := points[(index + 2) % points.size()]
+		var next := (index + 1) % points.size()
+		var direction := points[index].direction_to(points[next])
+		var from := points[index] + direction * trims[index]
+		var to := points[next] - direction * trims[next]
 		var leg := WalkLeg.new(from, to, _walk_speed, _cycle)
-		var next_heading := atan2(to.x - after.x, to.z - after.z)
-		leg.turn_angle = PI if from == after else angle_difference(leg.heading, next_heading)
+		leg.turn_angle = angles[next]
+		leg.corner_radius = radii[next]
 		leg.turn_time = pivot_duration * (0.75 + 0.25 * absf(leg.turn_angle) / PI)
+		# The arc's peak pace cannot exceed this resident's straight walk.
+		if leg.corner_radius > 0.0:
+			var metres := leg.corner_radius * absf(leg.turn_angle)
+			leg.turn_time = maxf(leg.turn_time, metres / (_walk_speed * (1.0 - CORNER_SPEED_RAMP)))
 		_legs.append(leg)
 		_cycle += leg.travel_time + leg.turn_time
 		itinerary_length += leg.length
@@ -166,18 +195,30 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 	var ahead := offset.dot(heading)
 	var side := absf(offset.dot(global_basis.x))
 	var leg_time := _elapsed - leg.starts_at
+	var target := global_position + offset
+	var parent := get_parent_node_3d()
+	if parent != null:
+		target = parent.to_local(target)
 	if _yield_mark >= 0.0:
 		# A wider release lane avoids oscillation at the edge of the path.
-		if side > 0.70 or ahead < 0.15 or ahead > 1.80:
+		var off_route := _corner_route_distance(leg, target, 0.65) < 0.0 if _yield_at_corner else side > 0.70
+		if off_route or ahead < 0.15 or ahead > 1.80:
 			_yield_mark = -1.0
 		return
-	if leg_time >= leg.travel_time or side > YIELD_HALF_WIDTH or \
-			ahead < YIELD_MIN_GAP or ahead > YIELD_LOOKAHEAD:
+	if leg_time >= leg.travel_time or ahead < 0.15:
 		return
 	var speed := attention_target.get_real_velocity()
 	if Vector2(speed.x, speed.z).length_squared() > 0.14:
 		return
 	var current_walked := _distance_at_time(leg, leg_time)
+	var distance_to_corner := leg.length - current_walked
+	var corner_distance := -1.0
+	if distance_to_corner < YIELD_LOOKAHEAD and leg.corner_radius > 0.0:
+		corner_distance = _corner_route_distance(leg, target, YIELD_HALF_WIDTH)
+	var corner_block := corner_distance >= 0.0 and distance_to_corner + corner_distance <= YIELD_LOOKAHEAD
+	corner_block = corner_block and offset.length() >= YIELD_MIN_GAP
+	if not corner_block and (side > YIELD_HALF_WIDTH or ahead < YIELD_MIN_GAP or ahead > YIELD_LOOKAHEAD):
+		return
 	# Choose the last reachable two-shoe support before the buffer.
 	# Freezing a normal step half way through would leave a shoe in midair.
 	for sample in range(18, 79):
@@ -186,14 +227,38 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 		if time >= leg.travel_time:
 			break
 		var walked := _distance_at_time(leg, time)
-		if walked - current_walked > ahead - YIELD_MIN_GAP:
+		if corner_block:
+			# The next leg can be across our shoulder instead of straight
+			# ahead. Keep a real distance buffer before the entering arc.
+			var stop := leg.start.lerp(leg.finish, walked / leg.length)
+			if stop.distance_to(target) < YIELD_MIN_GAP:
+				break
+		elif walked - current_walked > ahead - YIELD_MIN_GAP:
 			break
 		var gait := _avatar.route_gait(walked, leg.length)
 		var phase := fposmod(gait.x, 0.5)
 		if gait.y > 0.0 and phase > YIELD_PHASE_MARGIN and \
 				phase < StreetHuman.STANCE_FRACTION - 0.5 - YIELD_PHASE_MARGIN:
 			_yield_mark = _elapsed + delay
+			_yield_at_corner = corner_block
 
+
+# Find the nearest point on an approaching arc or just beyond its exit.
+# This runs only for a nearby stationary player and an actual rounded bend.
+func _corner_route_distance(leg: WalkLeg, target: Vector3, tolerance: float) -> float:
+	var arc_length := leg.corner_radius * absf(leg.turn_angle)
+	var exit := _turn_path(leg, 1.0)
+	var outgoing := Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+	var onward := clampf((target - exit).dot(outgoing), 0.0, 0.65)
+	var best := target.distance_squared_to(exit + outgoing * onward)
+	var distance := arc_length + onward
+	for slot in range(12):
+		var fraction := slot / 12.0
+		var gap := target.distance_squared_to(_turn_path(leg, fraction))
+		if gap < best:
+			best = gap
+			distance = fraction * arc_length
+	return distance if best <= tolerance * tolerance else -1.0
 
 
 func _physics_process(delta: float) -> void:
@@ -251,7 +316,7 @@ func _corner_look() -> Vector2:
 	var until := leg.starts_at + leg.travel_time - _elapsed
 	if until >= CORNER_EYE_LEAD:
 		return Vector2.ZERO
-	var turn := smoothstep(0.0, leg.turn_time, maxf(0.0, -until))
+	var turn := _turn_progress(leg, clampf(-until / leg.turn_time, 0.0, 1.0))
 	var remaining := angle * (1.0 - turn)
 	var facing := signf(leg.turn_angle)
 	var head := minf(CORNER_HEAD_LIMIT, remaining * 0.52) * (1.0 - smoothstep(0.03, CORNER_HEAD_LEAD, until))
@@ -297,9 +362,10 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	var leg_time := time - leg.starts_at
 	if leg_time >= leg.travel_time:
 		var pivot := clampf((leg_time - leg.travel_time) / leg.turn_time, 0.0, 1.0)
-		position = leg.finish
-		rotation.y = leg.heading + leg.turn_angle * smoothstep(0.0, 1.0, pivot)
-		_turn_feet(pivot, leg.heading, leg.turn_angle, index)
+		var progress := _turn_progress(leg, pivot)
+		position = _turn_path(leg, progress)
+		rotation.y = leg.heading + leg.turn_angle * progress
+		_turn_feet(pivot, leg, index)
 		return
 	var edge_time := minf(leg_time, leg.travel_time - leg_time)
 	var speed_ratio := clampf(edge_time / leg.ease_time, 0.0, 1.0) * travel_rate
@@ -310,10 +376,32 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
 
 
+func _turn_progress(leg: WalkLeg, time: float) -> float:
+	if leg.corner_radius <= 0.0:
+		return smoothstep(0.0, 1.0, time)
+	# Acceleration ramps bring the arc smoothly to both of the shortened
+	# straight legs. Between them, distance runs linearly with time.
+	var edge := minf(time, 1.0 - time)
+	var scale := 1.0 / (1.0 - CORNER_SPEED_RAMP)
+	if edge < CORNER_SPEED_RAMP:
+		var distance := edge * edge * scale / (2.0 * CORNER_SPEED_RAMP)
+		return distance if time < 0.5 else 1.0 - distance
+	return scale * (time - 0.5 * CORNER_SPEED_RAMP)
+
+
+func _turn_path(leg: WalkLeg, progress: float) -> Vector3:
+	if leg.corner_radius <= 0.0:
+		return leg.finish
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
+	var center := leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
+	return center + (leg.finish - center).rotated(Vector3.UP, leg.turn_angle * progress)
+
+
 # Three alternating steps keep one whole sole on the sidewalk as the
 # body turns. Placements are sampled in world space from either route end,
 # so dropped render frames never accumulate foot drift.
-func _turn_feet(pivot: float, heading: float, angle: float, leg_index: int) -> void:
+func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
+	var angle := leg.turn_angle
 	var first := (variant + leg_index) % 2
 	var step := mini(floori(pivot * 3.0), 2)
 	var cycle := pivot * 3.0 - step
@@ -338,10 +426,12 @@ func _turn_feet(pivot: float, heading: float, angle: float, leg_index: int) -> v
 	var frame := parent.global_transform if parent != null else Transform3D.IDENTITY
 	var soles: Array[Transform3D] = []
 	for side in 2:
-		var basis_at := Basis(Vector3.UP, heading + angles[side])
+		var basis_at := Basis(Vector3.UP, leg.heading + angles[side])
 		var hip := _avatar._hips[side].position
 		var ankle_at := Vector3(hip.x, StreetHuman.SOLE_HEIGHT + heights[side], hip.z)
-		soles.append(frame * Transform3D(basis_at, position + basis_at * (ankle_at * _avatar.scale.x)))
+		var arc := angles[side] / angle if absf(angle) > 0.0001 else 0.0
+		var foot_origin := _turn_path(leg, arc) + basis_at * (ankle_at * _avatar.scale.x)
+		soles.append(frame * Transform3D(basis_at, foot_origin))
 	var support := first if step == 1 else 1 - first
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))

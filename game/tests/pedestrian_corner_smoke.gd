@@ -2,7 +2,11 @@ extends "res://tests/street_cast_review.gd"
 ## Take public controls around the south crossing, then watch a resident on
 ## Travessa Norte. Neither the NPC nor the production camera is repositioned.
 
+const Pedestrian = preload("res://street/pedestrian.gd")
+const StreetHuman = preload("res://street/street_human.gd")
 const CORNER := Vector3(14.55, 0.06, -20.65)
+const CLIP_FRAMES := 30
+const CLIP_TICK_STEP := 4
 
 
 func _run() -> void:
@@ -13,7 +17,7 @@ func _run() -> void:
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
-	var resident: Node3D = current_scene.get_node("Pedestrians").get_child(3)
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(3)
 	var model: Node3D = resident.get_node("StreetHuman")
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var camera := root.get_camera_3d()
@@ -32,6 +36,8 @@ func _run() -> void:
 	var eyes_first := false
 	var head_lead := 0.0
 	var settle_yaw := INF
+	var clip_start := -1
+	var clip_frames := 0
 	for tick in 380:
 		await physics_frame
 		if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
@@ -43,34 +49,52 @@ func _run() -> void:
 		var feet := model.to_global(Vector3(0, 0.04, 0))
 		var head := model.to_global(Vector3(0, 1.72, 0))
 		var depth := -(camera.global_transform.affine_inverse() * feet).z
-		if not _readable(walker, camera, feet, head, depth):
-			continue
-		readable += 1
-		if absf(heading) < 0.02 and where.z > CORNER.z:
-			eyes_first = eyes_first or (model._eye_step <= -2 and absf(head_yaw) < deg_to_rad(6.0))
-			head_lead = maxf(head_lead, head_yaw)
+		var in_view := _readable(walker, camera, feet, head, depth)
+		if in_view:
+			readable += 1
+			if absf(heading) < 0.02 and where.z > CORNER.z:
+				eyes_first = eyes_first or (model._eye_step <= -2 and absf(head_yaw) < deg_to_rad(6.0))
+				head_lead = maxf(head_lead, head_yaw)
 		var matches := false
-		match stage:
-			0:
-				matches = where.z > CORNER.z + 0.09 and where.z < CORNER.z + 0.18 and absf(heading) < 0.03
-			1:
-				matches = where.distance_to(CORNER) < 0.005 and absf(heading - PI / 4.0) < 0.09
-			2:
-				matches = where.x < CORNER.x - 0.55 and absf(where.z - CORNER.z) < 0.005 and absf(heading - PI / 2.0) < 0.03
-		if not matches:
-			continue
-		print("GSA_OTA_CORNER_VIEW %d: %.1f px at 540p, %.1f° at %s" %
-			[stage, _height(camera, feet, head), rad_to_deg(heading), where])
-		if not _capture_dir.is_empty():
+		if in_view:
+			match stage:
+				0:
+					matches = where.z > CORNER.z + 0.59 and where.z < CORNER.z + 0.68 and absf(heading) < 0.03
+				1:
+					matches = where.distance_to(CORNER + Vector3(-0.1464, 0.0, 0.1464)) < 0.055 and \
+						absf(heading - PI / 4.0) < 0.09
+				2:
+					matches = where.x < CORNER.x - 0.55 and absf(where.z - CORNER.z) < 0.005 and \
+						absf(heading - PI / 2.0) < 0.03
+		if not _capture_dir.is_empty() and clip_start < 0 and in_view and \
+				where.z <= CORNER.z + 0.90 and where.z > CORNER.z + 0.50 and absf(heading) < 0.03:
+			clip_start = tick
+		var record := clip_start >= 0 and clip_frames < CLIP_FRAMES and (tick - clip_start) % CLIP_TICK_STEP == 0
+		if record or (matches and not _capture_dir.is_empty()):
 			await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
-			if shot == null or shot.is_empty() or shot.save_png(_capture_dir.path_join("resident-corner-%d.png" % stage)) != OK:
+			if shot == null or shot.is_empty():
+				_fail("Could not read the corner camera")
+				return
+			if record:
+				if shot.save_png(_capture_dir.path_join("corner-seq-%02d.png" % clip_frames)) != OK:
+					_fail("Could not record the continuous corner review")
+					return
+				clip_frames += 1
+			if matches and shot.save_png(_capture_dir.path_join("resident-corner-%d.png" % stage)) != OK:
 				_fail("Could not save a corner view")
 				return
-		stage += 1
-		if stage == 3:
-			settle_yaw = absf(head_yaw)
+		if matches:
+			print("GSA_OTA_CORNER_VIEW %d: %.1f px at 540p, %.1f° at %s" %
+				[stage, _height(camera, feet, head), rad_to_deg(heading), where])
+			stage += 1
+			if stage == 3:
+				settle_yaw = absf(head_yaw)
+		if stage == 3 and (_capture_dir.is_empty() or clip_frames == CLIP_FRAMES):
 			break
+	if not _capture_dir.is_empty() and clip_frames != CLIP_FRAMES:
+		_fail("Corner review did not record all %d evenly spaced frames" % CLIP_FRAMES)
+		return
 	if stage != 3 or readable < 45:
 		_fail("Missed a readable approach, planted turn, or onwards walk: %d poses, %d frames" % [stage, readable])
 		return
@@ -80,8 +104,61 @@ func _run() -> void:
 		return
 	print("Eyes led the turn, head led the body %.1f°, and settled within %.1f°." %
 		[rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
+	if DisplayServer.get_name() == "headless" and not await _verify_corner_waits(walker, resident):
+		return
 	print("GSA_OTA_RESIDENT_CORNER_PASS")
 	quit()
+
+
+func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool:
+	# Set up a player just beyond the bend, out of the old straight-ahead
+	# detection lane. Exercise both directions, including an actual step aside.
+	for index in [0, 2]:
+		var leg := resident._legs[index]
+		var blocker := Vector3(13.82, 0.963, -20.65) if index == 0 else Vector3(14.55, 0.963, -19.92)
+		var onward := Vector3.LEFT if index == 0 else Vector3.BACK
+		resident._elapsed = leg.starts_at + leg.travel_time - 1.38
+		resident._yield_mark = -1.0
+		resident._yield_rate = 1.0
+		resident._sample_pose(resident._elapsed)
+		walker.global_position = blocker
+		walker.velocity = Vector3.ZERO
+		var gap := INF
+		var held := 0
+		var drift := 0.0
+		var anchors := PackedVector3Array()
+		for frame in 250:
+			await physics_frame
+			var offset := walker.global_position - resident.global_position
+			gap = minf(gap, Vector2(offset.x, offset.z).length())
+			if resident._yield_mark < 0.0 or resident._yield_rate > 0.005:
+				continue
+			for side in 2:
+				var ankle := resident._avatar._ankles[side]
+				var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+				if absf(sole.y - resident.global_position.y) > 0.008:
+					_fail("The resident waited at the bend with a shoe in the air")
+					return false
+				if held == 0:
+					anchors.append(sole)
+				drift = maxf(drift, anchors[side].distance_to(sole))
+			held += 1
+			if held == 90:
+				break
+		if not walker.is_on_floor() or gap < 0.70 or gap > 1.23 or held < 90 or drift > 0.002:
+			_fail("Corner yield %d did not hold a planted stance: %.3f m gap, %d frames" % [index, gap, held])
+			return false
+		await _take_leg(KEY_S if index == 0 else KEY_D, 18)
+		for frame in 165:
+			await physics_frame
+		var passed := (resident.global_position - blocker).dot(onward)
+		if resident._yield_mark >= 0.0 or passed < 0.60:
+			_fail("Corner yield %d did not resume past the cleared bend: %.3f m" % [index, passed])
+			return false
+		print("Corner yield %d: %.3f m gap, %.3f mm planted drift; resumed %.3f m past." %
+			[index, gap, drift * 1000.0, passed])
+	print("GSA_OTA_RESIDENT_CORNER_YIELD_PASS")
+	return true
 
 
 func _take_leg(key: Key, ticks: int) -> void:

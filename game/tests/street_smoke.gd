@@ -36,7 +36,8 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian) or \
-			not _verify_corner_clearance(current_scene.get_node("Pedestrians").get_child(3)):
+			not _verify_corner_clearance(current_scene.get_node("Pedestrians").get_child(3)) or \
+			not _verify_corner_progress(current_scene.get_node("Pedestrians").get_child(3)):
 		quit(1)
 		return
 	if not _verify_foot_contacts() or not _verify_swing_boundaries() or \
@@ -2669,6 +2670,38 @@ func _verify_corner_clearance(resident: Pedestrian) -> bool:
 		return _fail("North corner did not keep both shoes away from the road")
 	print("North corner: both directions kept shoe edges at least %.2f m inside the curb." % margin)
 	print("GSA_OTA_RESIDENT_CORNER_CLEARANCE_PASS")
+	return true
+
+
+func _verify_corner_progress(resident: Pedestrian) -> bool:
+	# Measure the actual animated body in both directions, not a path-length
+	# estimate. The original stationary pivot would cover zero metres.
+	for index in [0, 2]:
+		var leg := resident._legs[index]
+		var begins := leg.starts_at + leg.travel_time
+		var ends := begins + leg.turn_time
+		var sample := 1.0 / 240.0
+		var root_before := Vector3.ZERO
+		var arc_metres := 0.0
+		var slow := 0.0
+		var longest_slow := 0.0
+		for frame in int((1.04 + leg.turn_time) / sample):
+			var clock := begins - 0.52 + frame * sample
+			resident._sample_pose(clock)
+			var root_now := resident.global_position
+			if frame > 0:
+				var advance := root_now.distance_to(root_before)
+				slow = slow + sample if advance / sample < 0.5 else 0.0
+				longest_slow = maxf(longest_slow, slow)
+				if clock >= begins + sample and clock <= ends:
+					arc_metres += advance
+			root_before = root_now
+		if arc_metres < 0.72 or longest_slow > 0.50:
+			return _fail("Resident stood on a sidewalk waypoint instead of walking through the bend")
+		print("North corner leg %d: %.3f m during the turn, %.3f s longest below 0.5 m/s." %
+			[index, arc_metres, longest_slow])
+	resident._sample_pose(resident._elapsed)
+	print("GSA_OTA_RESIDENT_CORNER_PROGRESS_PASS")
 	return true
 
 
