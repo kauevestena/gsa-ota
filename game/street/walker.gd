@@ -4,6 +4,8 @@ const StreetHuman = preload("res://street/street_human.gd")
 const FootstepAudio = preload("res://street/footstep_audio.gd")
 const CameraClearance = preload("res://street/camera_clearance.gd")
 const WALK_SPEED := 4.5
+const RELAXED_SPEED := 1.55
+const RELAXED_CYCLE := 0.90
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 const DOOR_APPROACH_SPEED := 2.15
@@ -12,6 +14,7 @@ const STOP_STEP := 0.19
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
 var _gait := 0.0
+var _relaxed_mix := 0.0
 var _stride := 0.0
 var _rest_clock := 0.0
 var _cut_dip := 0.0
@@ -129,8 +132,15 @@ func _physics_process(delta: float) -> void:
 		0.0,
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	).normalized()
-	velocity.x = movement.x * WALK_SPEED
-	velocity.z = movement.z * WALK_SPEED
+	var before_cycle := _player_cycle()
+	var target_mix := float(Input.is_physical_key_pressed(KEY_SHIFT))
+	_relaxed_mix = move_toward(_relaxed_mix, target_mix, delta * 5.5)
+	if not is_equal_approx(before_cycle, _player_cycle()):
+		# Keep the same contact phase as the cycle length changes.
+		_stride *= _player_cycle() / before_cycle
+	var pace := lerpf(WALK_SPEED, RELAXED_SPEED, _pace_weight())
+	velocity.x = movement.x * pace
+	velocity.z = movement.z * pace
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * delta
 	var previous := global_position
 	move_and_slide()
@@ -158,7 +168,7 @@ func _physics_process(delta: float) -> void:
 	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
 	var jog_strength := _gait * maxf(alignment, support_weight)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
-	_avatar.jog(_stride, jog_strength, _cut_dip)
+	_sample_player_gait(jog_strength)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
 	if _stop_seconds >= 0.0:
 		_settle_jog_stop(delta)
@@ -219,13 +229,45 @@ func _clear_contacts() -> void:
 		_shoe_held[side] = false
 
 
+func _pace_weight() -> float:
+	return smoothstep(0.0, 1.0, _relaxed_mix)
+
+
+func _player_cycle() -> float:
+	return lerpf(StreetHuman.JOG_CYCLE_METRES, RELAXED_CYCLE, _pace_weight())
+
+
+func _walk_pose(distance: float, weight: float) -> void:
+	_avatar.walk(distance, weight)
+	if _cut_dip > 0.0:
+		_avatar._leg_rig.position.y -= _cut_dip
+		_avatar._body.position.y -= _cut_dip
+
+
+func _sample_player_gait(weight: float) -> void:
+	if _relaxed_mix == 0.0:
+		_avatar.jog(_stride, weight, _cut_dip)
+	elif _relaxed_mix == 1.0:
+		_walk_pose(_stride, weight)
+	else:
+		# Blend at matched footfall phase, not between unrelated times.
+		# Ordinary jogging/walking don't need to allocate these pose arrays.
+		var phase := _stride / _player_cycle()
+		_avatar.jog(phase * StreetHuman.JOG_CYCLE_METRES, weight, _cut_dip)
+		var running := _avatar.entry_pose()
+		_walk_pose(phase * RELAXED_CYCLE, weight)
+		var walking := _avatar.entry_pose()
+		_avatar.apply_entry_pose(running, walking, _pace_weight())
+
+
 func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float) -> void:
 	if not moving_on_ground or _gait < 0.98:
 		_clear_contacts()
 		return
+	var stance := lerpf(StreetHuman.JOG_STANCE, StreetHuman.STANCE_FRACTION, _pace_weight())
 	for side in 2:
-		var phase := fposmod(_stride / StreetHuman.JOG_CYCLE_METRES + 0.5 * side, 1.0)
-		var on_ground := phase < StreetHuman.JOG_STANCE
+		var phase := fposmod(_stride / _player_cycle() + 0.5 * side, 1.0)
+		var on_ground := phase < stance
 		var nominal := _avatar._ankles[side].global_transform
 		if on_ground and not _in_stance[side]:
 			_shoe_held[side] = alignment > 0.94
@@ -235,20 +277,20 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 			_shoe_held[side] = false
 		elif _shoe_held[side]:
 			# Let the foot release into its swing arc at the end of support.
-			var release := smoothstep(0.73, 1.0, phase / StreetHuman.JOG_STANCE)
+			var release := smoothstep(0.73, 1.0, phase / stance)
 			var target := _planted_shoes[side].interpolate_with(nominal, release)
 			var drop := _avatar.jog_support_drop(side, target)
 			if drop > 0.0001 and drop + _cut_dip <= 0.056:
 				# Bend into a sharp cut before releasing; the collision body
 				# keeps moving immediately at the original speed.
 				_cut_dip += drop
-				_avatar.jog(_stride, jog_strength, _cut_dip)
+				_sample_player_gait(jog_strength)
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
 
 
 func _contact_index(distance: float) -> int:
-	return floori(distance / (StreetHuman.JOG_CYCLE_METRES * 0.5))
+	return floori(distance / (_player_cycle() * 0.5))
 
 
 func ease_exit_camera(delta: float) -> void:
