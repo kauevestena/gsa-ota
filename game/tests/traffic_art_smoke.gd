@@ -8,6 +8,7 @@ const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
 const STOCK_TRIANGLES := 720
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
+const Glass = preload("res://street/street_traffic_glass.gd")
 
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock_control := "--baseline" in OS.get_cmdline_user_args()
@@ -58,6 +59,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	var body := car.get_node_or_null(BODY_NAMES[side]) as MeshInstance3D
 	if body == null or body.mesh.get_surface_count() != 1 or 			car.find_children("*", "MeshInstance3D", true, false).size() != 1:
 		return _fail("Use only one batched surface for each traffic silhouette")
+	if not _verify_glass(body):
+		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 > STOCK_TRIANGLES:
 		return _fail("Traffic art exceeded the stock triangle budget")
@@ -72,6 +75,35 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_glass(body: MeshInstance3D) -> bool:
+	var paint := body.material_override as StandardMaterial3D
+	if paint == null or paint.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or paint.albedo_texture != Glass.atlas():
+		return _fail("Traffic glass must use the shared one-pass opaque atlas")
+	var atlas := paint.albedo_texture.get_image()
+	if atlas.get_size() != Vector2i(128, 128) or not atlas.has_mipmaps() or \
+			not atlas.get_pixel(64, 96).is_equal_approx(Color.WHITE):
+		return _fail("The cabin atlas is not bounded, mipmapped, and neutral away from panes")
+	var uv := body.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var glass_vertices := 0
+	var seen_panes := {}
+	for point in uv:
+		if point.is_equal_approx(Glass.SOLID_UV):
+			continue
+		if point.y <= 0.0 or point.y >= 0.25:
+			return _fail("Cabin UV left its opaque glass band")
+		glass_vertices += 1
+		seen_panes[int(point.x * 4.0)] = true
+	if glass_vertices < 24 or seen_panes.size() != 4:
+		return _fail("Windscreen, backlight and both side pane treatments must remain mapped")
+	var cabin := atlas.get_pixel(11, 17).get_luminance()
+	var clearer := atlas.get_pixel(17, 17).get_luminance()
+	var sky := atlas.get_pixel(17, 5).get_luminance()
+	if clearer - cabin < 0.025 or sky - clearer < 0.045:
+		return _fail("Painted windscreen lost its restrained driver and sky tones")
+	print("Traffic glass: shared opaque atlas, %d pane vertices, distinct cabin and sky tones." % glass_vertices)
 	return true
 
 
