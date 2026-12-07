@@ -72,6 +72,8 @@ jobs:
           test -s "$GSA_OTA_STREET_CAPTURE/street-fitted-waist.png"
           grep -Fxq 'GSA_OTA_DRIVER_WHEEL_GRIP_PASS' evidence/street-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-steering-grip.png"
+          grep -Fxq 'GSA_OTA_SEATED_WEIGHT_SHIFT_PASS' evidence/street-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/street-corner-weight-shift.png"
           test -s "$GSA_OTA_STREET_CAPTURE/on-foot.png"
           test -s "$GSA_OTA_STREET_CAPTURE/chase-camera.png"
           timeout 60s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \

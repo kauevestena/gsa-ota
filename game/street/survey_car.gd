@@ -10,10 +10,14 @@ const COASTING := 2.6
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
+const CABIN_ROLL_LIMIT := 0.060
+const CABIN_ROLL_PER_LATERAL_ACCEL := 0.016
 
 var occupied := false:
 	set(value):
 		occupied = value
+		if not value:
+			_driver_roll = 0.0
 		if _driver != null:
 			_driver.visible = value
 var body_paint := "#61755b"
@@ -24,6 +28,7 @@ var _viewing_rear := false
 var _driver: StreetHuman
 var _wheel: MeshInstance3D
 var _wheel_roll := 0.0
+var _driver_roll := 0.0
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _reverse_lenses := StandardMaterial3D.new()
@@ -169,6 +174,7 @@ func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
 
 func _physics_process(delta: float) -> void:
 	steering_yaw_rate = 0.0
+	var heading_before := rotation.y
 	if occupied:
 		_read_driver(delta)
 	else:
@@ -180,6 +186,15 @@ func _physics_process(delta: float) -> void:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
 	_reverse_lenses.emission_enabled = occupied and speed < -0.05
 	if occupied:
+		if _driver != null:
+			# Steering the wheel at rest or against a wall should not throw
+			# the body sideways. React only to actual yaw and travel.
+			var forward_speed := get_real_velocity().dot(-global_basis.z)
+			var signed_yaw_rate := angle_difference(heading_before, rotation.y) / delta
+			var lateral := forward_speed * signed_yaw_rate
+			var goal := clampf(-lateral * CABIN_ROLL_PER_LATERAL_ACCEL, -CABIN_ROLL_LIMIT, CABIN_ROLL_LIMIT)
+			_driver_roll = move_toward(_driver_roll, goal, delta * 0.45)
+			_update_wheel_pose()
 		_update_camera(delta)
 
 
@@ -200,7 +215,6 @@ func _read_driver(delta: float) -> void:
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	if _driver != null:
 		_wheel_roll = move_toward(_wheel_roll, steering, delta * 4.5)
-		_update_wheel_pose()
 	var steering_response := clampf(absf(speed) / 2.8, 0.0, 1.0)
 	var steering_rate := lerpf(1.65, 0.85, clampf(absf(speed) / TOP_SPEED, 0.0, 1.0))
 	var yaw := steering * steering_response * steering_rate * signf(speed) * delta
@@ -217,7 +231,7 @@ func _read_driver(delta: float) -> void:
 
 func _update_wheel_pose() -> void:
 	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
-	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT))
+	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT), _driver_roll)
 
 
 func _update_camera(delta: float) -> void:
