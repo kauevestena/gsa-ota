@@ -40,3 +40,5 @@ The character and survey review jobs run in parallel. Open `ota-character-eviden
 3. Complete the same MMS job in the build. Accept the contract, capture from several viewpoints, process, inspect and fill a coverage gap, deliver, then restart and check that payment occurred once. Report this result alongside the automated MMS conformance results in the PR.
 
 Use presentation settings for atmosphere and visual fidelity. Keep the scientific camera calibration, observation geometry, timing, coverage and QC governed by the shared MMS requirements.
+
+At a planted sidewalk wait, a resident may give one restrained nod if the surveyor is in clear view. It cancels on release or loss of sight and does not repeat while waiting; passing residents do not nod on every encounter.
