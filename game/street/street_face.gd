@@ -3,6 +3,7 @@ extends RefCounted
 ## nose, cheeks and brow are shaped into the same shell, not stacked pieces.
 
 const SEGMENTS := 24
+const OLDER_RESIDENT := 1
 const NECK_RIM := Vector4(-0.033, 0.040, 0.053, -0.026)
 const JAW_ABOVE_RIM := Vector4(-0.016, 0.049, 0.060, -0.024)
 
@@ -97,7 +98,14 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color) -
 	var socket := front * _soft_peak(absf(p.x), 0.037, 0.017) * _soft_peak(p.y, 0.089, 0.012)
 	# Relative to each character's own complexion, not one shared blush color.
 	var warm := Color(clampf(base.r + 0.16, 0.0, 1.0), base.g * 0.89, base.b * 0.91, base.a)
-	return base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066)
+	var age_shade := 0.0
+	if character == OLDER_RESIDENT:
+		# Broad under-eye and smile-fold pigment, not dark wire-like lines.
+		var lower_lid := _soft_peak(absf(p.x), 0.046, 0.023) * _soft_peak(p.y, 0.075, 0.007)
+		var fold_x := lerpf(0.038, 0.022, smoothstep(0.024, 0.054, p.y))
+		var smile_fold := _soft_peak(absf(p.x), fold_x, 0.010) * _soft_peak(p.y, 0.029, 0.012)
+		age_shade = front * (lower_lid * 0.071 + smile_fold * 0.064)
+	return base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066 + age_shade)
 
 
 static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
@@ -122,7 +130,10 @@ static func _point(ring: Vector4, angle: float, nose: float, character: int) -> 
 	var nose_tip := 0.022 * nose * smoothstep(0.041, 0.057, p.y) * (1.0 - smoothstep(0.058, 0.119, p.y))
 	var nose_ridge := nose_tip * _soft_peak(p.x, 0.0, bridge_width)
 	var lips := 0.0033 * _soft_peak(p.x, 0.0, 0.023) * _soft_peak(p.y, 0.023, 0.012)
-	p.z -= front * (cheek + eyebrow + nose_ridge + lips - eye_socket)
+	var lower_cheek := 0.0
+	if character == OLDER_RESIDENT:
+		lower_cheek = 0.0044 * _soft_peak(absf(p.x), 0.051, 0.019) * _soft_peak(p.y, 0.025, 0.019)
+	p.z -= front * (cheek + eyebrow + nose_ridge + lips + lower_cheek - eye_socket)
 	return p
 
 
