@@ -87,6 +87,8 @@ run street-cast-review.log "$godot" --headless --fixed-fps 60 --path "$root/game
 grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' "$evidence/street-cast-review.log"
 run street-cast-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_cast_motion.gd
 grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' "$evidence/street-cast-motion.log"
+run traffic-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_art_smoke.gd
+grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
 grep -Fxq 'GSA_OTA_CHASE_CORNER_PASS' "$evidence/chase-corner.log"
 run walk-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_camera_corner_smoke.gd
