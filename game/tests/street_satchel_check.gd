@@ -16,15 +16,15 @@ static func verify(resident: Pedestrian) -> bool:
 		for piece: MeshInstance3D in shoulder.find_children("*", "MeshInstance3D", true, false):
 			arms.append(piece)
 	var poses := PackedFloat32Array()
-	var half := resident._travel_time + resident._turn_time
+	var half := resident._legs[0].travel_time + resident._legs[0].turn_time
 	for leg in 2:
 		for i in 16:
-			poses.append(leg * half + resident._travel_time * (float(i) + 0.44) / 16.0)
+			poses.append(leg * half + resident._legs[0].travel_time * (float(i) + 0.44) / 16.0)
 		for i in 10:
-			var ramp := resident._ease_time * float(i) / 10.0
+			var ramp := resident._legs[0].ease_time * float(i) / 10.0
 			poses.append(leg * half + ramp)
-			poses.append(leg * half + resident._travel_time - ramp)
-			poses.append(leg * half + resident._travel_time + resident._turn_time * float(i) / 10.0)
+			poses.append(leg * half + resident._legs[0].travel_time - ramp)
+			poses.append(leg * half + resident._legs[0].travel_time + resident._legs[0].turn_time * float(i) / 10.0)
 	var smallest_relief := INF
 	for time in poses:
 		resident._sample_pose(time)

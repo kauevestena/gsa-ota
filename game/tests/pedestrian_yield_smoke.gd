@@ -32,7 +32,7 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	# Test both approaches on the open Mercado sidewalk. The return
 	# fixture starts on the real route, north of the encounter.
 	if return_leg:
-		resident._elapsed = resident._travel_time + resident._turn_time + resident._time_at_distance(2.4)
+		resident._elapsed = resident._legs[1].starts_at + resident._time_at_distance(resident._legs[1], 2.4)
 		resident._sample_pose(resident._elapsed)
 	var longitudinal := -10.0
 	var direction := 1.0 if return_leg else -1.0

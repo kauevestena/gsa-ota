@@ -207,15 +207,20 @@ func _populate_sidewalks() -> void:
 	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065", 17.1)
 	_add_pedestrian(walkers, 27.0, 0.71, 1.35, "#536267", "#424247", "#825a4b")
 	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
-	_add_pedestrian(walkers, 14.55, 0.49, 1.40, "#6a6352", "#464e51", "#855942")
+	# The north edge has room to follow the curb past the apartments.
+	var north_corner := PackedVector3Array([Vector3(14.55, 0.06, -20.65)])
+	_add_pedestrian(walkers, 14.55, 0.12, 1.40, "#6a6352", "#464e51", "#855942",
+		19.0, north_corner, Vector3(8.5, 0.06, -20.65))
 	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#4c4543", "#b79471")
 
 
 func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
-		jacket: String, trousers: String, skin: String, extent := 19.0) -> void:
+		jacket: String, trousers: String, skin: String, extent := 19.0, bends := PackedVector3Array(),
+		destination := Vector3.INF) -> void:
 	var pedestrian := Pedestrian.new()
 	pedestrian.start = Vector3(x, 0.06, extent)
-	pedestrian.finish = Vector3(x, 0.06, -extent)
+	pedestrian.finish = Vector3(x, 0.06, -extent) if destination == Vector3.INF else destination
+	pedestrian.waypoints = bends
 	pedestrian.phase = phase
 	pedestrian.pace = pace
 	pedestrian.jacket = Color(jacket)

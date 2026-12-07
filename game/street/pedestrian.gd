@@ -16,15 +16,13 @@ const ACK_REARM := 0.34
 
 var _elapsed := 0.0
 var _rest_clock := 0.0
-var _travel_time := 0.0
-var _ease_time := 0.0
 var _walk_speed := 0.0
-var _turn_time := 0.0
 var _yield_mark := -1.0
 var _yield_rate := 1.0
 
 var start: Vector3
 var finish: Vector3
+var waypoints := PackedVector3Array()
 var pace := 1.3
 var phase := 0.0
 var jacket := Color("#8a684e")
@@ -44,22 +42,78 @@ var _ack_time := -1.0
 var _ack_pitch := 0.0
 var _ack_spent := false
 
-var _route_length := 0.0
+class WalkLeg:
+	var start: Vector3
+	var finish: Vector3
+	var length: float
+	var heading: float
+	var starts_at: float
+	var turn_angle: float
+	var travel_time: float
+	var ease_time: float
+	var turn_time: float
+
+	func _init(from: Vector3, to: Vector3, speed: float, clock: float) -> void:
+		start = from
+		finish = to
+		length = from.distance_to(to)
+		heading = atan2(from.x - to.x, from.z - to.z)
+		starts_at = clock
+		var nominal := length / speed
+		ease_time = minf(EASE_SECONDS, nominal * 0.42)
+		travel_time = nominal + ease_time
+
+
+var _legs: Array[WalkLeg] = []
+var _cycle := 0.0
 var _avatar := StreetHuman.new()
 
 
+func _build_route() -> void:
+	var points := PackedVector3Array([start])
+	for mark in waypoints:
+		if not points[-1].is_equal_approx(mark):
+			points.append(mark)
+	if not points[-1].is_equal_approx(finish):
+		points.append(finish)
+	if points.size() < 2:
+		return
+	# Build a closed out-and-back itinerary. Intermediate corners have
+	# signed turns; keep the established turn direction at dead ends.
+	for index in range(points.size() - 2, 0, -1):
+		points.append(points[index])
+	var itinerary_length := 0.0
+	var pivot_duration := 0.62 + float(variant % 4) * 0.065
+	for index in points.size():
+		var from := points[index]
+		var to := points[(index + 1) % points.size()]
+		var after := points[(index + 2) % points.size()]
+		var leg := WalkLeg.new(from, to, _walk_speed, _cycle)
+		var next_heading := atan2(to.x - after.x, to.z - after.z)
+		leg.turn_angle = PI if from == after else angle_difference(leg.heading, next_heading)
+		leg.turn_time = pivot_duration * (0.75 + 0.25 * absf(leg.turn_angle) / PI)
+		_legs.append(leg)
+		_cycle += leg.travel_time + leg.turn_time
+		itinerary_length += leg.length
+	# Authored phases are distances along the itinerary, excluding turn time.
+	var distance := fposmod(phase, 1.0) * itinerary_length
+	for leg in _legs:
+		if distance < leg.length:
+			_elapsed = leg.starts_at + _time_at_distance(leg, distance)
+			break
+		distance -= leg.length
+
+
+func _active_leg(time: float) -> int:
+	for index in range(_legs.size() - 1, 0, -1):
+		if time >= _legs[index].starts_at:
+			return index
+	return 0
+
+
 func _ready() -> void:
-	_route_length = start.distance_to(finish)
 	_walk_speed = maxf(0.01, pace)
-	var nominal_time := _route_length / _walk_speed
-	_ease_time = minf(EASE_SECONDS, nominal_time * 0.42)
-	_travel_time = nominal_time + _ease_time
-	_turn_time = 0.62 + float(variant % 4) * 0.065
-	# Authored phases still describe each character's starting point along
-	# the walk, not along the two new endpoint animation intervals.
-	var seed := fposmod(phase, 1.0) * 2.0
-	var prior_leg := _travel_time + _turn_time if seed >= 1.0 else 0.0
-	_elapsed = prior_leg + _time_at_distance(fposmod(seed, 1.0) * _route_length)
+	_build_route()
 	_avatar.name = "StreetHuman"
 	_avatar.jacket = jacket
 	_avatar.trousers = trousers
@@ -73,8 +127,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_rest_clock += delta
-	var half_cycle := _travel_time + _turn_time
-	_update_yield_mark(half_cycle)
+	if _legs.is_empty():
+		_sample_pose(0.0)
+		return
+	_update_yield_mark(_legs[_active_leg(_elapsed)])
 	if _yield_mark >= 0.0:
 		var remaining := maxf(0.0, _yield_mark - _elapsed)
 		var braking_zone := 0.5 / YIELD_RATE_CHANGE
@@ -89,12 +145,12 @@ func _process(delta: float) -> void:
 		_elapsed = _yield_mark - remaining
 	else:
 		_yield_rate = move_toward(_yield_rate, 1.0, delta * YIELD_RATE_CHANGE)
-		_elapsed = fposmod(_elapsed + delta * _yield_rate, 2.0 * half_cycle)
+		_elapsed = fposmod(_elapsed + delta * _yield_rate, _cycle)
 	_sample_pose(_elapsed, _yield_rate)
 
 
-func _update_yield_mark(half_cycle: float) -> void:
-	if _route_length < 1.0 or not is_instance_valid(attention_target) or \
+func _update_yield_mark(leg: WalkLeg) -> void:
+	if leg.length < 1.0 or not is_instance_valid(attention_target) or \
 			not attention_target.visible or attention_target.collision_layer == 0:
 		_yield_mark = -1.0
 		return
@@ -106,30 +162,30 @@ func _update_yield_mark(half_cycle: float) -> void:
 	var heading := -global_basis.z
 	var ahead := offset.dot(heading)
 	var side := absf(offset.dot(global_basis.x))
-	var leg_time := fposmod(_elapsed, half_cycle)
+	var leg_time := _elapsed - leg.starts_at
 	if _yield_mark >= 0.0:
 		# A wider release lane avoids oscillation at the edge of the path.
 		if side > 0.70 or ahead < 0.15 or ahead > 1.80:
 			_yield_mark = -1.0
 		return
-	if leg_time >= _travel_time or side > YIELD_HALF_WIDTH or \
+	if leg_time >= leg.travel_time or side > YIELD_HALF_WIDTH or \
 			ahead < YIELD_MIN_GAP or ahead > YIELD_LOOKAHEAD:
 		return
 	var speed := attention_target.get_real_velocity()
 	if Vector2(speed.x, speed.z).length_squared() > 0.14:
 		return
-	var current_walked := _distance_at_time(leg_time)
+	var current_walked := _distance_at_time(leg, leg_time)
 	# Choose the last reachable two-shoe support before the buffer.
 	# Freezing a normal step half way through would leave a shoe in midair.
 	for sample in range(18, 79):
 		var delay := sample / 120.0
 		var time := leg_time + delay
-		if time >= _travel_time:
+		if time >= leg.travel_time:
 			break
-		var walked := _distance_at_time(time)
+		var walked := _distance_at_time(leg, time)
 		if walked - current_walked > ahead - YIELD_MIN_GAP:
 			break
-		var gait := _avatar.route_gait(walked, _route_length)
+		var gait := _avatar.route_gait(walked, leg.length)
 		var phase := fposmod(gait.x, 0.5)
 		if gait.y > 0.0 and phase > YIELD_PHASE_MARGIN and \
 				phase < StreetHuman.STANCE_FRACTION - 0.5 - YIELD_PHASE_MARGIN:
@@ -206,39 +262,35 @@ func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
 
 
 func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
-	var heading := atan2(start.x - finish.x, start.z - finish.z)
-	if _route_length <= 0.001:
+	if _legs.is_empty():
 		position = start
 		_avatar.stride(0.0, 0.0, 0.0)
 		_avatar.rest(_rest_clock, 1.0)
 		return
-	var half_cycle := _travel_time + _turn_time
-	var time := fposmod(elapsed, 2.0 * half_cycle)
-	var return_leg := time >= half_cycle
-	var leg_time := fposmod(time, half_cycle)
-	var turn_start := finish if not return_leg else start
-	var leg_heading := heading + (PI if return_leg else 0.0)
-	if leg_time >= _travel_time:
-		var pivot := (leg_time - _travel_time) / _turn_time
-		position = turn_start
-		rotation.y = leg_heading + PI * smoothstep(0.0, 1.0, pivot)
-		_turn_feet(pivot, leg_heading, return_leg)
+	var time := fposmod(elapsed, _cycle)
+	var index := _active_leg(time)
+	var leg := _legs[index]
+	var leg_time := time - leg.starts_at
+	if leg_time >= leg.travel_time:
+		var pivot := clampf((leg_time - leg.travel_time) / leg.turn_time, 0.0, 1.0)
+		position = leg.finish
+		rotation.y = leg.heading + leg.turn_angle * smoothstep(0.0, 1.0, pivot)
+		_turn_feet(pivot, leg.heading, leg.turn_angle, index)
 		return
-	var edge_time := minf(leg_time, _travel_time - leg_time)
-	var speed_ratio := clampf(edge_time / _ease_time, 0.0, 1.0) * travel_rate
-	var walked := _distance_at_time(leg_time)
-	var fraction := walked / _route_length
-	position = finish.lerp(start, fraction) if return_leg else start.lerp(finish, fraction)
-	rotation.y = leg_heading
-	_avatar.walk(walked, speed_ratio, _route_length)
+	var edge_time := minf(leg_time, leg.travel_time - leg_time)
+	var speed_ratio := clampf(edge_time / leg.ease_time, 0.0, 1.0) * travel_rate
+	var walked := _distance_at_time(leg, leg_time)
+	position = leg.start.lerp(leg.finish, walked / leg.length)
+	rotation.y = leg.heading
+	_avatar.walk(walked, speed_ratio, leg.length)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
 
 
 # Three alternating steps keep one whole sole on the sidewalk as the
 # body turns. Placements are sampled in world space from either route end,
 # so dropped render frames never accumulate foot drift.
-func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
-	var first := (variant + int(return_leg)) % 2
+func _turn_feet(pivot: float, heading: float, angle: float, leg_index: int) -> void:
+	var first := (variant + leg_index) % 2
 	var step := mini(floori(pivot * 3.0), 2)
 	var cycle := pivot * 3.0 - step
 	var swing := smoothstep(0.0, 1.0, cycle)
@@ -248,15 +300,15 @@ func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
 	var heights: Array[float] = [0.0, 0.0]
 	match step:
 		0:
-			angles[first] = PI * 0.5 * swing
+			angles[first] = angle * 0.5 * swing
 			heights[first] = lift
 		1:
-			angles[first] = PI * 0.5
-			angles[1 - first] = PI * swing
+			angles[first] = angle * 0.5
+			angles[1 - first] = angle * swing
 			heights[1 - first] = lift
 		2:
-			angles[first] = PI * 0.5 * (1.0 + swing)
-			angles[1 - first] = PI
+			angles[first] = angle * 0.5 * (1.0 + swing)
+			angles[1 - first] = angle
 			heights[first] = lift
 	var parent := get_parent_node_3d()
 	var frame := parent.global_transform if parent != null else Transform3D.IDENTITY
@@ -271,18 +323,18 @@ func _turn_feet(pivot: float, heading: float, return_leg: bool) -> void:
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 
 
-func _distance_at_time(leg_time: float) -> float:
-	var edge_time := minf(leg_time, _travel_time - leg_time)
-	if edge_time < _ease_time:
-		var eased := _walk_speed * edge_time * edge_time / (2.0 * _ease_time)
-		return eased if leg_time < _ease_time else _route_length - eased
-	return (leg_time - _ease_time * 0.5) * _walk_speed
+func _distance_at_time(leg: WalkLeg, leg_time: float) -> float:
+	var edge_time := minf(leg_time, leg.travel_time - leg_time)
+	if edge_time < leg.ease_time:
+		var eased := _walk_speed * edge_time * edge_time / (2.0 * leg.ease_time)
+		return eased if leg_time < leg.ease_time else leg.length - eased
+	return (leg_time - leg.ease_time * 0.5) * _walk_speed
 
 
-func _time_at_distance(distance: float) -> float:
-	var ramp := _walk_speed * _ease_time * 0.5
+func _time_at_distance(leg: WalkLeg, distance: float) -> float:
+	var ramp := _walk_speed * leg.ease_time * 0.5
 	if distance < ramp:
-		return sqrt(2.0 * _ease_time * distance / _walk_speed)
-	if distance > _route_length - ramp:
-		return _travel_time - sqrt(2.0 * _ease_time * (_route_length - distance) / _walk_speed)
-	return distance / _walk_speed + _ease_time * 0.5
+		return sqrt(2.0 * leg.ease_time * distance / _walk_speed)
+	if distance > leg.length - ramp:
+		return leg.travel_time - sqrt(2.0 * leg.ease_time * (leg.length - distance) / _walk_speed)
+	return distance / _walk_speed + leg.ease_time * 0.5
