@@ -136,7 +136,7 @@ func _ready() -> void:
 	var drape := 1.0 if workwear else 0.0
 	var shoulder_lift := 0.021 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
-	var torso := _form(_body, Vector3.ZERO, [
+	var torso_rings: Array[Vector4] = [
 		Vector4(0.891, 0.138 * profile.z + 0.040 * drape, 0.088 * profile.w + 0.029 * drape, 0.012),
 		Vector4(0.904, 0.158 * profile.z + 0.026 * drape, 0.107 * profile.w + 0.019 * drape, 0.013),
 		Vector4(0.932, 0.160 * profile.z + 0.019 * drape, 0.109 * profile.w + 0.016 * drape, 0.011),
@@ -149,8 +149,11 @@ func _ready() -> void:
 		Vector4(1.416 + shoulder_lift, 0.177 * profile.x, 0.096 * profile.w, 0.005),
 		Vector4(1.443 + shoulder_lift, 0.151 * profile.x, 0.081 * profile.w, 0.010),
 		Vector4(1.461 + shoulder_lift * 0.5, 0.113 * profile.x, 0.072 * profile.w, 0.008),
-		Vector4(1.480, 0.075, 0.065, 0.003)], top, 12,
-		PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), 3, true)
+		Vector4(1.480, 0.075, 0.065, 0.003)]
+	var torso_weights := PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	if not surveyor and top_style == 4:
+		torso_weights = _shape_quilt_panels(torso_rings, torso_weights)
+	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	if not surveyor and top_style == 1:
 		_commuter_satchel()
@@ -369,6 +372,47 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+# Align the stitched pixels with valleys in one skinned garment. The
+# padding tapers away before the arms, collar, and weighted hem.
+func _shape_quilt_panels(rings: Array[Vector4], weights: PackedFloat32Array) -> PackedFloat32Array:
+	var original: Array[Vector4] = rings.duplicate()
+	var steps := PackedFloat32Array()
+	for i in Wardrobe.QUILT_BAFFLES.size():
+		var edge: float = Wardrobe.QUILT_BAFFLES[i]
+		steps.append(lerpf(rings[-1].x, rings[0].x, edge / 96.0))
+		if i + 1 < Wardrobe.QUILT_BAFFLES.size():
+			var center := (edge + float(Wardrobe.QUILT_BAFFLES[i + 1])) * 0.5
+			steps.append(lerpf(rings[-1].x, rings[0].x, center / 96.0))
+	for row in original:
+		steps.append(row.x)
+	steps.sort()
+	rings.clear()
+	var blended := PackedFloat32Array()
+	var segment := 0
+	for y in steps:
+		if not rings.is_empty() and is_equal_approx(y, rings[-1].x):
+			continue
+		while segment + 1 < original.size() - 1 and y > original[segment + 1].x:
+			segment += 1
+		var u := clampf(inverse_lerp(original[segment].x, original[segment + 1].x, y), 0.0, 1.0)
+		var row := original[segment].lerp(original[segment + 1], u)
+		var pixel := inverse_lerp(original[-1].x, original[0].x, y) * 96.0
+		for band in Wardrobe.QUILT_BAFFLES.size() - 1:
+			var lower: float = Wardrobe.QUILT_BAFFLES[band]
+			var upper: float = Wardrobe.QUILT_BAFFLES[band + 1]
+			if pixel < upper or pixel > lower:
+				continue
+			var padding := pow(sin(PI * inverse_lerp(lower, upper, pixel)), 2.0)
+			# Keep the deepest centre bands away from crimped sleeve seams.
+			padding *= 0.74 if band == 0 or band == 3 else 1.0
+			row.y += 0.008 * padding
+			row.z += 0.014 * padding
+			break
+		rings.append(row)
+		blended.append(lerpf(weights[segment], weights[segment + 1], u))
+	return blended
 
 
 # A soft canvas bag follows the same waist rig as the jacket. Only
