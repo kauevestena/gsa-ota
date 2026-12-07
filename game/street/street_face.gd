@@ -36,25 +36,41 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 		Vector4(0.215, 0.004, 0.007, 0.016)]
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Adjacent triangles reuse the same analytic point, tangent and pigment.
+	# Compute each ring sample once, but keep the original corner order so
+	# projection rays, welded normals and the neck contract are unchanged.
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var pigments := PackedColorArray()
+	var sample_count := rings.size() * SEGMENTS
+	points.resize(sample_count)
+	normals.resize(sample_count)
+	pigments.resize(sample_count)
+	for row in rings.size():
+		for step in SEGMENTS:
+			var idx := row * SEGMENTS + step
+			var angle := TAU * step / SEGMENTS
+			var p := _point(rings[row], angle, nose, character)
+			points[idx] = p
+			var tangent := _point(rings[row], angle + 0.002, nose, character) - _point(rings[row], angle - 0.002, nose, character)
+			var across := _point(rings[mini(row + 1, rings.size() - 1)], angle, nose, character) - \
+				_point(rings[maxi(row - 1, 0)], angle, nose, character)
+			if row == 0:
+				# Continue the jaw slope into the throat.
+				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
+				across = across.normalized() + (p - below).normalized()
+			normals[idx] = across.cross(tangent).normalized()
+			pigments[idx] = _complexion(p, angle, character, complexion)
 	for row in rings.size() - 1:
 		for step in SEGMENTS:
-			var a := TAU * step / SEGMENTS
-			var b := TAU * ((step + 1) % SEGMENTS) / SEGMENTS
-			for corner in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
-					Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
-				var i := row + int(corner.x)
-				var angle := a if corner.y == 0 else b
-				var p := _point(rings[i], angle, nose, character)
-				var tangent := _point(rings[i], angle + 0.002, nose, character) - _point(rings[i], angle - 0.002, nose, character)
-				var across := _point(rings[mini(i + 1, rings.size() - 1)], angle, nose, character) - 					_point(rings[maxi(i - 1, 0)], angle, nose, character)
-				if i == 0:
-					# Continue the jaw slope into the throat rather than
-					# letting the open rim shade like the end of a separate mesh.
-					var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
-					across = across.normalized() + (p - below).normalized()
-				builder.set_normal(across.cross(tangent).normalized())
-				builder.set_color(_complexion(p, angle, character, complexion))
-				builder.add_vertex(p)
+			var next := (step + 1) % SEGMENTS
+			var lower := row * SEGMENTS
+			var upper := lower + SEGMENTS
+			for idx: int in [lower + step, lower + next, upper + next,
+					lower + step, upper + next, upper + step]:
+				builder.set_normal(normals[idx])
+				builder.set_color(pigments[idx])
+				builder.add_vertex(points[idx])
 	# Leave the lower edge open: the skinned neck uses the same rim.
 	var crown := rings[-1]
 	for step in SEGMENTS:
