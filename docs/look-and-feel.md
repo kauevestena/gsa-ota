@@ -37,6 +37,8 @@ For the external comparison, use attributable footage of the original 2004 PS2 r
 
 Give the surveyor’s utility vest a pair of raised front pockets and a slim rear notebook pocket. Keep them on the torso cloth surface and check their silhouette in both the chase view and the seated survey-car pose; they must not become bulky plates or move separately from the cloth.
 
+Give the older resident's work jacket a pale undershirt framed by folded collar edges, a closed button front at the waist, and a stitched back yoke. Check that the open collar reads on the normal sidewalk approach, including the 9 m walking-camera view. The layers belong to one continuous skinned garment; they do not need added geometry.
+
 When a corner blocks movement completely, keep both feet in place rather than pivoting the whole body on the pavement. A small look follows the blocked direction. When the player moves clear, resume the normal jog and keep the same camera.
 
 When entering the parked survey car, approach the clear front door, reach for the handle, crouch beneath the roof, lift the shoes past the sill and settle into the same visible seated pose before driving. Review the transition at normal camera distance from both sides using the entry stills and the ordinary keyboard route. Entry changes presentation and the short input lock, not the survey mount, capture conditions, or geometry. At a stop, the exit reverses this transfer through a clear door and eases back into the walking camera. If the driver door is blocked, use the other side when both its swing and standing spot are clear. When neither side is safe, keep the player in the seat to reposition the car. Review the exit stills for clearance and the camera handback.

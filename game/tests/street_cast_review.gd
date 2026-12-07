@@ -26,11 +26,16 @@ func _run() -> void:
 	var resident_origin := resident.global_position
 
 	# Jog east across the crossing, then north toward the Oficina pavement.
+	# The stills are the evidence here. Simulate all intervening ticks, but
+	# only draw when an ordinary-camera view is ready to be sampled.
+	var was_rendering := RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled = false
 	_key(KEY_D, true)
 	for i in 59:
 		await physics_frame
 	_key(KEY_D, false)
 	if walker.global_position.x < origin.x + 4.0 or not walker.is_on_floor():
+		RenderingServer.render_loop_enabled = was_rendering
 		_fail("Missed natural sidewalk approach: did not cross on foot")
 		return
 	_key(KEY_W, true)
@@ -54,23 +59,57 @@ func _run() -> void:
 		print("GSA_OTA_CAST_VIEW %s %.2f m camera depth, %.1f pixels tall at 540p, %s" %
 			[label, distance, _height(camera, feet, head), model.outfit_id])
 		if not _capture_dir.is_empty():
+			RenderingServer.render_loop_enabled = was_rendering
 			await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
 			if shot == null or shot.is_empty() or shot.save_png(_capture_dir.path_join("street-cast-%s.png" % label)) != OK:
 				_key(KEY_W, false)
 				_fail("Could not capture the unaltered walking camera")
 				return
+			RenderingServer.render_loop_enabled = false
 		previous = resident.global_position
 		recorded += 1
 		if recorded == 2:
 			break
 	_key(KEY_W, false)
+	RenderingServer.render_loop_enabled = was_rendering
 	var travel := walker.global_position - origin
 	if recorded != 2 or travel.z > -9.0:
 		_fail("Missed natural sidewalk approach: %d views, walker delta %s" % [recorded, str(travel)])
 		return
+	if not await _check_returning_resident(walker, resident, model, camera):
+		_fail("Missed the work-jacket front from the same walking camera")
+		return
 	print("GSA_OTA_LIVE_CAST_REVIEW_PASS")
 	quit()
+
+
+func _check_returning_resident(walker: CharacterBody3D, resident: Node3D, model: Node3D, camera: Camera3D) -> bool:
+	# Let the resident turn at the end of the same sidewalk and walk back.
+	# Only skip unrecorded draws; routing, inputs, lighting and camera are live.
+	var was_rendering := RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled = false
+	var found := false
+	for tick in 2200:
+		await physics_frame
+		if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+			break
+		var feet := model.to_global(Vector3(0.0, 0.04, 0.0))
+		var head := model.to_global(Vector3(0.0, 1.72, 0.0))
+		var depth := -(camera.global_transform.affine_inverse() * feet).z
+		var face_to_camera := (-resident.global_basis.z).dot(feet.direction_to(camera.global_position))
+		if face_to_camera < 0.70 or depth < 6.5 or depth > 8.5 or not _readable(walker, camera, feet, head, depth):
+			continue
+		print("GSA_OTA_CAST_VIEW return %.2f m camera depth, %.1f pixels tall at 540p, %.2f facing" %
+			[depth, _height(camera, feet, head), face_to_camera])
+		found = true
+		break
+	RenderingServer.render_loop_enabled = was_rendering
+	if not found or _capture_dir.is_empty():
+		return found
+	await RenderingServer.frame_post_draw
+	var shot := root.get_texture().get_image()
+	return shot != null and not shot.is_empty() and shot.save_png(_capture_dir.path_join("street-cast-return.png")) == OK
 
 
 func _height(camera: Camera3D, feet: Vector3, head: Vector3) -> float:
