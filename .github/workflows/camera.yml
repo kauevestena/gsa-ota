@@ -206,9 +206,9 @@ jobs:
       - name: Prepare locomotion evidence
         shell: bash
         run: |
-          if ! command -v xvfb-run >/dev/null; then
+          if ! command -v xvfb-run >/dev/null || ! command -v ffmpeg >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y xvfb xauth
+            sudo apt-get install -y xvfb xauth ffmpeg
           fi
           mkdir -p evidence/street
       - name: Verify planted stops from the ordinary walking camera
@@ -263,6 +263,13 @@ jobs:
           for pose in 0 1 2; do
             test -s "$GSA_OTA_STREET_CAPTURE/resident-corner-$pose.png"
           done
+          ffmpeg -hide_banner -loglevel error -framerate 15 \
+            -i "$GSA_OTA_STREET_CAPTURE/corner-seq-%02d.png" \
+            -c:v libx264 -pix_fmt yuv420p -crf 16 -movflags +faststart \
+            "$GSA_OTA_STREET_CAPTURE/resident-corner-motion.mp4"
+          [[ $(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames \
+              -of default=noprint_wrappers=1:nokey=1 "$GSA_OTA_STREET_CAPTURE/resident-corner-motion.mp4") == 30 ]]
+          rm -- "$GSA_OTA_STREET_CAPTURE"/corner-seq-??.png
       - name: Verify tied hair in the walking and turnaround views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
