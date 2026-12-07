@@ -9,6 +9,7 @@ runtime=$(mktemp -d)
 trap 'rm -rf "$runtime"' EXIT
 export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
 export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
+export GSA_OTA_CAPTURE_REVIEW_DIR="$out"
 mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
 touch "$XDG_DATA_HOME/.ota-depot-test-marker"
 app=${GODOT:-godot}
@@ -25,6 +26,9 @@ timeout 210s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
   --script res://tests/drive_survey_smoke.gd -- --review-route \
   2>&1 | tee -a "$out/review-route.log"
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$out/review-route.log"
+grep -Fxq GSA_OTA_DRIVEN_CAPTURE_GLANCE_RENDERED "$out/review-route.log"
+test -s "$out/street-saved-shot-before.png"
+test -s "$out/street-saved-shot-confirmed.png"
 if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$out/review-route.log"; then
   echo 'Unexpected Godot error or leaked instance during recording' >&2
   exit 1

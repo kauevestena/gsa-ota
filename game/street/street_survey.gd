@@ -67,7 +67,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_F:
 			if _job == null:
 				_job = Job.new()
-				_job.capture_saved.connect(_play_saved_capture)
+				_job.capture_saved.connect(_confirm_saved_capture)
 				var result := _job.open(SLOT)
 				var status := "Survey the three panels. Use the amber near marks and the blue overview mark."
 				if result.blocked:
@@ -88,7 +88,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_refresh(_job.deliver())
 
 
-func _play_saved_capture(_observation_count: int) -> void:
+func _confirm_saved_capture(_observation_count: int) -> void:
+	_car.confirm_saved_exposure()
 	if DisplayServer.get_name() != "headless":
 		_shutter.play()
 
