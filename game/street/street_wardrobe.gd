@@ -74,6 +74,26 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 	return cloth
 
 
+static func track_sleeve_texture(base: Color) -> ImageTexture:
+	# One low-resolution swatch for both sleeves. U=0 wraps around the
+	# outside seam, leaving one muted piping strip visible front or back.
+	var img := Image.create_empty(64, 96, false, Image.FORMAT_RGB8)
+	var piping := base.lerp(Color("#b8bea4"), 0.83)
+	for y in 96:
+		for x in 64:
+			var edge := mini(x, 63 - x)
+			var grain := (float((x * 13 + y * 17 + x * y * 3) % 13) - 6.0) / 520.0
+			var tone := base.lightened(0.032 * sin(PI * y / 96.0) + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
+			if y >= 90:
+				tone = base.darkened(0.18 if y % 2 == 0 else 0.12)
+			elif edge >= 3 and edge <= 6:
+				var taper := smoothstep(7.0, 16.0, y) * (1.0 - smoothstep(87.0, 90.0, y))
+				tone = tone.lerp(piping.darkened(0.13 if edge == 3 or edge == 6 else 0.0), taper)
+			img.set_pixel(x, y, tone)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if surveyor:
 		return Color("#646851")

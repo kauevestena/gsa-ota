@@ -1476,6 +1476,8 @@ func _verify_trouser_normals(vertices: PackedVector3Array, normals: PackedVector
 
 
 func _verify_arm_cloth(model: StreetHuman) -> bool:
+	var track := model.outfit_id == "track jacket"
+	var track_surface: Material
 	for side in 2:
 		var sleeve: MeshInstance3D = model._shoulders[side].get_node_or_null("Sleeve")
 		var hand: MeshInstance3D = model._shoulders[side].get_node_or_null("ForearmAndHand")
@@ -1484,6 +1486,13 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 				hand.get_node_or_null(hand.skeleton) != rig or sleeve.get_skin_reference() == null or \
 				hand.get_skin_reference() == null:
 			return _fail("Sleeve and forearm were not attached to the same elbow")
+		if track:
+			if not _verify_track_sleeve(sleeve, side):
+				return false
+			if side == 0:
+				track_surface = sleeve.material_override
+			elif sleeve.material_override != track_surface:
+				return _fail("The track jacket did not share its sleeve material")
 		var short := model.outfit_id == "dock worker"
 		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if model.outfit_id == "quilted vest" else -0.457)
 		var cuff_bone := 0 if short else 1
@@ -1509,6 +1518,38 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
 		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
 			return false
+	return true
+
+
+func _verify_track_sleeve(sleeve: MeshInstance3D, side: int) -> bool:
+	var cloth := sleeve.material_override as StandardMaterial3D
+	if cloth == null or cloth.albedo_texture == null or sleeve.mesh.get_surface_count() != 1:
+		return _fail("Track sleeve piping must be part of the skinned cloth surface")
+	var img := cloth.albedo_texture.get_image()
+	if img.get_size() != Vector2i(64, 96) or not img.has_mipmaps():
+		return _fail("Track sleeve needs a low-resolution mipmapped cloth swatch")
+	for y in [17, 48, 83]:
+		var base := img.get_pixel(19, y).get_luminance()
+		if minf(img.get_pixel(4, y).get_luminance(), img.get_pixel(59, y).get_luminance()) - base < 0.15:
+			return _fail("The wrapped piping threads did not survive along the whole sleeve")
+	if img.get_pixel(4, 93).get_luminance() > img.get_pixel(4, 83).get_luminance() - 0.20:
+		return _fail("Track jacket piping must stop before the dark cuff")
+	var surface := sleeve.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = surface[Mesh.ARRAY_TEX_UV]
+	var outside_sign := -1.0 if side == 0 else 1.0
+	var elbow_seam := false
+	for i in vertices.size():
+		var v := vertices[i]
+		if absf(v.y + StreetHuman.UPPER_ARM) > 0.001 or v.x * outside_sign < 0.050:
+			continue
+		if absf(uv[i].x - roundf(uv[i].x)) > 0.001:
+			return _fail("Track jacket piping is not centered on the outside seam of both elbows")
+		elbow_seam = true
+	if not elbow_seam:
+		return _fail("No skinned outer elbow seam was checked for the track jacket")
+	if side == 1:
+		print("GSA_OTA_TRACK_SLEEVE_PIPING_PASS")
 	return true
 
 
