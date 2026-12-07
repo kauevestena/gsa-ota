@@ -26,7 +26,7 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
-	if not _verify_survey_receiver(car) or not await _capture("on-foot"):
+	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or not await _capture("on-foot"):
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
@@ -136,6 +136,63 @@ func _verify_survey_receiver(car: SurveyCar) -> bool:
 			push_error("Receiver surface has a degenerate triangle")
 			return false
 	print("GSA_OTA_SURVEY_HEAD_HOUSING_PASS")
+	return true
+
+
+func _verify_door_mirrors(car: SurveyCar) -> bool:
+	var closed_bounds: Array[AABB] = []
+	for side in 2:
+		var hinge := car.get_node("LeftFrontDoor" if side == 0 else "RightFrontDoor") as Node3D
+		var mirror := hinge.get_node_or_null("DoorMirror") as MeshInstance3D
+		if mirror == null or mirror.mesh.get_surface_count() != 1:
+			push_error("Each hinge must carry a single door-mirror surface")
+			return false
+		var finish := mirror.material_override as StandardMaterial3D
+		if finish == null or not finish.vertex_color_use_as_albedo or \
+				finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			push_error("Mirror housing, stalk and insert must use one opaque finish")
+			return false
+		var relative := car.global_transform.affine_inverse() * mirror.global_transform
+		var box := relative * mirror.mesh.get_aabb()
+		closed_bounds.append(box)
+		if box.position.x < -0.92501 or box.end.x > 0.92501 or \
+				box.position.y < 0.29499 or box.end.y > 0.40501 or \
+				box.position.z < -0.73501 or box.end.z > -0.58499:
+			push_error("Door mirror leaves its original closed envelope")
+			return false
+		var arrays := mirror.mesh.surface_get_arrays(0)
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var glass := 0
+		for i in positions.size():
+			if colors[i].is_equal_approx(Color("#8b9b96")):
+				if normals[i].dot(Vector3.BACK) < 0.995 or not is_equal_approx(positions[i].z, -0.594):
+					push_error("Mirror insert must sit behind the lip and face rearward")
+					return false
+				glass += 1
+		var faces := mirror.mesh.get_faces()
+		if faces.size() != 216 or glass != 8:
+			push_error("Mirror must use 72 triangles and a full octagonal insert per door")
+			return false
+		for i in range(0, faces.size(), 3):
+			if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
+				push_error("Mirror has a degenerate triangle")
+				return false
+		var local := mirror.transform
+		var tip := box.get_center()
+		car.set_front_door_open(side, 1.0)
+		var opened := car.global_transform.affine_inverse() * mirror.global_transform
+		var moved := opened * relative.affine_inverse() * tip
+		if moved.distance_to(tip) < 0.10 or not mirror.transform.is_equal_approx(local):
+			push_error("Mirror must move rigidly with its production hinge")
+			return false
+		car.set_front_door_open(side, 0.0)
+	if not closed_bounds[0].size.is_equal_approx(closed_bounds[1].size) or \
+			not is_equal_approx(closed_bounds[0].position.x, -closed_bounds[1].end.x):
+		push_error("Door mirrors should be symmetric when closed")
+		return false
+	print("GSA_OTA_SURVEY_DOOR_MIRROR_PASS")
 	return true
 
 

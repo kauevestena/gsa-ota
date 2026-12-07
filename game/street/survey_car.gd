@@ -595,10 +595,76 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 				Vector3(side * card_up.x, upper.z, end), Vector3(side * upper.x, upper.z, end), upper_paint)
 		var trim := _body_part(Vector3(side * 0.874, 0.108, -0.28), Vector3(0.022, 0.048, 0.95), "#384239")
 		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
-		var mirror := _body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
-		for piece in [trim, handle, mirror]:
+		for piece in [trim, handle]:
 			piece.reparent(pivot)
+		_build_door_mirror(pivot, side)
 		_door_handles.append(handle)
+
+
+func _build_door_mirror(hinge: Node3D, side: float) -> void:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Old block: x 0.695–0.925, y 0.295–0.405, z -0.735–-0.585.
+	# Give the driver a recessed rear-facing insert without a reflected render.
+	var shell := Color(body_paint).darkened(0.25)
+	var housing := _mirror_ring(side, 0.856, 0.358, 0.069, 0.043, -0.609, 0.016)
+	var nose := _mirror_ring(side, 0.851, 0.352, 0.053, 0.032, -0.730, 0.014)
+	var lip := _mirror_ring(side, 0.856, 0.358, 0.060, 0.036, -0.585, 0.014)
+	var lens := _mirror_ring(side, 0.856, 0.358, 0.053, 0.029, -0.594, 0.012)
+	var center := Vector3(side * 0.856, 0.358, -0.650)
+	for i in 8:
+		var j := (i + 1) % 8
+		var outward := (housing[i] + housing[j]) * 0.5 - center
+		outward.z = 0.0
+		_rear_quad(surface, nose[i], nose[j], housing[j], housing[i], shell, outward)
+		_rear_quad(surface, housing[i], housing[j], lip[j], lip[i], shell.lightened(0.08), outward)
+		_rear_quad(surface, lip[i], lip[j], lens[j], lens[i], Color("#343b35"), Vector3.BACK)
+	# A compact dark mount tapers out of the door corner.
+	var root := _mirror_stalk_end(side * 0.759, 0.322, -0.664, 0.025, 0.038)
+	var tip := _mirror_stalk_end(side * 0.836, 0.349, -0.664, 0.018, 0.026)
+	for i in 4:
+		var j := (i + 1) % 4
+		var edge := (root[i] + root[j]) * 0.5 - Vector3(side * 0.759, 0.322, -0.664)
+		_rear_quad(surface, root[i], root[j], tip[j], tip[i], Color("#343b35"), edge)
+	_rear_quad(surface, root[0], root[1], root[2], root[3], Color("#343b35"), Vector3(-side, 0, 0))
+	_rear_quad(surface, tip[0], tip[1], tip[2], tip[3], Color("#343b35"), Vector3(side, 0, 0))
+	# An eight-sided flat face uses six triangles, not a separate surface.
+	_mirror_face(surface, nose, shell.darkened(0.09), Vector3.FORWARD)
+	_mirror_face(surface, lens, Color("#8b9b96"), Vector3.BACK)
+	surface.index()
+	var mirror := MeshInstance3D.new()
+	mirror.name = "DoorMirror"
+	mirror.position = -hinge.position
+	mirror.mesh = surface.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.72
+	mirror.material_override = material
+	hinge.add_child(mirror)
+
+
+func _mirror_ring(side: float, x: float, y: float, dx: float, dy: float, z: float,
+		clip: float) -> PackedVector3Array:
+	return PackedVector3Array([
+		Vector3(side * (x - dx + clip), y - dy, z), Vector3(side * (x + dx - clip), y - dy, z),
+		Vector3(side * (x + dx), y - dy + clip, z), Vector3(side * (x + dx), y + dy - clip, z),
+		Vector3(side * (x + dx - clip), y + dy, z), Vector3(side * (x - dx + clip), y + dy, z),
+		Vector3(side * (x - dx), y + dy - clip, z), Vector3(side * (x - dx), y - dy + clip, z)])
+
+
+func _mirror_stalk_end(x: float, y: float, z: float, dy: float, dz: float) -> PackedVector3Array:
+	return PackedVector3Array([
+		Vector3(x, y - dy, z - dz), Vector3(x, y - dy, z + dz),
+		Vector3(x, y + dy, z + dz), Vector3(x, y + dy, z - dz)])
+
+
+func _mirror_face(surface: SurfaceTool, ring: PackedVector3Array, shade: Color, normal: Vector3) -> void:
+	var front := (ring[2] - ring[0]).cross(ring[1] - ring[0]).dot(normal) > 0.0
+	surface.set_normal(normal)
+	surface.set_color(shade)
+	for i in range(1, 7):
+		for point in ([ring[0], ring[i], ring[i + 1]] if front else [ring[0], ring[i + 1], ring[i]]):
+			surface.add_vertex(point)
 
 
 func _panel_strip(target: Node3D, side: float, lower: Vector4, upper: Vector4,
