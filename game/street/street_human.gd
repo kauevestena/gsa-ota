@@ -116,6 +116,11 @@ func _ready() -> void:
 	outfit_id = "survey vest" if surveyor else Wardrobe.LOOKS[top_style]
 	var cloth_tone := Wardrobe.cloth_tone(jacket, top_style, surveyor)
 	var cloth := _material(cloth_tone)
+	var track := not surveyor and top_style == 3
+	if track:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var top := _material(Color.WHITE)
 	top.resource_name = outfit_id
 	top.albedo_texture = Wardrobe.texture(cloth_tone, top_style, surveyor)
@@ -179,7 +184,7 @@ func _ready() -> void:
 		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
 			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
 		_shoulder_rest.append(shoulder.transform)
-		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side))
+		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side, track))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, drape))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
@@ -249,7 +254,7 @@ func _pose_eyelids(closure: float) -> void:
 		lid.visible = closure >= 0.92
 
 
-func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float) -> Skeleton3D:
+func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float, track: bool) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	rig.add_bone("ShoulderSeam")
 	var short := not surveyor and variant == 2
@@ -281,7 +286,9 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Keep the rounded fabric lit continuously across the elbow and shoulder.
-	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2, Vector3.ZERO, 0.0, seam_weights, false, true)
+	# Wrap the same outer-seam pattern onto both arms, not the inside of one.
+	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2,
+		Vector3.ZERO, 0.0, seam_weights, track and side < 0.0, true)
 	var sleeve := _finish_form(surface, shoulder, Vector3.ZERO, cloth)
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	# Both surfaces end on exactly the same cuff ring and bone weights.
