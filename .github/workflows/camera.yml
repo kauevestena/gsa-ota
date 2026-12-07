@@ -198,7 +198,9 @@ jobs:
 
   locomotion-review:
     runs-on: ubuntu-24.04
-    timeout-minutes: 7
+    # Cold runners may spend several minutes downloading the video tools.
+    # Keep time for all five renders without changing their own limits.
+    timeout-minutes: 14
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,12 +223,15 @@ jobs:
             exit 1
           fi
       - name: Prepare locomotion evidence
+        timeout-minutes: 8
         shell: bash
         run: |
-          if ! command -v xvfb-run >/dev/null || ! command -v ffmpeg >/dev/null; then
+          if ! command -v xvfb-run >/dev/null || ! command -v xauth >/dev/null || \
+             ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update
-            sudo apt-get install -y xvfb xauth ffmpeg
+            sudo apt-get install -y --no-install-recommends xvfb xauth ffmpeg
           fi
+          for tool in xvfb-run xauth ffmpeg ffprobe; do command -v "$tool"; done
           mkdir -p evidence/street
       - name: Verify planted stops from the ordinary walking camera
         env:
