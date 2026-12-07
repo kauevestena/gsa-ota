@@ -129,7 +129,9 @@ jobs:
           trap 'rm -rf "$runtime"' EXIT
           export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 110s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+          # A full 60 fps software recording can exceed 110 seconds on a busy runner.
+          # Keep the same scene, frames, resolution, and acceptance gates.
+          timeout 165s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
             --write-movie "$runtime/cast.avi" --path game --script res://tests/street_cast_motion.gd \
             2>&1 | tee evidence/street-cast-motion-render.log
