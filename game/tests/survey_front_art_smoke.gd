@@ -21,7 +21,7 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var car := current_scene.get_node("SurveyCar") as SurveyCar
-	if not _stock_control and not _verify_mesh(car):
+	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car)):
 		return
 	_key(KEY_E, true)
 	await _wait(2)
@@ -65,6 +65,44 @@ func _verify_mesh(car: SurveyCar) -> bool:
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey front: %d/48 triangles; single surface, stock collider." % triangles)
 	return true
+
+
+func _verify_bonnet(car: SurveyCar) -> bool:
+	var surface := car.get_node_or_null("SurveyFrontBonnet") as MeshInstance3D
+	if surface == null or surface.mesh.get_surface_count() != 1:
+		return _fail("The sculpted bonnet must replace the stock slab with one surface")
+	var finish := surface.material_override as StandardMaterial3D
+	if finish == null or not finish.vertex_color_use_as_albedo or \
+			finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return _fail("The hood should use one opaque paint finish")
+	var bounds := surface.mesh.get_aabb()
+	if not is_equal_approx(bounds.position.x, -0.81) or not is_equal_approx(bounds.end.x, 0.81) or \
+			not is_equal_approx(bounds.position.z, -1.81) or not is_equal_approx(bounds.end.z, -1.08) or \
+			not is_equal_approx(bounds.end.y, 0.28) or bounds.position.y < 0.262:
+		return _fail("The bonnet changed its outside profile")
+	var faces := surface.mesh.get_faces()
+	if faces.size() != 288:
+		return _fail("Expected a bounded 96-triangle bonnet")
+	for point in faces:
+		if (is_equal_approx(absf(point.x), 0.81) or is_equal_approx(point.z, -1.81) or \
+				is_equal_approx(point.z, -1.08)) and not is_equal_approx(point.y, 0.28):
+			return _fail("The bonnet must still meet the surrounding car panels")
+	var middle := _bonnet_height(faces, Vector3(0.015, 0.35, -1.48))
+	for side: float in [-1.0, 1.0]:
+		var line := _bonnet_height(faces, Vector3(side * 0.720, 0.35, -1.48))
+		if not is_finite(line) or not is_finite(middle) or middle - line < 0.010:
+			return _fail("The stamped line must be recessed geometry, not only painted")
+	print("GSA_OTA_SURVEY_BONNET_PASS")
+	return true
+
+
+func _bonnet_height(triangles: PackedVector3Array, origin: Vector3) -> float:
+	for i in range(0, triangles.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(origin, Vector3.DOWN,
+			triangles[i], triangles[i + 1], triangles[i + 2])
+		if hit is Vector3:
+			return hit.y
+	return INF
 
 
 func _capture(car: SurveyCar, label: String) -> bool:
