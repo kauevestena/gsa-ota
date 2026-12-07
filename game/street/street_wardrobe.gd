@@ -94,6 +94,23 @@ static func track_sleeve_texture(base: Color) -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 
+static func dock_sleeve_texture(base: Color) -> ImageTexture:
+	var ink := _dock_yoke_tone(base)
+	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
+	for y in 48:
+		for x in 48:
+			var thread := float((x * 29 + y * 11 + x * y) % 17 - 8) / 520.0
+			var faded := 0.06 * smoothstep(9.0, 33.0, y)
+			var shade := 0.13 if y >= 43 else 0.0
+			img.set_pixel(x, y, ink.lightened(faded + maxf(thread, 0.0)).darkened(shade + maxf(-thread, 0.0)))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+static func _dock_yoke_tone(base: Color) -> Color:
+	return base.lerp(Color("#647c85"), 0.85)
+
+
 static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if surveyor:
 		return Color("#646851")
@@ -133,9 +150,17 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 				_block(img, 64 + floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
 				_block(img, 32 - floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
 		2:
-			# Loose work tee with a faded yoke, patch pocket and visible undershirt.
-			_block(img, 0, 17, 96, 11, base.lightened(0.15))
-			_block(img, 0, 28, 96, 2, thread)
+			# The two slate raglan panels reach the sleeve-side seam.
+			# The clay chest and back stay distinct at walking-camera distance.
+			var yoke := _dock_yoke_tone(base)
+			for x in 96:
+				var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
+				var seam := roundi(lerpf(47.0, 12.0, smoothstep(0.0, 18.0, side)))
+				for y in range(seam):
+					var weight := smoothstep(0.0, 2.0, float(seam - y))
+					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
+					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
+				_block(img, x, seam, 1, 1, base.darkened(0.20))
 			_pocket(img, 77, 39, 8, 13, shade, thread)
 			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
 			for x in 96:

@@ -1497,6 +1497,7 @@ func _verify_trouser_normals(vertices: PackedVector3Array, normals: PackedVector
 func _verify_arm_cloth(model: StreetHuman) -> bool:
 	var track := model.outfit_id == "track jacket"
 	var track_surface: Material
+	var dock_surface: Material
 	for side in 2:
 		var sleeve: MeshInstance3D = model._shoulders[side].get_node_or_null("Sleeve")
 		var hand: MeshInstance3D = model._shoulders[side].get_node_or_null("ForearmAndHand")
@@ -1513,6 +1514,13 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			elif sleeve.material_override != track_surface:
 				return _fail("The track jacket did not share its sleeve material")
 		var short := model.outfit_id == "dock worker"
+		if short:
+			if side == 0:
+				dock_surface = sleeve.material_override
+				if not _verify_dock_yoke(model, sleeve):
+					return false
+			elif sleeve.material_override != dock_surface:
+				return _fail("Both dock crew sleeves should share one sleeve texture")
 		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if model.outfit_id == "quilted vest" else -0.457)
 		var cuff_bone := 0 if short else 1
 		var fabric_ring := _cuff_edge(sleeve, cuff, cuff_bone)
@@ -1537,6 +1545,31 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
 		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
 			return false
+	return true
+
+
+func _verify_dock_yoke(model: StreetHuman, sleeve: MeshInstance3D) -> bool:
+	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
+	var upper := torso.material_override as StandardMaterial3D
+	var arm := sleeve.material_override as StandardMaterial3D
+	if upper == null or arm == null or upper.albedo_texture == null or arm.albedo_texture == null or +			torso.mesh.get_surface_count() != 1 or sleeve.mesh.get_surface_count() != 1:
+		return _fail("Dock tee panels must stay on the existing skinned torso and sleeve surfaces")
+	var atlas := upper.albedo_texture.get_image()
+	var swatch := arm.albedo_texture.get_image()
+	if swatch.get_size() != Vector2i(48, 48) or not swatch.has_mipmaps():
+		return _fail("Dock sleeves need a small mipmapped swatch")
+	for side_x in [0, 48, 95]:
+		var panel := atlas.get_pixel(side_x, 27)
+		var sleeve_color := swatch.get_pixel(24, 11)
+		if panel.b - panel.r < 0.06 or absf(panel.get_luminance() - sleeve_color.get_luminance()) > 0.07:
+			return _fail("The slate shoulder panels should match the sleeves at both wrapped seams")
+	for center_x in [24, 72]:
+		var fabric := atlas.get_pixel(center_x, 27)
+		if fabric.r - fabric.b < 0.12:
+			return _fail("The front and back of the dock tee should separate from its slate yoke")
+	if swatch.get_pixel(24, 39).get_luminance() - swatch.get_pixel(24, 46).get_luminance() < 0.04:
+		return _fail("The dock tee should have a dark folded cuff above the bare elbow")
+	print("GSA_OTA_DOCK_YOKE_PASS")
 	return true
 
 

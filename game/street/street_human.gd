@@ -117,9 +117,10 @@ func _ready() -> void:
 	var cloth_tone := Wardrobe.cloth_tone(jacket, top_style, surveyor)
 	var cloth := _material(cloth_tone)
 	var track := not surveyor and top_style == 3
-	if track:
+	var workwear := not surveyor and top_style == 2
+	if track or workwear:
 		cloth.albedo_color = Color.WHITE
-		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone)
+		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone) if track else Wardrobe.dock_sleeve_texture(cloth_tone)
 		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var top := _material(Color.WHITE)
 	top.resource_name = outfit_id
@@ -141,7 +142,6 @@ func _ready() -> void:
 	var collar := _material(cloth_tone.lightened(0.052))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
 	# Heavy workwear drapes clear of the hips without changing the body rig.
-	var workwear := not surveyor and top_style == 2
 	var drape := 1.0 if workwear else 0.0
 	var shoulder_lift := 0.021 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
