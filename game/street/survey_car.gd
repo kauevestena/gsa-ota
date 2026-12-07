@@ -87,14 +87,12 @@ func _build_visual() -> void:
 		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
 		_body_part(SURVEY_MOUNT, Vector3(0.23, 0.12, 0.17), "#c5b79b")
 	_build_rear_fascia(Color(belt_paint))
-	_body_part(Vector3(0, 0.11, -1.91), Vector3(0.74, 0.12, 0.07), "#343b37")
-	_body_part(Vector3(0, -0.09, -1.93), Vector3(1.68, 0.15, 0.12), "#777770")
+	_build_front_fascia(Color(belt_paint))
 	for side in [-1, 1]:
 		if not show_survey_mount:
 			_body_part(Vector3(side * 0.859, 0.105, 0), Vector3(0.034, 0.06, 1.55), "#384239")
 			_body_part(Vector3(side * 0.826, 0.235, 0.28), Vector3(0.06, 0.035, 0.16), "#2c3331")
 			_body_part(Vector3(side * 0.81, 0.35, -0.66), Vector3(0.23, 0.11, 0.15), "#4a594a")
-		_body_part(Vector3(side * 0.6, 0.065, -1.93), Vector3(0.37, 0.17, 0.11), "#d8d0a5")
 		for axle in [-1.2, 1.2]:
 			var wheel := CylinderMesh.new()
 			wheel.top_radius = 0.34
@@ -103,6 +101,64 @@ func _build_visual() -> void:
 			wheel.radial_segments = 10
 			var tire := _part(Vector3(side * 0.82, -0.28, axle), wheel, "#242624")
 			tire.rotation.z = PI / 2
+
+
+func _build_front_fascia(hood_paint: Color) -> void:
+	# Replace the four cosmetic boxes with one closed-looking, inset nose.
+	# Reuse the fascia triangle emitter with front-facing or bevel normals.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mask := Color("#3e443b")
+	var rubber := Color("#3e4238")
+	var molding := Color("#717669")
+	var seam := hood_paint.darkened(0.25)
+	_front_panel(mesh, -0.785, 0.785, -0.049, 0.218, -1.939, -1.856, mask)
+	for side: float in [-1.0, 1.0]:
+		_rear_quad(mesh, Vector3(side * 0.785, -0.049, -1.939), Vector3(side * 0.876, -0.030, -1.831),
+			Vector3(side * 0.848, 0.169, -1.857), Vector3(side * 0.785, 0.218, -1.856),
+			hood_paint.darkened(0.19), Vector3(side, 0.0, -0.52))
+		# Cream reflector, narrow glass glint, and an independent amber corner.
+		# All sit in the mask, behind the leading edge of the molded bumper.
+		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894, Color("#afb09c"))
+		_front_panel(mesh, side * 0.426, side * 0.667, 0.105, 0.143, -1.915, -1.899, Color("#dad8ba"))
+		_front_panel(mesh, side * 0.688, side * 0.766, 0.014, 0.125, -1.945, -1.905, Color("#b3864f"))
+		_rear_quad(mesh, Vector3(side * 0.704, 0.282, -1.631), Vector3(side * 0.723, 0.282, -1.631),
+			Vector3(side * 0.722, 0.282, -1.748), Vector3(side * 0.698, 0.282, -1.769), seam, Vector3.UP)
+	_rear_quad(mesh, Vector3(-0.698, 0.282, -1.769), Vector3(0.698, 0.282, -1.769),
+		Vector3(0.722, 0.282, -1.748), Vector3(-0.722, 0.282, -1.748), seam, Vector3.UP)
+	_front_panel(mesh, -0.382, 0.382, 0.006, 0.153, -1.934, -1.888, Color("#292f2a"))
+	_front_panel(mesh, -0.361, 0.361, 0.047, 0.062, -1.924, -1.920, Color("#616558"))
+	_front_panel(mesh, -0.361, 0.361, 0.100, 0.116, -1.909, -1.902, Color("#55594e"))
+	# The three runs form a soft upper bevel, rubber band and lower tuck.
+	var widths := [-0.836, -0.686, 0.686, 0.836]
+	var depths := [-1.876, -1.985, -1.985, -1.876]
+	for index in range(widths.size() - 1):
+		var x0: float = widths[index]
+		var x1: float = widths[index + 1]
+		var z0: float = depths[index]
+		var z1: float = depths[index + 1]
+		_rear_quad(mesh, Vector3(x0, -0.073, z0), Vector3(x1, -0.073, z1),
+			Vector3(x1, -0.031, z1 + 0.044), Vector3(x0, -0.031, z0 + 0.044), molding, Vector3.UP)
+		_rear_quad(mesh, Vector3(x0, -0.114, z0), Vector3(x1, -0.114, z1),
+			Vector3(x1, -0.073, z1), Vector3(x0, -0.073, z0), rubber, Vector3.FORWARD)
+		_rear_quad(mesh, Vector3(x0, -0.159, z0 + 0.038), Vector3(x1, -0.159, z1 + 0.038),
+			Vector3(x1, -0.114, z1), Vector3(x0, -0.114, z0), molding.darkened(0.17), Vector3.DOWN)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.vertex_color_is_srgb = true
+	paint.roughness = 0.78
+	mesh.index()
+	var trim := MeshInstance3D.new()
+	trim.name = "SurveyFrontFascia"
+	trim.mesh = mesh.commit()
+	trim.material_override = paint
+	add_child(trim)
+
+
+func _front_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
+		z0: float, z1: float, paint: Color) -> void:
+	_rear_quad(mesh, Vector3(x0, y0, z0), Vector3(x1, y0, z0),
+		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD)
 
 
 func _build_rear_fascia(deck_paint: Color) -> void:
