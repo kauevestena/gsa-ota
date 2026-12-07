@@ -5,6 +5,7 @@ extends RefCounted
 enum Style { SEDAN, HATCHBACK }
 
 const Glass = preload("res://street/street_traffic_glass.gd")
+const Finish = preload("res://street/street_traffic_finish.gdshader")
 
 const AXLES: Array[float] = [-1.2, 1.2]
 const HUB_Y := -0.33
@@ -12,6 +13,8 @@ const WHEEL_RADIUS := 0.34
 const ARCH_RADIUS := 0.367
 const TIRE := Color("#252724")
 const TRIM := Color("#323633")
+
+static var _finish: ShaderMaterial
 
 var _surface := SurfaceTool.new()
 var _paint: Color
@@ -27,16 +30,14 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	for side: float in [-1.0, 1.0]:
 		for axle in AXLES:
 			_wheel(side, axle, hatch)
-	var skin := StandardMaterial3D.new()
-	skin.vertex_color_use_as_albedo = true
-	skin.vertex_color_is_srgb = true
-	skin.roughness = 0.78
-	skin.albedo_texture = Glass.atlas()
-	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if _finish == null:
+		_finish = ShaderMaterial.new()
+		_finish.shader = Finish
+		_finish.set_shader_parameter(&"albedo_atlas", Glass.atlas())
 	var shell := MeshInstance3D.new()
 	_surface.index()
 	shell.mesh = _surface.commit()
-	shell.material_override = skin
+	shell.material_override = _finish
 	return shell
 
 
@@ -225,11 +226,15 @@ func _wheel(side: float, axle: float, hatch: bool) -> void:
 				_circle(side, axle, q, a), color, normal)
 		var center := Vector3(side * 0.949, HUB_Y, axle)
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
-			rim.lightened(0.04) if i % 2 == 0 else rim.darkened(0.27), outward)
+			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN)
 	var inner := _circle(side, axle, profiles[0], 0.0)
 	for i in range(1, 9):
 		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / 10.0),
 			_circle(side, axle, profiles[0], TAU * (i + 1) / 10.0), TIRE, -outward)
+
+
+func _rim_uv(angle: float) -> Vector2:
+	return Glass.RIM_ORIGIN + Vector2(sin(angle), cos(angle)) * Glass.RIM_UV_RADIUS
 
 
 func _circle(side: float, z: float, profile: Vector2, angle: float) -> Vector3:
