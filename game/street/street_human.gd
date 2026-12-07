@@ -155,9 +155,11 @@ func _ready() -> void:
 		Vector4(1.461 + shoulder_lift * 0.5, 0.113 * profile.x, 0.072 * profile.w, 0.008),
 		Vector4(1.480, 0.075, 0.065, 0.003)]
 	var torso_weights := PackedFloat32Array([1.0, 1.0, 0.86, 0.48, 0.12, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-	if not surveyor and top_style == 4:
+	if surveyor:
+		_insert_vest_rows(torso_rings, torso_weights)
+	elif top_style == 4:
 		torso_weights = _shape_quilt_panels(torso_rings, torso_weights)
-	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true)
+	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, surveyor)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	if not surveyor and top_style == 1:
 		_commuter_satchel()
@@ -396,6 +398,31 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+# Add samples only above the weighted hem; the pockets and their soft
+# transitions stay on the existing skinned torso.
+func _insert_vest_rows(rings: Array[Vector4], weights: PackedFloat32Array) -> void:
+	for pixel: float in Wardrobe.FIELD_POCKET_ROWS:
+		var y := lerpf(rings[-1].x, rings[0].x, pixel / 96.0)
+		for row in range(1, rings.size()):
+			if not (y > rings[row - 1].x and y < rings[row].x):
+				continue
+			var u := inverse_lerp(rings[row - 1].x, rings[row].x, y)
+			var weight := lerpf(weights[row - 1], weights[row], u)
+			rings.insert(row, rings[row - 1].lerp(rings[row], u))
+			weights.insert(row, weight)
+			break
+
+
+func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
+	var pixel := Vector2(fposmod(angle / TAU, 1.0) * 96.0,
+		inverse_lerp(bounds.y, bounds.x, point.y) * 96.0)
+	for pocket: Vector4 in Wardrobe.FIELD_POCKETS:
+		var side := 1.0 - smoothstep(0.0, pocket.y, absf(pixel.x - pocket.x))
+		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
+		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
+	return point
 
 
 # Align the stitched pixels with valleys in one skinned garment. The
@@ -1661,16 +1688,19 @@ func _material(color: Color) -> StandardMaterial3D:
 
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
-		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false) -> MeshInstance3D:
+		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
+		field_vest := false) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile)
+	var bounds := Vector2(rings[0].x, rings[-1].x) if field_vest else Vector2.ZERO
+	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile, bounds)
 	return _finish_form(surface, parent, offset, material)
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
 		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array(),
-		mirror_uv := false, smooth_profile := false) -> void:
+		mirror_uv := false, smooth_profile := false, vest_bounds := Vector2.ZERO) -> void:
+	var sculpt := vest_bounds.y > vest_bounds.x
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -1681,14 +1711,21 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			var maximum := rings[-1].x
 			var lower_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, lower.x), 2.0) if curl != 0.0 else Vector3.ZERO
 			var upper_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, upper.x), 2.0) if curl != 0.0 else Vector3.ZERO
-			var vertices := [_vertex(lower, a) + lower_center, _vertex(lower, b) + lower_center,
-				_vertex(upper, b) + upper_center, _vertex(lower, a) + lower_center,
-				_vertex(upper, b) + upper_center, _vertex(upper, a) + upper_center]
+			var lower_a := _vertex(lower, a) + lower_center
+			var lower_b := _vertex(lower, b) + lower_center
+			var upper_a := _vertex(upper, a) + upper_center
+			var upper_b := _vertex(upper, b) + upper_center
+			if sculpt:
+				lower_a = _vest_relief(lower_a, a, vest_bounds)
+				lower_b = _vest_relief(lower_b, b, vest_bounds)
+				upper_a = _vest_relief(upper_a, a, vest_bounds)
+				upper_b = _vest_relief(upper_b, b, vest_bounds)
+			var vertices := [lower_a, lower_b, upper_b, lower_a, upper_b, upper_a]
 			for i in 6:
 				var angle: float = a if i in [0, 3, 5] else b
 				var ring := lower if i in [0, 1, 3] else upper
 				var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
-				var incline := (_vertex(upper, angle) + upper_center - _vertex(lower, angle) - lower_center).normalized()
+				var incline := ((upper_a - lower_a) if i in [0, 3, 5] else (upper_b - lower_b)).normalized()
 				var ring_index := row if i in [0, 1, 3] else row + 1
 				if smooth_profile:
 					# A single normal per ring/angle, even when the UV seam duplicates a
@@ -1696,9 +1733,17 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 					var prev := maxi(0, ring_index - 1)
 					var next := mini(rings.size() - 1, ring_index + 1)
 					var current := _vertex(ring, angle)
-					var slope := (current - _vertex(rings[prev], angle)).normalized() + \
-						(_vertex(rings[next], angle) - current).normalized()
+					var before := _vertex(rings[prev], angle)
+					var after := _vertex(rings[next], angle)
 					var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
+					if sculpt:
+						current = _vest_relief(current, angle, vest_bounds)
+						before = _vest_relief(before, angle, vest_bounds)
+						after = _vest_relief(after, angle, vest_bounds)
+						var right := _vest_relief(_vertex(ring, angle + 0.018), angle + 0.018, vest_bounds)
+						var left := _vest_relief(_vertex(ring, angle - 0.018), angle - 0.018, vest_bounds)
+						around = right - left
+					var slope := (current - before).normalized() + (after - current).normalized()
 					surface.set_normal(slope.cross(around).normalized())
 				else:
 					surface.set_normal(radial.slide(incline).normalized())
