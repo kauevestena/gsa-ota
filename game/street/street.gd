@@ -520,7 +520,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
 	else:
-		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Walk    Esc  Title"
+		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
 		if _boarding_side >= 0:
 			$HUD/Driving.text = "Getting out…" if _exiting_car else "Getting in…"
 		elif _boarding_blocked_hint > 0.0:

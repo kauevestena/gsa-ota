@@ -262,6 +262,21 @@ jobs:
           fi
           test -s "$GSA_OTA_STREET_CAPTURE/tail-walk.png"
           test -s "$GSA_OTA_STREET_CAPTURE/tail-turn.png"
+      - name: Verify relaxed walking and pace changes from the game camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 140s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/relaxed_walk_smoke.gd \
+            2>&1 | tee evidence/relaxed-walk-render.log
+          grep -Fxq 'GSA_OTA_RELAXED_WALK_PASS' evidence/relaxed-walk-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/relaxed-walk-render.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_STREET_CAPTURE/relaxed-walk-47.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/relaxed-walk-55.png"
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
