@@ -27,7 +27,7 @@ func _run() -> void:
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
 	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or \
-			not _verify_seatbacks(car) or not await _capture("on-foot"):
+			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not await _capture("on-foot"):
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
@@ -241,6 +241,48 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 			return false
 	print("GSA_OTA_SURVEY_UPHOLSTERY_PASS")
 	return true
+
+
+func _verify_wheel_fenders(car: SurveyCar) -> bool:
+	var fenders := car.get_node_or_null("SurveyWheelFenders") as MeshInstance3D
+	if fenders == null or fenders.mesh.get_surface_count() != 1:
+		push_error("Four wheel openings must use one batched fender mesh")
+		return false
+	var finish := fenders.material_override as StandardMaterial3D
+	if finish == null or not finish.vertex_color_use_as_albedo:
+		push_error("The liner and paint must share the fender surface")
+		return false
+	var collider: Array[Node] = car.find_children("*", "CollisionShape3D", false, false)
+	if collider.size() != 1 or not (collider[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
+		push_error("Wheel cuts are art only and must not alter collision")
+		return false
+	var faces := fenders.mesh.get_faces()
+	if faces.size() != 624:
+		push_error("Four arches with liners should use 208 art triangles")
+		return false
+	for i in range(0, faces.size(), 3):
+		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
+			push_error("Fender has a degenerate triangle")
+			return false
+	for side: float in [-1.0, 1.0]:
+		for axle: float in [-1.2, 1.2]:
+			var empty := _fender_distance(faces, Vector3(side, 0.03, axle + 0.055), Vector3(-side, 0, 0))
+			var paint := _fender_distance(faces, Vector3(side, 0.076, axle + 0.005), Vector3(-side, 0, 0))
+			var liner := _fender_distance(faces, Vector3(side * 0.846, 0.030, axle + 0.005), Vector3.UP)
+			if empty < 0.4 or paint < 0.10 or paint > 0.14 or liner < 0.035 or liner > 0.043:
+				push_error("Expected an open tire silhouette, paint above it and a recessed liner")
+				return false
+	print("GSA_OTA_SURVEY_WHEEL_OPENINGS_PASS")
+	return true
+
+
+func _fender_distance(faces: PackedVector3Array, base: Vector3, ray: Vector3) -> float:
+	var closest := INF
+	for i in range(0, faces.size(), 3):
+		var hit: Variant = Geometry3D.ray_intersects_triangle(base, ray, faces[i], faces[i + 1], faces[i + 2])
+		if hit is Vector3:
+			closest = minf(closest, base.distance_to(hit))
+	return closest
 
 
 func _verify_character_sky_bounce() -> bool:
