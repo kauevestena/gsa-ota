@@ -85,6 +85,46 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 	return builder.commit()
 
 
+static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> ArrayMesh:
+	# One low-poly strip fitted directly onto the actual rear scalp. Keep
+	# 40 triangles so the six-character cast remains in its old budget.
+	const STEPS := 10
+	const ROW := STEPS + 1
+	var points := PackedVector3Array()
+	var axes := PackedVector3Array()
+	var tints := PackedColorArray()
+	for band in 3:
+		for step in ROW:
+			var angle := PI * float(step) / STEPS
+			var back := sin(angle)
+			var low := lerpf(0.123, 0.070, smoothstep(0.08, 0.90, back))
+			low += 0.003 * cos(angle * 10.0) * back
+			var y := [low, lerpf(0.137, 0.116, back), 0.154][band] as float
+			var direction := Vector3(cos(angle), 0.0, back)
+			var center := Vector3(0.0, y, 0.004)
+			var from := center + direction * 0.20
+			var edge := center
+			for i in range(0, scalp.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(from, -direction, scalp[i], scalp[i + 1], scalp[i + 2])
+				if hit is Vector3 and (hit - edge).dot(direction) > 0.0:
+					edge = hit
+			points.append(edge + direction * 0.00305)
+			axes.append((direction + Vector3.UP * 0.08).normalized())
+			var weave := 0.044 + 0.032 * absf(cos(angle * 7.0))
+			tints.append(skin.lerp(hair.lightened(weave), 0.64 if band == 0 else 0.98))
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for band in 2:
+		for step in STEPS:
+			var p := band * ROW + step
+			for index in [p, p + 1, p + ROW + 1, p, p + ROW + 1, p + ROW]:
+				mesh.set_normal(axes[index])
+				mesh.set_color(tints[index])
+				mesh.add_vertex(points[index])
+	mesh.index()
+	return mesh.commit()
+
+
 static func _complexion(p: Vector3, angle: float, character: int, base: Color) -> Color:
 	# Small amounts of original diffuse pigment. Blend down to the exact neck
 	# swatch at the open rim, so movement cannot reveal a colored jaw seam.

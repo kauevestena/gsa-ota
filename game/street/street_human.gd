@@ -1132,6 +1132,12 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
+	if surveyor:
+		var nape := MeshInstance3D.new()
+		nape.name = "FieldNape"
+		nape.mesh = Face.field_nape(face_triangles, hair, skin)
+		nape.material_override = facial_paint
+		head.add_child(nape)
 	var brow_patch := _brow_fit_patch(face_triangles) if not surveyor else PackedVector3Array()
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))

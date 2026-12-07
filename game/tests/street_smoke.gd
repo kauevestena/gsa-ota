@@ -343,6 +343,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		headwear[model.headwear_id] = true
 		if not _verify_head_silhouette(model) or not _verify_hair_paint(model):
 			return false
+		if model.surveyor and not _verify_field_hairline(model):
+			return false
 		if not _verify_face_tones(model) or not _verify_face_paint(model) or not _verify_brow_notice(model) or not _verify_knee_cloth(model) or not _verify_arm_cloth(model):
 			return false
 		var hips_before := model._hips[0].rotation.x
@@ -1327,6 +1329,45 @@ func _verify_brow_notice(model: StreetHuman) -> bool:
 			return _fail("A held expression rebuilt its brow instead of reusing the cached pose")
 	model.look_sideways(0.0)
 	return (model._brows[0].mesh == idle[0] and model._brows[1].mesh == idle[1]) or _fail("The brow did not relax")
+
+
+func _verify_field_hairline(model: StreetHuman) -> bool:
+	var surface := model._head_pivot.get_node("FaceSkin") as MeshInstance3D
+	var nape := model._head_pivot.get_node_or_null("FieldNape") as MeshInstance3D
+	if nape == null or nape.mesh.get_surface_count() != 1:
+		return _fail("The field cap needs one fitted short-hair nape strip")
+	var profile: Vector4 = StreetHuman.HEADS[0]
+	var control := StreetHuman.Face.mesh(profile.z, profile.w, 0, model.skin)
+	var old := control.surface_get_arrays(0)
+	var current := surface.mesh.surface_get_arrays(0)
+	if surface.mesh.get_faces() != control.get_faces() or current[Mesh.ARRAY_COLOR] != old[Mesh.ARRAY_COLOR]:
+		return _fail("The under-cap hairline must not move or repaint the original face")
+	var arrays := nape.mesh.surface_get_arrays(0)
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var head := surface.mesh.get_faces()
+	var ink := 0
+	for i in positions.size():
+		var point := positions[i]
+		if point.y < 0.065 or point.y > 0.155 or point.z < -0.003 or point.z > 0.090:
+			return _fail("Short hair escaped the space behind the face and under the cap")
+		var outward := Vector3(point.x, 0.0, point.z - 0.005).normalized()
+		var gap := INF
+		for face in range(0, head.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(point + outward * 0.002, -outward,
+				head[face], head[face + 1], head[face + 2])
+			if hit is Vector3:
+				gap = minf(gap, point.distance_to(hit))
+		if gap > 0.0035:
+			return _fail("Short hair must hug the existing skin instead of floating")
+		if model.skin.get_luminance() - colors[i].get_luminance() > 0.19:
+			ink += 1
+	var triangles := int(nape.mesh.get_faces().size() / 3.0)
+	if ink < 18 or triangles != 40:
+		return _fail("The fitted nape strip must read as short hair within its mesh budget")
+	print("Field hairline: %d vertices with hair tint, %d triangles, clearance ≤3.5 mm." % [ink, triangles])
+	print("GSA_OTA_FIELD_HAIRLINE_PASS")
+	return true
 
 
 func _verify_face_tones(model: StreetHuman) -> bool:
