@@ -380,7 +380,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
-			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or not _verify_work_jacket(sample[1]):
+			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or \
+			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -1541,6 +1542,28 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 		if map.get_pixel(72 + side * 12, 24).get_luminance() - map.get_pixel(72 + side * 23, 24).get_luminance() < 0.06:
 			return _fail("Both collar folds must read against the jacket cloth")
 	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
+	return true
+
+
+func _verify_commuter_shell(model: StreetHuman) -> bool:
+	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
+	var cloth := torso.material_override as StandardMaterial3D
+	if model.outfit_id != "crossbody commuter" or torso.mesh.get_surface_count() != 1 or cloth == null or cloth.albedo_texture == null:
+		return _fail("The commuter shell must share the original skinned torso")
+	var map := cloth.albedo_texture.get_image()
+	if map.get_size() != Vector2i(96, 96) or not map.has_mipmaps():
+		return _fail("The commuter shell must keep the same mipmapped atlas")
+	var lining := map.get_pixel(72, 13).get_luminance()
+	if lining - maxf(map.get_pixel(24, 13).get_luminance(), map.get_pixel(68, 51).get_luminance()) < 0.13:
+		return _fail("The commuter collar must reveal the tee only at the front opening")
+	if map.get_pixel(72, 34).get_luminance() - map.get_pixel(70, 38).get_luminance() < 0.25:
+		return _fail("The small commuter zipper pull disappeared into its track")
+	if map.get_pixel(24, 27).get_luminance() - map.get_pixel(24, 29).get_luminance() < 0.09:
+		return _fail("The commuter back lost its shaped yoke seam")
+	for pocket in [Vector2i(59, 63), Vector2i(83, 63)]:
+		if map.get_pixelv(pocket).get_luminance() > map.get_pixel(pocket.x + 5, pocket.y).get_luminance() - 0.05:
+			return _fail("A commuter jacket pocket welt is missing from the front")
+	print("GSA_OTA_COMMUTER_SHELL_PASS")
 	return true
 
 
