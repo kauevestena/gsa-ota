@@ -595,12 +595,15 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 	if cut_doors:
 		# Keep the front and rear clips closed while freeing both moving
 		# door leaves. The fixed narrow sill is below the opening.
+		if lower.z < 0.0:
+			_build_wheel_fenders(lower, upper, Color(color))
 		for side in [-1.0, 1.0]:
-			for end in [-1.0, 1.0]:
-				var at := DOOR_HINGE_Z if end < 0.0 else DOOR_LATCH_Z
-				_panel_strip(self, side, lower, upper, end * lower.y, at,
-					end * upper.y, at, color)
-			if lower.z < 0.0:
+			if lower.z >= 0.0:
+				for end in [-1.0, 1.0]:
+					var at := DOOR_HINGE_Z if end < 0.0 else DOOR_LATCH_Z
+					_panel_strip(self, side, lower, upper, end * lower.y, at,
+						end * upper.y, at, color)
+			else:
 				var sill := lower.lerp(upper, 0.20)
 				_panel_strip(self, side, lower, sill, DOOR_HINGE_Z, DOOR_LATCH_Z,
 					DOOR_HINGE_Z, DOOR_LATCH_Z, color)
@@ -633,6 +636,56 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 			mesh.add_vertex(corners[face[index]])
 	mesh.generate_normals()
 	_part(Vector3.ZERO, mesh.commit(), color)
+
+
+func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var liner := Color("#3a4037")
+	var radius := SurveyRoadWheel.RADIUS + 0.010
+	for side: float in [-1.0, 1.0]:
+		var outward := Vector3(side, 0.0, 0.0)
+		for axle: float in [-1.2, 1.2]:
+			var front := axle < 0.0
+			var start_low := -(lower.y) if front else DOOR_LATCH_Z
+			var start_high := -(upper.y) if front else DOOR_LATCH_Z
+			var end_low := DOOR_HINGE_Z if front else lower.y
+			var end_high := DOOR_HINGE_Z if front else upper.y
+			var start := axle - radius
+			var end := axle + radius
+			_rear_quad(mesh, Vector3(side * lower.x, lower.z, start_low),
+				Vector3(side * lower.x, lower.z, start), Vector3(side * upper.x, upper.z, start),
+				Vector3(side * upper.x, upper.z, start_high), paint, outward)
+			_rear_quad(mesh, Vector3(side * lower.x, lower.z, end),
+				Vector3(side * lower.x, lower.z, end_low), Vector3(side * upper.x, upper.z, end_high),
+				Vector3(side * upper.x, upper.z, end), paint, outward)
+			for segment in 12:
+				var a := PI * float(segment) / 12.0
+				var b := PI * float(segment + 1) / 12.0
+				var p := _wheel_arch_point(side, axle, radius, a, lower, upper)
+				var q := _wheel_arch_point(side, axle, radius, b, lower, upper)
+				_rear_quad(mesh, p, q, Vector3(side * upper.x, upper.z, q.z),
+					Vector3(side * upper.x, upper.z, p.z), paint, outward)
+				var inward := Vector3(-side * 0.065, 0.0, 0.0)
+				var into_opening := Vector3(0.0, lower.z - (p.y + q.y) * 0.5,
+					axle - (p.z + q.z) * 0.5)
+				_rear_quad(mesh, p, p + inward, q + inward, q, liner, into_opening)
+	mesh.index()
+	var fenders := MeshInstance3D.new()
+	fenders.name = "SurveyWheelFenders"
+	fenders.mesh = mesh.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.80
+	fenders.material_override = material
+	add_child(fenders)
+
+
+func _wheel_arch_point(side: float, axle: float, radius: float, angle: float,
+		lower: Vector4, upper: Vector4) -> Vector3:
+	var y := lower.z + radius * sin(angle)
+	var x := lerpf(lower.x, upper.x, inverse_lerp(lower.z, upper.z, y))
+	return Vector3(side * x, y, axle - radius * cos(angle))
 
 
 func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_paint: String) -> void:
