@@ -37,7 +37,7 @@ For the external comparison, use attributable footage of the original 2004 PS2 r
 
 Give the surveyor’s field cap a rounded cloth crown, a curved visor with receding corners, and a muted rear adjuster. Read the visor from the ordinary walking and entry cameras, including the low crouch through the car door. Keep both the walking and seated models fitted to the same shape.
 
-Give the surveyor’s utility vest a pair of raised front pockets and a slim rear notebook pocket. Keep them on the torso cloth surface and check their silhouette in both the chase view and the seated survey-car pose; they must not become bulky plates or move separately from the cloth.
+Give the surveyor’s utility vest a pair of raised front pockets and a slim rear notebook pocket. Give the canvas its own neck opening, curved armholes and bound hem, so a muted vest reads over the undershirt rather than as stripes painted on a single tunic. Keep them on the torso cloth surface and check their silhouette in both the chase view and the seated survey-car pose; they must not become bulky plates or move separately from the cloth.
 
 Give the older resident's work jacket a pale undershirt framed by folded collar edges, a closed button front at the waist, and a stitched back yoke. Check that the open collar reads on the normal sidewalk approach, including the 9 m walking-camera view. The layers belong to one continuous skinned garment; they do not need added geometry.
 

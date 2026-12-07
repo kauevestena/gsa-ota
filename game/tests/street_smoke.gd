@@ -1289,6 +1289,19 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
 	if torso.mesh.get_surface_count() != 1:
 		return _fail("Survey pockets added a separate draw surface")
+	var finish := torso.material_override as StandardMaterial3D
+	var image := finish.albedo_texture.get_image() if finish != null and finish.albedo_texture != null else null
+	if image == null or image.get_size() != Vector2i(96, 96) or not image.has_mipmaps():
+		return _fail("Field canvas must use the original single mipmapped atlas")
+	var bare_sleeve := image.get_pixel(0, 20).get_luminance()
+	var back_canvas := image.get_pixel(25, 20).get_luminance()
+	var painted_tape := image.get_pixel(17, 65).get_luminance()
+	var collar := image.get_pixel(72, 22).get_luminance()
+	var right_panel := image.get_pixel(82, 20).get_luminance()
+	print("Canvas contrast: rear %.3f, tape %.3f, collar %.3f" % [back_canvas - bare_sleeve, painted_tape - back_canvas, right_panel - collar])
+	if back_canvas - bare_sleeve < 0.09 or painted_tape - back_canvas < 0.12 or right_panel - collar < 0.09:
+		return _fail("Canvas, exposed undershirt, and tape need distinct readable tones")
+	print("GSA_OTA_LAYERED_FIELD_CANVAS_PASS")
 	var arrays := torso.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
