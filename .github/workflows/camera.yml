@@ -101,6 +101,25 @@ jobs:
               test -s "$GSA_OTA_STREET_CAPTURE/entry-$side-$pose.png"
             done
           done
+      - name: Verify and render survey-car exit from both sides
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/exit_motion_smoke.gd \
+            2>&1 | tee evidence/exit-motion-render.log
+          grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' evidence/exit-motion-render.log
+          grep -Fxq 'GSA_OTA_EXIT_BOTH_DOORS_BLOCKED_PASS' evidence/exit-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/exit-motion-render.log; then
+            exit 1
+          fi
+          for side in 0 1; do
+            for pose in 0 1 2; do
+              test -s "$GSA_OTA_STREET_CAPTURE/exit-$side-$pose.png"
+            done
+          done
       - name: Record continuous pedestrian motion from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

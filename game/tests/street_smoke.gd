@@ -3055,8 +3055,12 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	print("GSA_OTA_REVERSE_LENSES_PASS")
 	await _tap(KEY_E)
+	for frame in 120:
+		if walker.is_physics_processing():
+			break
+		await physics_frame
 	await process_frame
-	if car.occupied or not walker.visible or car._driver.visible:
+	if car.occupied or not walker.visible or car._driver.visible or not walker.is_physics_processing():
 		return _fail("The driver representation stayed visible after leaving the car")
 	print("GSA_OTA_SEATED_SURVEYOR_PASS")
 	if engine.playing or scrub.playing:
