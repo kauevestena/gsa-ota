@@ -531,7 +531,7 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 				summit = local
 	var shaped := false
 	match model.face_id:
-		0: shaped = low.z < -0.16 and high.y > 0.22
+		0: shaped = low.z < -0.16 and high.y > 0.22 and _verify_field_cap(crown)
 		1:
 			var hair := crown.get_node_or_null("HairShell") as MeshInstance3D
 			if hair == null:
@@ -556,6 +556,41 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
+
+
+func _verify_field_cap(crown: Node3D) -> bool:
+	var cap := crown.get_node_or_null("PanelFieldCap") as MeshInstance3D
+	if cap == null or crown.get_child_count() != 1 or cap.mesh.get_surface_count() != 1:
+		return _fail("Surveyor needs one fitted cap with a separate visor silhouette")
+	var faces := cap.mesh.get_faces()
+	if faces.size() > 192 * 3:
+		return _fail("Shaped field cap exceeded the two stock pieces' triangle budget")
+	var visor_center := -INF
+	var visor_side := -INF
+	var visor_reach := INF
+	var visor_tip := INF
+	var adjuster_width := 0.0
+	for vertex in faces:
+		if absf(vertex.x) < 0.004 and vertex.z < -0.175:
+			visor_center = maxf(visor_center, vertex.y)
+			visor_reach = minf(visor_reach, vertex.z)
+		if absf(vertex.x) > 0.074 and vertex.z < -0.11:
+			visor_side = maxf(visor_side, vertex.y)
+			visor_tip = minf(visor_tip, vertex.z)
+		if vertex.z > 0.087 and vertex.y < 0.155:
+			adjuster_width = maxf(adjuster_width, absf(vertex.x) * 2.0)
+	var array := cap.mesh.surface_get_arrays(0)
+	var paints: PackedColorArray = array[Mesh.ARRAY_COLOR]
+	var palette := {}
+	for shade in paints:
+		palette[shade] = true
+	if not is_finite(visor_side) or not is_finite(visor_center) or \
+			visor_center - visor_side < 0.017 or visor_tip - visor_reach < 0.055 or \
+			adjuster_width < 0.070 or palette.size() < 6:
+		return _fail("Surveyor cap lost its curved bill, fitted back strap or cloth panel tones")
+	print("GSA_OTA_PANEL_FIELD_CAP_PASS %.1f mm bill crown, %d triangles, one surface" %
+		[(visor_center - visor_side) * 1000.0, faces.size() / 3])
+	return true
 
 
 func _verify_hair_paint(model: StreetHuman) -> bool:

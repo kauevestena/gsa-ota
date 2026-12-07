@@ -1232,16 +1232,7 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 	headwear_id = ["field cap", "silver side sweep", "tight curls", "knit cap", "close crop", "ponytail"][face_id]
 	match face_id:
 		0:
-			var cap := _material(Color("#444c43"))
-			_form(crown, Vector3.ZERO, [
-				Vector4(0.138, 0.079, 0.091, 0.003), Vector4(0.165, 0.083, 0.093, 0.003),
-				Vector4(0.207, 0.073, 0.077, 0.010), Vector4(0.228, 0.034, 0.046, 0.011),
-				Vector4(0.231, 0.004, 0.007, 0.010)], cap, 12)
-			var bill := _pivot(crown, Vector3(0, 0.152, -0.087))
-			bill.rotation.x = -0.105
-			_form(bill, Vector3.ZERO, [
-				Vector4(-0.003, 0.073, 0.087, -0.002), Vector4(0.003, 0.075, 0.088, -0.002),
-				Vector4(0.007, 0.071, 0.085, -0.001)], _material(Color("#596054")), 12)
+			_field_cap(crown)
 		1:
 			_hair_shell(crown, [
 				Vector4(0.095, 0.084, 0.092, 0.002), Vector4(0.161, 0.088, 0.094, 0.005),
@@ -1285,6 +1276,104 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
 				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
 				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
+
+
+# One low-resolution cloth mesh: softly rounded crown, curved visor, and
+# a nape adjuster. All points are head-local, including the sewn bill root.
+func _field_cap(parent: Node3D) -> void:
+	var shell := SurfaceTool.new()
+	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profiles: Array[Vector4] = [
+		Vector4(0.138, 0.079, 0.091, 0.003),
+		Vector4(0.164, 0.083, 0.093, 0.003),
+		Vector4(0.200, 0.073, 0.080, 0.011),
+		Vector4(0.223, 0.044, 0.049, 0.013),
+		Vector4(0.230, 0.004, 0.007, 0.012),
+	]
+	var panels: Array[Color] = [Color("#475246"), Color("#505a4b"), Color("#495447"), Color("#444e43"),
+		Color("#4d594a"), Color("#536052")]
+	for row in range(profiles.size() - 1):
+		for slice in 12:
+			var corners := [Vector2i(row, slice), Vector2i(row, slice + 1),
+				Vector2i(row + 1, slice + 1), Vector2i(row + 1, slice)]
+			var points := PackedVector3Array()
+			var normals := PackedVector3Array()
+			for corner: Vector2i in corners:
+				var angle := TAU * corner.y / 12.0
+				points.append(_cap_panel_point(profiles[corner.x], angle, corner.x))
+				var before := maxi(0, corner.x - 1)
+				var after := mini(profiles.size() - 1, corner.x + 1)
+				var rise := _cap_panel_point(profiles[after], angle, after) - _cap_panel_point(profiles[before], angle, before)
+				var sweep := _cap_panel_point(profiles[corner.x], angle + 0.003, corner.x) - _cap_panel_point(profiles[corner.x], angle - 0.003, corner.x)
+				normals.append(rise.cross(sweep).normalized())
+			var panel := panels[slice >> 1]
+			for vertex in [0, 1, 2, 0, 2, 3]:
+				shell.set_normal(normals[vertex])
+				shell.set_color(panel.darkened(0.17) if row == 0 and vertex <= 1 else panel)
+				shell.add_vertex(points[vertex])
+	for slice in 12:
+		var angle := TAU * slice / 12.0
+		var next := TAU * (slice + 1) / 12.0
+		_cap_triangle(shell, Vector3(0, 0.231, 0.012), _cap_panel_point(profiles[4], angle, 4),
+			_cap_panel_point(profiles[4], next, 4), Vector3.UP, Color("#596454"))
+	# Garment backing stays open where it rests against the scalp.
+	var inset := Vector3(0.0, 0.145, 0.089)
+	_cap_quad(shell, inset + Vector3(-0.043, 0.0, -0.001), inset + Vector3(0.040, 0.0, -0.001),
+		inset + Vector3(0.041, 0.009, 0.002), inset + Vector3(-0.042, 0.009, 0.002), Vector3.BACK, Color("#646552"))
+	var buckle := inset + Vector3(0.014, -0.001, 0.004)
+	_cap_quad(shell, buckle + Vector3(-0.006, 0, 0), buckle + Vector3(0.006, 0, 0),
+		buckle + Vector3(0.006, 0.011, 0), buckle + Vector3(-0.006, 0.011, 0), Vector3.BACK, Color("#877d61"))
+	# The root is broad, sits into the crown and doesn't float during a
+	# crouch. The farther lip bows up at the middle and retreats at the tips.
+	for slice in 6:
+		var x := slice / 3.0 - 1.0
+		var next := (slice + 1) / 3.0 - 1.0
+		var a := _cap_visor_point(x, false)
+		var b := _cap_visor_point(next, false)
+		var c := _cap_visor_point(next, true)
+		var d := _cap_visor_point(x, true)
+		var down := Vector3.DOWN * 0.004
+		_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
+		_cap_quad(shell, a + down, b + down, c + down, d + down, Vector3.DOWN, Color("#3c463d"))
+		_cap_quad(shell, d, c, c + down, d + down, Vector3.FORWARD, Color("#85836a"))
+		if slice == 0:
+			_cap_quad(shell, a, d, d + down, a + down, Vector3.LEFT, Color("#5c6554"))
+		elif slice == 5:
+			_cap_quad(shell, b, c, c + down, b + down, Vector3.RIGHT, Color("#5c6554"))
+	var cloth := _material(Color.WHITE)
+	cloth.vertex_color_use_as_albedo = true
+	cloth.vertex_color_is_srgb = true
+	var cap := _finish_form(shell, parent, Vector3.ZERO, cloth)
+	cap.name = "PanelFieldCap"
+
+
+func _cap_panel_point(ring: Vector4, angle: float, row: int) -> Vector3:
+	var point := _vertex(ring, angle)
+	# A bit of crown rises behind the ear to make room for the nape strap.
+	point.y += 0.027 * pow(maxf(0.0, sin(angle)), 8.0) * maxf(0.0, 1.0 - row * 0.5)
+	return point
+
+
+func _cap_visor_point(x: float, lip: bool) -> Vector3:
+	if lip:
+		return Vector3(x * 0.076, 0.149 - 0.021 * x * x, -0.178 + 0.061 * x * x)
+	return Vector3(x * 0.071, 0.154 - 0.013 * x * x, -0.083 + 0.062 * x * x)
+
+
+func _cap_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
+		facing: Vector3, paint: Color) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	var corners := [a, b, c] if normal.dot(facing) > 0.0 else [a, c, b]
+	for corner: Vector3 in corners:
+		tool.set_normal(normal if normal.dot(facing) > 0.0 else -normal)
+		tool.set_color(paint)
+		tool.add_vertex(corner)
+
+
+func _cap_quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		facing: Vector3, paint: Color) -> void:
+	_cap_triangle(tool, a, b, c, facing, paint)
+	_cap_triangle(tool, a, c, d, facing, paint)
 
 
 func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int, scalp := PackedVector3Array()) -> void:
