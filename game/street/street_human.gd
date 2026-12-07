@@ -1215,9 +1215,9 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 				Vector4(0.242, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
 		2:
 			_hair_shell(crown, [
-				Vector4(0.099, 0.082, 0.091, 0.003), Vector4(0.168, 0.098, 0.101, 0.008),
-				Vector4(0.224, 0.092, 0.088, 0.013), Vector4(0.258, 0.060, 0.066, 0.012),
-				Vector4(0.274, 0.025, 0.030, 0.009), Vector4(0.279, 0.004, 0.006, 0.008)],
+				Vector4(0.105, 0.080, 0.087, 0.004), Vector4(0.156, 0.082, 0.085, 0.005),
+				Vector4(0.192, 0.077, 0.079, 0.008), Vector4(0.219, 0.053, 0.057, 0.007),
+				Vector4(0.235, 0.029, 0.033, 0.006), Vector4(0.246, 0.005, 0.006, 0.006)],
 				paint, 2, 24)
 		3:
 			var knit := _material(Color("#56535b"))
@@ -1336,8 +1336,10 @@ static func _hair_map(style: int) -> ImageTexture:
 				1: # Broad locks swept toward the part.
 					var swept := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
 					grain = 0.090 * cos(7.0 * swept) + 0.055 * cos(13.0 * swept - 0.5)
-				2: # Offset clusters rather than parallel stripes.
-					grain = 0.059 * sin(9.0 * theta + 13.0 * v) * cos(7.0 * theta - 17.0 * v) 						+ 0.060 * cos(8.0 * theta + 4.0 * v) + 0.027 * sin(23.0 * theta - 8.0 * v)
+				2: # Quiet highlights on curl clusters, darker into the roots.
+					grain = 0.050 * sin(9.0 * theta + 13.0 * v) * cos(7.0 * theta - 17.0 * v) \
+						+ 0.048 * cos(8.0 * theta + 4.0 * v) + 0.024 * sin(23.0 * theta - 8.0 * v)
+					grain += 0.063 * smoothstep(0.10, 0.48, v) * cos(6.0 * theta + 1.6 * v)
 				3: # Crop fades toward skin at the temples and nape.
 					grain = 0.046 * cos(17.0 * theta + 6.0 * v) * sin(29.0 * v - 7.0 * theta) 						+ 0.082 * (1.0 - smoothstep(0.0, 0.34, v))
 				4: # Gathered toward the tie at the back.
@@ -1386,10 +1388,24 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
-	elif style == 2 and row > 0 and row < 5:
-		# Broad connected lobes read as curls even under the low-poly lighting.
-		var curl := 0.009 * sin(8.0 * theta + 0.56 * row) + 0.005 * cos(5.0 * theta - 1.3 * row)
-		point += Vector3(cos(theta) * curl, 0.78 * curl, sin(theta) * curl)
+	elif style == 2:
+		var front := maxf(0.0, -sin(theta))
+		var curl_angle := theta + 0.09 * sin(2.0 * theta + 0.4) + 0.045 * row
+		if row == 0:
+			var fringe := absf(cos(3.0 * curl_angle))
+			point.y += 0.010 * front - (0.006 + 0.020 * fringe * fringe) * front
+			point.z -= 0.005 * fringe * front
+		elif row < 5:
+			# Stagger the tight sides and the shorter, rounder crown.
+			# Deep grooves terminate above the fringe and below the tip.
+			var row_phase: float = [0.0, -0.10, -0.22, 0.12, 0.21][row]
+			var lobe := clampf(0.50 + 0.50 * cos(6.0 * (curl_angle + row_phase)), 0.0, 1.0)
+			var growth := 0.90 + 0.10 * sin(2.0 * theta + 0.65 * row)
+			var rise: float = [0.0, 0.002, 0.012, 0.021, 0.017][row]
+			var depth: float = [0.0, 0.005, 0.022, 0.023, 0.013][row]
+			var outward := depth * (lobe * growth - 0.20)
+			point += Vector3(cos(theta) * outward, rise * (lobe - 0.26), sin(theta) * outward)
+
 	return point
 
 

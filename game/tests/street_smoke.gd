@@ -544,8 +544,12 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 				silver.get_luminance() > 0.42 and front_temple > 0.141 and front_temple < 0.171
 			print("Older resident crown: %.1f mm temple, %.1f mm height, %.2f luminance" % \
 				[front_temple * 1000.0, high.y * 1000.0, silver.get_luminance()])
-		2: shaped = high.x - low.x > 0.18 and high.y > 0.267 and \
-			model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
+		2:
+			# Curly hair retains breadth, but its tip stays closer to the scalp
+			# than the former tall, vertical-sided mass.
+			print("Commuter crown: %.1f mm high, %.1f mm wide" % [high.y * 1000.0, (high.x - low.x) * 1000.0])
+			shaped = high.x - low.x > 0.165 and high.y > 0.243 and high.y < 0.256 and \
+				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
 		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
@@ -596,9 +600,30 @@ func _verify_hair_paint(model: StreetHuman) -> bool:
 		var u := Vector3(uv[indices[j]].x, uv[indices[j + 1]].x, uv[indices[j + 2]].x)
 		if maxf(u.x, maxf(u.y, u.z)) - minf(u.x, minf(u.y, u.z)) > 0.08:
 			return _fail("Hair UVs smear a triangle across the wraparound seam")
+	if model.face_id == 2 and not _verify_curl_fringe(points, uv):
+		return false
 	if model.face_id == 4 and not _verify_close_crop(model, shell):
 		return false
 	return true
+
+
+func _verify_curl_fringe(points: PackedVector3Array, uv: PackedVector2Array) -> bool:
+	# Trace the outer edge of the wrapped lower row, not the inward-facing
+	# return strip. Either side of the forehead must dip into a lock.
+	var samples := PackedFloat32Array([-INF, -INF, -INF])
+	var angles := [16.0 / 24.0, 18.0 / 24.0, 20.0 / 24.0]
+	for i in uv.size():
+		if not is_equal_approx(uv[i].y, 0.5 / 32.0):
+			continue
+		for j in samples.size():
+			if is_equal_approx(uv[i].x, angles[j]):
+				samples[j] = maxf(samples[j], points[i].y)
+	if not is_finite(samples[0]) or not is_finite(samples[1]) or not is_finite(samples[2]):
+		return _fail("Missing commuter fringe edge samples")
+	var left := samples[1] - samples[0]
+	var right := samples[1] - samples[2]
+	print("Commuter fringe: %.1f / %.1f mm below the central hairline" % [left * 1000.0, right * 1000.0])
+	return (left >= 0.016 and right >= 0.016) or _fail("Commuter fringe reads as one flat cap edge")
 
 
 func _verify_close_crop(model: StreetHuman, shell: MeshInstance3D) -> bool:
