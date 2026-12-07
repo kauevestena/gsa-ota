@@ -35,7 +35,8 @@ func _run() -> void:
 	if not SatchelCheck.verify(current_scene.get_node("Pedestrians").get_child(1)):
 		quit(1)
 		return
-	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian):
+	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian) or \
+			not _verify_corner_clearance(current_scene.get_node("Pedestrians").get_child(3)):
 		quit(1)
 		return
 	if not _verify_foot_contacts() or not _verify_swing_boundaries() or \
@@ -2270,15 +2271,16 @@ func _verify_foot_contacts() -> bool:
 	var intervals := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		for leg in 2:
-			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
+		for index in actor._legs.size():
+			var leg := actor._legs[index]
+			var return_offset := leg.starts_at
 			var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 			var previous_stance := [false, false]
 			for frame in 121:
-				var onwards := 3.0 + float(frame) * 0.019
-				actor._sample_pose(return_offset + actor._time_at_distance(onwards))
+				var onwards := minf(3.0, leg.length * 0.27) + float(frame) * 0.019
+				actor._sample_pose(return_offset + actor._time_at_distance(leg, onwards))
 				for side in 2:
-					var phase := fposmod(model.route_gait(onwards, actor._route_length).x + side * 0.5, 1.0)
+					var phase := fposmod(model.route_gait(onwards, leg.length).x + side * 0.5, 1.0)
 					var ankle := model._ankles[side]
 					var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
 					var toe_gap := ankle.to_global(Vector3(0, -StreetHuman.SOLE_HEIGHT, -0.183)).y - actor.global_position.y
@@ -2311,19 +2313,21 @@ func _verify_swing_boundaries() -> bool:
 	var samples := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		var at_five := model.route_gait(5.0, actor._route_length)
-		var stride := at_five.z * model.scale.x
-		for leg in 2:
-			var return_offset := float(leg) * (actor._travel_time + actor._turn_time)
+		for index in actor._legs.size():
+			var leg := actor._legs[index]
+			var probe := minf(5.0, leg.length * 0.35)
+			var gait := model.route_gait(probe, leg.length)
+			var stride := gait.z * model.scale.x
+			var return_offset := leg.starts_at
 			for side in 2:
-				var cycle := at_five.x + float(side) * 0.5
-				var cycle_start := 5.0 + (ceilf(cycle) - cycle) * stride
+				var cycle := gait.x + float(side) * 0.5
+				var cycle_start := probe + (ceilf(cycle) - cycle) * stride
 				for boundary: float in [StreetHuman.STANCE_FRACTION, 1.0]:
-					var time_at := return_offset + actor._time_at_distance(cycle_start + boundary * stride)
+					var time_at := return_offset + actor._time_at_distance(leg, cycle_start + boundary * stride)
 					var lift_off := boundary < 1.0
 					var swing_side := 1.0 if lift_off else -1.0
 					var ankle := model._ankles[side]
-					var direction := actor.start.direction_to(actor.finish) * (1.0 if leg == 0 else -1.0)
+					var direction := leg.start.direction_to(leg.finish)
 					actor._sample_pose(time_at)
 					var at_contact := ankle.global_position
 					actor._sample_pose(time_at - swing_side / 60.0)
@@ -2336,14 +2340,14 @@ func _verify_swing_boundaries() -> bool:
 					if plant_shift > 0.001 or swing_step > 0.010 or swing_step < 0.002 or \
 						substep > 0.0002 or substep < -0.00002 or rise < 0.001:
 						return _fail("Shoe snapped into or out of stance: %s, leg %d, side %d, lift-off %s, " %
-							[model.outfit_id, leg, side, lift_off] +
+							[model.outfit_id, index, side, lift_off] +
 							"plant %.3f, swing %.3f, substep %.3f, rise %.3f mm" %
 							[plant_shift * 1000.0, swing_step * 1000.0, substep * 1000.0, rise * 1000.0])
 					worst_step = maxf(worst_step, swing_step)
 					worst_substep = maxf(worst_substep, substep)
 					samples += 1
 		actor._sample_pose(actor._elapsed)
-	if samples != 40:
+	if samples != 48:
 		return _fail("Shoe boundary audit lost a resident, direction, foot or stance transition")
 	print("Shoe swing starts and finishes smoothly (%d contacts): max %.2f mm / 60 Hz frame, %.3f mm / tenth-frame." %
 		[samples, worst_step * 1000.0, worst_substep * 1000.0])
@@ -2359,17 +2363,18 @@ func _verify_ramp_footfalls() -> bool:
 	var contacts := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		for leg in 2:
-			var offset := float(leg) * (actor._travel_time + actor._turn_time)
+		for index in actor._legs.size():
+			var leg := actor._legs[index]
+			var offset := leg.starts_at
 			for settling in [false, true]:
-				var start := actor._travel_time - actor._ease_time if settling else 0.0
+				var start := leg.travel_time - leg.ease_time if settling else 0.0
 				var planted_before: Array[bool] = [false, false]
 				var previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 				for step in range(1, 65):
-					var elapsed := start + actor._ease_time * float(step) / 65.0
+					var elapsed := start + leg.ease_time * float(step) / 65.0
 					actor._sample_pose(offset + elapsed)
-					var walked := actor.position.distance_to(actor.finish if leg == 1 else actor.start)
-					var cycle := model.route_gait(walked, actor._route_length).x
+					var walked := actor.position.distance_to(leg.start)
+					var cycle := model.route_gait(walked, leg.length).x
 					var full_sole := false
 					for side in 2:
 						var ankle := model._ankles[side]
@@ -2389,7 +2394,7 @@ func _verify_ramp_footfalls() -> bool:
 						planted_before[side] = planted
 					if not full_sole:
 						return _fail("Both feet left the sidewalk on a walking ramp: " + model.outfit_id)
-				var at := offset + (actor._travel_time if settling else 0.0)
+				var at := offset + (leg.travel_time if settling else 0.0)
 				actor._sample_pose(at - 0.001)
 				var left := model._ankles[0].global_position
 				var right := model._ankles[1].global_position
@@ -2411,9 +2416,10 @@ func _verify_planted_endpoint_turns() -> bool:
 	var smallest_lift := INF
 	var measured := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
-		for leg in 2:
-			var begins := actor._travel_time + leg * (actor._travel_time + actor._turn_time)
-			var first := (actor.variant + leg) % 2
+		for index in actor._legs.size():
+			var leg := actor._legs[index]
+			var begins := leg.starts_at + leg.travel_time
+			var first := (actor.variant + index) % 2
 			for stage in 3:
 				var airborne := 1 - first if stage == 1 else first
 				var support := 1 - airborne
@@ -2421,7 +2427,7 @@ func _verify_planted_endpoint_turns() -> bool:
 				var contact := PackedVector3Array()
 				for frame in range(1, 41):
 					var turn_phase := (stage + float(frame) / 41.0) / 3.0
-					actor._sample_pose(begins + turn_phase * actor._turn_time)
+					actor._sample_pose(begins + turn_phase * leg.turn_time)
 					var feet := [actor._avatar._ankles[support], actor._avatar._ankles[airborne]]
 					for i in 2:
 						var ankle: Node3D = feet[i]
@@ -2443,7 +2449,7 @@ func _verify_planted_endpoint_turns() -> bool:
 							max_clearance = maxf(max_clearance, lowest)
 				smallest_lift = minf(smallest_lift, max_clearance)
 		actor._sample_pose(actor._elapsed)
-	if measured != 1170 or maximum_slide > 0.001 or smallest_lift < 0.056:
+	if measured != 1404 or maximum_slide > 0.001 or smallest_lift < 0.056:
 		return _fail("Pedestrian endpoint turn moved support %.4f m; weakest swing cleared %.3f m over %d samples" %
 			[maximum_slide, smallest_lift, measured])
 	print("Pedestrian endpoint turns: %.5f m supporting foot drift, at least %.3f m swing lift over %d checks" %
@@ -2458,12 +2464,13 @@ func _verify_turn_balance() -> bool:
 	var transfers := 0
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
-		for leg in 2:
-			var begins := actor._travel_time + leg * (actor._travel_time + actor._turn_time)
-			var first := (actor.variant + leg) % 2
+		for index in actor._legs.size():
+			var leg := actor._legs[index]
+			var begins := leg.starts_at + leg.travel_time
+			var first := (actor.variant + index) % 2
 			for stage in 3:
 				var support := first if stage == 1 else 1 - first
-				actor._sample_pose(begins + (stage + 0.5) * actor._turn_time / 3.0)
+				actor._sample_pose(begins + (stage + 0.5) * leg.turn_time / 3.0)
 				var arm_counter := model._shoulders[support].rotation.x - model._shoulders[1 - support].rotation.x
 				var planted_elbow := model._arm_rigs[support].get_bone_pose_rotation(1).get_angle()
 				var swing_elbow := model._arm_rigs[1 - support].get_bone_pose_rotation(1).get_angle()
@@ -2480,14 +2487,14 @@ func _verify_turn_balance() -> bool:
 				largest_shift = maxf(largest_shift, advance)
 				transfers += 1
 			for handover in [1.0 / 3.0, 2.0 / 3.0]:
-				actor._sample_pose(begins + (handover - 0.001) * actor._turn_time)
+				actor._sample_pose(begins + (handover - 0.001) * leg.turn_time)
 				var prior: Array[float] = [model._shoulders[0].rotation.x, model._shoulders[1].rotation.x]
-				actor._sample_pose(begins + (handover + 0.001) * actor._turn_time)
+				actor._sample_pose(begins + (handover + 0.001) * leg.turn_time)
 				for side in 2:
 					if absf(model._shoulders[side].rotation.x - prior[side]) > 0.013:
 						return _fail("The counterbalancing arms snapped at a two-foot handover")
 		actor._sample_pose(actor._elapsed)
-	if transfers != 30:
+	if transfers != 36:
 		return _fail("Missed a pedestrian turn in the weight transfer check")
 	print("Chest shifted %.3f–%.3f m toward the support shoe across %d transfers." %
 		[smallest_shift, largest_shift, transfers])
@@ -2518,11 +2525,11 @@ func _capture_turn_poses(view: SubViewport, camera: Camera3D) -> bool:
 		actor.jacket = Color("#735049")
 		view.add_child(actor)
 		actor.set_process(false)
-		var at: float = [actor._travel_time - 0.24,
-			actor._travel_time + actor._turn_time * 0.15,
-			actor._travel_time + actor._turn_time * 0.50,
-			actor._travel_time + actor._turn_time * 0.84,
-			actor._travel_time + actor._turn_time + 0.24][i]
+		var at: float = [actor._legs[0].travel_time - 0.24,
+			actor._legs[0].travel_time + actor._legs[0].turn_time * 0.15,
+			actor._legs[0].travel_time + actor._legs[0].turn_time * 0.50,
+			actor._legs[0].travel_time + actor._legs[0].turn_time * 0.84,
+			actor._legs[0].travel_time + actor._legs[0].turn_time + 0.24][i]
 		actor._sample_pose(at)
 	for frame in 6:
 		await process_frame
@@ -2554,11 +2561,11 @@ func _verify_oficina_clearance(resident: Pedestrian) -> bool:
 	if facade.is_empty() or poles.size() != 2:
 		return _fail("Could not measure Oficina trim and sidewalk posts")
 	var margins := Vector3(INF, INF, INF)
-	var half := resident._travel_time + resident._turn_time
+	var half := resident._legs[0].travel_time + resident._legs[0].turn_time
 	for direction in 2:
 		for frame in 80:
-			var local_time := float(frame) / 64.0 * resident._travel_time if frame < 64 else \
-				resident._travel_time + (float(frame) - 64.0) / 16.0 * resident._turn_time
+			var local_time := float(frame) / 64.0 * resident._legs[0].travel_time if frame < 64 else \
+				resident._legs[0].travel_time + (float(frame) - 64.0) / 16.0 * resident._legs[0].turn_time
 			resident._sample_pose(direction * half + local_time)
 			for part: MeshInstance3D in resident._avatar.find_children("*", "MeshInstance3D", true, false):
 				var arrays := part.mesh.surface_get_arrays(0)
@@ -2597,9 +2604,36 @@ func _verify_oficina_clearance(resident: Pedestrian) -> bool:
 	return true
 
 
+func _verify_corner_clearance(resident: Pedestrian) -> bool:
+	var pavement: MeshInstance3D = current_scene.get_node("BlockSidewalk")
+	var bounds := pavement.global_transform * pavement.get_aabb()
+	var margin := INF
+	var corners := 0
+	for leg in resident._legs:
+		if absf(leg.turn_angle) > PI * 0.75:
+			continue
+		if not is_equal_approx(leg.turn_angle, PI * (0.5 if corners == 0 else -0.5)):
+			return _fail("The north corner must be traversed in opposite directions")
+		corners += 1
+		for frame in 91:
+			var time := leg.starts_at + leg.travel_time - 0.30 + float(frame) / 90.0 * (leg.turn_time + 0.60)
+			resident._sample_pose(time)
+			for shoe: Node3D in resident._avatar._ankles:
+				for depth: float in [-0.183, 0.069]:
+					for side: float in [-0.075, 0.075]:
+						var sole := shoe.to_global(Vector3(side, -StreetHuman.SOLE_HEIGHT, depth))
+						margin = minf(margin, minf(bounds.end.x - sole.x, sole.z - bounds.position.z))
+	resident._sample_pose(resident._elapsed)
+	if corners != 2 or margin < 0.25:
+		return _fail("North corner did not keep both shoes away from the road")
+	print("North corner: both directions kept shoe edges at least %.2f m inside the curb." % margin)
+	print("GSA_OTA_RESIDENT_CORNER_CLEARANCE_PASS")
+	return true
+
+
 func _verify_pedestrian_turn(pedestrian: Pedestrian) -> bool:
-	var travel := pedestrian._travel_time
-	var turn := pedestrian._turn_time
+	var travel := pedestrian._legs[0].travel_time
+	var turn := pedestrian._legs[0].turn_time
 	var epsilon := 0.025
 	pedestrian._sample_pose(travel - 2.0 * epsilon)
 	var early := pedestrian.position

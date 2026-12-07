@@ -92,7 +92,7 @@ func _run() -> void:
 		return
 	resident.set_process(false)
 	resident.set_physics_process(false)
-	model.walk(0.0, 0.0, resident._route_length)
+	model.walk(0.0, 0.0, resident._legs[0].length)
 	for tick in 44:
 		await physics_frame
 	if tail.rotation.length() > 0.006:

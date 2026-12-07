@@ -247,6 +247,22 @@ jobs:
               test -s "$GSA_OTA_STREET_CAPTURE/sidewalk-yield-$leg-$pose.png"
             done
           done
+      - name: Verify the north corner from the ordinary walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 155s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/pedestrian_corner_smoke.gd \
+            2>&1 | tee evidence/pedestrian-corner-render.log
+          grep -Fxq 'GSA_OTA_RESIDENT_CORNER_PASS' evidence/pedestrian-corner-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/pedestrian-corner-render.log; then
+            exit 1
+          fi
+          for pose in 0 1 2; do
+            test -s "$GSA_OTA_STREET_CAPTURE/resident-corner-$pose.png"
+          done
       - name: Verify tied hair in the walking and turnaround views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
