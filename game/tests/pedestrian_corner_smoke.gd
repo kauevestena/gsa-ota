@@ -6,6 +6,9 @@ const CORNER := Vector3(14.55, 0.06, -20.65)
 
 
 func _run() -> void:
+	if not _capture_dir.is_empty() and DisplayServer.get_name() == "headless":
+		_fail("Corner capture requires a graphical display")
+		return
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
@@ -14,9 +17,13 @@ func _run() -> void:
 	var model: Node3D = resident.get_node("StreetHuman")
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var camera := root.get_camera_3d()
-	# The east lane is clear of parked cars, posts, and building fronts.
+	# Run all 1,044 keyboard ticks, but don't draw the unrecorded approach
+	# on the software renderer. Resume normal drawing before camera review.
+	var was_rendering := RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled = false
 	await _take_leg(KEY_D, 504)
 	await _take_leg(KEY_W, 540)
+	RenderingServer.render_loop_enabled = was_rendering
 	if absf(walker.global_position.x - 17.8) > 0.4 or absf(walker.global_position.z + 17.5) > 0.4:
 		_fail("Could not reach the north corner: %s" % walker.global_position)
 		return
