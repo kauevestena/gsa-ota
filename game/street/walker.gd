@@ -7,6 +7,7 @@ const WALK_SPEED := 4.5
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 const DOOR_APPROACH_SPEED := 2.15
+const STOP_STEP := 0.19
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -22,6 +23,9 @@ var _capsule := CapsuleShape3D.new()
 var _footsteps: FootstepAudio
 var _door_walk_start := Vector3.ZERO
 var _door_walk_distance := 0.0
+var _stop_seconds := -1.0
+var _stop_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var _stop_first := 0
 
 
 func _ready() -> void:
@@ -48,6 +52,7 @@ func set_riding(riding: bool) -> void:
 	visible = not riding
 	velocity = Vector3.ZERO
 	if riding:
+		_stop_seconds = -1.0
 		_stride = 0.0
 		_clear_contacts()
 		_cut_dip = 0.0
@@ -68,6 +73,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_stop_seconds = -1.0
 	set_physics_process(false)
 	velocity = Vector3.ZERO
 	_clear_contacts()
@@ -144,12 +150,18 @@ func _physics_process(delta: float) -> void:
 		var heading := atan2(-displacement.x, -displacement.z)
 		var error := absf(angle_difference(_avatar.rotation.y, heading))
 		alignment = 1.0 - smoothstep(0.12, 0.85, error)
+	if movement != Vector3.ZERO or not is_on_floor():
+		_stop_seconds = -1.0
+	elif not moving and _gait > 0.96 and _stop_seconds < 0.0:
+		_start_jog_stop()
 	_gait = move_toward(_gait, float(moving), delta * 8.0)
 	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
 	var jog_strength := _gait * maxf(alignment, support_weight)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
 	_avatar.jog(_stride, jog_strength, _cut_dip)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
+	if _stop_seconds >= 0.0:
+		_settle_jog_stop(delta)
 	var contact := _contact_index(_stride)
 	if _footsteps != null and is_on_floor() and contact > old_contact and alignment > 0.55 and _gait > 0.45:
 		_footsteps.landing(contact % 2 == 0)
@@ -164,6 +176,41 @@ func _physics_process(delta: float) -> void:
 		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
 		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
 	_update_camera(delta)
+
+
+# Let the collision body stop immediately; only the visible feet take the
+# final steps. Preserve the lower shoe while the other comes under the hip.
+func _start_jog_stop() -> void:
+	_stop_seconds = 0.0
+	for side in 2:
+		_stop_at[side] = _avatar._ankles[side].global_transform
+	_stop_first = 0 if _stop_at[0].origin.y > _stop_at[1].origin.y else 1
+
+
+func _settle_jog_stop(delta: float) -> void:
+	_stop_seconds += delta
+	var targets: Array[Transform3D] = []
+	var support := 0.0
+	for side in 2:
+		var offset := 0.0 if side == _stop_first else STOP_STEP
+		var u := clampf((_stop_seconds - offset) / STOP_STEP, 0.0, 1.0)
+		var neutral := _avatar.global_transform * Transform3D(Basis.IDENTITY, Vector3(
+			_avatar._hips[side].position.x, StreetHuman.SOLE_HEIGHT, _avatar._hips[side].position.z))
+		# Lift before translating; a grounded sole should not scuff sideways.
+		var t := _stop_at[side].interpolate_with(neutral, smoothstep(0.23, 0.77, u))
+		t.origin.y = lerpf(_stop_at[side].origin.y, neutral.origin.y, smoothstep(0.0, 1.0, u))
+		t.origin.y += 0.082 * pow(sin(PI * u), 2.0)
+		targets.append(t)
+		support = maxf(support, _avatar.jog_support_drop(side, t))
+	if not is_finite(support) or support > 0.14:
+		_stop_seconds = -1.0
+		return
+	_avatar._leg_rig.position.y -= support
+	_avatar._body.position.y -= support
+	for side in 2:
+		_avatar.hold_jog_shoe(side, targets[side])
+	if _stop_seconds >= 2.0 * STOP_STEP:
+		_stop_seconds = -1.0
 
 
 func _clear_contacts() -> void:
