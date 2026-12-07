@@ -1,0 +1,123 @@
+extends SceneTree
+## Put the live Walker in the resident's ordinary path, then step aside.
+const Pedestrian = preload("res://street/pedestrian.gd")
+const Walker = preload("res://street/walker.gd")
+const StreetHuman = preload("res://street/street_human.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker: Walker = current_scene.get_node("Walker")
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(2)
+	var camera := root.get_camera_3d()
+	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
+	if not await _case(walker, resident, camera, false, capture) or \
+			not await _case(walker, resident, camera, true, capture):
+		quit(1)
+		return
+	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
+	quit()
+
+
+func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
+		return_leg: bool, capture: String) -> bool:
+	var revision := "return" if return_leg else "outbound"
+	# Test both approaches on the open Mercado sidewalk. The return
+	# fixture starts on the real route, north of the encounter.
+	if return_leg:
+		resident._elapsed = resident._travel_time + resident._turn_time + resident._time_at_distance(2.4)
+		resident._sample_pose(resident._elapsed)
+	var longitudinal := -10.0
+	var direction := 1.0 if return_leg else -1.0
+	# Leave a slight camera-visible offset without moving outside the path.
+	walker.global_position = Vector3(resident.start.x + 0.23, 0.962, longitudinal)
+	walker.velocity = Vector3.ZERO
+	for tick in 12:
+		await physics_frame
+	var minimum_gap := INF
+	var held_frames := 0
+	var upper_motion := 0.0
+	var planted_drift := 0.0
+	var prior_rate := 1.0
+	var max_brake := 0.0
+	var first_feet := PackedVector3Array()
+	var first_head := Vector3.ZERO
+	for tick in 570:
+		await physics_frame
+		if camera != root.get_camera_3d() or not walker.is_on_floor():
+			push_error("Fixture left the production walking camera or sidewalk")
+			return false
+		minimum_gap = minf(minimum_gap, _gap(walker, resident))
+		max_brake = maxf(max_brake, prior_rate - resident._yield_rate)
+		prior_rate = resident._yield_rate
+		if resident._yield_mark < 0.0 or resident._yield_rate > 0.0:
+			continue
+		var model := resident._avatar
+		var feet := PackedVector3Array()
+		for ankle: Node3D in model._ankles:
+			var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+			if absf(sole.y - resident.global_position.y) > 0.008:
+				push_error("Resident waited with a shoe off the pavement")
+				return false
+			feet.append(sole)
+		if held_frames == 0:
+			first_feet = feet
+			first_head = model._head_pivot.global_position
+		for side in 2:
+			planted_drift = maxf(planted_drift, first_feet[side].distance_to(feet[side]))
+		upper_motion = maxf(upper_motion, first_head.distance_to(model._head_pivot.global_position))
+		held_frames += 1
+		if held_frames == 90:
+			break
+	var held_at := resident.global_position
+	if not capture.is_empty():
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-held.png" % revision)) != OK:
+			push_error("Could not save the held sidewalk camera pose")
+			return false
+	print("%s: gap %.1f mm, held %d frames, sole drift %.3f mm, head motion %.1f mm, max rate drop %.3f" % [
+		revision, minimum_gap * 1000.0, held_frames, planted_drift * 1000.0, upper_motion * 1000.0, max_brake])
+	if minimum_gap < 0.70 or minimum_gap > 1.22 or held_frames < 90 or \
+			planted_drift > 0.002 or upper_motion < 0.002 or max_brake > 0.19:
+		push_error("Resident did not ease into a planted wait before the surveyor")
+		return false
+	_key(KEY_D, true)
+	for tick in 19:
+		await physics_frame
+	_key(KEY_D, false)
+	var walker_clear := walker.global_position.x - resident.start.x
+	for tick in 116:
+		await physics_frame
+	var passed := (resident.global_position.z - longitudinal) * direction
+	var advance := (resident.global_position.z - held_at.z) * direction
+	print("%s: surveyor moved clear %.3f m; resident resumed %.3f m, passed %.3f m" % [
+		revision, walker_clear, advance, passed])
+	if walker_clear < 1.0 or passed < 0.55 or advance < 1.55 or resident._yield_rate < 0.999 or \
+			not is_equal_approx(resident.global_position.x, held_at.x):
+		push_error("Resident did not resume the ordinary sidewalk path when the player moved aside")
+		return false
+	if not capture.is_empty():
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-cleared.png" % revision)) != OK:
+			push_error("Could not save the cleared sidewalk camera pose")
+			return false
+	return true
+
+
+func _gap(a: Node3D, b: Node3D) -> float:
+	var delta := a.global_position - b.global_position
+	return Vector2(delta.x, delta.z).length()
+
+
+func _key(code: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.pressed = pressed
+	Input.parse_input_event(event)

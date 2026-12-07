@@ -96,6 +96,10 @@ grep -Fxq 'GSA_OTA_WALL_JOG_PASS' "$evidence/walk-wall-gait.log"
 grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' "$evidence/walk-wall-gait.log"
 run jog-stop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_stop_smoke.gd
 grep -Fxq 'GSA_OTA_PLANTED_JOG_STOP_PASS' "$evidence/jog-stop.log"
+run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
+grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"
+run pedestrian-yield-30.log "$godot" --headless --fixed-fps 30 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
+grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield-30.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_SURVEY_DELIVERED' "$evidence/street-survey.log"
 grep -Fxq 'GSA_OTA_SAVED_SHOT_GLANCE_PASS' "$evidence/street-survey.log"

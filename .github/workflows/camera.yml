@@ -187,6 +187,24 @@ jobs:
               test -s "$GSA_OTA_STREET_CAPTURE/jog-stop-$angle-$frame.png"
             done
           done
+      - name: Verify sidewalk encounters from the ordinary walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 100s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/pedestrian_yield_smoke.gd \
+            2>&1 | tee evidence/pedestrian-yield-render.log
+          grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' evidence/pedestrian-yield-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/pedestrian-yield-render.log; then
+            exit 1
+          fi
+          for leg in outbound return; do
+            for pose in held cleared; do
+              test -s "$GSA_OTA_STREET_CAPTURE/sidewalk-yield-$leg-$pose.png"
+            done
+          done
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
