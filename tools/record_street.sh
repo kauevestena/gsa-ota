@@ -20,7 +20,9 @@ app=${GODOT:-godot}
   printf 'Renderer: GL Compatibility; 30 FPS; normal keyboard actions. Encoded size reported below.\n'
   printf 'Route: title, walk, four corners, brake and capture, recollect, deliver, return to title.\n'
 } | tee "$out/review-route.log"
-timeout 210s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
+# Software rendering can reach the final route marker just beyond 210 s.
+# Keep the recording finite, with room for the title return and AVI close.
+timeout 300s xvfb-run -a -s '-screen 0 1280x720x24' "$app" \
   --display-driver x11 --audio-driver Dummy --fixed-fps 30 --resolution 800x450 \
   --write-movie "$runtime/route.avi" --path "$root/game" \
   --script res://tests/drive_survey_smoke.gd -- --review-route \
