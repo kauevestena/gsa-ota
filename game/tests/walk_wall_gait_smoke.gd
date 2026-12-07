@@ -21,7 +21,8 @@ func _run() -> void:
 	if not await _probe(walker, camera, "open diagonal", Vector3(-24.0, 0.9, 5.0), KEY_W, 4.5, false) or \
 		not await _probe(walker, camera, "north along facade", Vector3(-14.35, 0.9, 5.0), KEY_W, 4.5 / sqrt(2.0), true) or \
 		not await _probe(walker, camera, "south along facade", Vector3(-14.35, 0.9, -4.0), KEY_S, 4.5 / sqrt(2.0), true) or \
-		not await _probe(walker, camera, "blocked head-on", Vector3(-14.35, 0.9, 4.0), 0, 0.0, true):
+		not await _probe(walker, camera, "blocked head-on", Vector3(-14.35, 0.9, 4.0), 0, 0.0, true) or \
+		not await _probe_blocked_corner(walker, camera):
 		quit(1)
 		return
 	print("GSA_OTA_WALL_JOG_PASS")
@@ -80,6 +81,72 @@ func _probe(walker: Walker, camera: Camera3D, label: String, spawn: Vector3,
 		push_error("Wall-jog pose or movement regression: " + summary)
 		return false
 	return true
+
+
+func _probe_blocked_corner(walker: Walker, camera: Camera3D) -> bool:
+	# Two neutral test-only walls on the street slab keep the physics, rig,
+	# keyboard and ordinary camera live without changing any city collider.
+	_wall(Vector3(5.60, 1.0, 52.4), Vector3(0.20, 2.0, 3.0))
+	_wall(Vector3(4.50, 1.0, 51.40), Vector3(3.0, 2.0, 0.20))
+	walker.global_position = Vector3(4.68, 0.902, 51.773)
+	walker.velocity = Vector3.ZERO
+	_key(KEY_D, true)
+	for tick in 65:
+		await physics_frame
+	var start := walker.global_position
+	var facing := walker._avatar.rotation.y
+	var feet: Array[Vector3] = [walker._avatar._ankles[0].global_position, walker._avatar._ankles[1].global_position]
+	var shoe_travel := 0.0
+	var capsule_travel := 0.0
+	var head_turn := 0.0
+	var grounded := true
+	_key(KEY_W, true)
+	for tick in 27:
+		await physics_frame
+		grounded = grounded and walker.is_on_floor() and walker.is_on_wall()
+		capsule_travel = maxf(capsule_travel, start.distance_to(walker.global_position))
+		head_turn = maxf(head_turn, absf(walker._avatar._head_pivot.rotation.y))
+		for side in 2:
+			shoe_travel = maxf(shoe_travel, walker._avatar._ankles[side].global_position.distance_to(feet[side]))
+	_key(KEY_W, false)
+	_key(KEY_D, false)
+	var turn := absf(angle_difference(facing, walker._avatar.rotation.y))
+	print("Blocked corner: root %.3f mm, shoes %.3f mm, body %.2f degrees, glance %.2f degrees" % [
+		capsule_travel * 1000.0, shoe_travel * 1000.0, rad_to_deg(turn), rad_to_deg(head_turn)])
+	if not grounded or capsule_travel > 0.003 or shoe_travel > 0.003 or turn > 0.0001 or head_turn < 0.29:
+		push_error("A blocked turn must keep both feet planted while the head follows the input")
+		return false
+	for tick in 16:
+		await physics_frame
+	if not is_zero_approx(walker._avatar._head_pivot.rotation.y):
+		push_error("Blocked look did not return to neutral")
+		return false
+	start = walker.global_position
+	_key(KEY_A, true)
+	for tick in 18:
+		await physics_frame
+	_key(KEY_A, false)
+	if start.x - walker.global_position.x < 1.20 or camera != root.get_camera_3d():
+		push_error("The planted corner pose affected movement or the camera on exit")
+		return false
+	print("GSA_OTA_BLOCKED_CORNER_PLANTED_PASS")
+	return true
+
+
+func _wall(at: Vector3, size: Vector3) -> void:
+	var wall := StaticBody3D.new()
+	wall.position = at
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	wall.add_child(collision)
+	var surface := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	surface.mesh = mesh
+	wall.add_child(surface)
+	current_scene.add_child(wall)
 
 
 func _release(tangent_key: Key) -> void:

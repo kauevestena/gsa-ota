@@ -5,6 +5,7 @@ const FootstepAudio = preload("res://street/footstep_audio.gd")
 const CameraClearance = preload("res://street/camera_clearance.gd")
 const WALK_SPEED := 4.5
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
+const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -12,6 +13,7 @@ var _gait := 0.0
 var _stride := 0.0
 var _rest_clock := 0.0
 var _cut_dip := 0.0
+var _blocked_yaw := 0.0
 var _in_stance := [false, false]
 var _shoe_held := [false, false]
 var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
@@ -46,6 +48,8 @@ func set_riding(riding: bool) -> void:
 		_stride = 0.0
 		_clear_contacts()
 		_cut_dip = 0.0
+		_blocked_yaw = 0.0
+		_avatar.look_sideways(0.0)
 		_gait = 0.0
 		_rest_clock = 0.0
 	if _footsteps != null:
@@ -80,9 +84,10 @@ func _physics_process(delta: float) -> void:
 	var displacement := global_position - previous
 	var ground_step := Vector2(displacement.x, displacement.z).length()
 	var moving := ground_step > 0.003
-	if movement != Vector3.ZERO:
+	var blocked := movement != Vector3.ZERO and not moving and is_on_floor() and is_on_wall()
+	if movement != Vector3.ZERO and not blocked:
 		# When a wall redirects a grounded jog, face the path we actually
-		# travel. Keep key-led turns in free space and when blocked head-on.
+		# travel. The collision body reacts to keys before any posing.
 		var facing := displacement if moving and is_on_floor() and is_on_wall() else movement
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
 	var old_contact := _contact_index(_stride)
@@ -103,6 +108,14 @@ func _physics_process(delta: float) -> void:
 		_footsteps.landing(contact % 2 == 0)
 	_rest_clock += delta
 	_avatar.rest(_rest_clock, 1.0 - _gait if is_on_floor() else 0.0)
+	if blocked or not is_zero_approx(_blocked_yaw):
+		# An impossible step should not swivel both feet around the capsule.
+		# A modest look acknowledges the requested direction until it clears.
+		var desired := atan2(-movement.x, -movement.z)
+		var offset := angle_difference(_avatar.rotation.y, desired)
+		var look := clampf(offset * 0.60, -BLOCKED_HEAD_LIMIT, BLOCKED_HEAD_LIMIT) if blocked else 0.0
+		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
+		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
 	_update_camera(delta)
 
 
