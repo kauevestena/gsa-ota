@@ -9,6 +9,7 @@ const SurveyCar = preload("res://street/survey_car.gd")
 const SatchelCheck = preload("res://tests/street_satchel_check.gd")
 
 var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _sample_drive_draws := false
 
 
 func _initialize() -> void:
@@ -57,7 +58,17 @@ func _run() -> void:
 	if not await _cannot_enter_through_wall(walker, car):
 		quit(1)
 		return
-	if not await _drive(walker, car):
+	# Only this still-capture smoke pauses between requested images. The
+	# keyboard events, simulation ticks, checks and video recordings are unchanged.
+	_sample_drive_draws = not _capture_dir.is_empty() and DisplayServer.get_name() != "headless" and \
+			"--continuous-smoke-render" not in OS.get_cmdline_user_args()
+	if _sample_drive_draws:
+		RenderingServer.render_loop_enabled = false
+	var drove := await _drive(walker, car)
+	if _sample_drive_draws:
+		RenderingServer.render_loop_enabled = true
+		_sample_drive_draws = false
+	if not drove:
 		quit(1)
 		return
 	if absf(pedestrian.position.z - starting_walk.z) < 1.0 or not is_equal_approx(pedestrian.position.x, starting_walk.x):
@@ -3629,7 +3640,7 @@ func _capture_seated_driver(car: SurveyCar, grip_detail := false, name := "") ->
 		await process_frame
 		camera.global_position = car.to_global(camera_point)
 		camera.look_at(car.to_global(look))
-	await RenderingServer.frame_post_draw
+	await _draw_street_image()
 	var image := view.get_texture().get_image()
 	view.queue_free()
 	if name.is_empty():
@@ -3661,6 +3672,14 @@ func _fail(reason: String) -> bool:
 	return false
 
 
+func _draw_street_image() -> void:
+	if _sample_drive_draws:
+		RenderingServer.render_loop_enabled = true
+	await RenderingServer.frame_post_draw
+	if _sample_drive_draws:
+		RenderingServer.render_loop_enabled = false
+
+
 func _capture(name: String) -> bool:
 	if _capture_dir.is_empty():
 		return true
@@ -3669,7 +3688,7 @@ func _capture(name: String) -> bool:
 	# Give procedural textures and camera smoothing time to settle.
 	for frame in range(20):
 		await process_frame
-	await RenderingServer.frame_post_draw
+	await _draw_street_image()
 	var frame_image := get_root().get_texture().get_image()
 	if frame_image == null or frame_image.is_empty():
 		return _fail("Godot did not render a street frame")
