@@ -114,7 +114,7 @@ On the survey car, blend a light sky tint toward the roof of the glass and leave
 
 Keep pedestrians grounded even where the pavement is already in shade. The depot residents share one batch of soft contact shadows centered on the actual shoes. Fade each shadow as its shoe leaves the pavement. Preserve the normal sunlight shadows, gait, collisions and survey route.
 
-Give the ambient notchback a shallow pressed hood crown and two recessed-looking folds. Keep this on its original opaque surface, unchanged triangle count, bumper and motion. The other body shapes retain their own silhouettes.
+Give the ambient notchback a shallow pressed hood crown and two recessed-looking folds. Frame its low rear lenses and plate with a subdued two-tone trunk surround that does not glow. Keep this on its original opaque surface, unchanged triangle count, bumper and motion. The other body shapes retain their own silhouettes.
 
 When a resident stops to let the surveyor through, settle their upper body over the trailing foot and counterbalance with the head. Keep the chosen support side through release, both sole targets unchanged, and the nod distinct from the weight shift.
 

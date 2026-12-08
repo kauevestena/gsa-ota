@@ -497,6 +497,11 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 	else:
 		_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
 		_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
+	if not hatch and not wagon:
+		# A broad stamped surround ties the low sedan lenses and plate
+		# together without turning the inset into another lamp.
+		_flat_panel(-0.365, 0.365, -0.026, 0.111, rear + 0.001, Color("#414744"), Vector3.BACK)
+		_flat_panel(-0.365, 0.365, 0.111, 0.133, rear + 0.001, Color("#6b7268"), Vector3.BACK)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
 	if wagon:
