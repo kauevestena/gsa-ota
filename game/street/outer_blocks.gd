@@ -108,7 +108,8 @@ func _add_box(center: Vector3, size: Vector3, material: Material, solid: bool) -
 	]
 	for face in faces:
 		st.set_normal(face[4] as Vector3)
-		for idx in [0, 1, 2, 0, 2, 3]:
+		# Godot treats clockwise triangles as front-facing.
+		for idx in [0, 2, 1, 0, 3, 2]:
 			st.add_vertex(center + (face[idx] as Vector3))
 	if solid:
 		var body := StaticBody3D.new()

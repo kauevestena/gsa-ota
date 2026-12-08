@@ -967,7 +967,8 @@ func _append_box_surface(st: SurfaceTool, xform: Transform3D, size: Vector3, uv_
 	for face in faces:
 		var n: Vector3 = xform.basis * (face[4] as Vector3)
 		st.set_normal(n)
-		for idx in [0, 1, 2, 0, 2, 3]:
+		# Godot treats clockwise triangles as front-facing.
+		for idx in [0, 2, 1, 0, 3, 2]:
 			var p: Vector3 = xform * (face[idx] as Vector3)
 			var uv := Vector2(p.x, p.z)
 			if absf(n.x) > 0.7:
