@@ -505,7 +505,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
-	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
+	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_resident_elbow_follow(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or \
 			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]) or \
@@ -634,6 +634,56 @@ func _verify_cast_builds(sample: Array[StreetHuman]) -> bool:
 	print("GSA_OTA_DISTINCT_BODY_BUILDS_PASS")
 	print("Visual shoulder span %.3f–%.3f m, waist %.3f–%.3f m, chest depth %.3f–%.3f m" %
 		[low.x, high.x, low.y, high.y, low.w, high.w])
+	return true
+
+
+func _verify_resident_elbow_follow(sample: Array[StreetHuman]) -> bool:
+	var tested := 0
+	for a in sample:
+		if a.surveyor or a.variant not in [2, 3]:
+			continue
+		for side in 2:
+			var expected := 0.29 if a.variant == 2 else 0.20
+			var center := PI - PI * side
+			var t := 1.5 * PI - PI * side
+			var shoulder_peak := -INF
+			var elbow_peak := -INF
+			var shoulder_phase := 0.0
+			var phases := PackedFloat64Array()
+			var elbows := PackedFloat64Array()
+			# Measure the midpoint at half height, since the eased apex is flat at quaternion precision.
+			for k in range(-270, 311):
+				var p := t + k * 0.01
+				a._swing_upper_body(p, 1.0, true)
+				var shoulder := a._shoulders[side].rotation.x
+				var elbow := a._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+				if shoulder > shoulder_peak:
+					shoulder_peak = shoulder
+					shoulder_phase = p
+				elbow_peak = maxf(elbow_peak, elbow)
+				phases.append(p)
+				elbows.append(elbow)
+			a._swing_upper_body(center + expected - 0.015, 1.0, true)
+			var before := a._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+			a._swing_upper_body(center + expected + 0.015, 1.0, true)
+			var after := a._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+			var threshold := (elbow_peak + elbows[0]) * 0.5
+			var start := INF
+			var finish := -INF
+			for k in elbows.size():
+				if elbows[k] > threshold:
+					start = minf(start, phases[k])
+					finish = maxf(finish, phases[k])
+			var observed := (start + finish) * 0.5 - shoulder_phase
+			if finish <= start or absf(observed - expected) > 0.025 or absf(after - before) > 0.0004:
+				return _fail("Walking elbow lost its delayed ease in %s." % a.outfit_id)
+			print("Elbow follow-through %s side %d: %.3f rad lag, %.5f rad rise through neutral." %
+				[a.outfit_id, side, observed, absf(after - before)])
+			tested += 1
+		a.stride(0.0, 0.0, 0.0)
+	if tested != 4:
+		return _fail("Expected both elbows of the dock and track residents")
+	print("GSA_OTA_RESIDENT_ELBOW_FOLLOW_PASS")
 	return true
 
 
