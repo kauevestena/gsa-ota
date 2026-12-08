@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [794, 762]
+const SHELL_TRIANGLES := [794, 766]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -280,7 +280,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if not _verify_pressed_shoulders(body):
 		return false
-	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body)):
+	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body) or not _verify_sedan_tail_panel(body)):
 		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
@@ -320,6 +320,50 @@ func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
 		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
 			return _fail("The notchback bumper must turn back onto both front fenders")
 	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
+	return true
+
+
+func _verify_sedan_tail_panel(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var shades := PackedColorArray([Color("#414744"), Color("#6b7268")])
+	var count := Vector2i.ZERO
+	var bounds := AABB()
+	var valid := false
+	for i in range(0, indices.size(), 3):
+		var found := 0
+		var strip := -1
+		for j in 3:
+			var k := indices[i + j]
+			var v := positions[k]
+			if absf(v.z - 1.937) > 0.0002 or absf(v.x) > 0.366 or v.y < -0.027 or v.y > 0.134:
+				continue
+			var c := colors[k]
+			var match_tone := -1
+			for band in 2:
+				var expected := shades[band]
+				if Vector3(c.r,c.g,c.b).distance_to(Vector3(expected.r,expected.g,expected.b)) < 0.006:
+					match_tone = band
+			if match_tone < 0:
+				continue
+			if normals[k].z < 0.99 or c.a != 1.0 or tags[k] != Vector2(1, 0) or (strip >= 0 and strip != match_tone):
+				return _fail("Sedan trunk garnish must be opaque and must not act as a rear lamp.")
+			found += 1
+			strip = match_tone
+			bounds = bounds.expand(v) if valid else AABB(v, Vector3.ZERO)
+			valid = true
+		if found == 3:
+			count[strip] += 1
+		elif found != 0:
+			return _fail("Sedan rear finish escaped its own panel.")
+	if count != Vector2i(2, 2) or not bounds.size.is_equal_approx(Vector3(0.730, 0.159, 0.0)):
+		return _fail("The notchback needs a shallow two-tone surround between the tail lamps.")
+	print("Sedan rear: four opaque inset triangles between the lamps.")
+	print("GSA_OTA_SEDAN_TAIL_PANEL_PASS")
 	return true
 
 
