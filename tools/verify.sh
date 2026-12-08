@@ -107,6 +107,7 @@ grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_AMBIENT_BRAKE_LAMPS_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_SEDAN_HOOD_PRESS_PASS' "$evidence/traffic-art.log"
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_PAINT_FINISH_PASS' "$evidence/traffic-art.log")" = 2
+test "$(grep -Fxc 'GSA_OTA_NEUTRAL_TRAFFIC_ATLAS_PASS' "$evidence/traffic-art.log")" = 2
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_TAIL_CLUSTERS_PASS' "$evidence/traffic-art.log")" -eq 2
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_MIRRORS_PASS' "$evidence/traffic-art.log")" -eq 2
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_SHOULDERS_PASS' "$evidence/traffic-art.log")" -eq 2
