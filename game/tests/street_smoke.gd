@@ -30,7 +30,7 @@ func _run() -> void:
 	if not _verify_batched_street_winding():
 		quit(1)
 		return
-	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or \
+	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
 			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not await _capture("on-foot"):
 		quit(1)
 		return
@@ -151,6 +151,44 @@ func _verify_survey_receiver(car: SurveyCar) -> bool:
 			push_error("Receiver surface has a degenerate triangle")
 			return false
 	print("GSA_OTA_SURVEY_HEAD_HOUSING_PASS")
+	return true
+
+
+func _verify_roof_skin(car: SurveyCar) -> bool:
+	var roof := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if roof == null or roof.mesh.get_surface_count() != 1:
+		return _fail("The pressed roof must stay in the opaque survey body batch")
+	var data := roof.mesh.surface_get_arrays(0)
+	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var bounds := AABB(Vector3(-0.620, 0.6985, -0.620), Vector3(1.240, 0.075, 1.740)).grow(0.0001)
+	var roof_points: Dictionary[int, bool] = {}
+	var triangles := 0
+	for i in range(0, indices.size(), 3):
+		if not bounds.has_point(points[indices[i]]) or not bounds.has_point(points[indices[i + 1]]) or \
+				not bounds.has_point(points[indices[i + 2]]):
+			continue
+		triangles += 1
+		for j in range(i, i + 3):
+			roof_points[indices[j]] = true
+	var crowns := 0
+	var stepped_edge := 0
+	var underside := 0
+	for index in roof_points:
+		var point := points[index]
+		var n := normals[index]
+		if is_equal_approx(point.y, 0.7735) and n.y > 0.95:
+			if absf(point.x) > 0.002 or absf(point.z - 0.25) > 0.002:
+				return _fail("The roof crown must recede at its edges")
+			crowns += 1
+		if is_equal_approx(absf(point.x), 0.620) and is_equal_approx(point.y, 0.738) and n.y > 0.40 and absf(n.x) > 0.17:
+			stepped_edge += 1
+		if is_equal_approx(point.y, 0.6985) and n.y < -0.95:
+			underside += 1
+	if crowns < 4 or stepped_edge < 4 or triangles != 48 or underside < 9:
+		return _fail("The roof must have the folded edge, single crown, and stock headroom")
+	print("GSA_OTA_SURVEY_ROOF_SKIN_PASS")
 	return true
 
 

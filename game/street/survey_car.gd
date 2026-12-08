@@ -93,8 +93,9 @@ func _build_visual() -> void:
 		_hull(floor_profile, body_profile, body_paint)
 		_hull(body_profile, belt_profile, belt_paint)
 		_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
-	_emit_or_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
+		_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
+		_build_roof_skin(_body_surface)
 		_emit_or_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
 		_build_survey_receiver()
 		_commit_body_surface()
@@ -122,6 +123,40 @@ func _build_visual() -> void:
 			wheel.radial_segments = 10
 			var tire := _part(Vector3(side * 0.82, -0.28, axle), wheel, "#242624")
 			tire.rotation.z = PI / 2
+
+
+func _build_roof_skin(mesh: SurfaceTool) -> void:
+	# Keep the original headroom plane and the glass, doors and crossbar
+	# attachment locations. The exterior skin has a low folded shoulder.
+	var sill := _horizontal_octagon(0.620, 0.870, 0.6985, 0.009)
+	for index in sill.size():
+		sill[index].z += 0.25
+	var hem := _horizontal_octagon(0.620, 0.870, 0.7380, 0.038)
+	for index in hem.size():
+		hem[index].z += 0.25
+	var deck := _horizontal_octagon(0.550, 0.812, 0.7600, 0.056)
+	for index in deck.size():
+		deck[index].z += 0.25
+	var crown := Vector3(0.0, 0.7735, 0.25)
+	var under := Vector3(0.0, 0.6985, 0.25)
+	var paint := Color(body_paint)
+	for index in 8:
+		var next := (index + 1) % 8
+		var outer := (hem[index] + hem[next] - Vector3.BACK * 0.50) * Vector3(1, 0, 1)
+		_rear_quad(mesh, sill[index], sill[next], hem[next], hem[index], paint.darkened(0.10), outer)
+		_rear_quad(mesh, hem[index], hem[next], deck[next], deck[index], paint.lightened(0.04), outer + Vector3.UP)
+		_roof_triangle(mesh, crown, deck[index], deck[next], Vector3.UP, paint)
+		_roof_triangle(mesh, under, sill[index], sill[next], Vector3.DOWN, paint.darkened(0.37))
+
+
+func _roof_triangle(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
+		outward: Vector3, paint: Color) -> void:
+	var normal := (b - tip).cross(a - tip).normalized()
+	var front := normal.dot(outward) >= 0.0
+	mesh.set_normal(normal if front else -normal)
+	mesh.set_color(paint)
+	for vertex in ([tip, a, b] if front else [tip, b, a]):
+		mesh.add_vertex(vertex)
 
 
 func _build_survey_receiver() -> void:

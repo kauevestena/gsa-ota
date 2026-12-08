@@ -77,6 +77,8 @@ Shape the front door mirrors with a dark stalk, tapered housing and a recessed, 
 
 Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances.
 
+Shape the survey car’s roof with a shallow pressed crown and a folded edge above the windows. Keep the original underside height and fit the existing glass, door frames and sensor crossbar.
+
 Use presentation settings for atmosphere and visual fidelity. Keep the scientific camera calibration, observation geometry, timing, coverage and QC governed by the shared MMS requirements.
 
 At a planted sidewalk wait, a resident may give one restrained nod if the surveyor is in clear view. It cancels on release or loss of sight and does not repeat while waiting; passing residents do not nod on every encounter.
