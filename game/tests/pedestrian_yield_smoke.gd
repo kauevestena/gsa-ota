@@ -19,11 +19,56 @@ func _run() -> void:
 	var camera := root.get_camera_3d()
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
-			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident):
+			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
+			not _coat_wait_hand():
 		quit(1)
 		return
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
 	quit()
+
+
+func _coat_wait_hand() -> bool:
+	var coat := StreetHuman.new()
+	root.add_child(coat)
+	coat.walk(10.0, 0.0, 34.2)
+	coat.rest(0.3, 1.0)
+	var neutral := coat._arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
+	var neutral_shoulder := coat._shoulders[1].rotation
+	var free_arm := coat._arm_rigs[0].get_bone_pose_rotation(1)
+	var soles := PackedVector3Array()
+	for ankle: Node3D in coat._ankles:
+		soles.append(ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT))
+	var added := PackedFloat32Array()
+	for weight: float in [0.0, 0.30, 0.48, 0.65, 0.82, 1.0, 0.82, 0.65, 0.48, 0.30, 0.0]:
+		coat.walk(10.0, 0.0, 34.2)
+		coat.rest(0.3, 1.0)
+		coat.settle_wait(weight, 1.0)
+		added.append(coat._arm_rigs[1].get_bone_pose_rotation(1).get_euler().x - neutral)
+		if weight == 0.0 and not coat._shoulders[1].rotation.is_equal_approx(neutral_shoulder):
+			coat.queue_free()
+			push_error("The eased coat hand left a turned shoulder after release")
+			return false
+		for side in 2:
+			var sole := coat._ankles[side].to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+			if sole.distance_to(soles[side]) > 0.00001:
+				coat.queue_free()
+				push_error("Coat hand rest moved a planted sole")
+				return false
+		if not coat._arm_rigs[0].get_bone_pose_rotation(1).is_equal_approx(free_arm):
+			coat.queue_free()
+			push_error("Coat hand rest should not pull the opposite elbow")
+			return false
+	coat.queue_free()
+	for i in 5:
+		if not is_equal_approx(added[i], added[10 - i]) or added[i + 1] < added[i]:
+			push_error("Coat hand should settle and release over the same eased path")
+			return false
+	if absf(added[0]) > 0.00001 or absf(added[1]) > 0.00001 or absf(added[5] - 0.91) > 0.0001:
+		push_error("Only the settled coat arm should bend toward its pocket")
+		return false
+	print("Coat hand: %.2f rad of one-sided elbow rest, clean release." % added[5])
+	print("GSA_OTA_WORK_COAT_WAIT_HAND_PASS")
+	return true
 
 
 func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
