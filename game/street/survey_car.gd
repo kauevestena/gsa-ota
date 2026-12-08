@@ -91,6 +91,7 @@ func _build_visual() -> void:
 		_hull(body_profile, belt_profile, belt_paint, true)
 		_build_front_doors(floor_profile, body_profile, belt_profile, belt_paint)
 		_build_cabin()
+		_build_equipment_tray(_body_surface)
 	else:
 		_hull(floor_profile, body_profile, body_paint)
 		_hull(body_profile, belt_profile, belt_paint)
@@ -443,6 +444,37 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose()
 	_driver.visible = occupied
+
+
+func _build_equipment_tray(mesh: SurfaceTool) -> void:
+	# Stowed field gear reads through the lower hatch glass. These parts
+	# sit behind the driver and never participate in mounting or collision.
+	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0, 0.282, 0.938)),
+		Vector3(1.23, 0.040, 0.53), Color("#303a37"))
+	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"))
+	_equipment_case(mesh, Vector3(0.165, 0.303, 0.987), Vector3(0.29, 0.100, 0.25), Color("#827750"))
+
+
+func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Color) -> void:
+	var bottom := _horizontal_octagon(size.x * 0.50, size.z * 0.50, 0.0, 0.043)
+	var seam := _horizontal_octagon(size.x * 0.50, size.z * 0.50, size.y * 0.67, 0.043)
+	var lid := _horizontal_octagon(size.x * 0.453, size.z * 0.447, size.y, 0.036)
+	for side in 8:
+		var next := (side + 1) % 8
+		var outward := (bottom[side] + bottom[next]) * Vector3(1, 0, 1)
+		_rear_quad(mesh, base + bottom[side], base + bottom[next], base + seam[next], base + seam[side],
+			paint.darkened(0.19), outward)
+		_rear_quad(mesh, base + seam[side], base + seam[next], base + lid[next], base + lid[side],
+			paint.lightened(0.14), outward + Vector3.UP * 0.3)
+		_roof_triangle(mesh, base + Vector3.UP * size.y, base + lid[side], base + lid[next],
+			Vector3.UP, paint.lightened(0.22))
+	var front := base.z + size.z * 0.5 + 0.0015
+	var handle_half := minf(0.097, size.x * 0.24)
+	_rear_panel(mesh, base.x - handle_half, base.x + handle_half, base.y + size.y * 0.29, base.y + size.y * 0.46,
+		front, front, Color("#222928"))
+	for side: float in [-1.0, 1.0]:
+		_rear_panel(mesh, base.x + side * size.x * 0.34 - 0.019, base.x + side * size.x * 0.34 + 0.019,
+			base.y + size.y * 0.56, base.y + size.y * 0.79, front, front, Color("#b1a590"))
 
 
 func _build_front_seat(side: float) -> void:

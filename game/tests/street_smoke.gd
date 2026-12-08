@@ -31,7 +31,8 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
-			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not await _capture("on-foot"):
+			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not _verify_equipment_tray(car) or \
+			not await _capture("on-foot"):
 		quit(1)
 		return
 	if not _verify_character_sky_bounce() or not await _verify_street_humans(walker):
@@ -246,6 +247,31 @@ func _verify_door_mirrors(car: SurveyCar) -> bool:
 		push_error("Door mirrors should be symmetric when closed")
 		return false
 	print("GSA_OTA_SURVEY_DOOR_MIRROR_PASS")
+	return true
+
+
+func _verify_equipment_tray(car: CharacterBody3D) -> bool:
+	var shell := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if shell == null or shell.mesh.get_surface_count() != 1 or shell.material_override.next_pass != null:
+		return _fail("Stowed equipment must share the original opaque body batch")
+	var faces := shell.mesh.get_faces()
+	var cases := [0, 0]
+	for i in range(0, faces.size(), 3):
+		var contained := true
+		var side := 0 if faces[i].x < 0.0 else 1
+		for corner in 3:
+			var p := faces[i + corner]
+			if p.y < 0.302 or p.y > 0.507 or absf(p.x) > 0.57 or p.z < 0.70 or p.z > 1.16 \
+					or (0 if p.x < 0.0 else 1) != side:
+				contained = false
+				break
+		cases[side] += int(contained)
+	if cases != [46, 46]:
+		return _fail("The two shaped equipment cases must fit below and inside the rear glass: %s" % [cases])
+	if car.find_children("*", "CollisionShape3D", false, false).size() != 1:
+		return _fail("Stowed visual gear must not change collision")
+	print("Survey rear tray: two 46-triangle equipment cases in one body surface.")
+	print("GSA_OTA_SURVEY_CARGO_TRAY_PASS")
 	return true
 
 

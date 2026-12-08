@@ -115,3 +115,5 @@ When a resident stops to let the surveyor through, settle their upper body over 
 Give ambient painted roofs, hoods and shoulders a soft grazing highlight and slightly smoother finish. The highlight is a shaded material cue on the same batch, not a live reflection. The dark windows, rubber and brake lenses retain their existing treatments.
 
 Give different residents different swing arcs on their usual straight routes. The older resident keeps a lower swing; the dock worker visibly lifts the shoe farther. Keep the planted foot, last moments of the swing, turn paths, and measured route speed independent of the style.
+
+Show two softly chamfered survey equipment cases through the lower rear glass. Stow them behind the seats on a fixed tray, in the existing opaque body batch. Keep the driver, door sweeps, collision and the scientific observation origin unchanged.
