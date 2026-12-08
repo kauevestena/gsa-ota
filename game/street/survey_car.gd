@@ -772,8 +772,8 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 		var nose := DOOR_HINGE_Z + DOOR_SEAM
 		var tail := DOOR_LATCH_Z - DOOR_SEAM
 		var bottom := lower.lerp(middle, 0.22)
-		_panel_strip_to(door_surface, -pivot.position, side, bottom, middle, nose, tail, nose, tail, body_paint)
-		_panel_strip_to(door_surface, -pivot.position, side, middle, upper, nose, tail, nose, tail, upper_paint)
+		_build_front_door_skin(door_surface, -pivot.position, side, bottom, middle, upper,
+			nose, tail, Color(upper_paint))
 		# Add a thin inner door card so an open door has a finished edge.
 		var card_lo := Vector4(sill.x - 0.035, sill.y, bottom.z, 0)
 		var card_mid := Vector4(middle.x - 0.035, middle.y, middle.z, 0)
@@ -789,14 +789,51 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
 				Vector3(side * card_up.x, upper.z, end) - pivot.position,
 				Vector3(side * upper.x, upper.z, end) - pivot.position, Color(upper_paint))
-		_emit_box(door_surface, Transform3D(Basis.IDENTITY, Vector3(side * 0.874, 0.108, -0.28) - pivot.position),
-			Vector3(0.022, 0.048, 0.95), Color("#384239"))
 		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
 		handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		handle.reparent(pivot)
 		_build_door_mirror(pivot, side)
 		_door_handles.append(handle)
 		_door_surfaces.append(door_surface)
+
+
+func _build_front_door_skin(mesh: SurfaceTool, offset: Vector3, side: float, bottom: Vector4, middle: Vector4,
+		upper: Vector4, nose: float, tail: float, belt_paint: Color) -> void:
+	# A shallow pressed section across the middle of the door, with the
+	# rubber rub strip baked into the same surface. Neither outer seam
+	# nor the glass and sill interfaces move. Only the skin follows the hinge.
+	var rows := PackedFloat32Array([bottom.z, -0.108, 0.010, 0.070, 0.080,
+			0.126, 0.145, 0.205, upper.z])
+	var relief := PackedFloat32Array([0.0, -0.017, -0.021, -0.012, 0.004,
+			0.012, 0.004, -0.010, 0.0])
+	var cuts := PackedFloat32Array([0.0, 0.055, 0.16, 0.50, 0.84, 0.945, 1.0])
+	var paint := Color(body_paint)
+	var tones := PackedColorArray([paint.darkened(0.09), paint.darkened(0.04),
+			paint, paint.lightened(0.045), Color("#384239"), belt_paint.lightened(0.07),
+			belt_paint, belt_paint.lightened(0.025)])
+	for row in range(rows.size() - 1):
+		for col in range(cuts.size() - 1):
+			var stamp := tones[row]
+			if row == 4:
+				var fade := _door_stamp_fade((cuts[col] + cuts[col + 1]) * 0.5)
+				stamp = belt_paint.lerp(tones[row], fade)
+			_rear_quad(mesh, _door_skin_point(side, bottom, middle, upper, nose, tail, rows[row], cuts[col], relief[row]) + offset,
+				_door_skin_point(side, bottom, middle, upper, nose, tail, rows[row], cuts[col + 1], relief[row]) + offset,
+				_door_skin_point(side, bottom, middle, upper, nose, tail, rows[row + 1], cuts[col + 1], relief[row + 1]) + offset,
+				_door_skin_point(side, bottom, middle, upper, nose, tail, rows[row + 1], cuts[col], relief[row + 1]) + offset,
+				stamp, Vector3(side, 0, 0))
+
+
+func _door_stamp_fade(along: float) -> float:
+	return smoothstep(0.0, 0.14, along) * (1.0 - smoothstep(0.86, 1.0, along))
+
+
+func _door_skin_point(side: float, bottom: Vector4, middle: Vector4, upper: Vector4,
+		nose: float, tail: float, y: float, along: float, relief: float) -> Vector3:
+	var low := bottom if y < middle.z else middle
+	var high := middle if y < middle.z else upper
+	var x := lerpf(low.x, high.x, inverse_lerp(low.z, high.z, y))
+	return Vector3(side * (x + relief * _door_stamp_fade(along)), y, lerpf(nose, tail, along))
 
 
 func _build_door_mirror(hinge: Node3D, side: float) -> void:
