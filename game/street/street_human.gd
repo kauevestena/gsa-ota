@@ -38,6 +38,7 @@ const WALK_STYLES := [
 ]
 const WALK_WEIGHT_SHIFT := [0.92, 0.76, 1.16, 0.98, 0.70]
 const WALK_HIP_TURN := [0.070, 0.086, 0.118, 0.102, 0.059]
+const ROUTE_WALK_CYCLE_METRES := [1.070, 1.075, 1.000, 1.105, 1.085]
 # (Swing lift metres, toe roll radians, bias of the swing peak.) Keep
 # distinct resident swing styles while sharing the same stance geometry.
 const RESIDENT_SWING := [
@@ -655,6 +656,8 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 # route ends in the same double-support phase in which it starts.
 func route_gait(distance: float, route_length: float) -> Vector3:
 	var nominal := 0.90 + float(variant % 5) * 0.025
+	if route_length > 0.0:
+		nominal = ROUTE_WALK_CYCLE_METRES[variant % ROUTE_WALK_CYCLE_METRES.size()]
 	var travel := distance / scale.x
 	var route_metres := route_length / scale.x
 	if route_metres <= nominal * 3.0:
