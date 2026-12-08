@@ -78,7 +78,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if not _verify_pressed_shoulders(body):
 		return false
-	if side == 1 and not _verify_sedan_front_bumper(body):
+	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body)):
 		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
@@ -187,6 +187,35 @@ func _verify_pressed_shoulders(body: MeshInstance3D) -> bool:
 	return true
 
 
+func _verify_sedan_hood(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	for i in range(0, indices.size(), 3):
+		var marked := 0
+		for corner in 3:
+			var at := indices[i + corner]
+			var tex := uv[at]
+			if not Glass.is_hood_texcoord(tex):
+				continue
+			if tex.x <= 0.48 or normals[at].y < 0.84 or positions[at].z < -1.931 or positions[at].z > -0.879:
+				return _fail("The hood finish leaked onto a wheel or a non-hood panel: %s / %s / %s" % [tex, positions[at], normals[at]])
+			marked += 1
+		if marked != 0 and marked != 3:
+			return _fail("A triangle crossed the hood atlas boundary")
+		faces += int(marked == 3)
+	var top := Glass.atlas().get_image()
+	if faces < 20 or top.get_pixel(66, 92).get_luminance() > 0.78 or \
+			top.get_pixel(66, 77).get_luminance() < 0.97:
+		return _fail("Sedan bonnet needs a pressed line without an additional draw surface")
+	print("Sedan hood press: %d triangles on the stock opaque surface." % faces)
+	print("GSA_OTA_SEDAN_HOOD_PRESS_PASS")
+	return true
+
+
 func _verify_glass(body: MeshInstance3D) -> bool:
 	var paint := body.material_override as ShaderMaterial
 	if paint == null or paint.next_pass != null or paint.get_shader_parameter(&"albedo_atlas") != Glass.atlas():
@@ -202,7 +231,8 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 	var rim_indices := {}
 	for index in uv.size():
 		var point := uv[index]
-		if point.is_equal_approx(Glass.SOLID_UV) or Glass.door_tile(point) != -1:
+		if point.is_equal_approx(Glass.SOLID_UV) or Glass.door_tile(point) != -1 \
+				or Glass.is_hood_texcoord(point):
 			continue
 		if point.distance_to(RIM_ORIGIN) <= 0.188:
 			rim_indices[index] = true

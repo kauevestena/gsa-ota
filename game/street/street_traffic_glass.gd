@@ -11,6 +11,8 @@ const CELL_SIZE := 32
 const PANEL_START := Vector2(72, 68)
 const PANEL_SIZE := Vector2(52, 24)
 const PANEL_ROW := 32.0
+const HOOD_START := Vector2(60, 68)
+const HOOD_SIZE := Vector2(12, 56)
 const DOOR_SPAN := Vector2(-0.88, 0.833)
 const SOLID_UV := Vector2(0.5, 0.75)
 const RIM_ORIGIN := Vector2(0.25, 0.75)
@@ -46,6 +48,13 @@ static func atlas() -> ImageTexture:
 			for x in int(PANEL_SIZE.x):
 				var center := (Vector2(x, y) + Vector2(0.5, 0.5)) / PANEL_SIZE
 				paint.set_pixel(int(origin.x) + x, int(origin.y) + y, _door_pressing(center, style == 0))
+	for y in int(HOOD_SIZE.y):
+		for x in int(HOOD_SIZE.x):
+			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / HOOD_SIZE
+			var end_fade := smoothstep(0.05, 0.19, point.x) * (1.0 - smoothstep(0.77, 0.90, point.x))
+			var crease := 1.0 - smoothstep(0.024, 0.069, absf(point.y - 0.43))
+			var shade := 1.0 - 0.28 * crease * end_fade
+			paint.set_pixel(int(HOOD_START.x) + x, int(HOOD_START.y) + y, Color(shade, shade, shade))
 	paint.generate_mipmaps()
 	_shared_atlas = ImageTexture.create_from_image(paint)
 	return _shared_atlas
@@ -56,6 +65,19 @@ static func texcoord(pane: Pane, corner: Vector2, mirror: bool = false) -> Vecto
 	var x := 1.0 - corner.x if mirror else corner.x
 	return (Vector2(pane * CELL_SIZE, 0.0) + Vector2.ONE * inset +
 		Vector2(x, corner.y) * (CELL_SIZE - 2.0 * inset)) / ATLAS_SIZE
+
+
+static func hood_texcoord(z: float, half_width: float) -> Vector2:
+	var uv := Vector2(clampf(inverse_lerp(-1.93, -1.08, z), 0.0, 1.0), half_width)
+	return (HOOD_START + Vector2.ONE * 1.5 + uv * (HOOD_SIZE - Vector2.ONE * 3.0)) / ATLAS_SIZE
+
+
+static func is_hood_texcoord(uv: Vector2) -> bool:
+	var point := uv * ATLAS_SIZE
+	# The neutral reference lies in the gutter between atlas tiles.
+	return point.x > HOOD_START.x + 1.0 and point.x < HOOD_START.x + HOOD_SIZE.x - 1.0 \
+		and point.y > HOOD_START.y + 1.0 and point.y < HOOD_START.y + HOOD_SIZE.y - 1.0 \
+		and not uv.is_equal_approx(SOLID_UV)
 
 
 static func door_texcoord(point: Vector3, hatch: bool) -> Vector2:
