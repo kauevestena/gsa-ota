@@ -184,8 +184,26 @@ func _verify_wagon() -> bool:
 		if not is_equal_approx(mirror_width, 0.938):
 			_fail("The wagon needs two period door mirrors inside its existing footprint")
 			return false
-	if art.mesh.get_surface_count() != 1 or faces.size() != 2334:
-		_fail("The wagon must remain one mesh surface and 778 triangles")
+	var arrays := (art.mesh as ArrayMesh).surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var bands := PackedColorArray([Color("#c7bd9f"), Color("#ce884c"), Color("#ad4238")])
+	var lower := PackedFloat32Array([-0.008, 0.036, 0.090])
+	var upper := PackedFloat32Array([0.030, 0.084, 0.193])
+	for side: float in [-1.0, 1.0]:
+		for band in bands.size():
+			var vertices: Dictionary[Vector3, bool] = {}
+			for i in points.size():
+				var v := points[i]
+				if is_equal_approx(v.z, 1.942) and side * v.x > 0.52 and side * v.x < 0.74 \
+						and (is_equal_approx(v.y, lower[band]) or is_equal_approx(v.y, upper[band])) \
+						and colors[i].is_equal_approx(bands[band]):
+					vertices[v] = true
+			if vertices.size() != 4:
+				_fail("Each upright wagon tail lamp needs three distinct lens tiers")
+				return false
+	if art.mesh.get_surface_count() != 1 or faces.size() != 2370:
+		_fail("The wagon must remain one mesh surface and 790 triangles")
 		return false
 	var roof_rear := -INF
 	for v in faces:
@@ -195,6 +213,7 @@ func _verify_wagon() -> bool:
 		_fail("The original wagon’s cargo roof and footprint must remain distinct")
 		return false
 	print("GSA_OTA_PARKED_WAGON_MIRRORS_PASS")
+	print("GSA_OTA_PARKED_WAGON_TAIL_STACKS_PASS")
 	return true
 
 
