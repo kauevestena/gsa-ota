@@ -26,13 +26,18 @@ func _run() -> void:
 	if not _output.is_empty() and DisplayServer.get_name() == "headless":
 		_fail("Traffic art screenshot requires an actual renderer")
 		return
-	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims()):
-		return
+	if not _stock_control:
+		if not _verify_sky_cue_pane_mask() or not _verify_front_cabin_layers():
+			return
+		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims():
+			return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
 		await scene_changed
 		current_scene.get_node("Center/Content/Street").pressed.emit()
 		await scene_changed
+		if not _stock_control and side == 0 and not _verify_live_front_cabins():
+			return
 		var car := current_scene.get_node(TRAFFIC_NAMES[side]) as CharacterBody3D
 		if not _stock_control and not _verify_art(car, side):
 			return
@@ -655,6 +660,52 @@ func _verify_neutral_atlas(atlas: Image) -> bool:
 	if Glass.is_hood_texcoord(uv):
 		return _fail("Solid vehicle paint must not sample hood ink")
 	print("GSA_OTA_NEUTRAL_TRAFFIC_ATLAS_PASS")
+	return true
+
+
+func _verify_front_cabin_layers() -> bool:
+	var hatch := VehicleArt.new().make_car(VehicleArt.Style.HATCHBACK, Color("#815c50"))
+	var wagon := VehicleArt.new().make_car(VehicleArt.Style.WAGON, Color("#826f58"))
+	var finish := hatch.material_override as ShaderMaterial
+	var layered := Glass.front_cabin()
+	var isolated: bool = finish != null and finish == wagon.material_override and finish.next_pass == null and \
+		finish.get_shader_parameter("front_cabin") == layered and finish.get_shader_parameter("albedo_atlas") == Glass.atlas() and \
+		hatch.get_instance_shader_parameter(&"traffic_front_cabin") != true and \
+		wagon.get_instance_shader_parameter(&"traffic_front_cabin") != true
+	hatch.free()
+	wagon.free()
+	if not isolated:
+		return _fail("The shared factory must leave the dedicated front cabin off by default")
+	var cabin := layered.get_image()
+	if cabin.get_size() != Vector2i(32, 32) or not cabin.has_mipmaps() or cabin.get_mipmap_count() != 5:
+		return _fail("Cabin color needs its own complete small mip chain")
+	var old_atlas := Glass.atlas().get_image()
+	for y in 19:
+		for x in 32:
+			if cabin.get_pixel(x, y) != old_atlas.get_pixel(x, y):
+				return _fail("The dash must not change the existing sky or the cabin above it")
+	# The partial rim is darker than the view through it. The low dash
+	# has a raised driver binnacle, a lower passenger shelf and a dark face.
+	var wheel := cabin.get_pixel(11, 22).get_luminance() - cabin.get_pixel(11, 20).get_luminance()
+	var shelf := cabin.get_pixel(25, 27).get_luminance() - cabin.get_pixel(25, 30).get_luminance()
+	var binnacle := cabin.get_pixel(11, 25).get_luminance() - cabin.get_pixel(25, 25).get_luminance()
+	if wheel < 0.075 or shelf < 0.13 or binnacle < 0.15:
+		return _fail("The front cabin needs a restrained wheel and a layered asymmetric dashboard")
+	print("Traffic front cabin: wheel %.3f, dash face %.3f, instrument rise %.3f." % [wheel, shelf, binnacle])
+	print("GSA_OTA_TRAFFIC_FRONT_CABIN_DEPTH_PASS")
+	return true
+
+
+func _verify_live_front_cabins() -> bool:
+	var paths := ["TrafficWest/TrafficHatchback", "TrafficEast/TrafficSedan", "TrafficDockVan/TrafficDelivery"]
+	for path in paths:
+		var body := current_scene.get_node_or_null(path) as MeshInstance3D
+		if body == null or body.get_instance_shader_parameter(&"traffic_front_cabin") != true:
+			return _fail("The live route car did not opt into the front cabin: " + path)
+	var parked := current_scene.get_node_or_null("DepotParkedWagon/StationWagon") as MeshInstance3D
+	if parked == null or parked.get_instance_shader_parameter(&"traffic_front_cabin") == true:
+		return _fail("The live parked wagon must retain the original front glass")
+	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
 	return true
 
 

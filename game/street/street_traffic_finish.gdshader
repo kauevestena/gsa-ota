@@ -3,6 +3,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 // The same opaque, vertex-colored finish and mipmapped atlas as the static shell.
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D front_cabin : source_color, filter_linear_mipmap, repeat_disable;
+instance uniform bool traffic_front_cabin = false;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
 instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
@@ -58,7 +60,15 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * texture(albedo_atlas, UV).rgb;
+	vec3 surface_color;
+	if (traffic_front_cabin && UV.x < 0.25 && UV.y < 0.25) {
+		// The front atlas cell occupies the first quarter in both axes.
+		// Keep the original mesh UVs and use one filtered sample per pixel.
+		surface_color = texture(front_cabin, UV * 4.0).rgb;
+	} else {
+		surface_color = texture(albedo_atlas, UV).rgb;
+	}
+	ALBEDO = COLOR.rgb * surface_color;
 	ROUGHNESS = mix(0.78, 0.53, painted_panel);
 	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
 	vec3 n = normalize(NORMAL);
