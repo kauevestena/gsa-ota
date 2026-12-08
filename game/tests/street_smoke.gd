@@ -45,7 +45,7 @@ func _run() -> void:
 			not _verify_corner_progress(current_scene.get_node("Pedestrians").get_child(3)):
 		quit(1)
 		return
-	if not _verify_foot_contacts() or not _verify_swing_boundaries() or \
+	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
 		not _verify_ramp_footfalls() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
@@ -2879,6 +2879,26 @@ func _capture_foot_contacts(view: SubViewport, camera: Camera3D) -> bool:
 	print("GSA_OTA_RENDERED_KNEE_CLOTH_PASS")
 	if image == null or image.is_empty() or image.save_png(_capture_dir.path_join("street-plant-and-swing.png")) != OK:
 		return _fail("Could not render stance and swing phases")
+	return true
+
+
+func _verify_resident_stature() -> bool:
+	var residents := current_scene.get_node("Pedestrians").get_children()
+	if residents.size() != 5:
+		return _fail("Height contrast must come from the existing cast")
+	for resident: Pedestrian in residents:
+		var scale := resident._avatar.scale
+		if not scale.is_equal_approx(Vector3.ONE * scale.y):
+			return _fail("Nonuniform resident scale twists the planted shoe targets")
+	var commuter := (residents[1] as Pedestrian)._avatar
+	var dock := (residents[2] as Pedestrian)._avatar
+	var low := commuter.scale.y * 1.68
+	var high := dock.scale.y * 1.68
+	if commuter.outfit_id != "crossbody commuter" or dock.outfit_id != "dock worker" or \
+			high - low < 0.215 or high - low > 0.235:
+		return _fail("The short commuter and tall dock resident should show clearly different statures")
+	print("Resident scale contrast: %.1f mm across the same rig span." % ((high - low) * 1000.0))
+	print("GSA_OTA_RESIDENT_STATURE_PASS")
 	return true
 
 

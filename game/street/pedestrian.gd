@@ -20,6 +20,10 @@ const CORNER_HEAD_LIMIT := deg_to_rad(25.0)
 const CORNER_RADIUS := 0.50
 const CORNER_SPEED_RAMP := 0.20
 
+# Uniform size keeps the planted-limb solver coherent. The commuter is
+# shorter and the broad dock resident a little taller; routes do not scale.
+const RESIDENT_STATURE := [0.99, 0.92, 1.055, 1.03, 0.96]
+
 var _elapsed := 0.0
 var _rest_clock := 0.0
 var _walk_speed := 0.0
@@ -155,7 +159,7 @@ func _ready() -> void:
 	_avatar.skin = skin
 	_avatar.variant = variant
 	_avatar.hair = Color(["#332b28", "#42362f", "#6a4b37", "#342c28", "#514335"][variant % 5])
-	_avatar.scale = Vector3.ONE * [0.99, 0.96, 1.01, 1.03, 0.96][variant % 5]
+	_avatar.scale = Vector3.ONE * RESIDENT_STATURE[variant % 5]
 	add_child(_avatar)
 	_sample_pose(_elapsed)
 
