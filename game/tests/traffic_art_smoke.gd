@@ -292,6 +292,10 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 	other.set_physics_process(false)
 	var other_basis: Vector2 = control.get_instance_shader_parameter(&"wheel_basis")
 	var control_lamp: float = control.get_instance_shader_parameter(&"brake_level")
+	var raw_pitch: Variant = control.get_instance_shader_parameter(&"chassis_pitch_basis")
+	if not raw_pitch is Vector2:
+		return _fail("Each car needs an independent neutral suspension basis")
+	var control_pitch: Vector2 = raw_pitch
 	# Only this engine assertion stages the car at its existing route seam;
 	# the ordinary-camera captures above never alter traffic positions.
 	car._distance = car._route_length - 0.04
@@ -338,6 +342,14 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 	if car.position != blocked_position or car._distance != blocked_offset or car._wheel_angle != blocked_angle or \
 			not basis.is_equal_approx(shell.get_instance_shader_parameter(&"wheel_basis")):
 		return _fail("An obstructed ambient car moved or kept winding its rims")
+	var brake_pitch: float = car._chassis_pitch
+	var pitch_basis: Vector2 = shell.get_instance_shader_parameter(&"chassis_pitch_basis")
+	if brake_pitch > -0.024 or brake_pitch < -0.0281 or not pitch_basis.is_equal_approx(Vector2.from_angle(brake_pitch)):
+		return _fail("The sprung nose did not lower during the accepted-movement stop")
+	for sample in 35:
+		car._physics_process(1.0 / 60.0)
+	if absf(car._chassis_pitch) > 0.001 or car.position != blocked_position or car._wheel_angle != blocked_angle:
+		return _fail("Suspension must settle at a stationary stop with the tire contact unchanged")
 	obstacle.queue_free()
 	await physics_frame
 	await physics_frame
@@ -351,6 +363,17 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 		car._physics_process(1.0 / 60.0)
 	if not is_zero_approx(float(shell.get_instance_shader_parameter(&"brake_level"))):
 		return _fail("Ambient brake lenses did not switch off after rolling")
+	var launch_pitch: float = car._chassis_pitch
+	if launch_pitch < 0.015 or launch_pitch > 0.0241 or \
+			not control_pitch.is_equal_approx(control.get_instance_shader_parameter(&"chassis_pitch_basis")):
+		return _fail("Pull-away should ease the nose up without changing another vehicle")
+	for sample in 35:
+		car._physics_process(1.0 / 60.0)
+	if absf(car._chassis_pitch) > 0.001:
+		return _fail("The nose did not settle after returning to a straight cruise")
+	print("Traffic suspension: %.3f rad braking / %.3f rad pulling away; same fixed tire patch." %
+		[brake_pitch, launch_pitch])
+	print("GSA_OTA_TRAFFIC_BRAKE_PITCH_PASS")
 	print("GSA_OTA_AMBIENT_BRAKE_LAMPS_PASS")
 	print("Traffic wheel roll: %.3f m seam step, %.3f rad; stopped across seven blocked steps, resumed clear." %
 		[traveled, turn])

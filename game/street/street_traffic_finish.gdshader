@@ -6,6 +6,7 @@ uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enab
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
 instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
+instance uniform vec2 chassis_pitch_basis = vec2(1.0, 0.0);
 instance uniform vec4 front_steer_basis = vec4(1.0, 0.0, 1.0, 0.0);
 
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
@@ -18,6 +19,15 @@ void vertex() {
 		vec2 pivot = vec2(0.0, -0.22);
 		VERTEX.xy = pivot + roll * (VERTEX.xy - pivot);
 		NORMAL.xy = roll * NORMAL.xy;
+	}
+
+	// Same sprung panels as the corner roll: the nose settles without
+	// changing the angle or contact height of any wheel.
+	if (UV2.x > 0.5 && abs(chassis_pitch_basis.y) > 0.0001) {
+		mat2 pitch = mat2(chassis_pitch_basis, vec2(-chassis_pitch_basis.y, chassis_pitch_basis.x));
+		vec2 pivot = vec2(-0.22, 0.0);
+		VERTEX.yz = pivot + pitch * (VERTEX.yz - pivot);
+		NORMAL.yz = pitch * NORMAL.yz;
 	}
 
 	// Keep both front hubs on the axle and the whole tire at road height.
