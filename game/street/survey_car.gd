@@ -735,12 +735,12 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 		# door leaves. The fixed narrow sill is below the opening.
 		if lower.z < 0.0:
 			_build_wheel_fenders(lower, upper, Color(color))
+		else:
+			_build_rear_quarter_shoulder(lower, upper, Color(color))
 		for side in [-1.0, 1.0]:
 			if lower.z >= 0.0:
-				for end in [-1.0, 1.0]:
-					var at := DOOR_HINGE_Z if end < 0.0 else DOOR_LATCH_Z
-					_panel_strip(self, side, lower, upper, end * lower.y, at,
-						end * upper.y, at, color)
+				_panel_strip(self, side, lower, upper, -lower.y, DOOR_HINGE_Z,
+					-upper.y, DOOR_HINGE_Z, color)
 			else:
 				var sill := lower.lerp(upper, 0.20)
 				_panel_strip(self, side, lower, sill, DOOR_HINGE_Z, DOOR_LATCH_Z,
@@ -751,9 +751,9 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 		var back_high := upper.w + upper.y
 		_shell_quad(self, Vector3(-lower.x, lower.z, front_low), Vector3(lower.x, lower.z, front_low),
 			Vector3(upper.x, upper.z, front_high), Vector3(-upper.x, upper.z, front_high), color)
-		_shell_quad(self, Vector3(lower.x, lower.z, back_low), Vector3(-lower.x, lower.z, back_low),
-			Vector3(-upper.x, upper.z, back_high), Vector3(upper.x, upper.z, back_high), color)
 		if lower.z < 0.0:
+			_shell_quad(self, Vector3(lower.x, lower.z, back_low), Vector3(-lower.x, lower.z, back_low),
+				Vector3(-upper.x, upper.z, back_high), Vector3(upper.x, upper.z, back_high), color)
 			_emit_or_part(Vector3(0, lower.z + 0.029, 0.0), Vector3(1.52, 0.045, 3.63), "#444741")
 		else:
 			_build_front_bonnet(front_high, -1.08, upper.x, upper.z, Color(color))
@@ -774,6 +774,80 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 			mesh.add_vertex(corners[face[index]])
 	mesh.generate_normals()
 	_part(Vector3.ZERO, mesh.commit(), color)
+
+
+func _build_rear_quarter_shoulder(lower: Vector4, upper: Vector4, paint: Color) -> void:
+	# The fixed upper quarter skin turns into the back panel in one wrap.
+	# Keep the door latch, the deck perimeter and the old fascia interface
+	# fixed. The widest part of the pressing stays inside the belt width.
+	var levels := PackedFloat32Array([0.0, 0.34, 0.59, 0.84, 1.0])
+	var fullness := PackedFloat32Array([0.0, 0.0, 0.039, 0.058, 0.0])
+	var turn_depth := PackedFloat32Array([0.0, 0.0, 0.159, 0.148, 0.0])
+	var turn_width := PackedFloat32Array([0.0, 0.0, 0.080, 0.081, 0.0])
+	const LANES := 7
+	const MITER := 0.293
+	for side: float in [-1.0, 1.0]:
+		var points := PackedVector3Array()
+		var shades := PackedColorArray()
+		for row in levels.size():
+			var shape := lower.lerp(upper, levels[row])
+			var x := shape.x
+			var z := shape.y + shape.w
+			var y := shape.z
+			var x_turn := x + fullness[row]
+			var z_turn := z - turn_depth[row]
+			points.append(Vector3(side * x, y, DOOR_LATCH_Z))
+			points.append(Vector3(side * (x + 0.37 * fullness[row]), y, lerpf(DOOR_LATCH_Z, z_turn, 0.23)))
+			points.append(Vector3(side * (x + 0.88 * fullness[row]), y, lerpf(DOOR_LATCH_Z, z_turn, 0.59)))
+			points.append(Vector3(side * x_turn, y, z_turn))
+			points.append(Vector3(side * (x_turn - MITER * turn_width[row]), y, z - MITER * turn_depth[row]))
+			points.append(Vector3(side * (x_turn - turn_width[row]), y, z))
+			points.append(Vector3(0.0, y, z))
+			var highlight := 0.145 * fullness[row] / 0.058
+			for fraction: float in [0.0, 0.37, 0.88, 1.0, 0.80, 0.50, 0.50]:
+				shades.append(paint.lightened(fraction * highlight))
+		var normals := PackedVector3Array()
+		for row in levels.size():
+			var start := row * LANES
+			for lane in LANES:
+				var i := start + lane
+				var p := points[i]
+				var travel := Vector3.ZERO
+				# The rolled corner collapses exactly into the old perimeter
+				# at the terminal rows. Ignore the duplicate edge samples.
+				for previous in range(lane - 1, -1, -1):
+					var incoming := p - points[start + previous]
+					if incoming.length_squared() > 0.00000001:
+						travel += incoming.normalized()
+						break
+				for next in range(lane + 1, LANES):
+					var outgoing := points[start + next] - p
+					if outgoing.length_squared() > 0.00000001:
+						travel += outgoing.normalized()
+						break
+				var height := points[mini(row + 1, levels.size() - 1) * LANES + lane] - \
+					points[maxi(row - 1, 0) * LANES + lane]
+				var normal := height.cross(travel).normalized()
+				if normal.dot(Vector3(side, 0.0, 1.0)) < 0.0:
+					normal = -normal
+				normals.append(normal)
+		for row in range(levels.size() - 1):
+			for lane in range(LANES - 1):
+				var i := row * LANES + lane
+				_emit_shoulder_triangle(points, normals, shades, i, i + 1, i + LANES + 1)
+				_emit_shoulder_triangle(points, normals, shades, i, i + LANES + 1, i + LANES)
+
+
+func _emit_shoulder_triangle(points: PackedVector3Array, normals: PackedVector3Array,
+		shades: PackedColorArray, a: int, b: int, c: int) -> void:
+	var cross := (points[c] - points[a]).cross(points[b] - points[a])
+	if cross.length_squared() <= 0.0000000001:
+		return
+	var outward := normals[a] + normals[b] + normals[c]
+	for i in ([a, b, c] if cross.dot(outward) >= 0.0 else [a, c, b]):
+		_body_surface.set_normal(normals[i])
+		_body_surface.set_color(shades[i])
+		_body_surface.add_vertex(points[i])
 
 
 func _build_front_bonnet(front: float, rear: float, half: float, belt_y: float, paint: Color) -> void:
