@@ -287,6 +287,10 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 	_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
+	if wagon:
+		# A small horizontal liftgate release above the number plate.
+		_flat_panel(-0.136, 0.136, 0.146, 0.185, rear + 0.004, TRIM, Vector3.BACK)
+		_flat_panel(-0.102, 0.102, 0.166, 0.180, rear + 0.006, Color("#999a8a"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		var head_in := 0.416 if hatch else 0.366
 		var head_out := 0.655 if hatch else 0.676
@@ -296,14 +300,24 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 		_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
 			Color("#b2814e"), Vector3.FORWARD)
 		if wagon:
-			# Keep the wagon's straight, two-tone rear panel separate from
-			# the chamfered corners of the two moving street cars.
-			_flat_panel(side * 0.381, side * 0.685, -0.013, 0.114,
-				rear + 0.005, Color("#a34636"), Vector3.BACK)
-			_flat_panel(side * 0.381, side * 0.549, 0.114 * 0.70, 0.114,
-				rear + 0.007, Color("#c7834e"), Vector3.BACK)
+			_wagon_tail_stack(side, rear)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _wagon_tail_stack(side: float, rear: float) -> void:
+	# Upright framing at the sides of the liftgate distinguishes the wagon
+	# from the other cars' lower rear clusters. The lens backs are painted
+	# onto the same opaque surface; nothing glows on the parked prop.
+	var base := rear + 0.004
+	_quad(Vector3(side * 0.521, -0.022, base), Vector3(side * 0.751, -0.022, base),
+		Vector3(side * 0.737, 0.207, base), Vector3(side * 0.538, 0.207, base), TRIM, Vector3.BACK)
+	var lens_z := rear + 0.006
+	_flat_panel(side * 0.536, side * 0.736, -0.008, 0.030, lens_z, Color("#c7bd9f"), Vector3.BACK)
+	_flat_panel(side * 0.540, side * 0.732, 0.036, 0.084, lens_z, Color("#ce884c"), Vector3.BACK)
+	_quad(Vector3(side * 0.543, 0.090, lens_z), Vector3(side * 0.728, 0.090, lens_z),
+		Vector3(side * 0.724, 0.193, lens_z), Vector3(side * 0.550, 0.193, lens_z),
+		Color("#ad4238"), Vector3.BACK)
 
 
 func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
