@@ -268,7 +268,7 @@ func _populate_sidewalks() -> void:
 	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
 	# The north edge has room to follow the curb past the apartments.
 	var north_corner := PackedVector3Array([Vector3(14.55, 0.06, -20.65)])
-	_add_pedestrian(walkers, 14.55, 0.12, 1.40, "#6a6352", "#464e51", "#855942",
+	_add_pedestrian(walkers, 14.55, 0.12, 1.40, "#3a625d", "#343d3f", "#855942",
 		19.0, north_corner, Vector3(8.5, 0.06, -20.65))
 	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#4c4543", "#b79471")
 
