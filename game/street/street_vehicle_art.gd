@@ -23,6 +23,7 @@ var _paint: Color
 func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_surface.set_uv2(Vector2.RIGHT)
 	var hatch := style == Style.HATCHBACK
 	var wagon := style == Style.WAGON
 	_body(hatch, not wagon)
@@ -32,8 +33,11 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
 		_side_mirror(side, hatch, wagon)
+		# Only the sprung shell leans. The tire contact geometry stays upright.
+		_surface.set_uv2(Vector2.ZERO)
 		for axle in AXLES:
 			_wheel(side, axle, hatch)
+		_surface.set_uv2(Vector2.RIGHT)
 	if _finish == null:
 		_finish = ShaderMaterial.new()
 		_finish.shader = Finish

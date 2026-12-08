@@ -5,10 +5,20 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
+instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
 
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
 // not the fender, tire contact patch, geometry, or physics transform.
 void vertex() {
+	// Car bodies roll very slightly around the low sprung chassis, not
+	// around the tire contacts. Keep all geometry in the original batch.
+	if (UV2.x > 0.5 && abs(chassis_lean_basis.y) > 0.0001) {
+		mat2 roll = mat2(chassis_lean_basis, vec2(-chassis_lean_basis.y, chassis_lean_basis.x));
+		vec2 pivot = vec2(0.0, -0.22);
+		VERTEX.xy = pivot + roll * (VERTEX.xy - pivot);
+		NORMAL.xy = roll * NORMAL.xy;
+	}
+
 	if (UV.y > 0.5 && UV.x < 0.48) {
 		vec2 origin = vec2(0.25, 0.75);
 		vec2 rim_uv = UV - origin;
