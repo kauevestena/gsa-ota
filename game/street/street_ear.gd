@@ -20,7 +20,17 @@ const PROFILES := [
 ]
 
 
-static func mesh(side: float, character: int, skin: Color) -> ArrayMesh:
+static func mesh_pair(character: int, skin: Color) -> ArrayMesh:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		_append_shell(builder, side, character, skin)
+	builder.generate_normals()
+	builder.index()
+	return builder.commit()
+
+
+static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color) -> void:
 	var profile: Vector4 = PROFILES[character]
 	var rings: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
@@ -46,8 +56,6 @@ static func mesh(side: float, character: int, skin: Color) -> ArrayMesh:
 		rings.append(ring)
 		tones.append(tint)
 
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:
 		for i in OUTLINE.size():
 			var j := (i + 1) % OUTLINE.size()
@@ -72,9 +80,6 @@ static func mesh(side: float, character: int, skin: Color) -> ArrayMesh:
 			var reverse: bool = outer == (side > 0.0)
 			_vertex(builder, rings, tones, row, j if reverse else i)
 			_vertex(builder, rings, tones, row, i if reverse else j)
-	builder.generate_normals()
-	builder.index()
-	return builder.commit()
 
 
 static func _vertex(builder: SurfaceTool, rings: Array[PackedVector3Array], colors: Array[PackedColorArray],
