@@ -1577,6 +1577,7 @@ func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
 	var count := 0
 	for model in sample:
 		var is_dock := model.outfit_id == "dock worker"
+		var is_chino := model.outfit_id == "quilted vest"
 		var torso: MeshInstance3D = model._body.get_node("StreetTorso")
 		var hip: MeshInstance3D = model._leg_rig.get_node("StreetWaist")
 		var lip := 0.0
@@ -1597,8 +1598,13 @@ func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
 			for point: Vector3 in leg.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
 				if is_equal_approx(point.y, hem + 0.016):
 					half_width = maxf(half_width, absf(point.x))
-			if (is_dock and half_width < 0.066) or (not is_dock and not is_equal_approx(half_width, 0.046)):
-				return _fail("Dock canvas must break above the shoe without widening other cuffs")
+			var width := 0.068 if is_dock else (0.05744 if is_chino else 0.046)
+			if absf(half_width - width) > 0.0001:
+				return _fail("The dock canvas and chinos must have distinct breaks above the shoe")
+		if is_chino:
+			if model.trousers.get_luminance() - model.jacket.get_luminance() < 0.085:
+				return _fail("The quilted vest's chinos should read separately in street shade")
+			print("GSA_OTA_RELAXED_CHINOS_PASS")
 		if not is_dock:
 			continue
 		count += 1
