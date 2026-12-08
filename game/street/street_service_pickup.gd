@@ -6,6 +6,7 @@ const FOOTPRINT := Vector3(1.88, 1.54, 4.12)
 const OCHRE := Color("#a58b56")
 const SILL := Color("#776343")
 const BED := Color("#464943")
+const WINDOW_SEAL := Color("#3c392d")
 const BED_START := 0.36
 const BED_END := 1.96
 const BED_FLOOR := -0.037
@@ -90,13 +91,68 @@ func _pickup_cabin() -> void:
 		Vector3(0.765, 0.252, BED_START), Vector3(-0.765, 0.252, BED_START)])
 	var upper := PackedVector3Array([Vector3(-0.628, 0.866, -0.465), Vector3(0.628, 0.866, -0.465),
 		Vector3(0.628, 0.833, 0.284), Vector3(-0.628, 0.833, 0.284)])
-	_quad(upper[0], upper[1], upper[2], upper[3], OCHRE.lightened(0.12), Vector3.UP)
+	_pickup_pressed_roof(upper)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward: Vector3 = [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge]
 		var pane: Glass.Pane = [Glass.Pane.REAR, Glass.Pane.SIDE_REAR,
 			Glass.Pane.REAR, Glass.Pane.SIDE_REAR][edge]
-		_window(lower[edge], lower[next], upper[next], upper[edge], outward, 0.119, pane, edge == 3)
+		_pickup_window(lower[edge], lower[next], upper[next], upper[edge], outward, pane, edge == 3)
+
+
+func _pickup_window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		outward: Vector3, pane: Glass.Pane, mirror: bool) -> void:
+	# Keep the original pane and its atlas mapping. In the surrounding
+	# steel, split off a separate rubber seal instead of painting one
+	# thick ochre frame from the glass all the way to the cab edge.
+	const SIDE_INSET := 0.119
+	var lo_a := a.lerp(b, SIDE_INSET).lerp(d.lerp(c, SIDE_INSET), 0.12)
+	var lo_b := b.lerp(a, SIDE_INSET).lerp(c.lerp(d, SIDE_INSET), 0.12)
+	var hi_a := d.lerp(c, SIDE_INSET).lerp(a.lerp(b, SIDE_INSET), 0.09)
+	var hi_b := c.lerp(d, SIDE_INSET).lerp(b.lerp(a, SIDE_INSET), 0.09)
+	var seal_lo_a := lo_a.lerp(a, 0.32)
+	var seal_lo_b := lo_b.lerp(b, 0.32)
+	var seal_hi_a := hi_a.lerp(d, 0.32)
+	var seal_hi_b := hi_b.lerp(c, 0.32)
+	_quad(a, b, seal_lo_b, seal_lo_a, TRIM, outward)
+	_quad(a, seal_lo_a, seal_hi_a, d, OCHRE, outward)
+	_quad(seal_lo_b, b, c, seal_hi_b, OCHRE, outward)
+	_quad(seal_hi_a, seal_hi_b, c, d, OCHRE.lightened(0.10), outward)
+	_quad(seal_lo_a, seal_lo_b, lo_b, lo_a, WINDOW_SEAL, outward)
+	_quad(seal_lo_a, lo_a, hi_a, seal_hi_a, WINDOW_SEAL, outward)
+	_quad(lo_b, seal_lo_b, seal_hi_b, hi_b, WINDOW_SEAL, outward)
+	_quad(hi_a, hi_b, seal_hi_b, seal_hi_a, WINDOW_SEAL, outward)
+	var ta := Glass.texcoord(pane, Vector2(0, 1), mirror)
+	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
+	var tc := Glass.texcoord(pane, Vector2(1, 0), mirror)
+	var td := Glass.texcoord(pane, Vector2(0, 0), mirror)
+	_triangle(lo_a, lo_b, hi_b, Color.WHITE, outward, ta, tb, tc)
+	_triangle(lo_a, hi_b, hi_a, Color.WHITE, outward, ta, tc, td)
+
+
+func _pickup_pressed_roof(eaves: PackedVector3Array) -> void:
+	# A shallow rounded pressing with an ochre return into the rain gutters.
+	# The old glass attachment edges stay put; the press rises within the
+	# parked collision parcel, without moving any window or bed geometry.
+	var rows := PackedFloat32Array([0.0, 0.14, 0.53, 0.87, 1.0])
+	var across := PackedFloat32Array([0.0, 0.13, 0.50, 0.87, 1.0])
+	var crown := PackedFloat32Array([0.0, 0.016, 0.026, 0.018, 0.0])
+	var shoulder := PackedFloat32Array([0.0, 0.61, 1.0, 0.61, 0.0])
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	for row in rows.size():
+		var left := eaves[0].lerp(eaves[3], rows[row])
+		var right := eaves[1].lerp(eaves[2], rows[row])
+		for lane in across.size():
+			var height := crown[row] * shoulder[lane]
+			points.append(left.lerp(right, across[lane]) + Vector3.UP * height)
+			tones.append(OCHRE.lightened(0.035 + 0.193 * height / 0.026))
+	for row in rows.size() - 1:
+		for lane in across.size() - 1:
+			var start := row * across.size() + lane
+			var back := start + across.size()
+			_tinted_quad([points[start], points[start + 1], points[back + 1], points[back]],
+				PackedColorArray([tones[start], tones[start + 1], tones[back + 1], tones[back]]), Vector3.UP)
 
 
 func _pickup_bed() -> void:

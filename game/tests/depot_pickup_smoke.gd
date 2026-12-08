@@ -160,8 +160,63 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
+	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
+		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -> bool:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var roof_points: Dictionary[Vector3, bool] = {}
+	var roof_triangles := 0
+	var seal_triangles := 0
+	const SEAL := Color("#3c392d")
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i + 1]
+		var c := indices[i + 2]
+		if colors[a].is_equal_approx(SEAL) and colors[b].is_equal_approx(SEAL) and colors[c].is_equal_approx(SEAL):
+			seal_triangles += 1
+		if minf(points[a].y, minf(points[b].y, points[c].y)) < 0.80 or normals[a].y < 0.95:
+			continue
+		roof_triangles += 1
+		for index in [a, b, c]:
+			roof_points[points[index]] = true
+	if roof_triangles != 32 or roof_points.size() != 25:
+		_fail("Pickup needs a shaped cab crown on its existing draw surface")
+		return false
+	if seal_triangles != 32 or indices.size() != 682 * 3:
+		_fail("The pickup's four rubber window surrounds must remain in the original cab batch")
+		return false
+	var roof_limit := collision.position.y + (collision.shape as BoxShape3D).size.y * 0.5
+	if mesh.get_aabb().end.y > roof_limit:
+		_fail("The pickup's roof must stay inside the original collision parcel")
+		return false
+	# Unmoved seams at the four glass corners, and the pressed centre
+	# in between; these are cab-local positions, not camera-dependent.
+	var marks := PackedVector3Array([
+		Vector3(-0.628, 0.866, -0.465), Vector3(0.628, 0.866, -0.465),
+		Vector3(-0.628, 0.833, 0.284), Vector3(0.628, 0.833, 0.284),
+		Vector3(0.0, 0.87738, -0.36014), Vector3(0.0, 0.87451, -0.06803),
+		Vector3(0.0, 0.85529, 0.18663)])
+	for mark in marks:
+		var found := false
+		for point: Vector3 in roof_points:
+			if point.distance_squared_to(mark) < 0.00000001:
+				found = true
+				break
+		if not found:
+			_fail("Pickup crown lost its shoulder or an original window join")
+			return false
+	print("Depot pickup roof: 26 mm centre pressing, 32 roof triangles; glass joins unchanged.")
+	print("GSA_OTA_DEPOT_PICKUP_PRESSED_ROOF_PASS")
+	print("GSA_OTA_DEPOT_PICKUP_WINDOW_SEALS_PASS")
 	return true
 
 
