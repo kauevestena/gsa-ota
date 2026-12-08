@@ -34,8 +34,8 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	for side: float in [-1.0, 1.0]:
 		_side_mirror(side, hatch, wagon)
 		# Only the sprung shell leans. The tire contact geometry stays upright.
-		_surface.set_uv2(Vector2.ZERO)
 		for axle in AXLES:
+			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
 			_wheel(side, axle, hatch)
 		_surface.set_uv2(Vector2.RIGHT)
 	if _finish == null:

@@ -6,6 +6,7 @@ const SPEED := 5.0
 const CAR_HEIGHT := 0.67
 const CHASSIS_LEAN_LIMIT := 0.028
 const CHASSIS_LEAN_PER_ACCEL := 0.012
+const FRONT_STEER_LIMIT := 0.17
 
 var body_style := VehicleArt.Style.SEDAN
 var route: Curve3D
@@ -15,6 +16,7 @@ var _route_length := 0.0
 var _wheel_angle := 0.0
 var _brake_level := 0.0
 var _chassis_lean := 0.0
+var _front_steer := Vector2.ZERO
 var _shell: MeshInstance3D
 
 
@@ -28,7 +30,7 @@ func _ready() -> void:
 
 func _build_visual() -> void:
 	_shell = VehicleArt.new().make_car(body_style, Color(body_paint))
-	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.04)
+	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.07)
 	_shell.name = "TrafficSedan" if body_style == VehicleArt.Style.SEDAN else "TrafficHatchback"
 	_shell.set_instance_shader_parameter(&"brake_level", 0.0)
 	add_child(_shell)
@@ -45,6 +47,7 @@ func _physics_process(delta: float) -> void:
 		_shell.set_instance_shader_parameter(&"brake_level", lamp)
 	if blocked:
 		_set_chassis_lean(0.0, delta)
+		_set_front_steer(0.0, delta)
 		return
 	# The route's offset wraps; the accepted world step does not. Measure it
 	# before updating the body, and never wind the wheels while blocked.
@@ -56,9 +59,11 @@ func _physics_process(delta: float) -> void:
 	var previous_heading := rotation.y
 	_distance = next
 	_face(next)
-	var lateral := angle_difference(previous_heading, rotation.y) * traveled / (delta * delta)
+	var heading_change := angle_difference(previous_heading, rotation.y)
+	var lateral := heading_change * traveled / (delta * delta)
 	_set_chassis_lean(clampf(-lateral * CHASSIS_LEAN_PER_ACCEL,
 		-CHASSIS_LEAN_LIMIT, CHASSIS_LEAN_LIMIT), delta)
+	_set_front_steer(clampf(heading_change / traveled, -0.30, 0.30) if traveled > 0.001 else 0.0, delta)
 
 
 func _set_chassis_lean(target: float, delta: float) -> void:
@@ -67,6 +72,22 @@ func _set_chassis_lean(target: float, delta: float) -> void:
 		return
 	_chassis_lean = eased
 	_shell.set_instance_shader_parameter(&"chassis_lean_basis", Vector2.from_angle(_chassis_lean))
+
+
+func _set_front_steer(curvature: float, delta: float) -> void:
+	# Two axle angles; the inside tire takes the tighter part of the turn.
+	# The envelope is deliberately small so the stock wheel arches still fit.
+	var left := atan2(2.4 * curvature, 1.0 - 0.846 * curvature)
+	var right := atan2(2.4 * curvature, 1.0 + 0.846 * curvature)
+	var bounded := Vector2(left, right).clamp(-Vector2.ONE * FRONT_STEER_LIMIT, Vector2.ONE * FRONT_STEER_LIMIT)
+	var next := _front_steer.move_toward(bounded, delta * 2.1)
+	if next.is_equal_approx(_front_steer):
+		return
+	_front_steer = next
+	var left_basis := Vector2.from_angle(next.x)
+	var right_basis := Vector2.from_angle(next.y)
+	_shell.set_instance_shader_parameter(&"front_steer_basis",
+		Vector4(left_basis.x, left_basis.y, right_basis.x, right_basis.y))
 
 
 func _face(distance: float) -> void:

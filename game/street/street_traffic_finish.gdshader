@@ -6,6 +6,7 @@ uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enab
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
 instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
+instance uniform vec4 front_steer_basis = vec4(1.0, 0.0, 1.0, 0.0);
 
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
 // not the fender, tire contact patch, geometry, or physics transform.
@@ -17,6 +18,17 @@ void vertex() {
 		vec2 pivot = vec2(0.0, -0.22);
 		VERTEX.xy = pivot + roll * (VERTEX.xy - pivot);
 		NORMAL.xy = roll * NORMAL.xy;
+	}
+
+	// Keep both front hubs on the axle and the whole tire at road height.
+	// Only yaw the front wheels, not their arches or the spinning rim UVs.
+	if (abs(UV2.y) > 0.5) {
+		bool left = UV2.y < 0.0;
+		vec2 steer = left ? front_steer_basis.xy : front_steer_basis.zw;
+		vec2 spindle = vec2(left ? -0.846 : 0.846, -1.2);
+		mat2 turn = mat2(vec2(steer.x, -steer.y), vec2(steer.y, steer.x));
+		VERTEX.xz = spindle + turn * (VERTEX.xz - spindle);
+		NORMAL.xz = turn * NORMAL.xz;
 	}
 
 	if (UV.y > 0.5 && UV.x < 0.48) {
