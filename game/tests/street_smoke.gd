@@ -1653,6 +1653,23 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 		if map.get_pixel(72 + side * 12, 24).get_luminance() - map.get_pixel(72 + side * 23, 24).get_luminance() < 0.06:
 			return _fail("Both collar folds must read against the jacket cloth")
 	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
+	var arrays := torso.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var collar_points := PackedVector3Array([Vector3.INF, Vector3.INF, Vector3.INF])
+	for i in points.size():
+		if absf(points[i].y - 1.317) > 0.001:
+			continue
+		for j in collar_points.size():
+			if absf(uv[i].x * 96.0 - (64.0 + 8.0 * j)) < 0.001:
+				collar_points[j] = points[i]
+	if not collar_points[0].is_finite() or not collar_points[1].is_finite() or not collar_points[2].is_finite():
+		return _fail("Work jacket collar samples disappeared")
+	var recess := collar_points[1].z - (collar_points[0].z + collar_points[2].z) * 0.5
+	if recess < 0.010 or recess > 0.026 or absf(collar_points[0].z - collar_points[2].z) > 0.001:
+		return _fail("The jacket folds must stand in front of the undershirt on both sides")
+	print("Work jacket collar relief: %.1f mm to the tee" % (recess * 1000.0))
+	print("GSA_OTA_WORK_COLLAR_RELIEF_PASS")
 	return true
 
 

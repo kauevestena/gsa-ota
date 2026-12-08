@@ -51,7 +51,7 @@ Give the surveyor’s field cap a rounded cloth crown, a curved visor with reced
 
 Give the surveyor’s utility vest a pair of raised front pockets and a slim rear notebook pocket. Give the canvas its own neck opening, curved armholes and bound hem, so a muted vest reads over the undershirt rather than as stripes painted on a single tunic. Keep them on the torso cloth surface and check their silhouette in both the chase view and the seated survey-car pose; they must not become bulky plates or move separately from the cloth.
 
-Give the older resident's work jacket a pale undershirt framed by folded collar edges, a closed button front at the waist, and a stitched back yoke. Check that the open collar reads on the normal sidewalk approach, including the 9 m walking-camera view. The layers belong to one continuous skinned garment; they do not need added geometry.
+Give the older resident's work jacket a pale undershirt framed by folded collar edges, a closed button front at the waist, and a stitched back yoke. Check that the open collar reads on the normal sidewalk approach, including the 9 m walking-camera view. Shape the folds slightly forward of the undershirt so the collar reads at three-quarter angles. Keep the sleeve and neck joins, original fit, and one skinned surface with no added polygons.
 
 Give the crossbody commuter a partially zipped shell with a short collar, a small zipper pull, and angled pocket welts. Keep the shoulder strap over the cloth, and use a shallow seam instead of extra geometry at the back yoke.
 

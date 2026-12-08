@@ -325,7 +325,7 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 	# opening that still reads when the whole resident is only 65 px tall.
 	var shirt := Color("#aaa89a")
 	var facing := base.darkened(0.35)
-	var collar := base.lightened(0.19)
+	var collar := base.lerp(Color("#c1b48c"), 0.44)
 	for y in range(3, 52):
 		var opening := roundi(lerpf(10.0, 0.0, smoothstep(13.0, 51.0, y)))
 		if opening > 0:
