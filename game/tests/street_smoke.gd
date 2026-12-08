@@ -2939,6 +2939,10 @@ func _verify_foot_contacts() -> bool:
 	var max_ground_gap := 0.0
 	var max_clearance := 0.0
 	var intervals := 0
+	var release_heel_rise := INF
+	var approach_toe_rise := INF
+	var release_samples := 0
+	var approach_samples := 0
 	var normalized_clearances := PackedFloat32Array()
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
@@ -2966,6 +2970,15 @@ func _verify_foot_contacts() -> bool:
 					else:
 						var clearance := minf(toe_gap, heel_gap)
 						max_clearance = maxf(max_clearance, clearance)
+						var swing := inverse_lerp(StreetHuman.STANCE_FRACTION, 1.0, phase)
+						# Isolate the two opposite swing pitches on ordinary long legs,
+						# rather than accepting a larger vertical lift with a flat shoe.
+						if swing >= 0.22 and swing <= 0.28:
+							release_heel_rise = minf(release_heel_rise, (heel_gap - toe_gap) / model.scale.y)
+							release_samples += 1
+						elif swing >= 0.72 and swing <= 0.78:
+							approach_toe_rise = minf(approach_toe_rise, (toe_gap - heel_gap) / model.scale.y)
+							approach_samples += 1
 						individual_clearance = maxf(individual_clearance, clearance / model.scale.y)
 					if minf(toe_gap, heel_gap) < -0.003:
 						return _fail("A pedestrian's shoe passed through the sidewalk")
@@ -2980,6 +2993,11 @@ func _verify_foot_contacts() -> bool:
 		return _fail("Older resident and dock worker need visibly distinct swing while planted stance stays fixed")
 	print("Resident swing style: older resident %.1f mm, dock worker %.1f mm at the same scale." %
 		[normalized_clearances[0] * 1000.0, normalized_clearances[2] * 1000.0])
+	print("Resident swing pitch: trailing heel rises %.1f mm; approaching toe rises %.1f mm." %
+		[release_heel_rise * 1000.0, approach_toe_rise * 1000.0])
+	if release_samples < 12 or approach_samples < 12 or release_heel_rise < 0.020 or approach_toe_rise < 0.020:
+		return _fail("Resident feet need to trail toes down after release and lift toes ahead of landing")
+	print("GSA_OTA_RESIDENT_SWING_PITCH_PASS")
 	print("GSA_OTA_RESIDENT_SWING_STYLE_PASS")
 	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
 	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
