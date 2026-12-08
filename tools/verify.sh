@@ -126,6 +126,8 @@ run entry-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --sc
 grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$evidence/entry-motion.log"
 run survey-rear-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_rear_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_REAR_ART_PASS' "$evidence/survey-rear-art.log"
+run survey-door-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_door_art_smoke.gd
+grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-art.log"
 run survey-front-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_front_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_BONNET_PASS' "$evidence/survey-front-art.log"

@@ -71,6 +71,8 @@ Cut curved wheel openings into the survey car’s front and rear fenders and giv
 
 Give the survey car two matte cloth front seatbacks with shaped shoulders and separate rounded headrests on paired posts. Keep the surveyor’s original seat and steering grip. Review the upholstery through the rear glass and through an open door.
 
+Round the survey car’s outer front door panels with shallow stamped relief and a tapered rubber rub strip in the same opaque batch as the inner door and window frame. Keep the glass edge, sill, shut lines, handle and swing intact. Check the same street-camera view during an ordinary E entry from either side.
+
 Shape the front door mirrors with a dark stalk, tapered housing and a recessed, rear-facing glass insert. Keep them attached to the doors as they open; the glass uses a fixed painted finish, not a live reflection.
 
 Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances.
