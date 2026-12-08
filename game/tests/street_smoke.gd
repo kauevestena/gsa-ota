@@ -2019,6 +2019,33 @@ func _verify_ankle_fit(model: StreetHuman, side: int) -> bool:
 	return max_shift <= 0.001 or _fail("The trouser hem did not follow the ankle bone")
 
 
+func _verify_field_cargo_relief(model: StreetHuman) -> bool:
+	for side in 2:
+		var leg: MeshInstance3D = model._hips[side].get_node("TrouserCloth")
+		if leg.mesh.get_surface_count() != 1 or leg.mesh.get_faces().size() != 208 * 3:
+			return _fail("The cargo pocket left the original trouser surface.")
+		var data := leg.mesh.surface_get_arrays(0)
+		var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+		var weights := data[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
+		var outside := -1.0 if side == 0 else 1.0
+		var spans := Vector2.ZERO
+		for i in points.size():
+			var p := points[i]
+			if not is_equal_approx(p.y, -0.253):
+				continue
+			var x := outside * p.x
+			spans.x = maxf(spans.x, x)
+			spans.y = maxf(spans.y, -x)
+			if x > 0.084 and (absf(uv[i].x - roundf(uv[i].x)) > 0.001 or weights[i * 4] < 0.999):
+				return _fail("A cargo pocket left its outseam or pulled on the lower leg.")
+		if not is_equal_approx(spans.x, 0.091) or not is_equal_approx(spans.y, 0.071):
+			return _fail("Survey cargo relief needs a raised outside pocket, not a wider whole leg.")
+		print("Field cargo pocket %d: %.1f mm outer lift on the original thigh seam." % [side, (spans.x - spans.y) * 1000.0])
+	print("GSA_OTA_FIELD_CARGO_RELIEF_PASS")
+	return true
+
+
 func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
 	var names := {}
 	var wardrobe = StreetHuman.Wardrobe
@@ -2062,6 +2089,8 @@ func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
 		swatches[pixels.get_data().hex_encode().sha256_text()] = true
 	if names.size() != sample.size() or swatches.size() != sample.size() or not names.has("survey cargo"):
 		return _fail("Character trousers must differ by pattern, not just by dye color")
+	if not _verify_field_cargo_relief(sample[0]):
+		return false
 	print("GSA_OTA_DISTINCT_TROUSER_PATTERNS_PASS")
 	return true
 

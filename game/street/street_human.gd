@@ -428,6 +428,7 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	rig.set_bone_rest(2, Transform3D(Basis.IDENTITY, Vector3.DOWN * SHIN))
 	rig.reset_bone_poses()
 	var hem := -THIGH - SHIN + collar - 0.012
+	var relief := _field_cargo_relief.bind(-1.0 if mirror else 1.0) if surveyor else Callable()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_profiles(surface, [
@@ -442,10 +443,19 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 		Vector4(0.032, 0.050, 0.055, 0.004)],
 		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
 		3, Vector3.ZERO, 0.0, PackedFloat32Array([1.0, 0.68, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
-		mirror, true)
+		mirror, true, relief)
 	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+func _field_cargo_relief(point: Vector3, angle: float, _bounds: Vector2, outside: float) -> Vector3:
+	# Raise the existing printed pocket over the outside thigh only.
+	# Taper back into the original cloth before the hip and knee rings.
+	var fold := smoothstep(-0.374, -0.275, point.y) * (1.0 - smoothstep(-0.221, -0.116, point.y))
+	var width := smoothstep(0.37, 0.95, outside * cos(angle))
+	point.x += outside * (0.020 * fold * width)
+	return point
 
 
 # Add samples only above the weighted hem; the pockets and their soft
