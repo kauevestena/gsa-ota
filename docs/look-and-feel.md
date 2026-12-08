@@ -113,3 +113,5 @@ Give the ambient notchback a shallow pressed hood crown and two recessed-looking
 When a resident stops to let the surveyor through, settle their upper body over the trailing foot and counterbalance with the head. Keep the chosen support side through release, both sole targets unchanged, and the nod distinct from the weight shift.
 
 Give ambient painted roofs, hoods and shoulders a soft grazing highlight and slightly smoother finish. The highlight is a shaded material cue on the same batch, not a live reflection. The dark windows, rubber and brake lenses retain their existing treatments.
+
+Give different residents different swing arcs on their usual straight routes. The older resident keeps a lower swing; the dock worker visibly lifts the shoe farther. Keep the planted foot, last moments of the swing, turn paths, and measured route speed independent of the style.
