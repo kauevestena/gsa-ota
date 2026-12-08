@@ -1,11 +1,17 @@
 extends RefCounted
-## Original opaque vehicle atlas: cabin backdrop, a stamped hub face, and
-## neutral white for the remaining vertex-painted bodywork.
+## Original opaque vehicle atlas: cabin backdrop, a stamped hub face,
+## door pressings, and neutral white for untextured bodywork.
 
 enum Pane { FRONT, REAR, SIDE_FRONT, SIDE_REAR }
 
 const ATLAS_SIZE := 128
 const CELL_SIZE := 32
+# Keep the pressed doors in two unused padded tiles. They neither
+# overlap the spinning rim band nor disturb the glass or white sample.
+const PANEL_START := Vector2(72, 68)
+const PANEL_SIZE := Vector2(52, 24)
+const PANEL_ROW := 32.0
+const DOOR_SPAN := Vector2(-0.88, 0.833)
 const SOLID_UV := Vector2(0.5, 0.75)
 const RIM_ORIGIN := Vector2(0.25, 0.75)
 const RIM_UV_RADIUS := 24.0 / ATLAS_SIZE
@@ -34,6 +40,12 @@ static func atlas() -> ImageTexture:
 		for x in range(4, 60):
 			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / ATLAS_SIZE
 			paint.set_pixel(x, y, _stamp((point - RIM_ORIGIN) / RIM_UV_RADIUS))
+	for style in 2:
+		var origin := PANEL_START + Vector2(0, PANEL_ROW * style)
+		for y in int(PANEL_SIZE.y):
+			for x in int(PANEL_SIZE.x):
+				var center := (Vector2(x, y) + Vector2(0.5, 0.5)) / PANEL_SIZE
+				paint.set_pixel(int(origin.x) + x, int(origin.y) + y, _door_pressing(center, style == 0))
 	paint.generate_mipmaps()
 	_shared_atlas = ImageTexture.create_from_image(paint)
 	return _shared_atlas
@@ -44,6 +56,54 @@ static func texcoord(pane: Pane, corner: Vector2, mirror: bool = false) -> Vecto
 	var x := 1.0 - corner.x if mirror else corner.x
 	return (Vector2(pane * CELL_SIZE, 0.0) + Vector2.ONE * inset +
 		Vector2(x, corner.y) * (CELL_SIZE - 2.0 * inset)) / ATLAS_SIZE
+
+
+static func door_texcoord(point: Vector3, hatch: bool) -> Vector2:
+	var local := Vector2(inverse_lerp(DOOR_SPAN.x, DOOR_SPAN.y, point.z),
+		inverse_lerp(0.277, -0.275, point.y)).clamp(Vector2.ZERO, Vector2.ONE)
+	var origin := PANEL_START + Vector2(0, 0 if hatch else PANEL_ROW)
+	return (origin + Vector2.ONE + local * (PANEL_SIZE - Vector2.ONE * 2.0)) / ATLAS_SIZE
+
+
+static func door_tile(uv: Vector2) -> int:
+	var pixel := uv * ATLAS_SIZE
+	if pixel.x < PANEL_START.x or pixel.x >= PANEL_START.x + PANEL_SIZE.x:
+		return -1
+	for style in 2:
+		var y := PANEL_START.y + style * PANEL_ROW
+		if y <= pixel.y and pixel.y < y + PANEL_SIZE.y:
+			return style
+	return -1
+
+
+static func _door_pressing(point: Vector2, hatch: bool) -> Color:
+	# The hatch has one long side door; the notchback has front and rear
+	# doors. Soft baked grooves leave the bonnet, wings and sills untouched.
+	var front := Vector2(0.08, 0.025)
+	var front_sill := Vector2(0.12, 0.88)
+	var rear := Vector2(0.89 if hatch else 0.96, 0.025)
+	var rear_sill := Vector2(0.85 if hatch else 0.91, 0.88)
+	var seam := maxf(_door_line(point, front, front_sill),
+		maxf(_door_line(point, rear, rear_sill), _door_line(point, front_sill, rear_sill)))
+	var grip := _door_grip(point, 0.805 if hatch else 0.875)
+	if not hatch:
+		var split := _door_line(point, Vector2(0.50, 0.025), Vector2(0.53, 0.88))
+		seam = maxf(seam, split)
+		grip = maxf(grip, _door_grip(point, 0.425))
+	var feather := smoothstep(0.0, 0.065, point.x) * (1.0 - smoothstep(0.954, 1.0, point.x))
+	var shade := 1.0 - feather * maxf(seam * 0.32, grip * 0.49)
+	return Color(shade, shade, shade)
+
+
+static func _door_line(point: Vector2, a: Vector2, b: Vector2) -> float:
+	var nearest := Geometry2D.get_closest_point_to_segment(point, a, b)
+	var separation := (point - nearest) * Vector2(1.0, 0.55)
+	return 1.0 - smoothstep(0.009, 0.022, separation.length())
+
+
+static func _door_grip(point: Vector2, center: float) -> float:
+	var at := (point - Vector2(center, 0.195)) / Vector2(0.047, 0.062)
+	return 1.0 - smoothstep(0.62, 1.12, at.length())
 
 
 static func _stamp(point: Vector2) -> Color:

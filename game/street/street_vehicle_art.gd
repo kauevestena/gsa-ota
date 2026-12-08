@@ -98,6 +98,8 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 		var zb := rows[index + 1]
 		var a := _profile(sections, za)
 		var b := _profile(sections, zb)
+		var has_door_skin := pressed_shoulder and \
+			za >= Glass.DOOR_SPAN.x - 0.0001 and zb <= Glass.DOOR_SPAN.y + 0.0001
 		var center_a := Vector3(0.0, a.y + 0.016, za)
 		var center_b := Vector3(0.0, b.y + 0.016, zb)
 		# Pull the stamped top edge in from the widest point at the waist.
@@ -113,12 +115,17 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 			var belt_b := Vector3(b.x * side, 0.11, zb)
 			if pressed_shoulder:
 				_shoulder_quad(belt_a, belt_b, shoulder_b, shoulder_a, sideways,
-					Vector2(press_a, press_b) * 0.15)
+					Vector2(press_a, press_b) * 0.15, hatch, has_door_skin)
 			else:
 				_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
 			var low_b := _lower_edge(b, zb, side)
-			_quad(low_a, low_b, belt_b, belt_a, _paint.darkened(0.11), sideways)
+			if has_door_skin:
+				var color := _paint.darkened(0.11)
+				_tinted_quad([low_a, low_b, belt_b, belt_a], PackedColorArray([color, color, color, color]),
+					sideways, _door_uvs([low_a, low_b, belt_b, belt_a], hatch))
+			else:
+				_quad(low_a, low_b, belt_b, belt_a, _paint.darkened(0.11), sideways)
 			if low_a.y > -0.25 or low_b.y > -0.25:
 				var inner_a := low_a - sideways * 0.045 - Vector3.UP * 0.028
 				var inner_b := low_b - sideways * 0.045 - Vector3.UP * 0.028
@@ -147,14 +154,23 @@ func _shoulder_weight(z: float, nose: float, tail: float) -> float:
 
 
 func _shoulder_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		outward: Vector3, tint: Vector2) -> void:
+		outward: Vector3, tint: Vector2, hatch: bool, door_skin: bool) -> void:
 	# Bake a restrained body highlight onto the same shell, instead of
 	# adding a stripe or another material pass to each passing car.
 	_tinted_quad([a, b, c, d],
-		PackedColorArray([_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]), outward)
+		PackedColorArray([_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]), outward,
+		_door_uvs([a, b, c, d], hatch) if door_skin else PackedVector2Array())
 
 
-func _tinted_quad(vertices: Array[Vector3], tone: PackedColorArray, outward: Vector3) -> void:
+func _door_uvs(vertices: Array[Vector3], hatch: bool) -> PackedVector2Array:
+	var coordinates := PackedVector2Array()
+	for point in vertices:
+		coordinates.append(Glass.door_texcoord(point, hatch))
+	return coordinates
+
+
+func _tinted_quad(vertices: Array[Vector3], tone: PackedColorArray, outward: Vector3,
+		coords := PackedVector2Array()) -> void:
 	for indices in [[0, 1, 2], [0, 2, 3]]:
 		var normal: Vector3 = (vertices[indices[2]] - vertices[indices[0]]).cross(vertices[indices[1]] - vertices[indices[0]])
 		var facing := normal.dot(outward) >= 0.0
@@ -162,7 +178,7 @@ func _tinted_quad(vertices: Array[Vector3], tone: PackedColorArray, outward: Vec
 		for i in (indices if facing else [indices[0], indices[2], indices[1]]):
 			_surface.set_color(tone[i])
 			_surface.set_normal(normal)
-			_surface.set_uv(Glass.SOLID_UV)
+			_surface.set_uv(coords[i] if not coords.is_empty() else Glass.SOLID_UV)
 			_surface.add_vertex(vertices[i])
 
 
