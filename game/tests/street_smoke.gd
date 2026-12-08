@@ -1620,7 +1620,34 @@ func _verify_track_jacket(model: StreetHuman) -> bool:
 		if map.get_pixelv(welt).get_luminance() > map.get_pixel(welt.x, 82).get_luminance() - 0.07:
 			return _fail("Both front pocket openings should stand out without a separate mesh")
 	print("GSA_OTA_TRACK_CHEVRON_PASS")
+	return _verify_track_shell_drape(model, torso)
+
+
+func _verify_track_shell_drape(model: StreetHuman, torso: MeshInstance3D) -> bool:
+	var points: PackedVector3Array = torso.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var hem := _ring_half_span(points, 0.904, 0.013)
+	var body := _ring_half_span(points, 1.035, 0.006)
+	var shoulder_y := 1.416 + 0.021 * (StreetHuman.BODY_PROFILES[4].x - 1.0)
+	var shoulder := _ring_half_span(points, shoulder_y, 0.005)
+	if body.x - hem.x < 0.012 or body.y - hem.y < 0.018 or shoulder.x < 0.175:
+		return _fail("The track shell should round over the sleeve and blouse above its fitted hem")
+	for joint in model._shoulders:
+		var sleeve := joint.get_node("Sleeve") as MeshInstance3D
+		var rings: PackedVector3Array = sleeve.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var cuff := _ring_half_span(rings, -0.457, -0.009)
+		var fabric := _ring_half_span(rings, -0.376, -0.004)
+		if fabric.x - cuff.x < 0.021 or fabric.y - cuff.y < 0.018:
+			return _fail("Track sleeve fabric should gather above both elastic cuffs")
+	print("GSA_OTA_TRACK_SHELL_DRAPE_PASS")
 	return true
+
+
+func _ring_half_span(points: PackedVector3Array, y: float, z_center: float) -> Vector2:
+	var span := Vector2.ZERO
+	for point in points:
+		if is_equal_approx(point.y, y):
+			span = span.max(Vector2(absf(point.x), absf(point.z - z_center)))
+	return span
 
 
 func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:

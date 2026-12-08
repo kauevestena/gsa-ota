@@ -49,6 +49,8 @@ Give the crossbody commuter a partially zipped shell with a short collar, a smal
 
 Give the dock worker a short-sleeved crew tee with slate panels running over both shoulders into the sleeves, leaving a clay-colored front and back. Keep the hem, short cuff edges and bare-elbow motion intact. Verify the color and shape in the ordinary shaded Mercado pass from behind, during the turn, and walking back toward the camera.
 
+Give the track jacket a soft windbreaker shape: a rounded yoke, a slightly bloused body above the fitted hem, and sleeves that gather above the cuffs. Keep the same shoulder attachments, cloth surface and geometry budget. Check the silhouette from the ordinary walking camera in front and behind.
+
 When a corner blocks movement completely, keep both feet in place rather than pivoting the whole body on the pavement. A small look follows the blocked direction. When the player moves clear, resume the normal jog and keep the same camera.
 
 When entering the parked survey car, approach the clear front door, reach for the handle, crouch beneath the roof, lift the shoes past the sill and settle into the same visible seated pose before driving. Review the transition at normal camera distance from both sides using the entry stills and the ordinary keyboard route. Entry changes presentation and the short input lock, not the survey mount, capture conditions, or geometry. At a stop, the exit reverses this transfer through a clear door and eases back into the walking camera. If the driver door is blocked, use the other side when both its swing and standing spot are clear. When neither side is safe, keep the player in the seat to reposition the car. Review the exit stills for clearance and the camera handback.

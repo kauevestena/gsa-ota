@@ -164,6 +164,8 @@ func _ready() -> void:
 		_insert_vest_rows(torso_rings, torso_weights)
 	elif top_style == 4:
 		torso_weights = _shape_quilt_panels(torso_rings, torso_weights)
+	elif track:
+		_shape_track_shell(torso_rings)
 	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, surveyor)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	if not surveyor and top_style == 1:
@@ -282,6 +284,13 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		Vector4(-0.033, 0.069, 0.072, 0.006), Vector4(0.012, 0.063, 0.065, 0.007),
 		Vector4(0.040, 0.050, 0.054, 0.008), Vector4(0.055, 0.033, 0.040, 0.009)])
 	sleeve_weights.append_array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	if track:
+		# Let the nylon balloon just above the ribbed cuff. The cuff,
+		# pinned shoulder rim and existing elbow weights do not move.
+		sleeve_rings[1] += Vector4(0.0, 0.006, 0.006, 0.0)
+		sleeve_rings[2] += Vector4(0.0, 0.015, 0.014, 0.0)
+		sleeve_rings[3] += Vector4(0.0, 0.011, 0.010, 0.0)
+		sleeve_rings[4] += Vector4(0.0, 0.006, 0.006, 0.0)
 	var seam_weights := PackedFloat32Array()
 	seam_weights.resize(sleeve_rings.size())
 	for i in 4:
@@ -433,6 +442,20 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
 		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
 	return point
+
+
+# A windbreaker hangs from the yoke, then blouses into the elastic hem.
+# Shape the existing rings; keep their heights, skin weights and count.
+func _shape_track_shell(rings: Array[Vector4]) -> void:
+	rings[2] += Vector4(0.0, 0.018, 0.012, 0.0)
+	rings[3] += Vector4(0.0, 0.032, 0.024, 0.0)
+	rings[4] += Vector4(0.0, 0.037, 0.028, 0.0)
+	rings[5] += Vector4(0.0, 0.018, 0.010, 0.0)
+	# Round over the sleeve before closing at the same neck opening.
+	rings[7] += Vector4(0.0, 0.008, 0.002, 0.0)
+	rings[8] += Vector4(0.0, 0.012, 0.005, 0.0)
+	rings[9] += Vector4(0.0, 0.010, 0.004, 0.0)
+	rings[10] += Vector4(0.0, 0.004, 0.001, 0.0)
 
 
 # Align the stitched pixels with valleys in one skinned garment. The
