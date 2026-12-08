@@ -1,0 +1,117 @@
+extends "res://street/street_vehicle_art.gd"
+## Small original delivery van. The steel cargo body keeps it recognisable
+## even with the front glass turned away from the camera.
+
+const FOOTPRINT := Vector3(1.90, 1.82, 3.92)
+const CURB_MARK := Vector3(16.54, 0.67, -11.62)
+const COACH_PAINT := Color("#929c83")
+const WING := Color("#647467")
+
+
+func make_van() -> StaticBody3D:
+	_paint = COACH_PAINT
+	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_body(false, false)
+	_cargo_shell()
+	_van_ends()
+	for side: float in [-1.0, 1.0]:
+		_side_mirror(side, false, true)
+		for axle in AXLES:
+			_wheel(side, axle, false)
+	var shell := MeshInstance3D.new()
+	shell.name = "PanelVanBody"
+	_surface.index()
+	shell.mesh = _surface.commit()
+	var skin := StandardMaterial3D.new()
+	skin.vertex_color_use_as_albedo = true
+	skin.vertex_color_is_srgb = true
+	skin.roughness = 0.79
+	skin.albedo_texture = Glass.atlas()
+	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	shell.material_override = skin
+	var van := StaticBody3D.new()
+	van.add_child(shell)
+	var shape := BoxShape3D.new()
+	shape.size = FOOTPRINT
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.position.y = FOOTPRINT.y * 0.5 - 0.67
+	van.add_child(collider)
+	return van
+
+
+func _cargo_shell() -> void:
+	var bases: PackedVector3Array = [
+		Vector3(0.75, 0.272, -1.12), Vector3(0.771, 0.272, -0.12),
+		Vector3(0.782, 0.268, 1.47), Vector3(0.739, 0.253, 1.88),
+	]
+	var shoulders: PackedVector3Array = [
+		Vector3(0.655, 0.984, -0.73), Vector3(0.736, 1.025, -0.12),
+		Vector3(0.739, 1.023, 1.47), Vector3(0.678, 0.952, 1.83),
+	]
+	var skin: PackedVector3Array = [
+		Vector3(0.582, 1.048, -0.69), Vector3(0.657, 1.079, -0.11),
+		Vector3(0.656, 1.077, 1.40), Vector3(0.611, 1.032, 1.81),
+	]
+	_window(_side_point(bases[0], -1), _side_point(bases[0], 1),
+		_side_point(shoulders[0], 1), _side_point(shoulders[0], -1),
+		Vector3.FORWARD, 0.08, Glass.Pane.FRONT)
+	for index in range(bases.size() - 1):
+		var a := bases[index]
+		var b := bases[index + 1]
+		var c := shoulders[index + 1]
+		var d := shoulders[index]
+		var p := skin[index]
+		var q := skin[index + 1]
+		_quad(_side_point(p, -1), _side_point(q, -1), _side_point(q, 1), _side_point(p, 1),
+			COACH_PAINT.lightened(0.135), Vector3.UP)
+		for side: float in [-1, 1]:
+			var out := Vector3.RIGHT * side
+			if index == 0:
+				var split := Vector3(a.x, a.y, a.z + 0.18)
+				_window(_side_point(split, side), _side_point(b, side), _side_point(c, side),
+					_side_point(d, side), out, 0.091, Glass.Pane.SIDE_FRONT, side < 0)
+				_quad(_side_point(a, side), _side_point(split, side), _side_point(d, side),
+					_side_point(a.lerp(d, 0.38), side), WING, out)
+			else:
+				_quad(_side_point(a, side), _side_point(b, side), _side_point(c, side), _side_point(d, side),
+					COACH_PAINT, out)
+			_quad(_side_point(d, side), _side_point(c, side), _side_point(q, side), _side_point(p, side),
+				COACH_PAINT.lightened(0.07), out + Vector3.UP)
+			if index == 1:
+				# Muted cargo pressing across the blank steel panel.
+				_quad(Vector3(side * 0.760, 0.625, 0.06), Vector3(side * 0.768, 0.625, 1.42),
+					Vector3(side * 0.765, 0.696, 1.42), Vector3(side * 0.758, 0.691, 0.06), WING, out)
+	_quad(_side_point(shoulders[0], -1), _side_point(shoulders[0], 1),
+		_side_point(skin[0], 1), _side_point(skin[0], -1), COACH_PAINT.lightened(0.09), Vector3.FORWARD)
+	_quad(_side_point(bases[3], -1), _side_point(bases[3], 1),
+		_side_point(shoulders[3], 1), _side_point(shoulders[3], -1), COACH_PAINT, Vector3.BACK)
+	_quad(_side_point(shoulders[3], -1), _side_point(shoulders[3], 1),
+		_side_point(skin[3], 1), _side_point(skin[3], -1), COACH_PAINT.lightened(0.06), Vector3.BACK)
+	# Twin rear delivery doors, not a broad wagon liftgate.
+	_rear_door_strip(-0.014, 0.014, 0.283, 0.879, WING.darkened(0.26))
+	_rear_door_strip(0.065, 0.234, 0.541, 0.586, TRIM)
+	_flat_panel(-0.09, 0.09, -0.051, 0.048, 1.937, Color("#c9c2a4"), Vector3.BACK)
+
+
+func _rear_door_strip(left: float, right: float, bottom: float, top: float, tone: Color) -> void:
+	var lower := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, bottom)) + 0.004
+	var upper := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, top)) + 0.004
+	_quad(Vector3(left, bottom, lower), Vector3(right, bottom, lower),
+		Vector3(right, top, upper), Vector3(left, top, upper), tone, Vector3.BACK)
+
+
+func _side_point(point: Vector3, side: float) -> Vector3:
+	return Vector3(point.x * side, point.y, point.z)
+
+
+func _van_ends() -> void:
+	_flat_panel(-0.71, 0.71, -0.188, -0.064, -1.953, TRIM, Vector3.FORWARD)
+	_flat_panel(-0.735, 0.735, -0.195, -0.076, 1.953, TRIM, Vector3.BACK)
+	_flat_panel(-0.425, 0.425, -0.018, 0.113, -1.933, TRIM, Vector3.FORWARD)
+	for rail: float in [0.018, 0.053, 0.087]:
+		_flat_panel(-0.36, 0.36, rail, rail + 0.013, -1.936, Color("#6a7567"), Vector3.FORWARD)
+	for side: float in [-1, 1]:
+		_flat_panel(side * 0.464, side * 0.690, -0.011, 0.105, -1.936, Color("#e5dcb8"), Vector3.FORWARD)
+		_flat_panel(side * 0.557, side * 0.664, 0.105, 0.242, 1.936, Color("#902f2e"), Vector3.BACK)
+		_flat_panel(side * 0.565, side * 0.658, 0.202, 0.233, 1.940, Color("#c58843"), Vector3.BACK)

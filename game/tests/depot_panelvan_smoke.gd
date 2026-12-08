@@ -1,0 +1,146 @@
+extends "res://tests/drive_loop_smoke.gd"
+## Original street mesh under the production walking camera. The player
+## and parked collision remain active; only the initial standing mark is set.
+
+const PanelVan = preload("res://street/street_depot_panelvan.gd")
+var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _stock := "--baseline" in OS.get_cmdline_user_args()
+var _lane_gap := INF
+var _lane_samples := 0
+
+
+func _run() -> void:
+	await _street()
+	var walker: CharacterBody3D = current_scene.get_node("Walker")
+	var van: StaticBody3D = current_scene.get_node_or_null("DepotPanelVan")
+	if not _stock and not _verify_van(van):
+		return
+	walker.global_position = Vector3(21.0, 0.93, -8.4)
+	await _ticks(38)
+	var camera := root.get_camera_3d()
+	var van_pixel := camera.unproject_position(PanelVan.CURB_MARK + Vector3.UP * 0.35)
+	print("Depot panel van camera: %s center %s." % [camera.global_transform, van_pixel])
+	if not _capture.is_empty():
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		if image == null or image.is_empty() or image.save_png(_capture.path_join("depot-panel-van.png")) != OK:
+			_fail("Could not capture the original van at the ordinary street viewpoint")
+			return
+	if _stock:
+		quit()
+		return
+	walker.global_position = Vector3(15.08, 0.93, -8.25)
+	await _ticks(8)
+	var initial := walker.position
+	_key(KEY_W, true)
+	await _ticks(96)
+	_key(KEY_W, false)
+	var advance := initial.z - walker.position.z
+	if advance < 6.0 or absf(walker.position.x - initial.x) > 0.02 or camera != root.get_camera_3d():
+		_fail("The van must not take away the sidewalk")
+		return
+	walker.global_position = Vector3(15.08, 0.93, PanelVan.CURB_MARK.z)
+	await _ticks(8)
+	_key(KEY_D, true)
+	await _ticks(16)
+	_key(KEY_D, false)
+	if walker.position.x < 15.25 or walker.position.x > 15.48:
+		_fail("The actual walker did not stop at the van flank: %s" % walker.position)
+		return
+	print("Depot panel van: %.3f m clear sidewalk, stopped at x %.3f." % [advance, walker.position.x])
+	if not await _verify_survey_pass():
+		return
+	print("GSA_OTA_DEPOT_PANELVAN_PASS")
+	quit()
+
+
+func _verify_van(van: StaticBody3D) -> bool:
+	if van == null or not van.position.is_equal_approx(PanelVan.CURB_MARK):
+		return _reject("Missing original curbside depot van")
+	var body := van.get_node_or_null("PanelVanBody") as MeshInstance3D
+	if body == null or body.mesh.get_surface_count() != 1:
+		return _reject("The van must add only one opaque batch")
+	var solid := van.find_children("*", "CollisionShape3D", false, false)
+	if solid.size() != 1 or not (solid[0].shape as BoxShape3D).size.is_equal_approx(PanelVan.FOOTPRINT):
+		return _reject("The van should use one bounded parking collider")
+	var bbox := body.mesh.get_aabb()
+	if bbox.position.y < -0.672 or bbox.end.y < 1.06 or bbox.end.y > 1.12 or bbox.size.x > 1.923:
+		return _reject("Van silhouette must be taller than the station wagon, on the same street footprint")
+	var arrays := body.mesh.surface_get_arrays(0)
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var cargo_sheet := 0
+	var cargo_glass := 0
+	for index in pts.size():
+		var p := pts[index]
+		if p.y > 0.45 and p.z > 0.01:
+			cargo_sheet += 1
+			cargo_glass += int(uv[index].y < 0.25)
+	if cargo_sheet < 20 or cargo_glass != 0:
+		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
+	var triangles := body.mesh.get_faces().size() / 3
+	if triangles < 550 or triangles > 740:
+		return _reject("Parked van exceeded its mesh budget")
+	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
+		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _reject(reason: String) -> bool:
+	_fail(reason)
+	return false
+
+
+func _street() -> void:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+
+
+func _ticks(frames: int) -> void:
+	for frame in frames:
+		await physics_frame
+
+
+func _verify_survey_pass() -> bool:
+	await _street()
+	var car: SurveyCar = current_scene.get_node("SurveyCar")
+	_key(KEY_E, true)
+	await _ticks(4)
+	_key(KEY_E, false)
+	if not await BoardingWait.until_seated(self, car):
+		return _reject("Depot van prevented ordinary survey-car boarding")
+	var wheels := car.find_children("*", "CollisionShape3D", false, false)
+	if wheels.size() != 1 or not wheels[0].shape is BoxShape3D:
+		return _reject("Survey car does not have its expected road collider")
+	var sample := _sample_drive.bind(car, wheels[0])
+	physics_frame.connect(sample)
+	for target: Vector2 in ROUTE.slice(0, 8):
+		if not await _drive_toward(car, target):
+			physics_frame.disconnect(sample)
+			return _reject("Survey car did not reach " + str(target))
+	physics_frame.disconnect(sample)
+	_key(KEY_W, false)
+	_key(KEY_A, false)
+	_key(KEY_D, false)
+	_key(KEY_SPACE, false)
+	print("Panel van lane: %.3f m physical clearance on %d samples, routed %.1f m." %
+		[_lane_gap, _lane_samples, _distance_m])
+	if _lane_samples < 16 or _lane_gap < 0.42 or _distance_m < 90.0:
+		return _reject("The new parking silhouette obstructs the east through lane")
+	return true
+
+
+func _sample_drive(car: SurveyCar, collider: CollisionShape3D) -> void:
+	var van_center := PanelVan.CURB_MARK
+	if car.global_position.x <= van_center.x:
+		return
+	var half: Vector3 = (collider.shape as BoxShape3D).size * 0.5
+	var box_pose := collider.global_transform
+	var extent_x := absf(box_pose.basis.x.x) * half.x + absf(box_pose.basis.z.x) * half.z
+	var extent_z := absf(box_pose.basis.x.z) * half.x + absf(box_pose.basis.z.z) * half.z
+	if absf(box_pose.origin.z - van_center.z) > PanelVan.FOOTPRINT.z * 0.5 + extent_z:
+		return
+	_lane_gap = minf(_lane_gap, box_pose.origin.x - van_center.x - PanelVan.FOOTPRINT.x * 0.5 - extent_x)
+	_lane_samples += 1
