@@ -120,6 +120,8 @@ run jog-stop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script
 grep -Fxq 'GSA_OTA_PLANTED_JOG_STOP_PASS' "$evidence/jog-stop.log"
 run relaxed-walk.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_walk_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_WALK_PASS' "$evidence/relaxed-walk.log"
+run pace-transition.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pace_transition_smoke.gd
+grep -Fxq 'GSA_OTA_PACE_TRANSITION_PASS' "$evidence/pace-transition.log"
 run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_WAIT_SMILE_PASS' "$evidence/pedestrian-yield.log"

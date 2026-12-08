@@ -19,6 +19,7 @@ var _stride := 0.0
 var _rest_clock := 0.0
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
+var _pace_recovery := 0.0
 var _in_stance := [false, false]
 var _shoe_held := [false, false]
 var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
@@ -134,6 +135,10 @@ func _physics_process(delta: float) -> void:
 	).normalized()
 	var before_cycle := _player_cycle()
 	var target_mix := float(Input.is_physical_key_pressed(KEY_SHIFT))
+	if not is_equal_approx(target_mix, _relaxed_mix):
+		_pace_recovery = 0.18
+	else:
+		_pace_recovery = maxf(0.0, _pace_recovery - delta)
 	_relaxed_mix = move_toward(_relaxed_mix, target_mix, delta * 5.5)
 	if not is_equal_approx(before_cycle, _player_cycle()):
 		# Keep the same contact phase as the cycle length changes.
@@ -170,6 +175,8 @@ func _physics_process(delta: float) -> void:
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
 	_sample_player_gait(jog_strength)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
+	if _pace_recovery > 0.0 and moving and is_on_floor():
+		_tuck_pace_soles_above_floor()
 	if _stop_seconds >= 0.0:
 		_settle_jog_stop(delta)
 	var contact := _contact_index(_stride)
@@ -259,6 +266,17 @@ func _sample_player_gait(weight: float) -> void:
 		var walking := _avatar.entry_pose()
 		_avatar.apply_entry_pose(running, walking, _pace_weight())
 
+
+func _tuck_pace_soles_above_floor() -> void:
+	# A cut dip or held target might survive the crossfade. Restore the
+	# sole at the floor with a knee bend, without moving the collision body.
+	for side in 2:
+		var target: Transform3D = _avatar._ankles[side].global_transform
+		var sole := target * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+		var under := _avatar.global_position.y - sole.y
+		if under > 0.0002:
+			target.origin.y += under
+			_avatar.hold_jog_shoe(side, target)
 
 func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float) -> void:
 	if not moving_on_ground or _gait < 0.98:
