@@ -3242,6 +3242,9 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	actor._sample_pose(sample_at)
 	var place := actor.position
 	var facing := actor.rotation.y
+	var avatar := actor._avatar
+	var shoulders_before := avatar._body.rotation.y
+	var soles: Array[Transform3D] = [avatar._ankles[0].global_transform, avatar._ankles[1].global_transform]
 	var beside := place + Vector3(1.8, 0.9, -1.3)
 	target.position = beside
 	var obstacle := StaticBody3D.new()
@@ -3254,24 +3257,36 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	obstacle.position = place.lerp(beside, 0.5)
 	for frame in 24:
 		await physics_frame
-	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0:
+	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0 or actor._glance_chest != 0.0:
 		return _fail("A pedestrian reacted to the surveyor through a wall")
 	obstacle.queue_free()
 	for frame in 4:
 		await physics_frame
 	if actor._eye_yaw >= -0.19 or absf(actor._eye_yaw) <= absf(actor._glance_yaw):
 		return _fail("The eyes did not acquire the surveyor before the head")
+	if not is_zero_approx(actor._glance_chest):
+		return _fail("A pedestrian turned its chest before the eyes acquired the surveyor")
 	for frame in 14:
 		await physics_frame
 	if actor._glance_yaw > -0.40 or actor._glance_yaw < -Pedestrian.GLANCE_LIMIT:
 		return _fail("The pedestrian did not turn its head toward the visible player")
 	if actor._notice_expression < 0.80 or actor._avatar._brow_steps[1] <= actor._avatar._brow_steps[0]:
 		return _fail("A visible close pedestrian encounter produced no asymmetric brow response")
+	actor._sample_pose(sample_at)
+	var chest_turn := avatar._body.rotation.y - shoulders_before
+	if chest_turn > -0.07 or absf(chest_turn) > Pedestrian.GLANCE_CHEST_LIMIT + 0.0001:
+		return _fail("A visible passerby did not produce a small delayed shoulder turn")
+	for side in 2:
+		if not soles[side].is_equal_approx(avatar._ankles[side].global_transform):
+			return _fail("A shoulder glance moved a shoe off its route pose")
 	var glance_yaw := actor._glance_yaw
 	for frame in 120:
 		await physics_frame
 	if not is_zero_approx(actor._glance_yaw) or not is_zero_approx(actor._eye_yaw) or actor._notice_expression != 0.0:
 		return _fail("A pedestrian kept staring or raising its brow at the same surveyor")
+	actor._sample_pose(sample_at)
+	if not is_equal_approx(avatar._body.rotation.y, shoulders_before):
+		return _fail("The chest did not return to its original walking pose")
 	target.position = place + Vector3(0, 0.90, 1.8)
 	for frame in 15:
 		await physics_frame
@@ -3295,7 +3310,7 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	if actor._glance_yaw < 0.40 or actor._glance_yaw > Pedestrian.GLANCE_LIMIT:
 		return _fail("A pedestrian did not rearm or looked away from a player on the other side")
 	var head: Node3D = actor._avatar.find_child("CharacterHead", true, false)
-	if not is_equal_approx(head.rotation.y, actor._glance_yaw) or actor.position != place or actor.rotation.y != facing:
+	if not is_equal_approx(head.rotation.y, actor._glance_yaw - avatar.applied_glance_chest) or actor.position != place or actor.rotation.y != facing:
 		return _fail("The glance did not animate the head independently of the route")
 	if actor._eye_yaw <= 0.18:
 		return _fail("A pedestrian's eyes did not follow the surveyor to the other side")
@@ -3308,6 +3323,7 @@ func _verify_pedestrian_glance(resident: Pedestrian, walker: CharacterBody3D) ->
 	print("GSA_OTA_PEDESTRIAN_GLANCE_PASS")
 	print("GSA_OTA_EYES_LEAD_GLANCE_PASS")
 	print("GSA_OTA_BRIEF_BROW_NOTICE_PASS")
+	print("GSA_OTA_RESIDENT_GLANCE_SHOULDERS_PASS")
 	if _capture_dir.is_empty():
 		return true
 	if not await _capture_glance_poses(resident, glance_yaw):

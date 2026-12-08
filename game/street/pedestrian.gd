@@ -5,6 +5,7 @@ const EASE_SECONDS := 0.56
 const GLANCE_RANGE := 3.4
 const GLANCE_CONE := deg_to_rad(76.0)
 const GLANCE_LIMIT := deg_to_rad(32.0)
+const GLANCE_CHEST_LIMIT := deg_to_rad(8.0)
 const YIELD_LOOKAHEAD := 1.48
 const YIELD_HALF_WIDTH := 0.48
 const YIELD_MIN_GAP := 0.70
@@ -39,6 +40,7 @@ var attention_target: CharacterBody3D
 
 var _glance_time := 0.0
 var _glance_yaw := 0.0
+var _glance_chest := 0.0
 var _eye_yaw := 0.0
 var _notice_expression := 0.0
 var _noticed := false
@@ -284,7 +286,7 @@ func _physics_process(delta: float) -> void:
 		_glance_time = 0.0
 	elif not _noticed:
 		_noticed = true
-		_glance_time = 0.82 + float(variant % 3) * 0.10
+		_glance_time = _glance_duration()
 	_update_wait_ack(delta, held, visible)
 	# Maintain eye contact for one quiet acknowledgment, not the entire wait.
 	var attending := _glance_time > 0.0 or _ack_time >= 0.0
@@ -301,8 +303,17 @@ func _physics_process(delta: float) -> void:
 	# on first notice, then let the expression settle before sight moves on.
 	var reaction := smoothstep(0.35, 0.68, _glance_time) if visible else 0.0
 	_notice_expression = move_toward(_notice_expression, reaction, delta * (5.5 if reaction > _notice_expression else 3.0))
-	_avatar.look_sideways(_glance_yaw, _eye_yaw, _notice_expression)
+	# A small shoulder turn arrives only after the face has acquired a
+	# visible passerby. It doesn't steer the route or disturb a planted shoe.
+	var chest_target := clampf(_glance_yaw * 0.30, -GLANCE_CHEST_LIMIT, GLANCE_CHEST_LIMIT) \
+		if attending and visible and _glance_time < _glance_duration() - 0.13 else 0.0
+	_glance_chest = move_toward(_glance_chest, chest_target, delta * 0.95)
+	_avatar.look_sideways(_glance_yaw - _avatar.applied_glance_chest, _eye_yaw, _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+func _glance_duration() -> float:
+	return 0.82 + float(variant % 3) * 0.10
 
 
 func _corner_look() -> Vector2:
@@ -355,6 +366,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 		position = start
 		_avatar.stride(0.0, 0.0, 0.0)
 		_avatar.rest(_rest_clock, 1.0)
+		_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 		return
 	var time := fposmod(elapsed, _cycle)
 	var index := _active_leg(time)
@@ -374,6 +386,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	rotation.y = leg.heading
 	_avatar.walk(walked, speed_ratio, leg.length)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
+	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 
 
 func _turn_progress(leg: WalkLeg, time: float) -> float:
@@ -435,6 +448,7 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 	var support := first if step == 1 else 1 - first
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
+	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 
 
 func _distance_at_time(leg: WalkLeg, leg_time: float) -> float:
