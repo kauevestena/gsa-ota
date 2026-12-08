@@ -450,6 +450,10 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		# the two grille quads and the same lens quads as the hatchback.
 		_flat_panel(-0.687, 0.687, -0.028, 0.134, front, Color("#343a37"), Vector3.FORWARD)
 		_flat_panel(-0.420, 0.420, 0.061, 0.088, front - 0.002, Color("#77796b"), Vector3.FORWARD)
+	elif hatch:
+		# The compact's shallow air slot sits beneath a body-coloured nose.
+		_flat_panel(-0.492, 0.492, 0.043, 0.105, front, _paint.lightened(0.07), Vector3.FORWARD)
+		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
 	else:
 		_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
 		_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
@@ -467,6 +471,11 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_flat_panel(side * 0.495, side * 0.647, 0.011, 0.128, front - 0.006, Color("#ddd8be"), Vector3.FORWARD)
 			_flat_panel(side * 0.506, side * 0.636, 0.082, 0.120, front - 0.008, Color("#efebd7"), Vector3.FORWARD)
 			_flat_panel(side * 0.495, side * 0.647, -0.027, 0.006, front - 0.009, Color("#be8145"), Vector3.FORWARD)
+		elif hatch:
+			# Broad low lights and outboard amber corners frame the short hood.
+			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
+			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
+			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
 		else:
 			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
 			_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)

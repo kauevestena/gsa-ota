@@ -156,6 +156,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
+	if side == 0 and not _verify_hatch_front(body):
+		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
 	if not _verify_taillight_returns(body, side == 0):
@@ -203,6 +205,36 @@ func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
 		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
 			return _fail("The notchback bumper must turn back onto both front fenders")
 	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
+	return true
+
+
+func _verify_hatch_front(body: MeshInstance3D) -> bool:
+	var data := body.mesh.surface_get_arrays(0)
+	var verts := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var intake := AABB()
+	var points := 0
+	var lamps: Array[Dictionary] = [{}, {}]
+	var corners: Array[Dictionary] = [{}, {}]
+	for i in verts.size():
+		var v := verts[i]
+		if v.z > -1.866 or normals[i].z > -0.99 or v.y < -0.024 or v.y > 0.103:
+			continue
+		if colors[i].is_equal_approx(Color("#292e29")):
+			intake = AABB(v, Vector3.ZERO) if points == 0 else intake.expand(v)
+			points += 1
+		var side := 0 if v.x < 0.0 else 1
+		if absf(v.x) >= 0.40 and absf(v.x) <= 0.65 and colors[i].is_equal_approx(Color("#e5dbc0")):
+			lamps[side][v] = true
+		if absf(v.x) >= 0.64 and absf(v.x) <= 0.71 and colors[i].is_equal_approx(Color("#b47640")):
+			corners[side][v] = true
+	if points != 4 or not is_equal_approx(intake.size.x, 0.796) or not is_equal_approx(intake.size.y, 0.056) or \
+			intake.end.y > 0.034 or lamps[0].size() != 4 or lamps[1].size() != 4 or \
+			corners[0].size() != 4 or corners[1].size() != 4:
+		return _fail("Hatch nose needs a separate low intake, twin headlamps and outboard indicators.")
+	print("Hatch nose: low %.3f x %.3f m intake; two outboard amber corners." % [intake.size.x, intake.size.y])
+	print("GSA_OTA_HATCH_FRONT_PASS")
 	return true
 
 
