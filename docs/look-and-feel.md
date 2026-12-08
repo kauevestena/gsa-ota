@@ -58,6 +58,8 @@ Give the dock worker a short-sleeved crew tee with slate panels running over bot
 Give the track jacket a soft windbreaker shape: a rounded yoke, a slightly bloused body above the fitted hem, and sleeves that gather above the cuffs. Keep the same shoulder attachments, cloth surface and geometry budget. Check the silhouette from the ordinary walking camera in front and behind.
 Give the quilted vest bound armholes and a neckline that reveal the knit underneath, keeping the existing padded seams. Let the contrasting zip and lower hem help the layers read on the walking camera.
 
+When a pedestrian has actually stopped for the surveyor, give their acknowledgment one brief closed-mouth smile and let it settle back to neutral. Do not turn a casual passing glance into a grin or replay the smile during the same wait.
+
 When a nearby passerby is visible, let the eyes and head lead a small shoulder turn. Keep the gaze aimed at the same person and the same shoe placements; relax the shoulders when the glance ends.
 
 When a corner blocks movement completely, keep both feet in place rather than pivoting the whole body on the pavement. A small look follows the blocked direction. When the player moves clear, resume the normal jog and keep the same camera.

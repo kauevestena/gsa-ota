@@ -48,6 +48,9 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	var first_beat := -1
 	var dipping := false
 	var recorded_dip := false
+	var smile_beats := 0
+	var peak_smile := 0
+	var was_smiling := false
 	var upper_motion := 0.0
 	var planted_drift := 0.0
 	var prior_rate := 1.0
@@ -65,6 +68,11 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		if resident._yield_mark < 0.0 or resident._yield_rate > 0.0:
 			continue
 		var model := resident._avatar
+		peak_smile = maxi(peak_smile, model._smile_step)
+		var smiling := model._smile_step > 0
+		if smiling and not was_smiling:
+			smile_beats += 1
+		was_smiling = smiling
 		var feet := PackedVector3Array()
 		for ankle: Node3D in model._ankles:
 			var sole := ankle.to_global(Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
@@ -102,6 +110,19 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	if beats != 1 or first_beat < 5 or dip_peak < deg_to_rad(6.0) or dip_peak > deg_to_rad(10.0) or dipping:
 		push_error("Expected one restrained nod only after settling into the wait")
 		return false
+	if smile_beats != 1 or peak_smile != StreetHuman.SMILE_STEPS or was_smiling:
+		push_error("The visible acknowledgment needs one subtle smile that returns to rest")
+		return false
+	var neutral := resident._avatar._lip_poses[0]
+	var smiled := resident._avatar._lip_poses[peak_smile]
+	var a := neutral.get_aabb()
+	var b := smiled.get_aabb()
+	if neutral.get_faces().size() != smiled.get_faces().size() or b.size.x - a.size.x < 0.002 or \
+			_lip_corner_y(smiled, 1.0) - _lip_corner_y(neutral, 1.0) < 0.003 or \
+			_lip_corner_y(smiled, -1.0) - _lip_corner_y(neutral, -1.0) < 0.003 or \
+			resident._avatar._lips.mesh != neutral:
+		push_error("The smile must reshape the same painted mouth and restore the original mesh")
+		return false
 	if not capture.is_empty():
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join("sidewalk-yield-%s-held.png" % revision)) != OK:
@@ -136,6 +157,16 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	return true
 
 
+func _lip_corner_y(mesh: ArrayMesh, side: float) -> float:
+	var widest := -INF
+	var y := 0.0
+	for point in mesh.get_faces():
+		if point.x * side > widest:
+			widest = point.x * side
+			y = point.y
+	return y
+
+
 func _blocked_view(resident: Pedestrian) -> bool:
 	# Feed a lost line of sight to the same state update used by physics.
 	# Run after the live encounters so this cannot alter either route/camera.
@@ -143,7 +174,7 @@ func _blocked_view(resident: Pedestrian) -> bool:
 		resident._update_wait_ack(1.0 / 60.0, false, true)
 	for tick in 45:
 		resident._update_wait_ack(1.0 / 60.0, true, false)
-	if absf(resident._ack_pitch) > 0.0001 or resident._ack_spent:
+	if absf(resident._ack_pitch) > 0.0001 or resident._ack_spent or resident._avatar._smile_step != 0:
 		push_error("An occluded yield must not trigger acknowledgment")
 		return false
 	for tick in 24:
@@ -153,15 +184,16 @@ func _blocked_view(resident: Pedestrian) -> bool:
 		return false
 	for tick in 15:
 		resident._update_wait_ack(1.0 / 60.0, true, false)
-	if absf(resident._ack_pitch) > 0.0001:
+	if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0:
 		push_error("An interrupted acknowledgment did not settle")
 		return false
 	for tick in 75:
 		resident._update_wait_ack(1.0 / 60.0, true, true)
-		if absf(resident._ack_pitch) > 0.0001:
+		if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0:
 			push_error("The same wait replayed its acknowledgment")
 			return false
 	print("GSA_OTA_YIELD_ACK_OCCLUSION_PASS")
+	print("GSA_OTA_WAIT_SMILE_PASS")
 	return true
 
 
