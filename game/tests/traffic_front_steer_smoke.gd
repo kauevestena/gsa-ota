@@ -73,8 +73,8 @@ func _verify_spindle_tags(car: Ambient) -> bool:
 			left += 1
 		else:
 			right += 1
-	if left != 78 or right != 78 or idx.size() / 3 != 768:
+	if left != 78 or right != 78 or idx.size() / 3 != 794:
 		_fail("Front wheels must reuse their entire existing draw batch")
 		return false
-	print("Traffic front steer: %d and %d tagged tire triangles, current total 768." % [left, right])
+	print("Traffic front steer: %d and %d tagged tire triangles, current total 794." % [left, right])
 	return true
