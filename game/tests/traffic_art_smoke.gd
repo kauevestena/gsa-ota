@@ -228,6 +228,14 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 	var sky := atlas.get_pixel(17, 5).get_luminance()
 	if clearer - cabin < 0.025 or sky - clearer < 0.045:
 		return _fail("Painted windscreen lost its restrained driver and sky tones")
+	var front_upper := atlas.get_pixel(17, 7).get_luminance()
+	var front_lower := atlas.get_pixel(17, 25).get_luminance()
+	var side_upper := atlas.get_pixel(65 + 14, 7).get_luminance()
+	var side_lower := atlas.get_pixel(65 + 14, 25).get_luminance()
+	print("Traffic cabin sky contrast: front %.3f; side %.3f" % [front_upper - front_lower, side_upper - side_lower])
+	if front_upper - front_lower < 0.16 or side_upper - side_lower < 0.10 or maxf(front_upper, side_upper) > 0.58:
+		return _fail("The painted sky band must read without turning the panes silver")
+	print("GSA_OTA_TRAFFIC_CABIN_SKY_BAND_PASS")
 	print("Traffic paint: shared opaque atlas, %d pane vertices and %d rotating rim triangles." %
 		[glass_vertices, rim_triangles])
 	return true

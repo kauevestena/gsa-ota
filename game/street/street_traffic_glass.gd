@@ -65,10 +65,16 @@ static func _stamp(point: Vector2) -> Color:
 static func _color(pane: Pane, point: Vector2) -> Color:
 	# One subdued baked reflection and indistinct interior shapes; neither is
 	# tied to the weather, camera pose, or in-game passengers.
-	var sky := 1.0 - smoothstep(0.09, 0.78, point.y + 0.08 * (point.x - 0.5))
-	var glass := DARK_GLASS.lerp(SKY_GLASS, sky * (0.49 if pane in [Pane.FRONT, Pane.REAR] else 0.36))
-	var stride := absf(point.y - (0.24 + 0.11 * point.x))
-	glass = glass.lightened(0.06 * (1.0 - smoothstep(0.0, 0.15, stride)))
+	var forward_glass := pane in [Pane.FRONT, Pane.REAR]
+	var sky := 1.0 - smoothstep(0.17, 0.82, point.y + 0.08 * (point.x - 0.5))
+	var glass := DARK_GLASS.lerp(SKY_GLASS, sky * (0.77 if forward_glass else 0.56))
+	# A soft roof-of-sky band gives the top of each pane a read at walking
+	# distance, but leaves the lower cabin dark. Keep it baked, not mirrored.
+	var stride := absf(point.y - (0.22 + (0.14 if forward_glass else 0.07) * point.x))
+	glass = glass.lerp(Color("#a3a497"), 0.18 * (1.0 - smoothstep(0.025, 0.16, stride)))
+	if pane == Pane.FRONT:
+		var dash := smoothstep(0.79, 0.98, point.y + 0.09 * pow(absf(point.x - 0.5) * 2.0, 2.0))
+		glass = glass.lerp(Color("#4d4c42"), 0.42 * dash)
 	var shapes := 0.0
 	var driver := 0.0
 	match pane:
