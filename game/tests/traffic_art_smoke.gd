@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _output.is_empty() and DisplayServer.get_name() == "headless":
 		_fail("Traffic art screenshot requires an actual renderer")
 		return
-	if not _stock_control and not _verify_sky_cue_pane_mask():
+	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels()):
 		return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -105,6 +105,47 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_delivery_cargo_panels() -> bool:
+	var paint := Color("#8a9986")
+	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
+	var mesh := body.mesh
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != 782 * 3:
+		body.free()
+		return _fail("Delivery panels left the one-surface 782-triangle vehicle mesh.")
+	var data := mesh.surface_get_arrays(0)
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var vertex := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normal := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var counts := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var found := 0
+		var side := 0
+		for j in 3:
+			var k := indices[i + j]
+			var c := colors[k]
+			if maxf(absf(c.r - panel.r), maxf(absf(c.g - panel.g), absf(c.b - panel.b))) > 1.0 / 255.0 or c.a != 1.0:
+				continue
+			found += 1
+			side = 0 if vertex[k].x < 0.0 else 1
+			if absf(normal[k].x) < 0.99 or not uv[k].is_equal_approx(Glass.SOLID_UV) or \
+					vertex[k].y < 0.46 or vertex[k].y > 0.77 or vertex[k].z < 0.10 or vertex[k].z > 1.68:
+				body.free()
+				return _fail("Delivery flank color bled into windows, wheels, front or barn doors.")
+		if found > 0 and found != 3:
+			body.free()
+			return _fail("A cargo panel triangle straddled the solid side finish.")
+		counts[side] += int(found == 3)
+	body.free()
+	if counts != Vector2i(2, 2):
+		return _fail("Expected two opaque steel triangles on each side of the delivery van.")
+	print("Delivery cargo sides: two painted triangles per flank, unchanged 782-triangle mesh.")
+	print("GSA_OTA_DELIVERY_CARGO_PANEL_PAINT_PASS")
+	return true
 
 
 func _verify_sky_cue_pane_mask() -> bool:
