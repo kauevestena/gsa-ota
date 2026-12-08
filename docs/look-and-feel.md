@@ -107,3 +107,5 @@ The depot loop also carries an original short delivery van, not just a parked pr
 On the survey car, blend a light sky tint toward the roof of the glass and leave the lower cabin clearer. Keep the actual transparent pane silhouettes, hinges, and seated driver visible. This is exterior art, not an optical filter on the MMS camera.
 
 Keep pedestrians grounded even where the pavement is already in shade. The depot residents share one batch of soft contact shadows centered on the actual shoes. Fade each shadow as its shoe leaves the pavement. Preserve the normal sunlight shadows, gait, collisions and survey route.
+
+Give the ambient notchback a shallow pressed hood crown and two recessed-looking folds. Keep this on its original opaque surface, unchanged triangle count, bumper and motion. The other body shapes retain their own silhouettes.

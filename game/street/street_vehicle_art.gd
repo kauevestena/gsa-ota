@@ -95,6 +95,7 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 		Vector3(tail, 0.728 if hatch else 0.765, 0.210 if hatch else 0.229)])
 	var rows := PackedFloat32Array()
 	var press_width := (0.041 if hatch else 0.059) if pressed_shoulder else 0.0
+	var sedan_hood := pressed_shoulder and not hatch
 	for section in sections:
 		rows.append(section.x)
 	for axle in AXLES:
@@ -118,7 +119,10 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 			var sideways := Vector3.RIGHT * side
 			var shoulder_a := Vector3((a.x - press_width * press_a) * side, a.y, za)
 			var shoulder_b := Vector3((b.x - press_width * press_b) * side, b.y, zb)
-			_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
+			if sedan_hood and zb <= -0.879:
+				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
+			else:
+				_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
 			var belt_a := Vector3(a.x * side, 0.11, za)
 			var belt_b := Vector3(b.x * side, 0.11, zb)
 			if pressed_shoulder:
@@ -155,6 +159,23 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vector3, nose: float) -> void:
+	# Lift the hood center only. The dark stamped fold is in the same atlas
+	# as the door lines; both retain the stock silhouette and mesh budget.
+	center_a.y += 0.038 * _hood_crown(a.z, nose)
+	center_b.y += 0.038 * _hood_crown(b.z, nose)
+	var points: Array[Vector3] = [a, b, center_b, center_a]
+	var tint := _paint.lightened(0.062)
+	var tones := PackedColorArray([tint, tint, tint, tint])
+	var uv := PackedVector2Array([Glass.hood_texcoord(a.z, 0.0), Glass.hood_texcoord(b.z, 0.0),
+		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
+	_tinted_quad(points, tones, Vector3.UP, uv)
+
+
+func _hood_crown(z: float, nose: float) -> float:
+	return smoothstep(nose, nose + 0.24, z) * (1.0 - smoothstep(-1.31, -1.08, z))
 
 
 func _shoulder_weight(z: float, nose: float, tail: float) -> float:
