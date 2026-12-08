@@ -42,7 +42,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
-			_wheel(side, axle, hatch)
+			_wheel(side, axle, hatch, delivery)
 		_surface.set_uv2(Vector2.RIGHT)
 	if _finish == null:
 		_finish = ShaderMaterial.new()
@@ -561,10 +561,16 @@ func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Co
 	_quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), paint, outward)
 
 
-func _wheel(side: float, axle: float, hatch: bool) -> void:
+func _wheel(side: float, axle: float, hatch: bool, delivery := false) -> void:
 	# Painted rings and inset steel hubs instead of an extra mesh per wheel.
 	# The rubber stays darker than the alloy/steel so the circle reads at distance.
 	var rim := Color("#89918a") if hatch else Color("#b5b7a6")
+	var cap := Color.TRANSPARENT
+	if delivery:
+		# The commercial van runs dark steel rims with a small raised-looking center.
+		# Keep the same stamped atlas, wheel mesh and angle.
+		rim = Color("#606660")
+		cap = Color("#b1b3a7")
 	var profiles := PackedVector2Array([Vector2(0.743, WHEEL_RADIUS),
 		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
 	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])
@@ -582,7 +588,7 @@ func _wheel(side: float, axle: float, hatch: bool) -> void:
 				_circle(side, axle, q, a), color, normal)
 		var center := Vector3(side * 0.949, HUB_Y, axle)
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
-			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN)
+			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
 	var inner := _circle(side, axle, profiles[0], 0.0)
 	for i in range(1, 9):
 		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / 10.0),
@@ -609,7 +615,7 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, outward
 
 
 func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector3,
-		ta := Glass.SOLID_UV, tb := Glass.SOLID_UV, tc := Glass.SOLID_UV) -> void:
+		ta := Glass.SOLID_UV, tb := Glass.SOLID_UV, tc := Glass.SOLID_UV, third_tint := Color.TRANSPARENT) -> void:
 	var normal := (c - a).cross(b - a)
 	if normal.length_squared() < 0.0000000001:
 		return
@@ -618,7 +624,7 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector
 	var vertices := [a, b, c]
 	var coords := [ta, tb, tc]
 	for point in ([0, 1, 2] if facing else [0, 2, 1]):
-		_surface.set_color(paint)
+		_surface.set_color(third_tint if point == 2 and third_tint.a > 0.0 else paint)
 		_surface.set_normal(normal)
 		_surface.set_uv(coords[point])
 		_surface.add_vertex(vertices[point])
