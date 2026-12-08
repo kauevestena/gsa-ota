@@ -7,6 +7,7 @@ const AmbientCar = preload("res://street/ambient_car.gd")
 const ServicePickup = preload("res://street/street_service_pickup.gd")
 const PanelVan = preload("res://street/street_depot_panelvan.gd")
 const StreetHuman = preload("res://street/street_human.gd")
+const ContactShadows = preload("res://street/street_contact_shadows.gd")
 
 # Keep the existing camera viewpoints. Recess just the west curbs so the
 # parked survey car and walking lanes occupy different parts of the section.
@@ -89,12 +90,23 @@ func _ready() -> void:
 	_add_corner_signs()
 	_populate_sidewalks()
 	_start_traffic()
+	_add_vehicle_contact_shadows()
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
+
+
+func _add_vehicle_contact_shadows() -> void:
+	var vehicles: Array[Node3D] = [_car, get_node("TrafficWest"), get_node("TrafficEast"),
+		get_node("TrafficDockVan"), get_node("DepotServicePickup"),
+		get_node("DepotParkedWagon"), get_node("DepotPanelVan")]
+	var contact := ContactShadows.new()
+	contact.name = "VehicleRoadContacts"
+	add_child(contact)
+	contact.configure(vehicles)
 
 
 func _mark_intersections() -> void:
