@@ -150,8 +150,11 @@ func _shoulder_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, tint: Vector2) -> void:
 	# Bake a restrained body highlight onto the same shell, instead of
 	# adding a stripe or another material pass to each passing car.
-	var vertices := [a, b, c, d]
-	var tone := [_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]
+	_tinted_quad([a, b, c, d],
+		PackedColorArray([_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]), outward)
+
+
+func _tinted_quad(vertices: Array[Vector3], tone: PackedColorArray, outward: Vector3) -> void:
 	for indices in [[0, 1, 2], [0, 2, 3]]:
 		var normal: Vector3 = (vertices[indices[2]] - vertices[indices[0]]).cross(vertices[indices[1]] - vertices[indices[0]])
 		var facing := normal.dot(outward) >= 0.0
@@ -198,7 +201,10 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 		Vector3(low_width, deck, low_rear), Vector3(-low_width, deck, low_rear)])
 	var upper := PackedVector3Array([Vector3(-top_width, top, high_front), Vector3(top_width, top, high_front),
 		Vector3(top_width, top, high_rear), Vector3(-top_width, top, high_rear)])
-	_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
+	if wagon:
+		_wagon_roof_skin(upper)
+	else:
+		_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
@@ -229,6 +235,30 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3)
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
+
+
+func _wagon_roof_skin(upper: PackedVector3Array) -> void:
+	# A shallow pressing between the roof rails. Leave the glass seam and
+	# the four roof edges exactly in their original places.
+	var rows := PackedFloat32Array([0.0, 0.112, 0.884, 1.0])
+	var lanes := PackedFloat32Array([0.0, 0.14, 0.5, 0.86, 1.0])
+	var crown := PackedFloat32Array([0.0, 0.013, 0.028, 0.013, 0.0])
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	for i in rows.size():
+		var left := upper[0].lerp(upper[3], rows[i])
+		var right := upper[1].lerp(upper[2], rows[i])
+		for j in lanes.size():
+			var lift := 0.0 if i == 0 or i == rows.size() - 1 else crown[j]
+			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
+			# Soft sky highlight across the raised pressing, not a roof stripe.
+			tones.append(_paint.lightened(0.083 + 0.073 * lift / 0.028))
+	for i in rows.size() - 1:
+		for j in lanes.size() - 1:
+			var k := i * lanes.size() + j
+			var n := k + lanes.size()
+			_tinted_quad([points[k], points[k + 1], points[n + 1], points[n]],
+				PackedColorArray([tones[k], tones[k + 1], tones[n + 1], tones[n]]), Vector3.UP)
 
 
 func _wagon_roof_bars() -> void:
