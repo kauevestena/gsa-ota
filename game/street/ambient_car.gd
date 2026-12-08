@@ -6,6 +6,7 @@ const SPEED := 5.0
 const CAR_HEIGHT := 0.67
 const CHASSIS_LEAN_LIMIT := 0.028
 const CHASSIS_LEAN_PER_ACCEL := 0.012
+const CHASSIS_PITCH_LIMIT := 0.028
 const FRONT_STEER_LIMIT := 0.17
 
 var body_style := VehicleArt.Style.SEDAN
@@ -16,6 +17,8 @@ var _route_length := 0.0
 var _wheel_angle := 0.0
 var _brake_level := 0.0
 var _chassis_lean := 0.0
+var _chassis_pitch := 0.0
+var _suspension_speed := SPEED
 var _front_steer := Vector2.ZERO
 var _shell: MeshInstance3D
 
@@ -30,11 +33,12 @@ func _ready() -> void:
 
 func _build_visual() -> void:
 	_shell = VehicleArt.new().make_car(body_style, Color(body_paint))
-	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.07)
+	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.09)
 	_shell.name = "TrafficSedan" if body_style == VehicleArt.Style.SEDAN else "TrafficHatchback"
 	if body_style == VehicleArt.Style.DELIVERY:
 		_shell.name = "TrafficDelivery"
 	_shell.set_instance_shader_parameter(&"brake_level", 0.0)
+	_shell.set_instance_shader_parameter(&"chassis_pitch_basis", Vector2.RIGHT)
 	add_child(_shell)
 
 
@@ -43,6 +47,7 @@ func _physics_process(delta: float) -> void:
 	var point := _sample(next)
 	var tangent := (_sample(_distance + 1.5) - position).normalized()
 	var blocked := test_move(global_transform, point - position + tangent)
+	_set_chassis_pitch(0.0 if blocked else SPEED, delta)
 	var lamp := move_toward(_brake_level, 1.0 if blocked else 0.0, (12.5 if blocked else 8.0) * delta)
 	if not is_equal_approx(lamp, _brake_level):
 		_brake_level = lamp
@@ -74,6 +79,19 @@ func _set_chassis_lean(target: float, delta: float) -> void:
 		return
 	_chassis_lean = eased
 	_shell.set_instance_shader_parameter(&"chassis_lean_basis", Vector2.from_angle(_chassis_lean))
+
+
+func _set_chassis_pitch(accepted_speed: float, delta: float) -> void:
+	# Load a little weight onto the nose when real movement is blocked.
+	# The suspension catches up even at rest; neither the route nor the tires tilt.
+	_suspension_speed = move_toward(_suspension_speed, accepted_speed, delta * 13.5)
+	var target := clampf((accepted_speed - _suspension_speed) * 0.012,
+		-CHASSIS_PITCH_LIMIT, 0.024)
+	var eased := move_toward(_chassis_pitch, target, delta * 0.32)
+	if is_equal_approx(eased, _chassis_pitch):
+		return
+	_chassis_pitch = eased
+	_shell.set_instance_shader_parameter(&"chassis_pitch_basis", Vector2.from_angle(eased))
 
 
 func _set_front_steer(curvature: float, delta: float) -> void:
