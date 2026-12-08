@@ -224,7 +224,10 @@ func _start_traffic() -> void:
 	_traffic_corner(route, Vector3(22, 0, 22), Vector3.BACK)
 	_traffic_corner(route, Vector3(18, 0, 27), Vector3.LEFT)
 	_traffic_corner(route, Vector3(-18, 0, 27), Vector3.LEFT)
-	_traffic_corner(route, Vector3(-22, 0, 22), Vector3.FORWARD)
+	# Keep the clockwise traffic on its own side past the starting survey car.
+	_traffic_corner(route, Vector3(-25.25, 0, 22.75), Vector3.FORWARD)
+	_traffic_corner(route, Vector3(-25.25, 0, 11.2), Vector3.FORWARD)
+	route.add_point(Vector3(-22, 0, 2.0), Vector3.BACK * 2.75, Vector3.FORWARD * 3.0)
 	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
 	_spawn_traffic("TrafficWest", route, 0.91, "#815c50", AmbientCar.VehicleArt.Style.HATCHBACK)
 	_spawn_traffic("TrafficEast", route, 0.47, "#667782", AmbientCar.VehicleArt.Style.SEDAN)
