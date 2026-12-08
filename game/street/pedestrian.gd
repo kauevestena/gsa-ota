@@ -26,6 +26,8 @@ const RESIDENT_STATURE := [0.99, 0.92, 1.055, 1.03, 0.96]
 
 var _elapsed := 0.0
 var _rest_clock := 0.0
+var _wait_shift := 0.0
+var _wait_side := 0.0
 var _walk_speed := 0.0
 var _yield_mark := -1.0
 var _yield_at_corner := false
@@ -185,6 +187,13 @@ func _process(delta: float) -> void:
 	else:
 		_yield_rate = move_toward(_yield_rate, 1.0, delta * YIELD_RATE_CHANGE)
 		_elapsed = fposmod(_elapsed + delta * _yield_rate, _cycle)
+	var wait_load := 0.0
+	if _yield_mark >= 0.0:
+		wait_load = 1.0 - smoothstep(0.02, 0.34, _yield_rate)
+	if _wait_shift <= 0.0 and wait_load > 0.0:
+		# Choose once per wait. Never switch supporting sides mid-release.
+		_wait_side = _avatar.trailing_foot_side()
+	_wait_shift = move_toward(_wait_shift, wait_load, delta * (2.6 if wait_load > _wait_shift else 5.0))
 	_sample_pose(_elapsed, _yield_rate)
 
 
@@ -395,6 +404,8 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	rotation.y = leg.heading
 	_avatar.walk(walked, speed_ratio, leg.length)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
+	if _wait_shift > 0.0001:
+		_avatar.settle_wait(_wait_shift, _wait_side)
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 
 

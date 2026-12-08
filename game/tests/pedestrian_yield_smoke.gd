@@ -57,6 +57,9 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	var max_brake := 0.0
 	var first_feet := PackedVector3Array()
 	var first_head := Vector3.ZERO
+	var caught_support := 0.0
+	var count_settled := 0
+	var maximum_lean := 0.0
 	for tick in 570:
 		await physics_frame
 		if camera != root.get_camera_3d() or not walker.is_on_floor():
@@ -68,6 +71,19 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		if resident._yield_mark < 0.0 or resident._yield_rate > 0.0:
 			continue
 		var model := resident._avatar
+		if resident._wait_shift > 0.95:
+			var rear := model.trailing_foot_side()
+			if caught_support == 0.0:
+				caught_support = resident._wait_side
+			if resident._wait_side != caught_support or rear != caught_support:
+				push_error("Stopped resident changed support feet while planted")
+				return false
+			var lean := -model._body.rotation.z * caught_support
+			if lean < 0.027 or lean > 0.137:
+				push_error("The shoulder line did not tip gently over the trailing support shoe: %.4f rad" % lean)
+				return false
+			count_settled += 1
+			maximum_lean = maxf(maximum_lean, lean)
 		peak_smile = maxi(peak_smile, model._smile_step)
 		var smiling := model._smile_step > 0
 		if smiling and not was_smiling:
@@ -104,6 +120,12 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		held_frames += 1
 		if held_frames == 90:
 			break
+	if count_settled < 36:
+		push_error("The resident never finished settling over a planted trailing shoe")
+		return false
+	print("%s: rear support held %d frames, torso lean %.1f degrees." %
+		[revision, count_settled, rad_to_deg(maximum_lean)])
+	print("GSA_OTA_WAIT_WEIGHT_SHIFT_PASS")
 	var held_at := resident.global_position
 	print("%s: %d acknowledgment, first at held tick %d; head dip %.1f degrees" % [
 		revision, beats, first_beat, rad_to_deg(dip_peak)])
