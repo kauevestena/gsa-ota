@@ -1106,6 +1106,24 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 		_fit_shoulder(side)
 
 
+# At a queued sidewalk stop, bring the chest over the back foot rather
+# than keeping a symmetrical walking pose. No hip or shoe transform moves.
+func trailing_foot_side() -> float:
+	return 1.0 if to_local(_ankles[1].global_position).z > to_local(_ankles[0].global_position).z else -1.0
+
+
+func settle_wait(load: float, rear: float) -> void:
+	var waist := Vector3.UP * HIP_HEIGHT
+	var target := smoothstep(0.0, 1.0, load)
+	var before := _body.basis * waist
+	_body.rotation.z -= rear * 0.073 * target
+	_body.position += before - _body.basis * waist + Vector3(0.020 * rear, 0.0, 0.017) * target
+	# Keep the gaze level as the weight settles back.
+	_head_pivot.rotation.z += rear * 0.039 * target
+	_fit_waist()
+	_fit_neck()
+
+
 # Applied after the underlying gait pose, around the waist. Head aim is
 # expressed in the route frame, so the local neck takes up less yaw.
 func turn_chest_for_glance(twist: float, head_yaw: float) -> void:
