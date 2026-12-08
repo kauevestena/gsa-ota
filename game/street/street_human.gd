@@ -508,6 +508,12 @@ func _commuter_hood_relief(point: Vector3, angle: float, _bounds: Vector2) -> Ve
 	var rear := smoothstep(0.66, 0.94, sin(angle))
 	var drape := smoothstep(1.319, 1.410, point.y) * (1.0 - smoothstep(1.423, 1.467, point.y))
 	point.z += 0.043 * rear * drape
+	# The rain shell's dropped back hem hangs below the zipper line on
+	# the fully pelvis-weighted rings. Blend into the side and keep the
+	# satchel and zipper-front cloth in their previous places.
+	var tail := smoothstep(0.05, 0.89, sin(angle)) * (1.0 - smoothstep(0.904, 0.930, point.y))
+	point.y -= 0.053 * tail
+	point.z += 0.033 * tail
 	return point
 
 
@@ -2127,10 +2133,21 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			var a := TAU * side / sides
 			var b := TAU * (side + 1) / sides
 			var points := [Vector3(0, ring.x, ring.w), _vertex(ring, a), _vertex(ring, b)]
+			var cap_normal := normal
 			if end == 0:
+				if sculpt:
+					# Keep the underside joined to the posed hem when
+					# cloth relief changes the shape of the lower ring.
+					var edge_a: Vector3 = relief.call(points[1], a, bounds)
+					var edge_b: Vector3 = relief.call(points[2], b, bounds)
+					if edge_a != points[1] or edge_b != points[2]:
+						var center: Vector3 = points[0]
+						cap_normal = (edge_a - center).cross(edge_b - center).normalized()
+						points[1] = edge_a
+						points[2] = edge_b
 				points.reverse()
 			for point in points:
-				surface.set_normal(normal)
+				surface.set_normal(cap_normal)
 				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
 				if not skin_weights.is_empty():
 					_limb_weights(surface, skin_weights[end], seam[end] if not seam.is_empty() else 0.0)
