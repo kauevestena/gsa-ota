@@ -337,6 +337,8 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 		Vector3(top_width, top, high_rear), Vector3(-top_width, top, high_rear)])
 	if wagon:
 		_wagon_roof_skin(upper)
+	elif hatch:
+		_hatch_roof_skin(upper)
 	else:
 		_paint_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
 	for edge in 4:
@@ -369,6 +371,33 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3)
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
+
+
+func _hatch_roof_skin(upper: PackedVector3Array) -> void:
+	# Round the compact's short roof into its existing glass and gutters.
+	# The gutters and windscreen seams stay put; the centre gets a warmer
+	# highlight across a broad curve rather than a stripe or a roof rail.
+	var rows := PackedFloat32Array([0.0, 0.20, 0.70, 1.0])
+	var lanes := PackedFloat32Array([0.0, 0.18, 0.50, 0.82, 1.0])
+	var shoulders := PackedFloat32Array([0.0, 0.64, 1.0, 0.64, 0.0])
+	var heights := PackedFloat32Array([0.0, 0.077, 0.083, 0.0])
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	for i in rows.size():
+		var left := upper[0].lerp(upper[3], rows[i])
+		var right := upper[1].lerp(upper[2], rows[i])
+		for j in lanes.size():
+			var lift := heights[i] * shoulders[j]
+			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
+			tones.append(_paint.lightened(0.081 + 0.097 * lift / 0.083))
+	_surface.set_uv2(PAINT_TAG)
+	for i in rows.size() - 1:
+		for j in lanes.size() - 1:
+			var k := i * lanes.size() + j
+			var n := k + lanes.size()
+			_tinted_quad([points[k], points[k + 1], points[n + 1], points[n]],
+				PackedColorArray([tones[k], tones[k + 1], tones[n + 1], tones[n]]), Vector3.UP)
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _wagon_roof_skin(upper: PackedVector3Array) -> void:
