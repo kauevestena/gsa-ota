@@ -87,7 +87,7 @@ func _build_visual() -> void:
 	if show_survey_mount:
 		_body_surface = SurfaceTool.new()
 		_body_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_hull(floor_profile, body_profile, body_paint, true)
+		_hull(floor_profile, body_profile, _lower_work_paint().to_html(false), true)
 		_hull(body_profile, belt_profile, belt_paint, true)
 		_build_front_doors(floor_profile, body_profile, belt_profile, belt_paint)
 		_build_cabin()
@@ -894,7 +894,7 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 			_emit_quad(door_surface, Vector3(side * bottom.x, bottom.z, end) - pivot.position,
 				Vector3(side * card_lo.x, bottom.z, end) - pivot.position,
 				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
-				Vector3(side * middle.x, middle.z, end) - pivot.position, Color(body_paint))
+				Vector3(side * middle.x, middle.z, end) - pivot.position, _lower_work_paint())
 			_emit_quad(door_surface, Vector3(side * middle.x, middle.z, end) - pivot.position,
 				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
 				Vector3(side * card_up.x, upper.z, end) - pivot.position,
@@ -907,6 +907,12 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 		_door_surfaces.append(door_surface)
 
 
+func _lower_work_paint() -> Color:
+	# Quiet graphite-green protection below the beltline contrasts with
+	# the original upper paint on the field wagon.
+	return Color(Color(body_paint).lerp(Color("#343e37"), 0.55).to_html(false))
+
+
 func _build_front_door_skin(mesh: SurfaceTool, offset: Vector3, side: float, bottom: Vector4, middle: Vector4,
 		upper: Vector4, nose: float, tail: float, belt_paint: Color) -> void:
 	# A shallow pressed section across the middle of the door, with the
@@ -917,7 +923,7 @@ func _build_front_door_skin(mesh: SurfaceTool, offset: Vector3, side: float, bot
 	var relief := PackedFloat32Array([0.0, -0.017, -0.021, -0.012, 0.004,
 			0.012, 0.004, -0.010, 0.0])
 	var cuts := PackedFloat32Array([0.0, 0.055, 0.16, 0.50, 0.84, 0.945, 1.0])
-	var paint := Color(body_paint)
+	var paint := _lower_work_paint()
 	var tones := PackedColorArray([paint.darkened(0.09), paint.darkened(0.04),
 			paint, paint.lightened(0.045), Color("#384239"), belt_paint.lightened(0.07),
 			belt_paint, belt_paint.lightened(0.025)])

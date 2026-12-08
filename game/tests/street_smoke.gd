@@ -380,6 +380,33 @@ func _verify_wheel_fenders(car: SurveyCar) -> bool:
 				push_error("Expected an open tire silhouette, paint above it and a recessed liner")
 				return false
 	print("GSA_OTA_SURVEY_WHEEL_OPENINGS_PASS")
+	return _verify_survey_lower_trim(car, fenders)
+
+
+func _verify_survey_lower_trim(car: SurveyCar, fenders: MeshInstance3D) -> bool:
+	var graphite := Color("#485747")
+	var parts: Array[MeshInstance3D] = [fenders, car.get_node("SurveyBodyShell"),
+		car.get_node("LeftFrontDoor/DoorPanel"), car.get_node("RightFrontDoor/DoorPanel")]
+	var want := [336, 24, 48, 48]
+	for part_index in parts.size():
+		var part := parts[part_index]
+		if part.mesh.get_surface_count() != 1:
+			return _fail("The survey wagon’s lower trim must not add a surface.")
+		var arrays := part.mesh.surface_get_arrays(0)
+		var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+		var found := 0
+		for index in indices:
+			if not colors[index].is_equal_approx(graphite):
+				continue
+			if vertices[index].y > 0.0801:
+				return _fail("Lower trim escaped past the survey wagon’s beltline.")
+			found += 1
+		if found != want[part_index]:
+			return _fail("The same graphite tone must reach each door seam, wheel arch and fixed lower body.")
+	print("Survey wagon lower trim: graphite across four existing opaque surfaces.")
+	print("GSA_OTA_SURVEY_LOWER_TRIM_PASS")
 	return true
 
 
