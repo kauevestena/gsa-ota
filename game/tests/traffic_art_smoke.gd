@@ -9,6 +9,7 @@ const SHELL_TRIANGLES := [746, 762]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
+const VehicleArt = preload("res://street/street_vehicle_art.gd")
 const ROLL_FRAMES := 25
 const RIM_ORIGIN := Vector2(0.25, 0.75)
 
@@ -24,6 +25,8 @@ func _initialize() -> void:
 func _run() -> void:
 	if not _output.is_empty() and DisplayServer.get_name() == "headless":
 		_fail("Traffic art screenshot requires an actual renderer")
+		return
+	if not _stock_control and not _verify_sky_cue_pane_mask():
 		return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -102,6 +105,43 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_sky_cue_pane_mask() -> bool:
+	for style in 4:
+		var mesh_instance := VehicleArt.new().make_car(style, Color("#6c7264"))
+		var data := mesh_instance.mesh.surface_get_arrays(0)
+		var pos := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+		var uv2 := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+		var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var panes := [0, 0, 0, 0]
+		for i in range(0, indices.size(), 3):
+			var band := -1
+			var count := 0
+			for j in range(3):
+				var k := indices[i + j]
+				if uv[k].y >= 0.25:
+					continue
+				var cell := int(floor(uv[k].x * 4.0))
+				if pos[k].y < 0.32 or not uv2[k].is_equal_approx(Vector2.RIGHT) or 						(cell != band and band != -1) or cell < 0 or cell > 3 or 						Glass.is_hood_texcoord(uv[k]) or Glass.door_tile(uv[k]) != -1:
+					mesh_instance.free()
+					return _fail("Glass cue reached an unglazed or cross-tile vertex")
+				count += 1
+				band = cell
+			if count != 0 and count != 3:
+				mesh_instance.free()
+				return _fail("Glass cue cut across a mesh triangle")
+			if count == 3:
+				panes[band] += 1
+		print("Glass-only style ", style, " pane triangle counts ", panes, " out of ", indices.size() / 3)
+		var expected := [[2, 2, 4, 4], [2, 2, 4, 4], [2, 2, 4, 8], [2, 0, 4, 0]]
+		if panes != expected[style]:
+			mesh_instance.free()
+			return _fail("Glass-only triangle coverage changed")
+		mesh_instance.free()
+	print("GSA_OTA_SKY_CUE_GLASS_ONLY_PASS")
+	return true
 
 
 func _verify_art(car: CharacterBody3D, side: int) -> bool:

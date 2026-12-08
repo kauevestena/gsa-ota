@@ -107,6 +107,7 @@ run street-cast-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game
 grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' "$evidence/street-cast-motion.log"
 run traffic-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_art_smoke.gd
 grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
+grep -Fxq 'GSA_OTA_SKY_CUE_GLASS_ONLY_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_AMBIENT_BRAKE_LAMPS_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_SEDAN_HOOD_PRESS_PASS' "$evidence/traffic-art.log"
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_PAINT_FINISH_PASS' "$evidence/traffic-art.log")" = 2
