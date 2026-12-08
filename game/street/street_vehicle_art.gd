@@ -134,12 +134,12 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 				_paint_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
 			var low_b := _lower_edge(b, zb, side)
-			if has_door_skin:
-				var color := _paint.darkened(0.11)
-				_tinted_quad([low_a, low_b, belt_b, belt_a], PackedColorArray([color, color, color, color]),
-					sideways, _door_uvs([low_a, low_b, belt_b, belt_a], hatch))
-			else:
-				_quad(low_a, low_b, belt_b, belt_a, _paint.darkened(0.11), sideways)
+			var lower: Array[Vector3] = [low_a, low_b, belt_b, belt_a]
+			var lower_color := _paint.darkened(0.11)
+			var tones := PackedColorArray([
+				_rocker_dust(low_a, lower_color), _rocker_dust(low_b, lower_color), lower_color, lower_color
+			])
+			_tinted_quad(lower, tones, sideways, _door_uvs(lower, hatch) if has_door_skin else PackedVector2Array())
 			if low_a.y > -0.25 or low_b.y > -0.25:
 				var inner_a := low_a - sideways * 0.045 - Vector3.UP * 0.028
 				var inner_b := low_b - sideways * 0.045 - Vector3.UP * 0.028
@@ -161,6 +161,17 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _rocker_dust(point: Vector3, lower_color: Color) -> Color:
+	# A muted road-dust tone low on the rocker. Fade toward both the belt
+	# and the nose/tail joins; leave the rims, rub strip and lenses clean.
+	var ground := 1.0 - smoothstep(-0.265, -0.13, point.y)
+	var panel := 1.0 - smoothstep(1.38, 1.73, absf(point.z))
+	var arch_distance := absf(absf(point.z) - 1.2)
+	var spray := 1.0 - smoothstep(0.26, 0.78, arch_distance)
+	var dust := lower_color.darkened(0.21).lerp(Color("#77684f"), 0.45)
+	return lower_color.lerp(dust, ground * panel * (0.43 + spray * 0.22))
 
 
 func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vector3, nose: float) -> void:

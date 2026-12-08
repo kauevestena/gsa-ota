@@ -156,6 +156,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
+	if not _verify_rocker_weathering(body, side == 0):
+		return false
 	if not _verify_taillight_returns(body, side == 0):
 		return false
 	if not _verify_door_mirrors(body, side == 0):
@@ -201,6 +203,42 @@ func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
 		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
 			return _fail("The notchback bumper must turn back onto both front fenders")
 	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
+	return true
+
+
+func _verify_rocker_weathering(body: MeshInstance3D, hatch: bool) -> bool:
+	var data := body.mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var ranges := Vector2.ZERO
+	for i in range(0, indices.size(), 3):
+		var a := indices[i]
+		var b := indices[i + 1]
+		var c := indices[i + 2]
+		var tile := 0 if hatch else 1
+		if Glass.door_tile(uv[a]) != tile or Glass.door_tile(uv[b]) != tile or Glass.door_tile(uv[c]) != tile:
+			continue
+		var lo := minf(vertices[a].y, minf(vertices[b].y, vertices[c].y))
+		var hi := maxf(vertices[a].y, maxf(vertices[b].y, vertices[c].y))
+		if lo >= -0.22 or not is_equal_approx(hi, 0.11):
+			continue
+		var spread := 0.0
+		for channel in 3:
+			var lo_color := minf(colors[a][channel], minf(colors[b][channel], colors[c][channel]))
+			var hi_color := maxf(colors[a][channel], maxf(colors[b][channel], colors[c][channel]))
+			spread = maxf(spread, (hi_color - lo_color) * 255.0)
+		if vertices[a].x > 0.0:
+			ranges.x = maxf(ranges.x, spread)
+		else:
+			ranges.y = maxf(ranges.y, spread)
+	if minf(ranges.x, ranges.y) < (2.0 if hatch else 5.0) or maxf(ranges.x, ranges.y) > 26.0 or \
+			absf(ranges.x - ranges.y) > 0.05:
+		return _fail("Muted sill tone should fade toward the belt on both flanks: %s" % [ranges])
+	print("Rocker dust %s: %.1f / %.1f RGB8 channel steps on original door faces." %
+		["hatchback" if hatch else "sedan", ranges.x, ranges.y])
+	print("GSA_OTA_ROCKER_DUST_PASS")
 	return true
 
 
