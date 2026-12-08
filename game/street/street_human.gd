@@ -1116,6 +1116,12 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
+		if not surveyor and variant % WALK_STYLES.size() == 2:
+			# The dock worker's broad arm swing passes outside the hip
+			# on its way forward, then eases back toward the body.
+			var outside := 0.081 * smoothstep(0.06, 0.82, -step) * amount if walking else 0.0
+			var home_roll := _shoulder_rest[side].basis.orthonormalized().get_euler().z
+			_shoulders[side].rotation.z = home_roll + (-outside if side == 0 else outside)
 		var flex := maxf(0.0, -step)
 		if walking and not surveyor:
 			var style := variant % WALK_STYLES.size()

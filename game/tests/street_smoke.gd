@@ -532,7 +532,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		return _fail("The cast reused the same hair or hat")
 	print("GSA_OTA_HEADWEAR_SILHOUETTES_PASS")
 	print("GSA_OTA_DIRECTIONAL_HAIR_PAINT_PASS")
-	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_resident_elbow_follow(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
+	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_resident_elbow_follow(sample) or not _verify_dock_arm_clearance(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or \
 			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]) or \
@@ -711,6 +711,41 @@ func _verify_resident_elbow_follow(sample: Array[StreetHuman]) -> bool:
 	if tested != 4:
 		return _fail("Expected both elbows of the dock and track residents")
 	print("GSA_OTA_RESIDENT_ELBOW_FOLLOW_PASS")
+	return true
+
+
+func _verify_dock_arm_clearance(sample: Array[StreetHuman]) -> bool:
+	var checked := 0
+	var peak := 0.0
+	for a in sample:
+		if a.surveyor or a.variant != 2:
+			continue
+		for side in 2:
+			var shoulder := a._shoulders[side]
+			var rest_roll := a._shoulder_rest[side].basis.orthonormalized().get_euler().z
+			var direction := -1.0 if side == 0 else 1.0
+			var front_phase := 1.5 * PI - PI * side
+			a._swing_upper_body(front_phase, 1.0, true)
+			var roll := direction * (shoulder.rotation.z - rest_roll)
+			var forward_palm := a._body.to_local(a.wheel_palm_position(side))
+			shoulder.rotation.z = rest_roll
+			var straight_palm := a._body.to_local(a.wheel_palm_position(side))
+			var clearance := direction * (forward_palm.x - straight_palm.x)
+			if not is_equal_approx(roll, 0.081) or clearance < 0.036 or clearance > 0.050:
+				return _fail("The dock worker's forward hand needs modest outward clearance.")
+			peak = maxf(peak, clearance)
+			a._swing_upper_body(front_phase, 0.0, true)
+			if not is_equal_approx(shoulder.rotation.z, rest_roll):
+				return _fail("The dock worker kept the walking arm spread at a stop.")
+			a._swing_upper_body(front_phase, 1.0, true)
+			a.stride(0.0, 0.0, 0.0)
+			if not is_equal_approx(shoulder.rotation.z, rest_roll):
+				return _fail("Walking arm clearance leaked into a different pose.")
+			checked += 1
+	if checked != 2:
+		return _fail("Expected both dock worker arms.")
+	print("Dock arm swing: %.1f mm outward palm clearance, lost at a stop." % (peak * 1000.0))
+	print("GSA_OTA_DOCK_ARM_CLEARANCE_PASS")
 	return true
 
 
