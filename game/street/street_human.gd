@@ -200,6 +200,9 @@ func _ready() -> void:
 		_shoulders.append(shoulder)
 	for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		piece.layers |= SKY_BOUNCE_LAYER
+		if piece.get_meta("painted_on_skin", false) or \
+				(piece.get_parent() == _head_pivot and piece.name != "FaceSkin"):
+			piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _process(delta: float) -> void:

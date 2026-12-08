@@ -172,4 +172,5 @@ func _marker(center: Vector3, size: Vector3, color: Color) -> void:
 	marker.mesh = mesh
 	marker.material_override = paint
 	marker.position = center
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)

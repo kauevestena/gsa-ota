@@ -11,6 +11,8 @@ const ROAD_LOOP := [
 var near_marks: Array[Vector3] = []
 var overview: Vector3
 var car: Node3D
+var _last_pose := Transform3D.IDENTITY
+var _had_draw := false
 
 
 func _ready() -> void:
@@ -23,7 +25,13 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if not visible:
+		_had_draw = false
+		return
+	var pose := car.global_transform if is_instance_valid(car) else Transform3D.IDENTITY
+	if not _had_draw or not pose.is_equal_approx(_last_pose):
+		_last_pose = pose
+		_had_draw = true
 		queue_redraw()
 
 

@@ -20,6 +20,9 @@ var _glass: StandardMaterial3D
 var _steel: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
+var _grain_textures: Dictionary = {}
+var _batch_buckets: Dictionary = {}
+var _batch_active := false
 var _vehicle_toggle_requested := false
 var _boarding_side := -1
 var _exiting_car := false
@@ -52,20 +55,30 @@ func _ready() -> void:
 	_steel = _surface(Color("#454c49"))
 	_trim = _surface(Color("#6d6255"))
 	_paint = _surface(Color("#b4a476"))
-	_box(self, Vector3(0, -0.3, 0), Vector3(140, 0.6, 155), _asphalt, true)
+	var asphalt := _uv_box(self, Vector3(0, -0.3, 0), Vector3(140, 0.6, 155), _asphalt, true, 42.0)
+	asphalt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var center_x := (BLOCK_WEST_CURB + BLOCK_EAST_CURB) * 0.5
-	_box(self, Vector3(center_x, 0.03, 0),
-		Vector3(BLOCK_EAST_CURB - BLOCK_WEST_CURB, 0.06, 43), _concrete).name = "BlockSidewalk"
+	var block_sidewalk := _uv_box(self, Vector3(center_x, 0.03, 0),
+		Vector3(BLOCK_EAST_CURB - BLOCK_WEST_CURB, 0.06, 43), _concrete, false, 33.0)
+	block_sidewalk.name = "BlockSidewalk"
+	block_sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var west_x := (OUTER_WEST_FRONTAGE + OUTER_WEST_CURB) * 0.5
-	_box(self, Vector3(west_x, 0.03, 0),
-		Vector3(OUTER_WEST_CURB - OUTER_WEST_FRONTAGE, 0.06, 73), _concrete).name = "WestOuterSidewalk"
-	_box(self, Vector3(27.5, 0.03, 0), Vector3(4, 0.06, 73), _concrete)
+	var west_sidewalk := _uv_box(self, Vector3(west_x, 0.03, 0),
+		Vector3(OUTER_WEST_CURB - OUTER_WEST_FRONTAGE, 0.06, 73), _concrete, false, 33.0)
+	west_sidewalk.name = "WestOuterSidewalk"
+	west_sidewalk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var outer_walks: Array[Transform3D] = [
+		Transform3D(Basis.from_scale(Vector3(4, 0.06, 73)), Vector3(27.5, 0.03, 0)),
+	]
+	var lane_dashes: Array[Transform3D] = []
 	for side in [-1, 1]:
-		_box(self, Vector3(0, 0.03, side * 34), Vector3(50, 0.06, 5), _concrete)
+		outer_walks.append(Transform3D(Basis.from_scale(Vector3(50, 0.06, 5)), Vector3(0, 0.03, side * 34)))
 		for step in range(-4, 5):
-			_box(self, Vector3(side * 20, 0.01, step * 5), Vector3(0.11, 0.02, 2.7), _paint)
+			lane_dashes.append(Transform3D(Basis.from_scale(Vector3(0.11, 0.02, 2.7)), Vector3(side * 20, 0.01, step * 5)))
 		for step in range(-3, 4):
-			_box(self, Vector3(step * 5, 0.01, side * 27), Vector3(2.7, 0.02, 0.11), _paint)
+			lane_dashes.append(Transform3D(Basis.from_scale(Vector3(2.7, 0.02, 0.11)), Vector3(step * 5, 0.01, side * 27)))
+	_road_batch("OuterSidewalks", BoxMesh.new(), _concrete, outer_walks)
+	_road_batch("RoadLaneMarkings", BoxMesh.new(), _paint, lane_dashes)
 	_add_road_wear()
 	_mark_intersections()
 	_build_frontage()
@@ -290,18 +303,19 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 	add_child(building)
 	var wall := _surface(Color(color), 0.32, 29)
 	var front := depth / 2.0
-	_box(building, Vector3(0, height / 2, 0), Vector3(width, height, depth), wall, true)
-	_box(building, Vector3(0, height - 0.1, 0), Vector3(width + 0.35, 0.3, depth + 0.35), _trim)
-	_box(building, Vector3(0, 0.42, front), Vector3(width, 0.65, 0.14), _concrete)
+	_begin_building_batch()
+	_box_batched(building, Vector3(0, height / 2, 0), Vector3(width, height, depth), wall, true, true, 29.0)
+	_box_batched(building, Vector3(0, height - 0.1, 0), Vector3(width + 0.35, 0.3, depth + 0.35), _trim, false, true)
+	_box_batched(building, Vector3(0, 0.42, front), Vector3(width, 0.65, 0.14), _concrete, false, false, 33.0)
 	var bays := int(width / 2.8)
 	for floor_number in range(1, int(height / 2.65)):
 		var level := 1.75 + floor_number * 2.65
-		_box(building, Vector3(0, level - 0.91, front), Vector3(width, 0.14, 0.23), _trim)
+		_box_batched(building, Vector3(0, level - 0.91, front), Vector3(width, 0.14, 0.23), _trim, false, false)
 		for bay in bays:
 			var x := -width / 2 + (float(bay) + 0.5) * width / bays
-			_box(building, Vector3(x, level, front + 0.06), Vector3(1.35, 1.63, 0.15), _trim)
-			_box(building, Vector3(x, level, front + 0.15), Vector3(1.13, 1.39, 0.06), _glass)
-			_box(building, Vector3(x, level, front + 0.19), Vector3(0.07, 1.39, 0.06), _trim)
+			_box_batched(building, Vector3(x, level, front + 0.06), Vector3(1.35, 1.63, 0.15), _trim, false, false)
+			_box_batched(building, Vector3(x, level, front + 0.15), Vector3(1.13, 1.39, 0.06), _glass, false, false)
+			_box_batched(building, Vector3(x, level, front + 0.19), Vector3(0.07, 1.39, 0.06), _trim, false, false)
 	match sign:
 		"MERCADO":
 			building.name = "Mercado"
@@ -314,9 +328,9 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 			_depot_loading_front(building, front, width)
 		_:
 			for x in [-width * 0.29, width * 0.29]:
-				_box(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass)
-			_box(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel)
-
+				_box_batched(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass, false, false)
+			_box_batched(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel, false, false)
+	_flush_building_batch(building)
 	return building
 
 
@@ -327,19 +341,19 @@ func _east_quarter_flats(building: Node3D, face: float) -> void:
 	var sill := _surface(Color("#575754"))
 	for level in [4.4, 7.05]:
 		for bay in [-3.0, 3.0]:
-			_box(building, Vector3(bay, level - 0.81, face + 0.49),
-				Vector3(2.33, 0.18, 1.04), render)
-			_box(building, Vector3(bay, level - 0.26, face + 0.97),
-				Vector3(2.34, 0.075, 0.065), _steel)
+			_box_batched(building, Vector3(bay, level - 0.81, face + 0.49),
+				Vector3(2.33, 0.18, 1.04), render, false, false, 18.0)
+			_box_batched(building, Vector3(bay, level - 0.26, face + 0.97),
+				Vector3(2.34, 0.075, 0.065), _steel, false, false)
 			for post in [-0.98, -0.49, 0.0, 0.49, 0.98]:
-				_box(building, Vector3(bay + post, level - 0.51, face + 0.97),
-					Vector3(0.055, 0.49, 0.055), _steel)
+				_box_batched(building, Vector3(bay + post, level - 0.51, face + 0.97),
+					Vector3(0.055, 0.49, 0.055), _steel, false, false)
 			for side in [-1.0, 1.0]:
-				_box(building, Vector3(bay + side * 1.13, level - 0.27, face + 0.55),
-					Vector3(0.065, 0.065, 0.84), _steel)
-				_box(building, Vector3(bay + side * 0.96, level, face + 0.14),
-					Vector3(0.41, 1.53, 0.13), blind)
-	_box(building, Vector3(0, 2.91, face + 0.34), Vector3(2.28, 0.16, 0.78), sill)
+				_box_batched(building, Vector3(bay + side * 1.13, level - 0.27, face + 0.55),
+					Vector3(0.065, 0.065, 0.84), _steel, false, false)
+				_box_batched(building, Vector3(bay + side * 0.96, level, face + 0.14),
+					Vector3(0.41, 1.53, 0.13), blind, false, false)
+	_box_batched(building, Vector3(0, 2.91, face + 0.34), Vector3(2.28, 0.16, 0.78), sill, false, false)
 	_shop_label(building, "VILA DO PÁTIO", Vector3(0, 2.6, face + 0.25), "#d3b888", 0.0039)
 
 
@@ -349,21 +363,21 @@ func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
 	var rail := _surface(Color("#4b4641"))
 	var panel := _surface(Color("#675e51"), 0.20, 15)
 	var cream := _surface(Color("#bca472"))
-	_box(building, Vector3(-2.7, 1.64, face + 0.075), Vector3(7.34, 3.27, 0.15), rail)
-	_box(building, Vector3(-2.7, 1.66, face + 0.158), Vector3(6.95, 3.1, 0.09), vermilion)
+	_box_batched(building, Vector3(-2.7, 1.64, face + 0.075), Vector3(7.34, 3.27, 0.15), rail, false, false)
+	_box_batched(building, Vector3(-2.7, 1.66, face + 0.158), Vector3(6.95, 3.1, 0.09), vermilion, false, false, 18.0)
 	for y in [0.38, 0.78, 1.18, 1.58, 1.98, 2.38, 2.78]:
-		_box(building, Vector3(-2.7, y, face + 0.206), Vector3(6.87, 0.048, 0.03), rail)
+		_box_batched(building, Vector3(-2.7, y, face + 0.206), Vector3(6.87, 0.048, 0.03), rail, false, false)
 	for x in [-6.27, 0.87]:
 		for band in range(5):
-			_box(building, Vector3(x, 0.18 + band * 0.27, face + 0.175),
-				Vector3(0.22, 0.16, 0.10), cream if band % 2 == 0 else rail)
-	_box(building, Vector3(-1.05, 3.57, face + 0.27), Vector3(10.6, 0.49, 0.58), rail)
+			_box_batched(building, Vector3(x, 0.18 + band * 0.27, face + 0.175),
+				Vector3(0.22, 0.16, 0.10), cream if band % 2 == 0 else rail, false, false)
+	_box_batched(building, Vector3(-1.05, 3.57, face + 0.27), Vector3(10.6, 0.49, 0.58), rail, false, false)
 	_shop_label(building, "DEPÓSITO   •   CARGA E DESCARGA",
 		Vector3(-1.05, 3.57, face + 0.568), "#dfc58f", 0.007)
 	_depot_loading_canopy(building, face, rail)
-	_box(building, Vector3(4.7, 1.28, face + 0.08), Vector3(1.40, 2.44, 0.16), panel)
-	_box(building, Vector3(4.7, 1.86, face + 0.17), Vector3(0.91, 0.51, 0.05), _glass)
-	_box(building, Vector3(5.13, 1.02, face + 0.166), Vector3(0.14, 0.045, 0.045), cream)
+	_box_batched(building, Vector3(4.7, 1.28, face + 0.08), Vector3(1.40, 2.44, 0.16), panel, false, false, 15.0)
+	_box_batched(building, Vector3(4.7, 1.86, face + 0.17), Vector3(0.91, 0.51, 0.05), _glass, false, false)
+	_box_batched(building, Vector3(5.13, 1.02, face + 0.166), Vector3(0.14, 0.045, 0.045), cream, false, false)
 	_shop_label(building, "PESSOAL", Vector3(4.7, 2.7, face + 0.045), "#d7c48f", 0.0045)
 
 	# The depot's south flank faces the return corner, perpendicular to the bay.
@@ -372,32 +386,28 @@ func _depot_loading_front(building: Node3D, face: float, width: float) -> void:
 	south.position.x = -width / 2.0
 	south.rotation.y = -PI / 2.0
 	building.add_child(south)
-	_box(south, Vector3(0, 0.46, 0.065), Vector3(11.8, 0.78, 0.13), _concrete)
+	var south_xform := Transform3D(Basis(Vector3.UP, -PI / 2.0), Vector3(-width / 2.0, 0.0, 0.0))
+	_box_xform(south_xform * Transform3D(Basis.IDENTITY, Vector3(0, 0.46, 0.065)), Vector3(11.8, 0.78, 0.13), _concrete, false, 33.0)
 	for x in [-3.2, 0.0, 3.2]:
-		_box(south, Vector3(x, 2.9, 0.052), Vector3(2.35, 0.75, 0.13), rail)
-		_box(south, Vector3(x, 2.9, 0.13), Vector3(2.14, 0.55, 0.046), _glass)
-		_box(south, Vector3(x, 2.9, 0.16), Vector3(0.065, 0.55, 0.035), rail)
-	_box(south, Vector3(-1.5, 4.05, 0.046), Vector3(5.3, 0.63, 0.10), vermilion)
+		_box_xform(south_xform * Transform3D(Basis.IDENTITY, Vector3(x, 2.9, 0.052)), Vector3(2.35, 0.75, 0.13), rail, false)
+		_box_xform(south_xform * Transform3D(Basis.IDENTITY, Vector3(x, 2.9, 0.13)), Vector3(2.14, 0.55, 0.046), _glass, false)
+		_box_xform(south_xform * Transform3D(Basis.IDENTITY, Vector3(x, 2.9, 0.16)), Vector3(0.065, 0.55, 0.035), rail, false)
+	_box_xform(south_xform * Transform3D(Basis.IDENTITY, Vector3(-1.5, 4.05, 0.046)), Vector3(5.3, 0.63, 0.10), vermilion, false, 18.0)
 	_shop_label(south, "DEPÓSITO 07", Vector3(-1.5, 4.05, 0.105), "#d9c597", 0.009)
 
 
 func _depot_loading_canopy(building: Node3D, face: float, rail: Material) -> void:
 	# A shallow loading roof shelters the shutter, not the adjoining crew door.
 	# Keep all its parts above the walkway and independent of road collision.
-	var canopy := Node3D.new()
-	canopy.name = "LoadingCanopy"
-	canopy.position = Vector3(-2.7, 4.18, face)
-	building.add_child(canopy)
+	var base := Transform3D(Basis.IDENTITY, Vector3(-2.7, 4.18, face))
 	var roof := _surface(Color("#62675d"), 0.31, 19)
 	var lip := _surface(Color("#797765"), 0.20, 15)
-	var deck := _box(canopy, Vector3(0, 0.11, 0.86), Vector3(8.22, 0.11, 1.70), roof)
-	deck.rotation.x = 0.075
-	_box(canopy, Vector3(0, 0.05, 1.71), Vector3(8.27, 0.21, 0.14), lip)
+	_box_xform(base * Transform3D(Basis(Vector3.RIGHT, 0.075), Vector3(0, 0.11, 0.86)), Vector3(8.22, 0.11, 1.70), roof, true, 19.0)
+	_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(0, 0.05, 1.71)), Vector3(8.27, 0.21, 0.14), lip, true, 15.0)
 	for x in [-3.75, -1.25, 1.25, 3.75]:
-		_box(canopy, Vector3(x, 0.0, 0.87), Vector3(0.09, 0.12, 1.66), rail)
-		_box(canopy, Vector3(x, -0.30, 0.10), Vector3(0.17, 0.60, 0.15), rail)
-		var brace := _box(canopy, Vector3(x, -0.29, 0.79), Vector3(0.075, 0.075, 1.48), rail)
-		brace.rotation.x = -0.35
+		_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(x, 0.0, 0.87)), Vector3(0.09, 0.12, 1.66), rail, false)
+		_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(x, -0.30, 0.10)), Vector3(0.17, 0.60, 0.15), rail, false)
+		_box_xform(base * Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(x, -0.29, 0.79)), Vector3(0.075, 0.075, 1.48), rail, false)
 
 
 func _rooftop_water_tower(building: Node3D, roof_height: float) -> void:
@@ -407,19 +417,18 @@ func _rooftop_water_tower(building: Node3D, roof_height: float) -> void:
 	tower.name = "DepotWaterTower"
 	tower.position = Vector3(-3.0, roof_height, 2.5)
 	building.add_child(tower)
+	var base := Transform3D(Basis.IDENTITY, Vector3(-3.0, roof_height, 2.5))
 	var rust := _surface(Color("#805144"), 0.36, 19)
 	var roof := _surface(Color("#514948"), 0.24, 16)
 	var frame := _surface(Color("#3a4140"))
 	for x in [-1.40, 1.40]:
 		for z in [-1.40, 1.40]:
-			_box(tower, Vector3(x, 0.12, z), Vector3(0.60, 0.24, 0.60), _concrete)
-			_box(tower, Vector3(x, 1.83, z), Vector3(0.24, 3.34, 0.24), frame)
-		var brace := _box(tower, Vector3(x, 1.77, 0), Vector3(0.16, 3.87, 0.17), frame)
-		brace.rotation.x = deg_to_rad(45.0 if x > 0 else -45.0)
+			_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(x, 0.12, z)), Vector3(0.60, 0.24, 0.60), _concrete, false, 33.0)
+			_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(x, 1.83, z)), Vector3(0.24, 3.34, 0.24), frame, true)
+		_box_xform(base * Transform3D(Basis(Vector3.RIGHT, deg_to_rad(45.0 if x > 0 else -45.0)), Vector3(x, 1.77, 0)), Vector3(0.16, 3.87, 0.17), frame, true)
 	for z in [-1.40, 1.40]:
-		var brace := _box(tower, Vector3(0, 1.77, z), Vector3(0.16, 3.87, 0.17), frame)
-		brace.rotation.z = deg_to_rad(45.0 if z > 0 else -45.0)
-	_box(tower, Vector3(0, 3.42, 0), Vector3(3.24, 0.24, 3.24), frame)
+		_box_xform(base * Transform3D(Basis(Vector3.BACK, deg_to_rad(45.0 if z > 0 else -45.0)), Vector3(0, 1.77, z)), Vector3(0.16, 3.87, 0.17), frame, true)
+	_box_xform(base * Transform3D(Basis.IDENTITY, Vector3(0, 3.42, 0)), Vector3(3.24, 0.24, 3.24), frame, true)
 	_tank_section(tower, 3.64, 0.30, 2.10, 1.60, frame)
 	_tank_section(tower, 5.13, 2.76, 2.10, 2.10, rust)
 	for y in [4.11, 5.96]:
@@ -449,25 +458,23 @@ func _market_front(parent: Node3D, face: float) -> void:
 	var linen := _surface(Color("#baaa82"), 0.10, 8)
 	var mullion := _surface(Color("#b3a279"))
 	var display := _surface(Color("#334240"))
-	_box(parent, Vector3(0, 1.38, face + 0.025), Vector3(9.80, 2.64, 0.05), oxblood)
+	_box_batched(parent, Vector3(0, 1.38, face + 0.025), Vector3(9.80, 2.64, 0.05), oxblood, false, false, 8.0)
 	for x in [-3.12, 3.12]:
-		_box(parent, Vector3(x, 1.67, face + 0.052), Vector3(2.91, 1.69, 0.04), mullion)
-		_box(parent, Vector3(x, 1.67, face + 0.077), Vector3(2.71, 1.49, 0.04), display)
-		_box(parent, Vector3(x, 1.18, face + 0.103), Vector3(2.71, 0.05, 0.018), mullion)
-		_box(parent, Vector3(x, 1.67, face + 0.101), Vector3(0.048, 1.49, 0.024), mullion)
+		_box_batched(parent, Vector3(x, 1.67, face + 0.052), Vector3(2.91, 1.69, 0.04), mullion, false, false)
+		_box_batched(parent, Vector3(x, 1.67, face + 0.077), Vector3(2.71, 1.49, 0.04), display, false, false)
+		_box_batched(parent, Vector3(x, 1.18, face + 0.103), Vector3(2.71, 0.05, 0.018), mullion, false, false)
+		_box_batched(parent, Vector3(x, 1.67, face + 0.101), Vector3(0.048, 1.49, 0.024), mullion, false, false)
 		_shop_label(parent, "FRUTAS" if x < 0 else "SECOS", Vector3(x, 2.04, face + 0.105), "#d2bb7e", 0.0033)
 	for x in [-0.64, 0.64]:
-		_box(parent, Vector3(x, 1.19, face + 0.063), Vector3(1.17, 2.38, 0.07), mullion)
-		_box(parent, Vector3(x, 1.48, face + 0.105), Vector3(0.98, 1.51, 0.01), display)
-		_box(parent, Vector3(x * 0.31, 1.06, face + 0.123), Vector3(0.06, 0.23, 0.03), _steel)
+		_box_batched(parent, Vector3(x, 1.19, face + 0.063), Vector3(1.17, 2.38, 0.07), mullion, false, false)
+		_box_batched(parent, Vector3(x, 1.48, face + 0.105), Vector3(0.98, 1.51, 0.01), display, false, false)
+		_box_batched(parent, Vector3(x * 0.31, 1.06, face + 0.123), Vector3(0.06, 0.23, 0.03), _steel, false, false)
 	for stripe in 13:
 		var x := (float(stripe) - 6.0) * 0.75
-		var canvas := _box(parent, Vector3(x, 2.74, face + 0.36), Vector3(0.75, 0.09, 0.70),
-			oxblood if stripe % 2 == 0 else linen)
-		canvas.rotation.x = 0.23
-		_box(parent, Vector3(x, 2.59, face + 0.69), Vector3(0.75, 0.16, 0.06),
-			oxblood if stripe % 2 == 0 else linen)
-	_box(parent, Vector3(0, 3.17, face + 0.09), Vector3(6.94, 0.71, 0.17), linen)
+		var mat := oxblood if stripe % 2 == 0 else linen
+		_box_xform(Transform3D(Basis(Vector3.RIGHT, 0.23), Vector3(x, 2.74, face + 0.36)), Vector3(0.75, 0.09, 0.70), mat, true, 8.0)
+		_box_batched(parent, Vector3(x, 2.59, face + 0.69), Vector3(0.75, 0.16, 0.06), mat, false, true, 8.0)
+	_box_batched(parent, Vector3(0, 3.17, face + 0.09), Vector3(6.94, 0.71, 0.17), linen, false, false, 8.0)
 	_shop_label(parent, "MERCADO", Vector3(0, 3.18, face + 0.183), "#472c27", 0.0105)
 
 
@@ -475,16 +482,16 @@ func _workshop_front(parent: Node3D, face: float) -> void:
 	var petrol := _surface(Color("#415456"), 0.19, 12)
 	var shutter := _surface(Color("#818479"), 0.15, 15)
 	var dull_metal := _surface(Color("#a19b80"))
-	_box(parent, Vector3(0.52, 1.37, face + 0.056), Vector3(7.66, 2.62, 0.06), petrol)
-	_box(parent, Vector3(-0.73, 1.37, face + 0.077), Vector3(4.74, 2.33, 0.07), shutter)
+	_box_batched(parent, Vector3(0.52, 1.37, face + 0.056), Vector3(7.66, 2.62, 0.06), petrol, false, false, 12.0)
+	_box_batched(parent, Vector3(-0.73, 1.37, face + 0.077), Vector3(4.74, 2.33, 0.07), shutter, false, false, 15.0)
 	for rib in 11:
 		var y := 0.27 + float(rib) * 0.20
-		_box(parent, Vector3(-0.73, y, face + 0.119), Vector3(4.63, 0.034, 0.014), petrol)
-	_box(parent, Vector3(-0.73, 0.37, face + 0.129), Vector3(0.24, 0.06, 0.022), dull_metal)
-	_box(parent, Vector3(3.12, 1.29, face + 0.075), Vector3(1.22, 2.37, 0.09), _steel)
-	_box(parent, Vector3(3.12, 1.91, face + 0.128), Vector3(0.93, 0.53, 0.026), _glass)
+		_box_batched(parent, Vector3(-0.73, y, face + 0.119), Vector3(4.63, 0.034, 0.014), petrol, false, false, 12.0)
+	_box_batched(parent, Vector3(-0.73, 0.37, face + 0.129), Vector3(0.24, 0.06, 0.022), dull_metal, false, false)
+	_box_batched(parent, Vector3(3.12, 1.29, face + 0.075), Vector3(1.22, 2.37, 0.09), _steel, false, false)
+	_box_batched(parent, Vector3(3.12, 1.91, face + 0.128), Vector3(0.93, 0.53, 0.026), _glass, false, false)
 	_shop_label(parent, "SERVIÇO", Vector3(3.12, 1.34, face + 0.133), "#dbc99a", 0.0028)
-	_box(parent, Vector3(-0.3, 3.17, face + 0.10), Vector3(6.95, 0.81, 0.17), petrol)
+	_box_batched(parent, Vector3(-0.3, 3.17, face + 0.10), Vector3(6.95, 0.81, 0.17), petrol, false, false, 12.0)
 	_shop_label(parent, "OFICINA", Vector3(-0.30, 3.30, face + 0.191), "#e0c78c", 0.0086)
 	_shop_label(parent, "AUTO ELÉTRICA", Vector3(-0.30, 2.90, face + 0.191), "#c7b58f", 0.0039)
 
@@ -497,6 +504,7 @@ func _shop_label(parent: Node3D, words: String, at: Vector3, ink: String, scale_
 	label.pixel_size = scale_m
 	label.modulate = Color(ink)
 	label.outline_size = 0
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(label)
 
 
@@ -525,7 +533,8 @@ func _street_plate(post: Node3D, at: Vector3, yaw: float, words: String,
 	plate.position = at
 	plate.rotation.y = yaw
 	post.add_child(plate)
-	_box(plate, Vector3.ZERO, Vector3(2.10, 0.29, 0.085), enamel)
+	var box := _box(plate, Vector3.ZERO, Vector3(2.10, 0.29, 0.085), enamel)
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for side in [-1.0, 1.0]:
 		var face := Node3D.new()
 		face.position.z = side * 0.048
@@ -538,7 +547,7 @@ func _street_light(point: Vector3) -> void:
 	var reach := -signf(point.x)
 	_box(self, point + Vector3(0, 2.9, 0), Vector3(0.11, 5.5, 0.11), _steel)
 	_box(self, point + Vector3(-reach * 0.61, 5.64, 0), Vector3(1.22, 0.11, 0.11), _steel)
-	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint)
+	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _physics_process(delta: float) -> void:
@@ -551,20 +560,26 @@ func _physics_process(delta: float) -> void:
 			_step_car_exit(delta)
 		else:
 			_step_boarding(delta)
+	var controls_text: String
+	var driving_text: String
 	if _car.occupied:
-		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
+		controls_text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
 		if _boarding_blocked_hint > 0.0:
-			$HUD/Driving.text = "Both doors are blocked."
+			driving_text = "Both doors are blocked."
 		else:
-			$HUD/Driving.text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+			driving_text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
 	else:
-		$HUD/Controls.text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
+		controls_text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
 		if _boarding_side >= 0:
-			$HUD/Driving.text = "Getting out…" if _exiting_car else "Getting in…"
+			driving_text = "Getting out…" if _exiting_car else "Getting in…"
 		elif _boarding_blocked_hint > 0.0:
-			$HUD/Driving.text = "Door blocked. Try the other side."
+			driving_text = "Door blocked. Try the other side."
 		else:
-			$HUD/Driving.text = "E  Enter survey car" if _can_enter_car() else ""
+			driving_text = "E  Enter survey car" if _can_enter_car() else ""
+	if $HUD/Controls.text != controls_text:
+		$HUD/Controls.text = controls_text
+	if $HUD/Driving.text != driving_text:
+		$HUD/Driving.text = driving_text
 
 
 func _can_enter_car() -> bool:
@@ -819,6 +834,8 @@ func _setup_light() -> void:
 	sun.light_color = Color("#f3ddba")
 	sun.light_energy = 0.92
 	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_max_distance = 55.0
 	add_child(sun)
 
 	# Two soft sky fills cover both legs of the sidewalk without adding shadows.
@@ -842,26 +859,131 @@ func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardM
 	material.albedo_color = color
 	material.roughness = 0.94
 	if grain > 0.0:
-		var noise := FastNoiseLite.new()
-		noise.seed = 149
-		noise.frequency = 0.25
-		var texture := NoiseTexture2D.new()
-		texture.width = 64
-		texture.height = 64
-		texture.seamless = true
-		texture.noise = noise
-		var ramp := Gradient.new()
-		ramp.colors = PackedColorArray([Color.WHITE.darkened(grain), Color.WHITE])
-		texture.color_ramp = ramp
-		material.albedo_texture = texture
+		material.albedo_texture = _grain_texture(grain)
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
-		material.uv1_triplanar = true
-		material.uv1_scale = Vector3.ONE / maxf(1.0, scale / 16.0)
 	return material
+
+
+func _grain_texture(grain: float) -> ImageTexture:
+	var key := roundi(grain * 1000.0)
+	if _grain_textures.has(key):
+		return _grain_textures[key]
+	var noise := FastNoiseLite.new()
+	noise.seed = 149
+	noise.frequency = 0.25
+	var raw := noise.get_seamless_image(64, 64)
+	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
+	for y in 64:
+		for x in 64:
+			var t := raw.get_pixel(x, y).r
+			var v := lerpf(1.0 - grain, 1.0, t)
+			image.set_pixel(x, y, Color(v, v, v))
+	image.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(image)
+	_grain_textures[key] = tex
+	return tex
+
+
+func _begin_building_batch() -> void:
+	_batch_buckets.clear()
+	_batch_active = true
+
+
+func _box_xform(xform: Transform3D, size: Vector3, material: StandardMaterial3D,
+		cast_shadow: bool = true, tex_scale: float = 1.0) -> void:
+	var upper := xform.origin.y - size.y * 0.5 >= 1.84
+	var key := "%d:%s:%s" % [material.get_instance_id(), cast_shadow, upper]
+	if not _batch_buckets.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_batch_buckets[key] = {"st": st, "mat": material, "shadow": cast_shadow}
+	var st: SurfaceTool = _batch_buckets[key]["st"]
+	_append_box_surface(st, xform, size, 1.0 / maxf(1.0, tex_scale / 16.0))
+
+
+func _box_batched(parent: Node3D, center: Vector3, size: Vector3,
+		material: StandardMaterial3D, solid: bool = false,
+		cast_shadow: bool = true, tex_scale: float = 1.0) -> void:
+	_box_xform(Transform3D(Basis.IDENTITY, center), size, material, cast_shadow, tex_scale)
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = center
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
+
+
+func _flush_building_batch(building: Node3D) -> void:
+	_batch_active = false
+	for key in _batch_buckets:
+		var bucket: Dictionary = _batch_buckets[key]
+		var st: SurfaceTool = bucket["st"]
+		st.index()
+		var geometry := MeshInstance3D.new()
+		geometry.mesh = st.commit()
+		geometry.material_override = bucket["mat"]
+		if not bucket["shadow"]:
+			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		building.add_child(geometry)
+	_batch_buckets.clear()
+
+
+func _uv_box(parent: Node3D, center: Vector3, size: Vector3,
+		material: StandardMaterial3D, solid: bool = false, tex_scale: float = 1.0) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_box_surface(st, Transform3D.IDENTITY, size, 1.0 / maxf(1.0, tex_scale / 16.0))
+	st.index()
+	var geometry := MeshInstance3D.new()
+	geometry.mesh = st.commit()
+	geometry.material_override = material
+	geometry.position = center
+	parent.add_child(geometry)
+	if solid:
+		var body := StaticBody3D.new()
+		body.position = center
+		parent.add_child(body)
+		var collision := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		collision.shape = shape
+		body.add_child(collision)
+	return geometry
+
+
+func _append_box_surface(st: SurfaceTool, xform: Transform3D, size: Vector3, uv_scale: float) -> void:
+	var h := size * 0.5
+	var faces := [
+		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
+		[Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3.FORWARD],
+		[Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3.RIGHT],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z), Vector3.LEFT],
+		[Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3.UP],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z), Vector3.DOWN],
+	]
+	for face in faces:
+		var n: Vector3 = xform.basis * (face[4] as Vector3)
+		st.set_normal(n)
+		for idx in [0, 1, 2, 0, 2, 3]:
+			var p: Vector3 = xform * (face[idx] as Vector3)
+			var uv := Vector2(p.x, p.z)
+			if absf(n.x) > 0.7:
+				uv = Vector2(p.z, p.y)
+			elif absf(n.z) > 0.7:
+				uv = Vector2(p.x, p.y)
+			st.set_uv(uv * uv_scale)
+			st.add_vertex(p)
 
 
 func _box(parent: Node3D, center: Vector3, size: Vector3,
 		material: StandardMaterial3D, solid: bool = false) -> MeshInstance3D:
+	if _batch_active and parent.get_parent() == self and not solid:
+		# Sub-children of buildings (like SouthServiceWall/LoadingCanopy/DepotWaterTower)
+		# only stay unbatched if rotated; axis-aligned children on the building merge directly.
+		pass
 	var geometry := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size

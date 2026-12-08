@@ -49,6 +49,9 @@ var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _reverse_lenses := StandardMaterial3D.new()
+var _part_materials: Dictionary = {}
+var _body_surface: SurfaceTool
+var _door_surfaces: Array[SurfaceTool] = []
 
 @onready var _camera: Camera3D = $"../Camera"
 
@@ -80,6 +83,8 @@ func _build_visual() -> void:
 	var body_profile := Vector4(0.88, 1.91, 0.08, 0)
 	var belt_profile := Vector4(0.81, 1.81, 0.28, 0)
 	if show_survey_mount:
+		_body_surface = SurfaceTool.new()
+		_body_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_hull(floor_profile, body_profile, body_paint, true)
 		_hull(body_profile, belt_profile, belt_paint, true)
 		_build_front_doors(floor_profile, body_profile, belt_profile, belt_paint)
@@ -88,10 +93,11 @@ func _build_visual() -> void:
 		_hull(floor_profile, body_profile, body_paint)
 		_hull(body_profile, belt_profile, belt_paint)
 		_hull(Vector4(0.76, 1.22, 0.28, 0.14), Vector4(0.62, 0.87, 0.72, 0.25), "#394a47")
-	_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
+	_emit_or_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
-		_body_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+		_emit_or_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
 		_build_survey_receiver()
+		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
 	_build_front_fascia(Color(belt_paint))
 	for side in [-1, 1]:
@@ -287,6 +293,7 @@ func _rear_light(lens_name: String, side: float, lo: float, hi: float,
 	lens.name = lens_name
 	lens.mesh = mesh.commit()
 	lens.material_override = material
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lens)
 
 
@@ -349,7 +356,7 @@ func _build_cabin() -> void:
 		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
 		_build_front_seat(side)
-	_body_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
+	_emit_or_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -358,6 +365,7 @@ func _build_cabin() -> void:
 	_wheel = _part(Vector3(-0.32, 0.364, -0.175), rim, "#303632")
 	_wheel.rotation.x = deg_to_rad(53.0)
 	_wheel.name = "SteeringWheel"
+	_wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var dash_mount := Vector3(-0.32, 0.267, -0.666)
 	var shaft := CylinderMesh.new()
 	shaft.top_radius = 0.026
@@ -367,6 +375,7 @@ func _build_cabin() -> void:
 	var column := _part(dash_mount.lerp(_wheel.position, 0.5), shaft, "#424944")
 	column.name = "SteeringColumn"
 	column.basis = Basis(Quaternion(Vector3.UP, (_wheel.position - dash_mount).normalized()))
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var hub := CylinderMesh.new()
 	hub.top_radius = 0.034
 	hub.bottom_radius = 0.032
@@ -375,12 +384,14 @@ func _build_cabin() -> void:
 	var center := MeshInstance3D.new()
 	center.mesh = hub
 	center.material_override = _wheel.material_override
+	center.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wheel.add_child(center)
 	var bar := BoxMesh.new()
 	bar.size = Vector3(0.19, 0.012, 0.024)
 	var spoke := MeshInstance3D.new()
 	spoke.mesh = bar
 	spoke.material_override = _wheel.material_override
+	spoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_wheel.add_child(spoke)
 	_driver = StreetHuman.new()
 	_driver.name = "SeatedSurveyor"
@@ -480,8 +491,8 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 
 
 func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
-	var post := _body_part((lower + upper) * 0.5, Vector3(width, lower.distance_to(upper), width), body_paint)
-	post.basis = Basis(Quaternion(Vector3.UP, (upper - lower).normalized()))
+	var xform := Transform3D(Basis(Quaternion(Vector3.UP, (upper - lower).normalized())), (lower + upper) * 0.5)
+	_emit_box(_body_surface, xform, Vector3(width, lower.distance_to(upper), width), Color(body_paint))
 
 
 func _physics_process(delta: float) -> void:
@@ -633,10 +644,10 @@ func _hull(lower: Vector4, upper: Vector4, color: String, cut_doors := false) ->
 		_shell_quad(self, Vector3(lower.x, lower.z, back_low), Vector3(-lower.x, lower.z, back_low),
 			Vector3(-upper.x, upper.z, back_high), Vector3(upper.x, upper.z, back_high), color)
 		if lower.z < 0.0:
-			_body_part(Vector3(0, lower.z + 0.029, 0.0), Vector3(1.52, 0.045, 3.63), "#444741")
+			_emit_or_part(Vector3(0, lower.z + 0.029, 0.0), Vector3(1.52, 0.045, 3.63), "#444741")
 		else:
 			_build_front_bonnet(front_high, -1.08, upper.x, upper.z, Color(color))
-			_body_part(Vector3(0, upper.z - 0.014, (1.36 + back_high) * 0.5),
+			_emit_or_part(Vector3(0, upper.z - 0.014, (1.36 + back_high) * 0.5),
 				Vector3(upper.x * 2.0, 0.028, back_high - 1.36), color)
 		return
 	var corners: Array[Vector3] = []
@@ -756,30 +767,36 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 		pivot.position = Vector3(side * upper.x, 0.0, DOOR_HINGE_Z)
 		add_child(pivot)
 		_front_doors.append(pivot)
+		var door_surface := SurfaceTool.new()
+		door_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var nose := DOOR_HINGE_Z + DOOR_SEAM
 		var tail := DOOR_LATCH_Z - DOOR_SEAM
 		var bottom := lower.lerp(middle, 0.22)
-		_panel_strip(pivot, side, bottom, middle, nose, tail, nose, tail, body_paint)
-		_panel_strip(pivot, side, middle, upper, nose, tail, nose, tail, upper_paint)
+		_panel_strip_to(door_surface, -pivot.position, side, bottom, middle, nose, tail, nose, tail, body_paint)
+		_panel_strip_to(door_surface, -pivot.position, side, middle, upper, nose, tail, nose, tail, upper_paint)
 		# Add a thin inner door card so an open door has a finished edge.
 		var card_lo := Vector4(sill.x - 0.035, sill.y, bottom.z, 0)
 		var card_mid := Vector4(middle.x - 0.035, middle.y, middle.z, 0)
 		var card_up := Vector4(upper.x - 0.035, upper.y, upper.z, 0)
-		_panel_strip(pivot, side, card_lo, card_mid, nose, tail, nose, tail, "#474942")
-		_panel_strip(pivot, side, card_mid, card_up, nose, tail, nose, tail, "#52564c")
+		_panel_strip_to(door_surface, -pivot.position, side, card_lo, card_mid, nose, tail, nose, tail, "#474942")
+		_panel_strip_to(door_surface, -pivot.position, side, card_mid, card_up, nose, tail, nose, tail, "#52564c")
 		for end in [nose, tail]:
-			_shell_quad(pivot, Vector3(side * bottom.x, bottom.z, end),
-				Vector3(side * card_lo.x, bottom.z, end),
-				Vector3(side * card_mid.x, middle.z, end), Vector3(side * middle.x, middle.z, end), body_paint)
-			_shell_quad(pivot, Vector3(side * middle.x, middle.z, end),
-				Vector3(side * card_mid.x, middle.z, end),
-				Vector3(side * card_up.x, upper.z, end), Vector3(side * upper.x, upper.z, end), upper_paint)
-		var trim := _body_part(Vector3(side * 0.874, 0.108, -0.28), Vector3(0.022, 0.048, 0.95), "#384239")
+			_emit_quad(door_surface, Vector3(side * bottom.x, bottom.z, end) - pivot.position,
+				Vector3(side * card_lo.x, bottom.z, end) - pivot.position,
+				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
+				Vector3(side * middle.x, middle.z, end) - pivot.position, Color(body_paint))
+			_emit_quad(door_surface, Vector3(side * middle.x, middle.z, end) - pivot.position,
+				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
+				Vector3(side * card_up.x, upper.z, end) - pivot.position,
+				Vector3(side * upper.x, upper.z, end) - pivot.position, Color(upper_paint))
+		_emit_box(door_surface, Transform3D(Basis.IDENTITY, Vector3(side * 0.874, 0.108, -0.28) - pivot.position),
+			Vector3(0.022, 0.048, 0.95), Color("#384239"))
 		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
-		for piece in [trim, handle]:
-			piece.reparent(pivot)
+		handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		handle.reparent(pivot)
 		_build_door_mirror(pivot, side)
 		_door_handles.append(handle)
+		_door_surfaces.append(door_surface)
 
 
 func _build_door_mirror(hinge: Node3D, side: float) -> void:
@@ -821,6 +838,7 @@ func _build_door_mirror(hinge: Node3D, side: float) -> void:
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 0.72
 	mirror.material_override = material
+	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hinge.add_child(mirror)
 
 
@@ -854,7 +872,18 @@ func _panel_strip(target: Node3D, side: float, lower: Vector4, upper: Vector4,
 		Vector3(side * upper.x, upper.z, z3), Vector3(side * upper.x, upper.z, z2), color)
 
 
+func _panel_strip_to(surface: SurfaceTool, offset: Vector3, side: float, lower: Vector4, upper: Vector4,
+		z0: float, z1: float, z2: float, z3: float, color: String) -> void:
+	_emit_quad(surface, Vector3(side * lower.x, lower.z, z0) + offset,
+		Vector3(side * lower.x, lower.z, z1) + offset,
+		Vector3(side * upper.x, upper.z, z3) + offset,
+		Vector3(side * upper.x, upper.z, z2) + offset, Color(color))
+
+
 func _shell_quad(target: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: String) -> void:
+	if target == self and _body_surface != null:
+		_emit_quad(_body_surface, a, b, c, d, Color(color))
+		return
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for point in [a, b, c, a, c, d]:
@@ -868,9 +897,71 @@ func _shell_quad(target: Node3D, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 
 
 func _door_frame(pivot: Node3D, start: Vector3, finish: Vector3) -> void:
+	var idx := _front_doors.find(pivot)
+	if idx >= 0 and idx < _door_surfaces.size():
+		var xform := Transform3D(Basis(Quaternion(Vector3.UP, (finish - start).normalized())),
+			(start + finish) * 0.5 - pivot.position)
+		_emit_box(_door_surfaces[idx], xform, Vector3(0.028, start.distance_to(finish), 0.029), Color("#414a3e"))
+		return
 	var beam := _body_part((start + finish) * 0.5, Vector3(0.028, start.distance_to(finish), 0.029), "#414a3e")
 	beam.basis = Basis(Quaternion(Vector3.UP, (finish - start).normalized()))
 	beam.reparent(pivot)
+
+
+func _emit_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
+	var n := (c - a).cross(b - a).normalized()
+	surface.set_normal(n)
+	surface.set_color(color)
+	for point in [a, b, c, a, c, d]:
+		surface.add_vertex(point)
+
+
+func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color) -> void:
+	var h := size * 0.5
+	var faces := [
+		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
+		[Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3.FORWARD],
+		[Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3.RIGHT],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z), Vector3.LEFT],
+		[Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3.UP],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z), Vector3.DOWN],
+	]
+	surface.set_color(color)
+	for face in faces:
+		surface.set_normal(xform.basis * (face[4] as Vector3))
+		for idx in [0, 1, 2, 0, 2, 3]:
+			surface.add_vertex(xform * (face[idx] as Vector3))
+
+
+func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
+	if _body_surface != null:
+		_emit_box(_body_surface, Transform3D(Basis.IDENTITY, center), size, Color(color))
+	else:
+		_body_part(center, size, color)
+
+
+func _commit_body_surface() -> void:
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = true
+	finish.roughness = 0.78
+	finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _body_surface != null:
+		_body_surface.index()
+		var body_mesh := MeshInstance3D.new()
+		body_mesh.name = "SurveyBodyShell"
+		body_mesh.mesh = _body_surface.commit()
+		body_mesh.material_override = finish
+		add_child(body_mesh)
+		_body_surface = null
+	for i in _door_surfaces.size():
+		_door_surfaces[i].index()
+		var door_mesh := MeshInstance3D.new()
+		door_mesh.name = "DoorPanel"
+		door_mesh.mesh = _door_surfaces[i].commit()
+		door_mesh.material_override = finish
+		_front_doors[i].add_child(door_mesh)
+	_door_surfaces.clear()
 
 
 func set_front_door_open(side: int, fraction: float) -> void:
@@ -915,9 +1006,11 @@ func _part(center: Vector3, mesh: Mesh, color: String) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.position = center
 	part.mesh = mesh
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(color)
-	material.roughness = 0.78
-	part.material_override = material
+	if not _part_materials.has(color):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(color)
+		material.roughness = 0.78
+		_part_materials[color] = material
+	part.material_override = _part_materials[color]
 	add_child(part)
 	return part

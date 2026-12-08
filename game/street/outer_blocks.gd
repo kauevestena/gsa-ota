@@ -26,6 +26,9 @@ const BLOCKS := [
 const WALL_COLORS := [Color("#757771"), Color("#727e79"), Color("#827669")]
 
 
+var _batches: Dictionary = {}
+
+
 func _ready() -> void:
 	var materials: Array[StandardMaterial3D] = []
 	for tint: Color in WALL_COLORS:
@@ -48,6 +51,7 @@ func _ready() -> void:
 			_add_box(ground + Vector3(-size.x * 0.15, size.y + 0.9, 0),
 				Vector3(size.x * 0.38, 1.8, size.z * 0.31), roof, false)
 
+	_flush_batches()
 	_build_window_batch(windows)
 
 
@@ -87,14 +91,25 @@ func _build_window_batch(windows: Array[Transform3D]) -> void:
 
 
 func _add_box(center: Vector3, size: Vector3, material: Material, solid: bool) -> void:
-	var box := BoxMesh.new()
-	box.size = size
-	var model := MeshInstance3D.new()
-	model.mesh = box
-	model.material_override = material
-	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	model.position = center
-	add_child(model)
+	var id := material.get_instance_id()
+	if not _batches.has(id):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_batches[id] = {"st": st, "mat": material}
+	var st: SurfaceTool = _batches[id]["st"]
+	var h := size * 0.5
+	var faces := [
+		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
+		[Vector3(h.x, -h.y, -h.z), Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3.FORWARD],
+		[Vector3(h.x, -h.y, h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, h.y, -h.z), Vector3(h.x, h.y, h.z), Vector3.RIGHT],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(-h.x, -h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3(-h.x, h.y, -h.z), Vector3.LEFT],
+		[Vector3(-h.x, h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(h.x, h.y, -h.z), Vector3(-h.x, h.y, -h.z), Vector3.UP],
+		[Vector3(-h.x, -h.y, -h.z), Vector3(h.x, -h.y, -h.z), Vector3(h.x, -h.y, h.z), Vector3(-h.x, -h.y, h.z), Vector3.DOWN],
+	]
+	for face in faces:
+		st.set_normal(face[4] as Vector3)
+		for idx in [0, 1, 2, 0, 2, 3]:
+			st.add_vertex(center + (face[idx] as Vector3))
 	if solid:
 		var body := StaticBody3D.new()
 		body.position = center
@@ -104,3 +119,16 @@ func _add_box(center: Vector3, size: Vector3, material: Material, solid: bool) -
 		shape.size = size
 		collision.shape = shape
 		body.add_child(collision)
+
+
+func _flush_batches() -> void:
+	for id in _batches:
+		var entry: Dictionary = _batches[id]
+		var st: SurfaceTool = entry["st"]
+		st.index()
+		var model := MeshInstance3D.new()
+		model.mesh = st.commit()
+		model.material_override = entry["mat"]
+		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(model)
+	_batches.clear()
