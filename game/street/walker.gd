@@ -11,6 +11,7 @@ const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 const DOOR_APPROACH_SPEED := 2.15
 const STOP_STEP := 0.19
 const PACE_SOLE_LIMIT := 3.5
+const RELAXED_PACE_SOLE_LIMIT := 2.2
 const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
 
@@ -296,7 +297,13 @@ func _finish_pace_shoes(delta: float) -> void:
 			continue
 		var from := Vector2(prior.x, prior.z)
 		var to := Vector2(sole.x, sole.z)
-		var limited := from.move_toward(to, PACE_SOLE_LIMIT * delta)
+		# Near the short walking stride, keep a releasing sole from
+		# skimming ahead. Keep the wider reach allowance during the
+		# earlier running part of the blend so a short cap cannot leave
+		# the leg stranded behind its reachable arc.
+		var near_walk := smoothstep(0.73, 0.99, _relaxed_mix)
+		var visible_skate_limit := lerpf(PACE_SOLE_LIMIT, RELAXED_PACE_SOLE_LIMIT, near_walk)
+		var limited := from.move_toward(to, visible_skate_limit * delta)
 		if limited.distance_squared_to(to) <= 0.00000001:
 			continue
 		var trial := target

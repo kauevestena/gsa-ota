@@ -161,6 +161,7 @@ for view in straight left right; do
   grep -Fxq 'GSA_OTA_REVERSE_DRIVER_GLANCE_PASS' "$evidence/reverse-glance-$view.log"
 done
 run pace-transition.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pace_transition_smoke.gd
+grep -Fxq 'GSA_OTA_PACE_SOLE_SETTLE_PASS' "$evidence/pace-transition.log"
 grep -Fxq 'GSA_OTA_PACE_TRANSITION_PASS' "$evidence/pace-transition.log"
 run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"

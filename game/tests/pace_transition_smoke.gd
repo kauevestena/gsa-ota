@@ -83,11 +83,15 @@ func _run() -> void:
 				speed_ok = absf(min_speed - 1.55) < 0.008 and absf(max_speed - 4.50) < 0.008
 			var slip_ok := held_max < 0.5
 			if kind == "shift":
-				slip_ok = held_p95 < 61.0 and held_max < 64.0
+				# A cap that only improves the median can cause an ugly
+				# catch-up frame; keep both the tail and worst frame bounded.
+				var directional_limit := 38.0 if start_walk else 44.0
+				slip_ok = held_p95 < directional_limit and held_max < 61.0
 			if not speed_ok or not slip_ok or deepest < -1.0 or swing < 90.0:
 				_fail("Pace transition lost ground clearance or planted-foot continuity: " + label)
 				return
 	_press([KEY_D, KEY_W, KEY_SHIFT], false)
+	print("GSA_OTA_PACE_SOLE_SETTLE_PASS")
 	print("GSA_OTA_PACE_TRANSITION_PASS")
 	quit()
 
