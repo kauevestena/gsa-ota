@@ -47,7 +47,8 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
-		not _verify_ramp_footfalls() or not _verify_planted_endpoint_turns() or not _verify_turn_balance():
+		not _verify_resident_cadence() or not _verify_ramp_footfalls() or \
+		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -3030,6 +3031,30 @@ func _verify_foot_contacts() -> bool:
 	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
 	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
 		[max_slide, max_ground_gap, max_clearance, intervals])
+	return true
+
+
+func _verify_resident_cadence() -> bool:
+	var rates: Array[float] = []
+	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
+		var leg = actor._legs[0]
+		for candidate in actor._legs:
+			if candidate.length > leg.length:
+				leg = candidate
+		var distance: float = leg.length * 0.42
+		var avatar := actor._avatar
+		var gait := avatar.route_gait(distance, leg.length)
+		var world_stride := gait.z * avatar.scale.y
+		var seconds := actor._time_at_distance(leg, distance + world_stride) - actor._time_at_distance(leg, distance)
+		if not is_finite(seconds) or seconds <= 0.0:
+			return _fail("Missing complete resident stride in the steady part of the route")
+		var cadence := 120.0 / seconds
+		rates.append(cadence)
+		print("Resident cadence %s: %.1f steps/min over %.3f m cycles at %.2f m/s." %
+			[avatar.outfit_id, cadence, world_stride, actor.pace])
+	if rates.size() != 5 or rates.max() > 166.0 or rates.min() < 106.0 or rates.max() - rates.min() < 30.0:
+		return _fail("Resident cadence outside the tuned spread: %s" % [rates])
+	print("GSA_OTA_NATURAL_RESIDENT_CADENCE_PASS")
 	return true
 
 
