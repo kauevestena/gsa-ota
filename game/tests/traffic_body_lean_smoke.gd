@@ -95,7 +95,7 @@ func _mounts_are_distinct(car: Ambient) -> bool:
 				return false
 		shell += int(sprung)
 		fixed += int(not sprung)
-	if shell < 400 or fixed < 150 or shell + fixed != 746:
+	if shell < 400 or fixed < 150 or shell + fixed != 768:
 		_fail("Roll must keep the same shaft and rim batch")
 		return false
 	print("Traffic chassis: %d sprung and %d fixed wheel triangles." % [shell, fixed])

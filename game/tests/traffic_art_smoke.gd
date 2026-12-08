@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [746, 762]
+const SHELL_TRIANGLES := [768, 762]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -234,7 +234,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
-	if side == 0 and not _verify_hatch_front(body):
+	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -250,8 +250,9 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
 		return _fail("Traffic trim changed the silhouette triangle count")
 	var bbox := body.mesh.get_aabb()
-	if bbox.position.y < -0.672 or bbox.position.y > -0.668 or 			bbox.end.y > 0.78 or bbox.size.x > 1.92 or bbox.size.z > 3.97:
-		return _fail("Traffic art penetrates the road or exceeds the original envelope")
+	var roof_limit := 0.825 if side == 0 else 0.78
+	if bbox.position.y < -0.672 or bbox.position.y > -0.668 or 			bbox.end.y > roof_limit or bbox.size.x > 1.92 or bbox.size.z > 3.97:
+		return _fail("Traffic art penetrates the road or exceeds the geometry budget")
 	var rear_roof_edge := -INF
 	for v in vertices:
 		if v.y > 0.57:
@@ -283,6 +284,44 @@ func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
 		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
 			return _fail("The notchback bumper must turn back onto both front fenders")
 	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
+	return true
+
+
+func _verify_hatch_crown(body: MeshInstance3D) -> bool:
+	var data := body.mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var tags := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var triangles := 0
+	var seams := 0
+	var apex := -INF
+	for i in range(0, indices.size(), 3):
+		var roof_vertices := 0
+		for j in 3:
+			var v := vertices[indices[i + j]]
+			if v.y >= 0.7389:
+				roof_vertices += 1
+		if roof_vertices != 3:
+			continue
+		triangles += 1
+		for j in 3:
+			var k := indices[i + j]
+			var v := vertices[k]
+			var edge := is_equal_approx(absf(v.x), 0.630) or is_equal_approx(v.z, -0.66) or is_equal_approx(v.z, 1.34)
+			if normals[k].y < 0.97 or tags[k] != Vector2(2, 0) or colors[k].a != 1.0:
+				return _fail("The crown needs a shallow opaque painted shell without wheel animation tags.")
+			if absf(v.x) > 0.631 or v.z < -0.661 or v.z > 1.341:
+				return _fail("The crown moved an edge of the compact greenhouse.")
+			if edge and not is_equal_approx(v.y, 0.739):
+				return _fail("The crown broke a fixed roof-to-glass seam.")
+			seams += int(edge)
+			apex = maxf(apex, v.y)
+	if triangles != 24 or seams == 0 or not is_equal_approx(apex, 0.822):
+		return _fail("The hatchback needs a 24-triangle crown with 83 mm of clearance above its original roof.")
+	print("Hatch crown: 83 mm rise above fixed glass seams, one opaque surface.")
+	print("GSA_OTA_HATCH_CROWN_PASS")
 	return true
 
 
