@@ -5,6 +5,7 @@ const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
 const ServicePickup = preload("res://street/street_service_pickup.gd")
+const PanelVan = preload("res://street/street_depot_panelvan.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 
 # Keep the existing camera viewpoints. Recess just the west curbs so the
@@ -84,6 +85,7 @@ func _ready() -> void:
 	_build_frontage()
 	_park_depot_pickup()
 	_park_depot_wagon()
+	_park_depot_van()
 	_add_corner_signs()
 	_populate_sidewalks()
 	_start_traffic()
@@ -211,6 +213,14 @@ func _park_depot_wagon() -> void:
 	collider.shape = shape
 	wagon.add_child(collider)
 	add_child(wagon)
+
+
+func _park_depot_van() -> void:
+	var van := PanelVan.new().make_van()
+	van.name = "DepotPanelVan"
+	van.position = PanelVan.CURB_MARK
+	van.rotation.y = PI
+	add_child(van)
 
 
 func _start_traffic() -> void:
