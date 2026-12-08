@@ -1152,6 +1152,20 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 		_fit_shoulder(side)
 
 
+func balance_walking_head(amount: float) -> void:
+	# Let the coat and dock residents look ahead even while their chests
+	# move over alternate feet. Do not alter yaw, eyes or the idle nod.
+	var style := variant % WALK_STYLES.size()
+	if surveyor or (style != 0 and style != 2):
+		return
+	var weight := smoothstep(0.28, 0.92, amount)
+	if weight <= 0.0:
+		return
+	_head_pivot.rotation.x -= 0.42 * weight * _body.rotation.x
+	_head_pivot.rotation.z -= (0.69 if style == 0 else 0.58) * weight * _body.rotation.z
+	_fit_neck()
+
+
 # At a queued sidewalk stop, bring the chest over the back foot rather
 # than keeping a symmetrical walking pose. No hip or shoe transform moves.
 func trailing_foot_side() -> float:
