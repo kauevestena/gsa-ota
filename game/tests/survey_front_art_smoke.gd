@@ -21,7 +21,7 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var car := current_scene.get_node("SurveyCar") as SurveyCar
-	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car)):
+	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car) or not _verify_glass_gradient(car)):
 		return
 	_key(KEY_E, true)
 	await _wait(2)
@@ -43,6 +43,44 @@ func _run() -> void:
 	_key(KEY_S, false)
 	print("GSA_OTA_SURVEY_FRONT_ART_PASS")
 	quit()
+
+
+func _verify_glass_gradient(car: SurveyCar) -> bool:
+	var shared: StandardMaterial3D
+	var floor_alpha := INF
+	var crown_alpha := 0.0
+	for i in 8:
+		var pane := car.find_child("CabinPane%d" % i, true, false) as MeshInstance3D
+		if pane == null or pane.mesh.get_surface_count() != 1 or pane.mesh.get_faces().size() != 6:
+			return _fail("Survey glazing added a surface or lost its articulated pane")
+		var glass := pane.material_override as StandardMaterial3D
+		if glass == null or (shared != null and glass != shared) or not glass.vertex_color_use_as_albedo or \
+				glass.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA:
+			return _fail("Survey glazing must share one transparent vertex-tinted finish")
+		shared = glass
+		var arrays := pane.mesh.surface_get_arrays(0)
+		var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+		if colors.size() != positions.size():
+			return _fail("Survey glazing lost its baked glass tint")
+		var bottom := 0
+		var top := 0
+		for j in positions.size():
+			if positions[j].y < positions[bottom].y:
+				bottom = j
+			if positions[j].y > positions[top].y:
+				top = j
+		var low := colors[bottom].a * glass.albedo_color.a
+		var high := colors[top].a * glass.albedo_color.a
+		if low < 0.19 or high > 0.44 or high - low < 0.16 or \
+				colors[top].get_luminance() - colors[bottom].get_luminance() < 0.16:
+			return _fail("The brighter roof tint must leave the lower cabin and driver readable")
+		floor_alpha = minf(floor_alpha, low)
+		crown_alpha = maxf(crown_alpha, high)
+	print("Survey glass gradient: eight two-triangle panes; %.3f lower / %.3f upper opacity." %
+		[floor_alpha, crown_alpha])
+	print("GSA_OTA_SURVEY_GLASS_GRADIENT_PASS")
+	return true
 
 
 func _verify_mesh(car: SurveyCar) -> bool:

@@ -103,3 +103,5 @@ Use presentation settings for atmosphere and visual fidelity. Keep the scientifi
 At a planted sidewalk wait, a resident may give one restrained nod if the surveyor is in clear view. It cancels on release or loss of sight and does not repeat while waiting; passing residents do not nod on every encounter.
 
 The depot loop also carries an original short delivery van, not just a parked prop. Its upright sealed cargo quarters, split rear doors and plain bumpers should read beside the notchback and hatch from the normal street camera. Share their turn/roll/steer model, one opaque batch and standard traffic collider. Exercise all three on the ordinary loop with the survey car parked, and repeat the driven MMS route before accepting the added traffic.
+
+On the survey car, blend a light sky tint toward the roof of the glass and leave the lower cabin clearer. Keep the actual transparent pane silhouettes, hinges, and seated driver visible. This is exterior art, not an optical filter on the MMS camera.
