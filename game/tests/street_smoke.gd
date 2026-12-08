@@ -47,7 +47,7 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
-		not _verify_resident_cadence() or not _verify_ramp_footfalls() or \
+		not _verify_resident_cadence() or not _verify_resident_head_balance() or not _verify_ramp_footfalls() or \
 		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
 		quit(1)
 		return
@@ -3162,6 +3162,35 @@ func _verify_foot_contacts() -> bool:
 	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
 	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
 		[max_slide, max_ground_gap, max_clearance, intervals])
+	return true
+
+
+func _verify_resident_head_balance() -> bool:
+	var group := current_scene.get_node("Pedestrians")
+	for variant in [0, 2]:
+		var resident := group.get_child(variant) as Pedestrian
+		var model := resident._avatar
+		var leg := resident._legs[0]
+		var sum_head := 0.0
+		var sum_chest := 0.0
+		var neutral_yaw := model._head_pivot.rotation.y
+		for sample in 32:
+			var at := lerpf(0.23, 0.77, float(sample) / 31.0)
+			resident._sample_pose(leg.starts_at + leg.travel_time * at)
+			if absf(model._head_pivot.rotation.y - neutral_yaw) > 0.0001:
+				resident._sample_pose(resident._elapsed, resident._yield_rate)
+				return _fail("Walking head balance altered the resident’s gaze direction.")
+			var heading := (resident.global_basis.inverse() * model._head_pivot.global_basis).orthonormalized()
+			sum_head += pow(heading.get_euler().z, 2.0)
+			sum_chest += pow(model._body.rotation.z, 2.0)
+		resident._sample_pose(resident._elapsed, resident._yield_rate)
+		if sum_chest < 0.010:
+			return _fail("Head balance was not tested on regular chest weight transfers.")
+		var ratio := sqrt(sum_head / sum_chest)
+		if ratio < 0.15 or ratio > 0.60:
+			return _fail("The resident’s head did not partly counterbalance the walking chest.")
+		print("Walking head balance %s: %.3f of chest roll." % [model.outfit_id, ratio])
+	print("GSA_OTA_RESIDENT_HEAD_BALANCE_PASS")
 	return true
 
 

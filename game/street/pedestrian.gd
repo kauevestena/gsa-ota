@@ -404,6 +404,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	rotation.y = leg.heading
 	_avatar.walk(walked, speed_ratio, leg.length)
 	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
+	_avatar.balance_walking_head(speed_ratio)
 	if _wait_shift > 0.0001:
 		_avatar.settle_wait(_wait_shift, _wait_side)
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
