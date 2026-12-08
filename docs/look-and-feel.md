@@ -24,7 +24,7 @@ Shape a shallow pressed shoulder between the upper deck and the doors of both mo
 
 Wrap the notchback’s front bumper into the fenders with a shallow painted ledge. Review the shape from the ordinary three-quarter street view, with the lamps, original envelope and traffic routes unchanged.
 
-Let the upper traffic windows catch a soft sky band above the darker cabin and painted occupant shapes. Keep the glass in the shared opaque atlas, without live reflections or extra render passes. Give the hatchback one long side door and the notchback two shorter ones, with muted shut lines and recessed-looking handles in the same atlas. Keep the triangles, silhouette and traffic routes fixed.
+Let the upper traffic windows catch a soft sky band above the darker cabin and painted occupant shapes. Keep the glass in the shared opaque atlas, without live reflections or extra render passes. Give the hatchback one long side door and the notchback two shorter ones, with muted shut lines and recessed-looking handles in the same atlas. Keep the triangles, silhouette and traffic routes fixed. At a bend, the moving shell leans a little over its grounded wheels in proportion to accepted motion, then settles on the straight or against a blockage. Keep one material and a fixed collider.
 
 For period reference, compare the silhouettes, trim and wheel treatment in [Spazbo4's PlayStation 2 capture at 19:18](https://archive.org/details/ps2-longplay-grand-theft-auto-san-andreas?t=1158) and [22:16](https://archive.org/details/ps2-longplay-grand-theft-auto-san-andreas?t=1316). No reference art is part of the build. The `traffic-hatchback.png` and `traffic-sedan.png` evidence images use the production walking camera and normal ambient routes.
 
