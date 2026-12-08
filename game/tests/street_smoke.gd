@@ -3962,9 +3962,10 @@ func _verify_surveyor_jog(player: Walker) -> bool:
 	var distance := start.distance_to(runner.global_position)
 	var turn_ok := await _check_live_jog_turn(runner)
 	_key(KEY_W, false)
+	var arms_ok := _verify_jog_elbow_follow(runner._avatar)
 	fixture.queue_free()
 	player.set_physics_process(true)
-	if not turn_ok:
+	if not turn_ok or not arms_ok:
 		return false
 	if distance < 7.3 or distance > 7.7 or contacts != 6 or support_pairs < 40 or air < 18 or \
 			slide > 0.001 or stance_gap > 0.001 or swing_peak < 0.18:
@@ -3973,6 +3974,33 @@ func _verify_surveyor_jog(player: Walker) -> bool:
 	print("GSA_OTA_SURVEYOR_JOG_PASS")
 	print("Keyboard jog travelled %.2f m with %d contacts, %.5f m support drift and %.3f m swing clearance." %
 		[distance, contacts, slide, swing_peak])
+	return true
+
+
+func _verify_jog_elbow_follow(model: StreetHuman) -> bool:
+	for side in 2:
+		var expected_peak := 1.5 * PI - PI * side
+		var high := -INF
+		var high_phase := 0.0
+		var first := INF
+		var last := -INF
+		for i in range(-120, 150):
+			var phase := expected_peak + float(i) * 0.012
+			var cycle := phase / TAU - 0.5 + StreetHuman.JOG_STANCE * 0.5
+			model.jog(cycle * StreetHuman.JOG_CYCLE_METRES * model.scale.x, 1.0)
+			var shoulder := model._shoulders[side].rotation.x
+			var elbow := model._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+			if shoulder > high:
+				high = shoulder
+				high_phase = phase
+			if elbow > 0.58:
+				first = minf(first, phase)
+				last = maxf(last, phase)
+		var lag := (first + last) * 0.5 - high_phase
+		if last <= first or absf(lag - 0.39) > 0.022:
+			return _fail("The surveyor jog needs both forearms to follow the shoulder, not hinge in step.")
+		print("Surveyor jog arm %d: %.3f rad lag behind shoulder." % [side, lag])
+	print("GSA_OTA_SURVEYOR_JOG_ELBOW_FOLLOW_PASS")
 	return true
 
 

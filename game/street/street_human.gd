@@ -1031,7 +1031,10 @@ func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 		_place_foot(side, back * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 		var arm := sin(arm_phase + PI * side)
 		_shoulders[side].rotation.x -= 0.23 * arm * amount
-		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * maxf(0.0, -arm), amount))
+		# Let the free forearm follow the player's shoulder by a fraction
+		# of the stride, easing through neutral instead of locking in step.
+		var elbow := smoothstep(0.0, 1.0, -sin(arm_phase + PI * side - 0.39)) if surveyor else maxf(0.0, -arm)
+		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, amount))
 
 
 func _place_foot(side: int, back: float, height: float, roll: float) -> void:
