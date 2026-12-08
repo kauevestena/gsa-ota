@@ -31,7 +31,7 @@ func _run() -> void:
 		quit(1)
 		return
 	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
-			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not _verify_equipment_tray(car) or \
+			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not _verify_equipment_tray(car) or not _verify_hatch_wiper(car) or \
 			not await _capture("on-foot"):
 		quit(1)
 		return
@@ -247,6 +247,34 @@ func _verify_door_mirrors(car: SurveyCar) -> bool:
 		push_error("Door mirrors should be symmetric when closed")
 		return false
 	print("GSA_OTA_SURVEY_DOOR_MIRROR_PASS")
+	return true
+
+
+func _verify_hatch_wiper(car: CharacterBody3D) -> bool:
+	var shell := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if shell == null or shell.mesh.get_surface_count() != 1:
+		return _fail("Keep the hatch wiper in the opaque survey body surface")
+	var faces := shell.mesh.get_faces()
+	var triangles := 0
+	var blade_min := INF
+	var blade_max := -INF
+	for i in range(0, faces.size(), 3):
+		var contained := true
+		for j in 3:
+			var p := faces[i + j]
+			var gap := p.z - lerpf(1.36, 1.12, inverse_lerp(0.278, 0.726, p.y))
+			if p.x < -0.30 or p.x > 0.49 or p.y < 0.299 or p.y > 0.446 or gap < 0.005 or gap > 0.017:
+				contained = false
+				break
+		if contained:
+			triangles += 1
+			for j in 3:
+				blade_min = minf(blade_min, faces[i + j].x)
+				blade_max = maxf(blade_max, faces[i + j].x)
+	if triangles != 8 or blade_min > -0.26 or blade_max < 0.46:
+		return _fail("The hatch wiper needs an exterior parked arm and blade: %d/8 triangles" % triangles)
+	print("Survey hatch wiper: %d triangles stand just outside the existing glass." % triangles)
+	print("GSA_OTA_SURVEY_HATCH_WIPER_PASS")
 	return true
 
 
