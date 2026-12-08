@@ -27,6 +27,9 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
+	if not _verify_batched_street_winding():
+		quit(1)
+		return
 	if not _verify_survey_receiver(car) or not _verify_door_mirrors(car) or \
 			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not await _capture("on-foot"):
 		quit(1)
@@ -294,6 +297,37 @@ func _fender_distance(faces: PackedVector3Array, base: Vector3, ray: Vector3) ->
 		if hit is Vector3:
 			closest = minf(closest, base.distance_to(hit))
 	return closest
+
+
+func _verify_batched_street_winding() -> bool:
+	# Collision survives an inward-facing mesh, so inspect the production
+	# triangle order and the explicit normal on each rendered surface.
+	for entry in [["ground", current_scene], ["depot", current_scene.get_node("DepotLoadingFront")],
+			["outer blocks", current_scene.get_node("OuterBlocks")]]:
+		var surface_count := 0
+		for piece in entry[1].get_children():
+			if not piece is MeshInstance3D or not piece.mesh is ArrayMesh:
+				continue
+			var material := piece.material_override as BaseMaterial3D
+			if material == null or material.cull_mode != BaseMaterial3D.CULL_BACK:
+				continue
+			for surface_index in piece.mesh.get_surface_count():
+				var arrays: Array = piece.mesh.surface_get_arrays(surface_index)
+				var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+				for i in range(0, indices.size(), 3):
+					var a := vertices[indices[i]]
+					var b := vertices[indices[i + 1]]
+					var c := vertices[indices[i + 2]]
+					if (b - a).cross(c - a).dot(normals[indices[i]]) >= 0.0:
+						return _fail("A batched %s exterior faces inward" % entry[0])
+				if not indices.is_empty():
+					surface_count += 1
+		if surface_count == 0:
+			return _fail("No culled batch found for %s" % entry[0])
+	print("GSA_OTA_BATCHED_STREET_WINDING_PASS")
+	return true
 
 
 func _verify_character_sky_bounce() -> bool:
