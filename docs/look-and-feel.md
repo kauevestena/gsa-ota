@@ -90,7 +90,7 @@ Shape the survey car’s hood as a stamped panel with a shallow lip and twin rec
 
 Let the survey car’s front tires follow accepted turning motion, with more angle on the inside wheel, including in reverse. Keep the rear axles straight across the car and preserve the same ground-travel roll, tire size and handling.
 
-Cut curved wheel openings into the survey car’s front and rear fenders and give each a dark recessed liner. Make the tire silhouette read as separate from the body from the sidewalk. Keep tire travel, ground clearance and vehicle collision unchanged.
+Cut curved wheel openings into the survey car’s front and rear fenders and give each a dark recessed liner. Make the tire silhouette read as separate from the body from the sidewalk. Tie the graphite-green lower trim across the wheel arches, fixed sill and both moving doors below the existing beltline. Preserve the original upper paint, seam geometry, lenses and glass. Keep tire travel, ground clearance and vehicle collision unchanged.
 
 Give the survey car two matte cloth front seatbacks with shaped shoulders and separate rounded headrests on paired posts. Keep the surveyor’s original seat and steering grip. Review the upholstery through the rear glass and through an open door.
 
