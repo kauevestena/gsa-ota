@@ -312,7 +312,12 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, _paint, outward)
 	_quad(c, d, rim_d + inset, rim_c + inset, _paint.darkened(0.10), outward)
 	_quad(d, strip_top_a, rim_a + inset, rim_d + inset, _paint, outward)
-	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, _paint.darkened(0.055), outward)
+	# A softly faded solid panel gives the work van a two-tone flank.
+	# Leave the barn doors, jambs, rubber strip and metal relief alone.
+	var panel := _paint.darkened(0.055)
+	if absf(outward.x) > 0.9:
+		panel = _paint.lerp(Color("#b9b2a2"), 0.63)
+	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
 
 
 func _greenhouse(hatch: bool, wagon: bool) -> void:
