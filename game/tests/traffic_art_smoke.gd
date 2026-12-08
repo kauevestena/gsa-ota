@@ -124,7 +124,7 @@ func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 	var rear := 1.826 if hatch else 1.936
 	for side: float in [-1.0, 1.0]:
-		for lens: Color in [Color("#a34636"), Color("#c7834e")]:
+		for lens: Color in [Color("#a3463600"), Color("#c7834e")]:
 			var return_edge := INF
 			var rear_edge := -INF
 			var outer := 0.0
@@ -136,6 +136,10 @@ func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
 					outer = maxf(outer, point.x * side)
 			if rear_edge < rear or rear_edge - return_edge < (0.118 if hatch else 0.058) or outer < 0.788:
 				return _fail("The rear lens does not wrap onto both rear quarters")
+	for index in vertices.size():
+		var tone := colors[index]
+		if tone.a < 0.99 and (tone.a > 0.01 or tone.to_html(false) != "a34636" or vertices[index].z < rear - 0.20):
+			return _fail("Only the rear red lenses can brighten under braking")
 	print("GSA_OTA_TRAFFIC_TAIL_CLUSTERS_PASS")
 	return true
 
@@ -213,6 +217,7 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 	car.set_physics_process(false)
 	other.set_physics_process(false)
 	var other_basis: Vector2 = control.get_instance_shader_parameter(&"wheel_basis")
+	var control_lamp: float = control.get_instance_shader_parameter(&"brake_level")
 	# Only this engine assertion stages the car at its existing route seam;
 	# the ordinary-camera captures above never alter traffic positions.
 	car._distance = car._route_length - 0.04
@@ -249,8 +254,13 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 	var blocked_position := car.position
 	var blocked_offset: float = car._distance
 	var blocked_angle: float = car._wheel_angle
-	for _sample in 7:
+	for sample in 7:
 		car._physics_process(1.0 / 60.0)
+		var level: float = shell.get_instance_shader_parameter(&"brake_level")
+		if absf(level - minf(1.0, float(sample + 1) * 12.5 / 60.0)) > 0.001:
+			return _fail("Ambient brake lenses did not brighten at the real obstruction")
+	if not is_equal_approx(float(control.get_instance_shader_parameter(&"brake_level")), control_lamp):
+		return _fail("Braking one car must not light up another shared-material car")
 	if car.position != blocked_position or car._distance != blocked_offset or car._wheel_angle != blocked_angle or \
 			not basis.is_equal_approx(shell.get_instance_shader_parameter(&"wheel_basis")):
 		return _fail("An obstructed ambient car moved or kept winding its rims")
@@ -260,6 +270,14 @@ func _verify_roll(car: CharacterBody3D) -> bool:
 	car._physics_process(1.0 / 60.0)
 	if car.position.distance_to(blocked_position) < 0.045 or is_equal_approx(car._wheel_angle, blocked_angle):
 		return _fail("Traffic wheels did not resume turning when the obstruction cleared")
+	var fading: float = shell.get_instance_shader_parameter(&"brake_level")
+	if fading <= 0.0 or fading >= 1.0:
+		return _fail("Ambient brake lenses did not start to release when traffic resumed")
+	for sample in 10:
+		car._physics_process(1.0 / 60.0)
+	if not is_zero_approx(float(shell.get_instance_shader_parameter(&"brake_level"))):
+		return _fail("Ambient brake lenses did not switch off after rolling")
+	print("GSA_OTA_AMBIENT_BRAKE_LAMPS_PASS")
 	print("Traffic wheel roll: %.3f m seam step, %.3f rad; stopped across seven blocked steps, resumed clear." %
 		[traveled, turn])
 	return true

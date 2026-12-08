@@ -16,7 +16,7 @@ Shape a shallow crown between the depot wagon’s roof rails. Keep the glass joi
 
 Give the depot wagon upright three-tier lamps that visually frame its liftgate, with a small release handle above the plate. Keep that rear distinct from the moving cars and compare it from the ordinary chase camera.
 
-Wrap the traffic taillights around the rear quarters. Give the hatchback taller corner lenses, the sedan lower clusters with shorter returns, and both small door mirrors. Keep the lamp and mirror tints in the existing opaque vehicle surface rather than adding glowing lights or live reflections.
+Wrap the traffic taillights around the rear quarters. Give the hatchback taller corner lenses, the sedan lower clusters with shorter returns, and both small door mirrors. Keep the lamps and mirrors in the existing opaque vehicle surface, without live reflections or a separate light pass. A moving car that actually stops for an obstruction brightens just its red brake lenses, then fades them when it moves again. Amber lenses and parked cars stay unlit.
 
 Shape a shallow pressed shoulder between the upper deck and the doors of both moving traffic silhouettes. Let its restrained body-color highlight fade into the ends so the body is not a single flat wall. Keep it in the existing opaque vehicle batch.
 
