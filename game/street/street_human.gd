@@ -1125,6 +1125,10 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
+		if not surveyor and outfit_id == "work jacket" and side == 1:
+			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			_shoulders[side].rotation.y = home.y
+			_shoulders[side].rotation.z = home.z
 		if not surveyor and variant % WALK_STYLES.size() == 2:
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
@@ -1197,6 +1201,18 @@ func settle_wait(load: float, rear: float) -> void:
 	_head_pivot.rotation.z += rear * 0.039 * target
 	_fit_waist()
 	_fit_neck()
+	if not surveyor and outfit_id == "work jacket":
+		# Let the coat-side hand settle close to the pocket, without
+		# lifting the elbow into the acknowledgment. Layer over the
+		# freshly sampled arm swing so release has no carried pose.
+		var rest_weight := smoothstep(0.30, 0.97, load)
+		_shoulders[1].rotation.x -= 0.10 * rest_weight
+		# Keep the elbow outside the coat. Turn the forearm in only
+		# after the hand has moved forward; reverse that order on release.
+		_shoulders[1].rotation.z += 0.09 * rest_weight
+		_shoulders[1].rotation.y += 0.50 * smoothstep(0.56, 0.97, load)
+		var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
+		_bend_elbow(1, elbow + 0.91 * rest_weight)
 
 
 # Applied after the underlying gait pose, around the waist. Head aim is
