@@ -124,7 +124,7 @@ func _mark_intersections() -> void:
 	var markings := MultiMeshInstance3D.new()
 	markings.name = "IntersectionMarkings"
 	markings.multimesh = batch
-	markings.material_override = _surface(Color("#aba897"), 0.39, 16)
+	markings.material_override = _surface(Color("#aba897"), 0.39, 16, true)
 	markings.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(markings)
 
@@ -143,7 +143,7 @@ func _add_road_wear() -> void:
 		patches.append(Transform3D(Basis(Vector3.UP, yaw) *
 			Basis.from_scale(Vector3(repair.z, 0.002, repair.w)),
 			Vector3(repair.x, 0.005 + 0.001 * (patches.size() % 2), repair.y)))
-	_road_batch("AsphaltRepairs", BoxMesh.new(), _surface(Color("#55554f"), 0.39, 37), patches)
+	_road_batch("AsphaltRepairs", BoxMesh.new(), _surface(Color("#55554f"), 0.39, 37, true), patches)
 
 	var rims: Array[Transform3D] = []
 	var lids: Array[Transform3D] = []
@@ -164,7 +164,7 @@ func _add_road_wear() -> void:
 	disk.rings = 0
 	var iron := _surface(Color("#363b39"))
 	_road_batch("UtilityCoverRims", disk, iron, rims)
-	_road_batch("UtilityCoverLids", disk, _surface(Color("#5e5a50"), 0.26, 15), lids)
+	_road_batch("UtilityCoverLids", disk, _surface(Color("#5e5a50"), 0.26, 15, true), lids)
 	_road_batch("UtilityCoverSlots", BoxMesh.new(), iron, slots)
 
 
@@ -854,13 +854,16 @@ func _setup_light() -> void:
 		sky_fill.add_child(bounce)
 
 
-func _surface(color: Color, grain: float = 0.0, scale: float = 1.0) -> StandardMaterial3D:
+func _surface(color: Color, grain: float = 0.0, scale: float = 1.0, triplanar: bool = false) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.94
 	if grain > 0.0:
 		material.albedo_texture = _grain_texture(grain)
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+		if triplanar:
+			material.uv1_triplanar = true
+			material.uv1_scale = Vector3.ONE / maxf(1.0, scale / 16.0)
 	return material
 
 
@@ -980,10 +983,6 @@ func _append_box_surface(st: SurfaceTool, xform: Transform3D, size: Vector3, uv_
 
 func _box(parent: Node3D, center: Vector3, size: Vector3,
 		material: StandardMaterial3D, solid: bool = false) -> MeshInstance3D:
-	if _batch_active and parent.get_parent() == self and not solid:
-		# Sub-children of buildings (like SouthServiceWall/LoadingCanopy/DepotWaterTower)
-		# only stay unbatched if rotated; axis-aligned children on the building merge directly.
-		pass
 	var geometry := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = size
