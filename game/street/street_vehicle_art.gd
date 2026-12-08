@@ -361,7 +361,9 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	var top := 0.176 if hatch else 0.116
 	var split := 0.118 if hatch else 0.071
 	var low := 0.025 if hatch else -0.009
+	# Vertex alpha tags only the red lenses; the shader remains opaque.
 	var red := Color("#a34636")
+	red.a = 0.0
 	var amber := Color("#c7834e")
 	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
 	_flat_panel(inside, corner, split, top, z, amber, Vector3.BACK)

@@ -4,6 +4,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // The same opaque, vertex-colored finish and mipmapped atlas as the static shell.
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
+instance uniform float brake_level = 0.0;
 
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
 // not the fender, tire contact patch, geometry, or physics transform.
@@ -24,4 +25,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(albedo_atlas, UV).rgb;
 	ROUGHNESS = 0.78;
+	// No extra light, material, blend pass, or geometry.
+	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
+	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
 }
