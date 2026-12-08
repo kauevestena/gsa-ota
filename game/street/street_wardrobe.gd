@@ -169,10 +169,7 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 				_block(img, x, edge - 1, 1, 1, shade)
 				_block(img, x, edge, 1, 96 - edge, underlayer)
 		3:
-			_block(img, 71, 13, 2, 73, Color("#c6c1ab"))
-			for x in [2, 45, 49, 92]:
-				_block(img, x, 21, 3, 66, Color("#a2a79a"))
-			_block(img, 0, 36, 96, 2, Color("#a2a79a"))
+			_track_jacket(img, base)
 		4:
 			_block(img, 0, 17, 96, 70, base.lightened(0.10))
 			_block(img, 0, 86, 96, 2, shade)
@@ -236,6 +233,32 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 	_block(img, x, y, w, h, shade)
 	_block(img, x + 1, y + 2, w - 2, h - 3, shade.lightened(0.16))
 	_block(img, x, y, w, 2, thread)
+
+
+static func _track_jacket(img: Image, base: Color) -> void:
+	# Split the aged nylon into shoulder and chest panels. Both chevrons
+	# meet at shoulder height on the side seams to avoid a broken band.
+	var yoke := base.lerp(Color("#82929a"), 0.78)
+	var stripe := base.lerp(Color("#c8bea1"), 0.87)
+	var binding := base.darkened(0.42)
+	for x in 96:
+		var u := float(x % 48) / 24.0 - 1.0
+		var center_depth := 15.0 if x >= 48 else 10.0
+		var edge := 25 + roundi(center_depth * (1.0 - absf(u)))
+		for y in range(edge):
+			# Keep the texture grain, rather than filling the yoke with flat paint.
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke, 0.82))
+		_block(img, x, edge, 1, 4, stripe)
+		_block(img, x, edge + 4, 1, 1, base.darkened(0.20))
+	_block(img, 70, 9, 4, 78, binding)
+	_block(img, 72, 13, 1, 73, stripe.darkened(0.12))
+	_block(img, 71, 15, 2, 5, Color("#aeaa97"))
+	for y in range(64, 77):
+		var slope := floori(float(y - 64) * 0.43)
+		_block(img, 62 - slope, y, 2, 1, binding)
+		_block(img, 80 + slope, y, 2, 1, binding)
+		_block(img, 64 - slope, y, 1, 1, base.lightened(0.18))
+		_block(img, 79 + slope, y, 1, 1, base.lightened(0.18))
 
 
 static func _commuter_shell(img: Image, base: Color) -> void:

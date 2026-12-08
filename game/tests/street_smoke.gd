@@ -381,7 +381,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	if not _verify_cast_builds(sample) or not _verify_resident_gaits(sample) or not _verify_shaped_torso(sample) or not _verify_cast_blinks(sample) or not _verify_shoulder_seams(sample) or \
 			not _verify_trouser_patterns(sample) or not _verify_workwear_drape(sample) or not _verify_survey_vest(sample[0]) or not _verify_quilt_baffles(sample) or not _verify_cast_footwear(sample) or not _verify_face_sculpt(sample) or \
 			not _verify_lip_contours(sample) or not _verify_shaped_ears(sample) or not _verify_neckline(sample) or \
-			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]):
+			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]) or \
+			not _verify_track_jacket(sample[4]):
 		return false
 	if triangle_count <= 0 or triangle_count > 24000:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
@@ -1564,6 +1565,27 @@ func _verify_commuter_shell(model: StreetHuman) -> bool:
 		if map.get_pixelv(pocket).get_luminance() > map.get_pixel(pocket.x + 5, pocket.y).get_luminance() - 0.05:
 			return _fail("A commuter jacket pocket welt is missing from the front")
 	print("GSA_OTA_COMMUTER_SHELL_PASS")
+	return true
+
+
+func _verify_track_jacket(model: StreetHuman) -> bool:
+	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
+	var cloth := torso.material_override as StandardMaterial3D
+	if model.outfit_id != "track jacket" or torso.mesh.get_surface_count() != 1 or cloth == null or cloth.albedo_texture == null:
+		return _fail("Track jacket panels must share the original skinned torso")
+	var map := cloth.albedo_texture.get_image()
+	if map.get_size() != Vector2i(96, 96) or not map.has_mipmaps():
+		return _fail("Track jacket panels must keep a single mipmapped wrap")
+	for stripe in [Vector2i(24, 36), Vector2i(60, 34), Vector2i(84, 34), Vector2i(0, 26), Vector2i(48, 26)]:
+		var below := map.get_pixel(stripe.x, stripe.y + 6).get_luminance()
+		var above := map.get_pixel(stripe.x, stripe.y - 3).get_luminance()
+		var piping := map.get_pixelv(stripe).get_luminance()
+		if piping - below < 0.15 or above - below < 0.06:
+			return _fail("The front and back chevrons must split the yoke cleanly at both side seams")
+	for welt in [Vector2i(60, 70), Vector2i(82, 70)]:
+		if map.get_pixelv(welt).get_luminance() > map.get_pixel(welt.x, 82).get_luminance() - 0.07:
+			return _fail("Both front pocket openings should stand out without a separate mesh")
+	print("GSA_OTA_TRACK_CHEVRON_PASS")
 	return true
 
 
