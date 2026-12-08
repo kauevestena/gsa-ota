@@ -166,6 +166,8 @@ func _ready() -> void:
 		torso_weights = _shape_quilt_panels(torso_rings, torso_weights)
 	elif track:
 		_shape_track_shell(torso_rings)
+	elif workwear:
+		_shape_dock_tee(torso_rings)
 	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, surveyor)
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	if not surveyor and top_style == 1:
@@ -442,6 +444,15 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
 		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
 	return point
+
+
+# The dock tee hangs away from the abdomen, then tapers back into the yoke.
+# Preserve the loose hem, shoulder joins, weights, and polygon count.
+func _shape_dock_tee(rings: Array[Vector4]) -> void:
+	rings[2] += Vector4(0.0, 0.003, 0.011, -0.005)
+	rings[3] += Vector4(0.0, 0.006, 0.021, -0.011)
+	rings[4] += Vector4(0.0, 0.011, 0.025, -0.015)
+	rings[5] += Vector4(0.0, 0.006, 0.016, -0.009)
 
 
 # A windbreaker hangs from the yoke, then blouses into the elastic hem.

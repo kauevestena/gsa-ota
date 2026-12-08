@@ -1546,6 +1546,17 @@ func _verify_workwear_drape(sample: Array[StreetHuman]) -> bool:
 		if not is_dock:
 			continue
 		count += 1
+		var front := 0.0
+		var back := 0.0
+		for point: Vector3 in torso.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if is_equal_approx(point.y, 1.035):
+				front = minf(front, point.z)
+				back = maxf(back, point.z)
+		# Keep the back relatively close while the chest cloth hangs forward.
+		print("Dock tee waist: front %.1f mm, back %.1f mm" % [-front * 1000.0, back * 1000.0])
+		if front > -0.151 or front < -0.173 or back < 0.137 or back > 0.154 or -front - back < 0.012:
+			return _fail("The dock tee needs loose front drape without a bulky lower back")
+		print("GSA_OTA_DOCK_TEE_DRAPE_PASS")
 		var texture: Texture2D = torso.material_override.albedo_texture
 		var pattern := texture.get_image()
 		var contrast := pattern.get_pixel(24, 95).get_luminance() - pattern.get_pixel(24, 89).get_luminance()
