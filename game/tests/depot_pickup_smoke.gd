@@ -7,11 +7,14 @@ const WALK_SIDE := Vector3(15.08, 0.93, 14.68)
 const PARKING := Vector3(16.56, 0.67, 10.8)
 const PARCEL := Vector3(1.88, 1.54, 4.12)
 const CHASE_MARK := Vector2(19, 10.30)
+const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
+const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _minimum_lane_gap := INF
+var _minimum_wagon_gap := INF
 
 
 func _run() -> void:
@@ -23,6 +26,23 @@ func _run() -> void:
 	if not _stock and not _verify_pickup(pickup):
 		return
 	var walker := current_scene.get_node("Walker") as CharacterBody3D
+	if not _stock and not _short_review:
+		if not _verify_wagon():
+			return
+		walker.global_position = Vector3(19.3, 0.93, -2.7)
+		await _ticks(36)
+		if not await _capture("wagon", 0.10, WAGON_PARKING):
+			return
+		walker.global_position = Vector3(15.08, 0.93, -3.6)
+		await _ticks(3)
+		var before_wagon := walker.position
+		_key(KEY_W, true)
+		await _ticks(100)
+		_key(KEY_W, false)
+		if before_wagon.z - walker.position.z < 6.0 or absf(walker.position.x - before_wagon.x) > 0.04:
+			_fail("The wagon must leave the entire curbside footway usable")
+			return
+		print("Parked wagon: walked %.3f m alongside the body." % (before_wagon.z - walker.position.z))
 	walker.global_position = WALK_MARK
 	await _ticks(36)
 	if not await _capture("walk", 0.10):
@@ -88,6 +108,12 @@ func _run() -> void:
 	if not is_finite(_minimum_lane_gap) or _minimum_lane_gap < 0.32:
 		_fail("The actual keyboard-driven survey path lacks safe pickup clearance: %.3f m" % _minimum_lane_gap)
 		return
+	if not _stock and not _short_review:
+		if not is_finite(_minimum_wagon_gap) or _minimum_wagon_gap < 0.32:
+			_fail("The actual driven route lacks safe wagon clearance: %.3f m" % _minimum_wagon_gap)
+			return
+		print("Parked wagon: %.3f m min gap to the keyboard-driven survey car." % _minimum_wagon_gap)
+		print("GSA_OTA_PARKED_WAGON_PASS")
 	for key: Key in [KEY_W, KEY_A, KEY_D, KEY_SPACE]:
 		_key(key, false)
 	print("Depot pickup drive %.3f m, minimum lane gap %.3f m, final car transform %s." %
@@ -139,6 +165,30 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	return true
 
 
+func _verify_wagon() -> bool:
+	var wagon := current_scene.get_node_or_null("DepotParkedWagon") as StaticBody3D
+	if wagon == null or not wagon.position.is_equal_approx(WAGON_PARKING):
+		_fail("The wagon must be parked in the fixed north depot curbside mark")
+		return false
+	var art := wagon.get_node_or_null("StationWagon") as MeshInstance3D
+	var shapes := wagon.find_children("*", "CollisionShape3D", false, false)
+	if art == null or shapes.size() != 1 or not (shapes[0].shape as BoxShape3D).size.is_equal_approx(WAGON_PARCEL):
+		_fail("The wagon must be one static and correctly sized physical prop")
+		return false
+	var faces := art.mesh.get_faces()
+	if art.mesh.get_surface_count() != 1 or faces.size() != 2238:
+		_fail("The wagon must remain one mesh surface and 746 triangles")
+		return false
+	var roof_rear := -INF
+	for v in faces:
+		if v.y > 0.71:
+			roof_rear = maxf(roof_rear, v.z)
+	if not is_equal_approx(roof_rear, 1.59) or not art.mesh.get_aabb().size.is_equal_approx(WAGON_PARCEL):
+		_fail("The original wagon’s cargo roof and footprint must remain distinct")
+		return false
+	return true
+
+
 func _sample_pickup_clearance(car: SurveyCar) -> void:
 	if car.global_position.x < 15.5:
 		return
@@ -153,9 +203,11 @@ func _sample_pickup_clearance(car: SurveyCar) -> void:
 			max_z = maxf(max_z, corner.z)
 	if max_z >= PARKING.z - PARCEL.z * 0.5 and min_z <= PARKING.z + PARCEL.z * 0.5:
 		_minimum_lane_gap = minf(_minimum_lane_gap, left_x - PARKING.x - PARCEL.x * 0.5)
+	if max_z >= WAGON_PARKING.z - WAGON_PARCEL.z * 0.5 and min_z <= WAGON_PARKING.z + WAGON_PARCEL.z * 0.5:
+		_minimum_wagon_gap = minf(_minimum_wagon_gap, left_x - WAGON_PARKING.x - WAGON_PARCEL.x * 0.5)
 
 
-func _capture(label: String, minimum_width: float) -> bool:
+func _capture(label: String, minimum_width: float, center := PARKING) -> bool:
 	var camera := root.get_camera_3d()
 	if camera != current_scene.get_node("Camera"):
 		_fail("Review replaced the real street camera")
@@ -165,7 +217,7 @@ func _capture(label: String, minimum_width: float) -> bool:
 	for x: float in [-0.94, 0.94]:
 		for y: float in [-0.67, 0.87]:
 			for z: float in [-2.06, 2.06]:
-				var corner := PARKING + Vector3(x, y, z)
+				var corner := center + Vector3(x, y, z)
 				if camera.is_position_behind(corner):
 					_fail("Depot art is behind the ordinary %s camera" % label)
 					return false
@@ -174,20 +226,21 @@ func _capture(label: String, minimum_width: float) -> bool:
 				high = high.max(screen)
 	var projected := Rect2(low, high - low)
 	if projected.size.x < minimum_width * root.size.x or not root.get_visible_rect().grow(-8).encloses(projected):
-		_fail("Unreadable depot pickup in the ordinary %s camera: %s" % [label, projected])
+		_fail("Unreadable parked vehicle in the ordinary %s camera: %s" % [label, projected])
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, PARKING + Vector3.UP * 0.25)
+	var ray := PhysicsRayQueryParameters3D.create(camera.global_position, center + Vector3.UP * 0.25)
 	var first := camera.get_world_3d().direct_space_state.intersect_ray(ray)
-	if not _stock and (first.is_empty() or first.collider.name != "DepotServicePickup"):
-		_fail("Foreground geometry hides the pickup from the %s camera" % label)
+	var prop := "DepotParkedWagon" if label == "wagon" else "DepotServicePickup"
+	if not _stock and (first.is_empty() or first.collider.name != prop):
+		_fail("Foreground geometry hides the parked vehicle from the %s camera" % label)
 		return false
 	if not _output.is_empty():
 		await RenderingServer.frame_post_draw
 		var shot := root.get_texture().get_image()
-		if shot == null or shot.is_empty() or shot.save_png(_output.path_join("pickup-%s.png" % label)) != OK:
+		if shot == null or shot.is_empty() or shot.save_png(_output.path_join("wagon-walk.png" if label == "wagon" else "pickup-%s.png" % label)) != OK:
 			_fail("Could not capture the ordinary %s camera" % label)
 			return false
-	print("Depot pickup %s camera %s projected %s" % [label, camera.global_transform, projected])
+	print("Depot %s camera %s projected %s" % [label, camera.global_transform, projected])
 	return true
 
 

@@ -70,6 +70,7 @@ func _ready() -> void:
 	_mark_intersections()
 	_build_frontage()
 	_park_depot_pickup()
+	_park_depot_wagon()
 	_add_corner_signs()
 	_populate_sidewalks()
 	_start_traffic()
@@ -177,6 +178,26 @@ func _park_depot_pickup() -> void:
 	pickup.position = Vector3(16.56, 0.67, 10.8)
 	pickup.rotation.y = PI
 	add_child(pickup)
+
+
+func _park_depot_wagon() -> void:
+	# Keep the long-roof car out of the two-car traffic loop. The inner
+	# east curb leaves space for the sidewalk and both through lanes.
+	var wagon := StaticBody3D.new()
+	wagon.name = "DepotParkedWagon"
+	wagon.position = Vector3(16.62, 0.67, -7.2)
+	wagon.rotation.y = PI
+	var art := AmbientCar.VehicleArt.new().make_car(AmbientCar.VehicleArt.Style.WAGON, Color("#826f58"))
+	art.name = "StationWagon"
+	art.set_instance_shader_parameter(&"wheel_basis", Vector2.RIGHT)
+	wagon.add_child(art)
+	var collider := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.898, 1.432, 3.916)
+	collider.position = Vector3(0.0, 0.046, 0.0)
+	collider.shape = shape
+	wagon.add_child(collider)
+	add_child(wagon)
 
 
 func _start_traffic() -> void:
