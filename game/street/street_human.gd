@@ -775,7 +775,9 @@ func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, m
 		var arc := sin(PI * swing)
 		# Preserve exact planted targets and zero-height transition endpoints.
 		lift = profile.x * length_ratio * arc * arc * (1.0 + profile.z * cos(PI * swing))
-		roll = profile.y * length_ratio * sin(TAU * swing) * arc
+		# Forward is -Z: trail the toe after release, then raise it as
+		# the foot reaches ahead. Both ends retain the flat planted pose.
+		roll = -1.30 * profile.y * length_ratio * sin(TAU * swing) * arc
 	var hip := _hips[side].position
 	var target := Transform3D(Basis(Vector3.RIGHT, roll), Vector3(hip.x, SOLE_HEIGHT + lift, hip.z + travel - track))
 	return global_transform * target
