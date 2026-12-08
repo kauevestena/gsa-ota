@@ -1,0 +1,95 @@
+extends "res://tests/jog_stop_smoke.gd"
+## Sweep pace-change phases with the production floor, camera and keyboard.
+## Remove only moving traffic so the same diagonal stays clear in every trial.
+
+func _run() -> void:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker: Walker = current_scene.get_node("Walker")
+	for traffic in ["TrafficWest", "TrafficEast"]:
+		current_scene.get_node(traffic).queue_free()
+	await physics_frame
+	var camera := root.get_camera_3d()
+	for start_walk in [false, true]:
+		for kind in ["steady", "shift"]:
+			var drift: Array[float] = []
+			var held_glide: Array[float] = []
+			var deepest := 0.0
+			var swing := 0.0
+			var min_speed := INF
+			var max_speed := 0.0
+			for run_ticks in range(30, 62):
+				_press([KEY_D, KEY_W, KEY_SHIFT], false)
+				Input.flush_buffered_events()
+				walker.global_position = Vector3(-24.0, 0.902, 5.0)
+				walker.velocity = Vector3.ZERO
+				walker._stride = 0.0
+				for reset in 32:
+					await physics_frame
+				if start_walk:
+					_press([KEY_SHIFT], true)
+					for preparation in 18:
+						await physics_frame
+				_press([KEY_D, KEY_W], true)
+				Input.flush_buffered_events()
+				for tick in run_ticks:
+					await physics_frame
+				var previous := _soles(walker)
+				var previous_root := walker.global_position
+				var previous_held := walker._shoe_held.duplicate()
+				if kind == "shift":
+					_press([KEY_SHIFT], not start_walk)
+				for tick in 16:
+					await physics_frame
+					var speed := walker.global_position.distance_to(previous_root) * 60.0
+					min_speed = minf(min_speed, speed)
+					max_speed = maxf(max_speed, speed)
+					previous_root = walker.global_position
+					if not walker.is_on_floor() or walker.is_on_wall() or camera != root.get_camera_3d() or speed < 1.5:
+						push_error("Pace study left clear movement: %s %s %d+%d %s speed %.3f" % [start_walk, kind, run_ticks, tick, walker.global_position, speed])
+						quit(1)
+						return
+					var now := _soles(walker)
+					var floor_y := walker._avatar.global_position.y
+					for side in 2:
+						var h := now[side].y - floor_y
+						var old_h := previous[side].y - floor_y
+						var dz := Vector2(now[side].x - previous[side].x, now[side].z - previous[side].z).length() * 1000.0
+						deepest = minf(deepest, h * 1000.0)
+						swing = maxf(swing, h * 1000.0)
+						if h <= 0.013 and old_h <= 0.013:
+							drift.append(dz)
+							if previous_held[side] and walker._shoe_held[side]:
+								held_glide.append(dz)
+					previous = now
+					previous_held = walker._shoe_held.duplicate()
+			if drift.size() < 128 or held_glide.size() < 64:
+				_fail("Not enough planted samples to measure the pace change")
+				return
+			held_glide.sort()
+			var held_p95 := held_glide[floori(0.95 * (held_glide.size() - 1))]
+			var held_max: float = held_glide.back()
+			var label: String = ("walk" if start_walk else "jog") + "/" + kind
+			print("%s: %.3f to %.3f m/s, lowest sole %.2f mm, stance slip p95 %.2f mm / max %.2f mm" %
+				[label, min_speed, max_speed, deepest, held_p95, held_max])
+			var steady_speed := 1.55 if start_walk else 4.50
+			var speed_ok := absf(min_speed - steady_speed) < 0.008 and absf(max_speed - steady_speed) < 0.008
+			if kind == "shift":
+				speed_ok = absf(min_speed - 1.55) < 0.008 and absf(max_speed - 4.50) < 0.008
+			var slip_ok := held_max < 0.5
+			if kind == "shift":
+				slip_ok = held_p95 < (36.0 if start_walk else 74.0) and held_max < (100.0 if start_walk else 145.0)
+			if not speed_ok or not slip_ok or deepest < -1.0 or swing < 90.0:
+				_fail("Pace transition lost ground clearance or planted-foot continuity: " + label)
+				return
+	_press([KEY_D, KEY_W, KEY_SHIFT], false)
+	print("GSA_OTA_PACE_TRANSITION_PASS")
+	quit()
+
+
+func _fail(reason: String) -> void:
+	_press([KEY_D, KEY_W, KEY_SHIFT], false)
+	push_error(reason)
+	quit(1)
