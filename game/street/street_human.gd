@@ -1278,12 +1278,14 @@ func _head(hair_mat: Material) -> void:
 	var brow := _material(hair.lerp(skin, 0.16))
 	var brow_lift: float = [0.001, 0.0, 0.004, -0.002, 0.0, 0.005][face_id]
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
+	# Both original ear shells share rigid head-local space and skin paint.
+	# One surface keeps their exact relief and colors without another draw.
+	var ears := MeshInstance3D.new()
+	ears.name = "EarShellPair"
+	ears.mesh = Ear.mesh_pair(face_id, skin)
+	ears.material_override = facial_paint
+	head.add_child(ears)
 	for side: float in [-1.0, 1.0]:
-		var ear := MeshInstance3D.new()
-		ear.name = "LeftEar" if side < 0.0 else "RightEar"
-		ear.mesh = Ear.mesh(side, face_id, skin)
-		ear.material_override = facial_paint
-		head.add_child(ear)
 		var y := 0.086 + brow_lift * 0.3
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()

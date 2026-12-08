@@ -1269,12 +1269,25 @@ func _verify_neckline(sample: Array[StreetHuman]) -> bool:
 func _verify_shaped_ears(sample: Array[StreetHuman]) -> bool:
 	var profiles := {}
 	for model in sample:
+		var part := model._head_pivot.get_node_or_null("EarShellPair") as MeshInstance3D
+		var face := model._head_pivot.get_node_or_null("FaceSkin") as MeshInstance3D
+		if part == null or part.mesh.get_surface_count() != 1 or face == null or \
+				part.material_override != face.material_override or part.material_override.next_pass != null:
+			return _fail("The pair should share one original skin surface without an extra pass")
+		var shells := part.mesh.get_faces()
 		for side in [-1.0, 1.0]:
-			var part: MeshInstance3D = model._head_pivot.get_node_or_null("LeftEar" if side < 0.0 else "RightEar")
-			if part == null or part.mesh.get_surface_count() != 1:
-				return _fail("Missing a one-piece shaped ear")
-			var triangles := part.mesh.get_faces()
-			var outline := part.mesh.get_aabb()
+			var triangles := PackedVector3Array()
+			for i in range(0, shells.size(), 3):
+				var left := shells[i].x < 0.0
+				if (shells[i + 1].x < 0.0) != left or (shells[i + 2].x < 0.0) != left:
+					return _fail("An ear shell triangle crossed the head center")
+				if (side < 0.0) == left:
+					triangles.append_array(shells.slice(i, i + 3))
+			if triangles.is_empty() or triangles.size() * 2 != shells.size():
+				return _fail("Both complete shaped ears must remain in the batch")
+			var outline := AABB(triangles[0], Vector3.ZERO)
+			for point in triangles:
+				outline = outline.expand(point)
 			var reach: float = outline.end.x if side > 0 else -outline.position.x
 			if outline.size.y < 0.047 or outline.size.y > 0.060 or reach < 0.086 or reach > 0.092:
 				return _fail("The cast lost the tapered ear outline")
@@ -1325,6 +1338,7 @@ func _verify_shaped_ears(sample: Array[StreetHuman]) -> bool:
 	if profiles.size() < 5:
 		return _fail("The ears reused the same outlines across the cast")
 	print("GSA_OTA_SCULPTED_EAR_SHELLS_PASS")
+	print("GSA_OTA_BATCHED_EAR_SHELLS_PASS")
 	return true
 
 
