@@ -13,6 +13,8 @@ const WHEEL_RADIUS := 0.34
 const ARCH_RADIUS := 0.367
 const TIRE := Color("#252724")
 const TRIM := Color("#323633")
+const SHELL_TAG := Vector2(1.0, 0.0)
+const PAINT_TAG := Vector2(2.0, 0.0)
 
 static var _finish: ShaderMaterial
 
@@ -122,14 +124,14 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 			if sedan_hood and zb <= -0.879:
 				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
 			else:
-				_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
+				_paint_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
 			var belt_a := Vector3(a.x * side, 0.11, za)
 			var belt_b := Vector3(b.x * side, 0.11, zb)
 			if pressed_shoulder:
 				_shoulder_quad(belt_a, belt_b, shoulder_b, shoulder_a, sideways,
 					Vector2(press_a, press_b) * 0.15, hatch, has_door_skin)
 			else:
-				_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
+				_paint_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
 			var low_b := _lower_edge(b, zb, side)
 			if has_door_skin:
@@ -171,7 +173,9 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 	var tones := PackedColorArray([tint, tint, tint, tint])
 	var uv := PackedVector2Array([Glass.hood_texcoord(a.z, 0.0), Glass.hood_texcoord(b.z, 0.0),
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
+	_surface.set_uv2(PAINT_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _hood_crown(z: float, nose: float) -> float:
@@ -186,9 +190,11 @@ func _shoulder_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, tint: Vector2, hatch: bool, door_skin: bool) -> void:
 	# Bake a restrained body highlight onto the same shell, instead of
 	# adding a stripe or another material pass to each passing car.
+	_surface.set_uv2(PAINT_TAG)
 	_tinted_quad([a, b, c, d],
 		PackedColorArray([_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]), outward,
 		_door_uvs([a, b, c, d], hatch) if door_skin else PackedVector2Array())
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _door_uvs(vertices: Array[Vector3], hatch: bool) -> PackedVector2Array:
@@ -244,7 +250,7 @@ func _delivery_cabin() -> void:
 	var roof := PackedVector3Array([
 		Vector3(-0.590, 0.924, -0.42), Vector3(0.590, 0.924, -0.42),
 		Vector3(0.610, 0.924, 1.61), Vector3(-0.610, 0.924, 1.61)])
-	_quad(roof[0], roof[1], roof[2], roof[3], _paint.lightened(0.125), Vector3.UP)
+	_paint_quad(roof[0], roof[1], roof[2], roof[3], _paint.lightened(0.125), Vector3.UP)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
@@ -316,7 +322,7 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 	if wagon:
 		_wagon_roof_skin(upper)
 	else:
-		_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
+		_paint_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
@@ -553,6 +559,12 @@ func _rim_uv(angle: float) -> Vector2:
 
 func _circle(side: float, z: float, profile: Vector2, angle: float) -> Vector3:
 	return Vector3(side * profile.x, HUB_Y - cos(angle) * profile.y, z + sin(angle) * profile.y)
+
+
+func _paint_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, outward: Vector3) -> void:
+	_surface.set_uv2(PAINT_TAG)
+	_quad(a, b, c, d, color, outward)
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, outward: Vector3) -> void:

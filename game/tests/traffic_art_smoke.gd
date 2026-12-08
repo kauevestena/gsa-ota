@@ -70,7 +70,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	var body := car.get_node_or_null(BODY_NAMES[side]) as MeshInstance3D
 	if body == null or body.mesh.get_surface_count() != 1 or 			car.find_children("*", "MeshInstance3D", true, false).size() != 1:
 		return _fail("Use only one batched surface for each traffic silhouette")
-	if not _verify_glass(body) or not _verify_door_panels(body, side == 0):
+	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
 	if not _verify_taillight_returns(body, side == 0):
 		return false
@@ -184,6 +184,34 @@ func _verify_pressed_shoulders(body: MeshInstance3D) -> bool:
 		if pressed < 3:
 			return _fail("The traffic body needs a continuous pressed shoulder on both sides")
 	print("GSA_OTA_TRAFFIC_SHOULDERS_PASS")
+	return true
+
+
+func _verify_paint_finish(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var marks := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var painted := 0
+	for i in range(0, indices.size(), 3):
+		var marked := 0
+		for corner in 3:
+			var at := indices[i + corner]
+			if marks[at].x <= 1.5:
+				continue
+			var tex := uv[at]
+			if marks[at].y != 0.0 or colors[at].a < 0.999 or not (tex.is_equal_approx(Glass.SOLID_UV) or \
+					Glass.is_hood_texcoord(tex) or Glass.door_tile(tex) >= 0):
+				return _fail("Paint sheen leaked onto a window, a rotating wheel, or a brake lens")
+			marked += 1
+		if marked != 0 and marked != 3:
+			return _fail("Paint sheen crossed a material boundary inside a triangle")
+		painted += int(marked == 3)
+	if painted < 100 or painted > 320:
+		return _fail("Period paint finish lost its separate sheet-metal triangles")
+	print("Traffic paint finish: %d sheet-metal triangles on the original opaque batch." % painted)
+	print("GSA_OTA_TRAFFIC_PAINT_FINISH_PASS")
 	return true
 
 

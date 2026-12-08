@@ -11,7 +11,10 @@ instance uniform vec4 front_steer_basis = vec4(1.0, 0.0, 1.0, 0.0);
 
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
 // not the fender, tire contact patch, geometry, or physics transform.
+varying float painted_panel;
+
 void vertex() {
+	painted_panel = step(1.5, UV2.x);
 	// Car bodies roll very slightly around the low sprung chassis, not
 	// around the tire contacts. Keep all geometry in the original batch.
 	if (UV2.x > 0.5 && abs(chassis_lean_basis.y) > 0.0001) {
@@ -56,7 +59,11 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = COLOR.rgb * texture(albedo_atlas, UV).rgb;
-	ROUGHNESS = 0.78;
+	ROUGHNESS = mix(0.78, 0.53, painted_panel);
+	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
+	float grazing = 1.0 - max(0.0, dot(normalize(NORMAL), normalize(VIEW)));
+	ALBEDO = mix(ALBEDO, ALBEDO * 1.22 + vec3(0.017, 0.023, 0.025),
+		painted_panel * smoothstep(0.21, 0.78, grazing));
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
 	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
