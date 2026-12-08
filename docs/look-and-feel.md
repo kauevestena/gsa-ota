@@ -101,3 +101,5 @@ Shape the survey car’s roof with a shallow pressed crown and a folded edge abo
 Use presentation settings for atmosphere and visual fidelity. Keep the scientific camera calibration, observation geometry, timing, coverage and QC governed by the shared MMS requirements.
 
 At a planted sidewalk wait, a resident may give one restrained nod if the surveyor is in clear view. It cancels on release or loss of sight and does not repeat while waiting; passing residents do not nod on every encounter.
+
+The depot loop also carries an original short delivery van, not just a parked prop. Its upright sealed cargo quarters, split rear doors and plain bumpers should read beside the notchback and hatch from the normal street camera. Share their turn/roll/steer model, one opaque batch and standard traffic collider. Exercise all three on the ordinary loop with the survey car parked, and repeat the driven MMS route before accepting the added traffic.

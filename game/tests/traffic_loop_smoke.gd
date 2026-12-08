@@ -1,6 +1,6 @@
 extends SceneTree
 ## From the title, leave the player, convoy and survey car at their authored
-## starts. The two ambient cars must pass the stationary survey car and
+## starts. The three ambient vehicles must pass the stationary survey car and
 ## circulate, not simply look mobile for the first few seconds near spawn.
 
 const AmbientCar = preload("res://street/ambient_car.gd")
@@ -15,23 +15,50 @@ func _run() -> void:
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
-	var cars: Array[AmbientCar] = [current_scene.get_node("TrafficWest"), current_scene.get_node("TrafficEast")]
+	var cargo := current_scene.get_node_or_null("TrafficDockVan") as AmbientCar
+	if cargo == null:
+		_fail("Default traffic is missing the moving depot delivery van")
+		return
+	var cars: Array[AmbientCar] = [current_scene.get_node("TrafficWest"),
+		current_scene.get_node("TrafficEast"), cargo]
+	var shell := cargo.get_node("TrafficDelivery") as MeshInstance3D
+	var colliders := cargo.find_children("*", "CollisionShape3D", false, false)
+	if colliders.size() != 1:
+		_fail("The moving depot van must keep one traffic collider")
+		return
+	var collider := colliders[0] as CollisionShape3D
+	var collider_box := collider.shape as BoxShape3D
+	if collider_box == null or not collider_box.size.is_equal_approx(Vector3(1.73, 1.24, 3.82)) \
+			or not collider.transform.is_equal_approx(Transform3D.IDENTITY):
+		_fail("The moving depot van moved or resized the shared traffic collider")
+		return
+	var outline := shell.mesh.get_aabb()
+	var triangles := int(shell.mesh.get_faces().size() / 3.0)
+	if shell.mesh.get_surface_count() != 1 or triangles > 800 or \
+			outline.end.y < 0.900 or outline.end.y > 0.950 or \
+			absf(outline.position.x) > 0.96 or outline.end.x > 0.96 or \
+			absf(outline.position.z) > 1.985 or outline.end.z > 1.985:
+		_fail("Depot van escaped the original horizontal traffic envelope or single-shell budget")
+		return
 	var survey: Node3D = current_scene.get_node("SurveyCar")
 	var walker: Node3D = current_scene.get_node("Walker")
 	for frame in 15:
 		await physics_frame
 	var parked := survey.global_transform
 	var standing := walker.global_position
-	var travelled := [0.0, 0.0]
-	var previous := [cars[0]._distance, cars[1]._distance]
-	var idle := [0, 0]
+	var travelled := [0.0, 0.0, 0.0]
+	var previous := [cars[0]._distance, cars[1]._distance, cargo._distance]
+	var idle := [0, 0, 0]
 	var longest_idle := 0
 	var min_outline_gap := INF
 	var min_survey_centers := INF
+	var min_traffic_centers := INF
 	for frame in SIMULATION_TICKS:
 		await physics_frame
 		for index in cars.size():
 			var car := cars[index]
+			for neighbor in range(index + 1, cars.size()):
+				min_traffic_centers = minf(min_traffic_centers, car.global_position.distance_to(cars[neighbor].global_position))
 			var distance := fposmod(car._distance - previous[index], car._route_length)
 			travelled[index] += distance
 			previous[index] = car._distance
@@ -44,7 +71,13 @@ func _run() -> void:
 				for z in [-1.985, 1.985]:
 					var corner := car.to_global(Vector3(x, 0.0, z))
 					min_outline_gap = minf(min_outline_gap, corner.x - WEST_CURB_X)
-	var laps := [travelled[0] / cars[0]._route_length, travelled[1] / cars[1]._route_length]
+	var laps := [travelled[0] / cars[0]._route_length,
+		travelled[1] / cars[1]._route_length, travelled[2] / cargo._route_length]
+	print("Moving depot van: %d triangles, %.3f m roof, %.3f laps, closest traffic centres %.3f m."
+		% [triangles, cargo.global_position.y + outline.end.y, laps[2], min_traffic_centers])
+	if min_traffic_centers < 5.0:
+		_fail("The moving depot van does not preserve spacing in ordinary traffic")
+		return
 	print("Default traffic: %.3f / %.3f laps; longest wait %d ticks; survey-car centre gap %.3f m; west curb outline gap %.3f m."
 		% [laps[0], laps[1], longest_idle, min_survey_centers, min_outline_gap])
 	if not survey.global_transform.is_equal_approx(parked) or not walker.global_position.is_equal_approx(standing):
@@ -54,6 +87,7 @@ func _run() -> void:
 	elif min_survey_centers < 3.0 or min_outline_gap < 0.50:
 		_fail("The west traffic lane passes too close to the car or sidewalk")
 	else:
+		print("GSA_OTA_MOVING_DEPOT_VAN_PASS")
 		print("GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS")
 		quit()
 
