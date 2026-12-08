@@ -14,6 +14,8 @@ Use the original 2004 PlayStation 2 release of **San Andreas** as the quality re
 
 Shape a shallow crown between the depot wagon’s roof rails. Keep the glass joins and original envelope fixed; check the roof from paired street camera angles.
 
+While the occupied survey car physically rolls backwards, let the surveyor glance across the cabin, then return to their driving pose when braking. Holding the rear-view camera key at rest does not move the driver. Check both steering directions with hands on the wheel and head inside the roof.
+
 Give the depot wagon upright three-tier lamps that visually frame its liftgate, with a small release handle above the plate. Keep that rear distinct from the moving cars and compare it from the ordinary chase camera.
 
 Wrap the traffic taillights around the rear quarters. Give the hatchback taller corner lenses, the sedan lower clusters with shorter returns, and both small door mirrors. Keep the lamps and mirrors in the existing opaque vehicle surface, without live reflections or a separate light pass. A moving car that actually stops for an obstruction brightens just its red brake lenses, then fades them when it moves again. Amber lenses and parked cars stay unlit.
