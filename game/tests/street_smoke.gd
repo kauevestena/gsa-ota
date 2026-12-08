@@ -1612,10 +1612,22 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 	if back_canvas - bare_sleeve < 0.09 or painted_tape - back_canvas < 0.12 or right_panel - collar < 0.09:
 		return _fail("Canvas, exposed undershirt, and tape need distinct readable tones")
 	print("GSA_OTA_LAYERED_FIELD_CANVAS_PASS")
+	var binding := image.get_pixel(24, 23).get_luminance()
+	var yoke_tape := image.get_pixel(24, 25).get_luminance()
+	if yoke_tape - binding < 0.22:
+		return _fail("The raised rear yoke lost its readable curved tape line")
 	var arrays := torso.mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var shoulder_curve := -INF
+	for i in uv.size():
+		if absf(uv[i].x - 0.25) < 0.0001 and is_equal_approx(vertices[i].y, 1.363):
+			shoulder_curve = maxf(shoulder_curve, vertices[i].z)
+	if shoulder_curve < 0.122 or shoulder_curve > 0.126:
+		return _fail("The field vest’s rear yoke must drape above the notebook pocket")
+	print("Field vest yoke: %.1f mm rear depth, %.3f tape contrast." % [shoulder_curve * 1000.0, yoke_tape - binding])
+	print("GSA_OTA_FIELD_VEST_YOKE_PASS")
 	for patch: Vector4 in StreetHuman.Wardrobe.FIELD_POCKETS:
 		var samples := PackedVector3Array([Vector3.INF, Vector3.INF, Vector3.INF])
 		var rows := [patch.z, 44.0, patch.w]
