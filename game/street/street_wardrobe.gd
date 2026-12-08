@@ -171,19 +171,50 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 		3:
 			_track_jacket(img, base)
 		4:
-			_block(img, 0, 17, 96, 70, base.lightened(0.10))
-			_block(img, 0, 86, 96, 2, shade)
-			for edge: float in QUILT_BAFFLES:
-				if edge > 17.0:
-					_block(img, 0, int(edge) - 1, 96, 2, base.darkened(0.16))
-			for band in QUILT_BAFFLES.size() - 1:
-				var middle := roundi(0.5 * (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]))
-				_block(img, 0, middle - 1, 96, 3, base.lightened(0.125))
-			_block(img, 71, 19, 2, 67, shade)
+			_bound_quilt(img, base)
 	if surveyor:
 		_field_canvas(img, base)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func _bound_quilt(img: Image, shirt: Color) -> void:
+	# The armholes and neck expose the same knit as the sleeves. Keep the
+	# puffed bands and seams aligned with the existing skinned torso rings.
+	var vest := shirt.lerp(Color("#97705b"), 0.79)
+	var piping := vest.darkened(0.35)
+	for y in range(2, 89):
+		for x in 96:
+			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
+			var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
+			var neck := 10.0 * (1.0 - smoothstep(4.0, 27.0, y))
+			var edge := minf(side - armhole, minf(float(y) - 3.0, 86.0 - y))
+			var front := x >= 48
+			var center := absf(x - (72.0 if front else 24.0))
+			var neck_depth := neck if front else neck * (1.0 - smoothstep(2.0, 13.0, y))
+			if neck_depth > 0.0:
+				edge = minf(edge, center - neck_depth)
+			if edge < -1.0:
+				continue
+			if edge < 1.0:
+				img.set_pixel(x, y, piping)
+				continue
+			var tone := vest
+			for seam: float in QUILT_BAFFLES:
+				if absf(seam - y) <= 1.0:
+					tone = vest.darkened(0.21)
+					break
+			for band in QUILT_BAFFLES.size() - 1:
+				var mid: float = (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]) * 0.5
+				if absf(y - mid) < 2.0:
+					tone = vest.lightened(0.105)
+					break
+			var grain := float((x * 13 + y * 17 + x * y) % 13 - 6) / 400.0
+			img.set_pixel(x, y, tone.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
+	# The front zip ends at the bound hem, leaving the knit visible below.
+	_block(img, 70, 24, 5, 61, piping)
+	_block(img, 72, 25, 1, 58, vest.lightened(0.18))
+	_block(img, 72, 23, 2, 4, Color("#ad9d80"))
 
 
 static func _field_canvas(img: Image, shirt: Color) -> void:

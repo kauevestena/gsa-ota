@@ -1731,6 +1731,15 @@ func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:
 			return _fail("Vest panel lost its rounded cloth or stitched edge: band %d, %.3f m" % [i, depth])
 		smallest = minf(smallest, depth)
 	print("Quilted vest: %d shaped baffles, at least %.1f mm of padding." % [seams.size() - 1, 1000.0 * smallest])
+	var shoulder_knit := texture.get_pixel(2, 22)
+	var upper_vest := texture.get_pixel(61, 22)
+	var neck_knit := texture.get_pixel(72, 10)
+	var zip_rim := texture.get_pixel(70, 37)
+	var zip_teeth := texture.get_pixel(72, 37)
+	if upper_vest.r - shoulder_knit.r < 0.09 or upper_vest.r - neck_knit.r < 0.09 or \
+			zip_teeth.get_luminance() - zip_rim.get_luminance() < 0.11:
+		return _fail("Quilted vest lost the cutaway knit and contrasting front zip")
+	print("GSA_OTA_BOUND_QUILT_VEST_PASS")
 	print("GSA_OTA_SCULPTED_QUILT_BAFFLES_PASS")
 	return true
 
