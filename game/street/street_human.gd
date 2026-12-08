@@ -1095,7 +1095,15 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
-		_bend_elbow(side, 0.10 + step_offset + (maxf(0.0, -step) * 0.17 * arm_gain + elbow_bias[side]) * amount)
+		var flex := maxf(0.0, -step)
+		if walking and not surveyor:
+			var style := variant % WALK_STYLES.size()
+			if style == 2 or style == 3:
+				# The hand follows the shoulder rather than hinging at
+				# exactly the same instant. Ease through the straight arm.
+				var delay := 0.29 if style == 2 else 0.20
+				flex = smoothstep(0.0, 1.0, -sin(phase + PI * side - delay))
+		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * amount)
 
 
 # Apply over a freshly sampled gait pose. The pelvis and legs don't move
