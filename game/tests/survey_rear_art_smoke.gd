@@ -23,6 +23,8 @@ func _run() -> void:
 	var car := current_scene.get_node("SurveyCar") as SurveyCar
 	if not _stock_control and not _verify_mesh(car):
 		return
+	if not _stock_control and not _verify_quarter_shoulder(car):
+		return
 	var lamps := car.get_node("LeftBrakeLens").material_override as StandardMaterial3D
 	var reversing := car.get_node("LeftReverseLens").material_override as StandardMaterial3D
 	if lamps != car.get_node("RightBrakeLens").material_override or \
@@ -75,6 +77,49 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey rear: %d/72 triangles, four independent lenses, stock collider." % triangles)
+	return true
+
+
+func _verify_quarter_shoulder(car: SurveyCar) -> bool:
+	var body := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
+		return _fail("The pressed survey quarters must stay on the original opaque shell")
+	var box := body.mesh.get_aabb()
+	var same_start := box.position.is_equal_approx(Vector3(-0.88, -0.28, -1.91))
+	var same_size := box.size.is_equal_approx(Vector3(1.76, 1.0825, 3.82))
+	if not same_start or not same_size:
+		return _fail("The rolled rear quarter changed the original survey shell envelope")
+	var blend := body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = blend[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = blend[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = blend[Mesh.ARRAY_INDEX]
+	if indices.size() > 380 * 3:
+		return _fail("The shoulder pressing exceeds its opaque shell triangle budget")
+	for side: float in [-1.0, 1.0]:
+		var mid := Vector3(side * 0.85426, 0.198, 1.804413)
+		var rolled := false
+		for i in points.size():
+			var mixed_normal := side * normals[i].x > 0.40 and normals[i].z > 0.16
+			if points[i].distance_squared_to(mid) < 0.00000001 and mixed_normal:
+				rolled = true
+				break
+		if not rolled:
+			return _fail("The fixed rear quarter needs a broad rolled surface turning into the back panel")
+		var held_edges := PackedVector3Array([
+			Vector3(side * 0.88, 0.08, 1.91), Vector3(side * 0.81, 0.28, 1.81),
+			Vector3(side * 0.88, 0.08, SurveyCar.DOOR_LATCH_Z),
+			Vector3(side * 0.81, 0.28, SurveyCar.DOOR_LATCH_Z)])
+		for edge in held_edges:
+			var found := false
+			for point in points:
+				if point.distance_squared_to(edge) < 0.00000001:
+					found = true
+					break
+			if not found:
+				return _fail("The new fixed quarter moved a retained body or door edge")
+	print("Survey rear quarters: 159 mm turn-in, %d opaque shell triangles; latch and deck edges held." %
+		[int(indices.size() / 3)])
+	print("GSA_OTA_SURVEY_REAR_QUARTER_SHOULDER_PASS")
 	return true
 
 
