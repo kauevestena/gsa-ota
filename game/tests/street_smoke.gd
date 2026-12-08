@@ -698,9 +698,11 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var hem := {}
 		var intermediate := {}
+		var coat := model.outfit_id == "work jacket"
+		var hem_y := 0.805 if coat else 0.891
 		for i in points.size():
 			var influence := weights[i * 4 + 1]
-			if is_equal_approx(points[i].y, 0.891) and influence > 0.999:
+			if is_equal_approx(points[i].y, hem_y) and influence > 0.999:
 				if Vector2(points[i].x, points[i].z - 0.012).length() > 0.03:
 					hem[points[i].snapped(Vector3.ONE * 0.00001)] = true
 			elif influence > 0.01 and influence < 0.99:
@@ -709,7 +711,7 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 				return _fail("Waist weight reached the chest")
 		if hem.size() != 12 or (model.outfit_id != "quilted vest" and intermediate.size() != 3):
 			return _fail("Jacket hem lacked a full pelvis ring and three soft transition rings")
-		var authored := {0.932: 0.86, 0.975: 0.48, 1.035: 0.12}
+		var authored := {0.888: 0.86, 0.957: 0.48, 1.035: 0.12} if coat else {0.932: 0.86, 0.975: 0.48, 1.035: 0.12}
 		for y: float in authored:
 			# Mesh bone weights are quantized to 16 bits.
 			if absf(intermediate.get(snappedf(y, 0.001), -1.0) - authored[y]) > 0.000020:
@@ -769,7 +771,8 @@ func _verify_waist_layers(model: StreetHuman, torso: MeshInstance3D, pelvis_pose
 			if garment.name == "TrouserCloth" and vertex.y < -0.26:
 				continue
 			var point := to_hip * vertex
-			if point.y < 0.916 or point.y > 1.0:
+			var layer_minimum := 0.826 if model.outfit_id == "work jacket" else 0.916
+			if point.y < layer_minimum or point.y > 1.0:
 				continue
 			var origin := Vector3(0.0, point.y, 0.0)
 			var distance := origin.distance_to(point)
@@ -1680,6 +1683,13 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 	var recess := collar_points[1].z - (collar_points[0].z + collar_points[2].z) * 0.5
 	if recess < 0.010 or recess > 0.026 or absf(collar_points[0].z - collar_points[2].z) > 0.001:
 		return _fail("The jacket folds must stand in front of the undershirt on both sides")
+	var hem := INF
+	for v: Vector3 in points:
+		hem = minf(hem, v.y)
+	if hem < 0.800 or hem > 0.810:
+		return _fail("The long canvas coat does not hang low over the hip")
+	print("Chore coat extends %.1f mm below the common hem, with the original collar relief." % ((0.891 - hem) * 1000.0))
+	print("GSA_OTA_LONG_CHORE_COAT_PASS")
 	print("Work jacket collar relief: %.1f mm to the tee" % (recess * 1000.0))
 	print("GSA_OTA_WORK_COLLAR_RELIEF_PASS")
 	return true
