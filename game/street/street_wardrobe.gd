@@ -244,6 +244,17 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 				var fade := 0.025 * sin(PI * y / 96.0)
 				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
 				img.set_pixel(x, y, canvas.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
+	# A narrow grey shoulder yoke and a warm binding arc give the crew
+	# vest a recognisable rear collar without a large painted rectangle.
+	for x in range(13, 36):
+		var span := absf(x - 24.0) / 11.0
+		var edge := 17 + roundi(5.0 * (1.0 - span * span))
+		for y in range(9, edge):
+			var grain := float((x * 23 + y * 41) % 11) / 450.0
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color("#71735b").lightened(grain),
+				minf(1.0 - span * 0.32, smoothstep(8.0, 12.0, y))))
+		_block(img, x, edge, 1, 2, binding.darkened(0.05))
+		_block(img, x, edge + 2, 1, 3, tape.darkened(span * 0.09))
 	# Two worn strips on the rear panel and a little front tape. Stop at
 	# the vest opening instead of projecting the paint into either sleeve.
 	for x in [15, 31]:

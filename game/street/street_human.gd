@@ -446,6 +446,11 @@ func _insert_vest_rows(rings: Array[Vector4], weights: PackedFloat32Array) -> vo
 func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 	var pixel := Vector2(fposmod(angle / TAU, 1.0) * 96.0,
 		inverse_lerp(bounds.y, bounds.x, point.y) * 96.0)
+	# The back yoke hangs from the shoulder seam, clear of the neck opening
+	# and the lower pocket. Turn the old rear ring into cloth relief.
+	var back := 1.0 - smoothstep(0.0, 15.0, absf(pixel.x - 24.0))
+	var shoulder := smoothstep(7.0, 17.0, pixel.y) * (1.0 - smoothstep(23.0, 34.0, pixel.y))
+	point.z += sin(angle) * 0.014 * back * shoulder
 	for pocket: Vector4 in Wardrobe.FIELD_POCKETS:
 		var side := 1.0 - smoothstep(0.0, pocket.y, absf(pixel.x - pocket.x))
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
