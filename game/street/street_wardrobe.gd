@@ -117,7 +117,7 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if look == 2:
 		return color.lerp(Color("#906a4d"), 0.52)
 	if look == 3:
-		return color.lerp(Color("#4a6071"), 0.70)
+		return color.lerp(Color("#204846"), 0.65)
 	if look == 4:
 		return color.darkened(0.13)
 	return color
@@ -280,8 +280,9 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 static func _track_jacket(img: Image, base: Color) -> void:
 	# Split the aged nylon into shoulder and chest panels. Both chevrons
 	# meet at shoulder height on the side seams to avoid a broken band.
-	var yoke := base.lerp(Color("#82929a"), 0.78)
-	var stripe := base.lerp(Color("#c8bea1"), 0.87)
+	# Large warm panel against deep petrol nylon reads even in street shade.
+	var yoke := base.lerp(Color("#b6a383"), 0.91)
+	var stripe := base.lerp(Color("#ded0ad"), 0.91)
 	var binding := base.darkened(0.42)
 	for x in 96:
 		var u := float(x % 48) / 24.0 - 1.0

@@ -1724,6 +1724,15 @@ func _verify_track_jacket(model: StreetHuman) -> bool:
 	for welt in [Vector2i(60, 70), Vector2i(82, 70)]:
 		if map.get_pixelv(welt).get_luminance() > map.get_pixel(welt.x, 82).get_luminance() - 0.07:
 			return _fail("Both front pocket openings should stand out without a separate mesh")
+	# Broad value masses must survive downsampling; piping alone is not enough.
+	var small := map.duplicate() as Image
+	small.resize(24, 24, Image.INTERPOLATE_LANCZOS)
+	for x in [6, 15, 21]:
+		var shoulder := small.get_pixel(x, 4)
+		var body := small.get_pixel(x, 14)
+		if shoulder.get_luminance() - body.get_luminance() < 0.22 or body.g - body.r < 0.10:
+			return _fail("Track jacket lost the light canvas over deep petrol balance in its small mip")
+	print("GSA_OTA_TRACK_PETROL_VALUE_PASS")
 	print("GSA_OTA_TRACK_CHEVRON_PASS")
 	return _verify_track_shell_drape(model, torso)
 
