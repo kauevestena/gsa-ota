@@ -311,8 +311,11 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 	for end: float in [-1.0, 1.0]:
 		var z := front if end < 0.0 else rear
 		var forward := Vector3.BACK * end
-		_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
-		_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
+		if not hatch and not wagon and end < 0.0:
+			_sedan_bumper_front(z)
+		else:
+			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
+			_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
 	_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
 	_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
@@ -333,6 +336,32 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 			_wagon_tail_stack(side, rear)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _sedan_bumper_front(front: float) -> void:
+	# The narrow ledge turns onto the front fenders instead of ending in a
+	# square black bar. It occupies the old front depth and wheel width.
+	_flat_panel(-0.61, 0.61, -0.156, -0.056, front - 0.020, TRIM, Vector3.FORWARD)
+	_flat_panel(-0.61, 0.61, -0.067, -0.038, front - 0.022, Color("#62635a"), Vector3.FORWARD)
+	for side: float in [-1.0, 1.0]:
+		var start := Vector3(0.61 * side, 0.0, front - 0.020)
+		var corner := Vector3(0.76 * side, 0.0, front + 0.011)
+		var return_tip := Vector3(0.833 * side, 0.0, front + 0.105)
+		_bumper_return(start, corner, Vector2(-0.156, -0.056), Vector2(-0.149, -0.055),
+			TRIM, Vector3(side * 0.20, 0.0, -1.0))
+		_bumper_return(corner, return_tip, Vector2(-0.149, -0.055), Vector2(-0.122, -0.061),
+			Color("#2c302d"), Vector3(side, 0.0, -0.8))
+		var bias := Vector3(0.0, 0.0, -0.002)
+		_bumper_return(start + bias, corner + bias, Vector2(-0.067, -0.038), Vector2(-0.066, -0.040),
+			Color("#62635a"), Vector3(side * 0.20, 0.0, -1.0))
+		_bumper_return(corner + bias, return_tip + bias, Vector2(-0.066, -0.040), Vector2(-0.063, -0.050),
+			Color("#4d514a"), Vector3(side, 0.0, -0.8))
+
+
+func _bumper_return(a: Vector3, b: Vector3, edge_a: Vector2, edge_b: Vector2,
+		tint: Color, facing: Vector3) -> void:
+	_quad(a + Vector3.UP * edge_a.x, b + Vector3.UP * edge_b.x,
+		b + Vector3.UP * edge_b.y, a + Vector3.UP * edge_a.y, tint, facing)
 
 
 func _wagon_tail_stack(side: float, rear: float) -> void:

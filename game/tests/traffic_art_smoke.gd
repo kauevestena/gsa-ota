@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := 746
+const SHELL_TRIANGLES := [746, 762]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -78,8 +78,10 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if not _verify_pressed_shoulders(body):
 		return false
+	if side == 1 and not _verify_sedan_front_bumper(body):
+		return false
 	var vertices := body.mesh.get_faces()
-	if vertices.size() / 3 != SHELL_TRIANGLES:
+	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
 		return _fail("Traffic trim changed the silhouette triangle count")
 	var bbox := body.mesh.get_aabb()
 	if bbox.position.y < -0.672 or bbox.position.y > -0.668 or 			bbox.end.y > 0.78 or bbox.size.x > 1.92 or bbox.size.z > 3.97:
@@ -92,6 +94,29 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var return_tint := Color("#2c302d")
+	for side: float in [-1.0, 1.0]:
+		var return_bounds := AABB()
+		var hits := 0
+		for i in vertices.size():
+			var v := vertices[i]
+			if v.x * side < 0.75 or v.z > -1.80 or normals[i].x * side < 0.65:
+				continue
+			if not colors[i].is_equal_approx(return_tint):
+				continue
+			return_bounds = AABB(v, Vector3.ZERO) if hits == 0 else return_bounds.expand(v)
+			hits += 1
+		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
+			return _fail("The notchback bumper must turn back onto both front fenders")
+	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
 	return true
 
 

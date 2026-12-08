@@ -20,6 +20,8 @@ Wrap the traffic taillights around the rear quarters. Give the hatchback taller 
 
 Shape a shallow pressed shoulder between the upper deck and the doors of both moving traffic silhouettes. Let its restrained body-color highlight fade into the ends so the body is not a single flat wall. Keep it in the existing opaque vehicle batch.
 
+Wrap the notchback’s front bumper into the fenders with a shallow painted ledge. Review the shape from the ordinary three-quarter street view, with the lamps, original envelope and traffic routes unchanged.
+
 For period reference, compare the silhouettes, trim and wheel treatment in [Spazbo4's PlayStation 2 capture at 19:18](https://archive.org/details/ps2-longplay-grand-theft-auto-san-andreas?t=1158) and [22:16](https://archive.org/details/ps2-longplay-grand-theft-auto-san-andreas?t=1316). No reference art is part of the build. The `traffic-hatchback.png` and `traffic-sedan.png` evidence images use the production walking camera and normal ambient routes.
 
 Review vehicles at matching camera distance in an ordinary driving or walking sequence. Compare recognizable profiles and restraint in surface detail, not an exact recreation or a close-up alone. Maintain the traffic path, collision envelopes, handling, camera and scientific mount calibration for presentation-only changes. For a survey-car redesign, also check both door transitions, the visible seated driver, cabin glass and the unchanged keyboard facade survey before accepting the visual change.
