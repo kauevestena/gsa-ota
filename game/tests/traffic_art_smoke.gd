@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _output.is_empty() and DisplayServer.get_name() == "headless":
 		_fail("Traffic art screenshot requires an actual renderer")
 		return
-	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels()):
+	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels() or not _verify_delivery_steel_rims()):
 		return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -105,6 +105,43 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_delivery_steel_rims() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var dark := Color("#606660")
+	var bright := Color("#b1b3a7")
+	var triangles := 0
+	for i in range(0, indices.size(), 3):
+		var corners := 0
+		var centers := 0
+		for j in 3:
+			var k := indices[i + j]
+			var r := uv[k].distance_to(RIM_ORIGIN)
+			if r > 0.188:
+				continue
+			corners += 1
+			centers += int(r < 0.001)
+			var expected := bright if r < 0.001 else dark
+			if colors[k] != expected:
+				body.free()
+				return _fail("The delivery rim needs a darker steel face and brighter hub.")
+		if corners == 0:
+			continue
+		if corners != 3 or centers != 1:
+			body.free()
+			return _fail("A delivery rim color escaped its rotating fan.")
+		triangles += 1
+	body.free()
+	if triangles != 40:
+		return _fail("Delivery wheels changed their rotating fan count.")
+	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
+	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
 
 
 func _verify_delivery_cargo_panels() -> bool:
