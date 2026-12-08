@@ -202,8 +202,21 @@ func _verify_wagon() -> bool:
 			if vertices.size() != 4:
 				_fail("Each upright wagon tail lamp needs three distinct lens tiers")
 				return false
-	if art.mesh.get_surface_count() != 1 or faces.size() != 2370:
-		_fail("The wagon must remain one mesh surface and 790 triangles")
+	var roof_marks := PackedVector3Array([
+		Vector3(0.0, 0.745, -0.33696), Vector3(0.0, 0.745, 1.33828),
+		Vector3(-0.610, 0.717, -0.58), Vector3(0.610, 0.717, -0.58),
+		Vector3(-0.610, 0.717, 1.59), Vector3(0.610, 0.717, 1.59)])
+	for mark in roof_marks:
+		var found := false
+		for v in points:
+			if v.distance_squared_to(mark) < 0.00000001:
+				found = true
+				break
+		if not found:
+			_fail("Wagon roof needs a pressed centre without moving its glass joins")
+			return false
+	if art.mesh.get_surface_count() != 1 or faces.size() != 2436:
+		_fail("The wagon must remain one mesh surface and 812 triangles")
 		return false
 	var roof_rear := -INF
 	for v in faces:
@@ -214,6 +227,7 @@ func _verify_wagon() -> bool:
 		return false
 	print("GSA_OTA_PARKED_WAGON_MIRRORS_PASS")
 	print("GSA_OTA_PARKED_WAGON_TAIL_STACKS_PASS")
+	print("GSA_OTA_PARKED_WAGON_ROOF_SKIN_PASS")
 	return true
 
 
