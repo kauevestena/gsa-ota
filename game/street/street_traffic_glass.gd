@@ -25,6 +25,7 @@ const DARK_GLASS := Color("#334447")
 const SEAT := Color("#272f2c")
 const DRIVER := Color("#303732")
 static var _shared_atlas: ImageTexture
+static var _front_cabin: ImageTexture
 
 
 static func atlas() -> ImageTexture:
@@ -62,6 +63,20 @@ static func atlas() -> ImageTexture:
 	paint.generate_mipmaps()
 	_shared_atlas = ImageTexture.create_from_image(paint)
 	return _shared_atlas
+
+
+static func front_cabin() -> ImageTexture:
+	if _front_cabin == null:
+		# Keep a separately mipmapped tile: filtering cannot mix the
+		# moving cabin treatment into a parked pane or a neighboring tile.
+		var paint := Image.create_empty(CELL_SIZE, CELL_SIZE, false, Image.FORMAT_RGB8)
+		for y in CELL_SIZE:
+			for x in CELL_SIZE:
+				var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / CELL_SIZE
+				paint.set_pixel(x, y, _color(Pane.FRONT, point, true))
+		paint.generate_mipmaps()
+		_front_cabin = ImageTexture.create_from_image(paint)
+	return _front_cabin
 
 
 static func texcoord(pane: Pane, corner: Vector2, mirror: bool = false) -> Vector2:
@@ -146,7 +161,7 @@ static func _stamp(point: Vector2) -> Color:
 	return Color(shade, shade, shade)
 
 
-static func _color(pane: Pane, point: Vector2) -> Color:
+static func _color(pane: Pane, point: Vector2, layered_front := false) -> Color:
 	# One subdued baked reflection and indistinct interior shapes; neither is
 	# tied to the weather, camera pose, or in-game passengers.
 	var forward_glass := pane in [Pane.FRONT, Pane.REAR]
@@ -156,7 +171,7 @@ static func _color(pane: Pane, point: Vector2) -> Color:
 	# distance, but leaves the lower cabin dark. Keep it baked, not mirrored.
 	var stride := absf(point.y - (0.22 + (0.14 if forward_glass else 0.07) * point.x))
 	glass = glass.lerp(Color("#a3a497"), 0.18 * (1.0 - smoothstep(0.025, 0.16, stride)))
-	if pane == Pane.FRONT:
+	if pane == Pane.FRONT and not layered_front:
 		var dash := smoothstep(0.79, 0.98, point.y + 0.09 * pow(absf(point.x - 0.5) * 2.0, 2.0))
 		glass = glass.lerp(Color("#4d4c42"), 0.42 * dash)
 	var shapes := 0.0
@@ -174,7 +189,25 @@ static func _color(pane: Pane, point: Vector2) -> Color:
 				_oval(point, Vector2(0.66, 0.89), Vector2(0.17, 0.20)))
 		Pane.SIDE_REAR:
 			shapes = _oval(point, Vector2(0.63, 0.83), Vector2(0.12, 0.19))
-	return glass.lerp(SEAT, shapes * 0.67).lerp(DRIVER, driver * 0.71)
+	var cabin := glass.lerp(SEAT, shapes * 0.67).lerp(DRIVER, driver * 0.71)
+	return _front_dash(point, cabin) if layered_front else cabin
+
+
+static func _front_dash(point: Vector2, cabin: Color) -> Color:
+	# The wheel sits behind the dash lip, while the flatter top reflects
+	# a little daylight. Keep both low in the glass: the upper sky and
+	# the driver's existing head shape continue to show through.
+	var rim := ((point - Vector2(0.35, 0.841)) / Vector2(0.145, 0.201)).length()
+	var profile := 1.0 - smoothstep(0.08, 0.32, absf(rim - 1.0))
+	var wheel := profile * (1.0 - smoothstep(0.790, 0.862, point.y))
+	cabin = cabin.lerp(Color("#172220"), 0.91 * wheel)
+	var cross := absf(2.0 * point.x - 1.0)
+	var binnacle := 1.0 - smoothstep(0.125, 0.211, absf(point.x - 0.35))
+	var dash_edge := 0.830 - 0.047 * cross * cross - 0.062 * binnacle
+	var deck := smoothstep(dash_edge - 0.020, dash_edge + 0.025, point.y)
+	var drop := smoothstep(dash_edge + 0.062, dash_edge + 0.133, point.y)
+	var paint := Color("#797767").lerp(Color("#293630"), drop)
+	return cabin.lerp(paint, 0.83 * deck)
 
 
 static func _oval(point: Vector2, center: Vector2, radius: Vector2) -> float:

@@ -48,6 +48,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 		_finish = ShaderMaterial.new()
 		_finish.shader = Finish
 		_finish.set_shader_parameter(&"albedo_atlas", Glass.atlas())
+		_finish.set_shader_parameter(&"front_cabin", Glass.front_cabin())
 	var shell := MeshInstance3D.new()
 	_surface.index()
 	shell.mesh = _surface.commit()
