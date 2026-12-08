@@ -175,8 +175,18 @@ func _ready() -> void:
 		_shape_track_shell(torso_rings)
 	elif workwear:
 		_shape_dock_tee(torso_rings)
-	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, _vest_relief if surveyor else (_work_collar_relief if top_style == 0 else Callable()))
-	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
+	var coat := not surveyor and top_style == 0
+	var atlas_rows := PackedFloat32Array()
+	if coat:
+		# Retain the collar, pocket and hem UVs while extending the fabric.
+		for ring in torso_rings:
+			atlas_rows.append(ring.x)
+		_shape_chore_coat(torso_rings)
+	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true,
+		_vest_relief if surveyor else (_work_collar_relief if coat else Callable()), atlas_rows)
+	var lower_bound := 0.748 if coat else 0.82
+	_attach_cloth(torso, _waist_rig, "StreetTorso",
+		AABB(Vector3(-0.28, lower_bound, -0.22), Vector3(0.56, 1.52 - lower_bound, 0.44)))
 	if not surveyor and top_style == 1:
 		_commuter_satchel()
 	var hips := _form(_leg_rig, Vector3.ZERO, [
@@ -468,6 +478,15 @@ func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2) -> Vecto
 	var fold := smoothstep(0.0, 8.0, x) * (1.0 - smoothstep(8.0, 16.0, x))
 	point.z += (0.020 * opening - 0.014 * fold) * height
 	return point
+
+
+# Canvas hangs below the waist instead of ending at the same height as
+# the zipped shell and elastic windbreaker. Keep pelvis skinning and open collar.
+func _shape_chore_coat(rings: Array[Vector4]) -> void:
+	rings[0] += Vector4(-0.086, 0.023, 0.034, -0.006)
+	rings[1] += Vector4(-0.071, 0.013, 0.025, -0.004)
+	rings[2] += Vector4(-0.044, 0.015, 0.025, -0.003)
+	rings[3] += Vector4(-0.018, 0.011, 0.015, -0.001)
 
 
 # The dock tee hangs away from the abdomen, then tapers back into the yoke.
@@ -1943,18 +1962,22 @@ func _material(color: Color) -> StandardMaterial3D:
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
-		relief := Callable()) -> MeshInstance3D:
+		relief := Callable(), atlas_rows := PackedFloat32Array()) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile, relief)
+	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
+		false, smooth_profile, relief, atlas_rows)
 	return _finish_form(surface, parent, offset, material)
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
 		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array(),
-		mirror_uv := false, smooth_profile := false, relief := Callable()) -> void:
+		mirror_uv := false, smooth_profile := false, relief := Callable(),
+		atlas_rows := PackedFloat32Array()) -> void:
 	var sculpt := relief.is_valid()
 	var bounds := Vector2(rings[0].x, rings[-1].x)
+	if not atlas_rows.is_empty():
+		bounds = Vector2(atlas_rows[0], atlas_rows[-1])
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -2001,7 +2024,8 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 					surface.set_normal(slope.cross(around).normalized())
 				else:
 					surface.set_normal(radial.slide(incline).normalized())
-				var height_uv := inverse_lerp(rings[0].x, rings[-1].x, ring.x)
+				var atlas_y := ring.x if atlas_rows.is_empty() else atlas_rows[ring_index]
+				var height_uv := inverse_lerp(bounds.x, bounds.y, atlas_y)
 				var u := angle / TAU
 				surface.set_uv(Vector2(0.5 - u if mirror_uv else u, 1.0 - height_uv))
 				if not skin_weights.is_empty():
