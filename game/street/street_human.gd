@@ -175,7 +175,7 @@ func _ready() -> void:
 		_shape_track_shell(torso_rings)
 	elif workwear:
 		_shape_dock_tee(torso_rings)
-	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, surveyor)
+	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, _vest_relief if surveyor else (_work_collar_relief if top_style == 0 else Callable()))
 	_attach_cloth(torso, _waist_rig, "StreetTorso", AABB(Vector3(-0.28, 0.82, -0.22), Vector3(0.56, 0.70, 0.44)))
 	if not surveyor and top_style == 1:
 		_commuter_satchel()
@@ -450,6 +450,18 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 		var side := 1.0 - smoothstep(0.0, pocket.y, absf(pixel.x - pocket.x))
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
 		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
+	return point
+
+
+# Turn the jacket folds out from the separate tee, retaining the sleeve,
+# neck ring and lower fastening. The original ring and vertex counts stay the same.
+func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
+	var x := absf(fposmod(angle / TAU, 1.0) * 96.0 - 72.0)
+	var y := inverse_lerp(bounds.y, bounds.x, point.y) * 96.0
+	var height := smoothstep(6.0, 20.0, y) * (1.0 - smoothstep(25.0, 53.0, y))
+	var opening := 1.0 - smoothstep(0.0, 8.0, x)
+	var fold := smoothstep(0.0, 8.0, x) * (1.0 - smoothstep(8.0, 16.0, x))
+	point.z += (0.020 * opening - 0.014 * fold) * height
 	return point
 
 
@@ -1923,18 +1935,18 @@ func _material(color: Color) -> StandardMaterial3D:
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
-		field_vest := false) -> MeshInstance3D:
+		relief := Callable()) -> MeshInstance3D:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bounds := Vector2(rings[0].x, rings[-1].x) if field_vest else Vector2.ZERO
-	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile, bounds)
+	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(), false, smooth_profile, relief)
 	return _finish_form(surface, parent, offset, material)
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
 		caps: int, offset := Vector3.ZERO, curl := 0.0, seam := PackedFloat32Array(),
-		mirror_uv := false, smooth_profile := false, vest_bounds := Vector2.ZERO) -> void:
-	var sculpt := vest_bounds.y > vest_bounds.x
+		mirror_uv := false, smooth_profile := false, relief := Callable()) -> void:
+	var sculpt := relief.is_valid()
+	var bounds := Vector2(rings[0].x, rings[-1].x)
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -1950,10 +1962,10 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			var upper_a := _vertex(upper, a) + upper_center
 			var upper_b := _vertex(upper, b) + upper_center
 			if sculpt:
-				lower_a = _vest_relief(lower_a, a, vest_bounds)
-				lower_b = _vest_relief(lower_b, b, vest_bounds)
-				upper_a = _vest_relief(upper_a, a, vest_bounds)
-				upper_b = _vest_relief(upper_b, b, vest_bounds)
+				lower_a = relief.call(lower_a, a, bounds)
+				lower_b = relief.call(lower_b, b, bounds)
+				upper_a = relief.call(upper_a, a, bounds)
+				upper_b = relief.call(upper_b, b, bounds)
 			var vertices := [lower_a, lower_b, upper_b, lower_a, upper_b, upper_a]
 			for i in 6:
 				var angle: float = a if i in [0, 3, 5] else b
@@ -1971,11 +1983,11 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 					var after := _vertex(rings[next], angle)
 					var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
 					if sculpt:
-						current = _vest_relief(current, angle, vest_bounds)
-						before = _vest_relief(before, angle, vest_bounds)
-						after = _vest_relief(after, angle, vest_bounds)
-						var right := _vest_relief(_vertex(ring, angle + 0.018), angle + 0.018, vest_bounds)
-						var left := _vest_relief(_vertex(ring, angle - 0.018), angle - 0.018, vest_bounds)
+						current = relief.call(current, angle, bounds)
+						before = relief.call(before, angle, bounds)
+						after = relief.call(after, angle, bounds)
+						var right: Vector3 = relief.call(_vertex(ring, angle + 0.018), angle + 0.018, bounds)
+						var left: Vector3 = relief.call(_vertex(ring, angle - 0.018), angle - 0.018, bounds)
 						around = right - left
 					var slope := (current - before).normalized() + (after - current).normalized()
 					surface.set_normal(slope.cross(around).normalized())
