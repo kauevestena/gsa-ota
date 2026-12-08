@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := 706
+const SHELL_TRIANGLES := 746
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -72,6 +72,12 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_glass(body):
 		return false
+	if not _verify_taillight_returns(body, side == 0):
+		return false
+	if not _verify_door_mirrors(body, side == 0):
+		return false
+	if not _verify_pressed_shoulders(body):
+		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES:
 		return _fail("Traffic trim changed the silhouette triangle count")
@@ -86,6 +92,69 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_door_mirrors(body: MeshInstance3D, hatch: bool) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var mount_z := -0.889 if hatch else -0.866
+	for side: float in [-1.0, 1.0]:
+		var glass := AABB()
+		var hits := 0
+		for index in vertices.size():
+			var point := vertices[index]
+			if point.x * side < 0.806 or point.x * side > 0.951 or absf(point.z - mount_z) >= 0.04:
+				continue
+			if not colors[index].is_equal_approx(Color("#69716b")) or normals[index].dot(Vector3.BACK) < 0.98:
+				continue
+			glass = AABB(point, Vector3.ZERO) if hits == 0 else glass.expand(point)
+			hits += 1
+		if hits < 4 or hits > 6 or glass.size.x < 0.12 or glass.size.y < 0.10:
+			return _fail("The traffic mirror lost a rear-facing lens at the front door: %d vertices, %s" % [hits, glass.size])
+	print("GSA_OTA_TRAFFIC_MIRRORS_PASS")
+	return true
+
+
+func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var rear := 1.826 if hatch else 1.936
+	for side: float in [-1.0, 1.0]:
+		for lens: Color in [Color("#a34636"), Color("#c7834e")]:
+			var return_edge := INF
+			var rear_edge := -INF
+			var outer := 0.0
+			for index in vertices.size():
+				var point := vertices[index]
+				if point.x * side > 0.0 and point.z > rear - 0.20 and colors[index].is_equal_approx(lens):
+					return_edge = minf(return_edge, point.z)
+					rear_edge = maxf(rear_edge, point.z)
+					outer = maxf(outer, point.x * side)
+			if rear_edge < rear or rear_edge - return_edge < (0.118 if hatch else 0.058) or outer < 0.788:
+				return _fail("The rear lens does not wrap onto both rear quarters")
+	print("GSA_OTA_TRAFFIC_TAIL_CLUSTERS_PASS")
+	return true
+
+
+func _verify_pressed_shoulders(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	for side: float in [-1.0, 1.0]:
+		var pressed := 0
+		for index in vertices.size():
+			var v := vertices[index]
+			var facing := normals[index]
+			if v.x * side > 0.75 and v.y >= 0.23 and v.y <= 0.30 and absf(v.z) <= 0.94 and \
+					facing.x * side >= 0.82 and facing.y >= 0.16 and facing.y <= 0.52:
+				pressed += 1
+		if pressed < 3:
+			return _fail("The traffic body needs a continuous pressed shoulder on both sides")
+	print("GSA_OTA_TRAFFIC_SHOULDERS_PASS")
 	return true
 
 
