@@ -157,6 +157,8 @@ func _ready() -> void:
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
 	# Heavy workwear drapes clear of the hips without changing the body rig.
 	var drape := 1.0 if workwear else 0.0
+	# A straight chino break is looser than the commuter slacks, lighter than dock canvas.
+	var leg_drape := 0.52 if not surveyor and top_style == 4 else drape
 	var shoulder_lift := 0.021 * (profile.x - 1.0)
 	_waist_rig = _joint_rig(_body, "ClothingRig", "Chest", "Pelvis", 0.0)
 	var torso_rings: Array[Vector4] = [
@@ -214,7 +216,7 @@ func _ready() -> void:
 		_shoulder_rest.append(shoulder.transform)
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side, track))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
-		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, drape))
+		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, leg_drape))
 		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
 		var ankle := _pivot(knee, Vector3(0, -SHIN, 0))
 		var shoe := MeshInstance3D.new()
