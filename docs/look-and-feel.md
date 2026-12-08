@@ -61,7 +61,7 @@ Give the surveyor’s utility vest a pair of raised front pockets and a slim rea
 
 Give the older resident's work jacket a pale undershirt framed by folded collar edges, a closed button front at the waist, and a stitched back yoke. Check that the open collar reads on the normal sidewalk approach, including the 9 m walking-camera view. Shape the folds slightly forward of the undershirt so the collar reads at three-quarter angles. Keep the sleeve and neck joins, original fit, and one skinned surface with no added polygons.
 
-Give the crossbody commuter a partially zipped shell with a short collar, a small zipper pull, and angled pocket welts. Keep the shoulder strap over the cloth, and use a shallow seam instead of extra geometry at the back yoke.
+Give the crossbody commuter a partially zipped shell with a short collar, a small zipper pull, and angled pocket welts. Keep the shoulder strap over the cloth, and use a shallow seam instead of extra geometry at the back yoke. Let a folded rain hood rest on the rear shoulders, using the existing cloth surface and a shaded crease above the yoke. Leave the front opening, neckline and strap placement intact.
 
 Give the dock worker a short-sleeved crew tee with slate panels running over both shoulders into the sleeves, leaving a clay-colored front and back. Keep the hem, short cuff edges and bare-elbow motion intact. Verify the color and shape in the ordinary shaded Mercado pass from behind, during the turn, and walking back toward the camera.
 

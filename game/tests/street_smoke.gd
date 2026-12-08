@@ -1838,6 +1838,17 @@ func _verify_commuter_shell(model: StreetHuman) -> bool:
 	for pocket in [Vector2i(59, 63), Vector2i(83, 63)]:
 		if map.get_pixelv(pocket).get_luminance() > map.get_pixel(pocket.x + 5, pocket.y).get_luminance() - 0.05:
 			return _fail("A commuter jacket pocket welt is missing from the front")
+	var mesh_vertices := torso.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var hood_depth := 0.0
+	for v in mesh_vertices:
+		if v.y > 1.40 and v.y < 1.425 and absf(v.x) < 0.010:
+			hood_depth = maxf(hood_depth, v.z)
+	var crease := map.get_pixel(24, 13).get_luminance()
+	var folds := minf(map.get_pixel(18, 13).get_luminance(), map.get_pixel(29, 13).get_luminance())
+	if torso.mesh.get_faces().size() != 288 * 3 or hood_depth < 0.130 or hood_depth > 0.143 or folds - crease < 0.20:
+		return _fail("The commuter hood should fold off the rear shoulder without adding cloth faces.")
+	print("Commuter hood: %.1f mm back depth on the unchanged 288-triangle torso." % (hood_depth * 1000.0))
+	print("GSA_OTA_COMMUTER_FOLDED_HOOD_PASS")
 	print("GSA_OTA_COMMUTER_SHELL_PASS")
 	return true
 
