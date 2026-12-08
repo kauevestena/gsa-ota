@@ -40,6 +40,12 @@ func _run() -> void:
 			absf(outline.position.z) > 1.985 or outline.end.z > 1.985:
 		_fail("Depot van escaped the original horizontal traffic envelope or single-shell budget")
 		return
+	if triangles != 782:
+		_fail("The delivery fascia must keep the van’s original one-surface triangle budget")
+		return
+	if not _verify_delivery_fascia(shell):
+		_fail("The delivery van needs upright lamps, stacked indicators and a wide front grille")
+		return
 	var survey: Node3D = current_scene.get_node("SurveyCar")
 	var walker: Node3D = current_scene.get_node("Walker")
 	for frame in 15:
@@ -90,6 +96,41 @@ func _run() -> void:
 		print("GSA_OTA_MOVING_DEPOT_VAN_PASS")
 		print("GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS")
 		quit()
+
+func _verify_delivery_fascia(shell: MeshInstance3D) -> bool:
+	# Inspect the built mesh rather than the source drawing parameters.
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var verts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var grille := AABB()
+	var lamp := [AABB(), AABB()]
+	var amber := [AABB(), AABB()]
+	var counts := [0, 0, 0, 0, 0]
+	for i in verts.size():
+		var p := verts[i]
+		if p.z < -1.878 or p.z > -1.864:
+			continue
+		var side := int(p.x > 0)
+		if colors[i].is_equal_approx(Color("#343a37")):
+			grille = AABB(p, Vector3.ZERO) if counts[0] == 0 else grille.expand(p)
+			counts[0] += 1
+		elif colors[i].is_equal_approx(Color("#ddd8be")):
+			lamp[side] = AABB(p, Vector3.ZERO) if counts[side + 1] == 0 else lamp[side].expand(p)
+			counts[side + 1] += 1
+		elif colors[i].is_equal_approx(Color("#be8145")):
+			amber[side] = AABB(p, Vector3.ZERO) if counts[side + 3] == 0 else amber[side].expand(p)
+			counts[side + 3] += 1
+	if counts.min() < 4 or grille.size.x < 1.28:
+		return false
+	for side in 2:
+		var lens: AABB = lamp[side]
+		var turn: AABB = amber[side]
+		if lens.size.y < 0.106 or lens.size.x > 0.166 or turn.end.y >= lens.position.y or \
+				not is_equal_approx(turn.position.x, lens.position.x) or not is_equal_approx(turn.size.x, lens.size.x):
+			return false
+	print("GSA_OTA_DELIVERY_VAN_FASCIA_PASS")
+	return true
+
 
 func _fail(message: String) -> void:
 	push_error(message)

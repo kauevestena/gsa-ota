@@ -56,8 +56,52 @@ func _run() -> void:
 						return
 		if not _stock_control and side == 1 and not await _verify_roll(car):
 			return
+	if not _output.is_empty() and not _stock_control and not await _capture_oncoming_van():
+		return
 	print("GSA_OTA_TRAFFIC_ART_PASS")
 	quit()
+
+
+func _capture_oncoming_van() -> bool:
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker := current_scene.get_node("Walker") as CharacterBody3D
+	var van := current_scene.get_node_or_null("TrafficDockVan") as CharacterBody3D
+	if van == null:
+		return _fail("The live delivery van is missing")
+	walker.global_position = WALKER_MARKS[1]
+	var camera := root.get_camera_3d()
+	var draw := RenderingServer.render_loop_enabled
+	RenderingServer.render_loop_enabled = false
+	for tick in range(1800):
+		await physics_frame
+		var center := van.global_position + Vector3.UP * 0.20
+		var depth := -(camera.global_transform.affine_inverse() * center).z
+		if depth < 8.0 or depth > 12.0:
+			continue
+		var facing := (-van.global_basis.z).dot(center.direction_to(camera.global_position))
+		var screen := camera.unproject_position(center)
+		if facing < 0.78 or not root.get_visible_rect().grow(-150.0).has_point(screen):
+			continue
+		if absf(screen.x - camera.unproject_position(walker.global_position).x) < 85.0:
+			continue
+		var ray := PhysicsRayQueryParameters3D.create(camera.global_position, center)
+		ray.exclude = [van.get_rid()]
+		if not van.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			continue
+		RenderingServer.render_loop_enabled = draw
+		if not _verify_camera_view(van):
+			return false
+		await RenderingServer.frame_post_draw
+		if not _save_capture("traffic-delivery-front.png"):
+			return false
+		print("Delivery van approaching: %.2f m, facing %.3f, normal walker camera." % [depth, facing])
+		print("GSA_OTA_LIVE_DELIVERY_FASCIA_PASS")
+		return true
+	RenderingServer.render_loop_enabled = draw
+	return _fail("The ordinary east lane did not yield a readable delivery-van front")
 
 
 func _verify_art(car: CharacterBody3D, side: int) -> bool:

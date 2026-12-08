@@ -34,7 +34,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 		_delivery_cabin()
 	else:
 		_greenhouse(hatch, wagon)
-	_fascia(hatch, wagon)
+	_fascia(hatch, wagon, delivery)
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
@@ -422,7 +422,7 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
 
 
-func _fascia(hatch: bool, wagon: bool) -> void:
+func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 	var front := -1.866 if hatch else -1.936
 	var rear := 1.826 if hatch else 1.936
 	var lip := 0.719 if hatch else 0.752
@@ -434,8 +434,14 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 		else:
 			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
 			_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
-	_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
-	_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
+	if delivery:
+		# A single molded mask contains the van's upright lamps. Reuse
+		# the two grille quads and the same lens quads as the hatchback.
+		_flat_panel(-0.687, 0.687, -0.028, 0.134, front, Color("#343a37"), Vector3.FORWARD)
+		_flat_panel(-0.420, 0.420, 0.061, 0.088, front - 0.002, Color("#77796b"), Vector3.FORWARD)
+	else:
+		_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
+		_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
 	if wagon:
@@ -446,10 +452,15 @@ func _fascia(hatch: bool, wagon: bool) -> void:
 		var head_in := 0.416 if hatch else 0.366
 		var head_out := 0.655 if hatch else 0.676
 		var top := 0.106 if hatch else 0.124
-		_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
-		_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
-		_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
-			Color("#b2814e"), Vector3.FORWARD)
+		if delivery:
+			_flat_panel(side * 0.495, side * 0.647, 0.011, 0.128, front - 0.006, Color("#ddd8be"), Vector3.FORWARD)
+			_flat_panel(side * 0.506, side * 0.636, 0.082, 0.120, front - 0.008, Color("#efebd7"), Vector3.FORWARD)
+			_flat_panel(side * 0.495, side * 0.647, -0.027, 0.006, front - 0.009, Color("#be8145"), Vector3.FORWARD)
+		else:
+			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
+			_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
+			_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
+				Color("#b2814e"), Vector3.FORWARD)
 		if wagon:
 			_wagon_tail_stack(side, rear)
 		else:

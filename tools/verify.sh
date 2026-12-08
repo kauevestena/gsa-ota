@@ -126,6 +126,7 @@ grep -Fxq 'GSA_OTA_VEHICLE_ROAD_CONTACT_PASS' "$evidence/vehicle-road-contact.lo
 run resident-shoe-contact.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/resident_shoe_contact_smoke.gd
 grep -Fxq "GSA_OTA_RESIDENT_SHOE_CONTACT_PASS" "$evidence/resident-shoe-contact.log"
 grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"
+grep -Fxq 'GSA_OTA_DELIVERY_VAN_FASCIA_PASS' "$evidence/traffic-loop.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
 grep -Fxq 'GSA_OTA_CHASE_CORNER_PASS' "$evidence/chase-corner.log"
 run walk-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_camera_corner_smoke.gd
