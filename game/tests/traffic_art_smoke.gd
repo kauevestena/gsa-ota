@@ -26,7 +26,7 @@ func _run() -> void:
 	if not _output.is_empty() and DisplayServer.get_name() == "headless":
 		_fail("Traffic art screenshot requires an actual renderer")
 		return
-	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels() or not _verify_delivery_steel_rims()):
+	if not _stock_control and (not _verify_sky_cue_pane_mask() or not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims()):
 		return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -141,6 +141,42 @@ func _verify_delivery_steel_rims() -> bool:
 		return _fail("Delivery wheels changed their rotating fan count.")
 	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
 	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_delivery_rear_panels() -> bool:
+	var base := Color("#8a9986")
+	var panel := base.lerp(Color("#bab29c"), 0.69)
+	var car := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, base)
+	var arrays := car.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var coords := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counts := Vector2i.ZERO
+	var valid := true
+	for i in range(0, indices.size(), 3):
+		var marked := 0
+		var door := -1
+		for j in 3:
+			var k := indices[i + j]
+			var col := colors[k]
+			if maxf(absf(col.r - panel.r), maxf(absf(col.g - panel.g), absf(col.b - panel.b))) > 1.0 / 255.0:
+				continue
+			marked += 1
+			var v := positions[k]
+			var side := int(v.x > 0.0)
+			valid = valid and (door < 0 or door == side) and col.a == 1.0 and normals[k].z > 0.99 and 				coords[k].is_equal_approx(Glass.SOLID_UV) and absf(v.x) > 0.050 and absf(v.x) < 0.700 and 				v.y > 0.36 and v.y < 0.79 and v.z > 1.70 and v.z < 1.77
+			door = side
+		valid = valid and (marked == 0 or marked == 3)
+		if marked == 3:
+			counts[door] += 1
+	car.free()
+	if not valid or counts != Vector2i(2, 2):
+		return _fail("Delivery rear wear needs two opaque triangles per door, off the central seam.")
+	print("Delivery doors: separate inset paint on four existing barn-door triangles.")
+	print("GSA_OTA_DELIVERY_REAR_PANELS_PASS")
 	return true
 
 

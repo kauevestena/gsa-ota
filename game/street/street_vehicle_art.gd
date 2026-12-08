@@ -317,6 +317,10 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	var panel := _paint.darkened(0.055)
 	if absf(outward.x) > 0.9:
 		panel = _paint.lerp(Color("#b9b2a2"), 0.63)
+	elif outward.z > 0.9:
+		# The pressed rear door panels sit in a body-coloured frame.
+		# Use the same faded cargo finish, with the door split intact.
+		panel = _paint.lerp(Color("#bab29c"), 0.69)
 	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
 
 
