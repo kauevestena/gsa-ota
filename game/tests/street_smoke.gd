@@ -2907,8 +2907,10 @@ func _verify_foot_contacts() -> bool:
 	var max_ground_gap := 0.0
 	var max_clearance := 0.0
 	var intervals := 0
+	var normalized_clearances := PackedFloat32Array()
 	for actor: Pedestrian in current_scene.get_node("Pedestrians").get_children():
 		var model := actor._avatar
+		var individual_clearance := 0.0
 		for index in actor._legs.size():
 			var leg := actor._legs[index]
 			var return_offset := leg.starts_at
@@ -2930,15 +2932,23 @@ func _verify_foot_contacts() -> bool:
 							max_slide = maxf(max_slide, sole.distance_to(previous[side]))
 							intervals += 1
 					else:
-						max_clearance = maxf(max_clearance, minf(toe_gap, heel_gap))
+						var clearance := minf(toe_gap, heel_gap)
+						max_clearance = maxf(max_clearance, clearance)
+						individual_clearance = maxf(individual_clearance, clearance / model.scale.y)
 					if minf(toe_gap, heel_gap) < -0.003:
 						return _fail("A pedestrian's shoe passed through the sidewalk")
 					previous[side] = sole
 					previous_stance[side] = in_stance
+		normalized_clearances.append(individual_clearance)
 		actor._sample_pose(actor._elapsed)
 	if intervals < 800 or max_slide > 0.001 or max_ground_gap > 0.001 or max_clearance < 0.085:
 		return _fail("Sidewalk gait measured %.5f m slide, %.5f m ground gap, %.5f m swing over %d pairs" %
 			[max_slide, max_ground_gap, max_clearance, intervals])
+	if normalized_clearances.size() != 5 or normalized_clearances[2] - normalized_clearances[0] < 0.023:
+		return _fail("Older resident and dock worker need visibly distinct swing while planted stance stays fixed")
+	print("Resident swing style: older resident %.1f mm, dock worker %.1f mm at the same scale." %
+		[normalized_clearances[0] * 1000.0, normalized_clearances[2] * 1000.0])
+	print("GSA_OTA_RESIDENT_SWING_STYLE_PASS")
 	print("GSA_OTA_PLANTED_FOOTFALLS_PASS")
 	print("Sidewalk stance slide %.5f m, ground gap %.5f m, swing clearance %.3f m over %d stance pairs" %
 		[max_slide, max_ground_gap, max_clearance, intervals])

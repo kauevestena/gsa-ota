@@ -38,6 +38,13 @@ const WALK_STYLES := [
 ]
 const WALK_WEIGHT_SHIFT := [0.92, 0.76, 1.16, 0.98, 0.70]
 const WALK_HIP_TURN := [0.070, 0.086, 0.118, 0.102, 0.059]
+# (Swing lift metres, toe roll radians, bias of the swing peak.) Keep
+# distinct resident swing styles while sharing the same stance geometry.
+const RESIDENT_SWING := [
+	Vector3(0.091, 0.105, -0.16), Vector3(0.100, 0.125, 0.13),
+	Vector3(0.123, 0.156, 0.04), Vector3(0.113, 0.142, 0.11),
+	Vector3(0.102, 0.121, -0.08),
+]
 const WALK_ELBOW_BIAS := [
 	Vector2.ZERO, Vector2(0.34, 0.012), Vector2(0.028, 0.034),
 	Vector2(0.17, 0.19), Vector2(0.065, 0.056),
@@ -762,8 +769,11 @@ func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, m
 		var swing := inverse_lerp(STANCE_FRACTION, 1.0, phase)
 		track = lerpf(step_start, step_end, smoothstep(0.0, 1.0, swing))
 		var length_ratio := minf(absf(step_end - step_start) / middle, 1.0)
-		lift = 0.105 * length_ratio * pow(sin(PI * swing), 2.0)
-		roll = 0.13 * length_ratio * sin(TAU * swing) * sin(PI * swing)
+		var profile: Vector3 = RESIDENT_SWING[variant % RESIDENT_SWING.size()]
+		var arc := sin(PI * swing)
+		# Preserve exact planted targets and zero-height transition endpoints.
+		lift = profile.x * length_ratio * arc * arc * (1.0 + profile.z * cos(PI * swing))
+		roll = profile.y * length_ratio * sin(TAU * swing) * arc
 	var hip := _hips[side].position
 	var target := Transform3D(Basis(Vector3.RIGHT, roll), Vector3(hip.x, SOLE_HEIGHT + lift, hip.z + travel - track))
 	return global_transform * target
