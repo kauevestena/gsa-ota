@@ -2,14 +2,17 @@ extends "res://tests/jog_stop_smoke.gd"
 ## Sweep pace-change phases with the production floor, camera and keyboard.
 ## Remove only moving traffic so the same diagonal stays clear in every trial.
 
+const AmbientTraffic = preload("res://street/ambient_car.gd")
+
 func _run() -> void:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var walker: Walker = current_scene.get_node("Walker")
-	for traffic in ["TrafficWest", "TrafficEast"]:
-		current_scene.get_node(traffic).queue_free()
+	for actor in current_scene.get_children():
+		if actor is AmbientTraffic:
+			actor.queue_free()
 	await physics_frame
 	var camera := root.get_camera_3d()
 	for start_walk in [false, true]:

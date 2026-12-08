@@ -241,6 +241,7 @@ func _start_traffic() -> void:
 	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
 	_spawn_traffic("TrafficWest", route, 0.91, "#815c50", AmbientCar.VehicleArt.Style.HATCHBACK)
 	_spawn_traffic("TrafficEast", route, 0.47, "#667782", AmbientCar.VehicleArt.Style.SEDAN)
+	_spawn_traffic("TrafficDockVan", route, 0.19, "#8a9986", AmbientCar.VehicleArt.Style.DELIVERY)
 
 
 func _traffic_corner(route: Curve3D, where: Vector3, direction: Vector3) -> void:

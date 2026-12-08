@@ -32,6 +32,8 @@ func _build_visual() -> void:
 	_shell = VehicleArt.new().make_car(body_style, Color(body_paint))
 	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.07)
 	_shell.name = "TrafficSedan" if body_style == VehicleArt.Style.SEDAN else "TrafficHatchback"
+	if body_style == VehicleArt.Style.DELIVERY:
+		_shell.name = "TrafficDelivery"
 	_shell.set_instance_shader_parameter(&"brake_level", 0.0)
 	add_child(_shell)
 

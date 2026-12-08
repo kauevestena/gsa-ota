@@ -2,7 +2,7 @@ extends RefCounted
 ## Original early-1990s bodywork for background traffic. No part of this
 ## presentation mesh is used by traffic collision, steering, or MMS.
 
-enum Style { SEDAN, HATCHBACK, WAGON }
+enum Style { SEDAN, HATCHBACK, WAGON, DELIVERY }
 
 const Glass = preload("res://street/street_traffic_glass.gd")
 const Finish = preload("res://street/street_traffic_finish.gdshader")
@@ -24,10 +24,14 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_uv2(Vector2.RIGHT)
-	var hatch := style == Style.HATCHBACK
+	var delivery := style == Style.DELIVERY
+	var hatch := style == Style.HATCHBACK or delivery
 	var wagon := style == Style.WAGON
 	_body(hatch, not wagon)
-	_greenhouse(hatch, wagon)
+	if delivery:
+		_delivery_cabin()
+	else:
+		_greenhouse(hatch, wagon)
 	_fascia(hatch, wagon)
 	if wagon:
 		_wagon_roof_bars()
@@ -204,6 +208,73 @@ func _lower_edge(at: Vector2, z: float, side: float) -> Vector3:
 			rise = maxf(rise, HUB_Y + ARCH_RADIUS * sqrt(maxf(0.0, 1.0 - span * span)))
 	var inward := 0.049 if rise < -0.242 else 0.028
 	return Vector3((at.x - inward) * side, rise, z)
+
+
+func _delivery_cabin() -> void:
+	# A short commercial body on the hatchback floor and wheelbase.
+	# The cabin and empty panel quarters share the ambient material.
+	var deck := 0.264
+	var sill := PackedVector3Array([
+		Vector3(-0.744, deck, -1.02), Vector3(0.744, deck, -1.02),
+		Vector3(0.747, deck, 1.77), Vector3(-0.747, deck, 1.77)])
+	var eave := PackedVector3Array([
+		Vector3(-0.670, 0.860, -0.52), Vector3(0.670, 0.860, -0.52),
+		Vector3(0.690, 0.860, 1.72), Vector3(-0.690, 0.860, 1.72)])
+	var roof := PackedVector3Array([
+		Vector3(-0.590, 0.924, -0.42), Vector3(0.590, 0.924, -0.42),
+		Vector3(0.610, 0.924, 1.61), Vector3(-0.610, 0.924, 1.61)])
+	_quad(roof[0], roof[1], roof[2], roof[3], _paint.lightened(0.125), Vector3.UP)
+	for edge in 4:
+		var next := (edge + 1) % 4
+		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
+		_quad(eave[edge], eave[next], roof[next], roof[edge], _paint.lightened(0.086),
+			(outward + Vector3.UP).normalized())
+		var a := sill[edge]
+		var b := sill[next]
+		var c := eave[next]
+		var d := eave[edge]
+		if edge == 0:
+			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT)
+		elif edge % 2 == 1:
+			# A single framed door window, then fully opaque cargo panels.
+			var low_front := a if edge == 1 else b
+			var low_rear := b if edge == 1 else a
+			var high_front := d if edge == 1 else c
+			var high_rear := c if edge == 1 else d
+			var door_end := low_front.lerp(low_rear, 0.43)
+			var pillar_end := high_front.lerp(high_rear, 0.40)
+			_window(low_front, door_end, pillar_end, high_front, outward, 0.10,
+				Glass.Pane.SIDE_FRONT, edge == 3)
+			_cargo_panel(door_end, low_rear, high_rear, pillar_end, outward)
+		else:
+			# Rear barn doors and a central dark shut line at the same surface.
+			var low0 := a.lerp(b, 0.494)
+			var low1 := a.lerp(b, 0.506)
+			var high0 := d.lerp(c, 0.494)
+			var high1 := d.lerp(c, 0.506)
+			_cargo_panel(a, low0, high0, d, outward)
+			_cargo_panel(low1, b, c, high1, outward)
+			_quad(low0, low1, high1, high0, TRIM, outward)
+
+
+func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+	# Stamped inset and wide dark rub strip; still one opaque paint surface.
+	var strip_base_a := a.lerp(d, 0.16)
+	var strip_base_b := b.lerp(c, 0.16)
+	var strip_top_a := a.lerp(d, 0.23)
+	var strip_top_b := b.lerp(c, 0.23)
+	var rim_a := a.lerp(b, 0.08).lerp(d.lerp(c, 0.08), 0.36)
+	var rim_b := b.lerp(a, 0.08).lerp(c.lerp(d, 0.08), 0.36)
+	var rim_c := c.lerp(d, 0.08).lerp(b.lerp(a, 0.08), 0.17)
+	var rim_d := d.lerp(c, 0.08).lerp(a.lerp(b, 0.08), 0.17)
+	var inset := -outward * 0.009
+	_quad(a, b, strip_base_b, strip_base_a, _paint, outward)
+	_quad(strip_base_a, strip_base_b, strip_top_b, strip_top_a, TRIM, outward)
+	_quad(strip_top_a, strip_top_b, rim_b + inset, rim_a + inset, _paint.lightened(0.06), outward)
+	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, _paint, outward)
+	_quad(c, d, rim_d + inset, rim_c + inset, _paint.darkened(0.10), outward)
+	_quad(d, strip_top_a, rim_a + inset, rim_d + inset, _paint, outward)
+	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, _paint.darkened(0.055), outward)
 
 
 func _greenhouse(hatch: bool, wagon: bool) -> void:
