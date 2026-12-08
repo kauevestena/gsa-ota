@@ -825,10 +825,37 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			print("Commuter crown: %.1f mm high, %.1f mm wide" % [high.y * 1000.0, (high.x - low.x) * 1000.0])
 			shaped = high.x - low.x > 0.165 and high.y > 0.243 and high.y < 0.256 and \
 				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
-		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260
+		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260 and _verify_dock_knit_cap(crown)
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
+
+
+func _verify_dock_knit_cap(crown: Node3D) -> bool:
+	var cap := crown.get_node_or_null("FoldedKnitCap") as MeshInstance3D
+	if cap == null or crown.get_child_count() != 1 or cap.mesh.get_surface_count() != 1 or cap.mesh.get_faces().size() != 648:
+		return _fail("The dock worker's folded knit cap must be one 216-triangle shell")
+	var arrays := cap.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var front := INF
+	var back := INF
+	var seam := INF
+	var knit := -INF
+	for i in points.size():
+		var v := points[i]
+		if v.z < -0.084:
+			front = minf(front, v.y)
+		elif v.z > 0.085:
+			back = minf(back, v.y)
+		if v.y > 0.156 and v.y < 0.169:
+			seam = minf(seam, colors[i].get_luminance())
+		if v.y > 0.212:
+			knit = maxf(knit, colors[i].get_luminance())
+	if front - back < 0.009 or front - back > 0.014 or knit - seam < 0.085:
+		return _fail("The cuff lost its shaped brim or darker fold")
+	print("GSA_OTA_DOCK_KNIT_CAP_PASS")
+	return true
 
 
 func _verify_field_cap(crown: Node3D) -> bool:

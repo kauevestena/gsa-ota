@@ -1329,15 +1329,7 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 				Vector4(0.235, 0.029, 0.033, 0.006), Vector4(0.246, 0.005, 0.006, 0.006)],
 				paint, 2, 24)
 		3:
-			var knit := _material(Color("#56535b"))
-			_form(crown, Vector3.ZERO, [
-				Vector4(0.129, 0.084, 0.092, 0.002), Vector4(0.160, 0.092, 0.099, 0.004),
-				Vector4(0.207, 0.081, 0.084, 0.011), Vector4(0.241, 0.051, 0.060, 0.016),
-				Vector4(0.251, 0.006, 0.012, 0.016)], knit, 12)
-			_form(crown, Vector3.ZERO, [
-				Vector4(0.122, 0.081, 0.090, 0.000), Vector4(0.130, 0.088, 0.096, 0.002),
-				Vector4(0.152, 0.093, 0.101, 0.004), Vector4(0.158, 0.089, 0.098, 0.004)],
-				_material(Color("#49474f")), 12)
+			_dock_knit_cap(crown)
 		4:
 			_hair_shell(crown, [
 				Vector4(0.113, 0, 0, 0), Vector4(0.165, 0, 0, 0),
@@ -1360,6 +1352,66 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
 				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
 				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
+
+
+func _dock_knit_cap(parent: Node3D) -> void:
+	# Let the cuff roll into a soft crown. One continuous shaded shell
+	# replaces the overlapping cap and band without adding triangles.
+	var rings: Array[Vector4] = [
+		Vector4(0.121, 0.081, 0.091, 0.001),
+		Vector4(0.127, 0.088, 0.098, 0.002),
+		Vector4(0.143, 0.093, 0.101, 0.004),
+		Vector4(0.157, 0.092, 0.098, 0.004),
+		Vector4(0.162, 0.087, 0.096, 0.006),
+		Vector4(0.184, 0.088, 0.093, 0.009),
+		Vector4(0.216, 0.074, 0.081, 0.014),
+		Vector4(0.239, 0.053, 0.058, 0.019),
+		Vector4(0.251, 0.007, 0.010, 0.021)]
+	var tones := PackedColorArray([Color("#42404c"), Color("#535260"), Color("#575665"),
+		Color("#51505f"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
+		Color("#64636f"), Color("#615f6b")])
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in rings.size() - 1:
+		for slice in 12:
+			var corners := [Vector2i(row, slice), Vector2i(row, slice + 1),
+				Vector2i(row + 1, slice + 1), Vector2i(row + 1, slice)]
+			for i in [0, 1, 2, 0, 2, 3]:
+				var corner: Vector2i = corners[i]
+				var row_id := corner.x
+				var angle := TAU * corner.y / 12.0
+				var before := maxi(0, row_id - 1)
+				var after := mini(rings.size() - 1, row_id + 1)
+				var at := _knit_cap_point(rings[row_id], angle, row_id)
+				var rise := (at - _knit_cap_point(rings[before], angle, before)).normalized() + \
+					(_knit_cap_point(rings[after], angle, after) - at).normalized()
+				var sweep := _knit_cap_point(rings[row_id], angle + 0.003, row_id) - \
+					_knit_cap_point(rings[row_id], angle - 0.003, row_id)
+				var yarn := 0.025 * (0.5 + 0.5 * cos(6.0 * angle))
+				builder.set_normal(rise.cross(sweep).normalized())
+				builder.set_color(tones[row_id].lightened(yarn))
+				builder.add_vertex(at)
+	for row in [0, rings.size() - 1]:
+		for slice in 12:
+			var a := TAU * slice / 12.0
+			var b := TAU * (slice + 1) / 12.0
+			var center := _knit_cap_point(Vector4(rings[row].x, 0, 0, rings[row].w), 0.0, row)
+			_cap_triangle(builder, center,
+				_knit_cap_point(rings[row], a, row), _knit_cap_point(rings[row], b, row),
+				Vector3.DOWN if row == 0 else Vector3.UP, tones[row])
+	var cloth := _material(Color.WHITE)
+	cloth.vertex_color_use_as_albedo = true
+	cloth.vertex_color_is_srgb = true
+	_finish_form(builder, parent, Vector3.ZERO, cloth).name = "FoldedKnitCap"
+
+
+func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
+	var point := _vertex(ring, angle)
+	# The cuff rises over the eyes and dips toward the nape.
+	var rise := -0.0058 * sin(angle) * (1.0 - smoothstep(2.0, 7.0, float(row)))
+	point.y += rise
+	point.x += -0.009 * smoothstep(4.0, 8.0, float(row))
+	return point
 
 
 # One low-resolution cloth mesh: softly rounded crown, curved visor, and
