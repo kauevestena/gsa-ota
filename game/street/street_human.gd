@@ -192,8 +192,10 @@ func _ready() -> void:
 		for ring in torso_rings:
 			atlas_rows.append(ring.x)
 		_shape_chore_coat(torso_rings)
-	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true,
-		_vest_relief if surveyor else (_work_collar_relief if coat else Callable()), atlas_rows)
+	var relief := _vest_relief if surveyor else (_work_collar_relief if coat else Callable())
+	if not surveyor and top_style == 1:
+		relief = _commuter_hood_relief
+	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, relief, atlas_rows)
 	var lower_bound := 0.748 if coat else 0.82
 	_attach_cloth(torso, _waist_rig, "StreetTorso",
 		AABB(Vector3(-0.28, lower_bound, -0.22), Vector3(0.56, 1.52 - lower_bound, 0.44)))
@@ -497,6 +499,15 @@ func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2) -> Vecto
 	var opening := 1.0 - smoothstep(0.0, 8.0, x)
 	var fold := smoothstep(0.0, 8.0, x) * (1.0 - smoothstep(8.0, 16.0, x))
 	point.z += (0.020 * opening - 0.014 * fold) * height
+	return point
+
+
+func _commuter_hood_relief(point: Vector3, angle: float, _bounds: Vector2) -> Vector3:
+	# Rest the folded hood against the back instead of growing a rigid collar.
+	# The neckline, front and sleeve seams stay on their original rings.
+	var rear := smoothstep(0.66, 0.94, sin(angle))
+	var drape := smoothstep(1.319, 1.410, point.y) * (1.0 - smoothstep(1.423, 1.467, point.y))
+	point.z += 0.043 * rear * drape
 	return point
 
 

@@ -331,6 +331,17 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 		_block(img, x, y, 1, 2, seam)
 		_block(img, x, y - 1, 1, 1, fold)
 
+	# Broad soft hood cloth under the neck; leave the lower yoke seam intact.
+	for y in range(3, 24):
+		var half := roundi(3.0 + 10.0 * sin(PI * float(y) / 25.0))
+		for x in range(24 - half, 25 + half):
+			var edge := absf(float(x - 24)) / maxf(1.0, float(half))
+			var rim := smoothstep(0.58, 0.91, edge)
+			var ridge := (1.0 - smoothstep(0.04, 0.36, edge)) * smoothstep(5.0, 12.0, y)
+			var washed := base.lerp(Color("#8aa0a8"), 0.74 * (1.0 - ridge))
+			var tone := washed.darkened(0.12 * rim + 0.25 * ridge)
+			img.set_pixel(x, y, tone)
+
 
 static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
 	# Separate the old jacket from its faded undershirt with a wide collar
