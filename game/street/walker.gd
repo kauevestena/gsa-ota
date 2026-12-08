@@ -339,6 +339,13 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 		if on_ground and not _in_stance[side]:
 			_shoe_held[side] = alignment > 0.94
 			_planted_shoes[side] = nominal
+			if _shoe_held[side] and _pace_recovery > 0.0:
+				# Save the visible floor-corrected plant, not a dipped
+				# sample that would reappear once pace recovery expires.
+				var sole := nominal * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+				var under := _avatar.global_position.y - sole.y
+				if under > 0.0002:
+					_planted_shoes[side].origin.y += under
 		_in_stance[side] = on_ground
 		if not on_ground:
 			_shoe_held[side] = false
