@@ -92,6 +92,7 @@ func _build_visual() -> void:
 		_build_front_doors(floor_profile, body_profile, belt_profile, belt_paint)
 		_build_cabin()
 		_build_equipment_tray(_body_surface)
+		_build_hatch_wiper(_body_surface)
 	else:
 		_hull(floor_profile, body_profile, body_paint)
 		_hull(body_profile, belt_profile, belt_paint)
@@ -444,6 +445,33 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose()
 	_driver.visible = occupied
+
+
+func _build_hatch_wiper(mesh: SurfaceTool) -> void:
+	# A parked arm follows the backlight rake without obscuring the
+	# equipment tray or breaking the existing opaque body batch.
+	var pivot := Vector2(0.43, 0.325)
+	var joint := Vector2(0.152, 0.419)
+	_hatch_wiper_strip(mesh, pivot, joint, 0.025, 0.006, Color("#3c433e"))
+	_hatch_wiper_strip(mesh, Vector2(-0.275, 0.389), Vector2(0.238, 0.425), 0.028, 0.012, Color("#303631"))
+	_hatch_wiper_strip(mesh, Vector2(-0.243, 0.394), Vector2(0.216, 0.426), 0.010, 0.015, Color("#535c52"))
+	# Square drive cap, kept within the fixed pane and hatch lip.
+	var left := pivot - Vector2(0.043, 0.0)
+	var right := pivot + Vector2(0.043, 0.0)
+	_hatch_wiper_strip(mesh, left, right, 0.050, 0.010, Color("#303630"))
+
+
+func _hatch_wiper_strip(mesh: SurfaceTool, a: Vector2, b: Vector2,
+		width: float, proud: float, paint: Color) -> void:
+	var edge := (b - a).orthogonal().normalized() * width * 0.5
+	_rear_quad(mesh, _hatch_wiper_point(a - edge, proud), _hatch_wiper_point(b - edge, proud),
+		_hatch_wiper_point(b + edge, proud), _hatch_wiper_point(a + edge, proud),
+		paint, Vector3(0.0, 0.24, 0.448))
+
+
+func _hatch_wiper_point(point: Vector2, proud: float) -> Vector3:
+	var rear := lerpf(1.36, 1.12, inverse_lerp(0.278, 0.726, point.y))
+	return Vector3(point.x, point.y, rear + proud)
 
 
 func _build_equipment_tray(mesh: SurfaceTool) -> void:
