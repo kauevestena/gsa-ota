@@ -480,6 +480,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		var forward := Vector3.BACK * end
 		if not hatch and not wagon and end < 0.0:
 			_sedan_bumper_front(z)
+		elif hatch and not delivery and end < 0.0:
+			_hatch_bumper_front(z)
 		else:
 			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
 			_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
@@ -523,6 +525,24 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_wagon_tail_stack(side, rear)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _hatch_bumper_front(front: float) -> void:
+	# The compact has a short rounded plastic lip, not the sedan's broad
+	# separate trim band. Keep the nose depth, the air slot and the lamps.
+	var widths := PackedFloat32Array([-0.812, -0.718, -0.576, 0.576, 0.718, 0.812])
+	var depths := PackedFloat32Array([0.108, -0.014, -0.022, -0.022, -0.014, 0.108])
+	for i in widths.size() - 1:
+		var a := Vector3(widths[i], 0.0, front + depths[i])
+		var b := Vector3(widths[i + 1], 0.0, front + depths[i + 1])
+		var facing := Vector3((b.z - a.z) / maxf(b.x - a.x, 0.001), 0.0, -1.0).normalized()
+		_quad(a + Vector3(0, -0.075, 0), b + Vector3(0, -0.075, 0),
+			b + Vector3(0, -0.044, 0.014), a + Vector3(0, -0.044, 0.014),
+			Color("#787269"), facing + Vector3.UP)
+		_bumper_return(a, b, Vector2(-0.129, -0.075), Vector2(-0.129, -0.075), Color("#444841"), facing)
+		_quad(a + Vector3(0, -0.158, 0.015), b + Vector3(0, -0.158, 0.015),
+			b + Vector3(0, -0.129, 0), a + Vector3(0, -0.129, 0),
+			TRIM.darkened(0.17), facing + Vector3.DOWN)
 
 
 func _sedan_bumper_front(front: float) -> void:

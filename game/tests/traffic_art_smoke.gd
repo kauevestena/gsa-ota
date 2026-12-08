@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [768, 762]
+const SHELL_TRIANGLES := [794, 762]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -270,7 +270,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
-	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body)):
+	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or not _verify_hatch_bumper(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -358,6 +358,52 @@ func _verify_hatch_crown(body: MeshInstance3D) -> bool:
 		return _fail("The hatchback needs a 24-triangle crown with 83 mm of clearance above its original roof.")
 	print("Hatch crown: 83 mm rise above fixed glass seams, one opaque surface.")
 	print("GSA_OTA_HATCH_CROWN_PASS")
+	return true
+
+
+func _verify_hatch_bumper(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var tones := PackedColorArray([Color("#787269"), Color("#444841"), Color("#323633").darkened(0.17)])
+	var strip_counts := Vector3i.ZERO
+	var tips := Vector2.ZERO
+	var front := INF
+	for i in range(0, indices.size(), 3):
+		var corner_count := 0
+		var strip := -1
+		for j in 3:
+			var k := indices[i + j]
+			var v := positions[k]
+			if v.y < -0.159 or v.y > -0.043 or v.z < -1.889 or v.z > -1.740:
+				continue
+			var selected := -1
+			for t in tones.size():
+				if Vector3(colors[k].r, colors[k].g, colors[k].b).distance_to(Vector3(tones[t].r, tones[t].g, tones[t].b)) < 0.006:
+					selected = t
+			if selected < 0:
+				continue
+			if normals[k].z >= 0.0 or tags[k] != Vector2(1, 0) or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _fail("The compact bumper lost its forward normals or entered a wheel or glass pass.")
+			if strip >= 0 and strip != selected:
+				return _fail("The bumper bevel and center band need separate faces.")
+			strip = selected
+			corner_count += 1
+			front = minf(front, v.z)
+			if v.z > -1.774:
+				tips[int(v.x > 0.0)] = maxf(tips[int(v.x > 0.0)], absf(v.x))
+		if corner_count == 3:
+			strip_counts[strip] += 1
+		elif corner_count != 0:
+			return _fail("The compact bumper treatment spilled beyond its own shell.")
+	if strip_counts != Vector3i(10, 10, 10) or not tips.is_equal_approx(Vector2(0.812, 0.812)) or not is_equal_approx(front, -1.888):
+		return _fail("The hatch needs three connected bumper runs, two corner returns and the same nose depth.")
+	print("Compact bumper: 30 triangles on the opaque batch, wrapped to both fenders.")
+	print("GSA_OTA_HATCH_MOLDED_BUMPER_PASS")
 	return true
 
 
