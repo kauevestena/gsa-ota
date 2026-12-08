@@ -61,9 +61,21 @@ void fragment() {
 	ALBEDO = COLOR.rgb * texture(albedo_atlas, UV).rgb;
 	ROUGHNESS = mix(0.78, 0.53, painted_panel);
 	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
-	float grazing = 1.0 - max(0.0, dot(normalize(NORMAL), normalize(VIEW)));
+	vec3 n = normalize(NORMAL);
+	vec3 eye = normalize(VIEW);
+	float grazing = 1.0 - max(0.0, dot(n, eye));
 	ALBEDO = mix(ALBEDO, ALBEDO * 1.22 + vec3(0.017, 0.023, 0.025),
 		painted_panel * smoothstep(0.21, 0.78, grazing));
+	// Only the four cabin panes sample the first atlas row. Let their
+	// highlights respond to the angle of the fixed sky instead of baking
+	// more permanent glare over the original seats and driver silhouettes.
+	if (UV.y < 0.25) {
+		vec3 sky_ray = mat3(INV_VIEW_MATRIX) * reflect(-eye, n);
+		float sky = smoothstep(0.06, 0.64, sky_ray.y);
+		float weight = sky * (0.10 + 0.20 * grazing);
+		vec3 tint = OUTPUT_IS_SRGB ? vec3(0.55, 0.60, 0.56) : vec3(0.265, 0.318, 0.274);
+		ALBEDO = mix(ALBEDO, tint, weight);
+	}
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
 	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
