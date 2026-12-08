@@ -70,7 +70,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	var body := car.get_node_or_null(BODY_NAMES[side]) as MeshInstance3D
 	if body == null or body.mesh.get_surface_count() != 1 or 			car.find_children("*", "MeshInstance3D", true, false).size() != 1:
 		return _fail("Use only one batched surface for each traffic silhouette")
-	if not _verify_glass(body):
+	if not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
 	if not _verify_taillight_returns(body, side == 0):
 		return false
@@ -202,7 +202,7 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 	var rim_indices := {}
 	for index in uv.size():
 		var point := uv[index]
-		if point.is_equal_approx(Glass.SOLID_UV):
+		if point.is_equal_approx(Glass.SOLID_UV) or Glass.door_tile(point) != -1:
 			continue
 		if point.distance_to(RIM_ORIGIN) <= 0.188:
 			rim_indices[index] = true
@@ -238,6 +238,47 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 	print("GSA_OTA_TRAFFIC_CABIN_SKY_BAND_PASS")
 	print("Traffic paint: shared opaque atlas, %d pane vertices and %d rotating rim triangles." %
 		[glass_vertices, rim_triangles])
+	return true
+
+
+func _verify_door_panels(body: MeshInstance3D, hatch: bool) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var sizes := [0, 0]
+	var style := 0 if hatch else 1
+	for i in range(0, indices.size(), 3):
+		var painted := 0
+		for corner in 3:
+			var idx := indices[i + corner]
+			var tile := Glass.door_tile(uv[idx])
+			if tile == -1:
+				continue
+			var vertex := vertices[idx]
+			if tile != style or vertex.z < Glass.DOOR_SPAN.x - 0.0001 or \
+					vertex.z > Glass.DOOR_SPAN.y + 0.0001 or absf(vertex.x) < 0.75:
+				return _fail("Door texture strayed onto a wing, window, or opposite traffic style")
+			painted += 1
+		if painted != 0 and painted != 3:
+			return _fail("Door texture must cover complete side triangles only")
+		if painted == 3:
+			sizes[int(vertices[indices[i]].x > 0.0)] += 1
+	if sizes[0] < 4 or sizes[0] != sizes[1]:
+		return _fail("Both flanks must carry equally batched traffic door details")
+	var atlas := Glass.atlas().get_image()
+	var start := Vector2i(Glass.PANEL_START + Vector2(0, style * Glass.PANEL_ROW))
+	var center_line := atlas.get_pixel(start.x + 26, start.y + 12).get_luminance()
+	var clear_panel := atlas.get_pixel(start.x + 17, start.y + 12).get_luminance()
+	var handle := atlas.get_pixel(start.x + (41 if hatch else 45), start.y + 4).get_luminance()
+	var second_latch := atlas.get_pixel(start.x + 22, start.y + 4).get_luminance()
+	print("Door atlas %s: %d triangles per flank, center/seam %.3f, clear panel %.3f, latch %.3f." %
+		["hatch" if hatch else "sedan", sizes[0], center_line, clear_panel, handle])
+	if clear_panel < 0.97 or handle > 0.72 or \
+			(hatch and (center_line < 0.97 or second_latch < 0.97)) or \
+			(not hatch and (center_line > 0.79 or second_latch > 0.72)):
+		return _fail("The hatch needs one long door and the sedan two shorter doors")
+	print("GSA_OTA_TRAFFIC_DOOR_PRESSINGS_PASS")
 	return true
 
 

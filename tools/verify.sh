@@ -107,6 +107,7 @@ test "$(grep -Fxc 'GSA_OTA_TRAFFIC_MIRRORS_PASS' "$evidence/traffic-art.log")" -
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_SHOULDERS_PASS' "$evidence/traffic-art.log")" -eq 2
 grep -Fxq 'GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS' "$evidence/traffic-art.log"
 test "$(grep -Fxc 'GSA_OTA_TRAFFIC_CABIN_SKY_BAND_PASS' "$evidence/traffic-art.log")" -eq 2
+test "$(grep -Fxc 'GSA_OTA_TRAFFIC_DOOR_PRESSINGS_PASS' "$evidence/traffic-art.log")" -eq 2
 run traffic-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_loop_smoke.gd
 grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
