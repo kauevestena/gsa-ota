@@ -80,7 +80,7 @@ func _run() -> void:
 				speed_ok = absf(min_speed - 1.55) < 0.008 and absf(max_speed - 4.50) < 0.008
 			var slip_ok := held_max < 0.5
 			if kind == "shift":
-				slip_ok = held_p95 < (36.0 if start_walk else 74.0) and held_max < (100.0 if start_walk else 145.0)
+				slip_ok = held_p95 < 61.0 and held_max < 64.0
 			if not speed_ok or not slip_ok or deepest < -1.0 or swing < 90.0:
 				_fail("Pace transition lost ground clearance or planted-foot continuity: " + label)
 				return

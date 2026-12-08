@@ -10,6 +10,9 @@ const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
 const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 const DOOR_APPROACH_SPEED := 2.15
 const STOP_STEP := 0.19
+const PACE_SOLE_LIMIT := 3.5
+const SUPPORT_RELEASE_PHASE := 0.73
+const SUPPORT_DIP_BUDGET := 0.056
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -20,6 +23,7 @@ var _rest_clock := 0.0
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
 var _pace_recovery := 0.0
+var _pace_prior_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _in_stance := [false, false]
 var _shoe_held := [false, false]
 var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
@@ -148,6 +152,9 @@ func _physics_process(delta: float) -> void:
 	velocity.z = movement.z * pace
 	velocity.y = 0.0 if is_on_floor() else velocity.y - 18.0 * delta
 	var previous := global_position
+	if _pace_recovery > 0.0:
+		for side in 2:
+			_pace_prior_shoes[side] = _avatar._ankles[side].global_transform
 	move_and_slide()
 	var displacement := global_position - previous
 	var ground_step := Vector2(displacement.x, displacement.z).length()
@@ -176,7 +183,7 @@ func _physics_process(delta: float) -> void:
 	_sample_player_gait(jog_strength)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
 	if _pace_recovery > 0.0 and moving and is_on_floor():
-		_tuck_pace_soles_above_floor()
+		_finish_pace_shoes(delta)
 	if _stop_seconds >= 0.0:
 		_settle_jog_stop(delta)
 	var contact := _contact_index(_stride)
@@ -267,16 +274,51 @@ func _sample_player_gait(weight: float) -> void:
 		_avatar.apply_entry_pose(running, walking, _pace_weight())
 
 
-func _tuck_pace_soles_above_floor() -> void:
+func _finish_pace_shoes(delta: float) -> void:
 	# A cut dip or held target might survive the crossfade. Restore the
 	# sole at the floor with a knee bend, without moving the collision body.
 	for side in 2:
 		var target: Transform3D = _avatar._ankles[side].global_transform
 		var sole := target * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
-		var under := _avatar.global_position.y - sole.y
+		var floor_y := _avatar.global_position.y
+		var under := floor_y - sole.y
 		if under > 0.0002:
 			target.origin.y += under
 			_avatar.hold_jog_shoe(side, target)
+		var stance := lerpf(StreetHuman.JOG_STANCE, StreetHuman.STANCE_FRACTION, _pace_weight())
+		var phase := fposmod(_stride / _player_cycle() + 0.5 * side, 1.0)
+		if _shoe_held[side] and phase < stance * SUPPORT_RELEASE_PHASE:
+			continue
+		var prior := _pace_prior_shoes[side] * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+		# Limit the ground skim during a pace change, not the airborne arc.
+		# Unrestrained airborne swinging is what gives a jog its stride.
+		if maxf(prior.y, sole.y) > floor_y + 0.020:
+			continue
+		var from := Vector2(prior.x, prior.z)
+		var to := Vector2(sole.x, sole.z)
+		var limited := from.move_toward(to, PACE_SOLE_LIMIT * delta)
+		if limited.distance_squared_to(to) <= 0.00000001:
+			continue
+		var trial := target
+		trial.origin.x += limited.x - to.x
+		trial.origin.z += limited.y - to.y
+		# Never move the torso or the other shoe to support a releasing toe.
+		if _avatar.hold_jog_shoe(side, trial):
+			continue
+		var toe_off := _avatar.jog_support_drop(side, trial)
+		if toe_off > 0.0001 and toe_off <= 0.025:
+			# A shortening step can lift from the road before it sweeps forward.
+			trial.origin.y += toe_off
+			if _avatar.hold_jog_shoe(side, trial):
+				continue
+		var lo := 0.0
+		var hi := 1.0
+		for repeat in 7:
+			var mid := (lo + hi) * 0.5
+			if _avatar.hold_jog_shoe(side, target.interpolate_with(trial, mid)):
+				lo = mid
+			else:
+				hi = mid
 
 func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float) -> void:
 	if not moving_on_ground or _gait < 0.98:
@@ -295,10 +337,12 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 			_shoe_held[side] = false
 		elif _shoe_held[side]:
 			# Let the foot release into its swing arc at the end of support.
-			var release := smoothstep(0.73, 1.0, phase / stance)
+			var release := smoothstep(SUPPORT_RELEASE_PHASE, 1.0, phase / stance)
 			var target := _planted_shoes[side].interpolate_with(nominal, release)
+			if _pace_recovery > 0.0 and release > 0.0:
+				target = _pace_reachable_release(side, nominal, target, release)
 			var drop := _avatar.jog_support_drop(side, target)
-			if drop > 0.0001 and drop + _cut_dip <= 0.056:
+			if drop > 0.0001 and drop + _cut_dip <= SUPPORT_DIP_BUDGET:
 				# Bend into a sharp cut before releasing; the collision body
 				# keeps moving immediately at the original speed.
 				_cut_dip += drop
@@ -306,6 +350,26 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
 
+
+func _pace_reachable_release(side: int, nominal: Transform3D, target: Transform3D, release: float) -> Transform3D:
+	# When a shrinking stride leaves the old plant behind, choose only the
+	# release needed to stay within the knee's existing reach allowance.
+	# The supporting part of the step (before the release) is unchanged.
+	var budget := maxf(0.0, SUPPORT_DIP_BUDGET - _cut_dip - 0.001)
+	if _avatar.jog_support_drop(side, target) <= budget:
+		return target
+	if _avatar.jog_support_drop(side, nominal) > budget:
+		return target
+	var lo := release
+	var hi := 1.0
+	for iteration in 8:
+		var mid := (lo + hi) * 0.5
+		var candidate := _planted_shoes[side].interpolate_with(nominal, mid)
+		if _avatar.jog_support_drop(side, candidate) > budget:
+			lo = mid
+		else:
+			hi = mid
+	return _planted_shoes[side].interpolate_with(nominal, hi)
 
 func _contact_index(distance: float) -> int:
 	return floori(distance / (_player_cycle() * 0.5))
