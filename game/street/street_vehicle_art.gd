@@ -25,12 +25,14 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hatch := style == Style.HATCHBACK
 	var wagon := style == Style.WAGON
-	_body(hatch)
+	_body(hatch, not wagon)
 	_greenhouse(hatch, wagon)
-	_fascia(hatch)
+	_fascia(hatch, wagon)
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
+		if not wagon:
+			_side_mirror(side, hatch)
 		for axle in AXLES:
 			_wheel(side, axle, hatch)
 	if _finish == null:
@@ -44,7 +46,31 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	return shell
 
 
-func _body(hatch: bool) -> void:
+func _side_mirror(side: float, hatch: bool) -> void:
+	# Each mirror sits on the door line below the windscreen corner. It
+	# stays inside the existing wheel-width envelope and shares the batch.
+	var outer := Vector3.RIGHT * side
+	var z := -0.889 if hatch else -0.866
+	var inner := (0.807 if hatch else 0.824) * side
+	var foot := (0.734 if hatch else 0.755) * side
+	var front := PackedVector3Array([Vector3(inner, 0.309, z - 0.069), Vector3(0.923 * side, 0.325, z - 0.057),
+		Vector3(0.923 * side, 0.380, z - 0.057), Vector3(inner, 0.389, z - 0.069)])
+	var back := PackedVector3Array([Vector3(inner, 0.299, z + 0.033), Vector3(0.950 * side, 0.317, z + 0.017),
+		Vector3(0.950 * side, 0.388, z + 0.017), Vector3(inner, 0.405, z + 0.033)])
+	var housing := Color("#3b3c37") if hatch else _paint.darkened(0.16)
+	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
+	_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)
+	_quad(front[1], back[1], back[2], front[2], housing, outer)
+	_quad(front[3], front[2], back[2], back[3], housing.lightened(0.10), Vector3.UP)
+	_quad(back[0], back[1], front[1], front[0], TRIM, Vector3.DOWN)
+	_quad(front[0], front[3], back[3], back[0], housing.darkened(0.14), -outer)
+	_quad(Vector3(foot, 0.282, z - 0.028), Vector3(inner, 0.323, z - 0.028),
+		Vector3(inner, 0.323, z + 0.045), Vector3(foot, 0.282, z + 0.045), TRIM, Vector3.UP)
+	_quad(Vector3(foot, 0.277, z - 0.020), Vector3(inner, 0.319, z - 0.020),
+		Vector3(inner, 0.319, z + 0.039), Vector3(foot, 0.277, z + 0.039), TRIM, Vector3.DOWN)
+
+
+func _body(hatch: bool, pressed_shoulder: bool) -> void:
 	# Cross-sections describe half-width at the belt and hood/deck height.
 	# Both bodies fit the old traffic envelope and share its axle locations.
 	var nose := -1.86 if hatch else -1.93
@@ -57,6 +83,7 @@ func _body(hatch: bool) -> void:
 		Vector3(tail - 0.16, 0.804 if hatch else 0.854, 0.235 if hatch else 0.251),
 		Vector3(tail, 0.728 if hatch else 0.765, 0.210 if hatch else 0.229)])
 	var rows := PackedFloat32Array()
+	var press_width := (0.041 if hatch else 0.059) if pressed_shoulder else 0.0
 	for section in sections:
 		rows.append(section.x)
 	for axle in AXLES:
@@ -70,14 +97,22 @@ func _body(hatch: bool) -> void:
 		var b := _profile(sections, zb)
 		var center_a := Vector3(0.0, a.y + 0.016, za)
 		var center_b := Vector3(0.0, b.y + 0.016, zb)
+		# Pull the stamped top edge in from the widest point at the waist.
+		# Fade the shoulder back into the original front and rear panel joins.
+		var press_a := _shoulder_weight(za, nose, tail)
+		var press_b := _shoulder_weight(zb, nose, tail)
 		for side: float in [-1.0, 1.0]:
 			var sideways := Vector3.RIGHT * side
-			var shoulder_a := Vector3(a.x * side, a.y, za)
-			var shoulder_b := Vector3(b.x * side, b.y, zb)
+			var shoulder_a := Vector3((a.x - press_width * press_a) * side, a.y, za)
+			var shoulder_b := Vector3((b.x - press_width * press_b) * side, b.y, zb)
 			_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
 			var belt_a := Vector3(a.x * side, 0.11, za)
 			var belt_b := Vector3(b.x * side, 0.11, zb)
-			_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
+			if pressed_shoulder:
+				_shoulder_quad(belt_a, belt_b, shoulder_b, shoulder_a, sideways,
+					Vector2(press_a, press_b) * 0.15)
+			else:
+				_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
 			var low_b := _lower_edge(b, zb, side)
 			_quad(low_a, low_b, belt_b, belt_a, _paint.darkened(0.11), sideways)
@@ -102,6 +137,27 @@ func _body(hatch: bool) -> void:
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _shoulder_weight(z: float, nose: float, tail: float) -> float:
+	return smoothstep(nose, nose + 0.55, z) * (1.0 - smoothstep(tail - 0.42, tail, z))
+
+
+func _shoulder_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		outward: Vector3, tint: Vector2) -> void:
+	# Bake a restrained body highlight onto the same shell, instead of
+	# adding a stripe or another material pass to each passing car.
+	var vertices := [a, b, c, d]
+	var tone := [_paint, _paint, _paint.lightened(tint.y), _paint.lightened(tint.x)]
+	for indices in [[0, 1, 2], [0, 2, 3]]:
+		var normal: Vector3 = (vertices[indices[2]] - vertices[indices[0]]).cross(vertices[indices[1]] - vertices[indices[0]])
+		var facing := normal.dot(outward) >= 0.0
+		normal = normal.normalized() * (1.0 if facing else -1.0)
+		for i in (indices if facing else [indices[0], indices[2], indices[1]]):
+			_surface.set_color(tone[i])
+			_surface.set_normal(normal)
+			_surface.set_uv(Glass.SOLID_UV)
+			_surface.add_vertex(vertices[i])
 
 
 func _profile(sections: PackedVector3Array, z: float) -> Vector2:
@@ -215,7 +271,7 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
 
 
-func _fascia(hatch: bool) -> void:
+func _fascia(hatch: bool, wagon: bool) -> void:
 	var front := -1.866 if hatch else -1.936
 	var rear := 1.826 if hatch else 1.936
 	var lip := 0.719 if hatch else 0.752
@@ -236,11 +292,37 @@ func _fascia(hatch: bool) -> void:
 		_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
 		_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
 			Color("#b2814e"), Vector3.FORWARD)
-		var tail_in := 0.541 if hatch else 0.381
-		var tail_top := 0.174 if hatch else 0.114
-		_flat_panel(side * tail_in, side * 0.685, -0.013, tail_top, rear + 0.005, Color("#a34636"), Vector3.BACK)
-		_flat_panel(side * tail_in, side * (0.627 if hatch else 0.549), tail_top * 0.70, tail_top,
-			rear + 0.007, Color("#c7834e"), Vector3.BACK)
+		if wagon:
+			# Keep the wagon's straight, two-tone rear panel separate from
+			# the chamfered corners of the two moving street cars.
+			_flat_panel(side * 0.381, side * 0.685, -0.013, 0.114,
+				rear + 0.005, Color("#a34636"), Vector3.BACK)
+			_flat_panel(side * 0.381, side * 0.549, 0.114 * 0.70, 0.114,
+				rear + 0.007, Color("#c7834e"), Vector3.BACK)
+		else:
+			_tail_cluster(side, rear, hatch)
+
+
+func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
+	# The taller hatch lamp hugs the corner; the sedan has a wide, low
+	# cluster with a smaller return. Both faces are part of the opaque batch.
+	var inside := (0.535 if hatch else 0.373) * side
+	var corner := (0.738 if hatch else 0.775) * side
+	var tip := (0.795 if hatch else 0.809) * side
+	var z := rear + 0.004
+	var side_z := rear - (0.120 if hatch else 0.063)
+	var top := 0.176 if hatch else 0.116
+	var split := 0.118 if hatch else 0.071
+	var low := 0.025 if hatch else -0.009
+	var red := Color("#a34636")
+	var amber := Color("#c7834e")
+	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
+	_flat_panel(inside, corner, split, top, z, amber, Vector3.BACK)
+	var outward := Vector3.RIGHT * side
+	_quad(Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
+		Vector3(tip, split, side_z), Vector3(corner, split, z), red, outward)
+	_quad(Vector3(corner, split, z), Vector3(tip, split, side_z),
+		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z), amber, outward)
 
 
 func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Color, outward: Vector3) -> void:
