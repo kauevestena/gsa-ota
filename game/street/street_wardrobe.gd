@@ -220,7 +220,9 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 static func _field_canvas(img: Image, shirt: Color) -> void:
 	# Read as two garments even when the torso is only a few dozen pixels
 	# tall. Paint the hem, side cutouts and open neck into the existing map.
-	var canvas := Color("#8b805f")
+	# A dusty sand outer layer stays lighter than the sage work shirt
+	# in shade; the contrast is carried by the whole vest, not the tape.
+	var canvas := Color("#a89a71")
 	var binding := Color("#514e3d")
 	var tape := Color("#b9aa78")
 	var stitch := canvas.lightened(0.16)
@@ -243,7 +245,9 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 			else:
 				var fade := 0.025 * sin(PI * y / 96.0)
 				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
-				img.set_pixel(x, y, canvas.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
+				var hem_wear := smoothstep(59.0, 88.0, y) * 0.085
+				var cloth := canvas.lerp(Color("#78674f"), hem_wear)
+				img.set_pixel(x, y, cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
 	# A narrow grey shoulder yoke and a warm binding arc give the crew
 	# vest a recognisable rear collar without a large painted rectangle.
 	for x in range(13, 36):

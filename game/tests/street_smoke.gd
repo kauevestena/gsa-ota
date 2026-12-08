@@ -1809,6 +1809,15 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 	if back_canvas - bare_sleeve < 0.09 or painted_tape - back_canvas < 0.12 or right_panel - collar < 0.09:
 		return _fail("Canvas, exposed undershirt, and tape need distinct readable tones")
 	print("GSA_OTA_LAYERED_FIELD_CANVAS_PASS")
+	var shirt_value := image.get_pixel(2, 48).get_luminance()
+	var rear_value := image.get_pixel(24, 54).get_luminance()
+	var front_value := image.get_pixel(64, 60).get_luminance()
+	var canvas_contrast := minf(rear_value, front_value) - shirt_value
+	var tape_contrast := painted_tape - maxf(rear_value, front_value)
+	if canvas_contrast < 0.19 or tape_contrast < 0.045:
+		return _fail("The broad field canvas must separate from the shirt without washing out the tape")
+	print("Field canvas contrast: shirt %.3f, tape %.3f." % [canvas_contrast, tape_contrast])
+	print("GSA_OTA_FIELD_CANVAS_VALUE_PASS")
 	var binding := image.get_pixel(24, 23).get_luminance()
 	var yoke_tape := image.get_pixel(24, 25).get_luminance()
 	if yoke_tape - binding < 0.22:
