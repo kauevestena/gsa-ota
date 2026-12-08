@@ -65,6 +65,8 @@ Give the crossbody commuter a partially zipped shell with a short collar, a smal
 
 Give the dock worker a short-sleeved crew tee with slate panels running over both shoulders into the sleeves, leaving a clay-colored front and back. Keep the hem, short cuff edges and bare-elbow motion intact. Verify the color and shape in the ordinary shaded Mercado pass from behind, during the turn, and walking back toward the camera. Let the free arms clear the hips on the forward swing and settle back at a stop, without moving the chest, head, feet or anchored shoulder seams.
 
+Give the commuter rain shell a short dropped hem behind the hips, finished with a muted waxed-cloth binding. Keep the front zip, crossbody satchel, original fabric budget and pelvis fit. Check the overlap with the trousers from the shaded walking camera.
+
 Give the track jacket a soft windbreaker shape: a rounded yoke, a slightly bloused body above the fitted hem, and sleeves that gather above the cuffs. Use a pale sand yoke over deep petrol nylon for a broad light/dark split that stays legible in street shade. Keep the same shoulder attachments, cloth surface and geometry budget. Check the silhouette from the ordinary walking camera in front and behind.
 Give the quilted vest bound armholes and a neckline that reveal the knit underneath, keeping the existing padded seams. Let the contrasting zip and lower hem help the layers read on the walking camera.
 

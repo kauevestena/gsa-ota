@@ -343,6 +343,16 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 			img.set_pixel(x, y, tone)
 
 
+	# The dropped rain hem is bound with a wider strip of waxed cloth,
+	# fading around the sides rather than circling the front pockets.
+	for y in range(84, 96):
+		for x in range(3, 46):
+			var across := smoothstep(2.0, 12.0, float(x)) * (1.0 - smoothstep(35.0, 45.0, float(x)))
+			var depth := smoothstep(83.0, 91.0, float(y))
+			var old := img.get_pixel(x, y)
+			img.set_pixel(x, y, old.lerp(base.lerp(Color("#7f8a86"), 0.69), across * depth))
+
+
 static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
 	# Separate the old jacket from its faded undershirt with a wide collar
 	# opening that still reads when the whole resident is only 65 px tall.

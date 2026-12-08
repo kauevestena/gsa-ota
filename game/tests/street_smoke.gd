@@ -866,10 +866,15 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 		var hem := {}
 		var intermediate := {}
 		var coat := model.outfit_id == "work jacket"
+		var commuter := model.outfit_id == "crossbody commuter"
+		var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
 		var hem_y := 0.805 if coat else 0.891
 		for i in points.size():
 			var influence := weights[i * 4 + 1]
-			if is_equal_approx(points[i].y, hem_y) and influence > 0.999:
+			# The draped commuter rim is not a horizontal ring anymore.
+			# The unchanged bottom UV still identifies its twelve vertices.
+			var on_hem := is_equal_approx(uv[i].y, 1.0) if commuter else is_equal_approx(points[i].y, hem_y)
+			if on_hem and influence > 0.999:
 				if Vector2(points[i].x, points[i].z - 0.012).length() > 0.03:
 					hem[points[i].snapped(Vector3.ONE * 0.00001)] = true
 			elif influence > 0.01 and influence < 0.99:
@@ -939,6 +944,8 @@ func _verify_waist_layers(model: StreetHuman, torso: MeshInstance3D, pelvis_pose
 				continue
 			var point := to_hip * vertex
 			var layer_minimum := 0.826 if model.outfit_id == "work jacket" else 0.916
+			if model.outfit_id == "crossbody commuter" and point.z > 0.045 and absf(point.x) < 0.081:
+				layer_minimum = 0.876
 			if point.y < layer_minimum or point.y > 1.0:
 				continue
 			var origin := Vector3(0.0, point.y, 0.0)
@@ -1911,7 +1918,42 @@ func _verify_commuter_shell(model: StreetHuman) -> bool:
 		return _fail("The commuter hood should fold off the rear shoulder without adding cloth faces.")
 	print("Commuter hood: %.1f mm back depth on the unchanged 288-triangle torso." % (hood_depth * 1000.0))
 	print("GSA_OTA_COMMUTER_FOLDED_HOOD_PASS")
+	if not _verify_commuter_drop_hem(torso, map):
+		return false
 	print("GSA_OTA_COMMUTER_SHELL_PASS")
+	return true
+
+
+func _verify_commuter_drop_hem(torso: MeshInstance3D, map: Image) -> bool:
+	var arrays := torso.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var weights := arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
+	var hem := {}
+	var cap := {}
+	var rear_min := INF
+	var front_min := INF
+	for i in vertices.size():
+		var at := vertices[i]
+		if is_equal_approx(uv[i].y, 1.0):
+			if weights[i * 4 + 1] < 0.999:
+				return _fail("The anorak hem must follow the hips, not the chest.")
+			hem[at.snapped(Vector3.ONE * 0.00001)] = true
+			if at.z > 0.085:
+				rear_min = minf(rear_min, at.y)
+			if at.z < -0.035:
+				front_min = minf(front_min, at.y)
+		elif uv[i].is_equal_approx(Vector2(0.5, 0.95)):
+			cap[at.snapped(Vector3.ONE * 0.00001)] = true
+	if hem.size() != 12 or not is_equal_approx(front_min, 0.891) or not is_equal_approx(rear_min, 0.838):
+		return _fail("The anorak needs a 53 mm dropped rear hem, with the front zipper line fixed.")
+	for point: Vector3 in hem:
+		if not cap.has(point):
+			return _fail("The dropped hem opened a gap in the lower garment seam.")
+	if map.get_pixel(24, 93).get_luminance() - map.get_pixel(24, 80).get_luminance() < 0.045:
+		return _fail("The rain hem's contrasting woven binding should read below the hood.")
+	print("Commuter rain hem: 53 mm drop behind the unchanged front, closed pelvis-weighted seam.")
+	print("GSA_OTA_COMMUTER_DROP_HEM_PASS")
 	return true
 
 
