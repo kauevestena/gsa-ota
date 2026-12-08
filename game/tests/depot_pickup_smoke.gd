@@ -176,8 +176,16 @@ func _verify_wagon() -> bool:
 		_fail("The wagon must be one static and correctly sized physical prop")
 		return false
 	var faces := art.mesh.get_faces()
-	if art.mesh.get_surface_count() != 1 or faces.size() != 2238:
-		_fail("The wagon must remain one mesh surface and 746 triangles")
+	for side: float in [-1.0, 1.0]:
+		var mirror_width := 0.0
+		for v in faces:
+			if v.y > 0.29 and v.y < 0.41 and v.z > -0.94 and v.z < -0.82:
+				mirror_width = maxf(mirror_width, side * v.x)
+		if not is_equal_approx(mirror_width, 0.938):
+			_fail("The wagon needs two period door mirrors inside its existing footprint")
+			return false
+	if art.mesh.get_surface_count() != 1 or faces.size() != 2334:
+		_fail("The wagon must remain one mesh surface and 778 triangles")
 		return false
 	var roof_rear := -INF
 	for v in faces:
@@ -186,6 +194,7 @@ func _verify_wagon() -> bool:
 	if not is_equal_approx(roof_rear, 1.59) or not art.mesh.get_aabb().size.is_equal_approx(WAGON_PARCEL):
 		_fail("The original wagon’s cargo roof and footprint must remain distinct")
 		return false
+	print("GSA_OTA_PARKED_WAGON_MIRRORS_PASS")
 	return true
 
 

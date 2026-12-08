@@ -31,8 +31,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
-		if not wagon:
-			_side_mirror(side, hatch)
+		_side_mirror(side, hatch, wagon)
 		for axle in AXLES:
 			_wheel(side, axle, hatch)
 	if _finish == null:
@@ -46,18 +45,22 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	return shell
 
 
-func _side_mirror(side: float, hatch: bool) -> void:
+func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 	# Each mirror sits on the door line below the windscreen corner. It
 	# stays inside the existing wheel-width envelope and shares the batch.
 	var outer := Vector3.RIGHT * side
 	var z := -0.889 if hatch else -0.866
 	var inner := (0.807 if hatch else 0.824) * side
 	var foot := (0.734 if hatch else 0.755) * side
-	var front := PackedVector3Array([Vector3(inner, 0.309, z - 0.069), Vector3(0.923 * side, 0.325, z - 0.057),
-		Vector3(0.923 * side, 0.380, z - 0.057), Vector3(inner, 0.389, z - 0.069)])
-	var back := PackedVector3Array([Vector3(inner, 0.299, z + 0.033), Vector3(0.950 * side, 0.317, z + 0.017),
-		Vector3(0.950 * side, 0.388, z + 0.017), Vector3(inner, 0.405, z + 0.033)])
+	var front_tip := (0.916 if wagon else 0.923) * side
+	var back_tip := (0.938 if wagon else 0.950) * side
+	var front := PackedVector3Array([Vector3(inner, 0.309, z - 0.069), Vector3(front_tip, 0.325, z - 0.057),
+		Vector3(front_tip, 0.380, z - 0.057), Vector3(inner, 0.389, z - 0.069)])
+	var back := PackedVector3Array([Vector3(inner, 0.299, z + 0.033), Vector3(back_tip, 0.317, z + 0.017),
+		Vector3(back_tip, 0.388, z + 0.017), Vector3(inner, 0.405, z + 0.033)])
 	var housing := Color("#3b3c37") if hatch else _paint.darkened(0.16)
+	if wagon:
+		housing = Color("#8b9189")
 	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
 	_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)
 	_quad(front[1], back[1], back[2], front[2], housing, outer)
