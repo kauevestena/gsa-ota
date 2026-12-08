@@ -5,6 +5,8 @@ extends "res://tests/jog_stop_smoke.gd"
 const AmbientTraffic = preload("res://street/ambient_car.gd")
 
 func _run() -> void:
+	if not await _live_recovery_floor():
+		return
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
@@ -94,6 +96,66 @@ func _run() -> void:
 	print("GSA_OTA_PACE_SOLE_SETTLE_PASS")
 	print("GSA_OTA_PACE_TRANSITION_PASS")
 	quit()
+
+
+func _live_recovery_floor() -> bool:
+	# These two phases start at the ordinary title spawn, use only keys
+	# and acquire a support during opposite sides of the jog-to-walk blend.
+	var support_samples := 0
+	var minimum := 0.0
+	for lead: int in [36, 52]:
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		current_scene.get_node("Center/Content/Street").pressed.emit()
+		await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		for preparation in 26:
+			await physics_frame
+		_press([KEY_D], true)
+		Input.flush_buffered_events()
+		for tick in lead:
+			await physics_frame
+		_press([KEY_SHIFT], true)
+		Input.flush_buffered_events()
+		var prior_hold := [false, false]
+		for tick in 25:
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or camera != root.get_camera_3d():
+				_fail("Pace floor audit left its unobstructed title route")
+				return false
+			var stance := lerpf(walker._avatar.JOG_STANCE, walker._avatar.STANCE_FRACTION,
+				walker._pace_weight())
+			var soles := _soles(walker)
+			for side in 2:
+				var phase := fposmod(walker._stride / walker._player_cycle() + 0.5 * side, 1.0)
+				var held: bool = walker._shoe_held[side] and phase < stance * walker.SUPPORT_RELEASE_PHASE
+				if prior_hold[side] and held and walker._pace_recovery <= 0.0:
+					var sole := soles[side]
+					var ray := PhysicsRayQueryParameters3D.create(
+						Vector3(sole.x, 0.30, sole.z), Vector3(sole.x, -0.30, sole.z))
+					ray.exclude = [walker.get_rid()]
+					var hit := walker.get_world_3d().direct_space_state.intersect_ray(ray)
+					if hit.is_empty() or absf(hit.position.y) > 0.001:
+						_fail("Expected flat asphalt below the supported boot")
+						return false
+					var clearance := sole.y - float(hit.position.y)
+					minimum = minf(minimum, clearance)
+					if clearance < -0.003:
+						_fail("Pace recovery expired into a below-asphalt plant: %d+%d foot %d sank %.2f mm"
+							% [lead, tick, side, -clearance * 1000.0])
+						return false
+					support_samples += 1
+				prior_hold[side] = held
+		_press([KEY_D, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+	if support_samples < 6:
+		_fail("Expected late fully planted samples on both title-route phases")
+		return false
+	print("Pace recovery handoff: %d strict support samples, %.2f mm minimum sole-to-road gap."
+		% [support_samples, minimum * 1000.0])
+	print("GSA_OTA_PACE_RECOVERY_FLOOR_PASS")
+	return true
 
 
 func _fail(reason: String) -> void:
