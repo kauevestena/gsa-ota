@@ -109,6 +109,9 @@ var _shoulder_rest: Array[Transform3D] = []
 var _arms_reaching := false
 
 
+var applied_glance_chest := 0.0
+
+
 func _ready() -> void:
 	add_child(_body)
 	add_child(_leg_rig)
@@ -1058,6 +1061,22 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
 		_fit_shoulder(side)
+
+
+# Applied after the underlying gait pose, around the waist. Head aim is
+# expressed in the route frame, so the local neck takes up less yaw.
+func turn_chest_for_glance(twist: float, head_yaw: float) -> void:
+	if is_zero_approx(twist) and is_zero_approx(applied_glance_chest):
+		return
+	applied_glance_chest = twist
+	if not is_zero_approx(twist):
+		var waist := Vector3.UP * HIP_HEIGHT
+		var before := _body.basis * waist
+		_body.rotation.y += twist
+		_body.position += before - _body.basis * waist
+		_fit_waist()
+	_head_pivot.rotation.y = head_yaw - twist
+	_fit_neck()
 
 
 func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
