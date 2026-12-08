@@ -244,14 +244,32 @@ func _verify_sedan_hood(body: MeshInstance3D) -> bool:
 	return true
 
 
+func _verify_neutral_atlas(atlas: Image) -> bool:
+	var uv := Glass.SOLID_UV
+	if uv.x < 0.48 or uv.y < 0.5 or Glass.door_tile(uv) >= 0:
+		return _fail("Solid vehicle paint must not sample wheels, glass or door ink")
+	# Four bilinear texels at each of the first three mip levels correspond
+	# to this eight-by-eight base footprint. Check all of it, not one pixel.
+	var pixel := Vector2i(uv * Vector2(atlas.get_size()))
+	for y in range(pixel.y - 4, pixel.y + 4):
+		for x in range(pixel.x - 4, pixel.x + 4):
+			if not atlas.get_pixel(x, y).is_equal_approx(Color.WHITE):
+				return _fail("Neutral vehicle paint was polluted at atlas texel %d,%d" % [x, y])
+	if Glass.is_hood_texcoord(uv):
+		return _fail("Solid vehicle paint must not sample hood ink")
+	print("GSA_OTA_NEUTRAL_TRAFFIC_ATLAS_PASS")
+	return true
+
+
 func _verify_glass(body: MeshInstance3D) -> bool:
 	var paint := body.material_override as ShaderMaterial
 	if paint == null or paint.next_pass != null or paint.get_shader_parameter(&"albedo_atlas") != Glass.atlas():
 		return _fail("Traffic paint must use the shared one-pass atlas")
 	var atlas := Glass.atlas().get_image()
-	if atlas.get_size() != Vector2i(128, 128) or not atlas.has_mipmaps() or \
-			not atlas.get_pixel(64, 96).is_equal_approx(Color.WHITE):
+	if atlas.get_size() != Vector2i(128, 128) or not atlas.has_mipmaps():
 		return _fail("The cabin atlas is not bounded, mipmapped, and neutral away from panes")
+	if not _verify_neutral_atlas(atlas):
+		return false
 	var arrays := body.mesh.surface_get_arrays(0)
 	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var glass_vertices := 0

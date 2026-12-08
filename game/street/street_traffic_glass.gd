@@ -14,7 +14,10 @@ const PANEL_ROW := 32.0
 const HOOD_START := Vector2(60, 68)
 const HOOD_SIZE := Vector2(12, 56)
 const DOOR_SPAN := Vector2(-0.88, 0.833)
-const SOLID_UV := Vector2(0.5, 0.75)
+# Center of the protected white gutter between both door tiles. Keep
+# room on either side of the coordinate for a bilinear/mipmap footprint.
+const SOLID_UV := Vector2(0.75, 0.75)
+const NEUTRAL_SWATCH := Rect2i(92, 92, 8, 8)
 const RIM_ORIGIN := Vector2(0.25, 0.75)
 const RIM_UV_RADIUS := 24.0 / ATLAS_SIZE
 const SKY_GLASS := Color("#778580")
@@ -55,6 +58,7 @@ static func atlas() -> ImageTexture:
 			var crease := 1.0 - smoothstep(0.024, 0.069, absf(point.y - 0.43))
 			var shade := 1.0 - 0.28 * crease * end_fade
 			paint.set_pixel(int(HOOD_START.x) + x, int(HOOD_START.y) + y, Color(shade, shade, shade))
+	paint.fill_rect(NEUTRAL_SWATCH, Color.WHITE)
 	paint.generate_mipmaps()
 	_shared_atlas = ImageTexture.create_from_image(paint)
 	return _shared_atlas
@@ -74,10 +78,8 @@ static func hood_texcoord(z: float, half_width: float) -> Vector2:
 
 static func is_hood_texcoord(uv: Vector2) -> bool:
 	var point := uv * ATLAS_SIZE
-	# The neutral reference lies in the gutter between atlas tiles.
 	return point.x > HOOD_START.x + 1.0 and point.x < HOOD_START.x + HOOD_SIZE.x - 1.0 \
-		and point.y > HOOD_START.y + 1.0 and point.y < HOOD_START.y + HOOD_SIZE.y - 1.0 \
-		and not uv.is_equal_approx(SOLID_UV)
+		and point.y > HOOD_START.y + 1.0 and point.y < HOOD_START.y + HOOD_SIZE.y - 1.0
 
 
 static func door_texcoord(point: Vector3, hatch: bool) -> Vector2:
