@@ -48,6 +48,7 @@ var _ack_wait := 0.0
 var _ack_clear := 0.0
 var _ack_time := -1.0
 var _ack_pitch := 0.0
+var _ack_smile := 0.0
 var _ack_spent := false
 
 class WalkLeg:
@@ -351,6 +352,7 @@ func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
 			_ack_spent = true
 			_ack_time = 0.0
 	var pitch := 0.0
+	var smile := 0.0
 	if _ack_time >= 0.0:
 		_ack_time += delta
 		if _ack_time >= ACK_DURATION:
@@ -358,7 +360,10 @@ func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
 		else:
 			var arc := sin(PI * _ack_time / ACK_DURATION)
 			pitch = -deg_to_rad(7.0 + float(variant % 3) * 0.65) * arc * arc
+			smile = arc * arc
 	_ack_pitch = move_toward(_ack_pitch, pitch, delta * 1.8)
+	_ack_smile = move_toward(_ack_smile, smile, delta * 6.5)
+	_avatar.set_wait_smile(_ack_smile)
 
 
 func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:

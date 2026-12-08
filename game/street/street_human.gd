@@ -78,10 +78,14 @@ var _iris_meshes: Array[ArrayMesh] = []
 var _eye_step := 0
 const EYE_STEPS := 2
 const BROW_STEPS := 3
+const SMILE_STEPS := 3
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
 var _brows: Array[MeshInstance3D] = []
 var _brow_meshes: Array[ArrayMesh] = []
 var _brow_steps := PackedInt32Array([0, 0])
+var _lips: MeshInstance3D
+var _lip_poses: Array[ArrayMesh] = []
+var _smile_step := 0
 const IRIS_TRAVEL := 0.004
 const EYE_YAW_LIMIT := deg_to_rad(27.0)
 var _closed_lids: Array[MeshInstance3D] = []
@@ -1253,12 +1257,17 @@ func _head(hair_mat: Material) -> void:
 					raised_path[point] += Vector3.UP * height
 				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_patch, 0.0011))
 
-	var lips := MeshInstance3D.new()
-	lips.name = "LipContour"
-	lips.mesh = _lip_contour(face_triangles)
-	lips.material_override = facial_paint
-	lips.set_meta("painted_on_skin", true)
-	head.add_child(lips)
+	_lips = MeshInstance3D.new()
+	_lips.name = "LipContour"
+	_lips.mesh = _lip_contour(face_triangles)
+	_lips.material_override = facial_paint
+	_lips.set_meta("painted_on_skin", true)
+	head.add_child(_lips)
+	if not surveyor:
+		_lip_poses.append(_lips.mesh)
+		var lip_patch := _face_fit_patch(face_triangles, 0.012, 0.045)
+		for step in range(1, SMILE_STEPS + 1):
+			_lip_poses.append(_lip_contour(lip_patch, float(step) / SMILE_STEPS))
 	if face_id == 2:
 		_glasses(head, face_triangles)
 	elif face_id == 3:
@@ -1268,16 +1277,29 @@ func _head(hair_mat: Material) -> void:
 			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_triangles, 0.0011)
 
 
+func set_wait_smile(amount: float) -> void:
+	# Acknowledgment uses fitted cached poses of the original lip surface.
+	# There is never an extra mouth or per-frame mesh reconstruction.
+	if _lip_poses.is_empty():
+		return
+	var step := roundi(clampf(amount, 0.0, 1.0) * SMILE_STEPS)
+	if step != _smile_step:
+		_smile_step = step
+		_lips.mesh = _lip_poses[step]
+
+
 func _brow_fit_patch(triangles: PackedVector3Array) -> PackedVector3Array:
-	# Every fitted brow point stays between 90 and 123 mm in head-local
-	# height. Keep any front triangle that can meet a +Z projection ray
-	# within that band, in original order. This work is done once per head.
+	return _face_fit_patch(triangles, 0.090, 0.123)
+
+
+func _face_fit_patch(triangles: PackedVector3Array, low: float, high: float) -> PackedVector3Array:
+	# Retain front triangles in the sampled band and their original order.
 	var patch := PackedVector3Array()
 	for i in range(0, triangles.size(), 3):
 		var a := triangles[i]
 		var b := triangles[i + 1]
 		var c := triangles[i + 2]
-		if maxf(a.y, maxf(b.y, c.y)) < 0.090 or minf(a.y, minf(b.y, c.y)) > 0.123:
+		if maxf(a.y, maxf(b.y, c.y)) < low or minf(a.y, minf(b.y, c.y)) > high:
 			continue
 		if minf(a.z, minf(b.z, c.z)) >= 0.0:
 			continue
@@ -1662,29 +1684,31 @@ func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 	return builder.commit()
 
 
-func _lip_contour(skin_triangles: PackedVector3Array) -> ArrayMesh:
+func _lip_contour(skin_triangles: PackedVector3Array, smile := 0.0) -> ArrayMesh:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
 	var lower: float = [0.0047, 0.0042, 0.0056, 0.0048, 0.0039, 0.0053][face_id]
 	var lower_tint := skin.lerp(Color("#bd7d73"), 0.26)
-	var crease := skin.darkened(0.27).lerp(Color("#75453f"), 0.20)
+	var crease := skin.darkened(0.27 + 0.18 * smile).lerp(Color("#75453f"), 0.20)
 	var upper_tint := skin.lerp(Color("#ad665e"), 0.22).darkened(0.12)
 	var colors: Array[Color] = [skin, lower_tint, crease, crease, upper_tint, skin]
 	var columns: Array[PackedVector3Array] = []
 	for column in 11:
 		var u := (float(column) - 5.0) / 5.0
 		var taper := pow(maxf(0.0, 1.0 - u * u), 0.80)
-		var center := 0.022 + corner_rise * u * u + 0.00055 * u
+		var bias := 1.0 - 2.0 * float(face_id % 2)
+		var amused := smile * (0.0018 + pow(absf(u), 1.6) * (0.0075 + 0.0016 * u * bias))
+		var center := 0.022 + corner_rise * u * u + 0.00055 * u + amused
 		# Slight paired peaks form the upper lip; a fuller lower edge fades
 		# into the chin. The closed mouth keeps a narrow crease between them.
 		var bow := 0.64 + 0.36 * exp(-pow((absf(u) - 0.27) / 0.20, 2.0))
 		var top := center + upper * taper * bow
 		var bottom := center - lower * taper
 		var rows := PackedVector3Array()
-		for y: float in [bottom, lerpf(bottom, center, 0.48), center - 0.00055 * taper,
-				center + 0.00033 * taper, lerpf(top, center, 0.46), top]:
-			rows.append(_on_face(Vector3(width * u, y, 0.0), skin_triangles, 0.00145))
+		for y: float in [bottom, lerpf(bottom, center, 0.48), center - (0.00055 + 0.00065 * smile) * taper,
+				center + (0.00033 + 0.00054 * smile) * taper, lerpf(top, center, 0.46), top]:
+			rows.append(_on_face(Vector3(width * (1.0 + smile * 0.135) * u, y, 0.0), skin_triangles, 0.00145))
 		columns.append(rows)
 	return _face_ribbon(columns, colors, false, true)
 
