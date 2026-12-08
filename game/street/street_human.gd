@@ -878,7 +878,7 @@ func lift_boarding_boot(side: int, pose: Transform3D) -> bool:
 
 
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
-		roll := 0.0, capture_glance := 0.0) -> void:
+		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0) -> void:
 	stride(0.0, 0.0, 0.0)
 	var steer_amount := clampf(steer, -1.0, 1.0)
 	_body.rotation.x = -0.065
@@ -886,11 +886,14 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 	# and shoes fixed, and solve both palm contacts after shifting the chest.
 	var seat := Vector3.UP * HIP_HEIGHT
 	var neutral_seat := _body.basis * seat
+	# Leave the reaching arm enough room at full left steering lock.
+	var reverse_twist := 1.0 - 0.58 * smoothstep(0.14, 0.87, maxf(steer_amount, 0.0))
+	_body.rotation.y = -0.13 * reverse_glance * reverse_twist
 	_body.rotation.z = roll
 	_body.position = neutral_seat - _body.basis * seat
 	_fit_waist()
-	_head_pivot.rotation.y = steer_amount * 0.12
-	_head_pivot.rotation.x = 0.04 - 0.16 * capture_glance
+	_head_pivot.rotation.y = lerpf(steer_amount * 0.12, -0.80, reverse_glance)
+	_head_pivot.rotation.x = 0.04 - 0.16 * capture_glance + 0.035 * reverse_glance
 	_head_pivot.rotation.z = -0.34 * roll
 	_fit_neck()
 	for side in 2:

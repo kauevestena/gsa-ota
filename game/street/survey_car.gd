@@ -27,6 +27,7 @@ var occupied := false:
 		if not value:
 			_driver_roll = 0.0
 			_capture_gesture_age = CAPTURE_GESTURE_SECONDS
+			_reverse_look = 0.0
 		if _driver != null:
 			_driver.visible = value
 var body_paint := "#61755b"
@@ -45,6 +46,7 @@ var _road_wheels: Array[MeshInstance3D] = []
 var _road_wheel_angle := 0.0
 var _road_steer := PackedFloat32Array([0.0, 0.0])
 var _driver_roll := 0.0
+var _reverse_look := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
@@ -553,6 +555,9 @@ func _physics_process(delta: float) -> void:
 			# Steering the wheel at rest or against a wall should not throw
 			# the body sideways. React only to actual yaw and travel.
 			var forward_speed := get_real_velocity().dot(-global_basis.z)
+			# A blocked attempt to reverse is not a reason to twist in the seat.
+			var looking_back := smoothstep(0.30, 1.40, -forward_speed)
+			_reverse_look = move_toward(_reverse_look, looking_back, delta * 3.2)
 			var signed_yaw_rate := angle_difference(heading_before, rotation.y) / delta
 			var lateral := forward_speed * signed_yaw_rate
 			var goal := clampf(-lateral * CABIN_ROLL_PER_LATERAL_ACCEL, -CABIN_ROLL_LIMIT, CABIN_ROLL_LIMIT)
@@ -634,7 +639,7 @@ func _update_wheel_pose() -> void:
 	# Release the glance if the player immediately drives away.
 	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
 	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
-		_driver_roll, gesture)
+		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look)
 
 
 func _update_camera(delta: float) -> void:
