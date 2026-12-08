@@ -360,7 +360,11 @@ func _build_cabin() -> void:
 		Vector3(-0.62, 0.726, -0.62), Vector3(0.62, 0.726, -0.62),
 		Vector3(0.62, 0.726, 1.12), Vector3(-0.62, 0.726, 1.12)]
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.31, 0.43, 0.41, 0.31)
+	# Same transparent pass: the windshield reads like glass against the
+	# sky, but the lower part remains clear enough to see the seated driver.
+	glass.albedo_color = Color(1.0, 1.0, 1.0, 0.52)
+	glass.vertex_color_use_as_albedo = true
+	glass.vertex_color_is_srgb = true
 	glass.roughness = 0.42
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -513,7 +517,13 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 		index: int, hinge: Node3D = null) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sky := Color(0.65, 0.76, 0.73, 0.82)
+	var lower := Color(0.30, 0.42, 0.40, 0.43)
 	for point in [a, b, c, a, c, d]:
+		# Color by vehicle-local height so doors and fixed panes meet
+		# at the same gradient, including while a door is open.
+		var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
+		surface.set_color(lower.lerp(sky, height))
 		surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
 	surface.generate_normals()
 	var pane := MeshInstance3D.new()
