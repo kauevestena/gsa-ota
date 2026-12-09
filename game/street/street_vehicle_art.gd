@@ -513,7 +513,9 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		var forward := Vector3.BACK * end
 		if not hatch and not wagon and end < 0.0:
 			_sedan_bumper_front(z)
-		elif hatch and not delivery and end < 0.0:
+		elif delivery and end < 0.0:
+			_delivery_bumper_front(z)
+		elif hatch and end < 0.0:
 			_hatch_bumper_front(z)
 		else:
 			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
@@ -563,6 +565,26 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_wagon_tail_stack(side, rear)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _delivery_bumper_front(front: float) -> void:
+	# The single molded face replaces the two flat strips. Its corners
+	# taper into the fenders without giving the utility nose a lower lip.
+	var a := Vector3(-0.696, -0.157, front - 0.022)
+	var b := Vector3(0.696, -0.157, front - 0.022)
+	var c := Vector3(0.700, -0.038, front - 0.007)
+	var d := Vector3(-0.700, -0.038, front - 0.007)
+	var upper := Color("#686b61")
+	var outer := TRIM
+	_tinted_quad([a, b, c, d], PackedColorArray([TRIM, TRIM, upper, upper]), Vector3.FORWARD)
+	for side: float in [-1.0, 1.0]:
+		var low := a if side < 0.0 else b
+		var high := d if side < 0.0 else c
+		var tip := Vector3(side * 0.825, -0.080, front + 0.155)
+		# Reuse the triangle tint's third corner to carry the face's top
+		# tone across the tapered return before the tip meets the fender.
+		_triangle(low, tip, high, outer, Vector3(side, 0, -1),
+			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, upper)
 
 
 func _hatch_bumper_front(front: float) -> void:
