@@ -636,6 +636,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_delivery_bumper_front(z)
 		elif hatch and end < 0.0:
 			_hatch_bumper_front(z)
+		elif wagon and end < 0.0:
+			_estate_apron(z)
 		else:
 			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
 			_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
@@ -649,8 +651,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		_flat_panel(-0.492, 0.492, 0.043, 0.105, front, _paint.lightened(0.07), Vector3.FORWARD)
 		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
 	elif wagon:
-		_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
-		_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
+		_estate_intake(front)
 	else:
 		# A period one-piece lamp-and-grille carrier, spanning the main
 		# nose above the original bumper. The dark pockets separate the
@@ -698,6 +699,44 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_delivery_tail_stack(side)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _estate_intake(front: float) -> void:
+	# A broad pressed eyebrow over a trapezoidal radiator pocket, in the
+	# four triangles of the original grille and contrasting insert.
+	var top_left := Vector3(-0.347, 0.119, front - 0.013)
+	var top_right := Vector3(0.347, 0.119, front - 0.013)
+	var back_left := Vector3(-0.310, 0.076, front - 0.002)
+	var back_right := Vector3(0.310, 0.076, front - 0.002)
+	var floor_left := Vector3(-0.263, -0.025, front - 0.014)
+	var floor_right := Vector3(0.263, -0.025, front - 0.014)
+	var metal := _paint.darkened(0.14)
+	var seam := Color("#4e5047")
+	var radiator_base := Color("#222522")
+	var radiator_upper := Color("#33372f")
+	_tinted_quad([back_left, back_right, top_right, top_left],
+		PackedColorArray([seam, seam, metal, metal]), Vector3.FORWARD)
+	_tinted_quad([floor_left, floor_right, back_right, back_left],
+		PackedColorArray([radiator_base, radiator_base, radiator_upper, radiator_upper]), Vector3.FORWARD)
+
+
+func _estate_apron(front: float) -> void:
+	# Fold the bright upper molding toward the fenders. Keep its low
+	# center, lamp gap, original parked envelope and four triangle budget.
+	# The return clears both the wider front closeout and the fender skin.
+	var low_left := Vector3(-0.739, -0.157, front - 0.022)
+	var low_right := Vector3(0.739, -0.157, front - 0.022)
+	var top_left := Vector3(-0.744, -0.040, front - 0.010)
+	var top_right := Vector3(0.744, -0.040, front - 0.010)
+	var crest := _paint.lerp(Color("#78766b"), 0.55)
+	_tinted_quad([low_left, low_right, top_right, top_left],
+		PackedColorArray([TRIM, TRIM, crest, crest]), Vector3.FORWARD)
+	for side: float in [-1.0, 1.0]:
+		var low := low_left if side < 0.0 else low_right
+		var high := top_left if side < 0.0 else top_right
+		var tip := Vector3(side * 0.812, -0.090, front + 0.131)
+		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, -1.0),
+			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
 
 
 func _delivery_bumper_front(front: float) -> void:
