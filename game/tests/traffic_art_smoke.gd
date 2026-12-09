@@ -29,7 +29,8 @@ func _run() -> void:
 	if not _stock_control:
 		if not _verify_sky_cue_pane_mask() or not _verify_front_cabin_layers():
 			return
-		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab():
+		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
+				not _verify_delivery_roof_shoulder():
 			return
 		if not _verify_delivery_utility_tail():
 			return
@@ -168,6 +169,43 @@ func _verify_delivery_short_cab() -> bool:
 		return _fail("The short bonnet left a gap below the forward windscreen.")
 	print("Delivery short cab: front glass %.4f to %.5f m; seal overlap %.2f mm." % [lip_z, eave_z, seam * 1000.0])
 	print("GSA_OTA_DELIVERY_SHORT_CAB_PASS")
+	return true
+
+
+func _verify_delivery_roof_shoulder() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var norms := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var tags := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var facets := 0
+	var high_refs := 0
+	for k in range(0, indices.size(), 3):
+		var face := [indices[k], indices[k + 1], indices[k + 2]]
+		var a := points[face[0]]
+		var b := points[face[1]]
+		var c := points[face[2]]
+		if not is_equal_approx(minf(a.y, minf(b.y, c.y)), 0.860) or \
+				not is_equal_approx(maxf(a.y, maxf(b.y, c.y)), 0.924):
+			continue
+		if face.any(func(i: int) -> bool: return tags[i] != VehicleArt.SHELL_TAG or uv[i] != Glass.SOLID_UV):
+			continue
+		var plane := (c - a).cross(b - a).normalized()
+		facets += 1
+		for i: int in face:
+			if is_equal_approx(points[i].y, 0.924):
+				high_refs += 1
+				if norms[i].dot(Vector3.UP) < 0.978 or norms[i].distance_to(plane) < 0.24:
+					body.free()
+					return _fail("The delivery van needs a softly shaded upper roof shoulder.")
+			elif norms[i].distance_to(plane) > 0.00008:
+				body.free()
+				return _fail("The delivery roof changed the original lower eave normal.")
+	body.free()
+	if facets != 8 or high_refs != 12:
+		return _fail("Keep the original eight roof-shoulder triangles and both eave levels.")
 	return true
 
 
