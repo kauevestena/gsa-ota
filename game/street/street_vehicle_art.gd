@@ -336,9 +336,35 @@ func _delivery_cabin() -> void:
 			var low1 := a.lerp(b, 0.506)
 			var high0 := d.lerp(c, 0.494)
 			var high1 := d.lerp(c, 0.506)
-			_cargo_panel(a, low0, high0, d, outward)
-			_cargo_panel(low1, b, c, high1, outward)
+			_cargo_leaf(a, low0, high0, d, outward)
+			_cargo_leaf(low1, b, c, high1, outward)
 			_quad(low0, low1, high1, high0, TRIM, outward)
+
+
+func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+	# Two blank steel cargo flanks remain; only the rear leaves have an
+	# inset sight panel above the load. Retain 14 triangles per leaf and
+	# the original opaque material. The tint is painted, not live glass.
+	var base_a := a.lerp(d, 0.16)
+	var base_b := b.lerp(c, 0.16)
+	var step_a := a.lerp(d, 0.23)
+	var step_b := b.lerp(c, 0.23)
+	var inset := -outward * 0.009
+	var low_a := step_a.lerp(step_b, 0.17) + inset
+	var low_b := step_b.lerp(step_a, 0.17) + inset
+	var top_a := d.lerp(c, 0.17).lerp(a.lerp(b, 0.17), 0.17) + inset
+	var top_b := c.lerp(d, 0.17).lerp(b.lerp(a, 0.17), 0.17) + inset
+	var split_a := low_a.lerp(top_a, 0.28)
+	var split_b := low_b.lerp(top_b, 0.28)
+	_quad(a, b, base_b, base_a, _paint, outward)
+	_quad(base_a, base_b, step_b, step_a, TRIM, outward)
+	_quad(step_b, c, top_b, low_b, _paint, outward)
+	_quad(c, d, top_a, top_b, _paint.darkened(0.10), outward)
+	_quad(d, step_a, low_a, top_a, _paint, outward)
+	_quad(low_a, low_b, split_b, split_a, _paint.lerp(Color("#bab29c"), 0.69), outward)
+	_tinted_quad([split_a, split_b, top_b, top_a],
+		PackedColorArray([Glass.DARK_GLASS, Glass.DARK_GLASS, Glass.SKY_GLASS.darkened(0.15),
+			Glass.SKY_GLASS.darkened(0.15)]), outward)
 
 
 func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
