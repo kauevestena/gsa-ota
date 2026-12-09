@@ -1,0 +1,465 @@
+name: Disposable exact #233 two-frame roof oracle
+
+on:
+  push:
+    branches: ['ditto/diagnostic-233-two-frame-roof-oracle']
+    paths: ['.github/workflows/stock-233-two-frame-roof-oracle.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  stock-two-frame-roof-oracle:
+    if: github.repository == 'kauevestena/gsa-ota' && github.ref == 'refs/heads/ditto/diagnostic-233-two-frame-roof-oracle'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - name: Check out only the reviewed stock base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-ota
+          ref: eca073a231c5cabd4b24da6dc58068ae3e83a97a
+          path: stock
+          persist-credentials: false
+
+      - name: Verify stock identity, install the pinned Godot and import
+        shell: bash
+        working-directory: stock
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == eca073a231c5cabd4b24da6dc58068ae3e83a97a ]]
+          [[ "$(git rev-parse 'HEAD^{tree}')" == 86cd0ddd00b7e92e3d4c32fbdf2770f02e471642 ]]
+          [[ -z "$(git status --porcelain)" ]]
+          printf 'Workflow definition: %s / %s\n' "$GITHUB_WORKFLOW_REF" "$GITHUB_WORKFLOW_SHA"
+          printf 'Runner image: %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          command -v Xvfb xvfb-run xauth
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          printf '%s  %s\n' cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4 \
+            "$RUNNER_TEMP/$archive" | sha256sum --strict --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/stock233-godot"
+          godot="$RUNNER_TEMP/stock233-godot/${archive%.zip}"
+          "$godot" --version | grep -Fx '4.7.2.stable.official.ed1daf0bf'
+          "$godot" --headless --path game --editor --import >"$RUNNER_TEMP/stock233-import.log" 2>&1
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$RUNNER_TEMP/stock233-import.log"; then
+            echo 'Stock import reported an error' >&2
+            exit 1
+          fi
+
+      - name: Render only the two historical stock replay entry points
+        shell: bash
+        working-directory: stock
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          scratch="$(mktemp -d "$RUNNER_TEMP/stock233-replay.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          godot="$RUNNER_TEMP/stock233-godot/Godot_v4.7.2-stable_linux.x86_64"
+
+          # Commands and default xvfb-run screen match camera.yml at #233.
+          export GSA_OTA_STREET_CAPTURE="$scratch/street"
+          mkdir "$GSA_OTA_STREET_CAPTURE"
+          timeout 150s xvfb-run -a "$godot" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
+            --path game --script res://tests/street_smoke.gd >"$scratch/street.log" 2>&1
+          grep -F 'OpenGL API ' "$scratch/street.log"
+          grep -Fx 'GSA_OTA_STREET_DROVE' "$scratch/street.log"
+          grep -Fx 'GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS' "$scratch/street.log"
+
+          export GSA_OTA_STREET_CAPTURE="$scratch/entry"
+          mkdir "$GSA_OTA_STREET_CAPTURE"
+          timeout 90s xvfb-run -a "$godot" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/entry_motion_smoke.gd \
+            >"$scratch/entry.log" 2>&1
+          grep -F 'OpenGL API ' "$scratch/entry.log"
+          grep -Fx 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$scratch/entry.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' \
+            "$scratch/street.log" "$scratch/entry.log"; then
+            echo 'Stock replay reported an error or leaked objects' >&2
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/stock233-receipt/stock"
+          install -m 0644 "$scratch/entry/entry-1-seat.png" "$RUNNER_TEMP/stock233-receipt/stock/"
+          install -m 0644 "$scratch/street/rear-view.png" "$RUNNER_TEMP/stock233-receipt/stock/"
+
+      - name: Require both original archived PNG byte hashes
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/stock233-receipt/stock"
+          # Original main push run 48283221692, ota-character-evidence 16273149313.
+          # No tolerance or new expected values: renderer or replay drift fails here.
+          sha256sum --strict --check <<'SHA256'
+          0e9bcd0e21f431fa9d7411d67b5ed22a9d77e8e563da28a32f150464fad29a77  entry-1-seat.png
+          330c2fb0042fdd35ae8f2341ec35acbb9b29a295ba41ad9020806ec8c07b664c  rear-view.png
+          SHA256
+          echo 'EXACT_233_STOCK_TWO_PNG_PREFLIGHT_PASS'
+
+      - name: Materialize the reviewed fixed diagnostic tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/stock233-tools"
+          mkdir "$tools"
+          cat >"$tools/roof-oracle.gd" <<'END_STOCK233_ROOF_ORACLE_GD'
+          extends RefCounted
+          ## Tool-only receipt for an untouched #233 runtime.
+          ## This never loads an edited survey_car.gd or a candidate.
+          const CAP:= [540,541,542,554,555,556,566,567,568,580,581,582,593,594,595,607,608,609,620,621,622,632,633,634]
+          const BEVEL:= [536,537,538,539,550,551,552,553,562,563,564,565,576,577,578,579,589,590,591,592,603,604,605,606,616,617,618,619,628,629,630,631]
+          const CAP_OLD:=0x61755bff
+          const BEVEL_OLD:=0x677a61ff
+          const CAP_SLATE:=0x5f7483ff
+          const BEVEL_SLATE:=0x647888ff
+
+          static func run(scene: Node, mode: String) -> bool:
+              var body:=scene.get_node_or_null("SurveyCar/SurveyBodyShell") as MeshInstance3D
+              if body==null or not body.mesh is ArrayMesh or body.mesh.get_surface_count()!=1:
+                  return false
+              var mesh:=body.mesh as ArrayMesh
+              var data:=mesh.surface_get_arrays(0)
+              if data[Mesh.ARRAY_VERTEX].size()!=659 or data[Mesh.ARRAY_INDEX].size()!=1122:
+                  return false
+              match mode:
+                  "control":
+                      return true
+                  "oracle":
+                      return _emit_colors(body,mesh,data)
+                  "id-magenta","id-green":
+                      return _depth_id(body,mesh,data,mode=="id-magenta")
+              return false
+
+          static func _vertex_word(vertex: int, stride: int, offset: int) -> int:
+              return vertex*stride+offset
+
+          static func _emit_colors(body: MeshInstance3D, mesh: ArrayMesh, data: Array) -> bool:
+              # Emitter selects frozen original indexed slots, not shader output,
+              # guessed PNG values, gameplay source edits, or the ID's geometry predicate.
+              var material:=body.material_override
+              var raw:=RenderingServer.mesh_get_surface(mesh.get_rid(),0)
+              var copy:=mesh.duplicate() as ArrayMesh
+              var incl:PackedByteArray=raw.get("attribute_data",PackedByteArray())
+              var packed:=incl.duplicate()
+              var fmt:=int(raw.get("format",0))
+              var stride:=RenderingServer.mesh_surface_get_format_attribute_stride(fmt,659)
+              var offset:=RenderingServer.mesh_surface_get_format_offset(fmt,659,Mesh.ARRAY_COLOR)
+              if raw!=RenderingServer.mesh_get_surface(copy.get_rid(),0) or stride<4 or offset<0 or offset+4>stride or packed.size()!=stride*659:
+                  return false
+              var allowed_bytes: Dictionary = {}
+              for selector in [[CAP,CAP_OLD,CAP_SLATE],[BEVEL,BEVEL_OLD,BEVEL_SLATE]]:
+                  for v: int in selector[0]:
+                      var address:=_vertex_word(v,stride,offset)
+                      for k in 4:
+                          var shift: int = (3-k)*8
+                          if packed[address+k] != ((int(selector[1])>>shift)&255):
+                              return false
+                          # Do not write the existing alpha.
+                          if k<3:
+                              packed[address+k]=(int(selector[2])>>shift)&255
+                              allowed_bytes[address+k]=true
+              RenderingServer.mesh_surface_update_attribute_region(copy.get_rid(),0,0,packed)
+              var after:=RenderingServer.mesh_get_surface(copy.get_rid(),0)
+              if after.get("attribute_data")!=packed or allowed_bytes.size()!=168:
+                  return false
+              for i in packed.size():
+                  if (packed[i]!=incl[i]) != allowed_bytes.has(i):
+                      return false
+              for field in raw:
+                  if field!="attribute_data" and raw[field]!=after.get(field):
+                      return false
+              var actual:=copy.surface_get_arrays(0)
+              for attr in actual.size():
+                  if attr!=Mesh.ARRAY_COLOR and actual[attr]!=data[attr]:
+                      return false
+              if copy.get_aabb()!=mesh.get_aabb() or copy.get_faces()!=mesh.get_faces():
+                  return false
+              body.mesh=copy
+              if body.material_override!=material:
+                  return false
+              print("ROOF_ORACLE_168_COLOR_BYTES_56_VERTICES_EXACT")
+              return true
+
+          static func _depth_id(body: MeshInstance3D, source: ArrayMesh, data: Array, pink: bool) -> bool:
+              # Independent selector: only 24 real triangles incident on the three
+              # existing pressed roof elevations. No color lookup or frozen oracle indices.
+              var points:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+              var all_indices:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+              var selected:=PackedInt32Array()
+              var selected_vertices:Dictionary={}
+              for tri in range(0,all_indices.size(),3):
+                  var valid:=true
+                  var includes_roof:=false
+                  for s in range(tri,tri+3):
+                      var y:=points[all_indices[s]].y
+                      valid=valid and (absf(y-0.738)<0.000002 or absf(y-0.760)<0.000002 or absf(y-0.7735)<0.000002)
+                      includes_roof=includes_roof or absf(y-0.760)<0.000002 or absf(y-0.7735)<0.000002
+                  if valid and includes_roof:
+                      for s in range(tri,tri+3):
+                          selected.append(all_indices[s])
+                          selected_vertices[all_indices[s]]=true
+              if selected.size()!=72 or selected_vertices.size()!=56:
+                  return false
+              var subset:=ArrayMesh.new()
+              var arr:=data.duplicate()
+              arr[Mesh.ARRAY_INDEX]=selected
+              subset.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
+              var shader:=Shader.new()
+              shader.code="""shader_type spatial;
+          render_mode unshaded, cull_disabled;
+          void vertex() {
+              POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+              POSITION.z += 0.0000015 * POSITION.w;
+          }
+          void fragment() { ALBEDO = %s; }
+          """%("vec3(1.0,0.0,1.0)" if pink else "vec3(0.0,1.0,0.0)")
+              var marker:=MeshInstance3D.new()
+              var material:=ShaderMaterial.new()
+              material.shader=shader
+              marker.mesh=subset
+              marker.material_override=material
+              marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+              body.add_child(marker)
+              if body.mesh!=source or body.mesh.get_surface_count()!=1:
+                  return false
+              print("ROOF_DEPTH_ID_STOCK_24_TRIANGLES_56_VERTICES")
+              return true
+          END_STOCK233_ROOF_ORACLE_GD
+          cat >"$tools/entry-observer.gd" <<'END_STOCK233_ENTRY_OBSERVER_GD'
+          extends "res://tests/entry_motion_smoke.gd"
+          const Carrier = preload("./roof-oracle.gd")
+          func _initialize() -> void:
+              scene_changed.connect(_observe)
+              super._initialize()
+          func _observe() -> void:
+              if is_instance_valid(current_scene) and current_scene.name=="SaoDatum":
+                  if not Carrier.run(current_scene,OS.get_environment("GSA_EXACT_233_ORACLE_MODE")):
+                      push_error("Roof oracle observation rejected")
+                      quit(1)
+          END_STOCK233_ENTRY_OBSERVER_GD
+          cat >"$tools/street-observer.gd" <<'END_STOCK233_STREET_OBSERVER_GD'
+          extends "res://tests/street_smoke.gd"
+          const Carrier = preload("./roof-oracle.gd")
+          func _initialize() -> void:
+              scene_changed.connect(_observe)
+              super._initialize()
+          func _observe() -> void:
+              if is_instance_valid(current_scene) and current_scene.name=="SaoDatum":
+                  if not Carrier.run(current_scene,OS.get_environment("GSA_EXACT_233_ORACLE_MODE")):
+                      push_error("Roof oracle observation rejected")
+                      quit(1)
+          END_STOCK233_STREET_OBSERVER_GD
+          cat >"$tools/verify-frames.gd" <<'END_STOCK233_VERIFY_FRAMES_GD'
+          extends SceneTree
+          ## Binary expected-image obligations are frozen separately from the emitter.
+          ## The three mutable receipt cells are *only* the existing renderer disparities.
+          const SIZES:=[3481,2682]
+          const NAMES:=["entry-1-seat.png","rear-view.png"]
+          const MASK_SHA:=["050b107db33f8bd1b189d3e36f9fc4457ed5b8fb11b9462c9979c3856dabcd6a","4d1d635de204efc588df7759ee656db4a97e9a8d1b0abf4c7a5749b77f20b10f"]
+          const FROZEN_RGBA_SHA:=["e7ce800c72d12c10a9b11a66f5dce12f7d269809081169bd2f2d2c5a19057286","475ea5d2a518b832935144f906daa94e9eda9b291a646bd1d31926ab5d6d629e"]
+          const HARD:=[[[495,254,[86,104,70,255]]],[[475,288,[99,112,82,255]],[481,288,[95,109,79,255]]]]
+          const BASE_PNG_SHA:=["0e9bcd0e21f431fa9d7411d67b5ed22a9d77e8e563da28a32f150464fad29a77","330c2fb0042fdd35ae8f2341ec35acbb9b29a295ba41ad9020806ec8c07b664c"]
+          const BASE:= "eca073a231c5cabd4b24da6dc58068ae3e83a97a"
+          const TREE:= "86cd0ddd00b7e92e3d4c32fbdf2770f02e471642"
+
+          func _initialize() -> void:
+              var argv:=OS.get_cmdline_user_args()
+              if argv.size()!=1 or not DirAccess.dir_exists_absolute(argv[0]):
+                  quit(1)
+                  return
+              var target:=String(argv[0])
+              var result: Array=[]
+              for i in NAMES.size():
+                  var row:=_verify_frame(target,i)
+                  if row.is_empty():
+                      push_error("Independent literal/coverage verification rejected %s" % NAMES[i])
+                      quit(1)
+                      return
+                  result.append(row)
+              var report:=FileAccess.open(target.path_join("receipt.json"),FileAccess.WRITE)
+              if report==null:
+                  quit(1)
+                  return
+              report.store_line(JSON.stringify({
+                  "base_commit":BASE,"base_tree":TREE,"historical_run":48283221692,"historical_artifact":16273149313,
+                  "phase1_confirmed_run":48289951691,"phase":2,"frames":result
+              }))
+              report.close()
+              print("EXACT_233_TWO_FRAME_ORACLE_INDEPENDENT_RECEIPT_PASS")
+              quit(0)
+
+          func _set_bytes(out: PackedByteArray, offset:int, vals: Array) -> void:
+              for i in 4:
+                  out[offset+i]=vals[i]
+
+          func _rgb(data: PackedByteArray, p:int) -> Array:
+              return [data[p],data[p+1],data[p+2],data[p+3]]
+
+          func _sentinel(data: PackedByteArray, p:int, green:bool) -> bool:
+              if green:
+                  return data[p]==0 and data[p+1]==255 and data[p+2]==0 and data[p+3]==255
+              return data[p]==255 and data[p+1]==0 and data[p+2]==255 and data[p+3]==255
+
+          func _verify_frame(d: String, i:int) -> Dictionary:
+              var name:=String(NAMES[i])
+              var base_path:=d.path_join("stock").path_join(name)
+              var oracle_path:=d.path_join("oracle").path_join(name)
+              var id_a_path:=d.path_join("id-magenta").path_join(name)
+              var id_b_path:=d.path_join("id-green").path_join(name)
+              if FileAccess.get_sha256(base_path)!=BASE_PNG_SHA[i]:
+                  return {}
+              if FileAccess.get_sha256(d.path_join("control").path_join(name))!=BASE_PNG_SHA[i]:
+                  return {}
+              var data: Array = []
+              for path in [base_path,oracle_path,id_a_path,id_b_path]:
+                  var image:=Image.load_from_file(path)
+                  if image==null or image.get_size()!=Vector2i(960,540):
+                      return {}
+                  image.convert(Image.FORMAT_RGBA8)
+                  data.append(image.get_data())
+              var base:PackedByteArray=data[0]
+              var oracle:PackedByteArray=data[1]
+              var ids_a:PackedByteArray=data[2]
+              var ids_b:PackedByteArray=data[3]
+              var coords:=PackedByteArray()
+              var id_coords:=PackedByteArray()
+              var depth_count:=0
+              for p in range(0,base.size(),4):
+                  var pixel:=p/4
+                  var change:=false
+                  var ida:=_sentinel(ids_a,p,false)
+                  var idb:=_sentinel(ids_b,p,true)
+                  if ida!=idb or (ida and (_sentinel(base,p,true) or _sentinel(base,p,false))):
+                      return {}
+                  for c in 4:
+                      var base_c:=base[p+c]
+                      if c==3 and (base_c!=oracle[p+c] or base_c!=ids_a[p+c] or base_c!=ids_b[p+c]):
+                          return {}
+                      if not ida and (base_c!=ids_a[p+c] or base_c!=ids_b[p+c]):
+                          return {}
+                      change=change or base_c!=oracle[p+c]
+                  if ida:
+                      depth_count+=1
+                      var pos:=id_coords.size()
+                      id_coords.resize(pos+4)
+                      id_coords.encode_u32(pos,pixel)
+                  if change:
+                      if not ida:
+                          return {}
+                      var pos:=coords.size()
+                      coords.resize(pos+4)
+                      coords.encode_u32(pos,pixel)
+              if coords.size()!=4*SIZES[i] or _sha(coords)!=MASK_SHA[i] or id_coords!=coords:
+                  return {}
+              var normal:=oracle.duplicate()
+              var hard_receipt: Array=[]
+              for row in HARD[i]:
+                  var off: int=(int(row[1])*960+int(row[0]))*4
+                  if _rgb(base,off)!=row[2] or _rgb(oracle,off)==row[2]:
+                      return {}
+                  if not (_sentinel(ids_a,off,false) and _sentinel(ids_b,off,true)):
+                      return {}
+                  hard_receipt.append({"x":row[0],"y":row[1],"old":row[2],"oracle":_rgb(oracle,off)})
+                  _set_bytes(normal,off,[0,0,0,0])
+              if _sha(normal)!=FROZEN_RGBA_SHA[i]:
+                  return {}
+              return {
+                  "path":name,"stock_png_sha256":FileAccess.get_sha256(base_path),"oracle_png_sha256":FileAccess.get_sha256(oracle_path),
+                  "oracle_raw_rgba_sha256":_sha(oracle),"id_magenta_png_sha256":FileAccess.get_sha256(id_a_path),
+                  "id_green_png_sha256":FileAccess.get_sha256(id_b_path),"changed_coord_sha256":_sha(coords),
+                  "depth_coverage_coord_sha256":_sha(id_coords),"changed_rgb_cells":coords.size()/4,"depth_id_cells":depth_count,
+                  "new_literals_from_independent_roof_oracle":hard_receipt
+              }
+
+          func _sha(bytes: PackedByteArray) -> String:
+              var h:=HashingContext.new()
+              h.start(HashingContext.HASH_SHA256)
+              h.update(bytes)
+              return h.finish().hex_encode()
+          END_STOCK233_VERIFY_FRAMES_GD
+          cd "$tools"
+          sha256sum --strict --check <<'REVIEWED_STOCK233_TOOL_DIGESTS'
+          4238d454647ecdaea62bb51a817b696a5c430900eb182d7aa76c9e0683a163c1  roof-oracle.gd
+          d32cf625c3823c9d5b967ea83f617f1cddf3691580c912d3d3465d12a66736ca  entry-observer.gd
+          7aee1abed27436ebaae3748039063d667fdde9b20304cdc2f6b7bdf8e1e299cf  street-observer.gd
+          984ece21ebb9f7426848e128e73a8c84ebd222ffc0f0bb5dcc0166255d21601d  verify-frames.gd
+          REVIEWED_STOCK233_TOOL_DIGESTS
+
+
+      - name: Replay audited stock control, independent emitter and both depth IDs on the same runner
+        working-directory: stock
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          [[ -z "$(git status --porcelain)" ]]
+          godot="$RUNNER_TEMP/stock233-godot/Godot_v4.7.2-stable_linux.x86_64"
+          tools="$RUNNER_TEMP/stock233-tools"
+          receipt="$RUNNER_TEMP/stock233-receipt"
+          scratch="$(mktemp -d "$RUNNER_TEMP/stock233-oracle.XXXXXXXX")"
+          trap 'rm -rf -- "$scratch"' EXIT
+          render_mode () {
+            local mode="$1"
+            case "$mode" in control|oracle|id-magenta|id-green) ;; *) return 1 ;; esac
+            export GSA_EXACT_233_ORACLE_MODE="$mode"
+            mkdir -p "$scratch/$mode"/{street,entry}
+            export GSA_OTA_STREET_CAPTURE="$scratch/$mode/street"
+            timeout 150s xvfb-run -a "$godot" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
+              --path game --script "$tools/street-observer.gd" >"$scratch/$mode/street.log" 2>&1
+            grep -Fx 'GSA_OTA_STREET_DROVE' "$scratch/$mode/street.log"
+            grep -Fx 'GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS' "$scratch/$mode/street.log"
+            export GSA_OTA_STREET_CAPTURE="$scratch/$mode/entry"
+            timeout 90s xvfb-run -a "$godot" --display-driver x11 --audio-driver Dummy --fixed-fps 60 \
+              --resolution 960x540 --path game --script "$tools/entry-observer.gd" >"$scratch/$mode/entry.log" 2>&1
+            grep -Fx 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$scratch/$mode/entry.log"
+            for lane in street entry; do
+              grep -F 'OpenGL API ' "$scratch/$mode/$lane.log"
+              if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$scratch/$mode/$lane.log"; then
+                echo "Diagnostic $mode/$lane reported an error or leaked objects" >&2
+                return 1
+              fi
+              case "$mode" in
+                oracle) grep -Fxq ROOF_ORACLE_168_COLOR_BYTES_56_VERTICES_EXACT "$scratch/$mode/$lane.log" ;;
+                id-*) grep -Fxq ROOF_DEPTH_ID_STOCK_24_TRIANGLES_56_VERTICES "$scratch/$mode/$lane.log" ;;
+              esac
+            done
+            mkdir "$receipt/$mode"
+            install -m 0644 "$scratch/$mode/entry/entry-1-seat.png" "$receipt/$mode/"
+            install -m 0644 "$scratch/$mode/street/rear-view.png" "$receipt/$mode/"
+          }
+
+          render_mode control
+          for file in entry-1-seat.png rear-view.png; do
+            cmp "$receipt/stock/$file" "$receipt/control/$file"
+          done
+          render_mode oracle
+          render_mode id-magenta
+          render_mode id-green
+          [[ -z "$(git status --porcelain)" ]]
+          "$godot" --headless --path game --script "$tools/verify-frames.gd" -- "$receipt" \
+            >"$scratch/verify.log" 2>&1
+          grep -Fx 'EXACT_233_TWO_FRAME_ORACLE_INDEPENDENT_RECEIPT_PASS' "$scratch/verify.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$scratch/verify.log"; then
+            exit 1
+          fi
+          sha256sum "$receipt/receipt.json"
+
+      - name: Preserve literal stock, oracle and depth witnesses only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stock-233-two-frame-roof-oracle
+          path: |
+            ${{ runner.temp }}/stock233-receipt/stock/entry-1-seat.png
+            ${{ runner.temp }}/stock233-receipt/stock/rear-view.png
+            ${{ runner.temp }}/stock233-receipt/oracle/entry-1-seat.png
+            ${{ runner.temp }}/stock233-receipt/oracle/rear-view.png
+            ${{ runner.temp }}/stock233-receipt/id-magenta/entry-1-seat.png
+            ${{ runner.temp }}/stock233-receipt/id-magenta/rear-view.png
+            ${{ runner.temp }}/stock233-receipt/id-green/entry-1-seat.png
+            ${{ runner.temp }}/stock233-receipt/id-green/rear-view.png
+            ${{ runner.temp }}/stock233-receipt/receipt.json
+          if-no-files-found: error
+          retention-days: 3
