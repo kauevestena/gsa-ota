@@ -407,6 +407,10 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	_avatar.balance_walking_head(speed_ratio)
 	if _wait_shift > 0.0001:
 		_avatar.settle_wait(_wait_shift, _wait_side)
+	# Reuse one acknowledgment envelope. Applying another fade from
+	# route speed makes the hand snap back if the visitor steps aside.
+	if _ack_smile > 0.0:
+		_avatar.offer_sidewalk_space(_ack_smile)
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 
 

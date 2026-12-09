@@ -1327,6 +1327,20 @@ func settle_wait(load: float, rear: float) -> void:
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
 
 
+func offer_sidewalk_space(amount: float) -> void:
+	if surveyor or outfit_id != "dock worker" or amount <= 0.04:
+		return
+	# A low, open-sided offer of space, not a wave. The elbow eases a
+	# little away from the ribs so the hand clears the hip as it lifts.
+	# Layer on the current rest pose; leave the opposite arm and feet alone.
+	var ease := smoothstep(0.04, 1.0, amount)
+	var shoulder := _shoulders[1]
+	shoulder.rotation.x += 0.17 * ease
+	shoulder.rotation.z += 0.13 * ease
+	var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
+	_bend_elbow(1, elbow + 0.82 * ease)
+
+
 # Applied after the underlying gait pose, around the waist. Head aim is
 # expressed in the route frame, so the local neck takes up less yaw.
 func turn_chest_for_glance(twist: float, head_yaw: float) -> void:
