@@ -37,6 +37,8 @@ run() {
 run import.log "$godot" --headless --path "$root/game" --editor --import
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
+run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
+grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 "$python" "$spec/tools/check_camera.py"
 revision=$(git -C "$root" rev-parse HEAD)
 rm -f "$evidence/camera-results.json"

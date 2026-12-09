@@ -4,6 +4,7 @@ extends Node3D
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 const Footwear = preload("res://street/street_footwear.gd")
+const FaceSkinProbe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
 # Keep the ordinary visibility layer as well as the street sky-bounce layer.
@@ -1583,13 +1584,14 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
+	var face_probe := FaceSkinProbe.new(face_triangles)
 	if surveyor:
 		var nape := MeshInstance3D.new()
 		nape.name = "FieldNape"
 		nape.mesh = Face.field_nape(face_triangles, hair, skin)
 		nape.material_override = facial_paint
 		head.add_child(nape)
-	var brow_patch := _brow_fit_patch(face_triangles) if not surveyor else PackedVector3Array()
+	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(face_triangles)) if not surveyor else null
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
 	var brow := _material(hair.lerp(skin, 0.16))
@@ -1607,7 +1609,7 @@ func _head(hair_mat: Material) -> void:
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()
 		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
-		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_triangles)
+		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_probe)
 		aperture.material_override = facial_paint
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
@@ -1631,14 +1633,14 @@ func _head(hair_mat: Material) -> void:
 		var lid := _face_line(head, PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
 			Vector3(side * eye_spacing, y - 0.003, 0),
-			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, brow, face_triangles, 0.0012)
+			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, brow, face_probe, 0.0012)
 		lid.visible = false
 		_closed_lids.append(lid)
 		var brow_path := PackedVector3Array([
 			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
 			Vector3(side * eye_spacing, y + 0.018, 0),
 			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)])
-		var brow_mark := _face_line(head, brow_path, 0.004, brow, face_triangles, 0.0011)
+		var brow_mark := _face_line(head, brow_path, 0.004, brow, face_probe, 0.0011)
 		brow_mark.name = "LeftBrow" if side < 0.0 else "RightBrow"
 		_brows.append(brow_mark)
 		if not surveyor:
@@ -1648,26 +1650,26 @@ func _head(hair_mat: Material) -> void:
 				var height: float = GLANCE_BROW_LIFT[face_id] * float(brow_step) / BROW_STEPS
 				for point in raised_path.size():
 					raised_path[point] += Vector3.UP * height
-				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_patch, 0.0011))
+				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_probe, 0.0011))
 
 	_lips = MeshInstance3D.new()
 	_lips.name = "LipContour"
-	_lips.mesh = _lip_contour(face_triangles)
+	_lips.mesh = _lip_contour(face_probe)
 	_lips.material_override = facial_paint
 	_lips.set_meta("painted_on_skin", true)
 	head.add_child(_lips)
 	if not surveyor:
 		_lip_poses.append(_lips.mesh)
-		var lip_patch := _face_fit_patch(face_triangles, 0.012, 0.045)
+		var lip_probe := FaceSkinProbe.new(_face_fit_patch(face_triangles, 0.012, 0.045))
 		for step in range(1, SMILE_STEPS + 1):
-			_lip_poses.append(_lip_contour(lip_patch, float(step) / SMILE_STEPS))
+			_lip_poses.append(_lip_contour(lip_probe, float(step) / SMILE_STEPS))
 	if face_id == 2:
 		_glasses(head, face_triangles)
 	elif face_id == 3:
 		var stubble := _material(skin.lerp(hair, 0.45))
 		_face_line(head, PackedVector3Array([
 			Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
-			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_triangles, 0.0011)
+			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_probe, 0.0011)
 
 
 func set_wait_smile(amount: float) -> void:
@@ -2129,7 +2131,7 @@ func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 	return builder.commit()
 
 
-func _lip_contour(skin_triangles: PackedVector3Array, smile := 0.0) -> ArrayMesh:
+func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
@@ -2153,12 +2155,12 @@ func _lip_contour(skin_triangles: PackedVector3Array, smile := 0.0) -> ArrayMesh
 		var rows := PackedVector3Array()
 		for y: float in [bottom, lerpf(bottom, center, 0.48), center - (0.00055 + 0.00065 * smile) * taper,
 				center + (0.00033 + 0.00054 * smile) * taper, lerpf(top, center, 0.46), top]:
-			rows.append(_on_face(Vector3(width * (1.0 + smile * 0.135) * u, y, 0.0), skin_triangles, 0.00145))
+			rows.append(probe.sample(Vector3(width * (1.0 + smile * 0.135) * u, y, 0.0), 0.00145))
 		columns.append(rows)
 	return _face_ribbon(columns, colors, false, true)
 
 
-func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
+func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> ArrayMesh:
 	# Profile follows the skin, with separate warm lower and shaded upper
 	# margins in the same surface. A pointed aperture avoids a white bar.
 	var radius_x: float = [0.0106, 0.0101, 0.0103, 0.0105, 0.0098, 0.0108][face_id]
@@ -2176,7 +2178,7 @@ func _eyelid_contour(side: float, center_x: float, y: float, skin_triangles: Pac
 		var upper := corner + lid_lift * taper
 		var samples := PackedVector3Array()
 		for at_y: float in [lower - 0.00105 * taper, lower, upper, upper + 0.00155 * taper]:
-			samples.append(_on_face(Vector3(x, at_y, 0.0), skin_triangles, 0.0012))
+			samples.append(probe.sample(Vector3(x, at_y, 0.0), 0.0012))
 		columns.append(samples)
 	return _face_ribbon(columns, colors, side < 0.0)
 
@@ -2251,52 +2253,36 @@ func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
 
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
-		skin_triangles := PackedVector3Array(), offset := 0.0) -> MeshInstance3D:
+		probe: FaceSkinProbe = null, offset := 0.0) -> MeshInstance3D:
 	var mark := MeshInstance3D.new()
-	mark.mesh = _face_line_mesh(path, width, skin_triangles, offset)
+	mark.mesh = _face_line_mesh(path, width, probe, offset)
 	mark.material_override = material
-	if not skin_triangles.is_empty():
+	if probe != null and not probe.is_empty():
 		mark.set_meta("painted_on_skin", true)
 	parent.add_child(mark)
 	return mark
 
 
 func _face_line_mesh(path: PackedVector3Array, width: float,
-		skin_triangles: PackedVector3Array, offset: float) -> ArrayMesh:
+		probe: FaceSkinProbe, offset: float) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
 		var across := Vector3(-(b - a).y, (b - a).x, 0).normalized() * width * 0.5
-		var sections := 1 if skin_triangles.is_empty() else maxi(1, ceili(a.distance_to(b) / 0.004))
+		var fit := probe != null and not probe.is_empty()
+		var sections := maxi(1, ceili(a.distance_to(b) / 0.004)) if fit else 1
 		for section in sections:
 			var left := a.lerp(b, float(section) / sections)
 			var right := a.lerp(b, float(section + 1) / sections)
 			for point: Vector3 in [left - across, right - across, right + across,
 					left - across, right + across, left + across]:
 				builder.set_normal(Vector3.FORWARD)
-				if not skin_triangles.is_empty():
-					point = _on_face(point, skin_triangles, offset)
+				if fit:
+					point = probe.sample(point, offset)
 				builder.add_vertex(point)
 	return builder.commit()
-
-
-# Place each painted feature against the actual faceted skin, not a floating
-# sheet in front of the head. The small offset prevents depth flicker.
-func _on_face(point: Vector3, triangles: PackedVector3Array, offset: float) -> Vector3:
-	var nearest := 0.0
-	var origin := Vector3(point.x, point.y, -0.25)
-	for i in range(0, triangles.size(), 3):
-		var a := triangles[i]
-		var b := triangles[i + 1]
-		var c := triangles[i + 2]
-		if point.y < minf(a.y, minf(b.y, c.y)) or point.y > maxf(a.y, maxf(b.y, c.y)):
-			continue
-		var hit: Variant = Geometry3D.ray_intersects_triangle(origin, Vector3.BACK, a, b, c)
-		if hit != null:
-			nearest = minf(nearest, hit.z)
-	return Vector3(point.x, point.y, nearest - offset)
 
 
 func _pivot(parent: Node3D, at: Vector3) -> Node3D:
