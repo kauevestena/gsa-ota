@@ -462,8 +462,12 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 			var split := 0.52 if edge == 1 else 0.48
 			var first := Glass.Pane.SIDE_FRONT if edge == 1 else Glass.Pane.SIDE_REAR
 			var second := Glass.Pane.SIDE_REAR if edge == 1 else Glass.Pane.SIDE_FRONT
-			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, first, edge == 3)
-			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3)
+			# Only the compact's shared center post narrows. The end posts
+			# and all roof/sill markers stay at their original vertices.
+			var split_first := Vector2(0.08, 0.046) if hatch else Vector2(-1.0, -1.0)
+			var split_second := Vector2(0.043, 0.09) if hatch else Vector2(-1.0, -1.0)
+			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first)
+			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second)
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
 
@@ -545,11 +549,14 @@ func _wagon_roof_bars() -> void:
 
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false) -> void:
-	var lower_a := a.lerp(b, inset).lerp(d.lerp(c, inset), 0.12)
-	var lower_b := b.lerp(a, inset).lerp(c.lerp(d, inset), 0.12)
-	var upper_a := d.lerp(c, inset).lerp(a.lerp(b, inset), 0.09)
-	var upper_b := c.lerp(d, inset).lerp(b.lerp(a, inset), 0.09)
+		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false,
+		side_insets := Vector2(-1.0, -1.0)) -> void:
+	var near_inset := inset if side_insets.x < 0.0 else side_insets.x
+	var far_inset := inset if side_insets.y < 0.0 else side_insets.y
+	var lower_a := a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
+	var lower_b := b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), 0.12)
+	var upper_a := d.lerp(c, near_inset).lerp(a.lerp(b, near_inset), 0.09)
+	var upper_b := c.lerp(d, far_inset).lerp(b.lerp(a, far_inset), 0.09)
 	_quad(a, b, lower_b, lower_a, TRIM, outward)
 	_quad(a, lower_a, upper_a, d, _paint, outward)
 	_quad(lower_b, b, c, upper_b, _paint, outward)
