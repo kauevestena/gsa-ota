@@ -545,9 +545,15 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		# The compact's shallow air slot sits beneath a body-coloured nose.
 		_flat_panel(-0.492, 0.492, 0.043, 0.105, front, _paint.lightened(0.07), Vector3.FORWARD)
 		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
-	else:
+	elif wagon:
 		_flat_panel(-0.295, 0.295, -0.015, 0.108, front, Color("#252925"), Vector3.FORWARD)
 		_flat_panel(-0.273, 0.273, 0.041, 0.055, front - 0.002, Color("#535951"), Vector3.FORWARD)
+	else:
+		# A period one-piece lamp-and-grille carrier, spanning the main
+		# nose above the original bumper. The dark pockets separate the
+		# inner and outer modules without mixing in the amber indicators.
+		_flat_panel(-0.695, 0.695, -0.011, 0.130, front, Color("#303632"), Vector3.FORWARD)
+		_flat_panel(-0.233, 0.233, 0.040, 0.058, front - 0.002, Color("#505650"), Vector3.FORWARD)
 	if not hatch and not wagon:
 		# A broad stamped surround ties the low sedan lenses and plate
 		# together without turning the inset into another lamp.
@@ -572,6 +578,12 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
 			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
 			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
+		elif not wagon:
+			# Two original sealed beam modules per side in the old
+			# light area, reusing the lens and highlight quad budget.
+			_flat_panel(side * 0.487, side * 0.666, 0.014, 0.113, front - 0.006, Color("#e6dfc0"), Vector3.FORWARD)
+			_flat_panel(side * 0.282, side * 0.414, 0.026, 0.105, front - 0.006, Color("#c6c3a7"), Vector3.FORWARD)
+			_flat_panel(side * 0.637, side * 0.698, -0.020, 0.008, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
 		else:
 			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
 			_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
