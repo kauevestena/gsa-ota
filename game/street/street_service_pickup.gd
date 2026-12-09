@@ -208,7 +208,12 @@ func _pickup_bed() -> void:
 func _pickup_ends() -> void:
 	_flat_panel(-0.713, 0.713, -0.187, 0.177, -2.041, SILL, Vector3.FORWARD)
 	_pickup_tailgate()
-	_flat_panel(-0.713, 0.713, -0.159, -0.083, -2.058, TRIM, Vector3.FORWARD)
+	# A shallow pressed steel apron. Reuse the original two nose faces,
+	# retaining the topmost front extent and tapering both lower corners.
+	_tinted_quad([Vector3(-0.646, -0.165, -2.052), Vector3(0.646, -0.165, -2.052),
+		Vector3(0.713, -0.066, -2.058), Vector3(-0.713, -0.066, -2.058)],
+		PackedColorArray([Color("#343732"), Color("#343732"), Color("#78766a"), Color("#78766a")]),
+		Vector3.FORWARD)
 	_flat_panel(-0.80, 0.80, -0.159, -0.082, 2.058, TRIM, Vector3.BACK)
 	_flat_panel(-0.345, 0.345, -0.006, 0.114, -2.048, TRIM, Vector3.FORWARD)
 	_flat_panel(-0.315, 0.315, 0.045, 0.064, -2.050, Color("#74776a"), Vector3.FORWARD)
