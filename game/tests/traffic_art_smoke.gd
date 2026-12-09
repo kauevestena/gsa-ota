@@ -413,7 +413,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
-			not _verify_hatch_bumper(body) or not _verify_compact_sill(body)):
+			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -440,6 +440,36 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_compact_rub_strip(body: MeshInstance3D) -> bool:
+	# Two existing flank quads, each visibly broader ahead of its taper.
+	# The quad's front and rear edges stay off the same pressed side wall.
+	var vertices := body.mesh.get_faces()
+	for side: float in [-1.0, 1.0]:
+		var front := Vector2(INF, -INF)
+		var rear := front
+		var count := 0
+		for i in range(0, vertices.size(), 3):
+			var on_strip := true
+			for j in 3:
+				var p := vertices[i + j]
+				if (p.x * side < 0.856 or p.x * side > 0.863 or p.y < 0.062 or p.y > 0.145 or
+						not (is_equal_approx(p.z, -0.81) or is_equal_approx(p.z, 0.83))):
+					on_strip = false
+					break
+			if not on_strip:
+				continue
+			count += 1
+			for j in 3:
+				var p := vertices[i + j]
+				if p.z < 0:
+					front = Vector2(minf(front.x, p.y), maxf(front.y, p.y))
+				else:
+					rear = Vector2(minf(rear.x, p.y), maxf(rear.y, p.y))
+		if count != 2 or front.y - front.x < 0.070 or rear.y - rear.x < 0.040 or rear.y - rear.x > 0.047:
+			return _fail("The compact's original flank quads must taper into both ends")
 	return true
 
 

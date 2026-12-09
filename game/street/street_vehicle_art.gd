@@ -165,7 +165,23 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 		_quad(Vector3(-at.x, at.y, z), Vector3(at.x, at.y, z), Vector3(0, at.y + 0.016, z),
 			Vector3(0, at.y + 0.016, z), _paint.darkened(0.08), Vector3.BACK * end)
 	for side: float in [-1.0, 1.0]:
-		# The narrow rubbing strip ties the door panels to the fenders.
+		# Molded graphite door protection is broad enough to read on
+		# the compact and tapers before either wheel opening.
+		if compact_sill:
+			var front := -0.81
+			var back := 0.83
+			# Follow the linear belt span, just off the original skin.
+			var x0 := side * (_profile(sections, front).x + 0.006)
+			var x1 := side * (_profile(sections, back).x + 0.006)
+			var points: Array[Vector3] = [
+				Vector3(x0, 0.065, front), Vector3(x1, 0.091, back),
+				Vector3(x1, 0.135, back), Vector3(x0, 0.142, front)]
+			var soot := Color("#323832")
+			var leading_edge := Color("#676e60")
+			_tinted_quad(points, PackedColorArray([soot, soot, leading_edge, leading_edge]),
+				Vector3.RIGHT * side)
+			continue
+		# Keep the narrow original strip on the other bodies.
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
