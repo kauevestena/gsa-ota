@@ -346,7 +346,8 @@ jobs:
           func _sha(data: PackedByteArray) -> String:
               var h:=HashingContext.new()
               h.start(HashingContext.HASH_SHA256)
-              h.update(data)
+              if not data.is_empty():
+                  h.update(data)
               return h.finish().hex_encode()
           FREIGHT_END_VERIFY_FREIGHT_GD
           cat >"$tools/proof-scope.json" <<'FREIGHT_END_PROOF_SCOPE_JSON'
@@ -357,7 +358,7 @@ jobs:
           d757c671ffb316939ff648b5d41e20ba2bdd22abe3d37fec0b67cecbfafc7b3b  parcel-blueprint.gd
           e4fbfe86b34df9e1609c6dc03dd5affc25bb12082250d814e356c4ab22916592  traffic-observer.gd
           0c5ffdffc9e8a61360f73a442f0d4142852ec9c8620e48739f160f6dd389a212  tail-observer.gd
-          ad9aef7aaa17ee1ea5536f50d42e58aeef83c9703711c01857608080f6bf6c33  verify-freight.gd
+          0062efe6b5b55c9fcbd6273c07a29d29013eb9a49b10e74d8549f72611c6a18e  verify-freight.gd
           fbbb573c91bec74629a5f95faa73356d6ad467291a66ca4119f79deb4142411c  proof-scope.json
           ANCHOR
 
