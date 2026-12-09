@@ -2,6 +2,8 @@ extends "res://tests/street_cast_review.gd"
 ## Continuous motion review from the unmodified player camera. Positions,
 ## routing, animation and traffic all belong to the ordinary street scene.
 
+const Human = preload("res://street/street_human.gd")
+
 const _VIEW_MIN := 75.0
 const _VIEW_MAX := 125.0
 const _MIN_READABLE_FRAMES := 90
@@ -39,6 +41,8 @@ func _run() -> void:
 	var dock_turn_start := -1
 	var dock_turn_finish := -1
 	var dock_departure_z := dock.global_position.z
+	var early_swing_samples := [0, 0]
+	var early_swing_min := INF
 	for leg in _ROUTE:
 		var key: Key = leg[0]
 		if key != 0:
@@ -51,6 +55,22 @@ func _run() -> void:
 					_key(key, false)
 				_fail("The continuous review left the production walking camera")
 				return
+			# On the westbound crossing, the ordinary camera sees the surveyor
+			# from the side. Sample both full-speed swings just after toe-off.
+			if key == KEY_A and ticks >= 420 and walker.is_on_floor() and not walker.is_on_wall():
+				for side in 2:
+					var phase := fposmod(walker._stride / Human.JOG_CYCLE_METRES + 0.5 * side, 1.0)
+					var swing := inverse_lerp(Human.JOG_STANCE, 1.0, phase)
+					if swing < 0.20 or swing > 0.25 or walker._shoe_held[side]:
+						continue
+					var ankle: Node3D = walker._avatar._ankles[side]
+					var boot: MeshInstance3D = ankle.get_node("StreetShoe")
+					var local: Vector3 = walker._avatar.to_local(boot.global_position)
+					if local.z < 0.19:
+						_fail("Jog heel did not recover behind the body: %.3f m" % local.z)
+						return
+					early_swing_min = minf(early_swing_min, local.y - Human.SOLE_HEIGHT)
+					early_swing_samples[side] += 1
 			traffic_travel = maxf(traffic_travel, traffic_origin.distance_to(traffic.global_position))
 			for index in 2:
 				var model := jacket_model if index == 0 else dock_model
@@ -92,6 +112,12 @@ func _run() -> void:
 		return
 	print("GSA_OTA_MOTION_TURN visible from %.2f s for %.2f s; traffic moved %.1f m" %
 		[dock_turn_start / 60.0, turn_ticks / 60.0, traffic_travel])
+	if early_swing_samples[0] < 4 or early_swing_samples[1] < 4 or early_swing_min < 0.129:
+		_fail("Trailing jog shoe recovered too low: %.1f mm over %s side-view samples" %
+			[1000.0 * early_swing_min, str(early_swing_samples)])
+		return
+	print("GSA_OTA_EARLY_JOG_HEEL_PASS %.1f mm minimum over %s side-view samples" %
+		[1000.0 * early_swing_min, str(early_swing_samples)])
 	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
 	quit()
 

@@ -35,6 +35,8 @@ var _door_walk_distance := 0.0
 var _stop_seconds := -1.0
 var _stop_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _stop_first := 0
+var _stopping_heel_side := -1
+var _stopping_heel_lift := 0.0
 
 
 func _ready() -> void:
@@ -56,6 +58,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_avatar.clear_jog_heel()
 	set_physics_process(not riding)
 	collision_layer = 0 if riding else 1
 	visible = not riding
@@ -82,6 +85,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_avatar.clear_jog_heel()
 	_stop_seconds = -1.0
 	set_physics_process(false)
 	velocity = Vector3.ZERO
@@ -133,6 +137,9 @@ func stop_door_approach() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var last_heel_side := _avatar._display_heel_side
+	var last_heel_lift := _avatar._display_heel_lift
+	_avatar.clear_jog_heel()
 	var movement := Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 		0.0,
@@ -177,6 +184,8 @@ func _physics_process(delta: float) -> void:
 		_stop_seconds = -1.0
 	elif not moving and _gait > 0.96 and _stop_seconds < 0.0:
 		_start_jog_stop()
+		_stopping_heel_side = last_heel_side
+		_stopping_heel_lift = last_heel_lift
 	_gait = move_toward(_gait, float(moving), delta * 8.0)
 	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
 	var jog_strength := _gait * maxf(alignment, support_weight)
@@ -201,6 +210,15 @@ func _physics_process(delta: float) -> void:
 		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
 		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
 	_update_camera(delta)
+	if moving and is_on_floor():
+		var pace_weight := _pace_weight()
+		var stance := lerpf(StreetHuman.JOG_STANCE, StreetHuman.STANCE_FRACTION, pace_weight)
+		_avatar.show_jog_heel(_stride / _player_cycle(), stance, jog_strength * (1.0 - pace_weight))
+	elif _stop_seconds >= 0.0 and _stopping_heel_side == _stop_first:
+		# Carry the last airborne display offset into the visible stop, but
+		# never use it to select the support foot or the settling targets.
+		var decay := 1.0 - smoothstep(0.0, STOP_STEP, _stop_seconds)
+		_avatar.show_jog_heel_lift(_stop_first, _stopping_heel_lift * decay)
 
 
 # Let the collision body stop immediately; only the visible feet take the

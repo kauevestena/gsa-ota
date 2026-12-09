@@ -112,6 +112,11 @@ var _neck_angles := Vector3.ZERO
 var _waist_rig: Skeleton3D
 var _leg_rig := Node3D.new()
 var _ankles: Array[Node3D] = []
+var _display_heel_side := -1
+var _display_heel_lift := 0.0
+var _shoes: Array[MeshInstance3D] = []
+var _display_heel_pants := Quaternion.IDENTITY
+var _display_heel_cuff := Quaternion.IDENTITY
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
@@ -227,6 +232,7 @@ func _ready() -> void:
 		shoe.mesh = Footwear.mesh(shoe_style, side, SOLE_HEIGHT)
 		shoe.material_override = shoes
 		ankle.add_child(shoe)
+		_shoes.append(shoe)
 		_hips.append(hip)
 		_knees.append(knee)
 		_ankles.append(ankle)
@@ -1000,6 +1006,7 @@ func wheel_palm_position(side: int) -> Vector3:
 
 
 func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
+	clear_jog_heel()
 	var cycle := distance / (JOG_CYCLE_METRES * scale.x)
 	var arm_phase := TAU * (cycle + 0.5 - JOG_STANCE * 0.5)
 	_swing_upper_body(arm_phase, amount)
@@ -1035,6 +1042,70 @@ func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 		# of the stride, easing through neutral instead of locking in step.
 		var elbow := smoothstep(0.0, 1.0, -sin(arm_phase + PI * side - 0.39)) if surveyor else maxf(0.0, -arm)
 		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, amount))
+
+
+# After the contact solver, only the airborne trailing shoe gets the earlier
+# tuck. The smooth phase warp preserves toe-off and rejoins the original apex.
+func show_jog_heel(cycle: float, stance: float, amount: float) -> void:
+	if not surveyor or amount <= 0.001:
+		return
+	for side in 2:
+		var phase := fposmod(cycle + 0.5 * side, 1.0)
+		var swing := inverse_lerp(stance, 1.0, phase)
+		if swing <= 0.07 or swing >= 0.50:
+			continue
+		var recovery := inverse_lerp(0.07, 0.50, swing)
+		var earlier := swing + 0.116 * pow(sin(PI * recovery), 2.0)
+		var lift := 0.24 * (pow(sin(PI * earlier), 2.0) - pow(sin(PI * swing), 2.0))
+		show_jog_heel_lift(side, lift * amount)
+
+
+func show_jog_heel_lift(side: int, lift: float) -> void:
+	var target := _ankles[side].global_transform
+	var height := to_local(target.origin).y - SOLE_HEIGHT
+	lift = minf(lift * smoothstep(0.025, 0.055, height), 0.24 - height)
+	if lift <= 0.00001:
+		return
+	# Pose just the cloth skin and boot mesh. The hip, knee, ankle and all
+	# contact-facing transforms retain the untouched nominal jog.
+	target.origin += global_basis.y * lift
+	var offset := _leg_rig.to_local(target.origin) - _hips[side].position
+	var reach := offset.length()
+	if reach > THIGH + SHIN - 0.001 or offset.y >= 0.0:
+		return
+	var lateral := atan2(offset.x, -offset.y)
+	if absf(lateral) > 0.48:
+		return
+	var down := Vector2(offset.x, offset.y).length()
+	var bend := acos(clampf((reach * reach - THIGH * THIGH - SHIN * SHIN) /
+		(2.0 * THIGH * SHIN), -1.0, 1.0))
+	var pitch := atan2(-offset.z, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
+	var hip := Basis(Vector3.BACK, lateral) * Basis(Vector3.RIGHT, pitch)
+	var knee_world := _leg_rig.global_basis * hip * Basis(Vector3.RIGHT, -bend)
+	var rig := _trouser_rigs[side]
+	_display_heel_side = side
+	_display_heel_lift = lift
+	_display_heel_pants = rig.get_bone_pose_rotation(1)
+	_display_heel_cuff = rig.get_bone_pose_rotation(2)
+	rig.set_bone_pose_rotation(0, (_hips[side].basis.inverse() * hip).get_rotation_quaternion())
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, -bend))
+	var cuff := knee_world.orthonormalized().inverse() * target.basis.orthonormalized()
+	rig.set_bone_pose_rotation(2, cuff.get_rotation_quaternion())
+	_shoes[side].position = _ankles[side].to_local(target.origin)
+
+
+# Clear the display pose before another animation takes over the cloth.
+func clear_jog_heel() -> void:
+	var side := _display_heel_side
+	if side < 0:
+		return
+	var rig := _trouser_rigs[side]
+	rig.set_bone_pose_rotation(0, Quaternion.IDENTITY)
+	rig.set_bone_pose_rotation(1, _display_heel_pants)
+	rig.set_bone_pose_rotation(2, _display_heel_cuff)
+	_shoes[side].position = Vector3.ZERO
+	_display_heel_side = -1
+	_display_heel_lift = 0.0
 
 
 func _place_foot(side: int, back: float, height: float, roll: float) -> void:
