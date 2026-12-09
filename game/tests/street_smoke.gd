@@ -791,6 +791,8 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 				return _fail("A seated reach leaked into the next walking pose")
 		if variant == 2 and (amplitude.x >= 0.42 * amplitude.y or min_elbow < 0.39):
 			return _fail("The commuter still swings the strap-side arm like the other arm")
+		if variant == 2 and not _verify_commuter_reach_handoff(model):
+			return false
 		var waist := Vector3.UP * StreetHuman.HIP_HEIGHT
 		var chest := Vector3.UP * 1.36
 		for side in 2:
@@ -819,6 +821,32 @@ func _verify_resident_gaits(sample: Array[StreetHuman]) -> bool:
 		[left_amplitudes[1], left_amplitudes[2], torso_lean[3] - torso_lean[4]])
 	print("Loaded chest shift over support: %.1f–%.1f mm" % [loaded_shift.x * 1000.0, loaded_shift.y * 1000.0])
 	print("GSA_OTA_RESIDENT_GAIT_VARIATION_PASS")
+	return true
+
+
+func _verify_commuter_reach_handoff(model: StreetHuman) -> bool:
+	# Across the threshold, the palm may hardly move even if the
+	# upper arm snaps into a different bend plane. Check both directions
+	# and more than one underlying walk phase, not only strap contact.
+	for phase in [0.09, 0.37, 0.63, 0.86]:
+		for reverse in [false, true]:
+			var previous := Quaternion.IDENTITY
+			var previous_elbow := Vector3.ZERO
+			var previous_palm := Vector3.ZERO
+			for step in 13:
+				var amount := 0.33 + 0.029 * float(12 - step if reverse else step)
+				model.walk(phase, amount)
+				var shoulder := model._shoulders[0].basis.orthonormalized().get_rotation_quaternion()
+				var rig := model._arm_rigs[0]
+				var elbow := model._body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+				var palm := model._body.to_local(model.wheel_palm_position(0))
+				if step > 0 and (previous.angle_to(shoulder) > deg_to_rad(12.0) or
+						previous_elbow.distance_to(elbow) > 0.039 or previous_palm.distance_to(palm) > 0.045):
+					return _fail("The commuter's strap arm snapped during the swing-to-grip handoff")
+				previous = shoulder
+				previous_elbow = elbow
+				previous_palm = palm
+	print("GSA_OTA_COMMUTER_REACH_HANDOFF_PASS")
 	return true
 
 
