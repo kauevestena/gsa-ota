@@ -126,6 +126,8 @@ var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
+var _curve_arm_side := -1
+var _curve_arm_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
 var _arms_reaching := false
 var _field_display_active := false
@@ -1420,6 +1422,26 @@ func settle_wait(load: float, rear: float) -> void:
 		_shoulders[1].rotation.y += 0.50 * smoothstep(0.56, 0.97, load)
 		var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
+
+
+func clear_curved_walk_arm() -> void:
+	if _curve_arm_side < 0:
+		return
+	var side := _curve_arm_side
+	_arm_rigs[side].set_bone_pose_rotation(0, _curve_arm_neutral)
+	_curve_arm_side = -1
+
+
+func show_curved_walk_arm(amount: float, outside: int) -> void:
+	if surveyor or outfit_id != "track jacket" or amount <= 0.0:
+		return
+	_curve_arm_side = outside
+	var rig := _arm_rigs[outside]
+	_curve_arm_neutral = rig.get_bone_pose_rotation(0)
+	# Change the posed upper-arm bone, not the scene shoulder target or
+	# intended elbow bend. The separately fitted shoulder seam stays put.
+	var swing := Quaternion(Vector3.BACK, (-0.29 if outside == 0 else 0.29) * amount)
+	rig.set_bone_pose_rotation(0, swing * _curve_arm_neutral)
 
 
 func offer_sidewalk_space(amount: float) -> void:
