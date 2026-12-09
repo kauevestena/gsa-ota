@@ -705,6 +705,10 @@ func _step_car_exit(delta: float) -> void:
 		actor.global_transform = _boarding_source
 		var crouch := 1.0 - smoothstep(EXIT_TRANSFER, EXIT_STAND, phase)
 		actor.duck_toward_door(crouch, _boarding_left, _boarding_right)
+		if phase > EXIT_STAND and phase < EXIT_LATCHED:
+			var lean := smoothstep(EXIT_STAND, EXIT_STAND + 0.10, phase)
+			lean *= 1.0 - smoothstep(EXIT_STAND + 0.17, EXIT_LATCHED, phase)
+			actor.balance_clear_of_door(_boarding_side, lean)
 		_walker.ease_exit_camera(delta)
 		if phase >= EXIT_LATCHED:
 			_car.set_front_door_open(_boarding_side, 0.0)
