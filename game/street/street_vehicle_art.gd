@@ -29,7 +29,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	var delivery := style == Style.DELIVERY
 	var hatch := style == Style.HATCHBACK or delivery
 	var wagon := style == Style.WAGON
-	_body(hatch, not wagon, style == Style.HATCHBACK)
+	_body(hatch, not wagon, style == Style.HATCHBACK, delivery)
 	if delivery:
 		_delivery_cabin()
 	else:
@@ -84,7 +84,8 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 		Vector3(inner, 0.319, z + 0.039), Vector3(foot, 0.277, z + 0.039), TRIM, Vector3.DOWN)
 
 
-func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false) -> void:
+func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
+		delivery := false) -> void:
 	# Cross-sections describe half-width at the belt and hood/deck height.
 	# Both bodies fit the old traffic envelope and share its axle locations.
 	var nose := -1.86 if hatch else -1.93
@@ -110,6 +111,9 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false) -> void:
 		var zb := rows[index + 1]
 		var a := _profile(sections, za)
 		var b := _profile(sections, zb)
+		if delivery:
+			a.y += _utility_cowl(za)
+			b.y += _utility_cowl(zb)
 		var has_door_skin := pressed_shoulder and \
 			za >= Glass.DOOR_SPAN.x - 0.0001 and zb <= Glass.DOOR_SPAN.y + 0.0001
 		var center_a := Vector3(0.0, a.y + 0.016, za)
@@ -207,6 +211,11 @@ func _rocker_dust(point: Vector3, lower_color: Color) -> Color:
 	return lower_color.lerp(dust, ground * panel * (0.43 + spray * 0.22))
 
 
+func _utility_cowl(z: float) -> float:
+	# Bring the metal panel up to the van's forward windshield seal.
+	return 0.014 * smoothstep(-1.55, -1.31, z) * (1.0 - smoothstep(-1.31, -1.02, z))
+
+
 func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vector3, nose: float) -> void:
 	# Lift the hood center only. The dark stamped fold is in the same atlas
 	# as the door lines; both retain the stock silhouette and mesh budget.
@@ -285,14 +294,16 @@ func _delivery_cabin() -> void:
 	# A short commercial body on the hatchback floor and wheelbase.
 	# The cabin and empty panel quarters share the ambient material.
 	var deck := 0.264
+	# Put the upright work cab over more of the front wheel, not behind
+	# the same long bonnet as a passenger hatchback. Keep the cargo box.
 	var sill := PackedVector3Array([
-		Vector3(-0.744, deck, -1.02), Vector3(0.744, deck, -1.02),
+		Vector3(-0.744, 0.250, -1.305), Vector3(0.744, 0.250, -1.305),
 		Vector3(0.747, deck, 1.77), Vector3(-0.747, deck, 1.77)])
 	var eave := PackedVector3Array([
-		Vector3(-0.670, 0.860, -0.52), Vector3(0.670, 0.860, -0.52),
+		Vector3(-0.670, 0.860, -0.70), Vector3(0.670, 0.860, -0.70),
 		Vector3(0.690, 0.860, 1.72), Vector3(-0.690, 0.860, 1.72)])
 	var roof := PackedVector3Array([
-		Vector3(-0.590, 0.924, -0.42), Vector3(0.590, 0.924, -0.42),
+		Vector3(-0.590, 0.924, -0.60), Vector3(0.590, 0.924, -0.60),
 		Vector3(0.610, 0.924, 1.61), Vector3(-0.610, 0.924, 1.61)])
 	_paint_quad(roof[0], roof[1], roof[2], roof[3], _paint.lightened(0.125), Vector3.UP)
 	for edge in 4:
@@ -312,8 +323,9 @@ func _delivery_cabin() -> void:
 			var low_rear := b if edge == 1 else a
 			var high_front := d if edge == 1 else c
 			var high_rear := c if edge == 1 else d
-			var door_end := low_front.lerp(low_rear, 0.43)
-			var pillar_end := high_front.lerp(high_rear, 0.40)
+			var side := signf(low_front.x)
+			var door_end := Vector3(0.744 * side, deck, -1.02).lerp(low_rear, 0.43)
+			var pillar_end := Vector3(0.670 * side, high_front.y, -0.52).lerp(high_rear, 0.40)
 			_window(low_front, door_end, pillar_end, high_front, outward, 0.10,
 				Glass.Pane.SIDE_FRONT, edge == 3)
 			_cargo_panel(door_end, low_rear, high_rear, pillar_end, outward)
