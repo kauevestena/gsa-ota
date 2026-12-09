@@ -16,7 +16,11 @@ instance uniform vec4 front_steer_basis = vec4(1.0, 0.0, 1.0, 0.0);
 varying float painted_panel;
 varying vec3 sedan_roof_press;
 
+instance uniform bool cargo_live_role = false;
+varying vec4 cargo_original;
+
 void vertex() {
+	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
 	painted_panel = step(1.5, UV2.x);
 	sedan_roof_press = vec3(VERTEX.xz, step(2.5, UV2.x));
 	// Car bodies roll very slightly around the low sprung chassis, not
@@ -59,6 +63,23 @@ void vertex() {
 		COLOR.rgb = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)),
 			step(vec3(0.04045), c));
 	}
+}
+
+float box_ink(vec2 v, vec2 center, vec2 half_size) {
+	vec2 d = abs(v - center) - half_size;
+	return 1.0 - smoothstep(-0.022, 0.027, max(d.x, d.y));
+}
+float thick_line(vec2 v, vec2 a, vec2 b) {
+	vec2 d = b-a;
+	float t = clamp(dot(v-a,d)/dot(d,d), 0.0, 1.0);
+	return 1.0 - smoothstep(0.042, 0.091, length(v-a-t*d));
+}
+float freight_icon(vec2 x) {
+	vec2 t=vec2(0.0,0.34), l=vec2(-0.34,0.15), r=vec2(0.34,0.15), o=vec2(0.0,-0.04);
+	vec2 lb=vec2(-0.34,-0.20), rb=vec2(0.34,-0.20), ob=vec2(0.0,-0.38);
+	float a=max(max(thick_line(x,t,l),thick_line(x,t,r)),max(thick_line(x,l,o),thick_line(x,r,o)));
+	float b=max(max(thick_line(x,l,lb),thick_line(x,r,rb)),max(thick_line(x,lb,ob),thick_line(x,rb,ob)));
+	return max(max(a,b),thick_line(x,o,ob));
 }
 
 void fragment() {
@@ -107,4 +128,21 @@ void fragment() {
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
 	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
+	// Authored 1980s/90s freight mark painted only on this opaque side stamping.
+	// The mark needs no transforms, simulation state or extra material draw.
+	if (cargo_live_role && abs(cargo_original.w)>0.98 && abs(cargo_original.x)>0.62 &&
+		abs(UV.x-0.75)<0.001 && abs(UV.y-0.75)<0.001) {
+		vec2 p = vec2(cargo_original.z-0.91, cargo_original.y-0.594) / 0.26;
+		float panel = box_ink(p,vec2(0.0),vec2(1.93,0.45));
+		if(panel>0.0) {
+			float parcel = freight_icon(p-vec2(-1.26,0.012));
+			float dash_long = box_ink(p,vec2(0.40,0.15),vec2(0.80,0.09));
+			float dash_short = box_ink(p,vec2(0.13,-0.15),vec2(0.53,0.071));
+			vec3 ink=OUTPUT_IS_SRGB ? vec3(0.205,0.280,0.294) : vec3(0.034,0.064,0.070);
+			vec3 cream=OUTPUT_IS_SRGB ? vec3(0.69,0.665,0.533) : vec3(0.434,0.399,0.246);
+			float icon=max(parcel,max(dash_long,dash_short));
+			ALBEDO=mix(ALBEDO,mix(ink,cream,icon),0.89*panel);
+		}
+	}
+
 }
