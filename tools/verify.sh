@@ -121,6 +121,7 @@ run traffic-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --scr
 grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_HATCH_MOLDED_BUMPER_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_HATCH_CROWN_PASS' "$evidence/traffic-art.log"
+grep -Fxq 'GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_REAR_PANELS_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_CARGO_PANEL_PAINT_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_STEEL_RIMS_PASS' "$evidence/traffic-art.log"

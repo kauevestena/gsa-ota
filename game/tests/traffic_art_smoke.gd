@@ -29,6 +29,8 @@ func _run() -> void:
 	if not _stock_control:
 		if not _verify_sky_cue_pane_mask() or not _verify_front_cabin_layers():
 			return
+		if not _verify_delivery_front_bumper():
+			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims():
 			return
 	for side in 2:
@@ -110,6 +112,44 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_delivery_front_bumper() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var mesh := body.mesh
+	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != 782 * 3 or \
+			not mesh.get_aabb().is_equal_approx(original_envelope):
+		body.free()
+		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
+	var data := mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var uv2 := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var corners := Vector2i.ZERO
+	var triangle_count := 0
+	for i in range(0, indices.size(), 3):
+		var eligible := true
+		var corner := -1
+		for j in 3:
+			var k := indices[i + j]
+			var p := vertices[k]
+			eligible = eligible and p.z < -1.69 and p.y >= -0.158 and p.y <= -0.037 and \
+				uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
+			if absf(p.x) > 0.80 and p.z > -1.74 and p.z < -1.69 and signf(p.x) * normals[k].x > 0.55:
+				corner = 0 if p.x < 0.0 else 1
+		if eligible:
+			triangle_count += 1
+			if corner >= 0:
+				corners[corner] += 1
+	body.free()
+	if triangle_count != 4 or corners != Vector2i.ONE:
+		return _fail("Expected four front bumper triangles with a tapered return at each fender.")
+	print("Delivery bumper: left and right returns, unchanged single surface and 782 triangles.")
+	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
+	return true
 
 
 func _verify_delivery_steel_rims() -> bool:
