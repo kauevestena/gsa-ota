@@ -143,3 +143,5 @@ After releasing the car handle, let the surveyor carry a small rearward counterb
 When the surveyor has stood up outside the car, let their chest and hands settle away from the closing door. Do not make either hand reach back. Keep both shoe contacts, the door sweep, and the walking-camera handoff unchanged.
 
 As the commuter slows for a sidewalk turn or resumes walking, blend the strap arm's bend plane into the swing before switching to the full grip solve. Keep the established palm-on-strap position at normal walking speed, the free arm swing, and all foot contacts and route behavior unchanged. Check the outgoing and returning transitions from the normal walking camera rather than inferring continuity from the two full-speed poses.
+
+Give the surveyor’s trouser fabric a soft knee break and lightly worn shins instead of unbroken blocks of color. Paint the front and rear shading in the existing mipmapped atlas without changing the silhouette, cuffs, cargo pockets, or how the cloth fits inside the car.
