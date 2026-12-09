@@ -741,7 +741,10 @@ func _step_boarding(delta: float) -> void:
 		# Hold both shoe contacts during the reach. The hand releases as the
 		# latch swings toward the body instead of pulling through the ribs.
 		reach *= 1.0 - smoothstep(0.25, 0.37, _boarding_seconds)
-		_walker._avatar.reach_car_handle(reach, handle, 1 - side, _boarding_left, _boarding_right)
+		# Follow the swinging door with an away-side weight shift, not
+		# with a hand still attached to its handle.
+		var brace := smoothstep(0.30, 0.43, _boarding_seconds) * (1.0 - smoothstep(0.59, 0.66, _boarding_seconds))
+		_walker._avatar.reach_car_handle(reach, handle, 1 - side, _boarding_left, _boarding_right, brace)
 	elif _boarding_seconds < BOARD_DUCK_COMPLETE:
 		var duck := smoothstep(0.66, BOARD_DUCK_COMPLETE, _boarding_seconds)
 		_walker._avatar.duck_toward_door(duck, _boarding_left, _boarding_right)

@@ -137,3 +137,5 @@ Keep the shared atlas's untextured paint sample in a padded white region, separa
 Give the moving compact a folded lower sill below its doors, tapering before the wheel openings. Check the side profile in shade and a three-quarter pass in sunlight. Keep the other vehicles, axle motion and traffic collision unchanged.
 
 Let the quilted-vest resident rise over the supporting leg halfway through a steady step. Preserve both shoe targets, the low-speed pose, and the normal transfers and turns. Check the actual planted knee in the ordinary east-side walking-camera pass.
+
+After releasing the car handle, let the surveyor carry a small rearward counterbalance through the opening before ducking. Keep the released hand clear of the door, both feet planted, and the original door, transfer and camera timings. Review both approaches through ordinary entry.
