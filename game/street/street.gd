@@ -298,7 +298,7 @@ func _populate_sidewalks() -> void:
 	var north_corner := PackedVector3Array([Vector3(14.55, 0.06, -20.65)])
 	_add_pedestrian(walkers, 14.55, 0.12, 1.40, "#3a625d", "#343d3f", "#855942",
 		19.0, north_corner, Vector3(8.5, 0.06, -20.65))
-	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#86735a", "#b79471")
+	_add_pedestrian(walkers, 26.20, 0.86, 1.19, "#585e53", "#a09278", "#b79471")
 
 
 func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
