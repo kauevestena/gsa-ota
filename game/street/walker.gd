@@ -15,17 +15,32 @@ const RELAXED_PACE_SOLE_LIMIT := 2.2
 const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
 const JOG_CUT_ARM_RATE := 9.0
+const FIELD_VEST_DWELL := 7.5
+const FIELD_VEST_SECONDS := 1.07
+const FIELD_VEST_RELEASE := 0.18
+const FIELD_VEST_PERSONAL_SPACE := 1.40
+const RESETS_FIELD_IDLE := [KEY_W, KEY_A, KEY_S, KEY_D, KEY_E, KEY_C, KEY_F, KEY_Q,
+	KEY_SHIFT, KEY_R, KEY_ENTER, KEY_SPACE]
 const AIR_SHOE_TRAVEL := 0.082
 # An instant stop or pace change can take over the next display tick.
 # Cap the outstanding visual correction to bound that handoff, too.
 const AIR_SHOE_DEBT := 0.165
 
 @onready var _camera: Camera3D = $"../Camera"
+@onready var _field_wagon: Node3D = get_node_or_null("../SurveyCar")
 var _avatar := StreetHuman.new()
 var _gait := 0.0
 var _relaxed_mix := 0.0
 var _stride := 0.0
 var _rest_clock := 0.0
+var _field_seen_walk := false
+var _field_checked := false
+var _field_people: Node3D
+var _field_still_for := 0.0
+var _field_age := -1.0
+var _field_weight := 0.0
+var _field_release_left := 0.0
+var _field_release_from := 0.0
 var _jog_cut_arms := -1.0
 var _last_jog_weight := 0.0
 var _cut_shoe_previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -68,6 +83,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
 	_cut_shoe_ready = false
 	_avatar.clear_jog_heel()
@@ -97,6 +113,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
 	_cut_shoe_ready = false
 	_avatar.clear_jog_heel()
@@ -167,6 +184,7 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 
 func _physics_process(delta: float) -> void:
+	_avatar.clear_field_vest_check()
 	_avatar.clear_cut_air_shoes()
 	var last_heel_side := _avatar._display_heel_side
 	var last_heel_lift := _avatar._display_heel_lift
@@ -254,6 +272,72 @@ func _physics_process(delta: float) -> void:
 
 	_update_air_shoe_cut(moving and is_on_floor() and _relaxed_mix == 0.0 and _gait > 0.98,
 		alignment, ground_step)
+
+	_update_field_idle(delta, moving)
+
+
+func _clear_field_idle() -> void:
+	_avatar.clear_field_vest_check()
+	_field_still_for = 0.0
+	_field_age = -1.0
+	_field_weight = 0.0
+	_field_release_left = 0.0
+	_field_release_from = 0.0
+	_field_seen_walk = false
+	_field_checked = false
+
+
+func _update_field_idle(delta: float, moved: bool) -> void:
+	if moved:
+		_field_seen_walk = true
+	var activity := moved or not is_on_floor() or _gait > 0.0 or _stop_seconds >= 0.0
+	for key in RESETS_FIELD_IDLE:
+		activity = activity or Input.is_physical_key_pressed(key)
+	if activity:
+		_field_checked = false
+	# A door or another person at conversational distance is not a free idle.
+	# Neither can re-arm a check already performed in this release window.
+	var quiet := _field_seen_walk and (not _field_checked or _field_age >= 0.0)
+	if activity or (quiet and not _field_idle_has_space()):
+		if _field_age >= 0.0 and _field_weight > 0.0:
+			_field_release_left = FIELD_VEST_RELEASE
+			_field_release_from = _field_weight
+		_field_age = -1.0
+		_field_still_for = 0.0
+	elif quiet and not _field_checked:
+		var before := _field_still_for
+		_field_still_for += delta
+		if before < FIELD_VEST_DWELL and _field_still_for >= FIELD_VEST_DWELL:
+			_field_age = 0.0
+			_field_checked = true
+	if _field_age >= 0.0:
+		_field_age += delta
+		_field_weight = smoothstep(0.0, 0.35, _field_age) * (1.0 - smoothstep(0.58, FIELD_VEST_SECONDS, _field_age))
+		if _field_age >= FIELD_VEST_SECONDS:
+			_field_age = -1.0
+	elif _field_release_left > 0.0:
+		_field_release_left = maxf(0.0, _field_release_left - delta)
+		_field_weight = _field_release_from * smoothstep(0.0, FIELD_VEST_RELEASE, _field_release_left)
+	else:
+		_field_weight = 0.0
+	_avatar.show_field_vest_check(_field_weight)
+
+
+func _field_idle_has_space() -> bool:
+	# Cache the street's existing resident container, not a scene-wide search.
+	# It is populated during the parent street's ready, after this Walker.
+	if _field_wagon == null or global_position.distance_squared_to(_field_wagon.global_position) < 4.3 * 4.3:
+		return false
+	if _field_people == null:
+		_field_people = get_node_or_null("../Pedestrians")
+	if _field_people == null:
+		return false
+	for index in _field_people.get_child_count():
+		var person := _field_people.get_child(index) as Node3D
+		var offset := person.global_position - global_position
+		if offset.x * offset.x + offset.z * offset.z < FIELD_VEST_PERSONAL_SPACE * FIELD_VEST_PERSONAL_SPACE:
+			return false
+	return true
 
 
 func _update_air_shoe_cut(active: bool, alignment: float, step: float) -> void:
