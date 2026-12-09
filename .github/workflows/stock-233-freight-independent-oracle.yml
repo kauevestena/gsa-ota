@@ -1,0 +1,444 @@
+name: Disposable exact #233 independent freight van stock oracle
+
+on:
+  push:
+    branches: ['ditto/diagnostic-233-freight-stock-oracle']
+    paths: ['.github/workflows/stock-233-freight-independent-oracle.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  stock-independent-freight-oracle:
+    if: github.repository == 'kauevestena/gsa-ota' && github.ref == 'refs/heads/ditto/diagnostic-233-freight-stock-oracle'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Check out only the reviewed stock base
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-ota
+          ref: eca073a231c5cabd4b24da6dc58068ae3e83a97a
+          path: stock
+          persist-credentials: false
+
+      - name: Verify stock identity, install the pinned Godot and import
+        shell: bash
+        working-directory: stock
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == eca073a231c5cabd4b24da6dc58068ae3e83a97a ]]
+          [[ "$(git rev-parse 'HEAD^{tree}')" == 86cd0ddd00b7e92e3d4c32fbdf2770f02e471642 ]]
+          [[ -z "$(git status --porcelain)" ]]
+          printf 'Workflow definition: %s / %s\n' "$GITHUB_WORKFLOW_REF" "$GITHUB_WORKFLOW_SHA"
+          printf 'Runner image: %s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          command -v Xvfb xvfb-run xauth
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          printf '%s  %s\n' cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4 \
+            "$RUNNER_TEMP/$archive" | sha256sum --strict --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/stock233-godot"
+          godot="$RUNNER_TEMP/stock233-godot/${archive%.zip}"
+          "$godot" --version | grep -Fx '4.7.2.stable.official.ed1daf0bf'
+          "$godot" --headless --path game --editor --import >"$RUNNER_TEMP/stock233-import.log" 2>&1
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$RUNNER_TEMP/stock233-import.log"; then
+            echo 'Stock import reported an error' >&2
+            exit 1
+          fi
+
+
+      - name: Require original stock cargo views before creating the oracle
+        shell: bash
+        working-directory: stock
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          gun="$RUNNER_TEMP/stock233-godot/Godot_v4.7.2-stable_linux.x86_64"
+          need="$(mktemp -d "$RUNNER_TEMP/freight-original.XXXXXXXX")"
+          trap 'rm -rf -- "$need"' EXIT
+          printf "%s  %s\n" 981c2cb84815df1ce06aa9fb2b97f210376c78aa08bf8018a504fe801181c906 \
+            game/street/street_traffic_finish.gdshader | sha256sum --strict --check
+          export GSA_OTA_STREET_CAPTURE="$need"
+          timeout 100s xvfb-run -a "$gun" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/traffic_art_smoke.gd \
+            >"$need/traffic-render.log" 2>&1
+          timeout 85s xvfb-run -a "$gun" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/ponytail_motion_smoke.gd \
+            >"$need/tail-render.log" 2>&1
+          grep -F 'OpenGL API ' "$need/traffic-render.log" "$need/tail-render.log"
+          grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$need/traffic-render.log"
+          grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' "$need/tail-render.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$need/traffic-render.log" "$need/tail-render.log"; then exit 1; fi
+          cd "$need"
+          sha256sum --strict --check <<'ORIGINALS'
+          778c7e363322cd89335d46777e3c04b631e2238aad9c0d2a68229993bd3588cc  tail-turn.png
+          c10bf715239ecc08ec64d2d99d60d9b707614fbd5666ca34de8cbddb89a5e4ad  tail-walk.png
+          268f6ec80f5e882e5a25a0d2cd20d3a71432e83437091e8372964aeb553ab42f  traffic-delivery-front.png
+          e471475a1d68a4497c9021a7810824e7f62ea0c856f107ec6f9c75cb84dd4600  traffic-hatchback.png
+          f5e6071fc1ab72576d2406be2d9012e110b49eb3c44a8ca9a7e5b9df63d10271  traffic-sedan.png
+          49595377d561638be427f7ac4b431c70734e079d6f2d9ffc80e40f85b0dc5cbf  tail-render.log
+          f044308d218ca960a9de605c8c4be969b144af6b711663e114644d834dd58372  traffic-render.log
+          ORIGINALS
+          mkdir -p "$RUNNER_TEMP/freight-proof/stock"
+          for f in traffic-delivery-front.png traffic-sedan.png traffic-hatchback.png tail-turn.png tail-walk.png traffic-render.log tail-render.log; do
+            install -m 0644 "$need/$f" "$RUNNER_TEMP/freight-proof/stock/"
+          done
+          printf '%s\n' EXACT_233_FREIGHT_STOCK_REFERENCES_PASS
+
+      - name: Materialize only the reviewed independent vector blueprint and fence
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/freight-proof-tools"
+          mkdir "$tools"
+          cat >"$tools/parcel-blueprint.gd" <<'FREIGHT_END_PARCEL_BLUEPRINT_GD'
+          extends RefCounted
+          ## Independent stock-only proof. Parcel logo described as a vector path graph,
+          ## not a copy/read of the production material code. Original base shader only.
+          ## Canonical artwork scale is 0.26 m; cargo plane center z=.91, h=.594.
+          ## Capsule strokes: thickness 0.042 solid to 0.091 faded in blueprint units.
+          const PTS:=[Vector2(0.0,0.34),Vector2(-0.34,0.15),Vector2(0.34,0.15),Vector2(0.0,-0.04),
+              Vector2(-0.34,-0.20),Vector2(0.34,-0.20),Vector2(0.0,-0.38)]
+          const EDGES:=[Vector2i(0,1),Vector2i(0,2),Vector2i(1,3),Vector2i(2,3),Vector2i(1,4),
+              Vector2i(2,5),Vector2i(4,6),Vector2i(5,6),Vector2i(3,6)]
+
+          static func install(scene: Node, mode: String) -> bool:
+              if mode=="control":
+                  return true
+              var van:=scene.get_node_or_null("TrafficDockVan/TrafficDelivery") as MeshInstance3D
+              if van==null or van.mesh.get_surface_count()!=1 or van.mesh.get_faces().size()!=2346:
+                  return false
+              if not (mode in ["oracle","depth-magenta","depth-green"]):
+                  return false
+              var finish:=van.material_override as ShaderMaterial
+              var shade:=finish.shader
+              var text:=shade.code
+              if text.find("freight_icon")>=0 or text.find("cargo_live_role")>=0:
+                  return false
+              if text.find("parcel_blueprint_instance")>=0:
+                  van.set_instance_shader_parameter(&"parcel_blueprint_instance",true)
+                  return true
+              var old_atlas=finish.get_shader_parameter(&"albedo_atlas")
+              var old_front=finish.get_shader_parameter(&"front_cabin")
+              var vertex_anchor:="void vertex() {"
+              var fragment_anchor:="void fragment() {"
+              var albedo_anchor:="EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);"
+              if text.count(vertex_anchor)!=1 or text.count(fragment_anchor)!=1 or text.count(albedo_anchor)!=1:
+                  return false
+              text=text.replace(vertex_anchor,"instance uniform bool parcel_blueprint_instance = false;\nvarying vec4 blueprint_pose;\nvoid vertex() {\n    blueprint_pose = parcel_blueprint_instance ? vec4(VERTEX.xyz, NORMAL.x) : vec4(0.0);")
+              if mode=="oracle":
+                  text=text.replace(fragment_anchor,_library()+"\n"+fragment_anchor)
+                  text=text.replace(albedo_anchor,albedo_anchor+_lit())
+              else:
+                  text=text.replace(albedo_anchor,albedo_anchor+_depth(mode=="depth-magenta"))
+              shade.code=text
+              finish.set_shader_parameter(&"albedo_atlas",old_atlas)
+              finish.set_shader_parameter(&"front_cabin",old_front)
+              van.set_instance_shader_parameter(&"parcel_blueprint_instance",true)
+              return van.material_override==finish and finish.shader==shade
+
+          static func _library() -> String:
+              var seg:=PackedStringArray()
+              for edge in EDGES:
+                  var a:Vector2=PTS[edge.x]
+                  var b:Vector2=PTS[edge.y]
+                  seg.append("vec4(%.2f,%.2f,%.2f,%.2f)"%[a.x,a.y,b.x,b.y])
+              return """
+          const vec4 blueprint_paths[9] = vec4[9](%s);
+          float blueprint_rect(vec2 q, vec4 shape) {
+              vec2 r=abs(q-shape.xy)-shape.zw;
+              return 1.0-smoothstep(-0.022,0.027,max(r.x,r.y));
+          }
+          float blueprint_outline(vec2 q) {
+              vec2 t = q - vec2(-1.26,0.012);
+              float nearest = 10.0;
+              for (int k=0; k<9; ++k) {
+                  vec4 beam=blueprint_paths[k];
+                  vec2 v=beam.zw-beam.xy;
+                  vec2 diff=t-beam.xy;
+                  float u=clamp(dot(diff,v)/dot(v,v),0.0,1.0);
+                  nearest=min(nearest,length(diff-u*v));
+              }
+              return 1.0-smoothstep(0.042,0.091,nearest);
+          }
+          """ % [", ".join(seg)]
+
+          static func _lit() -> String:
+              return """
+              if (parcel_blueprint_instance && abs(blueprint_pose.w)>0.98 && abs(blueprint_pose.x)>0.62 &&
+                  abs(UV.x-0.75)<0.001 && abs(UV.y-0.75)<0.001) {
+                  vec2 point=(blueprint_pose.zy-vec2(0.91,0.594))/0.26;
+                  float bleed=blueprint_rect(point,vec4(0.0,0.0,1.93,0.45));
+                  if (bleed>0.0) {
+                      float upper=blueprint_rect(point,vec4(0.40,0.15,0.80,0.09));
+                      float lower=blueprint_rect(point,vec4(0.13,-0.15,0.53,0.071));
+                      float pigment=max(blueprint_outline(point),max(upper,lower));
+                      vec3 ground = OUTPUT_IS_SRGB ? vec3(0.205,0.280,0.294) : vec3(0.034,0.064,0.070);
+                      vec3 letter = OUTPUT_IS_SRGB ? vec3(0.69,0.665,0.533) : vec3(0.434,0.399,0.246);
+                      ALBEDO = mix(ALBEDO,mix(ground,letter,pigment),0.89*bleed);
+                  }
+              }
+          """
+
+          static func _depth(pink: bool) -> String:
+              # Independent geometric rectangular support: no palette, opacity math,
+              # path graph or production expressions; exact design border plus <=0.12 mm.
+              return """
+              if (parcel_blueprint_instance && abs(blueprint_pose.w)>0.98 && abs(blueprint_pose.x)>0.62 &&
+                  abs(UV.x-0.75)<0.001 && abs(UV.y-0.75)<0.001 &&
+                  blueprint_pose.z>0.40110 && blueprint_pose.z<1.41890 &&
+                  blueprint_pose.y>0.46990 && blueprint_pose.y<0.71810) {
+                  ALBEDO=vec3(0.0); SPECULAR=0.0; EMISSION=%s;
+              }
+          """ % ("vec3(1.0,0.0,1.0)" if pink else "vec3(0.0,1.0,0.0)")
+          FREIGHT_END_PARCEL_BLUEPRINT_GD
+          cat >"$tools/traffic-observer.gd" <<'FREIGHT_END_TRAFFIC_OBSERVER_GD'
+          extends "res://tests/traffic_art_smoke.gd"
+          const Blueprint=preload("./parcel-blueprint.gd")
+          func _initialize() -> void:
+              scene_changed.connect(_observe)
+              super._initialize()
+          func _observe() -> void:
+              if is_instance_valid(current_scene) and current_scene.name=="SaoDatum":
+                  if not Blueprint.install(current_scene,OS.get_environment("GSA_FREIGHT_PROOF_MODE")):
+                      push_error("Independent freight oracle observation rejected")
+                      quit(1)
+          FREIGHT_END_TRAFFIC_OBSERVER_GD
+          cat >"$tools/tail-observer.gd" <<'FREIGHT_END_TAIL_OBSERVER_GD'
+          extends "res://tests/ponytail_motion_smoke.gd"
+          const Blueprint=preload("./parcel-blueprint.gd")
+          func _initialize() -> void:
+              scene_changed.connect(_observe)
+              super._initialize()
+          func _observe() -> void:
+              if is_instance_valid(current_scene) and current_scene.name=="SaoDatum":
+                  if not Blueprint.install(current_scene,OS.get_environment("GSA_FREIGHT_PROOF_MODE")):
+                      push_error("Independent freight oracle observation rejected")
+                      quit(1)
+          FREIGHT_END_TAIL_OBSERVER_GD
+          cat >"$tools/verify-freight.gd" <<'FREIGHT_END_VERIFY_FREIGHT_GD'
+          extends SceneTree
+          ## Scope / historical pixels are frozen before any hosted color is emitted.
+          ## Input contains exactly stock/control/oracle and the two independent depth colors.
+          const BASE:="eca073a231c5cabd4b24da6dc58068ae3e83a97a"
+          const BASE_TREE:="86cd0ddd00b7e92e3d4c32fbdf2770f02e471642"
+
+          func _initialize() -> void:
+              var args:=OS.get_cmdline_user_args()
+              if args.size()!=2 or not DirAccess.dir_exists_absolute(args[0]):
+                  _fail("freight-proof-input")
+                  return
+              var spec=JSON.parse_string(FileAccess.get_file_as_string(args[1]))
+              if not spec is Dictionary or spec.get("base")!=BASE or spec.get("tree")!=BASE_TREE or spec.get("baseline_inventory_count")!=87:
+                  _fail("freight-proof-frozen-scope")
+                  return
+              if spec.get("rows",[]).size()!=5 or spec.get("changed_total")!=200:
+                  _fail("freight-proof-archive-inventory")
+                  return
+              var rows: Array=[]
+              var failed:=false
+              for rule: Dictionary in spec["rows"]:
+                  var row:=_verify(args[0],rule)
+                  if row.is_empty():
+                      failed=true
+                  else:
+                      rows.append(row)
+              if failed:
+                  _fail("freight-proof-image-fence")
+                  return
+              var report:=FileAccess.open(args[0].path_join("receipt.json"),FileAccess.WRITE)
+              if report==null:
+                  _fail("freight-proof-output")
+                  return
+              report.store_line(JSON.stringify({
+                  "base":BASE,"base_tree":BASE_TREE,"historical_run":48283221692,"historical_artifact":16273149313,"historical_locomotion_artifact":16271743768,
+                  "proof":"stock_independent_vector_parcel","scope_sha256":FileAccess.get_sha256(args[1]),"rows":rows}))
+              report.close()
+              print("EXACT_FREIGHT_STOCK_ORACLE_AND_INDEPENDENT_DEPTH_RECEIPT_PASS")
+              quit()
+
+          func _fail(reason: String) -> void:
+              push_error(reason)
+              quit(1)
+
+          func _reject(n: String, p: String) -> Dictionary:
+              print("FREIGHT_PROOF_REJECT ",n," predicate=",p)
+              return {}
+
+          func _verify(root_path: String,r: Dictionary) -> Dictionary:
+              var name:=String(r["name"])
+              if not name in ["traffic-hatchback.png","traffic-sedan.png","traffic-delivery-front.png","tail-turn.png","tail-walk.png"]:
+                  return _reject(name,"unexpected_relative_path")
+              var photos: Array=[]
+              var png_shas:=PackedStringArray()
+              for lane in ["stock","control","oracle","depth-magenta","depth-green"]:
+                  var filename:=root_path.path_join(lane).path_join(name)
+                  var h:=FileAccess.get_sha256(filename)
+                  if lane in ["stock","control"] and h!=r["stock_png_sha256"]:
+                      return _reject(name,lane+"_historical_png_byte_digest")
+                  var photo:=Image.load_from_file(filename)
+                  if photo==null or photo.get_size()!=Vector2i(960,540):
+                      return _reject(name,lane+"_image_dimensions_or_usable")
+                  photo.convert(Image.FORMAT_RGBA8)
+                  photos.append(photo.get_data())
+                  png_shas.append(h)
+              var changed:=PackedByteArray()
+              var support:=PackedByteArray()
+              var literal_array: Array=[]
+              var old:PackedByteArray=photos[0]
+              var target:PackedByteArray=photos[2]
+              var mag:PackedByteArray=photos[3]
+              var grn:PackedByteArray=photos[4]
+              var blocked: Dictionary={}
+              for run in r["historic_runs"]:
+                  for k in range(int(run[0]),int(run[0])+int(run[1])):
+                      blocked[k]=true
+              if blocked.size()!=int(r["historic_count"]):
+                  return _reject(name,"historic_support_fixture")
+              for p in range(0,960*540*4,4):
+                  var orig:=_rgba(old,p)
+                  var after:=_rgba(target,p)
+                  var m:=_rgba(mag,p)
+                  var g:=_rgba(grn,p)
+                  var pixel:=p/4
+                  if orig[3]!=after[3] or orig[3]!=m[3] or orig[3]!=g[3]:
+                      return _reject(name,"alpha")
+                  var a:=m!=orig
+                  var b:=g!=orig
+                  if a!=b:
+                      return _reject(name,"different_depth_polarities")
+                  if a:
+                      if mini(m[0],m[2])-m[1]<=110 or g[1]-maxi(g[0],g[2])<=110:
+                          return _reject(name,"unattributed_depth_or_background_change")
+                      _coord(support,pixel)
+                  if orig!=after:
+                      if not a:
+                          return _reject(name,"oracle_off_projected_role_face")
+                      if blocked.has(pixel):
+                          return _reject(name,"older_signed_photo_cell_changed")
+                      _coord(changed,pixel)
+                      literal_array.append([pixel%960,pixel/960,orig,after])
+              var delta_sha:=_sha(changed)
+              var support_sha:=_sha(support)
+              if changed.size()!=4*int(r["change_count"]) or delta_sha!=r["coordinate_digest"]:
+                  return _reject(name,"changed_coordinate_count_or_digest")
+              if support.size()!=4*int(r["support_count"]) or support_sha!=r["support_coordinate_digest"]:
+                  return _reject(name,"independent_geometry_coverage")
+              if int(r["change_count"])==0 and png_shas[2]!=png_shas[0]:
+                  return _reject(name,"unaffected_image_encoding")
+              print("FREIGHT_PROOF_OBSERVATION ",name," RGB_cells=",changed.size()/4," depth_cells=",support.size()/4)
+              return {"name":name,"stock_png_sha256":png_shas[0],
+                  "oracle_png_sha256":png_shas[2],"oracle_raw_rgba_sha256":_sha(target),
+                  "depth_magenta_png_sha256":png_shas[3],"depth_green_png_sha256":png_shas[4],
+                  "coordinates_sha256":delta_sha,"support_sha256":support_sha,"literal_cells":literal_array}
+
+          func _coord(buffer: PackedByteArray, pixel: int) -> void:
+              var at:=buffer.size()
+              buffer.resize(at+4)
+              buffer.encode_u32(at,pixel)
+
+          func _rgba(data:PackedByteArray,p: int) -> Array:
+              return [data[p],data[p+1],data[p+2],data[p+3]]
+
+          func _sha(data: PackedByteArray) -> String:
+              var h:=HashingContext.new()
+              h.start(HashingContext.HASH_SHA256)
+              h.update(data)
+              return h.finish().hex_encode()
+          FREIGHT_END_VERIFY_FREIGHT_GD
+          cat >"$tools/proof-scope.json" <<'FREIGHT_END_PROOF_SCOPE_JSON'
+          {"base":"eca073a231c5cabd4b24da6dc58068ae3e83a97a","baseline_inventory_count":87,"changed_total":200,"historical_render_logs":{"tail-render.log":"49595377d561638be427f7ac4b431c70734e079d6f2d9ffc80e40f85b0dc5cbf","traffic-render.log":"f044308d218ca960a9de605c8c4be969b144af6b711663e114644d834dd58372"},"local_inventory_receipt_sha256":"30591e44c74dc7f0a1e0b7507642cbc8684df810cc1f59c3d1f08afec8fa37a9","rows":[{"archive_relative":"locomotion/street/tail-turn.png","change_count":50,"coordinate_digest":"91095f9e5ac8711e83eec2c0cb1f39906bd231b7d4e00c0f5069eb74871d9a49","historic_count":1976,"historic_runs":[[168387,2],[169345,4],[170305,4],[171265,4],[172225,5],[173186,4],[174146,4],[175106,4],[176066,4],[177026,3],[195289,1],[196249,1],[197209,1],[202010,1],[207525,58],[208480,59],[209435,59],[210394,56],[211351,55],[212310,44],[213273,7],[213300,7],[214259,4],[269361,1],[270321,3],[271281,6],[272241,11],[272259,1],[273201,19],[274161,19],[275121,20],[276082,19],[277042,19],[278002,19],[278962,19],[279922,19],[280882,19],[281843,19],[282803,19],[283763,19],[284723,19],[285683,19],[286643,19],[287604,18],[288564,18],[289524,18],[290484,18],[291445,17],[292405,17],[293365,17],[294325,17],[295285,17],[296245,17],[297205,17],[298164,18],[299124,18],[300083,19],[301043,19],[302002,19],[302962,19],[303922,18],[304881,19],[305841,18],[306801,18],[307760,19],[308720,18],[309680,18],[310640,18],[311600,17],[312559,18],[313519,18],[314479,17],[315439,17],[316399,17],[317359,17],[318319,7],[318327,9],[319280,4],[319286,9],[320246,9],[321206,9],[322166,9],[323127,7],[342225,2],[342253,1],[343185,2],[343213,1],[344146,1],[344173,1],[345105,5],[345116,1],[345123,1],[345129,6],[346065,7],[346076,2],[346082,2],[346088,7],[347026,12],[347042,12],[347985,13],[348002,12],[348946,12],[348962,12],[349906,12],[349922,12],[350866,11],[350883,11],[351826,12],[351842,12],[352786,11],[352802,12],[353746,11],[353763,11],[354707,10],[354723,10],[355667,10],[355683,10],[356627,1],[356629,9],[356642,9],[356652,1],[357586,3],[357590,2],[357593,5],[357603,4],[357608,2],[357611,3],[358546,11],[358562,12],[359506,11],[359522,12],[360466,11],[360482,11],[361426,12],[361442,12],[362386,11],[362402,12],[363346,11],[363363,11],[364306,11],[364323,11],[365266,11],[365283,11],[366226,11],[366243,11],[367186,11],[367203,11],[368146,11],[368163,11],[369107,10],[369123,10],[370067,9],[370083,10],[371027,10],[371043,10],[371989,7],[372003,8],[372012,1],[372950,6],[372964,6],[373907,1],[374871,1],[375828,1],[375830,1]],"name":"tail-turn.png","stock_png_sha256":"778c7e363322cd89335d46777e3c04b631e2238aad9c0d2a68229993bd3588cc","support_coordinate_digest":"91095f9e5ac8711e83eec2c0cb1f39906bd231b7d4e00c0f5069eb74871d9a49","support_count":50},{"archive_relative":"locomotion/street/tail-walk.png","change_count":58,"coordinate_digest":"65f3d69aa281aac8b4aed6759b12dd5b26c63e5ec9f8612353d747421bb87db7","historic_count":2039,"historic_runs":[[168387,2],[169345,4],[170305,4],[171265,4],[172225,5],[173186,4],[174146,4],[175106,4],[176066,4],[177026,3],[194324,1],[195284,1],[199125,1],[200085,1],[201045,1],[202005,1],[207525,58],[208480,59],[209435,59],[210394,56],[211351,55],[212310,44],[213273,7],[213300,7],[214259,4],[269359,1],[270319,6],[270342,1],[271279,24],[272239,24],[273198,11],[273211,12],[274158,11],[274172,11],[275118,11],[275132,11],[276078,11],[276092,11],[277038,11],[277052,11],[277998,11],[278012,11],[278958,11],[278972,11],[279918,11],[279932,11],[280878,11],[280892,10],[281838,11],[281852,10],[282798,11],[282812,10],[283758,11],[283772,10],[284718,11],[284731,11],[285678,10],[285691,11],[286638,10],[286651,10],[287598,10],[287611,10],[288558,10],[288571,10],[289518,10],[289531,10],[290478,10],[290491,10],[291438,10],[291451,10],[292398,10],[292411,10],[293358,10],[293371,9],[294318,10],[294331,9],[295278,10],[295291,9],[296238,9],[296251,9],[297198,9],[297211,9],[298158,9],[298171,9],[299118,9],[299131,9],[300078,9],[300091,9],[301038,9],[301051,9],[301998,9],[302011,9],[302958,9],[302971,9],[303918,9],[303931,9],[304878,9],[304891,9],[305838,9],[305851,9],[306798,9],[306811,9],[307758,9],[307771,9],[308718,9],[308731,9],[309678,9],[309691,9],[310638,9],[310651,9],[311598,9],[311611,9],[312558,9],[312571,9],[313518,9],[313531,9],[314478,9],[314491,9],[315438,8],[315451,9],[316398,8],[316411,9],[317358,8],[317372,8],[318318,8],[318333,6],[319278,8],[320238,8],[321200,5],[342225,2],[342253,1],[343185,2],[343213,1],[344146,1],[344173,1],[345105,5],[345116,1],[345123,1],[345129,6],[346065,7],[346076,2],[346082,2],[346088,7],[347026,12],[347042,12],[347985,13],[348002,12],[348946,12],[348962,12],[349906,12],[349922,12],[350866,11],[350883,11],[351826,12],[351842,12],[352786,11],[352802,12],[353746,11],[353763,11],[354707,10],[354723,10],[355667,10],[355683,10],[356627,1],[356629,9],[356642,9],[356652,1],[357586,3],[357590,2],[357593,5],[357603,4],[357608,2],[357611,3],[358546,11],[358562,12],[359506,11],[359522,12],[360466,11],[360482,11],[361426,12],[361442,12],[362386,11],[362402,12],[363346,11],[363363,11],[364306,11],[364323,11],[365266,11],[365283,11],[366226,11],[366243,11],[367186,11],[367203,11],[368146,11],[368163,11],[369107,10],[369123,10],[370067,9],[370083,10],[371027,10],[371043,10],[371989,7],[372003,8],[372012,1],[372950,6],[372964,6],[373907,1],[374871,1],[375828,1],[375830,1]],"name":"tail-walk.png","stock_png_sha256":"c10bf715239ecc08ec64d2d99d60d9b707614fbd5666ca34de8cbddb89a5e4ad","support_coordinate_digest":"65f3d69aa281aac8b4aed6759b12dd5b26c63e5ec9f8612353d747421bb87db7","support_count":58},{"archive_relative":"character/street/traffic-delivery-front.png","change_count":83,"coordinate_digest":"b97c3f98650ffb5b6a63b2b22ec52d5a931b9167c83bcd184fd8cfcafb461eb3","historic_count":924,"historic_runs":[[175194,1],[176154,1],[193552,1],[194512,1],[196431,1],[197391,1],[198351,1],[199311,1],[200271,1],[202190,1],[202976,52],[203150,1],[203935,53],[204110,1],[204895,53],[205859,43],[205905,2],[206820,44],[206865,2],[207785,1],[207810,8],[207819,6],[208768,6],[208778,6],[342225,2],[342253,1],[343185,2],[343213,1],[344146,1],[344173,1],[345105,5],[345116,1],[345123,1],[345129,6],[346065,7],[346076,2],[346082,2],[346088,7],[347026,12],[347042,12],[347985,13],[348002,12],[348947,11],[348962,12],[349907,11],[349923,11],[350866,11],[350883,11],[351826,12],[351842,12],[352786,11],[352802,12],[353746,11],[353763,11],[354707,10],[354723,10],[355667,1],[355669,8],[355683,10],[356627,1],[356629,9],[356642,9],[356652,1],[357586,3],[357590,2],[357593,5],[357603,4],[357608,2],[357611,3],[358546,11],[358562,12],[359506,11],[359522,12],[360466,11],[360482,11],[361426,12],[361442,12],[362386,11],[362402,12],[363346,11],[363363,11],[364307,10],[364323,11],[365266,11],[365283,11],[366226,11],[366243,11],[367186,11],[367203,11],[368146,11],[368163,11],[369107,10],[369123,10],[370067,9],[370083,10],[371027,10],[371043,10],[371990,6],[372003,8],[372012,1],[372950,1],[372952,4],[372964,6],[373907,1],[374871,1],[375828,1]],"name":"traffic-delivery-front.png","stock_png_sha256":"268f6ec80f5e882e5a25a0d2cd20d3a71432e83437091e8372964aeb553ab42f","support_coordinate_digest":"0803b406109c93f84d2ac44ce08347718a4f14e5b0ace80ea21b4ae0b5e2ea91","support_count":84},{"archive_relative":"character/street/traffic-hatchback.png","change_count":0,"coordinate_digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","historic_count":437,"historic_runs":[[322068,1],[323029,1],[323042,1],[323050,2],[323988,2],[323998,1],[324001,2],[324010,2],[324949,1],[324957,2],[324961,2],[324970,1],[325909,4],[325917,2],[325921,2],[325926,5],[326869,10],[326881,10],[327829,9],[327842,9],[328789,10],[328801,10],[329749,10],[329761,9],[330709,9],[330722,9],[331669,9],[331682,9],[332629,9],[332642,9],[333589,9],[333602,9],[334549,1],[334552,5],[334562,7],[335509,4],[335514,3],[335522,4],[335527,4],[336470,8],[336482,9],[337429,9],[337442,9],[338389,9],[338402,9],[339349,9],[339362,9],[340309,9],[340322,9],[341269,9],[341282,9],[342229,9],[342242,9],[343189,9],[343202,9],[344149,9],[344162,9],[345110,8],[345122,8],[346070,8],[346082,8],[347030,8],[347042,8],[347990,1],[347992,5],[348003,2],[348006,2],[348009,1],[348952,2],[348956,1],[348967,1],[348969,1],[349910,1],[349915,2],[349926,1]],"name":"traffic-hatchback.png","stock_png_sha256":"e471475a1d68a4497c9021a7810824e7f62ea0c856f107ec6f9c75cb84dd4600","support_coordinate_digest":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","support_count":0},{"archive_relative":"character/street/traffic-sedan.png","change_count":9,"coordinate_digest":"9e430c7cc4e34547a6dd583d03b39bf64aa37f514d1ad95333097421e7440570","historic_count":1334,"historic_runs":[[182648,1],[183608,1],[184568,1],[185528,1],[186488,1],[205942,1],[205946,3],[206902,3],[206906,3],[207862,3],[207866,3],[208822,3],[208827,3],[209782,3],[209787,3],[210742,3],[210747,3],[211702,3],[211708,2],[212662,3],[212668,3],[213622,3],[213628,3],[214581,3],[214588,3],[215541,3],[215548,3],[216501,2],[216508,3],[217460,3],[217468,3],[218208,27],[218420,3],[218429,2],[218515,12],[219150,46],[219389,2],[219460,19],[219480,14],[220094,60],[220405,19],[220425,26],[220452,10],[221053,58],[221117,1],[221363,11],[221375,55],[222014,56],[222074,3],[222330,56],[222387,11],[222981,49],[223296,11],[223308,57],[223942,22],[223979,12],[224263,64],[225229,45],[226195,27],[227162,7],[319200,1],[322080,1],[324000,1],[331690,1],[332650,2],[333609,3],[334569,3],[335516,1],[335527,5],[336469,2],[336484,8],[337429,10],[337443,9],[338388,1],[338390,9],[338401,11],[339348,1],[339350,9],[339361,1],[339363,9],[340308,11],[340322,10],[341270,9],[341283,9],[342228,1],[342230,9],[342243,9],[343190,9],[343203,9],[344150,9],[344163,9],[345111,8],[345123,6],[345130,2],[346072,7],[346084,8],[347033,6],[347043,9],[347992,4],[347997,2],[348002,1],[348004,8],[348951,8],[348962,10],[349911,8],[349922,10],[350871,8],[350882,1],[350884,8],[351829,1],[351831,8],[351842,1],[351844,8],[352789,10],[352802,1],[352804,8],[353749,1],[353751,8],[353762,1],[353764,8],[354709,1],[354711,8],[354722,1],[354724,8],[355669,1],[355671,8],[355682,10],[356629,1],[356631,8],[356642,10],[357589,1],[357591,8],[357602,1],[357604,7],[358549,1],[358551,8],[358562,1],[358566,4],[359509,1],[359511,8],[359522,1],[359526,2],[360469,1],[360471,8],[360482,1],[360489,1],[361429,1],[361432,6],[362392,1],[362394,1]],"name":"traffic-sedan.png","stock_png_sha256":"f5e6071fc1ab72576d2406be2d9012e110b49eb3c44a8ca9a7e5b9df63d10271","support_coordinate_digest":"9e430c7cc4e34547a6dd583d03b39bf64aa37f514d1ad95333097421e7440570","support_count":9}],"tree":"86cd0ddd00b7e92e3d4c32fbdf2770f02e471642"}
+          FREIGHT_END_PROOF_SCOPE_JSON
+          cd "$tools"
+          sha256sum --strict --check <<'ANCHOR'
+          d757c671ffb316939ff648b5d41e20ba2bdd22abe3d37fec0b67cecbfafc7b3b  parcel-blueprint.gd
+          e4fbfe86b34df9e1609c6dc03dd5affc25bb12082250d814e356c4ab22916592  traffic-observer.gd
+          0c5ffdffc9e8a61360f73a442f0d4142852ec9c8620e48739f160f6dd389a212  tail-observer.gd
+          ad9aef7aaa17ee1ea5536f50d42e58aeef83c9703711c01857608080f6bf6c33  verify-freight.gd
+          fbbb573c91bec74629a5f95faa73356d6ad467291a66ca4119f79deb4142411c  proof-scope.json
+          ANCHOR
+
+      - name: Authenticate no-op and render stock-only palette and geometric projections
+        working-directory: stock
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          gun="$RUNNER_TEMP/stock233-godot/Godot_v4.7.2-stable_linux.x86_64"
+          tools="$RUNNER_TEMP/freight-proof-tools"
+          packet="$RUNNER_TEMP/freight-proof"
+          d="$(mktemp -d "$RUNNER_TEMP/freight-active.XXXXXXXX")"
+          trap 'rm -rf -- "$d"' EXIT
+          run_mode () {
+            local mode="$1"
+            case "$mode" in control|oracle|depth-magenta|depth-green) ;; *) return 1 ;; esac
+            export GSA_FREIGHT_PROOF_MODE="$mode"
+            export GSA_OTA_STREET_CAPTURE="$d/$mode"
+            mkdir "$GSA_OTA_STREET_CAPTURE"
+            timeout 100s xvfb-run -a "$gun" --display-driver x11 --audio-driver Dummy \
+              --fixed-fps 60 --resolution 960x540 --path game --script "$tools/traffic-observer.gd" \
+              >"$d/$mode-traffic.log" 2>&1
+            timeout 85s xvfb-run -a "$gun" --display-driver x11 --audio-driver Dummy \
+              --fixed-fps 60 --resolution 960x540 --path game --script "$tools/tail-observer.gd" \
+              >"$d/$mode-tail.log" 2>&1
+            grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$d/$mode-traffic.log"
+            grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' "$d/$mode-tail.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$d/$mode-traffic.log" "$d/$mode-tail.log"; then exit 1; fi
+            cmp "$packet/stock/traffic-render.log" "$d/$mode-traffic.log"
+            cmp "$packet/stock/tail-render.log" "$d/$mode-tail.log"
+            mkdir "$packet/$mode"
+            for f in traffic-delivery-front.png traffic-sedan.png traffic-hatchback.png tail-turn.png tail-walk.png; do
+              install -m 0644 "$GSA_OTA_STREET_CAPTURE/$f" "$packet/$mode/"
+            done
+          }
+          run_mode control
+          for f in traffic-delivery-front.png traffic-sedan.png traffic-hatchback.png tail-turn.png tail-walk.png; do
+            cmp "$packet/stock/$f" "$packet/control/$f"
+          done
+          run_mode oracle
+          run_mode depth-magenta
+          run_mode depth-green
+          [[ -z "$(git status --porcelain)" ]]
+          rc=0
+          "$gun" --headless --path game --script "$tools/verify-freight.gd" -- "$packet" "$tools/proof-scope.json" \
+            >"$d/verify.log" 2>&1 || rc=$?
+          if (( rc!=0 )) || [[ ! -s "$packet/receipt.json" ]] ||
+            ! grep -Fxq EXACT_FREIGHT_STOCK_ORACLE_AND_INDEPENDENT_DEPTH_RECEIPT_PASS "$d/verify.log" ||
+            grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$d/verify.log"; then
+            rm -f "$packet/receipt.json"
+            awk '/^FREIGHT_PROOF_REJECT |^(SCRIPT ERROR:|Parse Error:|ERROR:)/ {
+              print substr($0,1,200); if (++n==8) exit
+            }' "$d/verify.log"
+            exit 1
+          fi
+          grep -Fx EXACT_FREIGHT_STOCK_ORACLE_AND_INDEPENDENT_DEPTH_RECEIPT_PASS "$d/verify.log"
+          sha256sum "$packet/receipt.json"
+
+      - name: Upload only the four affected named frames and the exact independent receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: exact-233-original-freight-host-oracle
+          path: |
+            ${{ runner.temp }}/freight-proof/stock/traffic-delivery-front.png
+            ${{ runner.temp }}/freight-proof/stock/traffic-sedan.png
+            ${{ runner.temp }}/freight-proof/stock/tail-turn.png
+            ${{ runner.temp }}/freight-proof/stock/tail-walk.png
+            ${{ runner.temp }}/freight-proof/oracle/traffic-delivery-front.png
+            ${{ runner.temp }}/freight-proof/oracle/traffic-sedan.png
+            ${{ runner.temp }}/freight-proof/oracle/tail-turn.png
+            ${{ runner.temp }}/freight-proof/oracle/tail-walk.png
+            ${{ runner.temp }}/freight-proof/depth-magenta/traffic-delivery-front.png
+            ${{ runner.temp }}/freight-proof/depth-magenta/traffic-sedan.png
+            ${{ runner.temp }}/freight-proof/depth-magenta/tail-turn.png
+            ${{ runner.temp }}/freight-proof/depth-magenta/tail-walk.png
+            ${{ runner.temp }}/freight-proof/depth-green/traffic-delivery-front.png
+            ${{ runner.temp }}/freight-proof/depth-green/traffic-sedan.png
+            ${{ runner.temp }}/freight-proof/depth-green/tail-turn.png
+            ${{ runner.temp }}/freight-proof/depth-green/tail-walk.png
+            ${{ runner.temp }}/freight-proof/receipt.json
+          if-no-files-found: error
+          retention-days: 3
