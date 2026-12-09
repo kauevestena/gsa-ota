@@ -164,8 +164,57 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
 		return false
+	if not _verify_pickup_bonnet(meshes[0].mesh as ArrayMesh):
+		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_pickup_bonnet(mesh: ArrayMesh) -> bool:
+	var envelope := AABB(Vector3(-0.949, -0.67, -2.058), Vector3(1.898, 1.54738, 4.116))
+	if mesh.get_faces().size() != 698 * 3 or not mesh.get_aabb().is_equal_approx(envelope):
+		_fail("The pickup bonnet must retain the exact original body budget and envelope")
+		return false
+	var data := mesh.surface_get_arrays(0)
+	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var hood := 0
+	var hood_low := INF
+	var crown := 0
+	var shoulders := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var formed := true
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			formed = formed and p.z >= -2.041 and p.z <= 0.361 and \
+				p.y > 0.17 and p.y < 0.38 and normals[k].y > 0.91
+		if not formed:
+			continue
+		hood += 1
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			hood_low = minf(hood_low, p.y)
+			if is_equal_approx(p.z, -1.43) and colors[k].r > 0.72:
+				if absf(p.x) < 0.001 and p.y >= 0.306 and p.y <= 0.310:
+					crown += 1
+				if absf(p.x) >= 0.47 and absf(p.x) <= 0.49 and p.y >= 0.292 and p.y <= 0.300:
+					shoulders[0 if p.x < 0.0 else 1] += 1
+	if hood != 40 or hood_low < 0.177 or crown == 0 or shoulders.x == 0 or shoulders.y == 0:
+		_fail("The pickup needs a quiet raised bonnet center and wide shoulders above the old wheel arches")
+		return false
+	for side: float in [-1.0, 1.0]:
+		for edge: Vector3 in [Vector3(0.713 * side, 0.178, -2.04),
+				Vector3(0.835 * side, 0.244, -1.86), Vector3(0.864 * side, 0.272, -0.73)]:
+			if not Array(points).any(func(p: Vector3) -> bool: return p.distance_squared_to(edge) < 0.00000001):
+				_fail("The pressed bonnet moved an original fender join")
+				return false
+	print("Pickup bonnet: pressed center and tapered shoulders on 40 existing triangles.")
+	print("GSA_OTA_DEPOT_PICKUP_BONNET_PRESS_PASS")
 	return true
 
 
