@@ -117,6 +117,10 @@ var _display_heel_lift := 0.0
 var _shoes: Array[MeshInstance3D] = []
 var _display_heel_pants := Quaternion.IDENTITY
 var _display_heel_cuff := Quaternion.IDENTITY
+var _cut_display: Array[bool] = [false, false]
+var _cut_saved_leg: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var _cut_saved_pants: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
+var _cut_saved_cuff: Array[Quaternion] = [Quaternion.IDENTITY, Quaternion.IDENTITY]
 var _hips: Array[Node3D] = []
 var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
@@ -1141,6 +1145,50 @@ func show_jog_heel_lift(side: int, lift: float) -> void:
 
 
 # Clear the display pose before another animation takes over the cloth.
+# A purely rendered ankle/cloth correction after the final contact solve.
+# The physical ankle, leg pivots and plant cache stay at the nominal pose.
+func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
+	var ankle := _ankles[side]
+	var target := ankle.global_transform
+	target.origin = to_global(target_local)
+	var off := _leg_rig.to_local(target.origin) - _hips[side].position
+	var reach := off.length()
+	if reach > THIGH + SHIN - 0.002 or off.y >= 0.0:
+		return false
+	var lateral := atan2(off.x, -off.y)
+	if absf(lateral) > 0.35:
+		return false
+	var down := Vector2(off.x, off.y).length()
+	var bend := acos(clampf((reach * reach - THIGH * THIGH - SHIN * SHIN) /
+		(2.0 * THIGH * SHIN), -1.0, 1.0))
+	var pitch := atan2(-off.z, down) + atan2(SHIN * sin(bend), THIGH + SHIN * cos(bend))
+	var hip := Basis(Vector3.BACK, lateral) * Basis(Vector3.RIGHT, pitch)
+	var knee_world := _leg_rig.global_basis * hip * Basis(Vector3.RIGHT, -bend)
+	var rig := _trouser_rigs[side]
+	_cut_display[side] = true
+	_cut_saved_leg[side] = rig.get_bone_pose(0)
+	_cut_saved_pants[side] = rig.get_bone_pose_rotation(1)
+	_cut_saved_cuff[side] = rig.get_bone_pose_rotation(2)
+	rig.set_bone_pose_rotation(0, (_hips[side].basis.inverse() * hip).get_rotation_quaternion())
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, -bend))
+	rig.set_bone_pose_rotation(2, (knee_world.orthonormalized().inverse() *
+		target.basis.orthonormalized()).get_rotation_quaternion())
+	_shoes[side].position = ankle.to_local(target.origin)
+	return true
+
+
+func clear_cut_air_shoes() -> void:
+	for side in 2:
+		if not _cut_display[side]:
+			continue
+		var rig := _trouser_rigs[side]
+		rig.set_bone_pose(0, _cut_saved_leg[side])
+		rig.set_bone_pose_rotation(1, _cut_saved_pants[side])
+		rig.set_bone_pose_rotation(2, _cut_saved_cuff[side])
+		_shoes[side].position = Vector3.ZERO
+		_cut_display[side] = false
+
+
 func clear_jog_heel() -> void:
 	var side := _display_heel_side
 	if side < 0:
