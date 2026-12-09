@@ -413,7 +413,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
-			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body)):
+			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
+			not _verify_compact_center_posts(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -440,6 +441,31 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_compact_center_posts(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	for side: float in [-1.0, 1.0]:
+		for y: float in [0.32628, 0.69679]:
+			var front := Vector2(INF, -INF)
+			var rear := Vector2(INF, -INF)
+			for i in points.size():
+				if normals[i].x * side < 0.95 or absf(points[i].y - y) > 0.001 or uv[i].y >= 0.25:
+					continue
+				var pane := floori(uv[i].x * 4.0)
+				if pane == Glass.Pane.SIDE_FRONT:
+					front = Vector2(minf(front.x, points[i].z), maxf(front.y, points[i].z))
+				elif pane == Glass.Pane.SIDE_REAR:
+					rear = Vector2(minf(rear.x, points[i].z), maxf(rear.y, points[i].z))
+			var width := rear.x - front.y
+			if not is_finite(width) or width < 0.081 or width > 0.131:
+				return _fail("The compact needs a real 81–131 mm center post between its two side panes.")
+			if front.x > -0.38 or rear.y < 1.2 or not front.x < front.y or not rear.x < rear.y:
+				return _fail("The compact's center post must not shorten either original outside window end.")
 	return true
 
 
