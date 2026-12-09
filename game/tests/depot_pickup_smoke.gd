@@ -166,8 +166,45 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_pickup_bonnet(meshes[0].mesh as ArrayMesh):
 		return false
+	if not _verify_pickup_front_apron(meshes[0].mesh as ArrayMesh):
+		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_pickup_front_apron(mesh: ArrayMesh) -> bool:
+	var data := mesh.surface_get_arrays(0)
+	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var tones := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var top := 0.0
+	var bottom := 0.0
+	var high_luma := 0.0
+	var low_luma := 1.0
+	var faces := 0
+	for i in range(0, indices.size(), 3):
+		var nose := true
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			nose = nose and p.z < -2.05 and normals[k].z < -0.98 and p.y < -0.06 and p.y > -0.17
+		if not nose:
+			continue
+		faces += 1
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			if p.y > -0.085:
+				top = maxf(top, absf(p.x))
+				high_luma = maxf(high_luma, tones[k].get_luminance())
+			elif p.y < -0.145:
+				bottom = maxf(bottom, absf(p.x))
+				low_luma = minf(low_luma, tones[k].get_luminance())
+	if faces != 2 or top < 0.710 or bottom < 0.630 or top - bottom < 0.055 or high_luma - low_luma < 0.20:
+		_fail("The pickup needs a tapered pressed apron on two original front triangles.")
+		return false
 	return true
 
 
