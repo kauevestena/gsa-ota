@@ -782,12 +782,27 @@ func _verify_live_front_cabins() -> bool:
 		return _fail("The parked wagon must not opt into the moving dashboard")
 	if not _verify_empty_parked_wagon(parked, shared.shader):
 		return false
-	for path: String in ["DepotServicePickup/ServicePickupBody", "DepotPanelVan/PanelVanBody"]:
-		var other := current_scene.get_node_or_null(path) as MeshInstance3D
-		var finish := other.material_override as StandardMaterial3D if other != null else null
-		if finish == null or finish.albedo_texture != Glass.atlas():
-			return _fail("Other parked vehicles must keep their original cabin atlas: " + path)
+	var pickup := current_scene.get_node_or_null("DepotServicePickup/ServicePickupBody") as MeshInstance3D
+	var pickup_finish := pickup.material_override as StandardMaterial3D if pickup != null else null
+	if pickup_finish == null or pickup_finish.albedo_texture != Glass.atlas():
+		return _fail("The parked service pickup must keep its original glass")
+	var van := current_scene.get_node_or_null("DepotPanelVan/PanelVanBody") as MeshInstance3D
+	var wagon_atlas := (parked.material_override as ShaderMaterial).get_shader_parameter(&"albedo_atlas") as Texture2D
+	if not _verify_empty_parked_panel_van(van, wagon_atlas):
+		return false
 	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
+	return true
+
+
+func _verify_empty_parked_panel_van(van: MeshInstance3D, empty_atlas: Texture2D) -> bool:
+	var skin := van.material_override as StandardMaterial3D if van != null else null
+	if skin == null or skin.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or skin.next_pass != null or \
+			van.mesh.get_surface_count() != 1 or van.mesh.get_faces().size() != 738 * 3:
+		return _fail("Parked panel van must keep one opaque surface and the 738-triangle body")
+	if empty_atlas == null or empty_atlas == Glass.atlas() or skin.albedo_texture != empty_atlas:
+		return _fail("The parked panel van still uses the shared driver silhouette")
+	print("Parked panel van: shares the wagon's empty seats, still one opaque surface and 738 triangles.")
+	print("GSA_OTA_PARKED_PANEL_VAN_EMPTY_GLASS_PASS")
 	return true
 
 

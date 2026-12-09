@@ -26,7 +26,7 @@ const SEAT := Color("#272f2c")
 const DRIVER := Color("#303732")
 static var _shared_atlas: ImageTexture
 static var _front_cabin: ImageTexture
-static var _parked_wagon_atlas: ImageTexture
+static var _empty_cabin_atlas: ImageTexture
 
 
 static func atlas() -> ImageTexture:
@@ -66,10 +66,11 @@ static func atlas() -> ImageTexture:
 	return _shared_atlas
 
 
-static func parked_wagon_atlas() -> ImageTexture:
-	if _parked_wagon_atlas == null:
-		# The stationary wagon shares the opaque finish, but its front
-		# and forward side panes show headrests rather than a passenger.
+static func empty_cabin_atlas() -> ImageTexture:
+	if _empty_cabin_atlas == null:
+		# Parked traffic cabins show low headrests instead of a driver in
+		# the windscreen and forward side panes. Keep the original wheel art,
+		# paint grooves, rear glass and baked sky in this shared copy.
 		var paint := atlas().get_image().duplicate() as Image
 		paint.clear_mipmaps()
 		for pane: Pane in [Pane.FRONT, Pane.SIDE_FRONT]:
@@ -81,8 +82,8 @@ static func parked_wagon_atlas() -> ImageTexture:
 			for y in range(CELL_SIZE, CELL_SIZE * 2):
 				paint.blit_rect(paint, Rect2i(left, CELL_SIZE - 1, CELL_SIZE, 1), Vector2i(left, y))
 		paint.generate_mipmaps()
-		_parked_wagon_atlas = ImageTexture.create_from_image(paint)
-	return _parked_wagon_atlas
+		_empty_cabin_atlas = ImageTexture.create_from_image(paint)
+	return _empty_cabin_atlas
 
 
 static func front_cabin() -> ImageTexture:
