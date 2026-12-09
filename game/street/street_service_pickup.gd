@@ -72,9 +72,6 @@ func _pickup_body() -> void:
 			var mid_b := Vector3(b.x * side, 0.08, zb)
 			_quad(mid_a, mid_b, top_b, top_a, OCHRE, outward)
 			_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, SILL, outward)
-			if zb <= BED_START + 0.001:
-				_quad(top_a, top_b, Vector3(0, b.y + 0.014, zb),
-					Vector3(0, a.y + 0.014, za), OCHRE.lightened(0.04), Vector3.UP)
 		_quad(Vector3(side * 0.869, 0.056, -0.68), Vector3(side * 0.869, 0.056, 0.24),
 			Vector3(side * 0.869, 0.087, 0.24), Vector3(side * 0.869, 0.087, -0.68), TRIM, outward)
 		_quad(Vector3(side * 0.869, 0.087, 0.203), Vector3(side * 0.869, 0.087, 0.227),
@@ -82,8 +79,38 @@ func _pickup_body() -> void:
 			SILL.darkened(0.27), outward)
 		_quad(Vector3(side * 0.869, 0.164, 0.005), Vector3(side * 0.869, 0.164, 0.153),
 			Vector3(side * 0.869, 0.193, 0.153), Vector3(side * 0.869, 0.193, 0.005), TRIM, outward)
+	_pickup_bonnet(sections)
 	_quad(Vector3(-0.72, -0.247, -1.86), Vector3(0.72, -0.247, -1.86),
 		Vector3(0.72, -0.247, 1.94), Vector3(-0.72, -0.247, 1.94), TRIM, Vector3.DOWN)
+
+
+func _pickup_bonnet(sections: PackedVector3Array) -> void:
+	# Reallocate the old wheel-arched deck's forty triangles to a broad
+	# pressed center and shoulders. Keep the original fender edge profile
+	# and blend the press to zero at the nose and the glass sill.
+	var along := PackedFloat32Array([-2.04, -1.86, -1.43, -0.87, -0.73, BED_START])
+	var press := PackedFloat32Array([0.0, 0.004, 0.039, 0.0, 0.0, 0.0])
+	var across := PackedFloat32Array([0.0, 0.57, 1.0])
+	var shape := PackedFloat32Array([1.0, 0.88, 0.0])
+	var paint := OCHRE.lightened(0.04)
+	var pressed_paint := Color("#cfc3a4")
+	for side: float in [-1.0, 1.0]:
+		var points := PackedVector3Array()
+		var tones := PackedColorArray()
+		for row in along.size():
+			var edge := _profile(sections, along[row])
+			for column in across.size():
+				var x := edge.x * across[column] * side
+				var y := edge.y + 0.014 * (1.0 - across[column]) + press[row] * shape[column]
+				points.append(Vector3(x, y, along[row]))
+				var reveal := smoothstep(0.0, 0.039, press[row]) * shape[column]
+				tones.append(paint.lerp(pressed_paint, reveal * 0.51))
+		for row in along.size() - 1:
+			for column in across.size() - 1:
+				var a := row * across.size() + column
+				var b := a + across.size()
+				_tinted_quad([points[a], points[a + 1], points[b + 1], points[b]],
+					PackedColorArray([tones[a], tones[a + 1], tones[b + 1], tones[b]]), Vector3.UP)
 
 
 func _pickup_cabin() -> void:
