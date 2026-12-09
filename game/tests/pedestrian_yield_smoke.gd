@@ -20,9 +20,10 @@ func _run() -> void:
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
-			not _coat_wait_hand():
+			not _coat_wait_hand() or not _offer_does_not_repose_other_residents():
 		quit(1)
 		return
+	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
 	quit()
 
@@ -71,6 +72,25 @@ func _coat_wait_hand() -> bool:
 	return true
 
 
+func _offer_does_not_repose_other_residents() -> bool:
+	for costume in [0, 1, 3, 4, 5]:
+		var model := StreetHuman.new()
+		model.variant = costume
+		model.surveyor = costume == 5
+		root.add_child(model)
+		model.walk(9.0, 0.0, 34.0)
+		model.rest(0.38, 1.0)
+		var prior := model._shoulders[1].transform
+		var wrist := model.wheel_palm_position(1)
+		model.offer_sidewalk_space(1.0)
+		var untouched := model._shoulders[1].transform == prior and model.wheel_palm_position(1) == wrist
+		model.queue_free()
+		if not untouched:
+			push_error("The dock resident's offer changed another character")
+			return false
+	return true
+
+
 func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		return_leg: bool, capture: String) -> bool:
 	var revision := "return" if return_leg else "outbound"
@@ -105,6 +125,10 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 	var caught_support := 0.0
 	var count_settled := 0
 	var maximum_lean := 0.0
+	var first_free_palm := Vector3.ZERO
+	var peak_offer := 0.0
+	var greatest_palm_speed := 0.0
+	var previous_palm := Vector3.ZERO
 	for tick in 570:
 		await physics_frame
 		if camera != root.get_camera_3d() or not walker.is_on_floor():
@@ -144,6 +168,13 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		if held_frames == 0:
 			first_feet = feet
 			first_head = model._head_pivot.global_position
+			first_free_palm = model.to_local(model.wheel_palm_position(1))
+			previous_palm = first_free_palm
+		var palm := model.to_local(model.wheel_palm_position(1))
+		peak_offer = maxf(peak_offer, palm.y - first_free_palm.y)
+		var frame_seconds := maxf(1.0 / 60.0, model.get_process_delta_time())
+		greatest_palm_speed = maxf(greatest_palm_speed, previous_palm.distance_to(palm) / frame_seconds)
+		previous_palm = palm
 		for side in 2:
 			planted_drift = maxf(planted_drift, first_feet[side].distance_to(feet[side]))
 		upper_motion = maxf(upper_motion, first_head.distance_to(model._head_pivot.global_position))
@@ -179,6 +210,11 @@ func _case(walker: Walker, resident: Pedestrian, camera: Camera3D,
 		return false
 	if smile_beats != 1 or peak_smile != StreetHuman.SMILE_STEPS or was_smiling:
 		push_error("The visible acknowledgment needs one subtle smile that returns to rest")
+		return false
+	if peak_offer < 0.14 or peak_offer > 0.21 or absf(previous_palm.y - first_free_palm.y) > 0.04 or \
+			greatest_palm_speed > 3.4:
+		push_error("Dock offer lift %.1f mm, settle %.1f mm, hand speed %.2f m/s" % [1000.0 * peak_offer,
+			1000.0 * absf(previous_palm.y - first_free_palm.y), greatest_palm_speed])
 		return false
 	var neutral := resident._avatar._lip_poses[0]
 	var smiled := resident._avatar._lip_poses[peak_smile]
@@ -241,22 +277,25 @@ func _blocked_view(resident: Pedestrian) -> bool:
 		resident._update_wait_ack(1.0 / 60.0, false, true)
 	for tick in 45:
 		resident._update_wait_ack(1.0 / 60.0, true, false)
-	if absf(resident._ack_pitch) > 0.0001 or resident._ack_spent or resident._avatar._smile_step != 0:
+	if absf(resident._ack_pitch) > 0.0001 or resident._ack_spent or resident._avatar._smile_step != 0 or \
+			not _dock_gesture_restored(resident):
 		push_error("An occluded yield must not trigger acknowledgment")
 		return false
 	for tick in 24:
 		resident._update_wait_ack(1.0 / 60.0, true, true)
-	if absf(resident._ack_pitch) < deg_to_rad(6.0):
+	if absf(resident._ack_pitch) < deg_to_rad(6.0) or _dock_gesture_restored(resident):
 		push_error("Visible hold did not commit to a nod")
 		return false
 	for tick in 15:
 		resident._update_wait_ack(1.0 / 60.0, true, false)
-	if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0:
+	if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0 or \
+			not _dock_gesture_restored(resident):
 		push_error("An interrupted acknowledgment did not settle")
 		return false
 	for tick in 75:
 		resident._update_wait_ack(1.0 / 60.0, true, true)
-		if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0:
+		if absf(resident._ack_pitch) > 0.0001 or resident._avatar._smile_step != 0 or \
+					not _dock_gesture_restored(resident):
 			push_error("The same wait replayed its acknowledgment")
 			return false
 	print("GSA_OTA_YIELD_ACK_OCCLUSION_PASS")
@@ -274,3 +313,9 @@ func _key(code: Key, pressed: bool) -> void:
 	event.physical_keycode = code
 	event.pressed = pressed
 	Input.parse_input_event(event)
+
+
+func _dock_gesture_restored(resident: Pedestrian) -> bool:
+	var leg := resident._legs[0]
+	resident._sample_pose(leg.starts_at + minf(leg.travel_time * 0.5, 4.0), 0.0)
+	return absf(resident._avatar._arm_rigs[1].get_bone_pose_rotation(1).get_euler().x - 0.135) < 0.0001
