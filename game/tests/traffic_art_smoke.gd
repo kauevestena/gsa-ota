@@ -462,7 +462,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if not _verify_pressed_shoulders(body):
 		return false
-	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body) or not _verify_sedan_tail_panel(body)):
+	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body) or \
+			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body)):
 		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
@@ -582,6 +583,60 @@ func _verify_compact_sill(body: MeshInstance3D) -> bool:
 		return _fail("Compact sill needs 135 mm of folded body between both unchanged wheel openings")
 	print("Compact sill: 14 triangles, folded 135 mm below the old high door edge.")
 	print("GSA_OTA_COMPACT_SILL_PASS")
+	return true
+
+
+func _verify_sedan_rear_bumper(body: MeshInstance3D) -> bool:
+	var mesh := body.mesh.surface_get_arrays(0)
+	var position := mesh[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := mesh[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := mesh[Mesh.ARRAY_COLOR] as PackedColorArray
+	var index := mesh[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var count := 0
+	var returns := Vector2i.ZERO
+	var surface := PackedInt32Array()
+	var quarters: Array[PackedVector3Array] = []
+	for n in range(0, index.size(), 3):
+		var face := [index[n], index[n + 1], index[n + 2]]
+		if not face.all(func(i: int) -> bool:
+			var p := position[i]
+			return p.y >= -0.158 and p.y <= -0.037 and p.z >= 1.825 and p.z <= 1.959 and \
+				uv[i] == Glass.SOLID_UV and colors[i].a > 0.99):
+			continue
+		count += 1
+		surface.append(n)
+		for i: int in face:
+			var p := position[i]
+			if p.z < 1.86 and absf(p.x) > 0.80:
+				returns += Vector2i(1, 0) if p.x < 0.0 else Vector2i(0, 1)
+				var points := PackedVector3Array([p])
+				for other: int in face:
+					if other != i:
+						points.append(position[other])
+				quarters.append(points)
+	if count != 4 or returns != Vector2i(1, 1):
+		return _fail("The notchback needs a four-triangle rear bumper with two lower quarter returns.")
+	# Ray-check the actual steel, not the collider. Between the tip and
+	# 1.93 m the return overlaps the lower shell in side projection.
+	for quarter in quarters:
+		var tip := quarter[0]
+		if quarter[1].z <= 1.93 or quarter[2].z <= 1.93:
+			return _fail("The notchback bumper returns must reach the rear face.")
+		var a := tip.lerp(quarter[1], inverse_lerp(tip.z, quarter[1].z, 1.93))
+		var b := tip.lerp(quarter[2], inverse_lerp(tip.z, quarter[2].z, 1.93))
+		for probe in [tip, a, b, tip.lerp(a, 0.5), tip.lerp(b, 0.5), a.lerp(b, 0.5)]:
+			var side := signf(tip.x)
+			var origin := Vector3(side * 2.0, probe.y, probe.z)
+			var shell := -INF
+			for n in range(0, index.size(), 3):
+				if surface.has(n):
+					continue
+				var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -side * Vector3.RIGHT,
+					position[index[n]], position[index[n + 1]], position[index[n + 2]])
+				if hit is Vector3:
+					shell = maxf(shell, (hit as Vector3).x * side)
+			if not is_finite(shell) or probe.x * side - shell < 0.006:
+				return _fail("The notchback bumper return intersects or crowds the lower quarter steel.")
 	return true
 
 
