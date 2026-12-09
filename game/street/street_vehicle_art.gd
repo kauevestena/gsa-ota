@@ -29,7 +29,7 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	var delivery := style == Style.DELIVERY
 	var hatch := style == Style.HATCHBACK or delivery
 	var wagon := style == Style.WAGON
-	_body(hatch, not wagon)
+	_body(hatch, not wagon, style == Style.HATCHBACK)
 	if delivery:
 		_delivery_cabin()
 	else:
@@ -84,7 +84,7 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 		Vector3(inner, 0.319, z + 0.039), Vector3(foot, 0.277, z + 0.039), TRIM, Vector3.DOWN)
 
 
-func _body(hatch: bool, pressed_shoulder: bool) -> void:
+func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false) -> void:
 	# Cross-sections describe half-width at the belt and hood/deck height.
 	# Both bodies fit the old traffic envelope and share its axle locations.
 	var nose := -1.86 if hatch else -1.93
@@ -148,6 +148,8 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 	# Close the floor and wheel backs; the low view can see between axles.
 	_quad(Vector3(-0.73, -0.256, nose), Vector3(0.73, -0.256, nose),
 		Vector3(0.73, -0.256, tail), Vector3(-0.73, -0.256, tail), TRIM, Vector3.DOWN)
+	if compact_sill:
+		_compact_sill(sections)
 	# Close the broad front/rear deck so the recessed mask below reads as
 	# bodywork rather than a rectangular bar perched in front of the car.
 	for end: float in [-1.0, 1.0]:
@@ -162,6 +164,36 @@ func _body(hatch: bool, pressed_shoulder: bool) -> void:
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _compact_sill(sections: PackedVector3Array) -> void:
+	# The compact's folded lower body sits below the door face, instead
+	# of ending at the same high cutaway as a work van. Taper well before
+	# the wheel openings and keep the fold inboard of the original skin.
+	var stations := PackedFloat32Array([-0.81, -0.62, 0.62, 0.81])
+	var drop := PackedFloat32Array([0.0, 0.135, 0.135, 0.0])
+	var floor_edges: Array[PackedVector3Array] = []
+	for side: float in [-1.0, 1.0]:
+		var upper := PackedVector3Array()
+		var lower := PackedVector3Array()
+		var outward := Vector3.RIGHT * side
+		for station in stations.size():
+			var z := stations[station]
+			var edge := _lower_edge(_profile(sections, z), z, side)
+			upper.append(edge)
+			lower.append(edge - Vector3.UP * drop[station] - outward * (0.273 * drop[station]))
+		for i in range(stations.size() - 1):
+			var top_a := _rocker_dust(upper[i], _paint.darkened(0.11))
+			var top_b := _rocker_dust(upper[i + 1], _paint.darkened(0.11))
+			var mid := top_a.lerp(top_b, 0.5)
+			_triangle(upper[i], upper[i + 1], lower[i + 1], mid, outward,
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, mid.darkened(0.27))
+			_triangle(lower[i + 1], lower[i], upper[i], mid.darkened(0.27), outward,
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, mid)
+		floor_edges.append(lower)
+	for i in range(stations.size() - 1):
+		_quad(floor_edges[0][i], floor_edges[1][i], floor_edges[1][i + 1], floor_edges[0][i + 1],
+			TRIM, Vector3.DOWN)
 
 
 func _rocker_dust(point: Vector3, lower_color: Color) -> Color:

@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [794, 766]
+const SHELL_TRIANGLES := [808, 766]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -275,7 +275,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Use only one batched surface for each traffic silhouette")
 	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
 		return false
-	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or not _verify_hatch_bumper(body)):
+	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
+			not _verify_hatch_bumper(body) or not _verify_compact_sill(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -302,6 +303,33 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_compact_sill(body: MeshInstance3D) -> bool:
+	var faces := body.mesh.get_faces()
+	var triangles := 0
+	var bottom_y := INF
+	var positive_side := false
+	var negative_side := false
+	for i in range(0, faces.size(), 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		if maxf(absf(a.z), maxf(absf(b.z), absf(c.z))) > 0.812 or minf(a.y, minf(b.y, c.y)) >= -0.30:
+			continue
+		if (c - a).cross(b - a).length_squared() <= 0.00000001:
+			return _fail("The sill should be folded without degenerate triangles")
+		triangles += 1
+		for point in [a, b, c]:
+			bottom_y = minf(bottom_y, point.y)
+			if point.y < -0.40:
+				positive_side = positive_side or point.x > 0.70
+				negative_side = negative_side or point.x < -0.70
+	if triangles != 14 or not positive_side or not negative_side or not is_equal_approx(bottom_y, -0.410):
+		return _fail("Compact sill needs 135 mm of folded body between both unchanged wheel openings")
+	print("Compact sill: 14 triangles, folded 135 mm below the old high door edge.")
+	print("GSA_OTA_COMPACT_SILL_PASS")
 	return true
 
 

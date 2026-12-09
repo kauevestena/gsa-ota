@@ -133,3 +133,5 @@ Give the playable survey wagon a broad shoulder that rolls into the rear corners
 Show two softly chamfered survey equipment cases through the lower rear glass. Keep a short parked wiper at the base of the glass in the existing opaque body batch. It stays outside the pane and below the main view of the cases. Stow them behind the seats on a fixed tray, in the existing opaque body batch. Keep the driver, door sweeps, collision and the scientific observation origin unchanged.
 
 Keep the shared atlas's untextured paint sample in a padded white region, separate from the hood, glass, doors and rotating wheel marks. A hood detail on one model should not tint plain panels across the rest of the fleet.
+
+Give the moving compact a folded lower sill below its doors, tapering before the wheel openings. Check the side profile in shade and a three-quarter pass in sunlight. Keep the other vehicles, axle motion and traffic collision unchanged.
