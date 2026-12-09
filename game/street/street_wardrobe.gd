@@ -143,11 +143,18 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
 	img.fill(base)
+	# Grain has only 19 possible values. Evaluate each original blend once
+	# per row, then pick the same color for each authored pixel.
+	var tones := PackedColorArray()
+	tones.resize(19)
 	for y in 96:
+		var fade := 0.044 * sin(PI * y / 96.0)
+		for value in 19:
+			var grain := (float(value) - 9.0) / 350.0
+			tones[value] = base.lightened(fade + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
 		for x in 96:
-			var grain := (float((x * 29 + y * 37 + x * y * 7) % 19) - 9.0) / 350.0
-			var fade := 0.044 * sin(PI * y / 96.0)
-			img.set_pixel(x, y, base.lightened(fade + maxf(0.0, grain)).darkened(maxf(0.0, -grain)))
+			var value := (x * 29 + y * 37 + x * y * 7) % 19
+			img.set_pixel(x, y, tones[value])
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
 	_block(img, 0, 88, 96, 2, shade)
@@ -243,27 +250,34 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 	var binding := Color("#514e3d")
 	var tape := Color("#b9aa78")
 	var stitch := canvas.lightened(0.16)
+	var recessed_shirt := shirt.darkened(0.13)
+	var sides := PackedFloat64Array()
+	var hems := PackedFloat64Array()
+	sides.resize(96)
+	hems.resize(96)
+	for x in 96:
+		var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
+		sides[x] = side
+		# End higher over the sides, a little lower over the back.
+		hems[x] = 87.0 + 2.0 * smoothstep(6.0, 24.0, side)
 	for y in range(6, 91):
+		var armhole := 2.0 + 9.0 * (1.0 - smoothstep(15.0, 44.0, y))
+		var neck := maxf(0.0, 11.0 * (1.0 - smoothstep(7.0, 35.0, y)))
+		var fade := 0.025 * sin(PI * y / 96.0)
+		var hem_wear := smoothstep(59.0, 88.0, y) * 0.085
+		var cloth := canvas.lerp(Color("#78674f"), hem_wear)
 		for x in 96:
-			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-			var armhole := 2.0 + 9.0 * (1.0 - smoothstep(15.0, 44.0, y))
-			var neck := maxf(0.0, 11.0 * (1.0 - smoothstep(7.0, 35.0, y)))
-			var seam := side - armhole
+			var seam := sides[x] - armhole
 			if x >= 56 and x < 88 and y < 35:
 				seam = minf(seam, absf(x - 72.0) - neck)
-			# End higher over the sides, a little lower over the back.
-			var hem := 87.0 + 2.0 * smoothstep(6.0, 24.0, side)
-			seam = minf(seam, hem - y)
+			seam = minf(seam, hems[x] - y)
 			var fleck := (float((x * 11 + y * 7 + x * y) % 17) - 8.0) / 390.0
 			if seam < -1.0:
-				img.set_pixel(x, y, shirt.darkened(0.13).lightened(maxf(fleck, 0.0)))
+				img.set_pixel(x, y, recessed_shirt.lightened(maxf(fleck, 0.0)))
 			elif seam < 1.0:
 				img.set_pixel(x, y, binding.lightened(0.05 * float((x + y) % 3)))
 			else:
-				var fade := 0.025 * sin(PI * y / 96.0)
 				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
-				var hem_wear := smoothstep(59.0, 88.0, y) * 0.085
-				var cloth := canvas.lerp(Color("#78674f"), hem_wear)
 				img.set_pixel(x, y, cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
 	# A narrow grey shoulder yoke and a warm binding arc give the crew
 	# vest a recognisable rear collar without a large painted rectangle.

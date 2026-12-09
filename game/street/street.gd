@@ -23,6 +23,7 @@ var _glass: StandardMaterial3D
 var _steel: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
+var _raw_grain: Image
 var _grain_textures: Dictionary = {}
 var _batch_buckets: Dictionary = {}
 var _batch_active := false
@@ -96,6 +97,7 @@ func _ready() -> void:
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+	_raw_grain = null
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
@@ -919,10 +921,12 @@ func _grain_texture(grain: float) -> ImageTexture:
 	var key := roundi(grain * 1000.0)
 	if _grain_textures.has(key):
 		return _grain_textures[key]
-	var noise := FastNoiseLite.new()
-	noise.seed = 149
-	noise.frequency = 0.25
-	var raw := noise.get_seamless_image(64, 64)
+	if _raw_grain == null:
+		var noise := FastNoiseLite.new()
+		noise.seed = 149
+		noise.frequency = 0.25
+		_raw_grain = noise.get_seamless_image(64, 64)
+	var raw := _raw_grain
 	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
 	for y in 64:
 		for x in 64:
