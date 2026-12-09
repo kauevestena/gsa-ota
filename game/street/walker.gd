@@ -15,6 +15,10 @@ const RELAXED_PACE_SOLE_LIMIT := 2.2
 const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
 const JOG_CUT_ARM_RATE := 9.0
+const AIR_SHOE_TRAVEL := 0.082
+# An instant stop or pace change can take over the next display tick.
+# Cap the outstanding visual correction to bound that handoff, too.
+const AIR_SHOE_DEBT := 0.165
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -24,6 +28,9 @@ var _stride := 0.0
 var _rest_clock := 0.0
 var _jog_cut_arms := -1.0
 var _last_jog_weight := 0.0
+var _cut_shoe_previous: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _cut_shoe_filter: Array[bool] = [false, false]
+var _cut_shoe_ready := false
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
 var _pace_recovery := 0.0
@@ -61,6 +68,8 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_avatar.clear_cut_air_shoes()
+	_cut_shoe_ready = false
 	_avatar.clear_jog_heel()
 	set_physics_process(not riding)
 	collision_layer = 0 if riding else 1
@@ -88,6 +97,8 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_avatar.clear_cut_air_shoes()
+	_cut_shoe_ready = false
 	_avatar.clear_jog_heel()
 	_stop_seconds = -1.0
 	set_physics_process(false)
@@ -156,6 +167,7 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 
 func _physics_process(delta: float) -> void:
+	_avatar.clear_cut_air_shoes()
 	var last_heel_side := _avatar._display_heel_side
 	var last_heel_lift := _avatar._display_heel_lift
 	_avatar.clear_jog_heel()
@@ -239,6 +251,46 @@ func _physics_process(delta: float) -> void:
 		# never use it to select the support foot or the settling targets.
 		var decay := 1.0 - smoothstep(0.0, STOP_STEP, _stop_seconds)
 		_avatar.show_jog_heel_lift(_stop_first, _stopping_heel_lift * decay)
+
+	_update_air_shoe_cut(moving and is_on_floor() and _relaxed_mix == 0.0 and _gait > 0.98,
+		alignment, ground_step)
+
+
+func _update_air_shoe_cut(active: bool, alignment: float, step: float) -> void:
+	for side in 2:
+		var nominal := _avatar.to_local(_avatar._shoes[side].global_position)
+		var prior := _cut_shoe_previous[side]
+		var correction: bool = _cut_shoe_ready and active and not _in_stance[side] and not _shoe_held[side]
+		# The separate trailing heel presentation, where applicable, already
+		# owns the existing cuff pose. Don't stack display solvers.
+		correction = correction and _avatar._display_heel_side != side
+		if correction:
+			var phase := fposmod(_stride / _player_cycle() + 0.5 * side, 1.0)
+			var diff := nominal - prior
+			var ticks_left := (1.0 - phase) * _player_cycle() / maxf(0.04, step)
+			if alignment < 0.82 and absf(diff.z) > 0.155 and ticks_left > 1.6:
+				_cut_shoe_filter[side] = true
+			elif absf(diff.z) < AIR_SHOE_TRAVEL:
+				_cut_shoe_filter[side] = false
+			if _cut_shoe_filter[side]:
+				var cap := maxf(AIR_SHOE_TRAVEL, absf(diff.z) / maxf(1.0, ticks_left - 0.35))
+				var target := nominal
+				target.z = nominal.z + clampf(move_toward(prior.z, nominal.z, cap) - nominal.z, -AIR_SHOE_DEBT, AIR_SHOE_DEBT)
+				# Keep a moving sole clearly above the road during suspension.
+				var carry := minf(1.0, absf(nominal.z - target.z) / 0.12)
+				target.y = maxf(nominal.y, move_toward(prior.y, nominal.y + 0.045 * carry, 0.070))
+				var hip := _avatar._leg_rig.transform * _avatar._hips[side].position
+				var planar := Vector2(target.x - hip.x, target.z - hip.z)
+				var reach := StreetHuman.THIGH + StreetHuman.SHIN - 0.004
+				target.y = maxf(target.y, hip.y - sqrt(maxf(0.0, reach * reach - planar.length_squared())))
+				if _avatar.show_cut_air_shoe(side, target):
+					nominal = target
+				else:
+					_cut_shoe_filter[side] = false
+		else:
+			_cut_shoe_filter[side] = false
+		_cut_shoe_previous[side] = nominal
+	_cut_shoe_ready = active
 
 
 # Let the collision body stop immediately; only the visible feet take the
