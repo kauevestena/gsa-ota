@@ -630,6 +630,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		var forward := Vector3.BACK * end
 		if not hatch and not wagon and end < 0.0:
 			_sedan_bumper_front(z)
+		elif not hatch and not wagon:
+			_sedan_bumper_rear(z)
 		elif delivery and end < 0.0:
 			_delivery_bumper_front(z)
 		elif hatch and end < 0.0:
@@ -754,6 +756,24 @@ func _sedan_bumper_front(front: float) -> void:
 			Color("#62635a"), Vector3(side * 0.20, 0.0, -1.0))
 		_bumper_return(corner + bias, return_tip + bias, Vector2(-0.066, -0.040), Vector2(-0.063, -0.050),
 			Color("#4d514a"), Vector3(side, 0.0, -0.8))
+
+
+func _sedan_bumper_rear(rear: float) -> void:
+	# Fold the molded rear face into the lower fenders using the four
+	# original fascia triangles. The lenses and plate are separate above.
+	var low_left := Vector3(-0.659, -0.157, rear + 0.022)
+	var low_right := Vector3(0.659, -0.157, rear + 0.022)
+	var high_right := Vector3(0.704, -0.038, rear + 0.009)
+	var high_left := Vector3(-0.704, -0.038, rear + 0.009)
+	var top := Color("#62635a")
+	_tinted_quad([low_left, low_right, high_right, high_left], PackedColorArray([TRIM, TRIM, top, top]),
+		Vector3.BACK)
+	for side: float in [-1.0, 1.0]:
+		var low := low_left if side < 0.0 else low_right
+		var high := high_left if side < 0.0 else high_right
+		var tip := Vector3(side * 0.821, -0.081, rear - 0.108)
+		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, 1.0),
+			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top)
 
 
 func _bumper_return(a: Vector3, b: Vector3, edge_a: Vector2, edge_b: Vector2,
