@@ -725,6 +725,14 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	_body.rotation.z = (0.008 + 0.047 * carriage * transfer) * amount
 	_body.rotation.y *= 1.42
 	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
+	if not surveyor and outfit_id == "quilted vest" and route.y > 0.0:
+		# Rise over one loaded leg rather than staying in the same crouch.
+		# Keep both the two-foot transfer and the route-end pose untouched.
+		var step := fposmod(cycle, 0.5)
+		var over_one_shoe := smoothstep(0.08, 0.22, step) * (1.0 - smoothstep(0.33, 0.47, step))
+		var from_endpoint := minf(cycle - ROUTE_ENDPOINT_PHASE, route.y + ROUTE_ENDPOINT_PHASE - cycle)
+		var full_stride := smoothstep(0.65, 1.30, from_endpoint) * smoothstep(0.70, 0.99, amount)
+		dip -= 0.026 * over_one_shoe * full_stride
 	var waist := Vector3.UP * HIP_HEIGHT
 	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
