@@ -29,7 +29,7 @@ func _run() -> void:
 	if not _stock_control:
 		if not _verify_sky_cue_pane_mask() or not _verify_front_cabin_layers():
 			return
-		if not _verify_delivery_front_bumper():
+		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab():
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims():
 			return
@@ -112,6 +112,61 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_delivery_short_cab() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var front := 0
+	var lip_z := INF
+	var eave_z := -INF
+	for i in range(0, indices.size(), 3):
+		var pane := true
+		for j in 3:
+			var at := indices[i + j]
+			pane = pane and uv[at].x < 0.25 and uv[at].y < 0.25
+		if pane:
+			front += 1
+			for j in 3:
+				var z := vertices[indices[i + j]].z
+				lip_z = minf(lip_z, z)
+				eave_z = maxf(eave_z, z)
+	if front != 2 or not is_equal_approx(lip_z, -1.2324) or not is_equal_approx(eave_z, -0.75445):
+		body.free()
+		return _fail("The delivery van needs the short bonnet and its forward windscreen.")
+	for side: float in [-1.0, 1.0]:
+		for mark: Vector3 in [Vector3(0.74529 * side, 0.264, 0.1797),
+				Vector3(0.678 * side, 0.860, 0.376)]:
+			if not vertices.has(mark) and not Array(vertices).any(func(p: Vector3) -> bool:
+					return p.distance_squared_to(mark) < 0.00000001):
+				body.free()
+				return _fail("The shorter delivery cab moved the original cargo pillars.")
+	var seam := INF
+	for x: float in [-0.744, -0.372, 0.0, 0.372, 0.744]:
+		var surface := -INF
+		for i in range(0, indices.size(), 3):
+			var k := indices[i]
+			var v0 := vertices[k]
+			var v1 := vertices[indices[i + 1]]
+			var v2 := vertices[indices[i + 2]]
+			if normals[k].y < 0.70 or maxf(v0.y, maxf(v1.y, v2.y)) >= 0.31 or \
+					maxf(v0.z, maxf(v1.z, v2.z)) > -1.02:
+				continue
+			var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(x, 0.32, -1.305),
+				Vector3.DOWN, v0, v1, v2)
+			if hit != null:
+				surface = maxf(surface, (hit as Vector3).y)
+		seam = minf(seam, surface - 0.250)
+	body.free()
+	if seam < 0.002:
+		return _fail("The short bonnet left a gap below the forward windscreen.")
+	print("Delivery short cab: front glass %.4f to %.5f m; seal overlap %.2f mm." % [lip_z, eave_z, seam * 1000.0])
+	print("GSA_OTA_DELIVERY_SHORT_CAB_PASS")
+	return true
 
 
 func _verify_delivery_front_bumper() -> bool:
