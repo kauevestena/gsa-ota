@@ -761,17 +761,19 @@ func _sedan_bumper_front(front: float) -> void:
 func _sedan_bumper_rear(rear: float) -> void:
 	# Fold the molded rear face into the lower fenders using the four
 	# original fascia triangles. The lenses and plate are separate above.
-	var low_left := Vector3(-0.659, -0.157, rear + 0.022)
-	var low_right := Vector3(0.659, -0.157, rear + 0.022)
-	var high_right := Vector3(0.704, -0.038, rear + 0.009)
-	var high_left := Vector3(-0.704, -0.038, rear + 0.009)
+	# Put the wrap outside the tapered steel quarter all the way to its
+	# tip so the two skins cannot trade depth along the visible fold.
+	var low_left := Vector3(-0.728, -0.157, rear + 0.022)
+	var low_right := Vector3(0.728, -0.157, rear + 0.022)
+	var high_right := Vector3(0.744, -0.038, rear + 0.009)
+	var high_left := Vector3(-0.744, -0.038, rear + 0.009)
 	var top := Color("#62635a")
 	_tinted_quad([low_left, low_right, high_right, high_left], PackedColorArray([TRIM, TRIM, top, top]),
 		Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		var low := low_left if side < 0.0 else low_right
 		var high := high_left if side < 0.0 else high_right
-		var tip := Vector3(side * 0.821, -0.081, rear - 0.108)
+		var tip := Vector3(side * 0.827, -0.081, rear - 0.108)
 		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, 1.0),
 			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top)
 
