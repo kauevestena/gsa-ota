@@ -139,3 +139,5 @@ Give the moving compact a folded lower sill below its doors, tapering before the
 Let the quilted-vest resident rise over the supporting leg halfway through a steady step. Preserve both shoe targets, the low-speed pose, and the normal transfers and turns. Check the actual planted knee in the ordinary east-side walking-camera pass.
 
 After releasing the car handle, let the surveyor carry a small rearward counterbalance through the opening before ducking. Keep the released hand clear of the door, both feet planted, and the original door, transfer and camera timings. Review both approaches through ordinary entry.
+
+When the surveyor has stood up outside the car, let their chest and hands settle away from the closing door. Do not make either hand reach back. Keep both shoe contacts, the door sweep, and the walking-camera handoff unchanged.

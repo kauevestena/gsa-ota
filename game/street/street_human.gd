@@ -910,6 +910,24 @@ func duck_toward_door(amount: float, left: Transform3D, right: Transform3D) -> b
 	return left_ok and right_ok
 
 
+# Keep the two planted boots while the upper body settles away from the
+# closing door. The hands follow the retreat rather than reaching for it.
+func balance_clear_of_door(door_side: int, amount: float) -> void:
+	var hips := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * hips
+	var roll := (0.045 if door_side == 0 else -0.045) * amount
+	_body.rotation.x += 0.14 * amount
+	_body.rotation.z += roll
+	_body.position += before - _body.basis * hips
+	_head_pivot.rotation.x -= 0.09 * amount
+	_head_pivot.rotation.z -= roll * 0.45
+	_fit_neck()
+	for side in 2:
+		_shoulders[side].rotation.x -= 0.09 * amount
+		_fit_shoulder(side)
+	_fit_waist()
+
+
 func entry_pose() -> Array[Transform3D]:
 	var pose: Array[Transform3D] = []
 	for joint in _entry_joints():

@@ -57,6 +57,8 @@ func _check(fallback: bool) -> bool:
 	var exit_started := false
 	var released := false
 	var save_next := 0
+	var close_ticks := 0
+	var stood: Array[Transform3D] = []
 	var output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 	_key(KEY_E, true)
 	for tick in 145:
@@ -80,6 +82,17 @@ func _check(fallback: bool) -> bool:
 		if current_scene.get("_exiting_car"):
 			exit_started = true
 			var phase: float = current_scene.get("_boarding_seconds")
+			if phase >= 1.26:
+				if stood.is_empty():
+					for ankle in model._ankles:
+						stood.append(ankle.global_transform)
+				for i in 2:
+					if model._ankles[i].global_position.distance_to(stood[i].origin) > 0.00002:
+						return _fail("A planted foot moved before the exit door latched")
+				if phase >= 1.36 and phase <= 1.43:
+					if model._body.rotation.x < 0.08:
+						return _fail("The planted surveyor froze while the exit door closed")
+					close_ticks += 1
 			if walker.is_physics_processing() or walker.collision_layer != 0 or absf(car.speed) > 0.001:
 				return _fail("Exit released controls before landing")
 			var hat := model._head_pivot.get_node("Headwear")
@@ -103,6 +116,9 @@ func _check(fallback: bool) -> bool:
 			released = true
 			if not walker.is_physics_processing() or walker.collision_layer != 1 or 					absf(opened.rotation.y) > 0.00001:
 				return _fail("Walking controls returned before the door was shut")
+	if close_ticks < 3:
+		return _fail("Too few live closing-balance samples")
+	print("GSA_OTA_EXIT_DOOR_BALANCE_PASS side %d over %d ticks" % [side, close_ticks])
 	# Check the camera for a few more rendered/physics ticks after handback.
 	print("Exit side %d: %.3f mm switch; %.2f mm/tick head, %.2f mm/tick camera; %.1f° swing; roof %.2f mm, sill %.2f mm." %
 		[side, handoff * 1000, head_step * 1000, camera_step * 1000, rad_to_deg(swing), roof * 1000, sill * 1000])
