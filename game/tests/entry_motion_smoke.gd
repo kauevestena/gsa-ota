@@ -53,6 +53,8 @@ func _verify_entry(side: int) -> bool:
 	var owned_door := car._front_doors[side]
 	var other_door := car._front_doors[1 - side]
 	var door_peak := 0.0
+	var bridge_ticks := 0
+	var first_hold: Array[Transform3D] = []
 	for tick in 240:
 		await physics_frame
 		var phase: float = current_scene.get("_boarding_seconds")
@@ -71,6 +73,19 @@ func _verify_entry(side: int) -> bool:
 				return _fail("Could not preserve entry pose " + filename)
 			next_capture += 1
 		var actor := car._driver if car.occupied else walker._avatar
+		if phase > 0.01 and phase < 0.66:
+			if first_hold.is_empty():
+				for foot in actor._ankles:
+					first_hold.append(foot.global_transform)
+			for i in 2:
+				if actor._ankles[i].global_position.distance_to(first_hold[i].origin) > 0.00002:
+					return _fail("A planted entry shoe moved during the door swing")
+			if phase > 0.40 and phase < 0.60:
+				var free: Node3D = actor._shoulders[side]
+				var rest: Transform3D = actor._shoulder_rest[side]
+				if actor._body.rotation.x < 0.045 or absf(free.rotation.z - rest.basis.get_euler().z) < 0.10:
+					return _fail("The body snapped back to idle while the door was still opening")
+				bridge_ticks += 1
 		var head := car.to_local(actor._head_pivot.global_position)
 		if phase >= 0.66:
 			if previous != Vector3.INF:
@@ -96,6 +111,9 @@ func _verify_entry(side: int) -> bool:
 						aperture = minf(aperture, minf(p.z + 0.78, 0.22 - p.z))
 		if car.occupied:
 			break
+	if bridge_ticks < 8:
+		return _fail("Too few live entry counterbalance samples")
+	print("GSA_OTA_ENTRY_OPENING_BALANCE_PASS side %d over %d ticks" % [side, bridge_ticks])
 	print("Entry side %d: %.1f° door; %.2f mm/tick head; %.3f mm handoff; roof %.2f mm; sill %.2f mm; floor %.2f mm; aperture %.2f mm." %
 		[side, rad_to_deg(door_peak), max_step * 1000, handoff * 1000, roof * 1000, sill * 1000, floor_gap * 1000, aperture * 1000])
 	if not car.occupied or walker.visible or absf(owned_door.rotation.y) > 0.00001 or door_peak < deg_to_rad(63.5):

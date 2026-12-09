@@ -856,7 +856,8 @@ func _walk_shoes(cycle: float, stride_length: float, amount: float, counterpose:
 	return true
 
 
-func reach_car_handle(amount: float, target: Vector3, hand: int, left: Transform3D, right: Transform3D) -> bool:
+func reach_car_handle(amount: float, target: Vector3, hand: int, left: Transform3D, right: Transform3D,
+		brace := 0.0) -> bool:
 	amount = clampf(amount, 0.0, 1.0)
 	_swing_upper_body(0.0, 0.0)
 	_leg_rig.transform = Transform3D.IDENTITY
@@ -867,14 +868,19 @@ func reach_car_handle(amount: float, target: Vector3, hand: int, left: Transform
 	_leg_rig.position.y = -drop
 	_body.position.y = -drop
 	var hip := Vector3.UP * HIP_HEIGHT
-	_body.rotation.x = -0.33 * amount
+	_body.rotation.x = -0.33 * amount + 0.11 * brace
 	_body.position += hip - _body.basis * hip
-	_head_pivot.rotation.x = 0.20 * amount
+	_head_pivot.rotation.x = 0.20 * amount - 0.07 * brace
 	_head_pivot.rotation.y = 0.0
 	_fit_neck()
 	_fit_waist()
 	var neutral := wheel_palm_position(hand)
 	_reach_arm(hand, neutral.lerp(target, amount))
+	if brace > 0.0:
+		var free := 1 - hand
+		_shoulders[free].rotation.x -= 0.32 * brace
+		_shoulders[free].rotation.z += (-0.13 if free == 0 else 0.13) * brace
+		_bend_elbow(free, 0.10 + 0.13 * brace)
 	_arms_reaching = true
 	var left_ok := hold_jog_shoe(0, left)
 	var right_ok := hold_jog_shoe(1, right)
