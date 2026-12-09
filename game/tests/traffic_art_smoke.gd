@@ -414,7 +414,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
-			not _verify_compact_center_posts(body)):
+			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -441,6 +441,27 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_compact_backlight_rake(body: MeshInstance3D) -> bool:
+	var a := body.mesh.surface_get_arrays(0)
+	var points := a[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := a[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	for side: float in [-1.0, 1.0]:
+		var lower := Vector3(INF, INF, INF)
+		var upper := Vector3(-INF, -INF, -INF)
+		for i in points.size():
+			var p := points[i]
+			if p.x * side <= 0.1 or uv[i].y >= 0.25 or floori(uv[i].x * 4.0) != Glass.Pane.REAR:
+				continue
+			if p.y < lower.y:
+				lower = p
+			if p.y > upper.y:
+				upper = p
+		var slope := rad_to_deg(atan2(upper.y - lower.y, lower.z - upper.z))
+		if not is_finite(slope) or slope < 51.5 or slope > 54.5 or lower.y < 0.32:
+			return _fail("The compact needs a raked glass band above its painted rear deck.")
 	return true
 
 
