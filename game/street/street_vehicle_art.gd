@@ -326,8 +326,10 @@ func _delivery_cabin() -> void:
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
-		_quad(eave[edge], eave[next], roof[next], roof[edge], _paint.lightened(0.086),
-			(outward + Vector3.UP).normalized())
+		var return_normal := (outward + Vector3.UP).normalized()
+		var coat := _paint.lightened(0.086)
+		_delivery_roof_return(eave[edge], eave[next], roof[next], coat, return_normal)
+		_delivery_roof_return(eave[edge], roof[next], roof[edge], coat, return_normal)
 		var a := sill[edge]
 		var b := sill[next]
 		var c := eave[next]
@@ -355,6 +357,21 @@ func _delivery_cabin() -> void:
 			_cargo_leaf(a, low0, high0, d, outward)
 			_cargo_leaf(low1, b, c, high1, outward)
 			_quad(low0, low1, high1, high0, TRIM, outward)
+
+
+func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outward: Vector3) -> void:
+	# Keep the original eave and shadow geometry. Only the pressed steel
+	# shoulder leans toward the roof normal along the upper edge.
+	var normal := (c - a).cross(b - a).normalized()
+	var forward := normal.dot(outward) >= 0.0
+	if not forward:
+		normal = -normal
+	var upper := normal.lerp(Vector3.UP, 0.72).normalized()
+	for point: Vector3 in ([a, b, c] if forward else [a, c, b]):
+		_surface.set_color(coat)
+		_surface.set_normal(upper if point.y > 0.9 else normal)
+		_surface.set_uv(Glass.SOLID_UV)
+		_surface.add_vertex(point)
 
 
 func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
