@@ -62,6 +62,8 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var trim := car.get_node_or_null("SurveyRearFascia") as MeshInstance3D
 	if trim == null or trim.mesh.get_surface_count() != 1:
 		return _fail("Batch the survey rear deck and bumper styling into one surface")
+	if not _verify_rear_plate(trim):
+		return false
 	var box := trim.mesh.get_aabb()
 	if box.position.z < 1.36 or box.end.z > 1.99 or box.size.x > 1.76 or box.end.y > 0.30:
 		return _fail("Rear styling extends past the original exterior clearance")
@@ -77,6 +79,43 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey rear: %d/72 triangles, four independent lenses, stock collider." % triangles)
+	return true
+
+
+func _verify_rear_plate(trim: MeshInstance3D) -> bool:
+	var finish := trim.material_override as StandardMaterial3D
+	if finish == null or finish.albedo_texture == null or finish.next_pass != null:
+		return _fail("Use one existing opaque rear surface for the printed plate")
+	var atlas := finish.albedo_texture.get_image()
+	if atlas.get_size() != Vector2i(64, 16) or not atlas.has_mipmaps() or finish.texture_repeat:
+		return _fail("Bound the plate to its own small nonrepeating textured region")
+	var data := trim.mesh.surface_get_arrays(0)
+	var pts := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var tex := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var idx := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var plate_triangles := 0
+	for i in range(0, idx.size(), 3):
+		var plate_vertices := 0
+		for j in 3:
+			var point := pts[idx[i + j]]
+			var uv := tex[idx[i + j]]
+			if uv.is_equal_approx(Vector2(0.0625, 0.125)):
+				continue
+			if uv.x < 0.41 or uv.x > 0.94 or uv.y < 0.27 or uv.y > 0.73 or \
+					absf(point.x) > 0.149 or point.y < -0.042 or point.y > 0.032 or point.z < 1.946 or point.z > 1.950:
+				return _fail("Keep registration ink on the original plate faces")
+			plate_vertices += 1
+		if plate_vertices == 3:
+			plate_triangles += 1
+		elif plate_vertices != 0:
+			return _fail("Each opaque face must sample only its assigned tile")
+	var ink := 0
+	for y in range(6, 11):
+		for x in range(32, 55):
+			if atlas.get_pixel(x, y).get_luminance() < 0.45:
+				ink += 1
+	if plate_triangles != 4 or ink < 35 or atlas.get_pixel(4, 2) != Color.WHITE:
+		return _fail("The four original plate triangles need distinct printed marks and neutral surrounding paint")
 	return true
 
 

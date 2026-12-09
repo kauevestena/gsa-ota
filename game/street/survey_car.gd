@@ -51,6 +51,7 @@ var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _reverse_lenses := StandardMaterial3D.new()
+static var _plate_atlas: ImageTexture
 var _part_materials: Dictionary = {}
 var _body_surface: SurfaceTool
 var _door_surfaces: Array[SurfaceTool] = []
@@ -271,6 +272,7 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	# cabin, steering and survey mount stay in their original coordinates.
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.set_uv(Vector2(0.0625, 0.125)) # Neutral atlas texel for all non-plate faces.
 	var panel := Color("#3b4238")
 	var rubber := Color("#373a34")
 	var molding := Color("#696e61")
@@ -307,18 +309,55 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 		_rear_quad(mesh, Vector3(x0, -0.164, z0 - 0.026), Vector3(x1, -0.164, z1 - 0.026),
 			Vector3(x1, -0.122, z1), Vector3(x0, -0.122, z0), molding.darkened(0.21), Vector3.DOWN)
 	_rear_panel(mesh, -0.173, 0.173, -0.057, 0.048, 1.943, 1.943, rubber.darkened(0.22))
-	_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
-	_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
+	_survey_plate_quad(mesh, -0.148, 0.148, -0.041, 0.031, 1.947)
+	_survey_plate_quad(mesh, -0.102, 0.102, -0.014, 0.000, 1.949)
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = 0.78
+	paint.albedo_texture = _survey_plate_atlas()
+	paint.texture_repeat = false
+	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mesh.index()
 	var trim := MeshInstance3D.new()
 	trim.name = "SurveyRearFascia"
 	trim.mesh = mesh.commit()
 	trim.material_override = paint
 	add_child(trim)
+
+
+func _survey_plate_quad(mesh: SurfaceTool, x0: float, x1: float,
+		y0: float, y1: float, z: float) -> void:
+	var points: Array[Vector3] = [Vector3(x0, y0, z), Vector3(x1, y0, z),
+		Vector3(x1, y1, z), Vector3(x0, y1, z)]
+	mesh.set_color(Color("#b8b3a3"))
+	mesh.set_normal(Vector3.BACK)
+	for i in [0, 2, 1, 0, 3, 2]:
+		var p := points[i]
+		var x := 26.5 + 33.0 * inverse_lerp(-0.148, 0.148, p.x)
+		var y := 4.5 + 7.0 * inverse_lerp(0.031, -0.041, p.y)
+		mesh.set_uv(Vector2(x / 64.0, y / 16.0))
+		mesh.add_vertex(p)
+
+
+static func _survey_plate_atlas() -> ImageTexture:
+	if _plate_atlas == null:
+		var rgb := Image.create_empty(64, 16, false, Image.FORMAT_RGB8)
+		rgb.fill(Color.WHITE)
+		# A fictional São Datum municipal strip, not a replicated licence.
+		rgb.fill_rect(Rect2i(26, 4, 34, 2), Color("#9aa8a4"))
+		var marks := ["### ###   #   ##  # #", "#   #  #  ## #  # # #",
+			"### #  #  #  #  # ###", "  # #  #  #  #  #   #",
+			"### ###   #   ##    #"]
+		for row in marks.size():
+			for column in marks[row].length():
+				if marks[row][column] == "#":
+					rgb.set_pixel(32 + column, 6 + row, Color("#555d55"))
+		rgb.set_pixel(28, 7, Color("#59645d"))
+		rgb.set_pixel(57, 7, Color("#59645d"))
+		rgb.generate_mipmaps()
+		_plate_atlas = ImageTexture.create_from_image(rgb)
+	return _plate_atlas
 
 
 func _rear_light(lens_name: String, side: float, lo: float, hi: float,
