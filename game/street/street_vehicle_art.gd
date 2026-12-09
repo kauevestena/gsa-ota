@@ -575,6 +575,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 				Color("#b2814e"), Vector3.FORWARD)
 		if wagon:
 			_wagon_tail_stack(side, rear)
+		elif delivery:
+			_delivery_tail_stack(side)
 		else:
 			_tail_cluster(side, rear, hatch)
 
@@ -656,6 +658,29 @@ func _wagon_tail_stack(side: float, rear: float) -> void:
 	_quad(Vector3(side * 0.543, 0.090, lens_z), Vector3(side * 0.728, 0.090, lens_z),
 		Vector3(side * 0.724, 0.193, lens_z), Vector3(side * 0.550, 0.193, lens_z),
 		Color("#ad4238"), Vector3.BACK)
+
+
+func _delivery_tail_stack(side: float) -> void:
+	# Utility rear lamps frame the two cargo doors instead of borrowing
+	# the compact's low tail clusters. Follow the tapered cargo corner.
+	var red := Color("#a34636")
+	red.a = 0.0
+	_delivery_tail_lens(side, 0.306, 0.524, red)
+	_delivery_tail_lens(side, 0.531, 0.664, Color("#c7834e"))
+
+
+func _delivery_tail_lens(side: float, lower: float, upper: float, tone: Color) -> void:
+	var edge := PackedVector3Array()
+	for y: float in [lower, upper]:
+		var t := inverse_lerp(0.264, 0.860, y)
+		edge.append(Vector3(side * lerpf(0.747, 0.690, t), y, lerpf(1.77, 1.72, t)))
+	var bias := Vector3.BACK * 0.005
+	var inset := Vector3.LEFT * side * 0.125
+	var side_lip := Vector3.RIGHT * side * 0.003
+	_quad(edge[0] + inset + bias, edge[0] + bias, edge[1] + bias,
+		edge[1] + inset + bias, tone, Vector3.BACK)
+	_quad(edge[0] + bias, edge[0] + side_lip + Vector3.FORWARD * 0.096,
+		edge[1] + side_lip + Vector3.FORWARD * 0.096, edge[1] + bias, tone, Vector3.RIGHT * side)
 
 
 func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
