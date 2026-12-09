@@ -82,8 +82,17 @@ func _cargo_shell() -> void:
 				COACH_PAINT.lightened(0.07), out + Vector3.UP)
 	_quad(_side_point(shoulders[0], -1), _side_point(shoulders[0], 1),
 		_side_point(skin[0], 1), _side_point(skin[0], -1), COACH_PAINT.lightened(0.09), Vector3.FORWARD)
-	_quad(_side_point(bases[3], -1), _side_point(bases[3], 1),
-		_side_point(shoulders[3], 1), _side_point(shoulders[3], -1), COACH_PAINT, Vector3.BACK)
+	# Sample the existing soft folded-door groove below its stamped
+	# handle. The painted surround sits beneath the existing center seam
+	# and raised latch. No new atlas, material or vertices.
+	var rear_corners: Array[Vector3] = [_side_point(bases[3], -1),
+		_side_point(bases[3], 1), _side_point(shoulders[3], 1), _side_point(shoulders[3], -1)]
+	var surround_uv := PackedVector2Array([Vector2(73.5, 91.0), Vector2(122.5, 91.0),
+		Vector2(122.5, 76.4), Vector2(73.5, 76.4)])
+	for i in surround_uv.size():
+		surround_uv[i] /= 128.0
+	_tinted_quad(rear_corners, PackedColorArray([COACH_PAINT, COACH_PAINT, COACH_PAINT, COACH_PAINT]),
+		Vector3.BACK, surround_uv)
 	_quad(_side_point(shoulders[3], -1), _side_point(shoulders[3], 1),
 		_side_point(skin[3], 1), _side_point(skin[3], -1), COACH_PAINT.lightened(0.06), Vector3.BACK)
 	# Twin rear delivery doors, not a broad wagon liftgate.

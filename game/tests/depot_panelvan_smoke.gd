@@ -85,8 +85,40 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return _reject("Parked van changed its 738-triangle envelope")
 	if not _verify_cargo_press(body, arrays):
 		return false
+	if not _verify_cargo_rear_surround(arrays):
+		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_cargo_rear_surround(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var ix := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for start in range(0, ix.size(), 3):
+		var rear := true
+		var left := INF
+		var right := -INF
+		for j in 3:
+			var k := ix[start + j]
+			var p := points[k]
+			rear = rear and normals[k].z > 0.98 and p.z > 1.82 and p.z < 1.885 and p.y > 0.252 and p.y < 0.953
+			left = minf(left, p.x)
+			right = maxf(right, p.x)
+		if not rear or right - left < 1.35:
+			continue
+		faces += 1
+		for j in 3:
+			var pixel := uv[ix[start + j]] * 128.0
+			low = low.min(pixel)
+			high = high.max(pixel)
+	if faces != 2 or low.distance_to(Vector2(73.5, 76.4)) > 0.01 or high.distance_to(Vector2(122.5, 91.0)) > 0.01:
+		return _reject("Only the two original solid rear faces should sample the groove below its existing grip.")
 	return true
 
 
