@@ -26,7 +26,7 @@ func make_van() -> StaticBody3D:
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true
 	skin.roughness = 0.79
-	skin.albedo_texture = Glass.atlas()
+	skin.albedo_texture = Glass.empty_cabin_atlas()
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	shell.material_override = skin
 	var van := StaticBody3D.new()
