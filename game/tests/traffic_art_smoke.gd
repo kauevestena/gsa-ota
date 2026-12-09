@@ -31,6 +31,8 @@ func _run() -> void:
 			return
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab():
 			return
+		if not _verify_delivery_utility_tail():
+			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims():
 			return
 	for side in 2:
@@ -204,6 +206,46 @@ func _verify_delivery_front_bumper() -> bool:
 		return _fail("Expected four front bumper triangles with a tapered return at each fender.")
 	print("Delivery bumper: left and right returns, unchanged single surface and 782 triangles.")
 	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
+	return true
+
+
+func _verify_delivery_utility_tail() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var faces := [Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO]
+	var amber := Color("#c7834e")
+	for i in range(0, indices.size(), 3):
+		var k := indices[i]
+		var braking := colors[k].a < 0.01
+		if not braking and colors[k] != amber:
+			continue
+		var side := signf(vertices[k].x)
+		var normal := normals[k]
+		var rear := normal.z > 0.95
+		var side_return := normal.x * side > 0.95
+		var lower := 0.306 if braking else 0.531
+		var upper := 0.524 if braking else 0.664
+		for j in 3:
+			var at := indices[i + j]
+			var p := vertices[at]
+			if signf(p.x) != side or absf(p.x) < 0.55 or p.z < 1.63 or p.z > 1.78 or \
+					p.y < lower - 0.0001 or p.y > upper + 0.0001 or colors[at] != colors[k] or \
+					not uv[at].is_equal_approx(Glass.SOLID_UV) or not (rear or side_return):
+				body.free()
+				return _fail("The moving delivery van needs upright wrapping lamps, with brake tags only on its red lenses.")
+		var slot := (0 if braking else 2) + (0 if side < 0.0 else 1)
+		faces[slot] += Vector2i(1, 0) if rear else Vector2i(0, 1)
+	body.free()
+	for count: Vector2i in faces:
+		if count != Vector2i(2, 2):
+			return _fail("Expected rear and side lens quads at both cargo corners, in both colors.")
+	print("Delivery utility tail: both red and amber stacks wrap the cargo corners.")
+	print("GSA_OTA_DELIVERY_UTILITY_TAIL_PASS")
 	return true
 
 
