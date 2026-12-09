@@ -26,6 +26,7 @@ const SEAT := Color("#272f2c")
 const DRIVER := Color("#303732")
 static var _shared_atlas: ImageTexture
 static var _front_cabin: ImageTexture
+static var _parked_wagon_atlas: ImageTexture
 
 
 static func atlas() -> ImageTexture:
@@ -63,6 +64,25 @@ static func atlas() -> ImageTexture:
 	paint.generate_mipmaps()
 	_shared_atlas = ImageTexture.create_from_image(paint)
 	return _shared_atlas
+
+
+static func parked_wagon_atlas() -> ImageTexture:
+	if _parked_wagon_atlas == null:
+		# The stationary wagon shares the opaque finish, but its front
+		# and forward side panes show headrests rather than a passenger.
+		var paint := atlas().get_image().duplicate() as Image
+		paint.clear_mipmaps()
+		for pane: Pane in [Pane.FRONT, Pane.SIDE_FRONT]:
+			var left := pane * CELL_SIZE
+			for y in CELL_SIZE:
+				for x in CELL_SIZE:
+					var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / CELL_SIZE
+					paint.set_pixel(left + x, y, _color(pane, point, false, true))
+			for y in range(CELL_SIZE, CELL_SIZE * 2):
+				paint.blit_rect(paint, Rect2i(left, CELL_SIZE - 1, CELL_SIZE, 1), Vector2i(left, y))
+		paint.generate_mipmaps()
+		_parked_wagon_atlas = ImageTexture.create_from_image(paint)
+	return _parked_wagon_atlas
 
 
 static func front_cabin() -> ImageTexture:
@@ -161,7 +181,7 @@ static func _stamp(point: Vector2) -> Color:
 	return Color(shade, shade, shade)
 
 
-static func _color(pane: Pane, point: Vector2, layered_front := false) -> Color:
+static func _color(pane: Pane, point: Vector2, layered_front := false, empty_seats := false) -> Color:
 	# One subdued baked reflection and indistinct interior shapes; neither is
 	# tied to the weather, camera pose, or in-game passengers.
 	var forward_glass := pane in [Pane.FRONT, Pane.REAR]
@@ -179,14 +199,20 @@ static func _color(pane: Pane, point: Vector2, layered_front := false) -> Color:
 	match pane:
 		Pane.FRONT:
 			shapes = _oval(point, Vector2(0.71, 0.83), Vector2(0.14, 0.21))
-			driver = maxf(_oval(point, Vector2(0.35, 0.55), Vector2(0.093, 0.14)),
-				_oval(point, Vector2(0.36, 0.88), Vector2(0.17, 0.24)))
+			if empty_seats:
+				shapes = maxf(shapes, _oval(point, Vector2(0.35, 0.83), Vector2(0.14, 0.21)))
+			else:
+				driver = maxf(_oval(point, Vector2(0.35, 0.55), Vector2(0.093, 0.14)),
+					_oval(point, Vector2(0.36, 0.88), Vector2(0.17, 0.24)))
 		Pane.REAR:
 			shapes = maxf(_oval(point, Vector2(0.26, 0.81), Vector2(0.116, 0.18)),
 				_oval(point, Vector2(0.74, 0.81), Vector2(0.116, 0.18)))
 		Pane.SIDE_FRONT:
-			driver = maxf(_oval(point, Vector2(0.63, 0.56), Vector2(0.13, 0.16)),
-				_oval(point, Vector2(0.66, 0.89), Vector2(0.17, 0.20)))
+			if empty_seats:
+				shapes = _oval(point, Vector2(0.66, 0.83), Vector2(0.12, 0.18))
+			else:
+				driver = maxf(_oval(point, Vector2(0.63, 0.56), Vector2(0.13, 0.16)),
+					_oval(point, Vector2(0.66, 0.89), Vector2(0.17, 0.20)))
 		Pane.SIDE_REAR:
 			shapes = _oval(point, Vector2(0.63, 0.83), Vector2(0.12, 0.19))
 	var cabin := glass.lerp(SEAT, shapes * 0.67).lerp(DRIVER, driver * 0.71)

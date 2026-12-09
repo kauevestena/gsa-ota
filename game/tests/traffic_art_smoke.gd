@@ -766,14 +766,62 @@ func _verify_front_cabin_layers() -> bool:
 
 func _verify_live_front_cabins() -> bool:
 	var paths := ["TrafficWest/TrafficHatchback", "TrafficEast/TrafficSedan", "TrafficDockVan/TrafficDelivery"]
+	var shared: ShaderMaterial
 	for path in paths:
 		var body := current_scene.get_node_or_null(path) as MeshInstance3D
 		if body == null or body.get_instance_shader_parameter(&"traffic_front_cabin") != true:
 			return _fail("The live route car did not opt into the front cabin: " + path)
+		var finish := body.material_override as ShaderMaterial
+		if finish == null or finish.get_shader_parameter(&"albedo_atlas") != Glass.atlas() or \
+				finish.get_shader_parameter(&"front_cabin") != Glass.front_cabin() or \
+				(shared != null and finish != shared):
+			return _fail("Moving traffic must keep its shared side and dashboard glass")
+		shared = finish
 	var parked := current_scene.get_node_or_null("DepotParkedWagon/StationWagon") as MeshInstance3D
 	if parked == null or parked.get_instance_shader_parameter(&"traffic_front_cabin") == true:
-		return _fail("The live parked wagon must retain the original front glass")
+		return _fail("The parked wagon must not opt into the moving dashboard")
+	if not _verify_empty_parked_wagon(parked, shared.shader):
+		return false
+	for path: String in ["DepotServicePickup/ServicePickupBody", "DepotPanelVan/PanelVanBody"]:
+		var other := current_scene.get_node_or_null(path) as MeshInstance3D
+		var finish := other.material_override as StandardMaterial3D if other != null else null
+		if finish == null or finish.albedo_texture != Glass.atlas():
+			return _fail("Other parked vehicles must keep their original cabin atlas: " + path)
 	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
+	return true
+
+
+func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) -> bool:
+	var finish := parked.material_override as ShaderMaterial
+	if finish == null or finish.shader != traffic_shader or finish.next_pass != null or \
+			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != 812 * 3:
+		return _fail("Vacant parked wagon must keep the same opaque shader and geometry")
+	var parked_texture := finish.get_shader_parameter(&"albedo_atlas") as ImageTexture
+	if parked_texture == null or parked_texture == Glass.atlas():
+		return _fail("The parked wagon still uses the shared driver silhouette")
+	var empty := parked_texture.get_image()
+	var original := Glass.atlas().get_image()
+	if empty.get_size() != original.get_size() or not empty.has_mipmaps() or \
+			empty.get_mipmap_count() != original.get_mipmap_count():
+		return _fail("The parked finish must keep the existing atlas layout and mip chain")
+	for y in empty.get_height():
+		for x in empty.get_width():
+			var front_panes := y < 64 and (x < 32 or (x >= 64 and x < 96))
+			if not front_panes and empty.get_pixel(x, y) != original.get_pixel(x, y):
+				return _fail("Vacancy paint leaked out of the front glass cells and their padding")
+	var front_head := empty.get_pixel(11, 17).get_luminance() - original.get_pixel(11, 17).get_luminance()
+	var side_head := empty.get_pixel(84, 17).get_luminance() - original.get_pixel(84, 17).get_luminance()
+	var left_seat := empty.get_pixel(11, 26).get_luminance()
+	var right_seat := empty.get_pixel(23, 26).get_luminance()
+	if front_head < 0.07 or side_head < 0.05 or absf(left_seat - right_seat) > 0.01 or \
+			left_seat > empty.get_pixel(16, 26).get_luminance() - 0.03 or \
+			empty.get_pixel(85, 26).get_luminance() > empty.get_pixel(76, 26).get_luminance() - 0.03:
+		return _fail("Keep real headrests low and remove the false high silhouette on both panes")
+	if empty.get_pixel(11, 8) != original.get_pixel(11, 8) or empty.get_pixel(84, 8) != original.get_pixel(84, 8):
+		return _fail("Do not change the parked wagon's baked sky reflection")
+	print("Parked wagon vacant panes: front %.3f and side %.3f brighter at the old head." %
+		[front_head, side_head])
+	print("GSA_OTA_PARKED_WAGON_EMPTY_GLASS_PASS")
 	return true
 
 
