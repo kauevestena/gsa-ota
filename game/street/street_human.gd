@@ -1046,7 +1046,7 @@ func wheel_palm_position(side: int) -> Vector3:
 	return rig.to_global(rig.get_bone_pose(1) * WHEEL_PALM)
 
 
-func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
+func jog(distance: float, amount: float, turn_dip := 0.0, cut_arms := -1.0) -> void:
 	clear_jog_heel()
 	var cycle := distance / (JOG_CYCLE_METRES * scale.x)
 	var arm_phase := TAU * (cycle + 0.5 - JOG_STANCE * 0.5)
@@ -1078,11 +1078,16 @@ func jog(distance: float, amount: float, turn_dip := 0.0) -> void:
 			roll = 0.25 * sin(TAU * swing) * sin(PI * swing)
 		_place_foot(side, back * amount, lift * amount + SOLE_HEIGHT + 0.007 * (1.0 - amount), roll * amount)
 		var arm := sin(arm_phase + PI * side)
-		_shoulders[side].rotation.x -= 0.23 * arm * amount
+		var visible_arms := amount
+		if surveyor and cut_arms >= 0.0:
+			visible_arms = cut_arms
+			_shoulders[side].rotation.x = -(0.28 + 0.23) * arm * visible_arms
+		else:
+			_shoulders[side].rotation.x -= 0.23 * arm * amount
 		# Let the free forearm follow the player's shoulder by a fraction
 		# of the stride, easing through neutral instead of locking in step.
 		var elbow := smoothstep(0.0, 1.0, -sin(arm_phase + PI * side - 0.39)) if surveyor else maxf(0.0, -arm)
-		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, amount))
+		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, visible_arms))
 
 
 # After the contact solver, only the airborne trailing shoe gets the earlier

@@ -14,6 +14,7 @@ const PACE_SOLE_LIMIT := 3.5
 const RELAXED_PACE_SOLE_LIMIT := 2.2
 const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
+const JOG_CUT_ARM_RATE := 9.0
 
 @onready var _camera: Camera3D = $"../Camera"
 var _avatar := StreetHuman.new()
@@ -21,6 +22,8 @@ var _gait := 0.0
 var _relaxed_mix := 0.0
 var _stride := 0.0
 var _rest_clock := 0.0
+var _jog_cut_arms := -1.0
+var _last_jog_weight := 0.0
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
 var _pace_recovery := 0.0
@@ -129,11 +132,27 @@ func approach_door(target: Vector3, handle: Vector3, delta: float) -> int:
 
 
 func stop_door_approach() -> void:
+	_jog_cut_arms = -1.0
+	_last_jog_weight = 0.0
 	set_physics_process(true)
 	velocity = Vector3.ZERO
 	_stride = 0.0
 	_gait = 0.0
 	_avatar.jog(0.0, 0.0)
+
+
+# This is only a presentation envelope for the visible shoulder/elbow swing.
+# The sharp-turn foot solver keeps its original alignment and body weight.
+func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: float) -> void:
+	if not active:
+		_jog_cut_arms = -1.0
+	else:
+		var prior := _jog_cut_arms if _jog_cut_arms >= 0.0 else _last_jog_weight
+		if _jog_cut_arms >= 0.0 or (alignment < 0.94 and prior - wanted > 0.24):
+			_jog_cut_arms = move_toward(prior, wanted, delta * JOG_CUT_ARM_RATE)
+			if is_equal_approx(_jog_cut_arms, wanted):
+				_jog_cut_arms = -1.0
+	_last_jog_weight = wanted
 
 
 func _physics_process(delta: float) -> void:
@@ -189,6 +208,7 @@ func _physics_process(delta: float) -> void:
 	_gait = move_toward(_gait, float(moving), delta * 8.0)
 	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
 	var jog_strength := _gait * maxf(alignment, support_weight)
+	_step_jog_cut_arms(moving and is_on_floor() and _gait > 0.98 and _relaxed_mix == 0.0, alignment, jog_strength, delta)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
 	_sample_player_gait(jog_strength)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
@@ -279,7 +299,7 @@ func _walk_pose(distance: float, weight: float) -> void:
 
 func _sample_player_gait(weight: float) -> void:
 	if _relaxed_mix == 0.0:
-		_avatar.jog(_stride, weight, _cut_dip)
+		_avatar.jog(_stride, weight, _cut_dip, _jog_cut_arms)
 	elif _relaxed_mix == 1.0:
 		_walk_pose(_stride, weight)
 	else:
