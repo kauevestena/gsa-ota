@@ -757,7 +757,12 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 			var palm := _body.to_local(wheel_palm_position(0))
 			var target := palm.lerp(COMMUTER_STRAP_REACH, grip_weight)
 			target.z -= 0.04 * sin(PI * grip_weight)
-			_reach_arm(0, _body.to_global(target))
+			# Keep the palm on its authored path. At low speed, aim the
+			# elbow in the usual swing plane before easing it outward
+			# into the full strap grip; no extra pose is carried over.
+			var rig := _arm_rigs[0]
+			var swing_elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+			_reach_arm(0, _body.to_global(target), swing_elbow, smoothstep(0.38, 0.71, amount))
 			_arms_reaching = true
 
 
@@ -1011,7 +1016,7 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 	_arms_reaching = true
 
 
-func _reach_arm(side: int, target: Vector3) -> void:
+func _reach_arm(side: int, target: Vector3, swing_elbow := Vector3.INF, settle := 1.0) -> void:
 	# Fit the existing two-bone arm to the palm contact, with elbows
 	# biased down and slightly out. This solve moves visuals only.
 	var shoulder := _shoulders[side]
@@ -1021,6 +1026,10 @@ func _reach_arm(side: int, target: Vector3) -> void:
 	var forward := delta.normalized()
 	var sign_side := -1.0 if side == 0 else 1.0
 	var pole := Vector3(sign_side * 0.36, -0.92, 0.24).slide(forward).normalized()
+	if settle < 1.0 and swing_elbow.is_finite():
+		var swing_pole := (swing_elbow - shoulder.position).slide(forward)
+		if swing_pole.length_squared() > 0.000001:
+			pole = swing_pole.normalized().slerp(pole, settle).normalized()
 	var along := (reach * reach + UPPER_ARM * UPPER_ARM - palm_length * palm_length) / (2.0 * reach)
 	var elbow := forward * along + pole * sqrt(maxf(0.0, UPPER_ARM * UPPER_ARM - along * along))
 	var upper := elbow.normalized()

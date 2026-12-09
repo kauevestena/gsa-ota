@@ -141,3 +141,5 @@ Let the quilted-vest resident rise over the supporting leg halfway through a ste
 After releasing the car handle, let the surveyor carry a small rearward counterbalance through the opening before ducking. Keep the released hand clear of the door, both feet planted, and the original door, transfer and camera timings. Review both approaches through ordinary entry.
 
 When the surveyor has stood up outside the car, let their chest and hands settle away from the closing door. Do not make either hand reach back. Keep both shoe contacts, the door sweep, and the walking-camera handoff unchanged.
+
+As the commuter slows for a sidewalk turn or resumes walking, blend the strap arm's bend plane into the swing before switching to the full grip solve. Keep the established palm-on-strap position at normal walking speed, the free arm swing, and all foot contacts and route behavior unchanged. Check the outgoing and returning transitions from the normal walking camera rather than inferring continuity from the two full-speed poses.
