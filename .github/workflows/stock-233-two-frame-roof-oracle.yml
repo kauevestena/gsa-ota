@@ -267,19 +267,25 @@ jobs:
           func _initialize() -> void:
               var argv:=OS.get_cmdline_user_args()
               if argv.size()!=1 or not DirAccess.dir_exists_absolute(argv[0]):
+                  print("ROOF_FRAME_DIAGNOSTIC predicate=verifier_input_directory")
                   quit(1)
                   return
               var target:=String(argv[0])
               var result: Array=[]
+              var rejected:=false
               for i in NAMES.size():
                   var row:=_verify_frame(target,i)
                   if row.is_empty():
-                      push_error("Independent literal/coverage verification rejected %s" % NAMES[i])
-                      quit(1)
-                      return
-                  result.append(row)
+                      rejected=true
+                  else:
+                      result.append(row)
+              if rejected:
+                  push_error("Independent literal/coverage verification rejected; no receipt written")
+                  quit(1)
+                  return
               var report:=FileAccess.open(target.path_join("receipt.json"),FileAccess.WRITE)
               if report==null:
+                  print("ROOF_FRAME_DIAGNOSTIC predicate=receipt_file_open")
                   quit(1)
                   return
               report.store_line(JSON.stringify({
@@ -309,14 +315,14 @@ jobs:
               var id_a_path:=d.path_join("id-magenta").path_join(name)
               var id_b_path:=d.path_join("id-green").path_join(name)
               if FileAccess.get_sha256(base_path)!=BASE_PNG_SHA[i]:
-                  return {}
+                  return _failure(i,"stock_png_sha256",[],FileAccess.get_sha256(base_path))
               if FileAccess.get_sha256(d.path_join("control").path_join(name))!=BASE_PNG_SHA[i]:
-                  return {}
+                  return _failure(i,"no_op_png_sha256",[],FileAccess.get_sha256(d.path_join("control").path_join(name)))
               var data: Array = []
               for path in [base_path,oracle_path,id_a_path,id_b_path]:
                   var image:=Image.load_from_file(path)
                   if image==null or image.get_size()!=Vector2i(960,540):
-                      return {}
+                      return _failure(i,"image_load_or_dimensions",[],str(data.size()))
                   image.convert(Image.FORMAT_RGBA8)
                   data.append(image.get_data())
               var base:PackedByteArray=data[0]
@@ -332,13 +338,13 @@ jobs:
                   var ida:=_sentinel(ids_a,p,false)
                   var idb:=_sentinel(ids_b,p,true)
                   if ida!=idb or (ida and (_sentinel(base,p,true) or _sentinel(base,p,false))):
-                      return {}
+                      return _failure(i,"depth_polarities_or_stock_marker_collision",data)
                   for c in 4:
                       var base_c:=base[p+c]
                       if c==3 and (base_c!=oracle[p+c] or base_c!=ids_a[p+c] or base_c!=ids_b[p+c]):
-                          return {}
+                          return _failure(i,"alpha",data)
                       if not ida and (base_c!=ids_a[p+c] or base_c!=ids_b[p+c]):
-                          return {}
+                          return _failure(i,"depth_id_off_mask",data)
                       change=change or base_c!=oracle[p+c]
                   if ida:
                       depth_count+=1
@@ -347,24 +353,31 @@ jobs:
                       id_coords.encode_u32(pos,pixel)
                   if change:
                       if not ida:
-                          return {}
+                          return _failure(i,"oracle_outside_depth",data)
                       var pos:=coords.size()
                       coords.resize(pos+4)
                       coords.encode_u32(pos,pixel)
               if coords.size()!=4*SIZES[i] or _sha(coords)!=MASK_SHA[i] or id_coords!=coords:
-                  return {}
+                  var predicate:="depth_vs_oracle_coordinates"
+                  if coords.size()!=4*SIZES[i]:
+                      predicate="oracle_cell_count"
+                  elif _sha(coords)!=MASK_SHA[i]:
+                      predicate="frozen_coordinate_digest"
+                  return _failure(i,predicate,data)
               var normal:=oracle.duplicate()
               var hard_receipt: Array=[]
               for row in HARD[i]:
                   var off: int=(int(row[1])*960+int(row[0]))*4
                   if _rgb(base,off)!=row[2] or _rgb(oracle,off)==row[2]:
-                      return {}
+                      return _failure(i,"hard_preimage_or_no_change",data)
                   if not (_sentinel(ids_a,off,false) and _sentinel(ids_b,off,true)):
-                      return {}
+                      return _failure(i,"hard_depth_coverage",data)
                   hard_receipt.append({"x":row[0],"y":row[1],"old":row[2],"oracle":_rgb(oracle,off)})
                   _set_bytes(normal,off,[0,0,0,0])
               if _sha(normal)!=FROZEN_RGBA_SHA[i]:
-                  return {}
+                  return _failure(i,"frozen_non_hard_rgba",data)
+              print("ROOF_FRAME_DIAGNOSTIC %s predicate=matched oracle_cells=%d depth_cells=%d coordinates_sha=%s normalized_rgba_sha=%s" % [
+                  name,coords.size()/4,depth_count,_sha(coords),_sha(normal)])
               return {
                   "path":name,"stock_png_sha256":FileAccess.get_sha256(base_path),"oracle_png_sha256":FileAccess.get_sha256(oracle_path),
                   "oracle_raw_rgba_sha256":_sha(oracle),"id_magenta_png_sha256":FileAccess.get_sha256(id_a_path),
@@ -372,6 +385,63 @@ jobs:
                   "depth_coverage_coord_sha256":_sha(id_coords),"changed_rgb_cells":coords.size()/4,"depth_id_cells":depth_count,
                   "new_literals_from_independent_roof_oracle":hard_receipt
               }
+
+          # Called only after the original locked predicate rejects, and never emits pixel
+          # values or an unnormalized digest of the unknown hard coordinates.
+          func _failure(i: int, predicate: String, data: Array, bounded_detail: String="") -> Dictionary:
+              var d: Dictionary={"frame":NAMES[i],"predicate":predicate}
+              if not bounded_detail.is_empty():
+                  d["bounded_detail"]=bounded_detail
+              if data.size()==4:
+                  var base:PackedByteArray=data[0]
+                  var oracle:PackedByteArray=data[1]
+                  var ids_a:PackedByteArray=data[2]
+                  var ids_b:PackedByteArray=data[3]
+                  var coords:=PackedByteArray()
+                  var mask_a:=PackedByteArray()
+                  var mask_b:=PackedByteArray()
+                  var alpha:=0
+                  var extra_id:=0
+                  var outside:=0
+                  var polarity_mismatches:=0
+                  var collisions:=0
+                  for p in range(0,base.size(),4):
+                      var a:=_sentinel(ids_a,p,false)
+                      var b:=_sentinel(ids_b,p,true)
+                      var s:=_rgb(base,p)
+                      var lit_changed:=s!=_rgb(oracle,p)
+                      if a:
+                          _add_index(mask_a,p/4)
+                      if b:
+                          _add_index(mask_b,p/4)
+                      if lit_changed:
+                          _add_index(coords,p/4)
+                      if a!=b:
+                          polarity_mismatches+=1
+                      if a and (_sentinel(base,p,true) or _sentinel(base,p,false)):
+                          collisions+=1
+                      if not a and (s!=_rgb(ids_a,p) or s!=_rgb(ids_b,p)):
+                          extra_id+=1
+                      if lit_changed and not a:
+                          outside+=1
+                      if base[p+3]!=oracle[p+3] or base[p+3]!=ids_a[p+3] or base[p+3]!=ids_b[p+3]:
+                          alpha+=1
+                  var normal:=oracle.duplicate()
+                  for row in HARD[i]:
+                      var off: int=(int(row[1])*960+int(row[0]))*4
+                      _set_bytes(normal,off,[0,0,0,0])
+                  d.merge({"oracle_cells":coords.size()/4,"id_magenta_cells":mask_a.size()/4,"id_green_cells":mask_b.size()/4,
+                      "polarity_disagreements":polarity_mismatches,"stock_marker_collisions":collisions,"alpha_changed_cells":alpha,
+                      "id_changed_outside_cells":extra_id,"oracle_changed_outside_cells":outside,
+                      "oracle_coordinates_sha256":_sha(coords),"id_magenta_coordinates_sha256":_sha(mask_a),
+                      "id_green_coordinates_sha256":_sha(mask_b),"normalized_oracle_rgba_sha256":_sha(normal)})
+              print("ROOF_FRAME_DIAGNOSTIC ",JSON.stringify(d))
+              return {}
+
+          func _add_index(coords: PackedByteArray, pixel: int) -> void:
+              var pos:=coords.size()
+              coords.resize(pos+4)
+              coords.encode_u32(pos,pixel)
 
           func _sha(bytes: PackedByteArray) -> String:
               var h:=HashingContext.new()
@@ -384,7 +454,7 @@ jobs:
           4238d454647ecdaea62bb51a817b696a5c430900eb182d7aa76c9e0683a163c1  roof-oracle.gd
           d32cf625c3823c9d5b967ea83f617f1cddf3691580c912d3d3465d12a66736ca  entry-observer.gd
           7aee1abed27436ebaae3748039063d667fdde9b20304cdc2f6b7bdf8e1e299cf  street-observer.gd
-          984ece21ebb9f7426848e128e73a8c84ebd222ffc0f0bb5dcc0166255d21601d  verify-frames.gd
+          9dc4ffe42eda237a90ade65f2a57956ca091b92770937d03141e086461059edc  verify-frames.gd
           REVIEWED_STOCK233_TOOL_DIGESTS
 
 
@@ -439,12 +509,23 @@ jobs:
           render_mode id-magenta
           render_mode id-green
           [[ -z "$(git status --porcelain)" ]]
+          verify_status=0
           "$godot" --headless --path game --script "$tools/verify-frames.gd" -- "$receipt" \
-            >"$scratch/verify.log" 2>&1
-          grep -Fx 'EXACT_233_TWO_FRAME_ORACLE_INDEPENDENT_RECEIPT_PASS' "$scratch/verify.log"
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$scratch/verify.log"; then
+            >"$scratch/verify.log" 2>&1 || verify_status=$?
+          if (( verify_status != 0 )) || [[ ! -s "$receipt/receipt.json" ]] ||
+            ! grep -Fxq 'EXACT_233_TWO_FRAME_ORACLE_INDEPENDENT_RECEIPT_PASS' "$scratch/verify.log" ||
+            grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "$scratch/verify.log"; then
+            rm -f -- "$receipt/receipt.json"
+            printf 'Two-frame verifier rejected (engine exit %s).\n' "$verify_status" >&2
+            # Only bounded descriptor lines, never full logs, receipts or raw colors.
+            awk '/^ROOF_FRAME_DIAGNOSTIC |^(SCRIPT ERROR:|Parse Error:|ERROR:)|^[[:space:]]+at:/ {
+              gsub(/\[[[:space:]]*[0-9]+[[:space:]]*,[[:space:]]*[0-9]+[[:space:]]*,[[:space:]]*[0-9]+[[:space:]]*,[[:space:]]*[0-9]+[[:space:]]*\]/,"[RGBA redacted]")
+              print substr($0,1,1000)
+              if (++n==16) exit
+            }' "$scratch/verify.log"
             exit 1
           fi
+          grep -Fx 'EXACT_233_TWO_FRAME_ORACLE_INDEPENDENT_RECEIPT_PASS' "$scratch/verify.log"
           sha256sum "$receipt/receipt.json"
 
       - name: Preserve literal stock, oracle and depth witnesses only
