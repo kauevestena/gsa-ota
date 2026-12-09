@@ -128,6 +128,12 @@ var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
 var _shoulder_rest: Array[Transform3D] = []
 var _arms_reaching := false
+var _field_display_active := false
+var _field_display_shoulder := Transform3D.IDENTITY
+var _field_display_angles := Vector3.ZERO
+var _field_display_scale := Vector3.ONE
+var _field_display_elbow := Quaternion.IDENTITY
+var _field_display_head := Vector3.ZERO
 
 
 var applied_glance_chest := 0.0
@@ -1334,6 +1340,42 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
 		_fit_shoulder(side)
+
+
+# Late, reversible presentation of checking the hem of the survey vest.
+# The normal pose remains authoritative for feet, reaching and boarding.
+func show_field_vest_check(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	var shoulder := _shoulders[1]
+	var rig := _arm_rigs[1]
+	_field_display_active = true
+	_field_display_shoulder = shoulder.transform
+	_field_display_angles = shoulder.rotation
+	_field_display_scale = shoulder.scale
+	_field_display_elbow = rig.get_bone_pose_rotation(1)
+	_field_display_head = _head_pivot.rotation
+	# Keep the hand on the near side of the khaki canvas. No new prop and
+	# no reaching from the opposite shoulder across the body.
+	_reach_arm(1, _body.to_global(Vector3(0.108, 1.012, -0.148)))
+	shoulder.transform = _field_display_shoulder.interpolate_with(shoulder.transform, weight)
+	rig.set_bone_pose_rotation(1, _field_display_elbow.slerp(rig.get_bone_pose_rotation(1), weight))
+	_fit_shoulder(1)
+	_head_pivot.rotation.x -= 0.15 * weight
+	_head_pivot.rotation.y -= 0.10 * weight
+	_fit_neck()
+
+
+func clear_field_vest_check() -> void:
+	if not _field_display_active:
+		return
+	_shoulders[1].scale = _field_display_scale
+	_shoulders[1].rotation = _field_display_angles
+	_arm_rigs[1].set_bone_pose_rotation(1, _field_display_elbow)
+	_head_pivot.rotation = _field_display_head
+	_fit_shoulder(1)
+	_fit_neck()
+	_field_display_active = false
 
 
 func balance_walking_head(amount: float) -> void:
