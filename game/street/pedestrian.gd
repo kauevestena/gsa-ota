@@ -194,7 +194,40 @@ func _process(delta: float) -> void:
 		# Choose once per wait. Never switch supporting sides mid-release.
 		_wait_side = _avatar.trailing_foot_side()
 	_wait_shift = move_toward(_wait_shift, wait_load, delta * (2.6 if wait_load > _wait_shift else 5.0))
+	if variant == 3:
+		_avatar.clear_curved_walk_arm()
 	_sample_pose(_elapsed, _yield_rate)
+	if variant == 3:
+		_display_curved_walk_arm()
+
+
+func _display_curved_walk_arm() -> void:
+	var slot := _active_leg(_elapsed)
+	var leg := _legs[slot]
+	var on_leg := _elapsed - leg.starts_at
+	var until := leg.travel_time - on_leg
+	var balance := 0.0
+	var turn_angle := leg.turn_angle
+	if leg.corner_radius > 0.0 and until <= 0.32:
+		if until >= 0.0:
+			balance = 0.55 * (1.0 - smoothstep(0.0, 0.32, until))
+		else:
+			var arc := clampf(-until / leg.turn_time, 0.0, 1.0)
+			balance = 0.55 + 0.45 * sin(PI * arc) * sin(PI * arc)
+	elif on_leg < 0.32:
+		var last := _legs[posmod(slot - 1, _legs.size())]
+		if last.corner_radius > 0.0:
+			turn_angle = last.turn_angle
+			balance = 0.55 * (1.0 - smoothstep(0.0, 0.32, on_leg))
+	if balance <= 0.0:
+		return
+	# One arm opens a little on the outside of a real moving curb bend.
+	# Avoid widening into a person; never influence the path or feet.
+	if is_instance_valid(attention_target) and attention_target.visible:
+		var player := attention_target.global_position - global_position
+		balance *= smoothstep(1.20, 1.75, Vector2(player.x, player.z).length())
+	balance *= smoothstep(0.42, 0.86, _yield_rate)
+	_avatar.show_curved_walk_arm(balance, 1 if turn_angle > 0.0 else 0)
 
 
 func _update_yield_mark(leg: WalkLeg) -> void:
