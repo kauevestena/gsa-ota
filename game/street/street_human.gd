@@ -2318,6 +2318,17 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 	var bounds := Vector2(rings[0].x, rings[-1].x)
 	if not atlas_rows.is_empty():
 		bounds = Vector2(atlas_rows[0], atlas_rows[-1])
+	# Adjacent quads repeat these normals at shared ring angles. Retain a
+	# separate sample at TAU because the emitted UV seam has both endpoints.
+	var angular_slots := sides + 1
+	var smooth_normals := PackedVector3Array()
+	if smooth_profile and rings.size() > 1:
+		smooth_normals.resize(rings.size() * angular_slots)
+		for ring_index in rings.size():
+			for step in angular_slots:
+				var angle := TAU * step / sides
+				smooth_normals[ring_index * angular_slots + step] = _profile_contour_normal(
+					rings, ring_index, angle, bounds, sculpt, relief)
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -2341,28 +2352,13 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			for i in 6:
 				var angle: float = a if i in [0, 3, 5] else b
 				var ring := lower if i in [0, 1, 3] else upper
-				var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
-				var incline := ((upper_a - lower_a) if i in [0, 3, 5] else (upper_b - lower_b)).normalized()
 				var ring_index := row if i in [0, 1, 3] else row + 1
 				if smooth_profile:
-					# A single normal per ring/angle, even when the UV seam duplicates a
-					# vertex. Averaging the unit slopes handles uneven ring spacing.
-					var prev := maxi(0, ring_index - 1)
-					var next := mini(rings.size() - 1, ring_index + 1)
-					var current := _vertex(ring, angle)
-					var before := _vertex(rings[prev], angle)
-					var after := _vertex(rings[next], angle)
-					var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
-					if sculpt:
-						current = relief.call(current, angle, bounds)
-						before = relief.call(before, angle, bounds)
-						after = relief.call(after, angle, bounds)
-						var right: Vector3 = relief.call(_vertex(ring, angle + 0.018), angle + 0.018, bounds)
-						var left: Vector3 = relief.call(_vertex(ring, angle - 0.018), angle - 0.018, bounds)
-						around = right - left
-					var slope := (current - before).normalized() + (after - current).normalized()
-					surface.set_normal(slope.cross(around).normalized())
+					var step := side if i in [0, 3, 5] else side + 1
+					surface.set_normal(smooth_normals[ring_index * angular_slots + step])
 				else:
+					var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
+					var incline := ((upper_a - lower_a) if i in [0, 3, 5] else (upper_b - lower_b)).normalized()
 					surface.set_normal(radial.slide(incline).normalized())
 				var atlas_y := ring.x if atlas_rows.is_empty() else atlas_rows[ring_index]
 				var height_uv := inverse_lerp(bounds.x, bounds.y, atlas_y)
@@ -2401,6 +2397,26 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 					_limb_weights(surface, skin_weights[end], seam[end] if not seam.is_empty() else 0.0)
 				var cap_center := Vector3.RIGHT * curl if end == 0 else Vector3.ZERO
 				surface.add_vertex(point + offset + cap_center)
+
+
+func _profile_contour_normal(rings: Array[Vector4], ring_index: int, angle: float,
+		bounds: Vector2, sculpt: bool, relief: Callable) -> Vector3:
+	var ring := rings[ring_index]
+	var prev := maxi(0, ring_index - 1)
+	var next := mini(rings.size() - 1, ring_index + 1)
+	var current := _vertex(ring, angle)
+	var before := _vertex(rings[prev], angle)
+	var after := _vertex(rings[next], angle)
+	var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
+	if sculpt:
+		current = relief.call(current, angle, bounds)
+		before = relief.call(before, angle, bounds)
+		after = relief.call(after, angle, bounds)
+		var right: Vector3 = relief.call(_vertex(ring, angle + 0.018), angle + 0.018, bounds)
+		var left: Vector3 = relief.call(_vertex(ring, angle - 0.018), angle - 0.018, bounds)
+		around = right - left
+	var slope := (current - before).normalized() + (after - current).normalized()
+	return slope.cross(around).normalized()
 
 
 func _finish_form(surface: SurfaceTool, parent: Node3D, offset: Vector3, material: Material) -> MeshInstance3D:
