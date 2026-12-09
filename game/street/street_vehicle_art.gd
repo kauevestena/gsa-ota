@@ -416,15 +416,16 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 	# Longer roof and upright hatch glass versus a low roof, raked back
 	# light and exposed horizontal parcel deck on the notchback.
 	var low_front := -1.08
-	var low_rear := 1.84 if wagon else (1.61 if hatch else 1.29)
+	var low_rear := 1.84 if wagon else (1.724 if hatch else 1.29)
 	var high_front := -0.66 if hatch else -0.58
 	var high_rear := 1.59 if wagon else (1.34 if hatch else 0.74)
 	var deck := 0.270 if hatch else 0.274
 	var top := 0.717 if wagon else (0.739 if hatch else 0.665)
 	var low_width := 0.734 if hatch else 0.764
 	var top_width := 0.630 if hatch else 0.610
+	var rear_deck := 0.233 if hatch and not wagon else deck
 	var lower := PackedVector3Array([Vector3(-low_width, deck, low_front), Vector3(low_width, deck, low_front),
-		Vector3(low_width, deck, low_rear), Vector3(-low_width, deck, low_rear)])
+		Vector3(low_width, rear_deck, low_rear), Vector3(-low_width, rear_deck, low_rear)])
 	var upper := PackedVector3Array([Vector3(-top_width, top, high_front), Vector3(top_width, top, high_front),
 		Vector3(top_width, top, high_rear), Vector3(-top_width, top, high_rear)])
 	if wagon:
@@ -466,10 +467,19 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 			# and all roof/sill markers stay at their original vertices.
 			var split_first := Vector2(0.08, 0.046) if hatch else Vector2(-1.0, -1.0)
 			var split_second := Vector2(0.043, 0.09) if hatch else Vector2(-1.0, -1.0)
-			_window(a, a.lerp(b, split), d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first)
-			_window(a.lerp(b, split), b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second)
+			var mid := a.lerp(b, split)
+			if hatch:
+				# Leave the original B post and front door joint in place.
+				var old_a := Vector3(a.x, deck, 1.61) if edge == 3 else a
+				var old_b := Vector3(b.x, deck, 1.61) if edge == 1 else b
+				mid = old_a.lerp(old_b, split)
+			_window(a, mid, d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first,
+				-1 if hatch and edge == 3 else 0)
+			_window(mid, b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second,
+				1 if hatch and edge == 1 else 0)
 		else:
-			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT)
+			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
+				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0)
 
 
 func _hatch_roof_skin(upper: PackedVector3Array) -> void:
@@ -550,13 +560,38 @@ func _wagon_roof_bars() -> void:
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false,
-		side_insets := Vector2(-1.0, -1.0)) -> void:
+		side_insets := Vector2(-1.0, -1.0), compact_aft := 0) -> void:
 	var near_inset := inset if side_insets.x < 0.0 else side_insets.x
 	var far_inset := inset if side_insets.y < 0.0 else side_insets.y
 	var lower_a := a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
 	var lower_b := b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), 0.12)
 	var upper_a := d.lerp(c, near_inset).lerp(a.lerp(b, near_inset), 0.09)
 	var upper_b := c.lerp(d, far_inset).lerp(b.lerp(a, far_inset), 0.09)
+	# Follow the aft deck with painted steel, not glass. Preserve the
+	# center post ends of both side panes and the roof-side glass joints.
+	if compact_aft == -1:
+		var old_a := Vector3(a.x, 0.270, 1.61)
+		# Keep the existing side pane and its dark window shading on
+		# the same four vertices. Only the painted aft frame reaches down.
+		lower_a = old_a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
+		upper_a = d.lerp(c, near_inset).lerp(old_a.lerp(b, near_inset), 0.09)
+		lower_b = b.lerp(old_a, far_inset).lerp(c.lerp(d, far_inset), 0.12)
+		upper_b = c.lerp(d, far_inset).lerp(b.lerp(old_a, far_inset), 0.09)
+	elif compact_aft == 1:
+		var old_b := Vector3(b.x, 0.270, 1.61)
+		lower_b = old_b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), 0.12)
+		upper_b = c.lerp(d, far_inset).lerp(old_b.lerp(a, far_inset), 0.09)
+		lower_a = a.lerp(old_b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
+		upper_a = d.lerp(c, near_inset).lerp(a.lerp(old_b, near_inset), 0.09)
+	elif compact_aft == 2:
+		lower_a = a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.20)
+		lower_b = b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), 0.20)
+		# Preserve the original upper glass gasket as well as the roof.
+		# The revised rake comes from the aft foot of the glass.
+		var old_a := Vector3(a.x, 0.270, 1.61)
+		var old_b := Vector3(b.x, 0.270, 1.61)
+		upper_a = d.lerp(c, near_inset).lerp(old_a.lerp(old_b, near_inset), 0.09)
+		upper_b = c.lerp(d, far_inset).lerp(old_b.lerp(old_a, far_inset), 0.09)
 	_quad(a, b, lower_b, lower_a, TRIM, outward)
 	_quad(a, lower_a, upper_a, d, _paint, outward)
 	_quad(lower_b, b, c, upper_b, _paint, outward)
