@@ -180,15 +180,37 @@ func _pickup_bed() -> void:
 
 func _pickup_ends() -> void:
 	_flat_panel(-0.713, 0.713, -0.187, 0.177, -2.041, SILL, Vector3.FORWARD)
-	_flat_panel(-0.817, 0.817, -0.189, 0.223, 2.041, OCHRE.darkened(0.10), Vector3.BACK)
+	_pickup_tailgate()
 	_flat_panel(-0.713, 0.713, -0.159, -0.083, -2.058, TRIM, Vector3.FORWARD)
 	_flat_panel(-0.80, 0.80, -0.159, -0.082, 2.058, TRIM, Vector3.BACK)
 	_flat_panel(-0.345, 0.345, -0.006, 0.114, -2.048, TRIM, Vector3.FORWARD)
 	_flat_panel(-0.315, 0.315, 0.045, 0.064, -2.050, Color("#74776a"), Vector3.FORWARD)
-	_flat_panel(-0.26, 0.26, 0.157, 0.183, 2.047, SILL.darkened(0.14), Vector3.BACK)
 	_flat_panel(-0.141, 0.141, -0.046, 0.023, 2.049, Color("#a6a391"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		_flat_panel(side * 0.414, side * 0.635, 0.014, 0.124, -2.048, Color("#ccc0a0"), Vector3.FORWARD)
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
 		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
+
+
+func _pickup_tailgate() -> void:
+	# A shallow stamping in the shut outer skin, not in the open cargo bed.
+	# Frame endpoints join the old body; recess and pull stop behind them.
+	var frame := PackedVector3Array([
+		Vector3(-0.817, -0.189, 2.041), Vector3(0.817, -0.189, 2.041),
+		Vector3(0.817, 0.223, 2.041), Vector3(-0.817, 0.223, 2.041)])
+	var shoulder := PackedVector3Array([
+		Vector3(-0.583, 0.028, 2.041), Vector3(0.583, 0.028, 2.041),
+		Vector3(0.583, 0.208, 2.041), Vector3(-0.583, 0.208, 2.041)])
+	var inset := PackedVector3Array([
+		Vector3(-0.523, 0.053, 2.018), Vector3(0.523, 0.053, 2.018),
+		Vector3(0.523, 0.179, 2.018), Vector3(-0.523, 0.179, 2.018)])
+	var tone := OCHRE.darkened(0.10)
+	var returns := PackedColorArray([tone.lightened(0.015), tone.darkened(0.055),
+		tone.darkened(0.115), tone.darkened(0.055)])
+	for edge in 4:
+		var next := (edge + 1) % 4
+		_quad(frame[edge], frame[next], shoulder[next], shoulder[edge], tone, Vector3.BACK)
+		_quad(shoulder[edge], shoulder[next], inset[next], inset[edge], returns[edge], Vector3.BACK)
+	_quad(inset[0], inset[1], inset[2], inset[3], OCHRE.darkened(0.195), Vector3.BACK)
+	_flat_panel(-0.117, 0.117, 0.130, 0.157, 2.025, SILL.darkened(0.24), Vector3.BACK)

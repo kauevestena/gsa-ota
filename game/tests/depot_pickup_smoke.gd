@@ -160,10 +160,51 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
+	if not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
+		return false
 	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
 		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
+	var data := mesh.surface_get_arrays(0)
+	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var skin := 0
+	var returns := 0
+	var pulls := 0
+	for i in range(0, indices.size(), 3):
+		var is_skin := true
+		var is_pull := true
+		var outer_z := -INF
+		var inner_z := INF
+		for j in 3:
+			var p := points[indices[i + j]]
+			is_skin = is_skin and absf(p.x) <= 0.584 and p.y >= 0.027 and p.y <= 0.209
+			is_pull = is_pull and absf(p.x) <= 0.118 and p.y >= 0.129 and p.y <= 0.158
+			outer_z = maxf(outer_z, p.z)
+			inner_z = minf(inner_z, p.z)
+		var normal := normals[indices[i]]
+		if is_skin and is_equal_approx(inner_z, 2.018):
+			if is_equal_approx(outer_z, 2.018) and normal.z > 0.99:
+				skin += 1
+			elif is_equal_approx(outer_z, 2.041) and maxf(absf(normal.x), absf(normal.y)) > 0.3:
+				returns += 1
+		if is_pull and is_equal_approx(inner_z, 2.025) and is_equal_approx(outer_z, 2.025):
+			pulls += 1
+	if skin != 2 or returns != 8 or pulls != 2:
+		_fail("The pickup needs a recessed rear stamping with four returns and a short centered pull.")
+		return false
+	var envelope := AABB(Vector3(-0.949, -0.67, -2.058), Vector3(1.898, 1.54738, 4.116))
+	if indices.size() != 698 * 3 or not mesh.get_aabb().is_equal_approx(envelope):
+		_fail("The 698-triangle pickup must keep its original art envelope.")
+		return false
+	print("Depot pickup tailgate: 23 mm outer panel recess, 234 mm pull, unchanged full envelope.")
+	print("GSA_OTA_DEPOT_PICKUP_STAMPED_TAILGATE_PASS")
 	return true
 
 
@@ -191,7 +232,7 @@ func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -
 	if roof_triangles != 32 or roof_points.size() != 25:
 		_fail("Pickup needs a shaped cab crown on its existing draw surface")
 		return false
-	if seal_triangles != 32 or indices.size() != 682 * 3:
+	if seal_triangles != 32:
 		_fail("The pickup's four rubber window surrounds must remain in the original cab batch")
 		return false
 	var roof_limit := collision.position.y + (collision.shape as BoxShape3D).size.y * 0.5
