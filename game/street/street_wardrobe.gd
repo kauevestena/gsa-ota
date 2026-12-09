@@ -31,7 +31,10 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 			var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
 			var front := maxf(0.0, 1.0 - absf(float(x) - 48.0) / 17.0)
 			var fade := knee * front * (0.14 if look == 0 and not surveyor else 0.07)
-			img.set_pixel(x, y, base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
+			var cloth := base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
+			if surveyor and y >= 43 and y < 74:
+				cloth = _field_cloth_fold(cloth, x, y)
+			img.set_pixel(x, y, cloth)
 	_block(img, 0, 74, 64, 1, shade)
 	_block(img, 0, 75, 64, 2, crease)
 	_block(img, 31, 13, 2, 63, shade)
@@ -72,6 +75,20 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 		_trouser_patterns.clear()
 	_trouser_patterns[key] = cloth
 	return cloth
+
+
+static func _field_cloth_fold(cloth: Color, x: int, y: int) -> Color:
+	# Wide, feathered cloth breaks survive the street camera. Keep the
+	# rolled cuffs, outseams and raised cargo pockets in their own ink.
+	var rear := x < 32
+	var cross := float(x - (16 if rear else 48))
+	var panel := 1.0 - smoothstep(6.0, 13.0, absf(cross))
+	var fold := 50.5 + cross * (0.25 if rear else -0.24)
+	var trough := (1.0 - smoothstep(0.8, 3.7, absf(float(y) - fold))) * panel
+	var lip := (1.0 - smoothstep(0.7, 4.0, absf(float(y) - fold + 4.0))) * panel
+	var shin := smoothstep(54.0, 62.0, y) * (1.0 - smoothstep(66.0, 73.0, y)) * panel
+	var worn := cloth.lightened((0.105 if rear else 0.085) * lip + 0.075 * shin)
+	return worn.darkened((0.23 if rear else 0.18) * trough)
 
 
 static func track_sleeve_texture(base: Color) -> ImageTexture:

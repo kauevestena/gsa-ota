@@ -2193,7 +2193,15 @@ func _verify_field_cargo_relief(model: StreetHuman) -> bool:
 				return _fail("A cargo pocket left its outseam or pulled on the lower leg.")
 		if not is_equal_approx(spans.x, 0.091) or not is_equal_approx(spans.y, 0.071):
 			return _fail("Survey cargo relief needs a raised outside pocket, not a wider whole leg.")
+		# Test the broad break rather than the tiny grain or the whole palette.
+		var atlas := (leg.material_override as StandardMaterial3D).albedo_texture.get_image()
+		for x in [16, 48]:
+			var raised := atlas.get_pixel(x, 47).get_luminance()
+			var folded := atlas.get_pixel(x, 51).get_luminance()
+			if raised - folded < 0.045:
+				return _fail("The survey trousers need readable front and rear knee folds.")
 		print("Field cargo pocket %d: %.1f mm outer lift on the original thigh seam." % [side, (spans.x - spans.y) * 1000.0])
+	print("GSA_OTA_FIELD_TROUSER_FOLDS_PASS")
 	print("GSA_OTA_FIELD_CARGO_RELIEF_PASS")
 	return true
 
