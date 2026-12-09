@@ -11,6 +11,10 @@ const CELL_SIZE := 32
 const PANEL_START := Vector2(72, 68)
 const PANEL_SIZE := Vector2(52, 24)
 const PANEL_ROW := 32.0
+# The parked work van inherits the vacant glass and uses the otherwise
+# unaddressed sedan door tile. Keep the moving and wagon atlases unchanged.
+const PARKED_CARGO_TILE := Rect2i(72, 100, 52, 24)
+const PARKED_CARGO_DETAIL_MIPS := 4
 const HOOD_START := Vector2(60, 68)
 const HOOD_SIZE := Vector2(12, 56)
 const DOOR_SPAN := Vector2(-0.88, 0.833)
@@ -27,6 +31,7 @@ const DRIVER := Color("#303732")
 static var _shared_atlas: ImageTexture
 static var _front_cabin: ImageTexture
 static var _empty_cabin_atlas: ImageTexture
+static var _parked_panelvan_atlas: ImageTexture
 
 
 static func atlas() -> ImageTexture:
@@ -84,6 +89,53 @@ static func empty_cabin_atlas() -> ImageTexture:
 		paint.generate_mipmaps()
 		_empty_cabin_atlas = ImageTexture.create_from_image(paint)
 	return _empty_cabin_atlas
+
+
+static func parked_panelvan_atlas() -> ImageTexture:
+	if _parked_panelvan_atlas == null:
+		var old := empty_cabin_atlas().get_image()
+		var paint := old.duplicate() as Image
+		paint.clear_mipmaps()
+		var tile := PARKED_CARGO_TILE
+		for y in tile.size.y:
+			for x in tile.size.x:
+				var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / Vector2(tile.size)
+				paint.set_pixel(tile.position.x + x, tile.position.y + y, _parked_cargo_press(point))
+		paint.generate_mipmaps()
+		var original := old.get_data()
+		var pressed := paint.get_data()
+		# Copy only whole texels inside the tile. At coarse mips the tile
+		# loses its padding; preserve those original filtered pixels.
+		for level in PARKED_CARGO_DETAIL_MIPS:
+			var step := 1 << level
+			var width := ATLAS_SIZE >> level
+			var first := (Vector2(tile.position) / step).ceil()
+			var end := (Vector2(tile.end) / step).floor()
+			var offset := old.get_mipmap_offset(level)
+			for row in range(int(first.y), int(end.y)):
+				for channel in range(int(first.x) * 3, int(end.x) * 3):
+					var addr := offset + row * width * 3 + channel
+					original[addr] = pressed[addr]
+		_parked_panelvan_atlas = ImageTexture.create_from_image(Image.create_from_data(
+			ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, original))
+	return _parked_panelvan_atlas
+
+
+static func parked_cargo_texcoord(point: Vector2) -> Vector2:
+	var tile := PARKED_CARGO_TILE
+	return (Vector2(tile.position) + Vector2.ONE * 1.5 + point * (Vector2(tile.size) - Vector2.ONE * 3.0)) / ATLAS_SIZE
+
+
+static func _parked_cargo_press(point: Vector2) -> Color:
+	# Rounded steel fillet fades into the original paint. The upper
+	# edge reads in shade but the lower part stays lighter than glass.
+	var box := (point - Vector2(0.52, 0.45)).abs() - Vector2(0.35, 0.24)
+	var edge := box.max(Vector2.ZERO).length() + minf(maxf(box.x, box.y), 0.0) - 0.045
+	var well := 1.0 - smoothstep(-0.040, 0.008, edge)
+	var bevel := 1.0 - smoothstep(0.006, 0.052, absf(edge))
+	var down := smoothstep(0.29, 0.67, point.y)
+	var tone := 1.0 - well * lerpf(0.20, 0.065, down) - bevel * lerpf(0.22, 0.0, down)
+	return Color(tone, tone, tone)
 
 
 static func front_cabin() -> ImageTexture:

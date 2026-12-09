@@ -3,6 +3,7 @@ extends "res://tests/drive_loop_smoke.gd"
 ## and parked collision remain active; only the initial standing mark is set.
 
 const PanelVan = preload("res://street/street_depot_panelvan.gd")
+const Glass = preload("res://street/street_traffic_glass.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _lane_gap := INF
@@ -79,10 +80,96 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles < 550 or triangles > 740:
-		return _reject("Parked van exceeded its mesh budget")
+	if triangles != 738 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+			Vector3(1.898, 1.749, 3.906))):
+		return _reject("Parked van changed its 738-triangle envelope")
+	if not _verify_cargo_press(body, arrays):
+		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_cargo_press(body: MeshInstance3D, arrays: Array) -> bool:
+	var tile := Rect2i(72, 100, 52, 24)
+	var skin := body.material_override as StandardMaterial3D
+	if skin == null or skin.next_pass != null or skin.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		return _reject("The stamped flank must stay on the one opaque finish")
+	var empty := Glass.empty_cabin_atlas().get_image()
+	var atlas := skin.albedo_texture.get_image()
+	if atlas.get_size() != Vector2i(128, 128) or atlas.get_format() != Image.FORMAT_RGB8 or \
+			atlas.get_mipmap_count() != 7 or skin.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+		return _reject("The parked van must retain its original filtered atlas layout")
+	for sample: Vector3i in [Vector3i(99, 105, 204), Vector3i(99, 112, 226),
+			Vector3i(99, 116, 238), Vector3i(99, 119, 255)]:
+		var tone := atlas.get_pixel(sample.x, sample.y)
+		if tone.r8 != sample.z or tone.g8 != sample.z or tone.b8 != sample.z:
+			return _reject("The reserved van tile needs the actual steel lip and brighter lower return")
+	var original := empty.get_data()
+	var stamped := atlas.get_data()
+	for level in 8:
+		var dim := 128 >> level
+		var safe := _cargo_tile_mip(tile, level)
+		var offset := empty.get_mipmap_offset(level)
+		for y in dim:
+			for x in dim:
+				if level < 4 and safe.has_point(Vector2i(x, y)):
+					continue
+				var i := offset + (y * dim + x) * 3
+				if original[i] != stamped[i] or original[i+1] != stamped[i+1] or original[i+2] != stamped[i+2]:
+					return _reject("Parked cargo paint escaped its reserved texels or mip levels")
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var mapped := 0
+		var uv_min := Vector2(INF, INF)
+		var uv_max := Vector2(-INF, -INF)
+		for j in 3:
+			var t := uv[indices[i + j]]
+			mapped += int(Rect2(tile).has_point(t * 128.0))
+			uv_min = uv_min.min(t)
+			uv_max = uv_max.max(t)
+		if mapped == 3:
+			var side := signf(pts[indices[i]].x)
+			for j in 3:
+				var k := indices[i + j]
+				var p := pts[k]
+				if signf(p.x) != side or normals[k].x * side < 0.99 or \
+						p.z < -0.1201 or p.z > 1.4701 or p.y < 0.2679 or p.y > 1.0251:
+					return _reject("Only the broad steel box face may use the cargo press")
+			faces[0 if side < 0.0 else 1] += 1
+		elif mapped != 0 or not _old_sampling_is_disjoint(tile, uv_min, uv_max):
+			return _reject("The cargo press touches an old glass, rim or untextured paint sample")
+	if faces != Vector2i(4, 4):
+		return _reject("Expected four parked cargo press triangles per side")
+	print("Parked cargo press: two steel flanks, separated glass/paint/rim sampling and 65535 extra texture bytes.")
+	print("GSA_OTA_PARKED_VAN_CARGO_PRESS_PASS")
+	return true
+
+
+func _cargo_tile_mip(tile: Rect2i, level: int) -> Rect2i:
+	var step := float(1 << level)
+	var first := Vector2i((Vector2(tile.position) / step).ceil())
+	var end := Vector2i((Vector2(tile.end) / step).floor())
+	return Rect2i(first, end - first)
+
+
+func _old_sampling_is_disjoint(tile: Rect2i, uv_min: Vector2, uv_max: Vector2) -> bool:
+	# Conservative rectangular hull of all bilinear taps per triangle.
+	# Include edges that can repeat. Higher mips are byte-identical.
+	for level in 4:
+		var dim := 128 >> level
+		var lo := Vector2i((uv_min * dim - Vector2.ONE * 0.5).floor())
+		var hi := Vector2i((uv_max * dim - Vector2.ONE * 0.5).floor()) + Vector2i.ONE
+		var footprint := Rect2i(lo, hi - lo + Vector2i.ONE)
+		var safe := _cargo_tile_mip(tile, level)
+		for dx: int in [-dim, 0, dim]:
+			for dy: int in [-dim, 0, dim]:
+				if footprint.intersects(Rect2i(safe.position + Vector2i(dx, dy), safe.size)):
+					return false
 	return true
 
 

@@ -896,8 +896,9 @@ func _verify_empty_parked_panel_van(van: MeshInstance3D, empty_atlas: Texture2D)
 	if skin == null or skin.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or skin.next_pass != null or \
 			van.mesh.get_surface_count() != 1 or van.mesh.get_faces().size() != 738 * 3:
 		return _fail("Parked panel van must keep one opaque surface and the 738-triangle body")
-	if empty_atlas == null or empty_atlas == Glass.atlas() or skin.albedo_texture != empty_atlas:
-		return _fail("The parked panel van still uses the shared driver silhouette")
+	if empty_atlas != Glass.empty_cabin_atlas() or skin.albedo_texture != Glass.parked_panelvan_atlas() or \
+			skin.albedo_texture == empty_atlas or skin.albedo_texture == Glass.atlas():
+		return _fail("The parked panel van must keep its isolated empty-cabin finish")
 	print("Parked panel van: shares the wagon's empty seats, still one opaque surface and 738 triangles.")
 	print("GSA_OTA_PARKED_PANEL_VAN_EMPTY_GLASS_PASS")
 	return true

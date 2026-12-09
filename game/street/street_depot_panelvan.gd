@@ -26,7 +26,7 @@ func make_van() -> StaticBody3D:
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true
 	skin.roughness = 0.79
-	skin.albedo_texture = Glass.empty_cabin_atlas()
+	skin.albedo_texture = Glass.parked_panelvan_atlas()
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	shell.material_override = skin
 	var van := StaticBody3D.new()
@@ -73,15 +73,13 @@ func _cargo_shell() -> void:
 					_side_point(d, side), out, 0.091, Glass.Pane.SIDE_FRONT, side < 0)
 				_quad(_side_point(a, side), _side_point(split, side), _side_point(d, side),
 					_side_point(a.lerp(d, 0.38), side), WING, out)
+			elif index == 1:
+				_cargo_press(a, b, c, d, side)
 			else:
 				_quad(_side_point(a, side), _side_point(b, side), _side_point(c, side), _side_point(d, side),
 					COACH_PAINT, out)
 			_quad(_side_point(d, side), _side_point(c, side), _side_point(q, side), _side_point(p, side),
 				COACH_PAINT.lightened(0.07), out + Vector3.UP)
-			if index == 1:
-				# Muted cargo pressing across the blank steel panel.
-				_quad(Vector3(side * 0.760, 0.625, 0.06), Vector3(side * 0.768, 0.625, 1.42),
-					Vector3(side * 0.765, 0.696, 1.42), Vector3(side * 0.758, 0.691, 0.06), WING, out)
 	_quad(_side_point(shoulders[0], -1), _side_point(shoulders[0], 1),
 		_side_point(skin[0], 1), _side_point(skin[0], -1), COACH_PAINT.lightened(0.09), Vector3.FORWARD)
 	_quad(_side_point(bases[3], -1), _side_point(bases[3], 1),
@@ -92,6 +90,21 @@ func _cargo_shell() -> void:
 	_rear_door_strip(-0.014, 0.014, 0.283, 0.879, WING.darkened(0.26))
 	_rear_door_strip(0.065, 0.234, 0.541, 0.586, TRIM)
 	_flat_panel(-0.09, 0.09, -0.051, 0.048, 1.937, Color("#c9c2a4"), Vector3.BACK)
+
+
+func _cargo_press(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -> void:
+	# Replace the floating stripe with a baked shallow stamping across the
+	# actual steel face. Split the stock diagonal, leaving both planes fixed.
+	var points := [a, b, c, d, a.lerp(c, 0.5)]
+	var local := [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0),
+		Vector2(0, 0), Vector2(0.5, 0.5)]
+	var out := Vector3.RIGHT * side
+	for i in 4:
+		var next := (i + 1) % 4
+		_triangle(_side_point(points[i], side), _side_point(points[next], side),
+			_side_point(points[4], side), COACH_PAINT, out,
+			Glass.parked_cargo_texcoord(local[i]), Glass.parked_cargo_texcoord(local[next]),
+			Glass.parked_cargo_texcoord(local[4]))
 
 
 func _rear_door_strip(left: float, right: float, bottom: float, top: float, tone: Color) -> void:
