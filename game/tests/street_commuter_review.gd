@@ -1,6 +1,8 @@
 extends "res://tests/street_cast_review.gd"
 ## Approach the east sidewalk from the ordinary title and walking camera.
 
+const Human = preload("res://street/street_human.gd")
+
 const COMMUTER_ROUTE := [[KEY_D, 617], [KEY_W, 90], [0, 140]]
 const VEST_ROUTE := [[KEY_D, 583], [KEY_W, 90], [0, 175]]
 
@@ -27,6 +29,8 @@ func _run() -> void:
 	var maximum_height := 0.0
 	var previous_passage := 0.0
 	var captures := 0
+	var support_samples := 0
+	var widest_support_bend := 0.0
 	for leg in (VEST_ROUTE if quilted else COMMUTER_ROUTE):
 		var key: Key = leg[0]
 		if key != 0:
@@ -45,6 +49,14 @@ func _run() -> void:
 			var height := _height(camera, feet, head)
 			if height < 115.0 or height > 156.0:
 				continue
+			if quilted:
+				var support := _quilted_support_angle(resident, model)
+				if support < 0.0:
+					_fail("Quilted-vest step left its original shoe target")
+					return
+				if support > 0.0:
+					support_samples += 1
+					widest_support_bend = maxf(widest_support_bend, support)
 			visible_ticks += 1
 			maximum_height = maxf(maximum_height, height)
 			if captures >= 2 or (captures > 0 and absf(resident.global_position.z - previous_passage) < 0.48):
@@ -63,6 +75,34 @@ func _run() -> void:
 	if visible_ticks < 30 or captures != 2:
 		_fail("Too little visible east-side %s movement: %d ticks, %d poses" % [label, visible_ticks, captures])
 		return
+	if quilted:
+		if support_samples < 8 or widest_support_bend > 32.0:
+			_fail("Quilted-vest mid-support stayed crouched: %.2f° over %d live samples" %
+				[widest_support_bend, support_samples])
+			return
+		print("GSA_OTA_QUILTED_UPRIGHT_SUPPORT_PASS %.2f° over %d live samples" %
+			[widest_support_bend, support_samples])
 	print("%s visible for %d ticks, up to %.1f pixels tall at 540p" % [label, visible_ticks, maximum_height])
 	print("GSA_OTA_LIVE_QUILTED_VEST_PASS" if quilted else "GSA_OTA_LIVE_COMMUTER_PASS")
 	quit()
+
+
+func _quilted_support_angle(resident: Node3D, model: Node3D) -> float:
+	# Confirm a moving, loaded foot, not the bent knee swinging past it.
+	var time := fposmod(resident._elapsed, resident._cycle)
+	var leg = resident._legs[resident._active_leg(time)]
+	var leg_time: float = time - leg.starts_at
+	if minf(leg_time, leg.travel_time - leg_time) < leg.ease_time or resident._yield_rate < 0.99:
+		return 0.0
+	var distance: float = resident._distance_at_time(leg, leg_time)
+	var route: Vector3 = model.route_gait(distance, leg.length)
+	for side in 2:
+		var support := fposmod(route.x + 0.5 * side, 1.0)
+		if support < 0.23 or support > 0.33:
+			continue
+		var ankle: Node3D = model._ankles[side]
+		var target: Transform3D = model._route_shoe_target(side, route.x, distance / model.scale.x, route.y, route.z)
+		if ankle.global_position.distance_to(target.origin) > 0.00002:
+			return -1.0
+		return rad_to_deg(absf(model._knees[side].rotation.x))
+	return 0.0
