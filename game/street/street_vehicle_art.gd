@@ -15,6 +15,7 @@ const TIRE := Color("#252724")
 const TRIM := Color("#323633")
 const SHELL_TAG := Vector2(1.0, 0.0)
 const PAINT_TAG := Vector2(2.0, 0.0)
+const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 
 static var _finish: ShaderMaterial
 
@@ -389,7 +390,10 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 	elif hatch:
 		_hatch_roof_skin(upper)
 	else:
-		_paint_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
+		# A restrained pressed-steel finish on the two existing roof faces.
+		_surface.set_uv2(SEDAN_ROOF_TAG)
+		_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
+		_surface.set_uv2(SHELL_TAG)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3

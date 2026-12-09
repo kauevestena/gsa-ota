@@ -14,9 +14,11 @@ instance uniform vec4 front_steer_basis = vec4(1.0, 0.0, 1.0, 0.0);
 // Only the rim fans use this atlas tile. Rotate the sampling coordinates,
 // not the fender, tire contact patch, geometry, or physics transform.
 varying float painted_panel;
+varying vec3 sedan_roof_press;
 
 void vertex() {
 	painted_panel = step(1.5, UV2.x);
+	sedan_roof_press = vec3(VERTEX.xz, step(2.5, UV2.x));
 	// Car bodies roll very slightly around the low sprung chassis, not
 	// around the tire contacts. Keep all geometry in the original batch.
 	if (UV2.x > 0.5 && abs(chassis_lean_basis.y) > 0.0001) {
@@ -69,6 +71,22 @@ void fragment() {
 		surface_color = texture(albedo_atlas, UV).rgb;
 	}
 	ALBEDO = COLOR.rgb * surface_color;
+	if (sedan_roof_press.z > 0.5) {
+		// Shade only the two tagged original sedan roof faces. The car still
+		// casts the same silhouette and uses the same neutral atlas sample.
+		vec2 panel = sedan_roof_press.xy - vec2(0.0, 0.08);
+		vec2 breadth = abs(panel);
+		vec2 shoulder = smoothstep(vec2(0.24, 0.29), vec2(0.61, 0.66), breadth);
+		vec2 slope = sign(panel) * (vec2(0.07, 0.05) + vec2(0.20, 0.13) * shoulder)
+			* smoothstep(vec2(0.0), vec2(0.24, 0.29), breadth);
+		vec3 steel_normal = vec3(slope.x, 1.0, slope.y);
+		mat2 roll = mat2(chassis_lean_basis, vec2(-chassis_lean_basis.y, chassis_lean_basis.x));
+		mat2 pitch = mat2(chassis_pitch_basis, vec2(-chassis_pitch_basis.y, chassis_pitch_basis.x));
+		steel_normal.xy = roll * steel_normal.xy;
+		steel_normal.yz = pitch * steel_normal.yz;
+		NORMAL = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * steel_normal);
+		ALBEDO *= mix(1.105, 0.860, max(shoulder.x, shoulder.y));
+	}
 	ROUGHNESS = mix(0.78, 0.53, painted_panel);
 	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
 	vec3 n = normalize(NORMAL);
