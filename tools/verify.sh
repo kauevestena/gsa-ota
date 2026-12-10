@@ -46,6 +46,8 @@ cmp "$root/game/street/vehicle_atlases.zst" "$runtime/vehicle_atlases.zst"
 run survey-wheel-cover-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_survey_wheel_cover.gd" -- "$runtime/survey_wheel_cover.zst"
 cmp "$root/game/street/survey_wheel_cover.zst" "$runtime/survey_wheel_cover.zst"
+run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
+grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 "$python" "$spec/tools/check_camera.py"
