@@ -30,6 +30,11 @@ static var _grain_mip_bytes: Dictionary[float, PackedByteArray] = {}
 
 var _raw_grain: Image
 var _grain_textures: Dictionary = {}
+const FRONTAGE_BATCH_LIMIT := 128
+const FRONTAGE_SAMPLE_BYTES := 1_572_864
+static var _frontage_arrays: Dictionary = {}
+static var _frontage_bytes := 0
+
 var _batch_buckets: Dictionary = {}
 var _batch_active := false
 var _vehicle_toggle_requested := false
@@ -964,11 +969,9 @@ func _box_xform(xform: Transform3D, size: Vector3, material: StandardMaterial3D,
 	var upper := xform.origin.y - size.y * 0.5 >= 1.84
 	var key := "%d:%s:%s" % [material.get_instance_id(), cast_shadow, upper]
 	if not _batch_buckets.has(key):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_batch_buckets[key] = {"st": st, "mat": material, "shadow": cast_shadow}
-	var st: SurfaceTool = _batch_buckets[key]["st"]
-	_append_box_surface(st, xform, size, 1.0 / maxf(1.0, tex_scale / 16.0))
+		_batch_buckets[key] = {"boxes": [], "mat": material, "shadow": cast_shadow}
+	var boxes: Array = _batch_buckets[key]["boxes"]
+	boxes.append([xform, size, 1.0 / maxf(1.0, tex_scale / 16.0)])
 
 
 func _box_batched(parent: Node3D, center: Vector3, size: Vector3,
@@ -990,16 +993,40 @@ func _flush_building_batch(building: Node3D) -> void:
 	_batch_active = false
 	for key in _batch_buckets:
 		var bucket: Dictionary = _batch_buckets[key]
-		var st: SurfaceTool = bucket["st"]
-		st.index()
 		var geometry := MeshInstance3D.new()
-		geometry.mesh = st.commit()
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _frontage_samples(bucket["boxes"]))
+		geometry.mesh = mesh
 		geometry.material_override = bucket["mat"]
 		if not bucket["shadow"]:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		building.add_child(geometry)
 	_batch_buckets.clear()
 
+
+
+func _frontage_samples(boxes: Array) -> Array:
+	# Only retain raw CPU arrays, keyed by exact ordered box transforms,
+	# sizes, and UV scales. The visible mesh/material stays scene-local.
+	if _frontage_arrays.has(boxes):
+		return _frontage_arrays[boxes]["arrays"]
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for box in boxes:
+		_append_box_surface(builder, box[0], box[1], box[2])
+	builder.index()
+	var arrays := builder.commit_to_arrays()
+	var bytes: int = (arrays[Mesh.ARRAY_VERTEX].size() + arrays[Mesh.ARRAY_NORMAL].size()) * 12 \
+		+ arrays[Mesh.ARRAY_TEX_UV].size() * 8 + arrays[Mesh.ARRAY_INDEX].size() * 4
+	if bytes > FRONTAGE_SAMPLE_BYTES:
+		return arrays
+	while _frontage_arrays.size() >= FRONTAGE_BATCH_LIMIT or _frontage_bytes + bytes > FRONTAGE_SAMPLE_BYTES:
+		var oldest: Array = _frontage_arrays.keys()[0]
+		_frontage_bytes -= _frontage_arrays[oldest]["bytes"]
+		_frontage_arrays.erase(oldest)
+	_frontage_arrays[boxes] = {"arrays": arrays, "bytes": bytes}
+	_frontage_bytes += bytes
+	return arrays
 
 func _uv_box(parent: Node3D, center: Vector3, size: Vector3,
 		material: StandardMaterial3D, solid: bool = false, tex_scale: float = 1.0) -> MeshInstance3D:
