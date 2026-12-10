@@ -49,6 +49,10 @@ cmp "$root/game/street/survey_wheel_cover.zst" "$runtime/survey_wheel_cover.zst"
 run face-shell-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_face_shells.gd" -- "$runtime/face_shells.zst"
 cmp "$root/game/street/face_shells.zst" "$runtime/face_shells.zst"
+run frontage-samples-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_frontage_samples.gd" -- "$runtime/frontage_samples.zst"
+grep -Fxq GSA_OTA_FRONTAGE_BANK_EXACT_PASS "$evidence/frontage-samples-bank.log"
+cmp "$root/game/street/frontage_samples.zst" "$runtime/frontage_samples.zst"
 run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/face_shell_bank_smoke.gd
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
