@@ -516,13 +516,32 @@ func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 			var lift := heights[i] * shoulders[j]
 			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
 			tones.append(_paint.lightened(0.081 + 0.097 * lift / 0.083))
-	_surface.set_uv2(PAINT_TAG)
+	# The painted crown is one panel. Blend only its vertex normals;
+	# keep the original faces, paint, glass seam and silhouette.
+	var normals := PackedVector3Array()
+	normals.resize(points.size())
+	var faces: Array[Vector3i] = []
 	for i in rows.size() - 1:
 		for j in lanes.size() - 1:
 			var k := i * lanes.size() + j
 			var n := k + lanes.size()
-			_tinted_quad([points[k], points[k + 1], points[n + 1], points[n]],
-				PackedColorArray([tones[k], tones[k + 1], tones[n + 1], tones[n]]), Vector3.UP)
+			for face: Vector3i in [Vector3i(k, k + 1, n + 1), Vector3i(k, n + 1, n)]:
+				var area := (points[face.z] - points[face.x]).cross(points[face.y] - points[face.x])
+				if area.y < 0.0:
+					face = Vector3i(face.x, face.z, face.y)
+					area = -area
+				faces.append(face)
+				for vertex: int in [face.x, face.y, face.z]:
+					normals[vertex] += area
+	for i in normals.size():
+		normals[i] = normals[i].normalized()
+	_surface.set_uv2(PAINT_TAG)
+	for face in faces:
+		for vertex: int in [face.x, face.y, face.z]:
+			_surface.set_color(tones[vertex])
+			_surface.set_normal(normals[vertex])
+			_surface.set_uv(Glass.SOLID_UV)
+			_surface.add_vertex(points[vertex])
 	_surface.set_uv2(SHELL_TAG)
 
 
