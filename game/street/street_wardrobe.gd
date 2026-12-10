@@ -158,7 +158,8 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if look == 3:
 		return color.lerp(Color("#204846"), 0.65)
 	if look == 4:
-		return color.darkened(0.13)
+		# A worn wool knit should still separate from the padded shell in shade.
+		return color.lerp(Color("#a29881"), 0.74)
 	return color
 
 
@@ -236,7 +237,9 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 static func _bound_quilt(img: Image, shirt: Color) -> void:
 	# The armholes and neck expose the same knit as the sleeves. Keep the
 	# puffed bands and seams aligned with the existing skinned torso rings.
-	var vest := shirt.lerp(Color("#97705b"), 0.79)
+	# Muted tobacco canvas against the lighter knit, with the same zipper
+	# and baffle relief. Keep the two layers distinct without glossy trim.
+	var vest := shirt.lerp(Color("#ad5d46"), 0.83)
 	var piping := vest.darkened(0.35)
 	for y in range(2, 89):
 		var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
