@@ -2424,9 +2424,14 @@ func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
 		var top := center + upper * taper * bow
 		var bottom := center - lower * taper
 		var rows := PackedVector3Array()
-		for y: float in [bottom, lerpf(bottom, center, 0.48), center - (0.00055 + 0.00065 * smile) * taper,
-				center + (0.00033 + 0.00054 * smile) * taper, lerpf(top, center, 0.46), top]:
-			rows.append(probe.sample(Vector3(width * (1.0 + smile * 0.135) * u, y, 0.0), 0.00145))
+		var x := width * (1.0 + smile * 0.135) * u
+		if taper == 0.0:
+			rows.resize(colors.size())
+			rows.fill(probe.sample(Vector3(x, center, 0.0), 0.00145))
+		else:
+			for y: float in [bottom, lerpf(bottom, center, 0.48), center - (0.00055 + 0.00065 * smile) * taper,
+					center + (0.00033 + 0.00054 * smile) * taper, lerpf(top, center, 0.46), top]:
+				rows.append(probe.sample(Vector3(x, y, 0.0), 0.00145))
 		columns.append(rows)
 	return _ribbon_samples(columns, colors, false, true).commit_to_arrays()
 
@@ -2470,6 +2475,16 @@ func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
 		mirrored: bool, follow_surface: bool) -> SurfaceTool:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var normals := PackedVector3Array()
+	var stride := colors.size()
+	if follow_surface:
+		normals.resize(columns.size() * stride)
+		normals.fill(Vector3.FORWARD)
+		for x in range(1, columns.size() - 1):
+			var rise := columns[x][stride - 1] - columns[x][0]
+			for y in stride:
+				var across := columns[x + 1][y] - columns[x - 1][y]
+				normals[x * stride + y] = rise.cross(across).normalized()
 	for column in columns.size() - 1:
 		for row in colors.size() - 1:
 			var a := Vector2i(column, row)
@@ -2485,12 +2500,7 @@ func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
 			if mirrored:
 				face.reverse()
 			for index in face:
-				var normal := Vector3.FORWARD
-				if follow_surface and index.x > 0 and index.x < columns.size() - 1:
-					var across := columns[index.x + 1][index.y] - columns[index.x - 1][index.y]
-					var rise := columns[index.x][colors.size() - 1] - columns[index.x][0]
-					normal = rise.cross(across).normalized()
-				builder.set_normal(normal)
+				builder.set_normal(normals[index.x * stride + index.y] if follow_surface else Vector3.FORWARD)
 				builder.set_color(colors[index.y])
 				builder.add_vertex(columns[index.x][index.y])
 	builder.index()
