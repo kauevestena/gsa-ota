@@ -1911,12 +1911,15 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last := rings.size() - 1
+	var scalp_bands: Dictionary[int, PackedVector3Array] = {}
+	if style == 3:
+		scalp_bands = Face.horizontal_bands(scalp)
 	var vertices := _close_crop_points if style == 3 else PackedVector3Array()
 	if vertices.is_empty():
 		for row in rings.size():
 			for side in sides:
 				var theta := TAU * side / sides
-				vertices.append(_crop_vertex(rings[row].x, theta, row, scalp) if style == 3 else
+				vertices.append(_crop_vertex(rings[row].x, theta, row, scalp_bands) if style == 3 else
 					_hair_vertex(rings[row], theta, row, style))
 		# This cut is only used on face profile 4; the head node applies its
 		# size/pose after the mesh. Don't ray-fit it again for the render cast.
@@ -2007,7 +2010,7 @@ static func _hair_map(style: int) -> ImageTexture:
 	return texture
 
 
-func _crop_vertex(height: float, theta: float, row: int, scalp: PackedVector3Array) -> Vector3:
+func _crop_vertex(height: float, theta: float, row: int, scalp_bands: Dictionary[int, PackedVector3Array]) -> Vector3:
 	var across := Vector3(cos(theta), 0.0, sin(theta))
 	var y := height
 	if row == 0:
@@ -2017,6 +2020,7 @@ func _crop_vertex(height: float, theta: float, row: int, scalp: PackedVector3Arr
 	var center := Vector3(0, minf(y, 0.214), 0.013)
 	var ray_origin := center + across * 0.20
 	var fitted := center
+	var scalp := Face.at_height(scalp_bands, ray_origin.y)
 	for j in range(0, scalp.size(), 3):
 		var hit: Variant = Geometry3D.ray_intersects_triangle(ray_origin, -across, scalp[j], scalp[j + 1], scalp[j + 2])
 		if hit is Vector3 and across.dot(hit - fitted) > 0.0:
@@ -2083,6 +2087,7 @@ func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 
 
 func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
+	var bands := Face.horizontal_bands(skin_triangles)
 	var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
 	var path := PackedVector3Array([hinge])
 	# The old straight arm met the ear at both ends but ran under the
@@ -2092,9 +2097,10 @@ func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 		var y := lerpf(hinge.y, 0.084, fraction)
 		var x := lerpf(absf(hinge.x), 0.077, fraction)
 		var origin := Vector3(side * 0.25, y, z)
-		for i in range(0, skin_triangles.size(), 3):
+		var strip := Face.at_height(bands, origin.y)
+		for i in range(0, strip.size(), 3):
 			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, -side * Vector3.RIGHT,
-				skin_triangles[i], skin_triangles[i + 1], skin_triangles[i + 2])
+				strip[i], strip[i + 1], strip[i + 2])
 			if hit != null:
 				x = maxf(x, side * hit.x + 0.0032)
 		path.append(Vector3(side * x, y, z))
