@@ -39,6 +39,8 @@ func _run() -> void:
 			var point := Vector3(rng.randf_range(-0.125, 0.125), rng.randf_range(-0.085, 0.17), 0.0)
 			if not _check(probe, triangles, point):
 				return
+	if not _check_lazy_column_strategy():
+		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -54,6 +56,71 @@ func _check(probe: Probe, triangles: PackedVector3Array, point: Vector3) -> bool
 	push_error("Face ray for %s returned %s (expected %s)" % [point, actual, expected])
 	quit(1)
 	return false
+
+
+func _check_lazy_column_strategy() -> bool:
+	# Build one height band with spatially separated triangles. The last
+	# triangle straddles the origin and belongs to both neighboring columns.
+	var triangles := PackedVector3Array()
+	for col in range(-8, 8):
+		var x := (float(col) + 0.5) / 64.0
+		for depth: float in [-0.0625, -0.09375, -0.125]:
+			triangles.append(Vector3(x - 1.0 / 256.0, 1.0 / 1024.0, depth))
+			triangles.append(Vector3(x + 1.0 / 256.0, 1.0 / 1024.0, depth))
+			triangles.append(Vector3(x, 5.0 / 1024.0, depth))
+	triangles.append(Vector3(-1.0 / 512.0, 1.0 / 1024.0, -0.15625))
+	triangles.append(Vector3(1.0 / 512.0, 1.0 / 1024.0, -0.15625))
+	triangles.append(Vector3(0, 5.0 / 1024.0, -0.15625))
+
+	var probe := Probe.new(triangles)
+	var expected: Dictionary[Vector2i, PackedInt32Array] = {}
+	if probe.get("_columns") != expected:
+		push_error("The face probe must start with no materialized columns")
+		quit(1)
+		return false
+	# Out-of-head rays keep exact results without creating new columns.
+	for x: float in [-1.25, 1.25]:
+		if not _check_strategy_sample(probe, triangles, x, expected):
+			return false
+	# Distinct ray positions in the same column must reuse a narrow,
+	# ordered membership list rather than populating the rest of the band.
+	for col: int in [-3, 3]:
+		expected[Vector2i(col, 0)] = PackedInt32Array([15, 16, 17] if col == -3 else [33, 34, 35])
+		var center := (float(col) + 0.5) / 64.0
+		for shift in range(-3, 5):
+			if not _check_strategy_sample(probe, triangles, center + shift / 4096.0, expected, -0.1):
+				return false
+	expected[Vector2i(-1, 0)] = PackedInt32Array([21, 22, 23, 48])
+	if not _check_strategy_sample(probe, triangles, -1.0 / 4096.0, expected, -0.14):
+		return false
+	expected[Vector2i(0, 0)] = PackedInt32Array([24, 25, 26, 48])
+	for x: float in [0.0, 1.0 / 4096.0]:
+		if not _check_strategy_sample(probe, triangles, x, expected, -0.14):
+			return false
+	for x: float in [-1.25, 1.25]:
+		if not _check_strategy_sample(probe, triangles, x, expected):
+			return false
+	return true
+
+
+func _check_strategy_sample(probe: Probe, triangles: PackedVector3Array, x: float,
+		expected: Dictionary[Vector2i, PackedInt32Array], max_hit_z := 0.0) -> bool:
+	var point := Vector3(x, 3.0 / 1024.0, 0)
+	var offset := 0.00145
+	var reference := _full_scan(point, triangles, offset)
+	if max_hit_z < 0.0 and reference.z >= max_hit_z:
+		push_error("The strategy fixture must exercise an intersecting face ray at x=%s" % x)
+		quit(1)
+		return false
+	if probe.sample(point, offset) != reference:
+		push_error("Face probe strategy sample at x=%s must match the full scan" % x)
+		quit(1)
+		return false
+	if probe.get("_columns") != expected:
+		push_error("Face probe strategy at x=%s did not keep only the expected ordered columns" % x)
+		quit(1)
+		return false
+	return true
 
 
 func _full_scan(point: Vector3, triangles: PackedVector3Array, offset: float) -> Vector3:
