@@ -352,6 +352,11 @@ func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 		mesh.add_vertex(vertex)
 
 
+const DASH_CENTER := Vector3(0, 0.258, -0.77)
+const DASH_SIZE := Vector3(1.29, 0.105, 0.23)
+const DASH_CASTER_START := 2.0 / 3.0
+
+
 func _build_cabin() -> void:
 	# Match the old cabin envelope. Four panes and narrow pillars replace
 	# only the opaque presentation mesh on the player's survey car.
@@ -399,7 +404,10 @@ func _build_cabin() -> void:
 		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
 		_build_front_seat(side)
-	_emit_or_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
+	if _use_dashboard_shadow():
+		_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
+	else:
+		_emit_or_part(DASH_CENTER, DASH_SIZE, "#333a36")
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -1143,7 +1151,7 @@ func _emit_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 		surface.add_vertex(point)
 
 
-func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color) -> void:
+func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color, dash_split := false) -> void:
 	var h := size * 0.5
 	var faces := [
 		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
@@ -1156,6 +1164,19 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 	surface.set_color(color)
 	for face in faces:
 		surface.set_normal(xform.basis * (face[4] as Vector3))
+		if dash_split and face[4] == Vector3.FORWARD:
+			# Split this same plane only in height. The upper caster
+			# remains in place, including when seen from outside.
+			for row in 2:
+				var start := 0.0 if row == 0 else DASH_CASTER_START
+				var end := DASH_CASTER_START if row == 0 else 1.0
+				var lo_right: Vector3 = face[0].lerp(face[3], start)
+				var lo_left: Vector3 = face[1].lerp(face[2], start)
+				var hi_left: Vector3 = face[1].lerp(face[2], end)
+				var hi_right: Vector3 = face[0].lerp(face[3], end)
+				for point in [lo_right,lo_left,hi_left,lo_right,hi_left,hi_right]:
+					surface.add_vertex(xform * point)
+			continue
 		for idx in [0, 1, 2, 0, 2, 3]:
 			surface.add_vertex(xform * (face[idx] as Vector3))
 
@@ -1165,6 +1186,47 @@ func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
 		_emit_box(_body_surface, Transform3D(Basis.IDENTITY, center), size, Color(color))
 	else:
 		_body_part(center, size, color)
+
+
+func _use_dashboard_shadow() -> bool:
+	# Compatibility uses this proxy only for light shadows. Other
+	# renderers can also use it for camera depth, so keep the closed
+	# stock box on those backends.
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
+	# The lower front of the dashboard can cast patterned self-shadow
+	# through the windshield. Keep the upper strip that casts the
+	# exterior shadow, plus every other shell triangle.
+	var surface := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var source: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var indices := PackedInt32Array()
+	var half := DASH_SIZE * 0.5
+	var front := DASH_CENTER.z - half.z
+	var lower := DASH_CENTER.y - half.y - 0.00001
+	var split := DASH_CENTER.y - half.y + DASH_SIZE.y * DASH_CASTER_START + 0.00001
+	for i in range(0, source.size(), 3):
+		var panel := true
+		for k in 3:
+			var point := vertices[source[i + k]]
+			panel = panel and is_equal_approx(point.z, front) \
+				and is_equal_approx(absf(point.x - DASH_CENTER.x), half.x) \
+				and point.y >= lower and point.y <= split
+		if not panel:
+			for k in 3:
+				indices.append(source[i + k])
+	if source.size() - indices.size() != 6:
+		# A reshaped dash should keep its original shadow until reviewed.
+		return
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_INDEX] = indices
+	var proxy := ArrayMesh.new()
+	proxy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	mesh.shadow_mesh = proxy
 
 
 func _commit_body_surface() -> void:
@@ -1177,7 +1239,10 @@ func _commit_body_surface() -> void:
 		_body_surface.index()
 		var body_mesh := MeshInstance3D.new()
 		body_mesh.name = "SurveyBodyShell"
-		body_mesh.mesh = _body_surface.commit()
+		var shell := _body_surface.commit()
+		if _use_dashboard_shadow():
+			_set_dashboard_shadow(shell)
+		body_mesh.mesh = shell
 		body_mesh.material_override = finish
 		add_child(body_mesh)
 		_body_surface = null
