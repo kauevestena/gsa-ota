@@ -39,7 +39,6 @@ func _ready() -> void:
 	_hud.visible = false
 	_route_map.car = _car
 	_route_map.visible = false
-	$"../HUD".add_child(_route_map)
 	for feature in Job.Contract.FEATURES:
 		var center: Array = Job.SCENE[feature]
 		_marker(_street_position(Vector3(center[0], center[1], center[2])),
@@ -51,6 +50,7 @@ func _ready() -> void:
 	var overview := _street_position(Vector3(0, 0, -0.288))
 	_marker(overview, Vector3(0.49, 0.018, 0.49), Color("#668b99"))
 	_route_map.overview = overview
+	$"../HUD".add_child(_route_map)
 
 
 func _process(_delta: float) -> void:

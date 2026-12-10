@@ -13,6 +13,7 @@ var overview: Vector3
 var car: Node3D
 var _last_pose := Transform3D.IDENTITY
 var _had_draw := false
+var _arrow: Node2D
 
 
 func _ready() -> void:
@@ -22,6 +23,10 @@ func _ready() -> void:
 	offset_top = 12.0
 	offset_bottom = MAP_SIZE.y + 12.0
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Keep the authored road, marks and label cached while only the car moves.
+	_arrow = Node2D.new()
+	add_child(_arrow)
+	_arrow.draw.connect(_draw_arrow)
 
 
 func _process(_delta: float) -> void:
@@ -32,7 +37,7 @@ func _process(_delta: float) -> void:
 	if not _had_draw or not pose.is_equal_approx(_last_pose):
 		_last_pose = pose
 		_had_draw = true
-		queue_redraw()
+		_arrow.queue_redraw()
 
 
 func _draw() -> void:
@@ -46,13 +51,16 @@ func _draw() -> void:
 		draw_circle(_project(mark), 2.6, Color("#d4a85f"), true, -1.0, true)
 	draw_circle(_project(overview), 3.6, Color("#83becd"), true, -1.0, true)
 	draw_string(ThemeDB.fallback_font, Vector2(7, 15), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#ddd4bd"))
+
+
+func _draw_arrow() -> void:
 	if not is_instance_valid(car):
 		return
 	var center := _project(car.global_position).clamp(Vector2(7, 7), MAP_SIZE - Vector2(7, 7))
 	var forward := -car.global_transform.basis.z
 	var heading := Vector2(forward.z, -forward.x).normalized()
 	var side := heading.orthogonal()
-	draw_colored_polygon(PackedVector2Array([
+	_arrow.draw_colored_polygon(PackedVector2Array([
 		center + heading * 6.5, center - heading * 4.5 + side * 4.0,
 		center - heading * 2.0, center - heading * 4.5 - side * 4.0,
 	]), Color("#eee8d8"))
