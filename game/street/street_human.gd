@@ -2329,6 +2329,19 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				var angle := TAU * step / sides
 				smooth_normals[ring_index * angular_slots + step] = _profile_contour_normal(
 					rings, ring_index, angle, bounds, sculpt, relief)
+	# Each ring's vertices (including its cap) have the same exact skin
+	# inputs. Build the packed attributes once per ring, not per vertex.
+	var skinned := not skin_weights.is_empty()
+	var ring_bones: Array[PackedInt32Array] = []
+	var ring_weights: Array[PackedFloat32Array] = []
+	if skinned:
+		ring_bones.resize(rings.size())
+		ring_weights.resize(rings.size())
+		for ring_index in rings.size():
+			var lower := skin_weights[ring_index]
+			var cuff := seam[ring_index] if not seam.is_empty() else 0.0
+			ring_bones[ring_index] = PackedInt32Array([0, 1, 2 if cuff > 0.0 else 0, 0])
+			ring_weights[ring_index] = PackedFloat32Array([1.0 - lower - cuff, lower, cuff, 0.0])
 	for row in rings.size() - 1:
 		for side in sides:
 			var a := TAU * side / sides
@@ -2364,8 +2377,9 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 				var height_uv := inverse_lerp(bounds.x, bounds.y, atlas_y)
 				var u := angle / TAU
 				surface.set_uv(Vector2(0.5 - u if mirror_uv else u, 1.0 - height_uv))
-				if not skin_weights.is_empty():
-					_limb_weights(surface, skin_weights[ring_index], seam[ring_index] if not seam.is_empty() else 0.0)
+				if skinned:
+					surface.set_bones(ring_bones[ring_index])
+					surface.set_weights(ring_weights[ring_index])
 				surface.add_vertex(vertices[i] + offset)
 	# Flat soles/caps, with separate normals from the shaded contour.
 	for end: int in [0, rings.size() - 1]:
@@ -2393,8 +2407,9 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			for point in points:
 				surface.set_normal(cap_normal)
 				surface.set_uv(Vector2(0.50, 0.95 if end == 0 else 0.05))
-				if not skin_weights.is_empty():
-					_limb_weights(surface, skin_weights[end], seam[end] if not seam.is_empty() else 0.0)
+				if skinned:
+					surface.set_bones(ring_bones[end])
+					surface.set_weights(ring_weights[end])
 				var cap_center := Vector3.RIGHT * curl if end == 0 else Vector3.ZERO
 				surface.add_vertex(point + offset + cap_center)
 
