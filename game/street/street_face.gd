@@ -28,6 +28,23 @@ static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
 
 
 static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> ArrayMesh:
+	for entry in _samples:
+		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
+			return _mesh_from_samples(entry.arrays)
+	var arrays := _painted_shell(jaw, nose, character, complexion)
+	if _samples.size() >= FACE_SAMPLE_LIMIT:
+		_samples.pop_front()
+	_samples.append({"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays})
+	return _mesh_from_samples(arrays)
+
+
+static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
+	var resource := ArrayMesh.new()
+	resource.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return resource
+
+
+static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var samples := _surface_samples(jaw, nose, character, complexion)
@@ -52,13 +69,10 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 			builder.set_color(complexion)
 			builder.add_vertex(p)
 	builder.index()
-	return builder.commit()
+	return builder.commit_to_arrays()
 
 
 static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
-	for entry in _samples:
-		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
-			return entry
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -102,13 +116,8 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 			pigments[idx] = _complexion(p, angle, character, complexion)
 	var cap := points.slice(sample_count - SEGMENTS)
 	var crown := rings[-1]
-	var result := {"jaw": jaw, "nose": nose, "character": character, "complexion": complexion,
-		"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
+	return {"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
 		"crown": cap, "center": Vector3(0.0, crown.x, crown.w)}
-	if _samples.size() >= FACE_SAMPLE_LIMIT:
-		_samples.pop_front()
-	_samples.append(result)
-	return result
 
 
 static func horizontal_bands(triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:

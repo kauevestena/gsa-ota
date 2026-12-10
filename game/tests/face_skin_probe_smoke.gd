@@ -45,6 +45,10 @@ func _run() -> void:
 		push_error("Reused face index changed bands, columns, or eviction")
 		quit(1)
 		return
+	if not _check_face_shell_cache():
+		push_error("Face shell cache changed the exact geometry, palette, mesh ownership or eviction")
+		quit(1)
+		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -168,3 +172,33 @@ func _check_reused_index() -> bool:
 		and after.get("_bands") == original.get("_bands")
 		and after.get("_bounds") == original.get("_bounds")
 		and after.sample(sample, 0.0012) == fitted)
+
+
+func _check_face_shell_cache() -> bool:
+	Face._samples.clear()
+	var hue := Color("#97664e")
+	var first := Face.mesh(0.95, 1.02, 3, hue)
+	var repeat := Face.mesh(0.95, 1.02, 3, hue)
+	var different_paint := Face.mesh(0.95, 1.02, 3, Color("#b78661"))
+	var different_jaw := Face.mesh(1.07, 1.02, 3, hue)
+	if (not _same_shell(first, repeat) or first == repeat
+			or first.get_faces() != different_paint.get_faces()
+			or first.surface_get_arrays(0)[Mesh.ARRAY_COLOR] == different_paint.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			or first.get_faces() == different_jaw.get_faces()):
+		return false
+	for id in Face.FACE_SAMPLE_LIMIT:
+		Face.mesh(0.87 + id * 0.03, 1.08, id % 6, Color.WHITE)
+	if Face._samples.size() != Face.FACE_SAMPLE_LIMIT:
+		return false
+	for entry in Face._samples:
+		if entry.jaw == 0.95 and entry.nose == 1.02 and entry.character == 3 and entry.complexion == hue:
+			return false
+	var after := Face.mesh(0.95, 1.02, 3, hue)
+	return after != first and _same_shell(first, after)
+
+
+func _same_shell(a: ArrayMesh, b: ArrayMesh) -> bool:
+	return a.get_surface_count() == 1 and b.get_surface_count() == 1 \
+		and a.get_aabb() == b.get_aabb() and a.surface_get_format(0) == b.surface_get_format(0) \
+		and a.surface_get_arrays(0) == b.surface_get_arrays(0) \
+		and a.get_faces() == b.get_faces() and Face.neck_rim(a) == Face.neck_rim(b)
