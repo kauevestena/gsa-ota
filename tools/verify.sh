@@ -37,6 +37,9 @@ run() {
 run import.log "$godot" --headless --path "$root/game" --editor --import
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
+run road-audio-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_road_scrub.gd" -- "$runtime/road_scrub.pcm"
+cmp "$root/game/street/road_scrub.pcm" "$runtime/road_scrub.pcm"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 "$python" "$spec/tools/check_camera.py"
