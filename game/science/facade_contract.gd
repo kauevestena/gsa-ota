@@ -9,6 +9,7 @@ const REWARD := 400
 const MAX_OBSERVATIONS := 120
 
 var _observations: Dictionary = {}
+var _cached_product: Dictionary = {}
 var _settled := false
 
 
@@ -23,10 +24,19 @@ func submit(observation: Dictionary) -> String:
 	if _observations.size() >= MAX_OBSERVATIONS:
 		return "observation_limit"
 	_observations[id] = observation.duplicate(true)
+	_cached_product.clear()
 	return "accepted"
 
 
 func process() -> Dictionary:
+	# The measured product depends only on retained observations, not
+	# on the reward ledger. Never expose cached arrays to callers.
+	if _cached_product.is_empty():
+		_cached_product = _process_observations()
+	return _cached_product.duplicate(true)
+
+
+func _process_observations() -> Dictionary:
 	var points: Dictionary = {}
 	var area := 0
 	var cell_ids: Dictionary = {}
@@ -95,6 +105,7 @@ func restore_json(serialized: String) -> bool:
 	if saved.settled and accepted.size() < 2 * FEATURES.size():
 		return false
 	_observations = accepted
+	_cached_product.clear()
 	_settled = saved.settled
 	return true
 
