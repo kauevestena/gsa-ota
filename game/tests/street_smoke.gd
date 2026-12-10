@@ -5,6 +5,7 @@ const BoardingWait = preload("res://tests/boarding_wait.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
 const Street = preload("res://street/street.gd")
+const WardrobeGrain = preload("res://street/street_wardrobe.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const SatchelCheck = preload("res://tests/street_satchel_check.gd")
@@ -28,7 +29,8 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
-	if not _verify_batched_street_winding() or not _verify_first_frontage_indexing():
+	if not _verify_batched_street_winding() or not _verify_first_frontage_indexing() \
+			or not _verify_torso_grain_strip():
 		quit(1)
 		return
 	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
@@ -135,6 +137,29 @@ func _verify_first_frontage_indexing() -> bool:
 		var actual := street._indexed_frontage_boxes(boxes)
 		if reference != actual:
 			push_error("Indexed frontage changed vertex order, UVs, normals or exact welded triangles")
+			return false
+	return true
+
+
+func _verify_torso_grain_strip() -> bool:
+	for pigment: Color in [Color("#646851"), Color("#84754d"), Color("#536267"),
+			Color("#735049"), Color("#3a625d"), Color("#585e53"), Color(0.33472, 0.61942, 0.45191)]:
+		var original := Image.create(96, 96, false, Image.FORMAT_RGB8)
+		var tones := PackedColorArray()
+		tones.resize(19)
+		# Reproduce the per-pixel grain formula independently of the strip,
+		# including its exact blended colors and final partial column block.
+		for y in 96:
+			var fade := 0.044 * sin(PI * y / 96.0)
+			for value in 19:
+				var grain := (float(value) - 9.0) / 350.0
+				tones[value] = pigment.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
+			for x in 96:
+				original.set_pixel(x, y, tones[(x * 29 + y * 37 + x * y * 7) % 19])
+		var strip := WardrobeGrain._torso_grain_image(pigment)
+		if strip.get_size() != original.get_size() or strip.get_format() != original.get_format() \
+				or strip.get_data() != original.get_data():
+			push_error("Torso strip did not preserve the original garment grain bytes")
 			return false
 	return true
 
