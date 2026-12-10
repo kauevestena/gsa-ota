@@ -80,26 +80,28 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 	points.resize(sample_count)
 	normals.resize(sample_count)
 	pigments.resize(sample_count)
+	# Normals reference the exact neighboring ring positions that are
+	# already used to build faces, so sample the whole grid first.
 	for row in rings.size():
+		for step in SEGMENTS:
+			points[row * SEGMENTS + step] = _point(rings[row], TAU * step / SEGMENTS, nose, character)
+	for row in rings.size():
+		var next := mini(row + 1, rings.size() - 1) * SEGMENTS
+		var prev := maxi(row - 1, 0) * SEGMENTS
 		for step in SEGMENTS:
 			var idx := row * SEGMENTS + step
 			var angle := TAU * step / SEGMENTS
-			var p := _point(rings[row], angle, nose, character)
-			points[idx] = p
+			var p := points[idx]
 			var tangent := _point(rings[row], angle + 0.002, nose, character) - _point(rings[row], angle - 0.002, nose, character)
-			var across := _point(rings[mini(row + 1, rings.size() - 1)], angle, nose, character) - \
-				_point(rings[maxi(row - 1, 0)], angle, nose, character)
+			var across := points[next + step] - points[prev + step]
 			if row == 0:
 				# Continue the jaw slope into the throat.
 				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
 				across = across.normalized() + (p - below).normalized()
 			normals[idx] = across.cross(tangent).normalized()
 			pigments[idx] = _complexion(p, angle, character, complexion)
-	var cap := PackedVector3Array()
-	cap.resize(SEGMENTS)
+	var cap := points.slice(sample_count - SEGMENTS)
 	var crown := rings[-1]
-	for step in SEGMENTS:
-		cap[step] = _point(crown, TAU * step / SEGMENTS, nose, character)
 	var result := {"jaw": jaw, "nose": nose, "character": character, "complexion": complexion,
 		"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
 		"crown": cap, "center": Vector3(0.0, crown.x, crown.w)}
