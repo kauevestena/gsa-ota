@@ -23,6 +23,11 @@ var _glass: StandardMaterial3D
 var _steel: StandardMaterial3D
 var _trim: StandardMaterial3D
 var _paint: StandardMaterial3D
+const GRAIN_SIZE := 64
+const GRAIN_CACHE_LIMIT := 16
+# Keep the CPU mip bytes, not textures: each street still uploads fresh RIDs.
+static var _grain_mip_bytes: Dictionary[float, PackedByteArray] = {}
+
 var _raw_grain: Image
 var _grain_textures: Dictionary = {}
 var _batch_buckets: Dictionary = {}
@@ -921,22 +926,32 @@ func _grain_texture(grain: float) -> ImageTexture:
 	var key := roundi(grain * 1000.0)
 	if _grain_textures.has(key):
 		return _grain_textures[key]
+	var image := _grain_image(grain)
+	var tex := ImageTexture.create_from_image(image)
+	_grain_textures[key] = tex
+	return tex
+
+
+func _grain_image(grain: float) -> Image:
+	if _grain_mip_bytes.has(grain):
+		return Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, true, Image.FORMAT_RGB8, _grain_mip_bytes[grain])
 	if _raw_grain == null:
 		var noise := FastNoiseLite.new()
 		noise.seed = 149
 		noise.frequency = 0.25
-		_raw_grain = noise.get_seamless_image(64, 64)
+		_raw_grain = noise.get_seamless_image(GRAIN_SIZE, GRAIN_SIZE)
 	var raw := _raw_grain
-	var image := Image.create_empty(64, 64, false, Image.FORMAT_RGB8)
-	for y in 64:
-		for x in 64:
+	var image := Image.create_empty(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_RGB8)
+	for y in GRAIN_SIZE:
+		for x in GRAIN_SIZE:
 			var t := raw.get_pixel(x, y).r
 			var v := lerpf(1.0 - grain, 1.0, t)
 			image.set_pixel(x, y, Color(v, v, v))
 	image.generate_mipmaps()
-	var tex := ImageTexture.create_from_image(image)
-	_grain_textures[key] = tex
-	return tex
+	if _grain_mip_bytes.size() >= GRAIN_CACHE_LIMIT:
+		_grain_mip_bytes.erase(_grain_mip_bytes.keys()[0])
+	_grain_mip_bytes[grain] = image.get_data()
+	return image
 
 
 func _begin_building_batch() -> void:
