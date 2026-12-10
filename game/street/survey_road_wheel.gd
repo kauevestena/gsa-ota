@@ -7,6 +7,9 @@ const OUTER_FACE := 0.12
 const SHOULDER := 0.085
 const SIDEWALL_RADIUS := 0.315
 const ATLAS_SIZE := 128
+const COVER_BANK_PATH := "res://street/survey_wheel_cover.zst"
+# 128x128 RGB8 plus its full mip chain down to 1x1.
+const COVER_MIP_BYTES := 65_535
 
 static var _mesh: ArrayMesh
 static var _finish: StandardMaterial3D
@@ -82,6 +85,16 @@ static func _uv(point: Vector3) -> Vector2:
 
 
 static func _build_cover() -> ImageTexture:
+	var packed := FileAccess.get_file_as_bytes(COVER_BANK_PATH) if FileAccess.file_exists(COVER_BANK_PATH) else PackedByteArray()
+	if not packed.is_empty():
+		var bytes := packed.decompress(COVER_MIP_BYTES, FileAccess.COMPRESSION_ZSTD)
+		if bytes.size() == COVER_MIP_BYTES:
+			return ImageTexture.create_from_image(Image.create_from_data(
+				ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, bytes))
+	return ImageTexture.create_from_image(_paint_cover())
+
+
+static func _paint_cover() -> Image:
 	var image := Image.create_empty(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGB8)
 	var rubber := Color("#333630")
 	var steel := Color("#8e948b")
@@ -114,7 +127,7 @@ static func _build_cover() -> ImageTexture:
 			color = color.lerp(Color("#30352f"), 1.0 - smoothstep(0.026, 0.057, valve))
 			image.set_pixel(x, y, color)
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return image
 
 
 static func _band(value: float, center: float, width: float) -> float:
