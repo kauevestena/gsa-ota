@@ -7,21 +7,27 @@ const CURB_MARK := Vector3(16.54, 0.67, -11.62)
 const COACH_PAINT := Color("#929c83")
 const WING := Color("#647467")
 
+static var _van_samples: Array = []
+
 
 func make_van() -> StaticBody3D:
-	_paint = COACH_PAINT
-	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_body(false, false)
-	_cargo_shell()
-	_van_ends()
-	for side: float in [-1.0, 1.0]:
-		_side_mirror(side, false, true)
-		for axle in AXLES:
-			_wheel(side, axle, false)
+	if _van_samples.is_empty():
+		_paint = COACH_PAINT
+		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_body(false, false)
+		_cargo_shell()
+		_van_ends()
+		for side: float in [-1.0, 1.0]:
+			_side_mirror(side, false, true)
+			for axle in AXLES:
+				_wheel(side, axle, false)
+		_surface.index()
+		_van_samples = _surface.commit_to_arrays()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _van_samples)
 	var shell := MeshInstance3D.new()
+	shell.mesh = mesh
 	shell.name = "PanelVanBody"
-	_surface.index()
-	shell.mesh = _surface.commit()
 	var skin := StandardMaterial3D.new()
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true

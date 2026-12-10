@@ -2,6 +2,7 @@ extends "res://tests/drive_loop_smoke.gd"
 ## Authentic keyboard walking and driving. Headless covers the original
 ## route; optional renderer review begins from a staged East Street mark.
 
+const Pickup = preload("res://street/street_service_pickup.gd")
 const WALK_MARK := Vector3(19.56, 0.93, 15.28)
 const WALK_SIDE := Vector3(15.08, 0.93, 14.68)
 const PARKING := Vector3(16.56, 0.67, 10.8)
@@ -24,6 +25,8 @@ func _run() -> void:
 	await _street()
 	var pickup := current_scene.get_node_or_null("DepotServicePickup") as StaticBody3D
 	if not _stock and not _verify_pickup(pickup):
+		return
+	if not _stock and not _verify_rebuilt_body(pickup):
 		return
 	var walker := current_scene.get_node("Walker") as CharacterBody3D
 	if not _stock and not _short_review:
@@ -125,6 +128,26 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 	print("GSA_OTA_DEPOT_PICKUP_PASS")
 	quit()
+
+
+func _verify_rebuilt_body(original: StaticBody3D) -> bool:
+	var rebuilt := Pickup.new().make_pickup()
+	var original_mesh := original.get_node("ServicePickupBody") as MeshInstance3D
+	var rebuilt_mesh := rebuilt.get_node("ServicePickupBody") as MeshInstance3D
+	var original_box := original.get_child(1) as CollisionShape3D
+	var rebuilt_box := rebuilt.get_child(1) as CollisionShape3D
+	var equal: bool = original_mesh.mesh != rebuilt_mesh.mesh \
+		and original_mesh.mesh.surface_get_arrays(0) == rebuilt_mesh.mesh.surface_get_arrays(0) \
+		and original_mesh.mesh.get_aabb() == rebuilt_mesh.mesh.get_aabb() \
+		and original_mesh.material_override != rebuilt_mesh.material_override \
+		and original_mesh.material_override.albedo_texture == rebuilt_mesh.material_override.albedo_texture \
+		and original_box.transform == rebuilt_box.transform \
+		and original_box.shape != rebuilt_box.shape \
+		and original_box.shape.size == rebuilt_box.shape.size
+	rebuilt.free()
+	if not equal:
+		_fail("Parked shell rebuild changed geometry, material or collision ownership")
+	return equal
 
 
 func _street() -> void:
