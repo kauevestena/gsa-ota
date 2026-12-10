@@ -30,9 +30,14 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	var delivery := style == Style.DELIVERY
 	var hatch := style == Style.HATCHBACK or delivery
 	var wagon := style == Style.WAGON
-	_body(hatch, not wagon, style == Style.HATCHBACK, delivery)
+	# Coachbuilt fleet paint: aged petrol steel below a dusty ivory cab
+	# and cargo cap. Keep the stock pressed parcel panels as their own tone.
 	if delivery:
-		_delivery_cabin()
+		_paint = paint.lerp(Color("#3a5e62"), 0.69)
+	_body(hatch, not wagon, style == Style.HATCHBACK, delivery)
+	_paint = paint
+	if delivery:
+		_delivery_cabin(paint.lerp(Color("#c9b69a"), 0.78))
 	else:
 		_greenhouse(hatch, wagon)
 	_fascia(hatch, wagon, delivery)
@@ -307,7 +312,7 @@ func _lower_edge(at: Vector2, z: float, side: float) -> Vector3:
 	return Vector3((at.x - inward) * side, rise, z)
 
 
-func _delivery_cabin() -> void:
+func _delivery_cabin(cap_paint: Color) -> void:
 	# A short commercial body on the hatchback floor and wheelbase.
 	# The cabin and empty panel quarters share the ambient material.
 	var deck := 0.264
@@ -322,12 +327,12 @@ func _delivery_cabin() -> void:
 	var roof := PackedVector3Array([
 		Vector3(-0.590, 0.924, -0.60), Vector3(0.590, 0.924, -0.60),
 		Vector3(0.610, 0.924, 1.61), Vector3(-0.610, 0.924, 1.61)])
-	_paint_quad(roof[0], roof[1], roof[2], roof[3], _paint.lightened(0.125), Vector3.UP)
+	_paint_quad(roof[0], roof[1], roof[2], roof[3], cap_paint.lightened(0.125), Vector3.UP)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
 		var return_normal := (outward + Vector3.UP).normalized()
-		var coat := _paint.lightened(0.086)
+		var coat := cap_paint.lightened(0.086)
 		_delivery_roof_return(eave[edge], eave[next], roof[next], coat, return_normal)
 		_delivery_roof_return(eave[edge], roof[next], roof[edge], coat, return_normal)
 		var a := sill[edge]
@@ -335,7 +340,7 @@ func _delivery_cabin() -> void:
 		var c := eave[next]
 		var d := eave[edge]
 		if edge == 0:
-			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT)
+			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT, false, Vector2(-1.0, -1.0), 0, cap_paint)
 		elif edge % 2 == 1:
 			# A single framed door window, then fully opaque cargo panels.
 			var low_front := a if edge == 1 else b
@@ -346,16 +351,16 @@ func _delivery_cabin() -> void:
 			var door_end := Vector3(0.744 * side, deck, -1.02).lerp(low_rear, 0.43)
 			var pillar_end := Vector3(0.670 * side, high_front.y, -0.52).lerp(high_rear, 0.40)
 			_window(low_front, door_end, pillar_end, high_front, outward, 0.10,
-				Glass.Pane.SIDE_FRONT, edge == 3)
-			_cargo_panel(door_end, low_rear, high_rear, pillar_end, outward)
+				Glass.Pane.SIDE_FRONT, edge == 3, Vector2(-1.0, -1.0), 0, cap_paint)
+			_cargo_panel(door_end, low_rear, high_rear, pillar_end, outward, cap_paint)
 		else:
 			# Rear barn doors and a central dark shut line at the same surface.
 			var low0 := a.lerp(b, 0.494)
 			var low1 := a.lerp(b, 0.506)
 			var high0 := d.lerp(c, 0.494)
 			var high1 := d.lerp(c, 0.506)
-			_cargo_leaf(a, low0, high0, d, outward)
-			_cargo_leaf(low1, b, c, high1, outward)
+			_cargo_leaf(a, low0, high0, d, outward, cap_paint)
+			_cargo_leaf(low1, b, c, high1, outward, cap_paint)
 			_quad(low0, low1, high1, high0, TRIM, outward)
 
 
@@ -374,7 +379,7 @@ func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outw
 		_surface.add_vertex(point)
 
 
-func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, cap_paint: Color) -> void:
 	# Two blank steel cargo flanks remain; only the rear leaves have an
 	# inset sight panel above the load. Retain 14 triangles per leaf and
 	# the original opaque material. The tint is painted, not live glass.
@@ -389,18 +394,18 @@ func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector
 	var top_b := c.lerp(d, 0.17).lerp(b.lerp(a, 0.17), 0.17) + inset
 	var split_a := low_a.lerp(top_a, 0.28)
 	var split_b := low_b.lerp(top_b, 0.28)
-	_quad(a, b, base_b, base_a, _paint, outward)
+	_quad(a, b, base_b, base_a, cap_paint, outward)
 	_quad(base_a, base_b, step_b, step_a, TRIM, outward)
-	_quad(step_b, c, top_b, low_b, _paint, outward)
-	_quad(c, d, top_a, top_b, _paint.darkened(0.10), outward)
-	_quad(d, step_a, low_a, top_a, _paint, outward)
+	_quad(step_b, c, top_b, low_b, cap_paint, outward)
+	_quad(c, d, top_a, top_b, cap_paint.darkened(0.10), outward)
+	_quad(d, step_a, low_a, top_a, cap_paint, outward)
 	_quad(low_a, low_b, split_b, split_a, _paint.lerp(Color("#bab29c"), 0.69), outward)
 	_tinted_quad([split_a, split_b, top_b, top_a],
 		PackedColorArray([Glass.DARK_GLASS, Glass.DARK_GLASS, Glass.SKY_GLASS.darkened(0.15),
 			Glass.SKY_GLASS.darkened(0.15)]), outward)
 
 
-func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3) -> void:
+func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, cap_paint: Color) -> void:
 	# Stamped inset and wide dark rub strip; still one opaque paint surface.
 	var strip_base_a := a.lerp(d, 0.16)
 	var strip_base_b := b.lerp(c, 0.16)
@@ -411,12 +416,12 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	var rim_c := c.lerp(d, 0.08).lerp(b.lerp(a, 0.08), 0.17)
 	var rim_d := d.lerp(c, 0.08).lerp(a.lerp(b, 0.08), 0.17)
 	var inset := -outward * 0.009
-	_quad(a, b, strip_base_b, strip_base_a, _paint, outward)
+	_quad(a, b, strip_base_b, strip_base_a, cap_paint, outward)
 	_quad(strip_base_a, strip_base_b, strip_top_b, strip_top_a, TRIM, outward)
-	_quad(strip_top_a, strip_top_b, rim_b + inset, rim_a + inset, _paint.lightened(0.06), outward)
-	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, _paint, outward)
-	_quad(c, d, rim_d + inset, rim_c + inset, _paint.darkened(0.10), outward)
-	_quad(d, strip_top_a, rim_a + inset, rim_d + inset, _paint, outward)
+	_quad(strip_top_a, strip_top_b, rim_b + inset, rim_a + inset, cap_paint.lightened(0.06), outward)
+	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, cap_paint, outward)
+	_quad(c, d, rim_d + inset, rim_c + inset, cap_paint.darkened(0.10), outward)
+	_quad(d, strip_top_a, rim_a + inset, rim_d + inset, cap_paint, outward)
 	# A softly faded solid panel gives the work van a two-tone flank.
 	# Leave the barn doors, jambs, rubber strip and metal relief alone.
 	var panel := _paint.darkened(0.055)
@@ -596,7 +601,9 @@ func _wagon_roof_bars() -> void:
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false,
-		side_insets := Vector2(-1.0, -1.0), compact_aft := 0) -> void:
+		side_insets := Vector2(-1.0, -1.0), compact_aft := 0,
+		frame_paint := Color.TRANSPARENT) -> void:
+	var rim_paint := frame_paint if frame_paint.a > 0.0 else _paint
 	var near_inset := inset if side_insets.x < 0.0 else side_insets.x
 	var far_inset := inset if side_insets.y < 0.0 else side_insets.y
 	var lower_a := a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
@@ -629,9 +636,9 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		upper_a = d.lerp(c, near_inset).lerp(old_a.lerp(old_b, near_inset), 0.09)
 		upper_b = c.lerp(d, far_inset).lerp(old_b.lerp(old_a, far_inset), 0.09)
 	_quad(a, b, lower_b, lower_a, TRIM, outward)
-	_quad(a, lower_a, upper_a, d, _paint, outward)
-	_quad(lower_b, b, c, upper_b, _paint, outward)
-	_quad(upper_a, upper_b, c, d, _paint.lightened(0.047), outward)
+	_quad(a, lower_a, upper_a, d, rim_paint, outward)
+	_quad(lower_b, b, c, upper_b, rim_paint, outward)
+	_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
 	var ta := Glass.texcoord(pane, Vector2(0, 1), mirror)
 	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
 	var tc := Glass.texcoord(pane, Vector2(1, 0), mirror)
