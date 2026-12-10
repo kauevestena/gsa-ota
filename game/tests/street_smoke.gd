@@ -4,6 +4,7 @@ const BoardingWait = preload("res://tests/boarding_wait.gd")
 
 const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
+const Street = preload("res://street/street.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const SatchelCheck = preload("res://tests/street_satchel_check.gd")
@@ -27,7 +28,7 @@ func _run() -> void:
 	var starting_walk := pedestrian.position
 	var traffic: CharacterBody3D = current_scene.get_node("TrafficEast")
 	var traffic_start := traffic.position
-	if not _verify_batched_street_winding():
+	if not _verify_batched_street_winding() or not _verify_first_frontage_indexing():
 		quit(1)
 		return
 	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
@@ -114,6 +115,28 @@ func _run() -> void:
 	print("GSA_OTA_STREET_WALKED")
 	print("GSA_OTA_STREET_DROVE")
 	quit()
+
+
+func _verify_first_frontage_indexing() -> bool:
+	var street := current_scene as Street
+	var groups: Array = Street._frontage_arrays.keys()
+	if groups.is_empty():
+		push_error("Expected actual authored frontage batches")
+		return false
+	var cube := [Transform3D.IDENTITY, Vector3(2, 3, 4), 1.0]
+	var touching := [Transform3D(Basis.IDENTITY, Vector3(2, 0, 0)), Vector3(2, 3, 4), 1.0]
+	var tilted := [Transform3D(Basis(Vector3.UP, 0.077), Vector3(1, 2, -5)), Vector3(1.3, 0.7, 2.1), 0.32]
+	var flat := [Transform3D(Basis.from_scale(Vector3(2, 0, 2)), Vector3.ZERO), Vector3.ONE, 1.0]
+	groups.append([cube, touching])
+	groups.append([tilted, cube, tilted])
+	groups.append([flat, cube])
+	for boxes in groups:
+		var reference := street._reference_box_arrays(boxes)
+		var actual := street._indexed_frontage_boxes(boxes)
+		if reference != actual:
+			push_error("Indexed frontage changed vertex order, UVs, normals or exact welded triangles")
+			return false
+	return true
 
 
 func _verify_survey_receiver(car: SurveyCar) -> bool:

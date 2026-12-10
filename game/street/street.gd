@@ -32,6 +32,12 @@ var _raw_grain: Image
 var _grain_textures: Dictionary = {}
 const FRONTAGE_BATCH_LIMIT := 128
 const FRONTAGE_SAMPLE_BYTES := 1_572_864
+# Face corners in the original first-use vertex order. Adjacent faces
+# use different flat normals, even when their positions are shared.
+const FRONTAGE_FACE_CORNERS := [[4, 7, 5, 6], [1, 2, 0, 3], [5, 3, 1, 7],
+	[0, 6, 4, 2], [6, 3, 7, 2], [0, 5, 1, 4]]
+const FRONTAGE_FACE_NORMALS := [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT,
+	Vector3.LEFT, Vector3.UP, Vector3.DOWN]
 static var _frontage_arrays: Dictionary = {}
 static var _frontage_bytes := 0
 
@@ -1010,12 +1016,7 @@ func _frontage_samples(boxes: Array) -> Array:
 	# sizes, and UV scales. The visible mesh/material stays scene-local.
 	if _frontage_arrays.has(boxes):
 		return _frontage_arrays[boxes]["arrays"]
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for box in boxes:
-		_append_box_surface(builder, box[0], box[1], box[2])
-	builder.index()
-	var arrays := builder.commit_to_arrays()
+	var arrays := _indexed_frontage_boxes(boxes)
 	var bytes: int = (arrays[Mesh.ARRAY_VERTEX].size() + arrays[Mesh.ARRAY_NORMAL].size()) * 12 \
 		+ arrays[Mesh.ARRAY_TEX_UV].size() * 8 + arrays[Mesh.ARRAY_INDEX].size() * 4
 	if bytes > FRONTAGE_SAMPLE_BYTES:
@@ -1027,6 +1028,71 @@ func _frontage_samples(boxes: Array) -> Array:
 	_frontage_arrays[boxes] = {"arrays": arrays, "bytes": bytes}
 	_frontage_bytes += bytes
 	return arrays
+
+func _indexed_frontage_boxes(boxes: Array) -> Array:
+	var used: Dictionary[Vector3, bool] = {}
+	var points := PackedVector3Array()
+	for box in boxes:
+		var xf: Transform3D = box[0]
+		var h: Vector3 = box[1] * 0.5
+		if not h.is_finite() or not absf(xf.basis.determinant()) > 0.0001:
+			return _reference_box_arrays(boxes)
+		for corner in 8:
+			var p := xf * Vector3(h.x if corner & 1 else -h.x,
+				h.y if corner & 2 else -h.y, h.z if corner & 4 else -h.z)
+			if not p.is_finite() or used.has(p):
+				# Exact SurfaceTool welding for touching or degenerate boxes.
+				return _reference_box_arrays(boxes)
+			used[p] = true
+			points.append(p)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	vertices.resize(boxes.size() * 24)
+	normals.resize(vertices.size())
+	uvs.resize(vertices.size())
+	indices.resize(boxes.size() * 36)
+	for box_id in boxes.size():
+		var box: Array = boxes[box_id]
+		var xf: Transform3D = box[0]
+		var scale: float = box[2]
+		for face_id in 6:
+			var n: Vector3 = xf.basis * FRONTAGE_FACE_NORMALS[face_id]
+			var side := absf(n.x) > 0.7
+			var front := absf(n.z) > 0.7
+			var verts := box_id * 24 + face_id * 4
+			var tris := box_id * 36 + face_id * 6
+			for corner in 4:
+				var pos := points[box_id * 8 + FRONTAGE_FACE_CORNERS[face_id][corner]]
+				vertices[verts + corner] = pos
+				normals[verts + corner] = n
+				uvs[verts + corner] = (Vector2(pos.z, pos.y) if side else (Vector2(pos.x, pos.y)
+					if front else Vector2(pos.x, pos.z))) * scale
+			indices[tris] = verts
+			indices[tris + 1] = verts + 1
+			indices[tris + 2] = verts + 2
+			indices[tris + 3] = verts
+			indices[tris + 4] = verts + 3
+			indices[tris + 5] = verts + 1
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
+
+
+func _reference_box_arrays(boxes: Array) -> Array:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for box in boxes:
+		_append_box_surface(builder, box[0], box[1], box[2])
+	builder.index()
+	var arrays := builder.commit_to_arrays()
+	return arrays
+
 
 func _uv_box(parent: Node3D, center: Vector3, size: Vector3,
 		material: StandardMaterial3D, solid: bool = false, tex_scale: float = 1.0) -> MeshInstance3D:
