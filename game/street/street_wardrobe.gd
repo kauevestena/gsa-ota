@@ -29,13 +29,24 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
 	var crease := base.lightened(0.13)
+	var front := PackedFloat64Array()
+	for x in 64:
+		front.append(maxf(0.0, 1.0 - absf(float(x) - 48.0) / 17.0))
+	var fade_strength := 0.14 if look == 0 and not surveyor else 0.07
+	# Outside the knee the color only depends on the original grain index.
+	var flat_tones := PackedColorArray()
+	for value in 17:
+		var grain := (float(value) - 8.0) / 420.0
+		flat_tones.append(base.lightened(0.0 + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
 	for y in 80:
+		var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
 		for x in 64:
-			var grain := (float((x * 17 + y * 23 + x * y * 3) % 17) - 8.0) / 420.0
-			var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
-			var front := maxf(0.0, 1.0 - absf(float(x) - 48.0) / 17.0)
-			var fade := knee * front * (0.14 if look == 0 and not surveyor else 0.07)
-			var cloth := base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
+			var value := (x * 17 + y * 23 + x * y * 3) % 17
+			var fade := knee * front[x] * fade_strength
+			var cloth := flat_tones[value]
+			if fade > 0.0:
+				var grain := (float(value) - 8.0) / 420.0
+				cloth = base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
 			if surveyor and y >= 43 and y < 74:
 				cloth = _field_cloth_fold(cloth, x, y)
 			img.set_pixel(x, y, cloth)
@@ -100,15 +111,22 @@ static func track_sleeve_texture(base: Color) -> ImageTexture:
 	# outside seam, leaving one muted piping strip visible front or back.
 	var img := Image.create_empty(64, 96, false, Image.FORMAT_RGB8)
 	var piping := base.lerp(Color("#b8bea4"), 0.83)
+	var tones := PackedColorArray()
+	tones.resize(13)
 	for y in 96:
+		if y >= 90:
+			img.fill_rect(Rect2i(0, y, 64, 1), base.darkened(0.18 if y % 2 == 0 else 0.12))
+			continue
+		var wash := 0.032 * sin(PI * y / 96.0)
+		var taper := smoothstep(7.0, 16.0, y) * (1.0 - smoothstep(87.0, 90.0, y))
+		for value in 13:
+			var grain := (float(value) - 6.0) / 520.0
+			tones[value] = base.lightened(wash + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
 		for x in 64:
 			var edge := mini(x, 63 - x)
-			var grain := (float((x * 13 + y * 17 + x * y * 3) % 13) - 6.0) / 520.0
-			var tone := base.lightened(0.032 * sin(PI * y / 96.0) + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
-			if y >= 90:
-				tone = base.darkened(0.18 if y % 2 == 0 else 0.12)
-			elif edge >= 3 and edge <= 6:
-				var taper := smoothstep(7.0, 16.0, y) * (1.0 - smoothstep(87.0, 90.0, y))
+			var value := (x * 13 + y * 17 + x * y * 3) % 13
+			var tone := tones[value]
+			if edge >= 3 and edge <= 6:
 				tone = tone.lerp(piping.darkened(0.13 if edge == 3 or edge == 6 else 0.0), taper)
 			img.set_pixel(x, y, tone)
 	img.generate_mipmaps()
@@ -119,10 +137,10 @@ static func dock_sleeve_texture(base: Color) -> ImageTexture:
 	var ink := _dock_yoke_tone(base)
 	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
 	for y in 48:
+		var faded := 0.06 * smoothstep(9.0, 33.0, y)
+		var shade := 0.13 if y >= 43 else 0.0
 		for x in 48:
 			var thread := float((x * 29 + y * 11 + x * y) % 17 - 8) / 520.0
-			var faded := 0.06 * smoothstep(9.0, 33.0, y)
-			var shade := 0.13 if y >= 43 else 0.0
 			img.set_pixel(x, y, ink.lightened(faded + maxf(thread, 0.0)).darkened(shade + maxf(-thread, 0.0)))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
@@ -221,14 +239,16 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	var vest := shirt.lerp(Color("#97705b"), 0.79)
 	var piping := vest.darkened(0.35)
 	for y in range(2, 89):
+		var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
+		var neck := 10.0 * (1.0 - smoothstep(4.0, 27.0, y))
+		var rear_neck := neck * (1.0 - smoothstep(2.0, 13.0, y))
+		var hem := minf(float(y) - 3.0, 86.0 - y)
 		for x in 96:
 			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-			var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
-			var neck := 10.0 * (1.0 - smoothstep(4.0, 27.0, y))
-			var edge := minf(side - armhole, minf(float(y) - 3.0, 86.0 - y))
+			var edge := minf(side - armhole, hem)
 			var front := x >= 48
 			var center := absf(x - (72.0 if front else 24.0))
-			var neck_depth := neck if front else neck * (1.0 - smoothstep(2.0, 13.0, y))
+			var neck_depth := neck if front else rear_neck
 			if neck_depth > 0.0:
 				edge = minf(edge, center - neck_depth)
 			if edge < -1.0:
