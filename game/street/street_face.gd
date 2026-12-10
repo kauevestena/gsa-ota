@@ -109,11 +109,37 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 	return result
 
 
+static func horizontal_bands(triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:
+	# Horizontal probes keep one height. A conservative half-millimetre
+	# guard preserves grazing rays and the original order inside every band.
+	const HEIGHT := 0.008
+	const GUARD := 0.0005
+	var bands: Dictionary[int, PackedVector3Array] = {}
+	for i in range(0, triangles.size(), 3):
+		var a := triangles[i]
+		var b := triangles[i + 1]
+		var c := triangles[i + 2]
+		var lower := floori((minf(a.y, minf(b.y, c.y)) - GUARD) / HEIGHT)
+		var upper := floori((maxf(a.y, maxf(b.y, c.y)) + GUARD) / HEIGHT)
+		for row in range(lower, upper + 1):
+			var strip: PackedVector3Array = bands.get(row, PackedVector3Array())
+			strip.append(a)
+			strip.append(b)
+			strip.append(c)
+			bands[row] = strip
+	return bands
+
+
+static func at_height(bands: Dictionary[int, PackedVector3Array], height: float) -> PackedVector3Array:
+	return bands.get(floori(height / 0.008), PackedVector3Array())
+
+
 static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> ArrayMesh:
 	# One low-poly strip fitted directly onto the actual rear scalp. Keep
 	# 40 triangles so the six-character cast remains in its old budget.
 	const STEPS := 10
 	const ROW := STEPS + 1
+	var bands := horizontal_bands(scalp)
 	var points := PackedVector3Array()
 	var axes := PackedVector3Array()
 	var tints := PackedColorArray()
@@ -128,8 +154,9 @@ static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> A
 			var center := Vector3(0.0, y, 0.004)
 			var from := center + direction * 0.20
 			var edge := center
-			for i in range(0, scalp.size(), 3):
-				var hit: Variant = Geometry3D.ray_intersects_triangle(from, -direction, scalp[i], scalp[i + 1], scalp[i + 2])
+			var strip := at_height(bands, from.y)
+			for i in range(0, strip.size(), 3):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(from, -direction, strip[i], strip[i + 1], strip[i + 2])
 				if hit is Vector3 and (hit - edge).dot(direction) > 0.0:
 					edge = hit
 			points.append(edge + direction * 0.00305)
