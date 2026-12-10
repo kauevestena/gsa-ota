@@ -90,6 +90,11 @@ static func _build_cover() -> ImageTexture:
 		for x in ATLAS_SIZE:
 			var uv := (Vector2(x + 0.5, y + 0.5) / ATLAS_SIZE - Vector2(0.5, 0.5)) / 0.47
 			var radius := uv.length()
+			# No pigment extends past radius 1. The outer band ends at
+			# 0.965 + 0.021; even the offset valve stays inside 0.674.
+			if radius >= 1.0:
+				image.set_pixel(x, y, rubber)
+				continue
 			var angle := atan2(uv.y, uv.x)
 			var color := rubber
 			# Two faint molded sidewall bands and a weathered satin edge.
