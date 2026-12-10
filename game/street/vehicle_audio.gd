@@ -17,7 +17,7 @@ var _scrub_gain := 0.0
 
 func _ready() -> void:
 	if _waves.is_empty():
-		_waves = [_engine_loop(), _road_loop(), _scrub_loop()]
+		_waves = _vehicle_waves()
 	_engine.stream = _waves[0]
 	_tires.stream = _waves[1]
 	_scrub.name = "CornerScrub"
@@ -58,6 +58,18 @@ func _exit_tree() -> void:
 	_engine.stop()
 	_tires.stop()
 	_scrub.stop()
+
+
+func _vehicle_waves() -> Array[AudioStreamWAV]:
+	# Two generated mono 16-bit sample buffers, road first, scrub second.
+	# Fall back to the original procedure in source-only builds without it.
+	const BANK := "res://street/road_scrub.pcm"
+	const LOOP_BYTES := SAMPLE_RATE * 2
+	if FileAccess.file_exists(BANK):
+		var bytes := FileAccess.get_file_as_bytes(BANK)
+		if bytes.size() == LOOP_BYTES * 2:
+			return [_engine_loop(), _loop(bytes.slice(0, LOOP_BYTES)), _loop(bytes.slice(LOOP_BYTES))]
+	return [_engine_loop(), _road_loop(), _scrub_loop()]
 
 
 func _engine_loop() -> AudioStreamWAV:
