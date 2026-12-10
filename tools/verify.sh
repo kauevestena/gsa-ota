@@ -61,6 +61,9 @@ run footwear-samples.log "$godot" --headless --path "$root/game" --script res://
 grep -Fxq 'GSA_OTA_FOOTWEAR_SURFACES_EXACT_PASS 36' "$evidence/footwear-samples.log"
 run forearm-exact.log "$godot" --headless --path "$root/game" --script res://tests/forearm_exact_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_FOREARM_ARRAYS_PASS 32' "$evidence/forearm-exact.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/forearm-exact.log"; then
+  exit 1
+fi
 "$python" "$spec/tools/check_camera.py"
 revision=$(git -C "$root" rev-parse HEAD)
 rm -f "$evidence/camera-results.json"

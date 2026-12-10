@@ -4,6 +4,10 @@ const Human = preload("res://street/street_human.gd")
 
 func _initialize() -> void:
 	var person := Human.new()
+	# This mesh-only fixture never enters the tree. Own both normally
+	# attached nodes so freeing the fixture also releases their objects.
+	person.add_child(person._body)
+	person.add_child(person._leg_rig)
 	var digest := HashingContext.new()
 	digest.start(HashingContext.HASH_SHA256)
 	var cases := 0
