@@ -96,6 +96,9 @@ const LID_SAMPLE_LIMIT := 16
 const IRIS_SAMPLE_LIMIT := 80
 static var _lid_samples: Dictionary = {}
 static var _iris_samples: Dictionary = {}
+const ARM_SAMPLE_LIMIT := 12
+static var _sleeve_samples: Dictionary = {}
+static var _forearm_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
 var _brows: Array[MeshInstance3D] = []
 var _brow_meshes: Array[ArrayMesh] = []
@@ -322,9 +325,48 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	rig.add_bone("ShoulderSeam")
 	var short := not surveyor and variant == 2
 	var rolled := not surveyor and variant == 4
+
+	var sleeve_key := Vector4i(int(short), int(rolled), int(track), int(track and side < 0.0))
+	if not _sleeve_samples.has(sleeve_key):
+		_keep_arm_samples(_sleeve_samples, sleeve_key, _sleeve_arrays(short, rolled, track, track and side < 0.0))
+	var sleeve := _sampled_arm_form(shoulder, cloth, _sleeve_samples[sleeve_key])
+	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
+	var skin_key := [short, rolled, side]
+	if not _forearm_samples.has(skin_key):
+		_keep_arm_samples(_forearm_samples, skin_key, _forearm_arrays(short, rolled, side))
+	var skin_mesh := _sampled_arm_form(shoulder, complexion, _forearm_samples[skin_key])
+	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
+	return rig
+
+
+static func _keep_arm_samples(cache: Dictionary, key: Variant, arrays: Array) -> void:
+	# Cache only generated attributes. Every resident still gets a fresh
+	# mesh, material instance, Skin, and pose rig, in the original order.
+	if cache.size() >= ARM_SAMPLE_LIMIT:
+		cache.erase(cache.keys()[0])
+	cache[key] = arrays
+
+
+func _sampled_arm_form(parent: Node3D, material: Material, arrays: Array) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.position = Vector3.ZERO
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	part.mesh = mesh
+	part.material_override = material
+	parent.add_child(part)
+	return part
+
+
+func _arm_cuff(short: bool, rolled: bool) -> Vector4:
 	var cuff := Vector4(-0.341, 0.045, 0.044, -0.006) if rolled else Vector4(-0.457, 0.037, 0.039, -0.009)
 	if short:
 		cuff = Vector4(DOCK_TEE_CUFF, 0.057, 0.058, 0.003)
+	return cuff
+
+
+func _sleeve_arrays(short: bool, rolled: bool, track: bool, mirror: bool) -> Array:
+	var cuff := _arm_cuff(short, rolled)
 	var sleeve_rings: Array[Vector4] = [cuff,
 		Vector4(cuff.x + 0.016, cuff.y + 0.003, cuff.z + 0.003, cuff.w)]
 	var sleeve_weights := PackedFloat32Array([0.0, 0.0] if short else [1.0, 1.0])
@@ -358,11 +400,13 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	# Keep the rounded fabric lit continuously across the elbow and shoulder.
 	# Wrap the same outer-seam pattern onto both arms, not the inside of one.
 	_append_profiles(surface, sleeve_rings, 8, sleeve_weights, 2,
-		Vector3.ZERO, 0.0, seam_weights, track and side < 0.0, true)
-	var sleeve := _finish_form(surface, shoulder, Vector3.ZERO, cloth)
-	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
-	# Both surfaces end on exactly the same cuff ring and bone weights.
-	# There's no cap or hidden skin under the sleeve to poke through during a bend.
+		Vector3.ZERO, 0.0, seam_weights, mirror, true)
+	surface.index()
+	return surface.commit_to_arrays()
+
+
+func _forearm_arrays(short: bool, rolled: bool, side: float) -> Array:
+	var cuff := _arm_cuff(short, rolled)
 	var skin_rings: Array[Vector4] = [
 		Vector4(-0.555, 0.016, 0.032, -0.017), Vector4(-0.539, 0.019, 0.034, -0.018),
 		Vector4(-0.519, 0.020, 0.033, -0.017), Vector4(-0.498, 0.024, 0.027, -0.014),
@@ -386,9 +430,8 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1,
 		Vector3.ZERO, 0.0, PackedFloat32Array(), false, true)
 	_hand_digits(skin_surface, side)
-	var skin_mesh := _finish_form(skin_surface, shoulder, Vector3.ZERO, complexion)
-	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
-	return rig
+	skin_surface.index()
+	return skin_surface.commit_to_arrays()
 
 
 func _hand_digits(surface: SurfaceTool, side: float) -> void:
