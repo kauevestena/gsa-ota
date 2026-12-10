@@ -48,6 +48,7 @@ var _cut_shoe_filter: Array[bool] = [false, false]
 var _cut_shoe_ready := false
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
+var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
 var _pace_prior_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _in_stance := [false, false]
@@ -83,6 +84,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_clear_wall_arm()
 	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
 	_cut_shoe_ready = false
@@ -113,6 +115,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_clear_wall_arm()
 	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
 	_cut_shoe_ready = false
@@ -184,6 +187,8 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 
 func _physics_process(delta: float) -> void:
+	if _wall_arm != Vector2.ZERO:
+		_avatar.clear_wall_arm()
 	_avatar.clear_field_vest_check()
 	_avatar.clear_cut_air_shoes()
 	var last_heel_side := _avatar._display_heel_side
@@ -259,6 +264,7 @@ func _physics_process(delta: float) -> void:
 		var look := clampf(offset * 0.60, -BLOCKED_HEAD_LIMIT, BLOCKED_HEAD_LIMIT) if blocked else 0.0
 		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
 		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
+	_tuck_wall_side_arm(moving, delta)
 	_update_camera(delta)
 	if moving and is_on_floor():
 		var pace_weight := _pace_weight()
@@ -274,6 +280,33 @@ func _physics_process(delta: float) -> void:
 		alignment, ground_step)
 
 	_update_field_idle(delta, moving)
+
+
+func _clear_wall_arm() -> void:
+	_wall_arm = Vector2.ZERO
+	_avatar.clear_wall_arm()
+
+
+func _tuck_wall_side_arm(moving: bool, delta: float) -> void:
+	var along_wall := moving and is_on_floor() and is_on_wall()
+	if not along_wall and _wall_arm == Vector2.ZERO:
+		return
+	var target := Vector2.ZERO
+	if along_wall:
+		for i in get_slide_collision_count():
+			var contact := get_slide_collision(i)
+			if not contact.get_collider() is StaticBody3D:
+				continue
+			var away := contact.get_normal()
+			if absf(away.y) > 0.25:
+				continue
+			var side := -away.dot(_avatar.global_basis.x)
+			target.x = maxf(target.x, smoothstep(0.55, 0.90, -side))
+			target.y = maxf(target.y, smoothstep(0.55, 0.90, side))
+	for side in 2:
+		_wall_arm[side] = move_toward(_wall_arm[side], target[side], delta * (12.0 if target[side] > 0.0 else 8.0))
+	if _wall_arm != Vector2.ZERO:
+		_avatar.tuck_wall_arm(_wall_arm)
 
 
 func _clear_field_idle() -> void:

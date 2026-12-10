@@ -203,6 +203,8 @@ grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield-30.log"
 grep -Fxq 'GSA_OTA_WAIT_SMILE_PASS' "$evidence/pedestrian-yield-30.log"
 grep -Fxq 'GSA_OTA_DOCK_SIDEWALK_OFFER_PASS' "$evidence/pedestrian-yield-30.log"
 test "$(grep -Fxc 'GSA_OTA_WAIT_WEIGHT_SHIFT_PASS' "$evidence/pedestrian-yield-30.log")" = 2
+run wall-sleeve-clearance.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/wall_sleeve_clearance_smoke.gd
+grep -Eq '^GSA_OTA_WALL_SLEEVE_CLEAR_PASS (6[89]|7[0-2])$' "$evidence/wall-sleeve-clearance.log"
 run pedestrian-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_corner_smoke.gd
 grep -Fxq 'GSA_OTA_RESIDENT_CORNER_PASS' "$evidence/pedestrian-corner.log"
 run ponytail-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/ponytail_motion_smoke.gd
