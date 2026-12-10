@@ -2,6 +2,7 @@ extends SceneTree
 ## Conservative broad-phase results must exactly match the original full scan.
 
 const Probe = preload("res://street/face_skin_probe.gd")
+const Ear = preload("res://street/street_ear.gd")
 const Face = preload("res://street/street_face.gd")
 const Human = preload("res://street/street_human.gd")
 
@@ -52,6 +53,10 @@ func _run() -> void:
 		return
 	if not _check_headwear_cache():
 		push_error("Cached cap or hair shell changed art, fresh resource ownership or its size bound")
+		quit(1)
+		return
+	if not _check_ear_surface_cache():
+		push_error("Cached ear pair changed its geometry, complexion or mesh ownership")
 		quit(1)
 		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
@@ -250,3 +255,32 @@ func _make_headwear_fixture(id: int, scalp: PackedVector3Array) -> Node3D:
 	maker._haircut(root, maker._material(Color("#514644")), scalp)
 	maker.free()
 	return root
+
+
+
+func _check_ear_surface_cache() -> bool:
+	Ear._ear_surfaces.clear()
+	var hue := Color("#97664e")
+	var count := Ear.PROFILES.size()
+	for character in count:
+		var first := Ear.mesh_pair(character, hue)
+		var repeat := Ear.mesh_pair(character, hue)
+		var direct := ArrayMesh.new()
+		direct.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Ear._paired_arrays(character, hue))
+		var other := Ear.mesh_pair(character, Color("#bd8b71"))
+		var arrays := first.surface_get_arrays(0)
+		if (first == repeat or first.get_surface_count() != 1
+				or first.get_aabb() != direct.get_aabb() or first.get_aabb() != repeat.get_aabb()
+				or first.surface_get_format(0) != repeat.surface_get_format(0)
+				or arrays != repeat.surface_get_arrays(0) or arrays != direct.surface_get_arrays(0)
+				or first.get_faces() != other.get_faces()
+				or arrays[Mesh.ARRAY_COLOR] == other.surface_get_arrays(0)[Mesh.ARRAY_COLOR]):
+			return false
+	var key := [0, hue]
+	var first := Ear.mesh_pair(0, hue)
+	for i in Ear.EAR_SURFACE_LIMIT:
+		Ear.mesh_pair(i % count, Color8(44 + 11*i, 90, 62))
+	if Ear._ear_surfaces.has(key) or Ear._ear_surfaces.size() != Ear.EAR_SURFACE_LIMIT:
+		return false
+	var rebuilt := Ear.mesh_pair(0, hue)
+	return first != rebuilt and first.surface_get_arrays(0) == rebuilt.surface_get_arrays(0)
