@@ -34,6 +34,10 @@ var _grain_ramp: Image
 var _grain_textures: Dictionary = {}
 const FRONTAGE_BATCH_LIMIT := 128
 const FRONTAGE_SAMPLE_BYTES := 1_572_864
+const FRONTAGE_PRESET_PATH := "res://street/frontage_samples.zst"
+const FRONTAGE_PRESET_HEADER := 40
+static var _frontage_preset_attempted := false
+var _frontage_preset: Dictionary = {}
 # Face corners in the original first-use vertex order. Adjacent faces
 # use different flat normals, even when their positions are shared.
 const FRONTAGE_FACE_CORNERS := [[4, 7, 5, 6], [1, 2, 0, 3], [5, 3, 1, 7],
@@ -103,7 +107,9 @@ func _ready() -> void:
 	_road_batch("RoadLaneMarkings", BoxMesh.new(), _paint, lane_dashes)
 	_add_road_wear()
 	_mark_intersections()
+	_load_frontage_preset()
 	_build_frontage()
+	_frontage_preset.clear()
 	_park_depot_pickup()
 	_park_depot_wagon()
 	_park_depot_van()
@@ -1036,12 +1042,60 @@ func _flush_building_batch(building: Node3D) -> void:
 
 
 
+func _load_frontage_preset() -> void:
+	if _frontage_preset_attempted:
+		return
+	_frontage_preset_attempted = true
+	var file := FileAccess.open(FRONTAGE_PRESET_PATH, FileAccess.READ)
+	if file != null and file.get_length() <= FRONTAGE_SAMPLE_BYTES:
+		_frontage_preset = _decode_frontage_preset(file.get_buffer(file.get_length()))
+
+
+static func _frontage_payload_digest(payload: PackedByteArray) -> PackedByteArray:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(payload)
+	return hash.finish()
+
+
+static func _decode_frontage_preset(encoded: PackedByteArray) -> Dictionary:
+	# Verify the small bundled payload before decompressing. If absent or
+	# invalid, exact procedural generation remains the fallback.
+	if encoded.size() <= FRONTAGE_PRESET_HEADER or encoded.size() > FRONTAGE_SAMPLE_BYTES:
+		return {}
+	if encoded.slice(0, 4).get_string_from_ascii() != "GSF1":
+		return {}
+	var raw_size := encoded.decode_u32(4)
+	if raw_size == 0 or raw_size > FRONTAGE_SAMPLE_BYTES:
+		return {}
+	var payload := encoded.slice(FRONTAGE_PRESET_HEADER)
+	if _frontage_payload_digest(payload) != encoded.slice(8, FRONTAGE_PRESET_HEADER):
+		return {}
+	var raw := payload.decompress(raw_size, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != raw_size:
+		return {}
+	var decoded: Variant = bytes_to_var(raw)
+	if not decoded is Dictionary or decoded.size() > FRONTAGE_BATCH_LIMIT:
+		return {}
+	for boxes: Variant in decoded:
+		var samples: Variant = decoded[boxes]
+		if not boxes is Array or not samples is Array or samples.size() != Mesh.ARRAY_MAX:
+			return {}
+		if not samples[Mesh.ARRAY_VERTEX] is PackedVector3Array or not samples[Mesh.ARRAY_INDEX] is PackedInt32Array:
+			return {}
+	return decoded
+
+
 func _frontage_samples(boxes: Array) -> Array:
 	# Only retain raw CPU arrays, keyed by exact ordered box transforms,
 	# sizes, and UV scales. The visible mesh/material stays scene-local.
 	if _frontage_arrays.has(boxes):
 		return _frontage_arrays[boxes]["arrays"]
-	var arrays := _indexed_frontage_boxes(boxes)
+	var arrays: Array
+	if _frontage_preset.has(boxes):
+		arrays = _frontage_preset[boxes]
+	else:
+		arrays = _indexed_frontage_boxes(boxes)
 	var bytes: int = (arrays[Mesh.ARRAY_VERTEX].size() + arrays[Mesh.ARRAY_NORMAL].size()) * 12 \
 		+ arrays[Mesh.ARRAY_TEX_UV].size() * 8 + arrays[Mesh.ARRAY_INDEX].size() * 4
 	if bytes > FRONTAGE_SAMPLE_BYTES:
