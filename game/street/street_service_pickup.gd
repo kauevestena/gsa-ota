@@ -5,6 +5,8 @@ extends "res://street/street_vehicle_art.gd"
 const FOOTPRINT := Vector3(1.88, 1.54, 4.12)
 const OCHRE := Color("#a58b56")
 const SILL := Color("#776343")
+# Replaceable dark anti-chip coating along the lower service body.
+const LOWER_COAT := Color("#4d534d")
 const BED := Color("#464943")
 const WINDOW_SEAL := Color("#3c392d")
 const BED_START := 0.36
@@ -71,7 +73,7 @@ func _pickup_body() -> void:
 			var mid_a := Vector3(a.x * side, 0.08, za)
 			var mid_b := Vector3(b.x * side, 0.08, zb)
 			_quad(mid_a, mid_b, top_b, top_a, OCHRE, outward)
-			_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, SILL, outward)
+			_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, LOWER_COAT, outward)
 		_quad(Vector3(side * 0.869, 0.056, -0.68), Vector3(side * 0.869, 0.056, 0.24),
 			Vector3(side * 0.869, 0.087, 0.24), Vector3(side * 0.869, 0.087, -0.68), TRIM, outward)
 		_quad(Vector3(side * 0.869, 0.087, 0.203), Vector3(side * 0.869, 0.087, 0.227),
