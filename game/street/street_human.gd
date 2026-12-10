@@ -1611,32 +1611,66 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		for ring in rings:
 			neck_points.append(_vertex(ring, theta))
 		var join := _head_pivot.position + rim[0][i] * head_size
-		neck_points.append(_vertex(rings[-1], theta).lerp(join, 0.34))
-		neck_points.append(_vertex(rings[-1], theta).lerp(join, 0.70))
+		var collar_tip := neck_points[-1]
+		neck_points.append(collar_tip.lerp(join, 0.34))
+		neck_points.append(collar_tip.lerp(join, 0.70))
 		neck_points.append(join)
 		rim_normals.append((normal_basis * rim[1][i]).normalized())
 	var skin_weights := PackedFloat32Array([0.0, 0.0, 0.0, 0.29, 0.71, 1.0])
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Adjacent triangles need the same normal for a given vertex. Compute
+	# that normal once, then reproduce the original weighted corners.
+	var stride := top + 1
+	var normals := PackedVector3Array()
+	normals.resize(neck_points.size())
+	for step in Face.SEGMENTS:
+		var prev := ((step + Face.SEGMENTS - 1) % Face.SEGMENTS) * stride
+		var next := ((step + 1) % Face.SEGMENTS) * stride
+		var start := step * stride
+		for level in top:
+			var i := start + level
+			var slope := neck_points[i + 1] - neck_points[i - (1 if level > 0 else 0)]
+			var n := slope.cross(neck_points[next + level] - neck_points[prev + level]).normalized()
+			if level >= 3:
+				n = n.slerp(rim_normals[step], 0.28 if level == 3 else 0.62).normalized()
+			normals[i] = n
+		normals[start + top] = rim_normals[step]
+	var corners := [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1),
+		Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]
+	var corner_indices := PackedInt32Array()
+	corner_indices.resize(neck_points.size())
+	corner_indices.fill(-1)
+	var mesh_points := PackedVector3Array()
+	var mesh_normals := PackedVector3Array()
+	var mesh_bones := PackedInt32Array()
+	var mesh_weights := PackedFloat32Array()
+	var mesh_indices := PackedInt32Array()
+	var bones := PackedInt32Array([0, 1, 0, 0])
+	var weights: Array[PackedFloat32Array] = []
+	for lower: float in skin_weights:
+		weights.append(PackedFloat32Array([1.0 - lower, lower, 0.0, 0.0]))
+	# Match the original SurfaceTool.index order: assign each distinct
+	# step/level corner when it first appears in the triangle stream.
 	for row in top:
 		for side in Face.SEGMENTS:
-			for corner: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1),
-					Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1)]:
+			for corner: Vector2i in corners:
 				var step := (side + corner.x) % Face.SEGMENTS
 				var level := row + corner.y
-				var i := step * (top + 1) + level
-				var n := rim_normals[step]
-				if level < top:
-					var a := ((step + Face.SEGMENTS - 1) % Face.SEGMENTS) * (top + 1) + level
-					var b := ((step + 1) % Face.SEGMENTS) * (top + 1) + level
-					var slope := neck_points[i + 1] - neck_points[i - (1 if level > 0 else 0)]
-					n = slope.cross(neck_points[b] - neck_points[a]).normalized()
-					if level >= 3:
-						n = n.slerp(rim_normals[step], 0.28 if level == 3 else 0.62).normalized()
-				surface.set_normal(n)
-				_limb_weights(surface, skin_weights[level])
-				surface.add_vertex(neck_points[i])
-	var neck := _finish_form(surface, _body, Vector3.ZERO, complexion)
+				var i := step * stride + level
+				if corner_indices[i] < 0:
+					corner_indices[i] = mesh_points.size()
+					mesh_points.append(neck_points[i])
+					mesh_normals.append(normals[i])
+					mesh_bones.append_array(bones)
+					mesh_weights.append_array(weights[level])
+				mesh_indices.append(corner_indices[i])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = mesh_points
+	arrays[Mesh.ARRAY_NORMAL] = mesh_normals
+	arrays[Mesh.ARRAY_BONES] = mesh_bones
+	arrays[Mesh.ARRAY_WEIGHTS] = mesh_weights
+	arrays[Mesh.ARRAY_INDEX] = mesh_indices
+	var neck := _sampled_cloth_form(_body, complexion, arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 
 
