@@ -92,6 +92,10 @@ var _iris_meshes: Array[ArrayMesh] = []
 var _eye_step := 0
 const EYE_STEPS := 2
 const BROW_STEPS := 3
+# Retain only CPU surface arrays for the authored blink and brow ribbons.
+# Each actor and each pose still gets its own rendering resource.
+const FACE_STROKE_LIMIT := 6
+static var _face_strokes: Array[Dictionary] = []
 const SMILE_STEPS := 3
 # Original fitted lip attributes are reusable, but each head owns its
 # actual meshes. The current cast uses 21 distinct neutral/smile ribbons.
@@ -1717,7 +1721,6 @@ func _head(hair_mat: Material) -> void:
 		nape.mesh = Face.field_nape(face_triangles, hair, skin)
 		nape.material_override = facial_paint
 		head.add_child(nape)
-	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(face_triangles), true) if not surveyor else null
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
 	var brow := _material(hair.lerp(skin, 0.16))
@@ -1725,6 +1728,7 @@ func _head(hair_mat: Material) -> void:
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	# Both original ear shells share rigid head-local space and skin paint.
 	# One surface keeps their exact relief and colors without another draw.
+	var strokes := _fitted_strokes(face_triangles, face_probe, eye_spacing, brow_lift)
 	var ears := MeshInstance3D.new()
 	ears.name = "EarShellPair"
 	ears.mesh = Ear.mesh_pair(face_id, skin)
@@ -1756,27 +1760,18 @@ func _head(hair_mat: Material) -> void:
 		head.add_child(iris_mark)
 		_irises.append(iris_mark)
 		_eye_marks.append(iris_mark)
-		var lid := _face_line(head, PackedVector3Array([
-			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
-			Vector3(side * eye_spacing, y - 0.003, 0),
-			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, brow, face_probe, 0.0012)
+		var index := 0 if side < 0.0 else 1
+		var shapes: Array = strokes[index]
+		var lid := _attach_face_line(head, _stroke_mesh(shapes[0]), brow, face_probe)
 		lid.visible = false
 		_closed_lids.append(lid)
-		var brow_path := PackedVector3Array([
-			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
-			Vector3(side * eye_spacing, y + 0.018, 0),
-			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)])
-		var brow_mark := _face_line(head, brow_path, 0.004, brow, face_probe, 0.0011)
+		var brow_mark := _attach_face_line(head, _stroke_mesh(shapes[1]), brow, face_probe)
 		brow_mark.name = "LeftBrow" if side < 0.0 else "RightBrow"
 		_brows.append(brow_mark)
 		if not surveyor:
 			_brow_meshes.append(brow_mark.mesh)
 			for brow_step in range(1, BROW_STEPS + 1):
-				var raised_path := brow_path.duplicate()
-				var height: float = GLANCE_BROW_LIFT[face_id] * float(brow_step) / BROW_STEPS
-				for point in raised_path.size():
-					raised_path[point] += Vector3.UP * height
-				_brow_meshes.append(_face_line_mesh(raised_path, 0.004, brow_probe, 0.0011))
+				_brow_meshes.append(_stroke_mesh(shapes[1 + brow_step]))
 
 	_lips = MeshInstance3D.new()
 	_lips.name = "LipContour"
@@ -1807,6 +1802,40 @@ func set_wait_smile(amount: float) -> void:
 	if step != _smile_step:
 		_smile_step = step
 		_lips.mesh = _lip_poses[step]
+
+
+func _fitted_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
+		eye_spacing: float, brow_lift: float) -> Array:
+	for entry in _face_strokes:
+		if (entry.face == face_id and entry.surveyor == surveyor and entry.spacing == eye_spacing
+				and entry.lift == brow_lift and entry.triangles == triangles):
+			return entry.arrays
+	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(triangles), true) if not surveyor else null
+	var result := []
+	for side: float in [-1.0, 1.0]:
+		var y := 0.086 + brow_lift * 0.3
+		var lid := _face_line_arrays(PackedVector3Array([
+			Vector3(side * (eye_spacing - 0.009), y - 0.001, 0),
+			Vector3(side * eye_spacing, y - 0.003, 0),
+			Vector3(side * (eye_spacing + 0.010), y - 0.0015, 0)]), 0.0025, face_probe, 0.0012)
+		var brow_path := PackedVector3Array([
+			Vector3(side * (eye_spacing - 0.012), y + 0.014 + brow_lift, 0),
+			Vector3(side * eye_spacing, y + 0.018, 0),
+			Vector3(side * (eye_spacing + 0.014), y + 0.015, 0)])
+		var shapes := [lid, _face_line_arrays(brow_path, 0.004, face_probe, 0.0011)]
+		if not surveyor:
+			for brow_step in range(1, BROW_STEPS + 1):
+				var raised_path := brow_path.duplicate()
+				var height: float = GLANCE_BROW_LIFT[face_id] * float(brow_step) / BROW_STEPS
+				for point in raised_path.size():
+					raised_path[point] += Vector3.UP * height
+				shapes.append(_face_line_arrays(raised_path, 0.004, brow_probe, 0.0011))
+		result.append(shapes)
+	if _face_strokes.size() >= FACE_STROKE_LIMIT:
+		_face_strokes.pop_front()
+	_face_strokes.append({"face": face_id, "surveyor": surveyor, "spacing": eye_spacing,
+		"lift": brow_lift, "triangles": triangles, "arrays": result})
+	return result
 
 
 func _brow_fit_patch(triangles: PackedVector3Array) -> PackedVector3Array:
@@ -2452,8 +2481,13 @@ func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
 		probe: FaceSkinProbe = null, offset := 0.0) -> MeshInstance3D:
+	return _attach_face_line(parent, _face_line_mesh(path, width, probe, offset), material, probe)
+
+
+func _attach_face_line(parent: Node3D, mesh: ArrayMesh, material: Material,
+		probe: FaceSkinProbe) -> MeshInstance3D:
 	var mark := MeshInstance3D.new()
-	mark.mesh = _face_line_mesh(path, width, probe, offset)
+	mark.mesh = mesh
 	mark.material_override = material
 	if probe != null and not probe.is_empty():
 		mark.set_meta("painted_on_skin", true)
@@ -2463,6 +2497,22 @@ func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material
 
 func _face_line_mesh(path: PackedVector3Array, width: float,
 		probe: FaceSkinProbe, offset: float) -> ArrayMesh:
+	return _face_line_builder(path, width, probe, offset).commit()
+
+
+func _stroke_mesh(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _face_line_arrays(path: PackedVector3Array, width: float,
+		probe: FaceSkinProbe, offset: float) -> Array:
+	return _face_line_builder(path, width, probe, offset).commit_to_arrays()
+
+
+func _face_line_builder(path: PackedVector3Array, width: float,
+		probe: FaceSkinProbe, offset: float) -> SurfaceTool:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var fit := probe != null and not probe.is_empty()
@@ -2491,7 +2541,7 @@ func _face_line_mesh(path: PackedVector3Array, width: float,
 				builder.add_vertex(point)
 			left_low = right_low
 			left_high = right_high
-	return builder.commit()
+	return builder
 
 
 func _pivot(parent: Node3D, at: Vector3) -> Node3D:

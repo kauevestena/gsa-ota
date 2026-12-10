@@ -59,6 +59,10 @@ func _run() -> void:
 		push_error("Cached ear pair changed its geometry, complexion or mesh ownership")
 		quit(1)
 		return
+	if not _check_fitted_stroke_cache():
+		push_error("Cached brow or blink surfaces changed geometry, ownership or eviction")
+		quit(1)
+		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -284,3 +288,44 @@ func _check_ear_surface_cache() -> bool:
 		return false
 	var rebuilt := Ear.mesh_pair(0, hue)
 	return first != rebuilt and first.surface_get_arrays(0) == rebuilt.surface_get_arrays(0)
+
+
+
+func _check_fitted_stroke_cache() -> bool:
+	Human._face_strokes.clear()
+	var maker := Human.new()
+	maker.add_child(maker._body)
+	maker.add_child(maker._leg_rig)
+	maker.face_id = 3
+	var dims: Vector4 = Human.HEADS[3]
+	var face := Face.mesh(dims.z, dims.w, 3, Color.WHITE).get_faces()
+	var probe := Probe.new(face)
+	var first := maker._fitted_strokes(face, probe, 0.035, -0.002)
+	var repeated := maker._fitted_strokes(face, Probe.new(face), 0.035, -0.002)
+	var same: bool = (first.size() == 2 and first[0].size() == 2 + Human.BROW_STEPS
+		and first[1].size() == first[0].size() and first == repeated
+		and Human._face_strokes.size() == 1)
+	for side in first.size():
+		var neutral := maker._stroke_mesh(first[side][1]).surface_get_arrays(0)
+		for pose in first[side].size():
+			var a := maker._stroke_mesh(first[side][pose])
+			var b := maker._stroke_mesh(repeated[side][pose])
+			same = (same and a != b and a.get_surface_count() == 1 and b.get_surface_count() == 1
+				and a.surface_get_arrays(0) == b.surface_get_arrays(0)
+				and a.get_aabb() == b.get_aabb() and a.surface_get_format(0) == b.surface_get_format(0))
+			if pose > 1:
+				same = same and a.surface_get_arrays(0) != neutral
+	for index in range(1, Human.FACE_STROKE_LIMIT + 1):
+		var shifted := face.duplicate()
+		for vertex in shifted.size():
+			shifted[vertex].z -= 0.0007 * float(index)
+		var result := maker._fitted_strokes(shifted, Probe.new(shifted), 0.035, -0.002)
+		same = same and first[1][1] != result[1][1]
+	if Human._face_strokes.size() != Human.FACE_STROKE_LIMIT:
+		same = false
+	for entry in Human._face_strokes:
+		same = same and entry.triangles != face
+	var rebuilt := maker._fitted_strokes(face, Probe.new(face), 0.035, -0.002)
+	same = same and first == rebuilt
+	maker.free()
+	return same
