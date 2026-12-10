@@ -33,31 +33,43 @@ static func mesh(style: int, side: float, sole_height: float) -> ArrayMesh:
 		body.darkened(0.04), body.lightened(0.12), body, body.darkened(0.12), body.darkened(0.22)]
 	var form := SurfaceTool.new()
 	form.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Neighbouring triangles share local samples. Keep the stock corner order,
+	# including the separate 2π sample, so vertex indexing stays identical.
+	var positions: Array[PackedVector3Array] = []
+	var tangents: Array[PackedVector3Array] = []
+	var tints: Array[PackedColorArray] = []
+	for ring in rings.size():
+		var point_row := PackedVector3Array()
+		var tangent_row := PackedVector3Array()
+		var tint_row := PackedColorArray()
+		for v in SEGMENTS + 1:
+			var angle := TAU * v / SEGMENTS
+			var point := _section(rings[ring], angle, side)
+			point_row.append(point)
+			tangent_row.append(_section(rings[ring], angle + 0.001, side) - point)
+			var tint := colors[ring]
+			if ring == 4 or ring == 5:
+				tint = tint.lerp(sole, cut.w * maxf(0.0, -sin(angle)))
+			tint_row.append(tint)
+		positions.append(point_row)
+		tangents.append(tangent_row)
+		tints.append(tint_row)
+	var corners := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
+		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
 	for row in rings.size() - 1:
 		for v in SEGMENTS:
-			var a := TAU * v / SEGMENTS
-			var b := TAU * (v + 1) / SEGMENTS
-			for corner in [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
-					Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]:
-				var ring := row + int(corner.x)
-				var angle := a if corner.y == 0 else b
-				var point := _section(rings[ring], angle, side)
-				var tangent := _section(rings[ring], angle + 0.001, side) - point
-				var incline := _section(rings[row + 1], angle, side) - _section(rings[row], angle, side)
-				var normal := incline.cross(tangent).normalized()
-				var tint := colors[ring]
-				if ring == 4 or ring == 5:
-					tint = tint.lerp(sole, cut.w * maxf(0.0, -sin(angle)))
-				form.set_normal(normal)
-				form.set_color(tint)
-				form.add_vertex(point)
+			for corner: Vector2i in corners:
+				var ring := row + corner.x
+				var sector := v + corner.y
+				var incline := positions[row + 1][sector] - positions[row][sector]
+				form.set_normal(incline.cross(tangents[ring][sector]).normalized())
+				form.set_color(tints[ring][sector])
+				form.add_vertex(positions[ring][sector])
 	for ring in [0, rings.size() - 1]:
 		var normal := Vector3.DOWN if ring == 0 else Vector3.UP
 		for v in SEGMENTS:
-			var a := TAU * v / SEGMENTS
-			var b := TAU * (v + 1) / SEGMENTS
 			var points := [Vector3(0.0, rings[ring].x, rings[ring].w),
-				_section(rings[ring], a, side), _section(rings[ring], b, side)]
+				positions[ring][v], positions[ring][v + 1]]
 			if ring == 0:
 				points.reverse()
 			for point in points:
