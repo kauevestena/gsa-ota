@@ -99,6 +99,10 @@ static var _iris_samples: Dictionary = {}
 const ARM_SAMPLE_LIMIT := 12
 static var _sleeve_samples: Dictionary = {}
 static var _forearm_samples: Dictionary = {}
+const TROUSER_SAMPLE_LIMIT := 16
+static var _trouser_samples: Dictionary = {}
+const TORSO_SAMPLE_LIMIT := 12
+static var _torso_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
 var _brows: Array[MeshInstance3D] = []
 var _brow_meshes: Array[ArrayMesh] = []
@@ -224,7 +228,7 @@ func _ready() -> void:
 	var relief := _vest_relief if surveyor else (_work_collar_relief if coat else Callable())
 	if not surveyor and top_style == 1:
 		relief = _commuter_hood_relief
-	var torso := _form(_body, Vector3.ZERO, torso_rings, top, 12, torso_weights, 3, true, relief, atlas_rows)
+	var torso := _torso_form(top, torso_rings, torso_weights, relief, atlas_rows, top_style)
 	var lower_bound := 0.748 if coat else 0.82
 	_attach_cloth(torso, _waist_rig, "StreetTorso",
 		AABB(Vector3(-0.28, lower_bound, -0.22), Vector3(0.56, 1.52 - lower_bound, 0.44)))
@@ -329,12 +333,12 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var sleeve_key := Vector4i(int(short), int(rolled), int(track), int(track and side < 0.0))
 	if not _sleeve_samples.has(sleeve_key):
 		_keep_arm_samples(_sleeve_samples, sleeve_key, _sleeve_arrays(short, rolled, track, track and side < 0.0))
-	var sleeve := _sampled_arm_form(shoulder, cloth, _sleeve_samples[sleeve_key])
+	var sleeve := _sampled_cloth_form(shoulder, cloth, _sleeve_samples[sleeve_key])
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	var skin_key := [short, rolled, side]
 	if not _forearm_samples.has(skin_key):
 		_keep_arm_samples(_forearm_samples, skin_key, _forearm_arrays(short, rolled, side))
-	var skin_mesh := _sampled_arm_form(shoulder, complexion, _forearm_samples[skin_key])
+	var skin_mesh := _sampled_cloth_form(shoulder, complexion, _forearm_samples[skin_key])
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
 
@@ -347,7 +351,7 @@ static func _keep_arm_samples(cache: Dictionary, key: Variant, arrays: Array) ->
 	cache[key] = arrays
 
 
-func _sampled_arm_form(parent: Node3D, material: Material, arrays: Array) -> MeshInstance3D:
+func _sampled_cloth_form(parent: Node3D, material: Material, arrays: Array) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.position = Vector3.ZERO
 	var mesh := ArrayMesh.new()
@@ -490,6 +494,24 @@ func _fit_shoulder(side: int) -> void:
 	rig.set_bone_pose_scale(2, fit.basis.get_scale())
 
 
+func _torso_form(material: Material, rings: Array[Vector4], weights: PackedFloat32Array,
+		relief: Callable, atlas_rows: PackedFloat32Array, style: int) -> MeshInstance3D:
+	# Survey role and top style identify the authored relief function. The
+	# exact ring coordinates, weights and atlas rows determine the rest.
+	var key := [surveyor, style, rings, weights, atlas_rows]
+	if not _torso_samples.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_profiles(surface, rings, 12, weights, 3, Vector3.ZERO, 0.0, PackedFloat32Array(),
+			false, true, relief, atlas_rows)
+		surface.index()
+		var arrays := surface.commit_to_arrays()
+		if _torso_samples.size() >= TORSO_SAMPLE_LIMIT:
+			_torso_samples.erase(_torso_samples.keys()[0])
+		_torso_samples[key] = arrays
+	return _sampled_cloth_form(_body, material, _torso_samples[key])
+
+
 func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, drape: float) -> Skeleton3D:
 	# One continuous garment, with three transition rings around the knee.
 	# Share normals across the loft so bends and the boot break do not shade as bands.
@@ -499,6 +521,20 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	rig.set_bone_parent(2, 1)
 	rig.set_bone_rest(2, Transform3D(Basis.IDENTITY, Vector3.DOWN * SHIN))
 	rig.reset_bone_poses()
+	# Mirror and the cargo relief change both the coordinates and the mapped
+	# face. Materials/rigs still stay local to the actor.
+	var key := [surveyor, mirror, collar, drape]
+	if not _trouser_samples.has(key):
+		var arrays := _trouser_arrays(mirror, collar, drape)
+		if _trouser_samples.size() >= TROUSER_SAMPLE_LIMIT:
+			_trouser_samples.erase(_trouser_samples.keys()[0])
+		_trouser_samples[key] = arrays
+	var leg := _sampled_cloth_form(hip, pants, _trouser_samples[key])
+	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
+	return rig
+
+
+func _trouser_arrays(mirror: bool, collar: float, drape: float) -> Array:
 	var hem := -THIGH - SHIN + collar - 0.012
 	var relief := _field_cargo_relief.bind(-1.0 if mirror else 1.0) if surveyor else Callable()
 	var surface := SurfaceTool.new()
@@ -516,9 +552,8 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
 		3, Vector3.ZERO, 0.0, PackedFloat32Array([1.0, 0.68, 0.20, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
 		mirror, true, relief)
-	var leg := _finish_form(surface, hip, Vector3.ZERO, pants)
-	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
-	return rig
+	surface.index()
+	return surface.commit_to_arrays()
 
 
 func _field_cargo_relief(point: Vector3, angle: float, _bounds: Vector2, outside: float) -> Vector3:
