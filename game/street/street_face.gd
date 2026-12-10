@@ -11,6 +11,16 @@ const JAW_ABOVE_RIM := Vector4(-0.016, 0.049, 0.060, -0.024)
 const FACE_SAMPLE_LIMIT := 8
 static var _samples: Array[Dictionary] = []
 
+# The six stock heads are baked from _painted_shell by tools/generate_face_shells.gd.
+# Bind the decoder to the exact generated asset, not arbitrary serialized input.
+const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
+const FACE_BANK_PATH := "res://street/face_shells.zst"
+const FACE_BANK_RAW_SIZE := 134112
+const FACE_BANK_PACKED_SIZE := 22686
+const FACE_BANK_SHA256 := "69aa6ef705240daef0317165eb0dcf7869ae5fe82690f51933bd1da29154e36d"
+static var _bank_checked := false
+static var _bank: Array = []
+
 
 # Every sector contributes six indices; the initial strip starts at the
 # neck opening. Export the exact stored positions and normals for skinning.
@@ -31,11 +41,64 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 	for entry in _samples:
 		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
 			return _mesh_from_samples(entry.arrays)
-	var arrays := _painted_shell(jaw, nose, character, complexion)
+	var arrays := _authored_face(jaw, nose, character, complexion)
+	if arrays.is_empty():
+		arrays = _painted_shell(jaw, nose, character, complexion)
 	if _samples.size() >= FACE_SAMPLE_LIMIT:
 		_samples.pop_front()
 	_samples.append({"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays})
 	return _mesh_from_samples(arrays)
+
+
+static func _read_face_bank(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != FACE_BANK_PACKED_SIZE:
+		return []
+	var data := file.get_buffer(FACE_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(data)
+	if digest.finish().hex_encode() != FACE_BANK_SHA256:
+		return []
+	var raw := data.decompress(FACE_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != FACE_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw) # Data only; no object deserialization.
+	if not (packet is Array and packet.size() == 2 and packet[0] == FACE_BANK_VERSION
+			and packet[1] is Array and packet[1].size() == 6):
+		return []
+	for i in packet[1].size():
+		var row: Variant = packet[1][i]
+		if not (row is Array and row.size() == 5 and row[0] is float and row[1] is float
+				and row[2] is int and row[2] == i and row[3] is Color and row[4] is Array
+				and row[4].size() == Mesh.ARRAY_MAX):
+			return []
+		var arrays: Array = row[4]
+		if not (arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+				and arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array
+				and arrays[Mesh.ARRAY_COLOR] is PackedColorArray
+				and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array):
+			return []
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		if (count == 0 or arrays[Mesh.ARRAY_NORMAL].size() != count
+				or arrays[Mesh.ARRAY_COLOR].size() != count
+				or arrays[Mesh.ARRAY_INDEX].size() != SEGMENTS * (13 * 6 + 3)):
+			return []
+	return packet[1]
+
+
+static func _authored_face(jaw: float, nose: float, character: int, complexion: Color) -> Array:
+	if not _bank_checked:
+		_bank_checked = true
+		_bank = _read_face_bank(FACE_BANK_PATH)
+	for i in _bank.size():
+		var row: Array = _bank[i]
+		if row[0] == jaw and row[1] == nose and row[2] == character and row[3] == complexion:
+			var arrays: Array = row[4]
+			# Once consumed, keep only the existing bounded procedural cache.
+			_bank.remove_at(i)
+			return arrays
+	return []
 
 
 static func _mesh_from_samples(arrays: Array) -> ArrayMesh:

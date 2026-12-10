@@ -37,3 +37,8 @@ Persist raw accepted observations, contract progress and the settlement ledger c
 Maintain a short table in the repository README or a linked parity page with shared requirement, MTA baseline SHA/PR, OTA status, automated evidence, and gameplay evidence. Update it when an MMS change lands in either engine. For OTA changes to world, camera, driving or presentation, link the visual review evidence as well. Flag fixture updates and behavior mismatches explicitly. Give each functional PR a requirement ID, a reproduced check, and a short field procedure where applicable.
 
 For gameplay evidence record the commit, Godot build, platform, route, inputs, observed coverage and QC, and save/reload outcome. Write “pending” where an actual engine run or human playtest is still due. Keep all three test classes visible when applicable: shared numerical conformance, engine integration smoke, and interactive playtest.
+
+
+## Regenerate the stock face shells
+
+The checked-in `game/street/face_shells.zst` contains the exact procedural surface arrays for six stock cast appearances. With the pinned Godot build, run `godot --headless --path game --script ../tools/generate_face_shells.gd -- /absolute/path/to/face_shells.zst` from the repository root. If the procedural shape or pigments change, update the checked-in asset and the sizes and SHA-256 in `street_face.gd` together. The full verification regenerates the bank, checks its exact match and exercises custom and missing-bank fallback. The bank never replaces procedural generation for unlisted combinations.
