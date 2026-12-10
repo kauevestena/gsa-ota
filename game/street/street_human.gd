@@ -2399,21 +2399,32 @@ func _face_line_mesh(path: PackedVector3Array, width: float,
 		probe: FaceSkinProbe, offset: float) -> ArrayMesh:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var fit := probe != null and not probe.is_empty()
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
 		var across := Vector3(-(b - a).y, (b - a).x, 0).normalized() * width * 0.5
-		var fit := probe != null and not probe.is_empty()
 		var sections := maxi(1, ceili(a.distance_to(b) / 0.004)) if fit else 1
+		var left := a.lerp(b, 0.0)
+		var left_low := left - across
+		var left_high := left + across
+		if fit:
+			left_low = probe.sample(left_low, offset)
+			left_high = probe.sample(left_high, offset)
 		for section in sections:
-			var left := a.lerp(b, float(section) / sections)
 			var right := a.lerp(b, float(section + 1) / sections)
-			for point: Vector3 in [left - across, right - across, right + across,
-					left - across, right + across, left + across]:
+			var right_low := right - across
+			var right_high := right + across
+			if fit:
+				right_low = probe.sample(right_low, offset)
+				right_high = probe.sample(right_high, offset)
+			# Keep the original winding and duplicate vertices. Only the pure
+			# skin projection for shared corners is reused within a segment.
+			for point: Vector3 in [left_low, right_low, right_high, left_low, right_high, left_high]:
 				builder.set_normal(Vector3.FORWARD)
-				if fit:
-					point = probe.sample(point, offset)
 				builder.add_vertex(point)
+			left_low = right_low
+			left_high = right_high
 	return builder.commit()
 
 
