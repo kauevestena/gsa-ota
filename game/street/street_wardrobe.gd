@@ -379,6 +379,21 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 			else:
 				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
 				img.set_pixel(x, y, cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
+	# Canvas gathers down and outward where it meets the hips. These
+	# feathered folds sit below the notebook and stay inside the vest.
+	for x in range(6, 43):
+		var spread := absf(x - 24.0)
+		var reach := smoothstep(2.0, 9.0, spread) * (1.0 - smoothstep(14.0, 18.0, spread))
+		var fall := spread - 7.0
+		var high := 59.2 + 0.50 * fall + (0.8 if x > 24 else 0.0)
+		var low := 73.2 - 0.38 * fall - (0.7 if x > 24 else 0.0)
+		for y in range(54, 83):
+			var upper_fold := 1.0 - smoothstep(1.1, 4.1, absf(y - high))
+			var lower_fold := 1.0 - smoothstep(0.8, 3.6, absf(y - low))
+			var lit_edge := 1.0 - smoothstep(0.3, 2.7, absf(y - (high - 4.1)))
+			var fabric := img.get_pixel(x, y)
+			img.set_pixel(x, y, fabric.lightened(0.090 * reach * lit_edge)
+				.darkened(reach * (0.225 * upper_fold + 0.110 * lower_fold)))
 	# A narrow grey shoulder yoke and a warm binding arc give the crew
 	# vest a recognisable rear collar without a large painted rectangle.
 	for x in range(13, 36):
