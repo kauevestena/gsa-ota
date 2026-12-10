@@ -105,12 +105,45 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if triangles != 738 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
 		return _reject("Parked van changed its 738-triangle envelope")
+	if not _verify_upright_lenses(arrays):
+		return false
 	if not _verify_cargo_press(body, arrays):
 		return false
 	if not _verify_cargo_rear_surround(arrays):
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_upright_lenses(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var ix := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var lenses := {Vector2i(-1, 0): 0, Vector2i(-1, 1): 0,
+		Vector2i(1, 0): 0, Vector2i(1, 1): 0}
+	for start in range(0, ix.size(), 3):
+		var first := ix[start]
+		var paint := colors[first].to_html(false)
+		if paint not in ["a84132", "be8a4f"]:
+			continue
+		var side := -1 if points[first].x < 0.0 else 1
+		var amber := int(paint == "be8a4f")
+		var y_limits := Vector2(0.472, 0.523) if amber else Vector2(0.272, 0.465)
+		for corner in 3:
+			var at := ix[start+corner]
+			var g := points[at]
+			var expected_z := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, g.y)) + 0.004
+			if (colors[at].to_html(false) != paint or signf(g.x) != side
+					or minf(absf(absf(g.x)-0.605),absf(absf(g.x)-0.704)) > 0.0001
+					or minf(absf(g.y-y_limits.x),absf(g.y-y_limits.y)) > 0.0001
+					or absf(g.z-expected_z) > 0.0001 or normals[at].z < 0.99):
+				return _reject("Rear lens moved out of the original van shell")
+		lenses[Vector2i(side, amber)] += 1
+	for count: int in lenses.values():
+		if count != 2:
+			return _reject("Each rear lens needs only its original two triangles")
 	return true
 
 
