@@ -92,6 +92,10 @@ const SMILE_STEPS := 3
 # actual meshes. The current cast uses 21 distinct neutral/smile ribbons.
 const LIP_SAMPLE_LIMIT := 32
 static var _lip_samples: Dictionary = {}
+const LID_SAMPLE_LIMIT := 16
+const IRIS_SAMPLE_LIMIT := 80
+static var _lid_samples: Dictionary = {}
+static var _iris_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
 var _brows: Array[MeshInstance3D] = []
 var _brow_meshes: Array[ArrayMesh] = []
@@ -2185,6 +2189,18 @@ func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
 
 
 func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> ArrayMesh:
+	var key := [face_id, HEADS[face_id], skin, side, center_x, y]
+	if not _lid_samples.has(key):
+		var arrays := _eyelid_sample_arrays(side, center_x, y, probe)
+		if _lid_samples.size() >= LID_SAMPLE_LIMIT:
+			_lid_samples.erase(_lid_samples.keys()[0])
+		_lid_samples[key] = arrays
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _lid_samples[key])
+	return mesh
+
+
+func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> Array:
 	# Profile follows the skin, with separate warm lower and shaded upper
 	# margins in the same surface. A pointed aperture avoids a white bar.
 	var radius_x: float = [0.0106, 0.0101, 0.0103, 0.0105, 0.0098, 0.0108][face_id]
@@ -2204,12 +2220,7 @@ func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProb
 		for at_y: float in [lower - 0.00105 * taper, lower, upper, upper + 0.00155 * taper]:
 			samples.append(probe.sample(Vector3(x, at_y, 0.0), 0.0012))
 		columns.append(samples)
-	return _face_ribbon(columns, colors, side < 0.0)
-
-
-func _face_ribbon(columns: Array[PackedVector3Array], colors: Array[Color],
-		mirrored: bool, follow_surface := false) -> ArrayMesh:
-	return _ribbon_samples(columns, colors, mirrored, follow_surface).commit()
+	return _ribbon_samples(columns, colors, side < 0.0, false).commit_to_arrays()
 
 
 func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
@@ -2244,6 +2255,20 @@ func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
 
 
 func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
+	# The precise projected facets and center determine the clipped pupil.
+	# Do not retain ArrayMeshes: every actor still constructs its own poses.
+	var key := [at, lid_triangles]
+	if not _iris_samples.has(key):
+		var arrays := _round_iris_sample_arrays(at, lid_triangles)
+		if _iris_samples.size() >= IRIS_SAMPLE_LIMIT:
+			_iris_samples.erase(_iris_samples.keys()[0])
+		_iris_samples[key] = arrays
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _iris_samples[key])
+	return mesh
+
+
+func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -> Array:
 	# Clip the pupil to each lid facet and reuse that facet's exact depth.
 	# Independently fitting it to the skin below makes the two meshes cross
 	# at grazing angles, breaking one round mark into scattered pixels.
@@ -2278,7 +2303,7 @@ func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
 					builder.set_normal(Vector3.FORWARD)
 					builder.add_vertex(Vector3(point.x / 1000.0, point.y / 1000.0, z - 0.00038))
 	builder.index()
-	return builder.commit()
+	return builder.commit_to_arrays()
 
 
 func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material: Material,
