@@ -18,6 +18,10 @@ const PAINT_TAG := Vector2(2.0, 0.0)
 const SEDAN_BONNET_TAG := Vector2(2.125, 0.0)
 const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 
+# Cache only the CPU surface arrays for a small fleet. Each car still
+# builds its own mesh and its own instance parameters on entry.
+const FLEET_SURFACE_LIMIT := 6
+static var _fleet_surfaces: Dictionary = {}
 static var _finish: ShaderMaterial
 
 var _surface := SurfaceTool.new()
@@ -25,6 +29,19 @@ var _paint: Color
 
 
 func make_car(style: Style, paint: Color) -> MeshInstance3D:
+	return _make_mesh_instance(_surface_arrays(style, paint))
+
+
+static func make_fleet_car(style: Style, paint: Color) -> MeshInstance3D:
+	var key := [style, paint]
+	if not _fleet_surfaces.has(key):
+		if _fleet_surfaces.size() >= FLEET_SURFACE_LIMIT:
+			_fleet_surfaces.erase(_fleet_surfaces.keys()[0])
+		_fleet_surfaces[key] = new()._surface_arrays(style, paint)
+	return _make_mesh_instance(_fleet_surfaces[key])
+
+
+func _surface_arrays(style: Style, paint: Color) -> Array:
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_uv2(Vector2.RIGHT)
@@ -51,14 +68,20 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
 			_wheel(side, axle, hatch, delivery)
 		_surface.set_uv2(Vector2.RIGHT)
+	_surface.index()
+	return _surface.commit_to_arrays()
+
+
+static func _make_mesh_instance(arrays: Array) -> MeshInstance3D:
 	if _finish == null:
 		_finish = ShaderMaterial.new()
 		_finish.shader = Finish
 		_finish.set_shader_parameter(&"albedo_atlas", Glass.atlas())
 		_finish.set_shader_parameter(&"front_cabin", Glass.front_cabin())
 	var shell := MeshInstance3D.new()
-	_surface.index()
-	shell.mesh = _surface.commit()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	shell.mesh = mesh
 	shell.material_override = _finish
 	return shell
 

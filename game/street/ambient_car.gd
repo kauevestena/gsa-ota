@@ -32,7 +32,7 @@ func _ready() -> void:
 
 
 func _build_visual() -> void:
-	_shell = VehicleArt.new().make_car(body_style, Color(body_paint))
+	_shell = VehicleArt.make_fleet_car(body_style, Color(body_paint))
 	_shell.custom_aabb = _shell.mesh.get_aabb().grow(0.09)
 	_shell.name = "TrafficSedan" if body_style == VehicleArt.Style.SEDAN else "TrafficHatchback"
 	if body_style == VehicleArt.Style.DELIVERY:
