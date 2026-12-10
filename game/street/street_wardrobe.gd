@@ -42,16 +42,33 @@ static func trouser_texture(base: Color, look: int, surveyor: bool,
 	for value in 17:
 		var grain := (float(value) - 8.0) / 420.0
 		flat_tones.append(base.lightened(0.0 + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
-	for y in 80:
-		var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
-		for x in 64:
+	# The grain index repeats after 17 texels along either axis. Copy
+	# the same RGB8 colors, then repaint only the knee and field folds.
+	var grain_tile := Image.create_empty(17, 17, false, Image.FORMAT_RGB8)
+	for y in 17:
+		for x in 17:
 			var value := (x * 17 + y * 23 + x * y * 3) % 17
+			grain_tile.set_pixel(x, y, flat_tones[value])
+	for y in range(0, 80, 17):
+		for x in range(0, 64, 17):
+			img.blit_rect(grain_tile, Rect2i(0, 0, mini(17, 64 - x), mini(17, 80 - y)), Vector2i(x, y))
+	# Outside columns 32–63 the knee factor is zero. The shorts pass
+	# replaces every texel from row 38 down, including the usual folds.
+	var last_row := 74 if surveyor else (38 if shorts else 57)
+	for y in range(28, last_row):
+		var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
+		var field_row := surveyor and y >= 43
+		for x in range(0 if field_row else 32, 64):
 			var fade := knee * front[x] * fade_strength
+			var field_fold := field_row and absi(x % 32 - 16) < 13
+			if fade == 0.0 and not field_fold:
+				continue
+			var value := (x * 17 + y * 23 + x * y * 3) % 17
 			var cloth := flat_tones[value]
 			if fade > 0.0:
 				var grain := (float(value) - 8.0) / 420.0
 				cloth = base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
-			if surveyor and y >= 43 and y < 74:
+			if field_fold:
 				cloth = _field_cloth_fold(cloth, x, y)
 			img.set_pixel(x, y, cloth)
 	_block(img, 0, 74, 64, 1, shade)
