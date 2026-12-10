@@ -67,6 +67,11 @@ const DOCK_TEE_CUFF := -0.190
 const WHEEL_PALM := Vector3(0.0, -0.276, -0.018)
 const COMMUTER_STRAP_REACH := Vector3(-0.016, 1.234, -0.158)
 
+# Only raw indexed headwear data is retained, never RIDs, node state, poses
+# or material instances. The caps have two fixed authorship variants.
+const HAIR_SHELL_LIMIT := 4
+static var _cap_surface_samples: Dictionary[StringName, Array] = {}
+static var _hair_shell_samples: Dictionary = {}
 static var _close_crop_points := PackedVector3Array()
 static var _hair_maps: Dictionary[int, ImageTexture] = {}
 
@@ -1871,6 +1876,20 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 
 
 func _dock_knit_cap(parent: Node3D) -> void:
+	if not _cap_surface_samples.has(&"knit"):
+		_cap_surface_samples[&"knit"] = _dock_knit_arrays()
+	_attach_cached_cap(parent, _cap_surface_samples[&"knit"], "FoldedKnitCap")
+
+
+func _attach_cached_cap(parent: Node3D, arrays: Array, label: String) -> void:
+	var cloth := _material(Color.WHITE)
+	cloth.vertex_color_use_as_albedo = true
+	cloth.vertex_color_is_srgb = true
+	var cap := _sampled_cloth_form(parent, cloth, arrays)
+	cap.name = label
+
+
+func _dock_knit_arrays() -> Array:
 	# Let the cuff roll into a soft crown. One continuous shaded shell
 	# replaces the overlapping cap and band without adding triangles.
 	var rings: Array[Vector4] = [
@@ -1915,10 +1934,8 @@ func _dock_knit_cap(parent: Node3D) -> void:
 			_cap_triangle(builder, center,
 				_knit_cap_point(rings[row], a, row), _knit_cap_point(rings[row], b, row),
 				Vector3.DOWN if row == 0 else Vector3.UP, tones[row])
-	var cloth := _material(Color.WHITE)
-	cloth.vertex_color_use_as_albedo = true
-	cloth.vertex_color_is_srgb = true
-	_finish_form(builder, parent, Vector3.ZERO, cloth).name = "FoldedKnitCap"
+	builder.index()
+	return builder.commit_to_arrays()
 
 
 func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
@@ -1933,6 +1950,12 @@ func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
 # One low-resolution cloth mesh: softly rounded crown, curved visor, and
 # a nape adjuster. All points are head-local, including the sewn bill root.
 func _field_cap(parent: Node3D) -> void:
+	if not _cap_surface_samples.has(&"field"):
+		_cap_surface_samples[&"field"] = _field_cap_arrays()
+	_attach_cached_cap(parent, _cap_surface_samples[&"field"], "PanelFieldCap")
+
+
+func _field_cap_arrays() -> Array:
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var profiles: Array[Vector4] = [
@@ -1992,11 +2015,8 @@ func _field_cap(parent: Node3D) -> void:
 			_cap_quad(shell, a, d, d + down, a + down, Vector3.LEFT, Color("#5c6554"))
 		elif slice == 5:
 			_cap_quad(shell, b, c, c + down, b + down, Vector3.RIGHT, Color("#5c6554"))
-	var cloth := _material(Color.WHITE)
-	cloth.vertex_color_use_as_albedo = true
-	cloth.vertex_color_is_srgb = true
-	var cap := _finish_form(shell, parent, Vector3.ZERO, cloth)
-	cap.name = "PanelFieldCap"
+	shell.index()
+	return shell.commit_to_arrays()
 
 
 func _cap_panel_point(ring: Vector4, angle: float, row: int) -> Vector3:
@@ -2029,6 +2049,25 @@ func _cap_quad(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3
 
 
 func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: int, sides: int, scalp := PackedVector3Array()) -> void:
+	var key := [style, sides, rings, scalp]
+	if not _hair_shell_samples.has(key):
+		if _hair_shell_samples.size() >= HAIR_SHELL_LIMIT:
+			_hair_shell_samples.erase(_hair_shell_samples.keys()[0])
+		_hair_shell_samples[key] = _hair_shell_arrays(rings, style, sides, scalp)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_shell_samples[key])
+	var piece := MeshInstance3D.new()
+	piece.name = "HairShell"
+	piece.mesh = mesh
+	var painted := paint.duplicate() as StandardMaterial3D
+	painted.albedo_texture = _hair_map(style)
+	painted.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	painted.albedo_color = painted.albedo_color.lightened(0.055)
+	piece.material_override = painted
+	parent.add_child(piece)
+
+
+func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: PackedVector3Array) -> Array:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last := rings.size() - 1
@@ -2078,15 +2117,7 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 		_hair_triangle(shape, tip, p, q, Vector2((left + right) * 0.5, 1), Vector2(left, 1), Vector2(right, 1))
 	shape.generate_normals()
 	shape.index()
-	var piece := MeshInstance3D.new()
-	piece.name = "HairShell"
-	piece.mesh = shape.commit()
-	var painted := paint.duplicate() as StandardMaterial3D
-	painted.albedo_texture = _hair_map(style)
-	painted.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	painted.albedo_color = painted.albedo_color.lightened(0.055)
-	piece.material_override = painted
-	parent.add_child(piece)
+	return shape.commit_to_arrays()
 
 
 func _hair_triangle(shape: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, uv_a: Vector2, uv_b: Vector2, uv_c: Vector2) -> void:

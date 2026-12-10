@@ -3,6 +3,7 @@ extends SceneTree
 
 const Probe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
+const Human = preload("res://street/street_human.gd")
 
 var _samples := 0
 
@@ -47,6 +48,10 @@ func _run() -> void:
 		return
 	if not _check_face_shell_cache():
 		push_error("Face shell cache changed the exact geometry, palette, mesh ownership or eviction")
+		quit(1)
+		return
+	if not _check_headwear_cache():
+		push_error("Cached cap or hair shell changed art, fresh resource ownership or its size bound")
 		quit(1)
 		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
@@ -202,3 +207,46 @@ func _same_shell(a: ArrayMesh, b: ArrayMesh) -> bool:
 		and a.get_aabb() == b.get_aabb() and a.surface_get_format(0) == b.surface_get_format(0) \
 		and a.surface_get_arrays(0) == b.surface_get_arrays(0) \
 		and a.get_faces() == b.get_faces() and Face.neck_rim(a) == Face.neck_rim(b)
+
+
+func _check_headwear_cache() -> bool:
+	Human._cap_surface_samples.clear()
+	Human._hair_shell_samples.clear()
+	var same := true
+	for id in 6:
+		var dims: Vector4 = Human.HEADS[id]
+		var scalp := Face.mesh(dims.z, dims.w, id, Color.WHITE).get_faces()
+		var first := _make_headwear_fixture(id, scalp)
+		var repeat := _make_headwear_fixture(id, scalp)
+		var left := first.find_children("*", "MeshInstance3D", true, false)
+		var right := repeat.find_children("*", "MeshInstance3D", true, false)
+		if left.size() != right.size() or left.size() != (3 if id == 5 else 1):
+			same = false
+		else:
+			for i in left.size():
+				var a: MeshInstance3D = left[i]
+				var b: MeshInstance3D = right[i]
+				var paint_a := a.material_override as StandardMaterial3D
+				var paint_b := b.material_override as StandardMaterial3D
+				same = (same and _same_shell(a.mesh, b.mesh) and a.mesh != b.mesh
+					and a.transform == b.transform and paint_a != paint_b
+					and paint_a.albedo_color == paint_b.albedo_color
+					and paint_a.texture_filter == paint_b.texture_filter
+					and paint_a.albedo_texture == paint_b.albedo_texture
+					and paint_a.vertex_color_use_as_albedo == paint_b.vertex_color_use_as_albedo)
+		first.free()
+		repeat.free()
+	return same and Human._cap_surface_samples.size() == 2 and Human._hair_shell_samples.size() == Human.HAIR_SHELL_LIMIT
+
+
+func _make_headwear_fixture(id: int, scalp: PackedVector3Array) -> Node3D:
+	var root := Node3D.new()
+	var maker := Human.new()
+	maker.face_id = id
+	# The fixture calls the headwear factory without running the full
+	# avatar ready callback. Attach owned nodes so teardown frees them.
+	maker.add_child(maker._body)
+	maker.add_child(maker._leg_rig)
+	maker._haircut(root, maker._material(Color("#514644")), scalp)
+	maker.free()
+	return root
