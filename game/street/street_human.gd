@@ -154,6 +154,11 @@ var _knees: Array[Node3D] = []
 var _trouser_rigs: Array[Skeleton3D] = []
 var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
+var _wall_roll := Vector2.ZERO
+var _wall_original := Vector2.ZERO
+var _wall_body_position := Vector3.ZERO
+var _wall_body_rotation := Vector3.ZERO
+var _wall_body_active := false
 var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
@@ -505,6 +510,44 @@ func _fit_shoulder(side: int) -> void:
 	rig.set_bone_pose_position(2, fit.origin)
 	rig.set_bone_pose_rotation(2, fit.basis.orthonormalized().get_rotation_quaternion())
 	rig.set_bone_pose_scale(2, fit.basis.get_scale())
+
+
+func clear_wall_arm() -> void:
+	for side in 2:
+		if _wall_roll[side] != 0.0:
+			_shoulders[side].rotation.z = _wall_original[side]
+			_fit_shoulder(side)
+	_wall_roll = Vector2.ZERO
+	if _wall_body_active:
+		# Restore the pose components directly. Decomposing a saved basis
+		# into Euler angles and scale can leave a tiny scale drift after contact.
+		_body.rotation = _wall_body_rotation
+		_body.position = _wall_body_position
+		_fit_waist()
+		_wall_body_active = false
+
+
+func tuck_wall_arm(amount: Vector2) -> void:
+	# Lean around the existing waist and tuck the wall-side sleeve.
+	# No shoe target, CharacterBody or camera depends on this presentation pose.
+	var lean := (amount.y - amount.x) * 0.15
+	if absf(lean) > 0.001:
+		_wall_body_position = _body.position
+		_wall_body_rotation = _body.rotation
+		_wall_body_active = true
+		var hip := Vector3.UP * HIP_HEIGHT
+		var stable_hip := _body.basis * hip
+		_body.rotation.z += lean
+		_body.position += stable_hip - _body.basis * hip
+		_fit_waist()
+	for side in 2:
+		if amount[side] <= 0.0:
+			continue
+		_wall_original[side] = _shoulders[side].rotation.z
+		var inward := 1.0 if side == 0 else -1.0
+		_wall_roll[side] = 0.065 * inward * amount[side]
+		_shoulders[side].rotation.z += _wall_roll[side]
+		_fit_shoulder(side)
 
 
 func _torso_form(material: Material, rings: Array[Vector4], weights: PackedFloat32Array,
