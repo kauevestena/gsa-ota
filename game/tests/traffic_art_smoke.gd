@@ -1043,11 +1043,13 @@ func _verify_live_front_cabins() -> bool:
 				finish.get_shader_parameter(&"front_cabin") != Glass.front_cabin() or \
 				(shared != null and finish != shared):
 			return _fail("Moving traffic must keep its shared side and dashboard glass")
+		if not _verify_sedan_bonnet_finish_scope(body, path == "TrafficEast/TrafficSedan"):
+			return false
 		shared = finish
 	var parked := current_scene.get_node_or_null("DepotParkedWagon/StationWagon") as MeshInstance3D
 	if parked == null or parked.get_instance_shader_parameter(&"traffic_front_cabin") == true:
 		return _fail("The parked wagon must not opt into the moving dashboard")
-	if not _verify_empty_parked_wagon(parked, shared.shader):
+	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader):
 		return false
 	var pickup := current_scene.get_node_or_null("DepotServicePickup/ServicePickupBody") as MeshInstance3D
 	var pickup_finish := pickup.material_override as StandardMaterial3D if pickup != null else null
@@ -1058,6 +1060,31 @@ func _verify_live_front_cabins() -> bool:
 	if not _verify_empty_parked_panel_van(van, wagon_atlas):
 		return false
 	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
+	return true
+
+
+func _verify_sedan_bonnet_finish_scope(body: MeshInstance3D, is_notchback: bool) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var roles := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var occupied := 0
+	for i in range(0, indices.size(), 3):
+		var bonnet := 0
+		var satin := 0
+		for j in 3:
+			var corner := indices[i + j]
+			# Read the actual finish channel consumed by the shared material.
+			satin += int(roles[corner].x == VehicleArt.SEDAN_BONNET_TAG.x)
+			# Independent panel ownership: the dedicated bonnet atlas tile.
+			# Its upper/front geometry is checked separately by _verify_sedan_hood.
+			bonnet += int(is_notchback and Glass.is_hood_texcoord(uv[corner]))
+		if (satin != 0 and satin != 3) or (bonnet != 0 and bonnet != 3) or satin != bonnet:
+			return _fail("Sedan bonnet satin finish escaped or missed its atlas panel on %s (triangle %d)" %
+				[body.name, i / 3])
+		occupied += int(bonnet == 3)
+	if is_notchback and occupied == 0:
+		return _fail("The live notchback has no bonnet finish panel")
 	return true
 
 

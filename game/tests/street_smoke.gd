@@ -2240,6 +2240,8 @@ func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
 			if found < 2:
 				return _fail("Trouser UV test did not cover the outseam and knee")
 			names[cloth.resource_name] = true
+		if model.outfit_id == "track jacket" and not _verify_track_leg_coverage(model):
+			return false
 		var swatch: ImageTexture = wardrobe.trouser_texture(Color("#4b5054"), model.variant % 5, model.surveyor)
 		if swatch != wardrobe.trouser_texture(Color("#4b5054"), model.variant % 5, model.surveyor):
 			return _fail("The same trouser pattern was rendered into separate textures")
@@ -2252,6 +2254,49 @@ func _verify_trouser_patterns(sample: Array[StreetHuman]) -> bool:
 	if not _verify_field_cargo_relief(sample[0]):
 		return false
 	print("GSA_OTA_DISTINCT_TROUSER_PATTERNS_PASS")
+	return true
+
+
+func _verify_track_leg_coverage(model: StreetHuman) -> bool:
+	# Read the assembled legs' actual UVs and skin palette. Protect the large
+	# shorts / exposed calf / sock breaks, not particular atlas rows or dye.
+	for side in 2:
+		var leg: MeshInstance3D = model._hips[side].get_node("TrouserCloth")
+		var cloth: StandardMaterial3D = leg.material_override
+		var atlas := cloth.albedo_texture.get_image()
+		var arrays := leg.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+		var bounds := leg.mesh.get_aabb()
+		var samples := [{}, {}, {}]
+		for i in points.size():
+			var down := 1.0 - inverse_lerp(bounds.position.y, bounds.end.y, points[i].y)
+			var band := -1
+			if down >= 0.22 and down <= 0.43:
+				band = 0 # Thigh, above the shorts hem.
+			elif down >= 0.53 and down <= 0.82:
+				band = 1 # Broad mid/lower calf.
+			elif down >= 0.90 and down <= 0.99:
+				band = 2 # Above the shoe collar, excluding the cuff edge.
+			if band < 0:
+				continue
+			var pixel := Vector2i(floori(fposmod(uvs[i].x, 1.0) * atlas.get_width()),
+					floori(fposmod(uvs[i].y, 1.0) * atlas.get_height()))
+			samples[band][pixel] = true
+		var skin := Vector3(model.skin.r, model.skin.g, model.skin.b)
+		for band in 3:
+			var skin_like := 0
+			var distinct := 0
+			for pixel: Vector2i in samples[band]:
+				var color := atlas.get_pixelv(pixel)
+				var distance := skin.distance_to(Vector3(color.r, color.g, color.b))
+				skin_like += int(distance <= 0.075)
+				distinct += int(distance >= 0.12)
+			var count: int = samples[band].size()
+			var hits := skin_like if band == 1 else distinct
+			if count < 6 or hits * 4 < count * 3:
+				return _fail("Track resident's %s should read as %s across the leg (side %d, %d/%d samples)" %
+						[["thigh", "calf", "ankle"][band], ["shorts", "exposed skin", "sock"][band], side, hits, count])
 	return true
 
 
