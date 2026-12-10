@@ -16,6 +16,8 @@ func _run() -> void:
 	var van: StaticBody3D = current_scene.get_node_or_null("DepotPanelVan")
 	if not _stock and not _verify_van(van):
 		return
+	if not _stock and not _verify_rebuilt_body(van):
+		return
 	walker.global_position = Vector3(21.0, 0.93, -8.4)
 	await _ticks(38)
 	var camera := root.get_camera_3d()
@@ -53,6 +55,26 @@ func _run() -> void:
 		return
 	print("GSA_OTA_DEPOT_PANELVAN_PASS")
 	quit()
+
+
+func _verify_rebuilt_body(original: StaticBody3D) -> bool:
+	var rebuilt := PanelVan.new().make_van()
+	var original_mesh := original.get_node("PanelVanBody") as MeshInstance3D
+	var rebuilt_mesh := rebuilt.get_node("PanelVanBody") as MeshInstance3D
+	var original_box := original.get_child(1) as CollisionShape3D
+	var rebuilt_box := rebuilt.get_child(1) as CollisionShape3D
+	var equal: bool = original_mesh.mesh != rebuilt_mesh.mesh \
+		and original_mesh.mesh.surface_get_arrays(0) == rebuilt_mesh.mesh.surface_get_arrays(0) \
+		and original_mesh.mesh.get_aabb() == rebuilt_mesh.mesh.get_aabb() \
+		and original_mesh.material_override != rebuilt_mesh.material_override \
+		and original_mesh.material_override.albedo_texture == rebuilt_mesh.material_override.albedo_texture \
+		and original_box.transform == rebuilt_box.transform \
+		and original_box.shape != rebuilt_box.shape \
+		and original_box.shape.size == rebuilt_box.shape.size
+	rebuilt.free()
+	if not equal:
+		_fail("Parked shell rebuild changed geometry, material or collision ownership")
+	return equal
 
 
 func _verify_van(van: StaticBody3D) -> bool:

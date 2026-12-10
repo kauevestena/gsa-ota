@@ -14,21 +14,27 @@ const BED_END := 1.96
 const BED_FLOOR := -0.037
 const RAIL_HEIGHT := 0.247
 
+static var _pickup_samples: Array = []
+
 
 func make_pickup() -> StaticBody3D:
-	_paint = OCHRE
-	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_pickup_body()
-	_pickup_cabin()
-	_pickup_bed()
-	_pickup_ends()
-	for side: float in [-1.0, 1.0]:
-		for axle in AXLES:
-			_wheel(side, axle, true)
+	if _pickup_samples.is_empty():
+		_paint = OCHRE
+		_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_pickup_body()
+		_pickup_cabin()
+		_pickup_bed()
+		_pickup_ends()
+		for side: float in [-1.0, 1.0]:
+			for axle in AXLES:
+				_wheel(side, axle, true)
+		_surface.index()
+		_pickup_samples = _surface.commit_to_arrays()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _pickup_samples)
 	var shell := MeshInstance3D.new()
+	shell.mesh = mesh
 	shell.name = "ServicePickupBody"
-	_surface.index()
-	shell.mesh = _surface.commit()
 	var skin := StandardMaterial3D.new()
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true
