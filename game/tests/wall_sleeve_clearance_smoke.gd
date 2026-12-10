@@ -25,6 +25,7 @@ func _run() -> void:
 		return
 	var w: CharacterBody3D = current_scene.get_node("Walker")
 	var person: Node3D = w._avatar
+	var authored_scale: Vector3 = person._body.scale
 	var camera := root.get_camera_3d()
 	for i in 26:
 		await physics_frame
@@ -68,7 +69,8 @@ func _run() -> void:
 	for tick in 28:
 		await physics_frame
 	_key(KEY_A, false)
-	if w.is_on_wall() or w._wall_arm != Vector2.ZERO or person._wall_body_active:
+	if (w.is_on_wall() or w._wall_arm != Vector2.ZERO or person._wall_body_active
+			or person._body.scale != authored_scale):
 		push_error("Wall-side pose did not release in the open street")
 		quit(1)
 		return

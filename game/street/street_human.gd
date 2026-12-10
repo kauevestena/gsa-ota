@@ -156,7 +156,8 @@ var _shoulders: Array[Node3D] = []
 var _arm_rigs: Array[Skeleton3D] = []
 var _wall_roll := Vector2.ZERO
 var _wall_original := Vector2.ZERO
-var _wall_body_before := Transform3D.IDENTITY
+var _wall_body_position := Vector3.ZERO
+var _wall_body_rotation := Vector3.ZERO
 var _wall_body_active := false
 var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
@@ -518,7 +519,10 @@ func clear_wall_arm() -> void:
 			_fit_shoulder(side)
 	_wall_roll = Vector2.ZERO
 	if _wall_body_active:
-		_body.transform = _wall_body_before
+		# Restore the pose components directly. Decomposing a saved basis
+		# into Euler angles and scale can leave a tiny scale drift after contact.
+		_body.rotation = _wall_body_rotation
+		_body.position = _wall_body_position
 		_fit_waist()
 		_wall_body_active = false
 
@@ -528,7 +532,8 @@ func tuck_wall_arm(amount: Vector2) -> void:
 	# No shoe target, CharacterBody or camera depends on this presentation pose.
 	var lean := (amount.y - amount.x) * 0.15
 	if absf(lean) > 0.001:
-		_wall_body_before = _body.transform
+		_wall_body_position = _body.position
+		_wall_body_rotation = _body.rotation
 		_wall_body_active = true
 		var hip := Vector3.UP * HIP_HEIGHT
 		var stable_hip := _body.basis * hip
