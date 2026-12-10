@@ -2318,17 +2318,68 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 	var bounds := Vector2(rings[0].x, rings[-1].x)
 	if not atlas_rows.is_empty():
 		bounds = Vector2(atlas_rows[0], atlas_rows[-1])
-	# Adjacent quads repeat these normals at shared ring angles. Retain a
-	# separate sample at TAU because the emitted UV seam has both endpoints.
+	# A ring/angle sample feeds adjacent quads and neighboring normals.
+	# Keep both seam endpoints. Curl changes only visible positions;
+	# the original contour-normal slope remains centered and uncurled.
 	var angular_slots := sides + 1
+	var contour := PackedVector3Array()
+	var normal_points := PackedVector3Array()
 	var smooth_normals := PackedVector3Array()
+	var uv_u := PackedFloat64Array()
+	var uv_v := PackedFloat64Array()
+	var angles := PackedFloat64Array()
+	contour.resize(rings.size() * angular_slots)
+	if smooth_profile:
+		normal_points.resize(contour.size())
+		smooth_normals.resize(contour.size())
+	angles.resize(angular_slots)
+	uv_u.resize(angular_slots)
+	uv_v.resize(rings.size())
+	for step in angular_slots:
+		var angle := TAU * step / sides
+		angles[step] = angle
+		var u := angle / TAU
+		uv_u[step] = 0.5 - u if mirror_uv else u
+	var minimum := rings[0].x
+	var maximum := rings[-1].x
+	for row in rings.size():
+		var ring := rings[row]
+		var atlas_y := ring.x if atlas_rows.is_empty() else atlas_rows[row]
+		uv_v[row] = 1.0 - inverse_lerp(bounds.x, bounds.y, atlas_y)
+		var center := Vector3.ZERO
+		if curl != 0.0:
+			center = Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, ring.x), 2.0)
+		for step in angular_slots:
+			var angle := angles[step]
+			var point := _vertex(ring, angle)
+			var index := row * angular_slots + step
+			var normal_point := point
+			if sculpt and smooth_profile:
+				normal_point = relief.call(point, angle, bounds)
+			if smooth_profile:
+				normal_points[index] = normal_point
+			if sculpt:
+				contour[index] = normal_point if smooth_profile and curl == 0.0 else relief.call(point + center, angle, bounds)
+			else:
+				contour[index] = point + center
 	if smooth_profile and rings.size() > 1:
-		smooth_normals.resize(rings.size() * angular_slots)
-		for ring_index in rings.size():
+		for row in rings.size():
+			var ring := rings[row]
+			var previous := maxi(0, row - 1) * angular_slots
+			var current := row * angular_slots
+			var next := mini(rings.size() - 1, row + 1) * angular_slots
 			for step in angular_slots:
-				var angle := TAU * step / sides
-				smooth_normals[ring_index * angular_slots + step] = _profile_contour_normal(
-					rings, ring_index, angle, bounds, sculpt, relief)
+				var angle := angles[step]
+				var point := normal_points[current + step]
+				var before := normal_points[previous + step]
+				var after := normal_points[next + step]
+				var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
+				if sculpt:
+					var right: Vector3 = relief.call(_vertex(ring, angle + 0.018), angle + 0.018, bounds)
+					var left: Vector3 = relief.call(_vertex(ring, angle - 0.018), angle - 0.018, bounds)
+					around = right - left
+				var slope := (point - before).normalized() + (after - point).normalized()
+				smooth_normals[current + step] = slope.cross(around).normalized()
 	# Each ring's vertices (including its cap) have the same exact skin
 	# inputs. Build the packed attributes once per ring, not per vertex.
 	var skinned := not skin_weights.is_empty()
@@ -2343,40 +2394,28 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 			ring_bones[ring_index] = PackedInt32Array([0, 1, 2 if cuff > 0.0 else 0, 0])
 			ring_weights[ring_index] = PackedFloat32Array([1.0 - lower - cuff, lower, cuff, 0.0])
 	for row in rings.size() - 1:
+		var lower := rings[row]
+		var upper := rings[row + 1]
+		var bottom := row * angular_slots
+		var top := bottom + angular_slots
 		for side in sides:
-			var a := TAU * side / sides
-			var b := TAU * (side + 1) / sides
-			var lower := rings[row]
-			var upper := rings[row + 1]
-			var minimum := rings[0].x
-			var maximum := rings[-1].x
-			var lower_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, lower.x), 2.0) if curl != 0.0 else Vector3.ZERO
-			var upper_center := Vector3.RIGHT * curl * pow(1.0 - inverse_lerp(minimum, maximum, upper.x), 2.0) if curl != 0.0 else Vector3.ZERO
-			var lower_a := _vertex(lower, a) + lower_center
-			var lower_b := _vertex(lower, b) + lower_center
-			var upper_a := _vertex(upper, a) + upper_center
-			var upper_b := _vertex(upper, b) + upper_center
-			if sculpt:
-				lower_a = relief.call(lower_a, a, bounds)
-				lower_b = relief.call(lower_b, b, bounds)
-				upper_a = relief.call(upper_a, a, bounds)
-				upper_b = relief.call(upper_b, b, bounds)
+			var lower_a := contour[bottom + side]
+			var lower_b := contour[bottom + side + 1]
+			var upper_a := contour[top + side]
+			var upper_b := contour[top + side + 1]
 			var vertices := [lower_a, lower_b, upper_b, lower_a, upper_b, upper_a]
 			for i in 6:
-				var angle: float = a if i in [0, 3, 5] else b
-				var ring := lower if i in [0, 1, 3] else upper
+				var step := side if i in [0, 3, 5] else side + 1
 				var ring_index := row if i in [0, 1, 3] else row + 1
 				if smooth_profile:
-					var step := side if i in [0, 3, 5] else side + 1
 					surface.set_normal(smooth_normals[ring_index * angular_slots + step])
 				else:
+					var angle := angles[step]
+					var ring := lower if ring_index == row else upper
 					var radial := Vector3(cos(angle) / ring.y, 0, sin(angle) / ring.z).normalized()
-					var incline := ((upper_a - lower_a) if i in [0, 3, 5] else (upper_b - lower_b)).normalized()
+					var incline := ((upper_a - lower_a) if step == side else (upper_b - lower_b)).normalized()
 					surface.set_normal(radial.slide(incline).normalized())
-				var atlas_y := ring.x if atlas_rows.is_empty() else atlas_rows[ring_index]
-				var height_uv := inverse_lerp(bounds.x, bounds.y, atlas_y)
-				var u := angle / TAU
-				surface.set_uv(Vector2(0.5 - u if mirror_uv else u, 1.0 - height_uv))
+				surface.set_uv(Vector2(uv_u[step], uv_v[ring_index]))
 				if skinned:
 					surface.set_bones(ring_bones[ring_index])
 					surface.set_weights(ring_weights[ring_index])
@@ -2412,26 +2451,6 @@ func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, s
 					surface.set_weights(ring_weights[end])
 				var cap_center := Vector3.RIGHT * curl if end == 0 else Vector3.ZERO
 				surface.add_vertex(point + offset + cap_center)
-
-
-func _profile_contour_normal(rings: Array[Vector4], ring_index: int, angle: float,
-		bounds: Vector2, sculpt: bool, relief: Callable) -> Vector3:
-	var ring := rings[ring_index]
-	var prev := maxi(0, ring_index - 1)
-	var next := mini(rings.size() - 1, ring_index + 1)
-	var current := _vertex(ring, angle)
-	var before := _vertex(rings[prev], angle)
-	var after := _vertex(rings[next], angle)
-	var around := Vector3(-ring.y * sin(angle), 0.0, ring.z * cos(angle))
-	if sculpt:
-		current = relief.call(current, angle, bounds)
-		before = relief.call(before, angle, bounds)
-		after = relief.call(after, angle, bounds)
-		var right: Vector3 = relief.call(_vertex(ring, angle + 0.018), angle + 0.018, bounds)
-		var left: Vector3 = relief.call(_vertex(ring, angle - 0.018), angle - 0.018, bounds)
-		around = right - left
-	var slope := (current - before).normalized() + (after - current).normalized()
-	return slope.cross(around).normalized()
 
 
 func _finish_form(surface: SurfaceTool, parent: Node3D, offset: Vector3, material: Material) -> MeshInstance3D:
