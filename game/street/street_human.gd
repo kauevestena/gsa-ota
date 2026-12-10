@@ -96,6 +96,9 @@ const BROW_STEPS := 3
 # Each actor and each pose still gets its own rendering resource.
 const FACE_STROKE_LIMIT := 6
 static var _face_strokes: Array[Dictionary] = []
+# Retain the fitted bind surfaces, never a skeleton or a rendered pose.
+const NECK_SURFACE_LIMIT := 8
+static var _neck_surfaces: Array[Dictionary] = []
 const SMILE_STEPS := 3
 # Original fitted lip attributes are reusable, but each head owns its
 # actual meshes. The current cast uses 21 distinct neutral/smile ribbons.
@@ -1596,23 +1599,48 @@ func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 
 func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var width := lerpf(0.91, 1.12, inverse_lerp(0.88, 1.26, breadth))
-	var neckline := _form(_body, Vector3.ZERO, [
+	var head_profile: Vector4 = HEADS[face_id]
+	var head_size := Vector3(head_profile.x, head_profile.y, 1.0)
+	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
+	var rim := Face.neck_rim(face_mesh.mesh)
+	var planes := _neck_join_surfaces(width, _head_pivot.position, head_size, rim)
+	var neckline := _sampled_cloth_form(_body, collar, planes[0])
+	neckline.name = "StreetCollar"
+	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
+	var neck := _sampled_cloth_form(_body, complexion, planes[1])
+	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+
+
+func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
+		rim: Array[PackedVector3Array]) -> Array:
+	for prior in _neck_surfaces:
+		if (prior.width == width and prior.pivot == pivot and prior.size == head_size
+				and prior.rim == rim):
+			return prior.arrays
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var collar_rings: Array[Vector4] = [
 		Vector4(1.414, 0.076 * width, 0.066, 0.002),
 		Vector4(1.466, 0.067 * width, 0.058, 0.003),
 		Vector4(1.481, 0.060 * width, 0.052, 0.002),
-		Vector4(1.493, 0.054 * width, 0.047, 0.001)], collar, 10)
-	neckline.name = "StreetCollar"
-	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
+		Vector4(1.493, 0.054 * width, 0.047, 0.001)]
+	_append_profiles(surface, collar_rings, 10, PackedFloat32Array(), 3)
+	surface.index()
+	var arrays := [surface.commit_to_arrays(), _neck_bind_arrays(width, pivot, head_size, rim)]
+	if _neck_surfaces.size() >= NECK_SURFACE_LIMIT:
+		_neck_surfaces.pop_front()
+	_neck_surfaces.append({"width": width, "pivot": pivot, "size": head_size, "rim": rim, "arrays": arrays})
+	return arrays
+
+
+func _neck_bind_arrays(width: float, pivot: Vector3, head_size: Vector3,
+		rim: Array[PackedVector3Array]) -> Array:
 	var rings: Array[Vector4] = [
 		Vector4(1.443, 0.058 * width, 0.047, 0.003),
 		Vector4(1.472, 0.053 * width, 0.046, 0.005),
 		Vector4(1.493, 0.039 * width, 0.038, 0.000),
 	]
-	var head_profile: Vector4 = HEADS[face_id]
-	var head_size := Vector3(head_profile.x, head_profile.y, 1.0)
 	var normal_basis := Basis.from_scale(head_size).inverse().transposed()
-	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
-	var rim := Face.neck_rim(face_mesh.mesh)
 	var top := 5
 	var neck_points := PackedVector3Array()
 	var rim_normals := PackedVector3Array()
@@ -1620,7 +1648,7 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		var theta := TAU * i / Face.SEGMENTS
 		for ring in rings:
 			neck_points.append(_vertex(ring, theta))
-		var join := _head_pivot.position + rim[0][i] * head_size
+		var join := pivot + rim[0][i] * head_size
 		var collar_tip := neck_points[-1]
 		neck_points.append(collar_tip.lerp(join, 0.34))
 		neck_points.append(collar_tip.lerp(join, 0.70))
@@ -1680,8 +1708,7 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	arrays[Mesh.ARRAY_BONES] = mesh_bones
 	arrays[Mesh.ARRAY_WEIGHTS] = mesh_weights
 	arrays[Mesh.ARRAY_INDEX] = mesh_indices
-	var neck := _sampled_cloth_form(_body, complexion, arrays)
-	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+	return arrays
 
 
 func _fit_neck() -> void:

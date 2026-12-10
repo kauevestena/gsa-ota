@@ -63,6 +63,10 @@ func _run() -> void:
 		push_error("Cached brow or blink surfaces changed geometry, ownership or eviction")
 		quit(1)
 		return
+	if not _check_neck_surface_cache():
+		push_error("Reused neck and collar changed the bind surfaces or their rig ownership")
+		quit(1)
+		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -329,3 +333,66 @@ func _check_fitted_stroke_cache() -> bool:
 	same = same and first == rebuilt
 	maker.free()
 	return same
+
+
+
+func _check_neck_surface_cache() -> bool:
+	Human._neck_surfaces.clear()
+	var a := _neck_fixture()
+	var b := _neck_fixture()
+	var width: float = Human.BODY_PROFILES[2].x
+	var coat := Color("#61574a")
+	var complexion := Color("#a7785e")
+	for actor in [a, b]:
+		actor._neckline(actor._material(coat), actor._material(complexion), width)
+	var collar1 := a._body.get_node("StreetCollar") as MeshInstance3D
+	var collar2 := b._body.get_node("StreetCollar") as MeshInstance3D
+	var neck1 := a._body.get_node("StreetNeck") as MeshInstance3D
+	var neck2 := b._body.get_node("StreetNeck") as MeshInstance3D
+	var same: bool = Human._neck_surfaces.size() == 1 and a._neck_rig != b._neck_rig
+	for pair in [[collar1, collar2], [neck1, neck2]]:
+		var x: MeshInstance3D = pair[0]
+		var y: MeshInstance3D = pair[1]
+		same = (same and x.mesh != y.mesh and x.material_override != y.material_override
+			and x.mesh.surface_get_arrays(0) == y.mesh.surface_get_arrays(0)
+			and x.mesh.surface_get_format(0) == y.mesh.surface_get_format(0)
+			and x.custom_aabb == y.custom_aabb and x.transform == y.transform)
+	same = same and neck1.skin != neck2.skin and neck1.skin.get_bind_count() == neck2.skin.get_bind_count()
+	for joint in neck1.skin.get_bind_count():
+		same = same and neck1.skin.get_bind_pose(joint) == neck2.skin.get_bind_pose(joint)
+	a._head_pivot.rotation = Vector3(0.11, 0.24, -0.065)
+	a._fit_neck()
+	same = same and a._neck_rig.get_bone_pose(1) != b._neck_rig.get_bone_pose(1)
+	var model := a._head_pivot.get_node("FaceSkin") as MeshInstance3D
+	var rim := Face.neck_rim(model.mesh)
+	var dims: Vector4 = Human.HEADS[2]
+	var size := Vector3(dims.x, dims.y, 1.0)
+	var pivot: Vector3 = a._head_pivot.position
+	var original_width := lerpf(0.91, 1.12, inverse_lerp(0.88, 1.26, width))
+	var expected: Array = Human._neck_surfaces[0].arrays
+	for i in range(1, Human.NECK_SURFACE_LIMIT + 1):
+		a._neck_join_surfaces(original_width + float(i) * 0.008, pivot, size, rim)
+	same = same and Human._neck_surfaces.size() == Human.NECK_SURFACE_LIMIT
+	for entry in Human._neck_surfaces:
+		same = same and entry.width != original_width
+	var rebuilt: Array = a._neck_join_surfaces(original_width, pivot, size, rim)
+	same = same and rebuilt == expected
+	var changed: Array = a._neck_join_surfaces(original_width, pivot + Vector3.UP * 0.002, size, rim)
+	same = same and changed[1] != rebuilt[1] and changed[0] == rebuilt[0]
+	a.free()
+	b.free()
+	return same
+
+
+func _neck_fixture() -> Node3D:
+	var actor := Human.new()
+	actor.add_child(actor._body)
+	actor.add_child(actor._leg_rig)
+	actor.face_id = 2
+	var spec: Vector4 = Human.HEADS[2]
+	actor._head_pivot = actor._pivot(actor._body, Vector3(0, 1.535, 0))
+	var skin := MeshInstance3D.new()
+	skin.name = "FaceSkin"
+	skin.mesh = Face.mesh(spec.z, spec.w, 2, Color.WHITE)
+	actor._head_pivot.add_child(skin)
+	return actor
