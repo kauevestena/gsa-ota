@@ -88,6 +88,10 @@ var _eye_step := 0
 const EYE_STEPS := 2
 const BROW_STEPS := 3
 const SMILE_STEPS := 3
+# Original fitted lip attributes are reusable, but each head owns its
+# actual meshes. The current cast uses 21 distinct neutral/smile ribbons.
+const LIP_SAMPLE_LIMIT := 32
+static var _lip_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
 var _brows: Array[MeshInstance3D] = []
 var _brow_meshes: Array[ArrayMesh] = []
@@ -2138,6 +2142,20 @@ func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 
 
 func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
+	# Face id and immutable HEADS preset identify the exact source shape;
+	# include the full skin palette and requested pose, not a rounded key.
+	var key := [face_id, HEADS[face_id], skin, smile]
+	if not _lip_samples.has(key):
+		var samples := _lip_sample_arrays(probe, smile)
+		if _lip_samples.size() >= LIP_SAMPLE_LIMIT:
+			_lip_samples.erase(_lip_samples.keys()[0])
+		_lip_samples[key] = samples
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _lip_samples[key])
+	return mesh
+
+
+func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
@@ -2163,7 +2181,7 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 				center + (0.00033 + 0.00054 * smile) * taper, lerpf(top, center, 0.46), top]:
 			rows.append(probe.sample(Vector3(width * (1.0 + smile * 0.135) * u, y, 0.0), 0.00145))
 		columns.append(rows)
-	return _face_ribbon(columns, colors, false, true)
+	return _ribbon_samples(columns, colors, false, true).commit_to_arrays()
 
 
 func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> ArrayMesh:
@@ -2191,6 +2209,11 @@ func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProb
 
 func _face_ribbon(columns: Array[PackedVector3Array], colors: Array[Color],
 		mirrored: bool, follow_surface := false) -> ArrayMesh:
+	return _ribbon_samples(columns, colors, mirrored, follow_surface).commit()
+
+
+func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
+		mirrored: bool, follow_surface: bool) -> SurfaceTool:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for column in columns.size() - 1:
@@ -2217,7 +2240,7 @@ func _face_ribbon(columns: Array[PackedVector3Array], colors: Array[Color],
 				builder.set_color(colors[index.y])
 				builder.add_vertex(columns[index.x][index.y])
 	builder.index()
-	return builder.commit()
+	return builder
 
 
 func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
