@@ -20,14 +20,31 @@ const PROFILES := [
 ]
 
 
+# Keep CPU-only copies of the original paired pinna surfaces. The cast
+# can use distinct complexions, and each rig still owns a fresh mesh.
+const EAR_SURFACE_LIMIT := 8
+static var _ear_surfaces: Dictionary = {}
+
+
 static func mesh_pair(character: int, skin: Color) -> ArrayMesh:
+	var key := [character, skin]
+	if not _ear_surfaces.has(key):
+		if _ear_surfaces.size() >= EAR_SURFACE_LIMIT:
+			_ear_surfaces.erase(_ear_surfaces.keys()[0])
+		_ear_surfaces[key] = _paired_arrays(character, skin)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ear_surfaces[key])
+	return mesh
+
+
+static func _paired_arrays(character: int, skin: Color) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side: float in [-1.0, 1.0]:
 		_append_shell(builder, side, character, skin)
 	builder.generate_normals()
 	builder.index()
-	return builder.commit()
+	return builder.commit_to_arrays()
 
 
 static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color) -> void:
