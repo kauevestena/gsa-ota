@@ -14,6 +14,10 @@ const FIELD_POCKETS := [Vector4(64, 6, 35, 52.156197), Vector4(80, 7, 35, 52.156
 
 const TROUSER_LOOKS := ["worn denim", "pressed slacks", "dock canvas", "track stripes", "chino seams"]
 static var _trouser_patterns: Dictionary = {}
+# Each entry is one immutable 96×96 diffuse texture, including mipmaps.
+# A fixed limit also bounds retention during alternate palette auditions.
+const TORSO_CACHE_LIMIT := 8
+static var _torso_patterns: Array[Dictionary] = []
 
 
 # The seam wraps at x=0/64; x=16 is the back of each leg and x=48 the
@@ -141,6 +145,11 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 
 
 static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
+	# Use the full color, not quantized HTML, so fractional palettes do
+	# not collide. The walker and seated driver can share the same vest.
+	for painted in _torso_patterns:
+		if painted.base == base and painted.look == look and painted.surveyor == surveyor:
+			return painted.texture
 	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
 	img.fill(base)
 	# Grain has only 19 possible values. Evaluate each original blend once
@@ -199,7 +208,11 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	if surveyor:
 		_field_canvas(img, base)
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	var painted := ImageTexture.create_from_image(img)
+	if _torso_patterns.size() >= TORSO_CACHE_LIMIT:
+		_torso_patterns.pop_front()
+	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
+	return painted
 
 
 static func _bound_quilt(img: Image, shirt: Color) -> void:
