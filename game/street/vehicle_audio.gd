@@ -3,6 +3,9 @@ extends Node
 const SurveyCar = preload("res://street/survey_car.gd")
 const SAMPLE_RATE := 22050
 const SCRUB_FLOOR_DB := -60.0
+# Three fixed mono PCM loops (~130 KiB). Only playback nodes change
+# pitch and volume; the wave resources themselves are immutable.
+static var _waves: Array[AudioStreamWAV] = []
 
 var _scrub := AudioStreamPlayer.new()
 var _scrub_gain := 0.0
@@ -13,11 +16,13 @@ var _scrub_gain := 0.0
 
 
 func _ready() -> void:
-	_engine.stream = _engine_loop()
-	_tires.stream = _road_loop()
+	if _waves.is_empty():
+		_waves = [_engine_loop(), _road_loop(), _scrub_loop()]
+	_engine.stream = _waves[0]
+	_tires.stream = _waves[1]
 	_scrub.name = "CornerScrub"
 	_scrub.volume_db = SCRUB_FLOOR_DB
-	_scrub.stream = _scrub_loop()
+	_scrub.stream = _waves[2]
 	add_child(_scrub)
 
 
