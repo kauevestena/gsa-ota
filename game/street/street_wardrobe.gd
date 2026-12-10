@@ -211,20 +211,7 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	for painted in _torso_patterns:
 		if painted.base == base and painted.look == look and painted.surveyor == surveyor:
 			return painted.texture
-	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
-	img.fill(base)
-	# Grain has only 19 possible values. Evaluate each original blend once
-	# per row, then pick the same color for each authored pixel.
-	var tones := PackedColorArray()
-	tones.resize(19)
-	for y in 96:
-		var fade := 0.044 * sin(PI * y / 96.0)
-		for value in 19:
-			var grain := (float(value) - 9.0) / 350.0
-			tones[value] = base.lightened(fade + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
-		for x in 96:
-			var value := (x * 29 + y * 37 + x * y * 7) % 19
-			img.set_pixel(x, y, tones[value])
+	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
 	_block(img, 0, 88, 96, 2, shade)
@@ -274,6 +261,28 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 		_torso_patterns.pop_front()
 	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
 	return painted
+
+
+static func _torso_grain_image(base: Color) -> Image:
+	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
+	# Each row's grain index has a period of 19 columns. Convert its RGB
+	# samples once in an exact format strip, then blit those same bytes.
+	var strip := Image.create(19, 96, false, Image.FORMAT_RGB8)
+	# Grain has only 19 possible values. Evaluate each original blend once
+	# per row, then pick the same color for each authored pixel.
+	var tones := PackedColorArray()
+	tones.resize(19)
+	for y in 96:
+		var fade := 0.044 * sin(PI * y / 96.0)
+		for value in 19:
+			var grain := (float(value) - 9.0) / 350.0
+			tones[value] = base.lightened(fade + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
+		for x in 19:
+			var value := (x * 29 + y * 37 + x * y * 7) % 19
+			strip.set_pixel(x, y, tones[value])
+	for x in range(0, 96, 19):
+		img.blit_rect(strip, Rect2i(0, 0, mini(19, 96 - x), 96), Vector2i(x, 0))
+	return img
 
 
 static func _bound_quilt(img: Image, shirt: Color) -> void:
