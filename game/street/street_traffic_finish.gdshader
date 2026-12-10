@@ -90,6 +90,15 @@ void fragment() {
 		// The front atlas cell occupies the first quarter in both axes.
 		// Keep the original mesh UVs and use one filtered sample per pixel.
 		surface_color = texture(front_cabin, UV * 4.0).rgb;
+	} else if (cargo_live_role && UV.x >= 73.0/128.0 && UV.x <= 123.0/128.0 &&
+			UV.y >= 69.0/128.0 && UV.y <= 91.0/128.0) {
+		// Only the lower cab shell uses the hatch door tile. Keep the
+		// front seam, and bring the aft seam flush with the short cab.
+		float tile_u = (UV.x * 128.0 - 73.0) / 50.0;
+		float old_u_at_pillar = (0.1797 + 0.88) / 1.713;
+		float compressed = min(1.0, tile_u + max(0.0, tile_u - 0.25) *
+			(0.875 - old_u_at_pillar) / (old_u_at_pillar - 0.25));
+		surface_color = texture(albedo_atlas, vec2((73.0 + 50.0 * compressed) / 128.0, UV.y)).rgb;
 	} else {
 		surface_color = texture(albedo_atlas, UV).rgb;
 	}
