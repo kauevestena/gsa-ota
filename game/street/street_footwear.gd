@@ -12,7 +12,23 @@ const SOLES := ["#35332c", "#383c35", "#312b27", "#39342b", "#969486", "#777366"
 const SEGMENTS := 12
 
 
+# Retain only immutable CPU arrays; each character still owns each ArrayMesh.
+const SAMPLE_LIMIT := 16
+static var _samples: Dictionary = {}
+
+
 static func mesh(style: int, side: float, sole_height: float) -> ArrayMesh:
+	var key := [style, side, sole_height]
+	if not _samples.has(key):
+		if _samples.size() >= SAMPLE_LIMIT:
+			_samples.erase(_samples.keys()[0])
+		_samples[key] = _build_arrays(style, side, sole_height)
+	var shoe := ArrayMesh.new()
+	shoe.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _samples[key])
+	return shoe
+
+
+static func _build_arrays(style: int, side: float, sole_height: float) -> Array:
 	var cut: Vector4 = CUTS[style]
 	var body := Color(PANELS[style])
 	var sole := Color(SOLES[style])
@@ -77,7 +93,7 @@ static func mesh(style: int, side: float, sole_height: float) -> ArrayMesh:
 				form.set_color(colors[ring])
 				form.add_vertex(point)
 	form.index()
-	return form.commit()
+	return form.commit_to_arrays()
 
 
 static func _section(ring: Vector4, angle: float, side: float) -> Vector3:

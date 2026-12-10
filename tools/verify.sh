@@ -57,6 +57,8 @@ run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://t
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 run face-ribbon.log "$godot" --headless --path "$root/game" --script res://tests/face_ribbon_smoke.gd
 grep -Fxq 'GSA_OTA_FACE_RIBBON_EXACT_PASS 144' "$evidence/face-ribbon.log"
+run footwear-samples.log "$godot" --headless --path "$root/game" --script res://tests/footwear_samples_smoke.gd
+grep -Fxq 'GSA_OTA_FOOTWEAR_SURFACES_EXACT_PASS 36' "$evidence/footwear-samples.log"
 "$python" "$spec/tools/check_camera.py"
 revision=$(git -C "$root" rev-parse HEAD)
 rm -f "$evidence/camera-results.json"
