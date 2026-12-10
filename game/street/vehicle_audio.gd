@@ -61,13 +61,21 @@ func _exit_tree() -> void:
 
 
 func _engine_loop() -> AudioStreamWAV:
-	var samples := PackedByteArray()
-	samples.resize(SAMPLE_RATE * 2)
-	for index in SAMPLE_RATE:
+	# All engine frequencies are multiples of 27 Hz. At 22,050 Hz
+	# three pulse cycles are exactly 2,450 whole samples, and nine
+	# identical PCM periods make the original one-second loop.
+	const PERIODS := 9
+	var period_frames := roundi(float(SAMPLE_RATE) / PERIODS)
+	var period := PackedByteArray()
+	period.resize(period_frames * 2)
+	for index in period_frames:
 		var t := TAU * float(index) / SAMPLE_RATE
 		var pulse := 0.5 + 0.5 * cos(t * 27.0)
 		var sound := sin(t * 54.0) * 0.53 + sin(t * 108.0) * 0.20 + sin(t * 162.0) * 0.10
-		samples.encode_s16(index * 2, roundi(sound * (0.42 + pulse * 0.44) * 32767.0))
+		period.encode_s16(index * 2, roundi(sound * (0.42 + pulse * 0.44) * 32767.0))
+	var samples := PackedByteArray()
+	for n in PERIODS:
+		samples.append_array(period)
 	return _loop(samples)
 
 
