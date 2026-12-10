@@ -609,13 +609,46 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 	# face. Materials/rigs still stay local to the actor.
 	var key := [surveyor, mirror, collar, drape]
 	if not _trouser_samples.has(key):
-		var arrays := _trouser_arrays(mirror, collar, drape)
-		if _trouser_samples.size() >= TROUSER_SAMPLE_LIMIT:
-			_trouser_samples.erase(_trouser_samples.keys()[0])
-		_trouser_samples[key] = arrays
+		if mirror and not surveyor:
+			var plain_key := [false, false, collar, drape]
+			if not _trouser_samples.has(plain_key):
+				_keep_trouser_samples(plain_key, _trouser_arrays(false, collar, drape))
+			var paired := _mirror_plain_trouser_samples(_trouser_samples[plain_key])
+			_keep_trouser_samples(key, _trouser_arrays(true, collar, drape) if paired.is_empty() else paired)
+		else:
+			_keep_trouser_samples(key, _trouser_arrays(mirror, collar, drape))
 	var leg := _sampled_cloth_form(hip, pants, _trouser_samples[key])
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+func _keep_trouser_samples(key: Array, arrays: Array) -> void:
+	if _trouser_samples.size() >= TROUSER_SAMPLE_LIMIT:
+		_trouser_samples.erase(_trouser_samples.keys()[0])
+	_trouser_samples[key] = arrays
+
+
+func _mirror_plain_trouser_samples(plain: Array) -> Array:
+	var uv: PackedVector2Array = plain[Mesh.ARRAY_TEX_UV].duplicate()
+	var normals: PackedVector3Array = plain[Mesh.ARRAY_NORMAL]
+	# The 13 eight-sided rings use nine angular slots each, then
+	# nine separate vertices per cap. Slot U values are exact eighths.
+	const SHELL_VERTICES := 13 * 9
+	if uv.size() != SHELL_VERTICES + 18 or normals.size() != uv.size():
+		return []
+	for i in uv.size():
+		var axial := normals[i] == Vector3.UP or normals[i] == Vector3.DOWN
+		if i >= SHELL_VERTICES:
+			if not axial or uv[i].x != 0.5:
+				return []
+		else:
+			var spoke := uv[i].x * 8.0
+			if axial or spoke < 0.0 or spoke > 8.0 or spoke != roundf(spoke):
+				return []
+			uv[i].x = 0.5 - uv[i].x
+	var result := plain.duplicate()
+	result[Mesh.ARRAY_TEX_UV] = uv
+	return result
 
 
 func _trouser_arrays(mirror: bool, collar: float, drape: float) -> Array:

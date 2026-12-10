@@ -64,6 +64,8 @@ grep -Fxq 'GSA_OTA_EXACT_FOREARM_ARRAYS_PASS 32' "$evidence/forearm-exact.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/forearm-exact.log"; then
   exit 1
 fi
+run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
+grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"
 revision=$(git -C "$root" rev-parse HEAD)
 rm -f "$evidence/camera-results.json"
