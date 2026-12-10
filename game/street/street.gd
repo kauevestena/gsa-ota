@@ -29,6 +29,8 @@ const GRAIN_CACHE_LIMIT := 16
 static var _grain_mip_bytes: Dictionary[float, PackedByteArray] = {}
 
 var _raw_grain: Image
+var _raw_grain_bytes := PackedByteArray()
+var _grain_ramp: Image
 var _grain_textures: Dictionary = {}
 const FRONTAGE_BATCH_LIMIT := 128
 const FRONTAGE_SAMPLE_BYTES := 1_572_864
@@ -114,6 +116,8 @@ func _ready() -> void:
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
 	_raw_grain = null
+	_raw_grain_bytes = PackedByteArray()
+	_grain_ramp = null
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
@@ -951,13 +955,34 @@ func _grain_image(grain: float) -> Image:
 		noise.seed = 149
 		noise.frequency = 0.25
 		_raw_grain = noise.get_seamless_image(GRAIN_SIZE, GRAIN_SIZE)
-	var raw := _raw_grain
-	var image := Image.create_empty(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_RGB8)
-	for y in GRAIN_SIZE:
-		for x in GRAIN_SIZE:
-			var t := raw.get_pixel(x, y).r
-			var v := lerpf(1.0 - grain, 1.0, t)
-			image.set_pixel(x, y, Color(v, v, v))
+	var image: Image
+	if _raw_grain.get_format() == Image.FORMAT_L8:
+		if _grain_ramp == null:
+			_raw_grain_bytes = _raw_grain.get_data()
+			var ramp := PackedByteArray()
+			ramp.resize(256)
+			for i in 256:
+				ramp[i] = i
+			_grain_ramp = Image.create_from_data(256, 1, false, Image.FORMAT_L8, ramp)
+		# Match the original Image.get/set_pixel conversions for every source tone.
+		var palette := Image.create_empty(256, 1, false, Image.FORMAT_RGB8)
+		for x in 256:
+			var v := lerpf(1.0 - grain, 1.0, _grain_ramp.get_pixel(x, 0).r)
+			palette.set_pixel(x, 0, Color(v, v, v))
+		var colors := palette.get_data()
+		var gray := PackedByteArray()
+		gray.resize(_raw_grain_bytes.size())
+		for i in gray.size():
+			gray[i] = colors[3 * _raw_grain_bytes[i]]
+		image = Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_L8, gray)
+		image.convert(Image.FORMAT_RGB8)
+	else:
+		image = Image.create_empty(GRAIN_SIZE, GRAIN_SIZE, false, Image.FORMAT_RGB8)
+		for y in GRAIN_SIZE:
+			for x in GRAIN_SIZE:
+				var t := _raw_grain.get_pixel(x, y).r
+				var v := lerpf(1.0 - grain, 1.0, t)
+				image.set_pixel(x, y, Color(v, v, v))
 	image.generate_mipmaps()
 	if _grain_mip_bytes.size() >= GRAIN_CACHE_LIMIT:
 		_grain_mip_bytes.erase(_grain_mip_bytes.keys()[0])
