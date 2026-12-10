@@ -6,6 +6,10 @@ const SEGMENTS := 24
 const OLDER_RESIDENT := 1
 const NECK_RIM := Vector4(-0.033, 0.040, 0.053, -0.026)
 const JAW_ABOVE_RIM := Vector4(-0.016, 0.049, 0.060, -0.024)
+# Cache only the original computation, not rendering resources. Every
+# head still emits its own mesh with the same construction order.
+const FACE_SAMPLE_LIMIT := 8
+static var _samples: Array[Dictionary] = []
 
 
 # Every sector contributes six indices; the initial strip starts at the
@@ -24,6 +28,37 @@ static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
 
 
 static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> ArrayMesh:
+	var builder := SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var samples := _surface_samples(jaw, nose, character, complexion)
+	var points: PackedVector3Array = samples.points
+	var normals: PackedVector3Array = samples.normals
+	var pigments: PackedColorArray = samples.pigments
+	for row in int(samples.rows) - 1:
+		for step in SEGMENTS:
+			var next := (step + 1) % SEGMENTS
+			var lower := row * SEGMENTS
+			var upper := lower + SEGMENTS
+			for idx: int in [lower + step, lower + next, upper + next,
+					lower + step, upper + next, upper + step]:
+				builder.set_normal(normals[idx])
+				builder.set_color(pigments[idx])
+				builder.add_vertex(points[idx])
+	# Leave the lower edge open: the skinned neck uses the same rim.
+	var crown: PackedVector3Array = samples.crown
+	for step in SEGMENTS:
+		for p: Vector3 in [samples.center, crown[step], crown[(step + 1) % SEGMENTS]]:
+			builder.set_normal(Vector3.UP)
+			builder.set_color(complexion)
+			builder.add_vertex(p)
+	builder.index()
+	return builder.commit()
+
+
+static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
+	for entry in _samples:
+		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
+			return entry
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -35,8 +70,6 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 		Vector4(0.119, 0.078, 0.083, 0.000), Vector4(0.148, 0.076, 0.081, 0.005),
 		Vector4(0.165, 0.072, 0.078, 0.007), Vector4(0.204, 0.039, 0.050, 0.011),
 		Vector4(0.215, 0.004, 0.007, 0.016)]
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Adjacent triangles reuse the same analytic point, tangent and pigment.
 	# Compute each ring sample once, but keep the original corner order so
 	# projection rays, welded normals and the neck contract are unchanged.
@@ -62,27 +95,18 @@ static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> 
 				across = across.normalized() + (p - below).normalized()
 			normals[idx] = across.cross(tangent).normalized()
 			pigments[idx] = _complexion(p, angle, character, complexion)
-	for row in rings.size() - 1:
-		for step in SEGMENTS:
-			var next := (step + 1) % SEGMENTS
-			var lower := row * SEGMENTS
-			var upper := lower + SEGMENTS
-			for idx: int in [lower + step, lower + next, upper + next,
-					lower + step, upper + next, upper + step]:
-				builder.set_normal(normals[idx])
-				builder.set_color(pigments[idx])
-				builder.add_vertex(points[idx])
-	# Leave the lower edge open: the skinned neck uses the same rim.
+	var cap := PackedVector3Array()
+	cap.resize(SEGMENTS)
 	var crown := rings[-1]
 	for step in SEGMENTS:
-		for p in [Vector3(0.0, crown.x, crown.w),
-				_point(crown, TAU * step / SEGMENTS, nose, character),
-				_point(crown, TAU * ((step + 1) % SEGMENTS) / SEGMENTS, nose, character)]:
-			builder.set_normal(Vector3.UP)
-			builder.set_color(complexion)
-			builder.add_vertex(p)
-	builder.index()
-	return builder.commit()
+		cap[step] = _point(crown, TAU * step / SEGMENTS, nose, character)
+	var result := {"jaw": jaw, "nose": nose, "character": character, "complexion": complexion,
+		"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
+		"crown": cap, "center": Vector3(0.0, crown.x, crown.w)}
+	if _samples.size() >= FACE_SAMPLE_LIMIT:
+		_samples.pop_front()
+	_samples.append(result)
+	return result
 
 
 static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> ArrayMesh:
