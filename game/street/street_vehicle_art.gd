@@ -15,6 +15,7 @@ const TIRE := Color("#252724")
 const TRIM := Color("#323633")
 const SHELL_TAG := Vector2(1.0, 0.0)
 const PAINT_TAG := Vector2(2.0, 0.0)
+const SEDAN_BONNET_TAG := Vector2(2.125, 0.0)
 const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 
 static var _finish: ShaderMaterial
@@ -248,7 +249,7 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 	var tones := PackedColorArray([tint, tint, tint, tint])
 	var uv := PackedVector2Array([Glass.hood_texcoord(a.z, 0.0), Glass.hood_texcoord(b.z, 0.0),
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
-	_surface.set_uv2(PAINT_TAG)
+	_surface.set_uv2(SEDAN_BONNET_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
 	_surface.set_uv2(SHELL_TAG)
 

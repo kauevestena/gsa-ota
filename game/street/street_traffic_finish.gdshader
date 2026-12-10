@@ -21,7 +21,9 @@ varying vec4 cargo_original;
 
 void vertex() {
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
-	painted_panel = step(1.5, UV2.x);
+	// The old sedan bonnet has a slightly weathered finish. Keep a
+	// softer sky return on that entire stamped panel in direct sun.
+	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
 	sedan_roof_press = vec3(VERTEX.xz, step(2.5, UV2.x));
 	// Car bodies roll very slightly around the low sprung chassis, not
 	// around the tire contacts. Keep all geometry in the original batch.
