@@ -141,5 +141,7 @@ func _van_ends() -> void:
 		_flat_panel(-0.36, 0.36, rail, rail + 0.013, -1.936, Color("#6a7567"), Vector3.FORWARD)
 	for side: float in [-1, 1]:
 		_flat_panel(side * 0.464, side * 0.690, -0.011, 0.105, -1.936, Color("#e5dcb8"), Vector3.FORWARD)
-		_flat_panel(side * 0.557, side * 0.664, 0.105, 0.242, 1.936, Color("#902f2e"), Vector3.BACK)
-		_flat_panel(side * 0.565, side * 0.658, 0.202, 0.233, 1.940, Color("#c58843"), Vector3.BACK)
+		# Period upright lenses sit against the sealed cargo doors.
+		# Keep the original opaque batch and both flat lens faces.
+		_rear_door_strip(side * 0.605, side * 0.704, 0.272, 0.465, Color("#a84132"))
+		_rear_door_strip(side * 0.605, side * 0.704, 0.472, 0.523, Color("#be8a4f"))
