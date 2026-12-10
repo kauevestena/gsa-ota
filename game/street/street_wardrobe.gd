@@ -22,8 +22,12 @@ static var _torso_patterns: Array[Dictionary] = []
 
 # The seam wraps at x=0/64; x=16 is the back of each leg and x=48 the
 # front. Each thigh mirrors its UVs so the same map fits both sides.
-static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
+static func trouser_texture(base: Color, look: int, surveyor: bool,
+		short_skin := Color.TRANSPARENT) -> ImageTexture:
 	var key := "%s:%d:%s" % [base.to_html(false), look, surveyor]
+	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
+	if shorts:
+		key += ":shorts:" + short_skin.to_html(false)
 	if _trouser_patterns.has(key):
 		return _trouser_patterns[key]
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
@@ -83,6 +87,8 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 				for n in 7:
 					_block(img, 43 + n, 10 + n, 2, 1, shade)
 				_block(img, 12, 13, 13, 2, crease)
+	if shorts:
+		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
 	var cloth := ImageTexture.create_from_image(img)
 	# The playable cast is fixed. Bound the cache for diagnostic alternate palettes.
@@ -90,6 +96,25 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 		_trouser_patterns.clear()
 	_trouser_patterns[key] = cloth
 	return cloth
+
+
+# Cut the stripe cleanly at the warm-weather nylon hem and keep the
+# calves and ribbed socks on the existing 64×80 leg atlas and sole rig.
+static func _track_short_fill(img: Image, base: Color, skin: Color) -> void:
+	var hem := base.darkened(0.26)
+	var turned := base.lightened(0.10)
+	var sock := base.lerp(Color("#747d70"), 0.28)
+	for y in range(38, 80):
+		for x in 64:
+			var field := float((x * 19 + y * 31 + x * y * 7) % 15) / 620.0
+			var tone := skin.darkened(field)
+			if y < 41:
+				tone = turned if y == 38 else hem
+			elif y >= 68:
+				tone = sock.lightened(0.035 if (x % 4) < 2 else 0.0)
+				if y < 71:
+					tone = tone.lightened(0.13)
+			img.set_pixel(x, y, tone)
 
 
 static func _field_cloth_fold(cloth: Color, x: int, y: int) -> Color:

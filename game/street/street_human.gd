@@ -177,7 +177,8 @@ func _ready() -> void:
 	var pants := _material(trousers)
 	var leg_cloth := _material(Color.WHITE)
 	leg_cloth.resource_name = "survey cargo" if surveyor else Wardrobe.TROUSER_LOOKS[top_style]
-	leg_cloth.albedo_texture = Wardrobe.trouser_texture(trousers, top_style, surveyor)
+	leg_cloth.albedo_texture = Wardrobe.trouser_texture(trousers, top_style, surveyor,
+		skin if track else Color.TRANSPARENT)
 	leg_cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	leg_cloth.texture_repeat = true
 	var shoe_style := 0 if surveyor else top_style + 1
