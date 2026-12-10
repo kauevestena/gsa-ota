@@ -266,36 +266,49 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	# and baffle relief. Keep the two layers distinct without glossy trim.
 	var vest := shirt.lerp(Color("#ad5d46"), 0.83)
 	var piping := vest.darkened(0.35)
+	# Seam and baffle highlights depend only on the row. Each of their
+	# three base tones uses the same thirteen discrete grain weights.
+	var base_tones := [vest, vest.darkened(0.21), vest.lightened(0.105)]
+	var yarn_tones := PackedColorArray()
+	yarn_tones.resize(3 * 13)
+	for tint in base_tones.size():
+		for value in 13:
+			var grain := float(value - 6) / 400.0
+			yarn_tones[tint * 13 + value] = base_tones[tint].lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
+	var sides := PackedFloat64Array()
+	var centers := PackedFloat64Array()
+	sides.resize(96)
+	centers.resize(96)
+	for x in 96:
+		sides[x] = minf(float(posmod(x, 48)), float(posmod(-x, 48)))
+		centers[x] = absf(x - (72.0 if x >= 48 else 24.0))
 	for y in range(2, 89):
 		var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
 		var neck := 10.0 * (1.0 - smoothstep(4.0, 27.0, y))
 		var rear_neck := neck * (1.0 - smoothstep(2.0, 13.0, y))
 		var hem := minf(float(y) - 3.0, 86.0 - y)
+		var tint := 0
+		for seam: float in QUILT_BAFFLES:
+			if absf(seam - y) <= 1.0:
+				tint = 1
+				break
+		for band in QUILT_BAFFLES.size() - 1:
+			var mid: float = (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]) * 0.5
+			if absf(y - mid) < 2.0:
+				tint = 2
+				break
 		for x in 96:
-			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-			var edge := minf(side - armhole, hem)
-			var front := x >= 48
-			var center := absf(x - (72.0 if front else 24.0))
-			var neck_depth := neck if front else rear_neck
+			var edge := minf(sides[x] - armhole, hem)
+			var neck_depth := neck if x >= 48 else rear_neck
 			if neck_depth > 0.0:
-				edge = minf(edge, center - neck_depth)
+				edge = minf(edge, centers[x] - neck_depth)
 			if edge < -1.0:
 				continue
 			if edge < 1.0:
 				img.set_pixel(x, y, piping)
 				continue
-			var tone := vest
-			for seam: float in QUILT_BAFFLES:
-				if absf(seam - y) <= 1.0:
-					tone = vest.darkened(0.21)
-					break
-			for band in QUILT_BAFFLES.size() - 1:
-				var mid: float = (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]) * 0.5
-				if absf(y - mid) < 2.0:
-					tone = vest.lightened(0.105)
-					break
-			var grain := float((x * 13 + y * 17 + x * y) % 13 - 6) / 400.0
-			img.set_pixel(x, y, tone.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
+			var grain := (x * 13 + y * 17 + x * y) % 13
+			img.set_pixel(x, y, yarn_tones[tint * 13 + grain])
 	# The front zip ends at the bound hem, leaving the knit visible below.
 	_block(img, 70, 24, 5, 61, piping)
 	_block(img, 72, 25, 1, 58, vest.lightened(0.18))
