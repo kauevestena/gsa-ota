@@ -260,6 +260,7 @@ func _park_depot_wagon() -> void:
 	finish.set_shader_parameter(&"albedo_atlas", AmbientCar.VehicleArt.Glass.empty_cabin_atlas())
 	art.material_override = finish
 	art.set_instance_shader_parameter(&"wheel_basis", Vector2.RIGHT)
+	art.set_instance_shader_parameter(&"wagon_passenger_doors", true)
 	wagon.add_child(art)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

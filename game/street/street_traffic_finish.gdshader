@@ -17,10 +17,13 @@ varying float painted_panel;
 varying vec3 sedan_roof_press;
 
 instance uniform bool cargo_live_role = false;
+instance uniform bool wagon_passenger_doors = false;
 varying vec4 cargo_original;
+varying float wagon_body_side;
 
 void vertex() {
-	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
+	cargo_original = (cargo_live_role || wagon_passenger_doors) ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
+	wagon_body_side = wagon_passenger_doors && UV2.x > 0.5 && UV2.x < 2.5 ? 1.0 : 0.0;
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -99,6 +102,19 @@ void fragment() {
 		float compressed = min(1.0, tile_u + max(0.0, tile_u - 0.25) *
 			(0.875 - old_u_at_pillar) / (old_u_at_pillar - 0.25));
 		surface_color = texture(albedo_atlas, vec2((73.0 + 50.0 * compressed) / 128.0, UV.y)).rgb;
+	} else if (wagon_body_side > 0.5 && abs(cargo_original.w) > 0.90 &&
+			abs(cargo_original.x) > 0.81 && abs(cargo_original.x) < 0.879 &&
+			cargo_original.z > -1.10 && cargo_original.z < 1.13 &&
+			cargo_original.y > -0.275 && cargo_original.y < 0.277 &&
+			abs(UV.x-0.75) < 0.001 && abs(UV.y-0.75) < 0.001) {
+		// Reuse the sedan's two-door stamp without its longitudinal chart.
+		// The center and rear shut lines meet the wagon's existing B/C
+		// posts; the cargo quarter, molding, optics and glass stay neutral.
+		vec2 local = vec2(0.50 + 0.4774 * (cargo_original.z - 0.0588),
+			(0.277 - cargo_original.y) / 0.552);
+		vec2 door_uv = (vec2(73.0, 101.0) + clamp(local, vec2(0.0), vec2(1.0)) *
+			vec2(50.0, 22.0)) / 128.0;
+		surface_color = mix(vec3(1.0), texture(albedo_atlas, door_uv).rgb, 0.57);
 	} else {
 		surface_color = texture(albedo_atlas, UV).rgb;
 	}
