@@ -1705,14 +1705,14 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
-	var face_probe := FaceSkinProbe.new(face_triangles)
+	var face_probe := FaceSkinProbe.new(face_triangles, true)
 	if surveyor:
 		var nape := MeshInstance3D.new()
 		nape.name = "FieldNape"
 		nape.mesh = Face.field_nape(face_triangles, hair, skin)
 		nape.material_override = facial_paint
 		head.add_child(nape)
-	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(face_triangles)) if not surveyor else null
+	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(face_triangles), true) if not surveyor else null
 	_haircut(head, hair_mat, face_triangles)
 	var iris := _material(hair.darkened(0.40))
 	var brow := _material(hair.lerp(skin, 0.16))
@@ -1781,7 +1781,7 @@ func _head(hair_mat: Material) -> void:
 	head.add_child(_lips)
 	if not surveyor:
 		_lip_poses.append(_lips.mesh)
-		var lip_probe := FaceSkinProbe.new(_face_fit_patch(face_triangles, 0.012, 0.045))
+		var lip_probe := FaceSkinProbe.new(_face_fit_patch(face_triangles, 0.012, 0.045), true)
 		for step in range(1, SMILE_STEPS + 1):
 			_lip_poses.append(_lip_contour(lip_probe, float(step) / SMILE_STEPS))
 	if face_id == 2:

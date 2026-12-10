@@ -41,6 +41,10 @@ func _run() -> void:
 				return
 	if not _check_lazy_column_strategy():
 		return
+	if not _check_reused_index():
+		push_error("Reused face index changed bands, columns, or eviction")
+		quit(1)
+		return
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -136,3 +140,31 @@ func _full_scan(point: Vector3, triangles: PackedVector3Array, offset: float) ->
 		if hit != null:
 			nearest = minf(nearest, hit.z)
 	return Vector3(point.x, point.y, nearest - offset)
+
+func _check_reused_index() -> bool:
+	var triangles := PackedVector3Array([
+		Vector3(-0.019, -0.006, -0.11), Vector3(0.018, -0.004, -0.11),
+		Vector3(0.001, 0.011, -0.11)])
+	var sample := Vector3(0.002, 0.003, 0.0)
+	var original := Probe.new(triangles)
+	var first := Probe.new(triangles, true)
+	var fitted := first.sample(sample, 0.0012)
+	var second := Probe.new(triangles, true)
+	if first.get("_columns").is_empty() or not second.get("_columns").is_empty():
+		return false
+	if second.sample(sample, 0.0012) != fitted or original.sample(sample, 0.0012) != fitted:
+		return false
+	for index in range(1, Probe.INDEX_LIMIT + 2):
+		var shifted := triangles.duplicate()
+		for corner in shifted.size():
+			shifted[corner] += Vector3(0.0, 0.0, index * -0.001)
+		var shifted_probe := Probe.new(shifted, true)
+		if shifted_probe.sample(sample, 0.0012) != _full_scan(sample, shifted, 0.0012):
+			return false
+	if Probe._index_cache.has(hash(triangles)) or Probe._index_cache.size() != Probe.INDEX_LIMIT:
+		return false
+	var after := Probe.new(triangles, true)
+	return (after.get("_columns").is_empty()
+		and after.get("_bands") == original.get("_bands")
+		and after.get("_bounds") == original.get("_bounds")
+		and after.sample(sample, 0.0012) == fitted)
