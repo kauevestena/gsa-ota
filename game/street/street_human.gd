@@ -111,6 +111,7 @@ static var _iris_samples: Dictionary = {}
 const ARM_SAMPLE_LIMIT := 12
 static var _sleeve_samples: Dictionary = {}
 static var _forearm_samples: Dictionary = {}
+static var _digit_samples: Dictionary[float, Array] = {}
 const TROUSER_SAMPLE_LIMIT := 16
 static var _trouser_samples: Dictionary = {}
 const TORSO_SAMPLE_LIMIT := 12
@@ -451,9 +452,36 @@ func _forearm_arrays(short: bool, rolled: bool, side: float) -> Array:
 	skin_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_append_profiles(skin_surface, skin_rings, 8, skin_weights, 1,
 		Vector3.ZERO, 0.0, PackedFloat32Array(), false, true)
-	_hand_digits(skin_surface, side)
+	if absf(side) != 1.0:
+		# Non-production parameters keep the original all-at-once weld.
+		_hand_digits(skin_surface, side)
+		skin_surface.index()
+		return skin_surface.commit_to_arrays()
 	skin_surface.index()
-	return skin_surface.commit_to_arrays()
+	var arm := skin_surface.commit_to_arrays()
+	if not _digit_samples.has(side):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_hand_digits(tool, side)
+		tool.index()
+		# Only the two authored handed forms reach the cache.
+		_digit_samples[side] = tool.commit_to_arrays()
+	var digits := _digit_samples[side]
+	var offset: int = arm[Mesh.ARRAY_VERTEX].size()
+	# No digit vertex shares the forearm's full position/normal/UV/skin
+	# tuple. The indexed material surface keeps the same vertex order.
+	for attribute in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+		var joined: Variant = arm[attribute]
+		joined.append_array(digits[attribute])
+		arm[attribute] = joined
+	# Offset a copy: subsequent sleeve variants reuse the original local indices.
+	var refs: PackedInt32Array = digits[Mesh.ARRAY_INDEX].duplicate()
+	for i in refs.size():
+		refs[i] += offset
+	var indices: PackedInt32Array = arm[Mesh.ARRAY_INDEX]
+	indices.append_array(refs)
+	arm[Mesh.ARRAY_INDEX] = indices
+	return arm
 
 
 func _hand_digits(surface: SurfaceTool, side: float) -> void:
