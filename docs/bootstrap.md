@@ -57,3 +57,6 @@ The stock blink and brow surfaces are stored at `game/street/brow_strokes.zst`. 
 
 
 The stock arm sample bank at `game/street/arm_samples.zst` stores five sleeve and six forearm surfaces. Regenerate after changing sleeves, hands, or skin weights: `godot --headless --path game --script ../tools/generate_arm_samples.gd -- /absolute/path/to/arm_samples.zst`. Update the sizes and SHA-256 in `street_human.gd` and the verifier receipt. Each actor still creates its own mesh, material, skin, and rig. Missing or corrupt data, custom inputs, and evicted samples use the original fitter.
+
+
+The stock trousers bank at `game/street/trouser_samples.zst` stores two survey and five unmirrored civilian cuts. Regenerate after changing trouser fitting, cuffs or drape: `godot --headless --path game --script ../tools/generate_trouser_samples.gd -- /absolute/path/to/trouser_samples.zst`. Update the sizes and SHA-256 in `street_human.gd` and the verifier receipt. Civilian mirroring still uses the original UV path; custom, missing, corrupt or evicted data is rebuilt by the fitter.

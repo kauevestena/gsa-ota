@@ -140,6 +140,15 @@ static var _arm_bank_remaining := 0
 static var _digit_samples: Dictionary[float, Array] = {}
 const TROUSER_SAMPLE_LIMIT := 16
 static var _trouser_samples: Dictionary = {}
+const TROUSER_BANK_PATH := "res://street/trouser_samples.zst"
+const TROUSER_BANK_RAW_SIZE := 78548
+const TROUSER_BANK_PACKED_SIZE := 7373
+const TROUSER_BANK_SHA256 := "488224dae1b664691439c1af3312cec51f4dc73e1233da330fcd3379e7e98a1e"
+# Two survey surfaces followed by the five unmirrored resident cuts.
+const TROUSER_BANK_DRAPE := [0.0, 0.0, 0.0, 1.0, 0.0, 0.52]
+static var _trouser_bank_checked := false
+static var _trouser_bank: Array = []
+static var _trouser_bank_remaining := 0
 const TORSO_SAMPLE_LIMIT := 12
 static var _torso_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
@@ -690,14 +699,64 @@ func _trouser_leg(hip: Node3D, pants: Material, mirror: bool, collar: float, dra
 		if mirror and not surveyor:
 			var plain_key := [false, false, collar, drape]
 			if not _trouser_samples.has(plain_key):
-				_keep_trouser_samples(plain_key, _trouser_arrays(false, collar, drape))
+				_keep_trouser_samples(plain_key, _authored_trouser_arrays(false, collar, drape))
 			var paired := _mirror_plain_trouser_samples(_trouser_samples[plain_key])
 			_keep_trouser_samples(key, _trouser_arrays(true, collar, drape) if paired.is_empty() else paired)
 		else:
-			_keep_trouser_samples(key, _trouser_arrays(mirror, collar, drape))
+			_keep_trouser_samples(key, _authored_trouser_arrays(mirror, collar, drape))
 	var leg := _sampled_cloth_form(hip, pants, _trouser_samples[key])
 	_attach_cloth(leg, rig, "TrouserCloth", AABB(Vector3(-0.11, -0.84, -0.15), Vector3(0.22, 0.95, 0.69)))
 	return rig
+
+
+func _authored_trouser_arrays(mirror: bool, collar: float, drape: float) -> Array:
+	var slot := -1
+	if surveyor:
+		if collar == Footwear.CUTS[0].z and drape == 0.0:
+			slot = int(mirror)
+	elif not mirror:
+		for style in range(1, TROUSER_BANK_DRAPE.size()):
+			if collar == Footwear.CUTS[style].z and drape == TROUSER_BANK_DRAPE[style]:
+				slot = style + 1
+				break
+	if slot >= 0:
+		if not _trouser_bank_checked:
+			_trouser_bank_checked = true
+			_trouser_bank = _read_trouser_bank(TROUSER_BANK_PATH)
+			_trouser_bank_remaining = _trouser_bank.size()
+		if not _trouser_bank.is_empty():
+			var arrays: Array = _trouser_bank[slot]
+			if not arrays.is_empty():
+				_trouser_bank[slot] = []
+				_trouser_bank_remaining -= 1
+				if _trouser_bank_remaining == 0:
+					_trouser_bank.clear()
+				return arrays
+	return _trouser_arrays(mirror, collar, drape)
+
+
+static func _read_trouser_bank(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != TROUSER_BANK_PACKED_SIZE:
+		return []
+	var packed := file.get_buffer(TROUSER_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != TROUSER_BANK_SHA256:
+		return []
+	var raw := packed.decompress(TROUSER_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != TROUSER_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw) # Data only; no object deserialization.
+	if not (packet is Array and packet.size() == TROUSER_BANK_DRAPE.size() + 1):
+		return []
+	for arrays in packet:
+		if not (arrays is Array and arrays.size() == Mesh.ARRAY_MAX
+				and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+				and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array):
+			return []
+	return packet
 
 
 func _keep_trouser_samples(key: Array, arrays: Array) -> void:

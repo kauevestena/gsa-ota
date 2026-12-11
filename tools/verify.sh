@@ -66,6 +66,15 @@ run arm-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_arm_samples.gd" -- "$runtime/arm_samples.zst"
 grep -Eq '^ARM_GENERATE 5 6 202212 15349 [0-9a-f]{64}$' "$evidence/arm-bank.log"
 cmp "$root/game/street/arm_samples.zst" "$runtime/arm_samples.zst"
+run trouser-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_trouser_samples.gd" -- "$runtime/trouser_samples.zst"
+grep -Eq '^TROUSER_GENERATE 7 78548 7373 [a-f0-9]{64}$' "$evidence/trouser-bank.log"
+cmp "$root/game/street/trouser_samples.zst" "$runtime/trouser_samples.zst"
+run trouser-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/trouser_bank_smoke.gd
+grep -Fxq 'GSA_OTA_TROUSER_BANK_EXACT_PASS 7' "$evidence/trouser-bank-smoke.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/trouser-bank.log" "$evidence/trouser-bank-smoke.log"; then
+  exit 1
+fi
 run arm-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/arm_bank_smoke.gd
 grep -Fxq 'GSA_OTA_ARM_BANK_EXACT_PASS 11' "$evidence/arm-bank-smoke.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/arm-bank.log" "$evidence/arm-bank-smoke.log"; then
