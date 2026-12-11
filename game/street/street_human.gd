@@ -159,6 +159,8 @@ const TROUSER_BANK_DRAPE := [0.0, 0.0, 0.0, 1.0, 0.0, 0.52]
 static var _trouser_bank_checked := false
 static var _trouser_bank: Array = []
 static var _trouser_bank_remaining := 0
+const RIGID_FORM_SAMPLE_LIMIT := 12
+static var _rigid_form_samples: Dictionary = {}
 const TORSO_SAMPLE_LIMIT := 12
 static var _torso_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
@@ -3068,11 +3070,32 @@ func _material(color: Color) -> StandardMaterial3D:
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
 		relief := Callable(), atlas_rows := PackedFloat32Array()) -> MeshInstance3D:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
-		false, smooth_profile, relief, atlas_rows)
-	return _finish_form(surface, parent, offset, material)
+	# The waist and ponytail forms have only authored profile inputs.
+	# Keep shaped or skinned alternatives on the regular construction path.
+	if not skin_weights.is_empty() or relief.is_valid() or not atlas_rows.is_empty():
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
+			false, smooth_profile, relief, atlas_rows)
+		return _finish_form(surface, parent, offset, material)
+	var key := [rings.duplicate(), sides, caps, smooth_profile]
+	if not _rigid_form_samples.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
+			false, smooth_profile)
+		surface.index()
+		if _rigid_form_samples.size() >= RIGID_FORM_SAMPLE_LIMIT:
+			_rigid_form_samples.erase(_rigid_form_samples.keys()[0])
+		_rigid_form_samples[key] = surface.commit_to_arrays()
+	var part := MeshInstance3D.new()
+	part.position = offset
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _rigid_form_samples[key])
+	part.mesh = mesh
+	part.material_override = material
+	parent.add_child(part)
+	return part
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,
