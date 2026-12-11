@@ -1359,7 +1359,14 @@ func lift_boarding_boot(side: int, pose: Transform3D) -> bool:
 
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0) -> void:
-	stride(0.0, 0.0, 0.0)
+	# Every seated limb is posed again below. Only the neutral torso
+	# setup and pelvis transform are needed before that final pose.
+	_tail_step = Vector2.ZERO
+	_swing_upper_body(0.0, 0.0, false, false)
+	_leg_rig.transform = _body.transform
+	if _arms_reaching:
+		for side in 2:
+			_shoulders[side].position = _shoulder_rest[side].origin
 	var steer_amount := clampf(steer, -1.0, 1.0)
 	_body.rotation.x = -0.065
 	# Pivot at the seat instead of the character origin. Leave the thighs
@@ -1634,7 +1641,7 @@ func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
 	return true
 
 
-func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
+func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms := true) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
 	var profile := Vector4(0.0, 1.0, 1.0, 1.0)
 	var elbow_bias := Vector2.ZERO
@@ -1645,6 +1652,8 @@ func _swing_upper_body(phase: float, amount: float, walking := false) -> void:
 	_body.rotation.x = -profile.x * amount
 	_body.rotation.y = -sin(phase) * 0.044 * profile.y * amount
 	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
+	if not swing_arms:
+		return
 	# Reaching for the wheel writes the full shoulder basis. Restore the
 	# authored roll and scale before returning to a phase-only arm swing.
 	if _arms_reaching:
