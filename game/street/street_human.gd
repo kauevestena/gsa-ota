@@ -1982,7 +1982,7 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles := face.mesh.get_faces()
-	var face_probe := FaceSkinProbe.new(face_triangles, true)
+	var face_probe := FaceSkinProbe.new(face_triangles, true, face_id)
 	if surveyor:
 		var nape := MeshInstance3D.new()
 		nape.name = "FieldNape"
