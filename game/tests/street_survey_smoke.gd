@@ -71,6 +71,24 @@ func _run() -> void:
 	await _capture_at(0.0, 0.0)
 	if not _expect("12/12") or not _expect("0.030 m"):
 		return
+	# Force the final atomic rename to fail without touching an ordinary save.
+	var protected := obstacle + ".rollback-witness"
+	var saved_bytes := FileAccess.get_file_as_bytes(Survey.SLOT)
+	var unsettled := survey._job.inspect()
+	if saved_bytes.is_empty() or DirAccess.rename_absolute(obstacle, protected) != OK \
+			or DirAccess.make_dir_absolute(obstacle) != OK:
+		_fail("Could not set up disposable delivery write rejection")
+		return
+	await _tap(KEY_ENTER)
+	if DirAccess.remove_absolute(obstacle) != OK or DirAccess.rename_absolute(protected, obstacle) != OK:
+		_fail("Could not clear disposable delivery write rejection")
+		return
+	if not _expect("Delivery could not be saved") or not _expect("0 Coords") \
+			or not _expect("12/12") or survey._job.inspect() != unsettled \
+			or FileAccess.get_file_as_bytes(Survey.SLOT) != saved_bytes or _confirmed != 6:
+		_fail("Failed delivery changed the survey, recorded balance, or saved exposures")
+		return
+	print("GSA_OTA_STREET_DELIVERY_ROLLBACK_PASS")
 	await _tap(KEY_ENTER)
 	if not _expect("Delivery accepted") or not _expect("400 Coords"):
 		return
