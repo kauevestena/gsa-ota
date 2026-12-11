@@ -246,7 +246,7 @@ func _physics_process(delta: float) -> void:
 	_step_jog_cut_arms(moving and is_on_floor() and _gait > 0.98 and _relaxed_mix == 0.0, alignment, jog_strength, delta)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
 	_sample_player_gait(jog_strength)
-	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength)
+	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength, target_mix < _relaxed_mix, delta)
 	if _pace_recovery > 0.0 and moving and is_on_floor():
 		_finish_pace_shoes(delta)
 	if _stop_seconds >= 0.0:
@@ -534,7 +534,8 @@ func _finish_pace_shoes(delta: float) -> void:
 			else:
 				hi = mid
 
-func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float) -> void:
+func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: float,
+		opening_stride: bool, delta: float) -> void:
 	if not moving_on_ground or _gait < 0.98:
 		_clear_contacts()
 		return
@@ -553,6 +554,8 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 				var under := _avatar.global_position.y - sole.y
 				if under > 0.0002:
 					_planted_shoes[side].origin.y += under
+				if opening_stride:
+					_planted_shoes[side] = _opening_pace_plant(side, _planted_shoes[side], delta)
 		_in_stance[side] = on_ground
 		if not on_ground:
 			_shoe_held[side] = false
@@ -570,6 +573,27 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 				_sample_player_gait(jog_strength)
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
+
+
+func _opening_pace_plant(side: int, target: Transform3D, delta: float) -> Transform3D:
+	# Capture the contact once, not a trailing position that moves under
+	# a planted shoe. Only a nearly grounded sole entering support needs
+	# this continuity rule; a normal airborne stride is never shortened.
+	var floor_y := _avatar.global_position.y
+	var from := _pace_prior_shoes[side] * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+	var to := target * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
+	if maxf(from.y, to.y) > floor_y + 0.018:
+		return target
+	var xz_from := Vector2(from.x, from.z)
+	var xz_to := Vector2(to.x, to.z)
+	var limited := xz_from.move_toward(xz_to, 3.35 * delta)
+	var pose := target
+	pose.origin.x += limited.x - xz_to.x
+	pose.origin.z += limited.y - xz_to.y
+	var budget := maxf(0.0, SUPPORT_DIP_BUDGET - _cut_dip - 0.001)
+	if _avatar.jog_support_drop(side, pose) <= budget:
+		return pose
+	return target
 
 
 func _pace_reachable_release(side: int, nominal: Transform3D, target: Transform3D, release: float) -> Transform3D:
