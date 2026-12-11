@@ -39,6 +39,9 @@ cmp "$root/game/street/torso_geometry.zst" "$work/torso_geometry.zst"
 "$godot" --headless --fixed-fps 30 --path "$root/game" \
     --script "$root/tools/generate_headwear_samples.gd" -- "$work/headwear_samples.zst" --verify-producer
 cmp "$root/game/street/headwear_samples.zst" "$work/headwear_samples.zst"
+"$godot" --headless --path "$root/game" \
+    --script "$root/tools/generate_fleet_surfaces.gd" -- "$work/fleet_surfaces.zst"
+cmp "$root/game/street/fleet_surfaces.zst" "$work/fleet_surfaces.zst"
 "$godot" --headless --path "$root/game" --export-release "Linux Playtest" "$package/gsa-ota.x86_64"
 test -x "$package/gsa-ota.x86_64"
 cp -- "$inputs/GODOT-LICENSE.txt" "$inputs/GODOT-COPYRIGHT.txt" "$package/"

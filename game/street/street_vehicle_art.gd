@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 523552
-const FLEET_BANK_PACKED_SIZE := 43797
-const FLEET_BANK_SHA256 := "760901826cb45415a503749c4223ce07ad699317d93711ed55f9123c06530833"
+const FLEET_BANK_PACKED_SIZE := 43771
+const FLEET_BANK_SHA256 := "e482ec34afa0fc4daa608783438532afd77a50eb010b136cb847c69d759daa05"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -597,9 +597,9 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 				var old_b := Vector3(b.x, deck, 1.61) if edge == 1 else b
 				mid = old_a.lerp(old_b, split)
 			_window(a, mid, d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first,
-				-1 if hatch and edge == 3 else 0)
+				-1 if hatch and edge == 3 else 0, Color.TRANSPARENT, 1 if hatch else 0)
 			_window(mid, b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second,
-				1 if hatch and edge == 1 else 0)
+				1 if hatch and edge == 1 else 0, Color.TRANSPARENT, -1 if hatch else 0)
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
 				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0)
@@ -703,7 +703,7 @@ func _wagon_roof_bars() -> void:
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false,
 		side_insets := Vector2(-1.0, -1.0), compact_aft := 0,
-		frame_paint := Color.TRANSPARENT) -> void:
+		frame_paint := Color.TRANSPARENT, compact_post_end := 0) -> void:
 	var rim_paint := frame_paint if frame_paint.a > 0.0 else _paint
 	var near_inset := inset if side_insets.x < 0.0 else side_insets.x
 	var far_inset := inset if side_insets.y < 0.0 else side_insets.y
@@ -736,6 +736,19 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		var old_b := Vector3(b.x, 0.270, 1.61)
 		upper_a = d.lerp(c, near_inset).lerp(old_a.lerp(old_b, near_inset), 0.09)
 		upper_b = c.lerp(d, far_inset).lerp(old_b.lerp(old_a, far_inset), 0.09)
+	# Shift only the ends that form the compact's shared B-post. Keep the
+	# front/aft terminals, roof outline, glass treatment and original long
+	# door cut. Vary only its longitudinal registration along its height.
+	if compact_post_end < 0:
+		a = _compact_post_point(a)
+		d = _compact_post_point(d)
+		lower_a = _compact_post_point(lower_a)
+		upper_a = _compact_post_point(upper_a)
+	elif compact_post_end > 0:
+		b = _compact_post_point(b)
+		c = _compact_post_point(c)
+		lower_b = _compact_post_point(lower_b)
+		upper_b = _compact_post_point(upper_b)
 	_quad(a, b, lower_b, lower_a, TRIM, outward)
 	_quad(a, lower_a, upper_a, d, rim_paint, outward)
 	_quad(lower_b, b, c, upper_b, rim_paint, outward)
@@ -746,6 +759,12 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	var td := Glass.texcoord(pane, Vector2(0, 0), mirror)
 	_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
 	_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
+
+
+func _compact_post_point(point: Vector3) -> Vector3:
+	var sill_shift := lerpf(Glass.DOOR_SPAN.x, Glass.DOOR_SPAN.y, 0.89) - lerpf(-1.08, 1.61, 0.52)
+	var height := inverse_lerp(0.270, 0.739, point.y)
+	return point + Vector3.BACK * lerpf(sill_shift, 0.056, height)
 
 
 func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
