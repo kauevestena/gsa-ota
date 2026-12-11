@@ -165,10 +165,13 @@ static func _parked_cargo_press(point: Vector2) -> Color:
 	# edge reads in shade but the lower part stays lighter than glass.
 	var box := (point - Vector2(0.52, 0.45)).abs() - Vector2(0.35, 0.24)
 	var edge := box.max(Vector2.ZERO).length() + minf(maxf(box.x, box.y), 0.0) - 0.045
-	var well := 1.0 - smoothstep(-0.040, 0.008, edge)
-	var bevel := 1.0 - smoothstep(0.006, 0.052, absf(edge))
+	# Keep the broad center and lower return in body paint. Tighten only
+	# the transition across the rolled edge so the pocket reads as steel.
+	var well := 1.0 - smoothstep(-0.038, -0.020, edge)
+	var bevel := smoothstep(-0.032, -0.020, edge) * (1.0 - smoothstep(-0.003, 0.022, edge))
 	var down := smoothstep(0.29, 0.67, point.y)
-	var tone := 1.0 - well * lerpf(0.20, 0.065, down) - bevel * lerpf(0.22, 0.0, down)
+	var tone := 1.0 - well * lerpf(0.20, 0.065, down) - bevel * lerpf(0.17, 0.037, down)
+	tone += bevel * smoothstep(0.52, 0.74, point.y) * 0.035
 	return Color(tone, tone, tone)
 
 
