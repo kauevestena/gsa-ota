@@ -2,10 +2,13 @@ extends "res://tests/jog_stop_smoke.gd"
 ## Sweep pace-change phases with the production floor, camera and keyboard.
 ## Remove only moving traffic so the same diagonal stays clear in every trial.
 
+const StreetHuman = preload("res://street/street_human.gd")
 const AmbientTraffic = preload("res://street/ambient_car.gd")
 
 func _run() -> void:
 	if not await _live_recovery_floor():
+		return
+	if not await _live_opening_plant():
 		return
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
@@ -96,6 +99,87 @@ func _run() -> void:
 	print("GSA_OTA_PACE_SOLE_SETTLE_PASS")
 	print("GSA_OTA_PACE_TRANSITION_PASS")
 	quit()
+
+
+func _live_opening_plant() -> bool:
+	# Enter normally and sample the vulnerable supporting-foot handoff on
+	# the east crossing. Keep moving traffic, the default camera and the
+	# production collision/query state.
+	var new_plants := 0
+	var max_ground_step := 0.0
+	for lead: int in [43, 45, 46]:
+		_press([KEY_D, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		await process_frame
+		await process_frame
+		var focus := root.gui_get_focus_owner()
+		if focus == null or focus.name != "Street":
+			_fail("The pace witness lost the supported title entry")
+			return false
+		_opening_title_key(true)
+		Input.flush_buffered_events()
+		await process_frame
+		_opening_title_key(false)
+		Input.flush_buffered_events()
+		await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		_press([KEY_SHIFT], true)
+		Input.flush_buffered_events()
+		for i in range(18):
+			await physics_frame
+		_press([KEY_D], true)
+		Input.flush_buffered_events()
+		for i in range(lead):
+			await physics_frame
+		var toes := _opening_toes(walker)
+		var held: Array = walker._shoe_held.duplicate()
+		_press([KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		for k in range(18):
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d()!=camera:
+				_fail("Opening-plant witness left the normal camera or clear crossing")
+				return false
+			var next := _opening_toes(walker)
+			for side in range(2):
+				var road_y := walker._avatar.global_position.y
+				if next[side].y < road_y - 0.001:
+					_fail("The toe entered the floor during the opening plant")
+					return false
+				if held[side] or not walker._shoe_held[side] or maxf(toes[side].y,next[side].y)>road_y+0.013:
+					continue
+				var ground_step := Vector2(next[side].x-toes[side].x,next[side].z-toes[side].z).length()
+				max_ground_step = maxf(ground_step,max_ground_step)
+				new_plants += 1
+			toes = next
+			held = walker._shoe_held.duplicate()
+		_press([KEY_D, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+	if new_plants < 3 or max_ground_step >= 0.069:
+		_fail("Newly planted toe hopped during walk to jog: %.2f mm across %d near-road acquisitions" %
+			[max_ground_step * 1000.0,new_plants])
+		return false
+	print("GSA_OTA_OPENING_PACE_PLANT_PASS %.2f mm across %d near-road acquisitions" %
+		[max_ground_step * 1000.0,new_plants])
+	return true
+
+
+func _opening_title_key(pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = KEY_ENTER
+	event.physical_keycode = KEY_ENTER
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _opening_toes(walker: Walker) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for ankle: Node3D in walker._avatar._ankles:
+		result.append(ankle.to_global(Vector3(0,-StreetHuman.SOLE_HEIGHT,-0.147)))
+	return result
 
 
 func _live_recovery_floor() -> bool:
