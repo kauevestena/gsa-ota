@@ -33,7 +33,7 @@ func capture(origin: Array, velocity: Array) -> String:
 		return "Save slot unavailable. No capture kept."
 	if _session.is_settled():
 		return "This contract was already delivered."
-	var saved := _session.save_json()
+	var rollback := _session.capture_rollback()
 	var count := 0
 	var failures: Array[String] = []
 	var now_s := Time.get_unix_time_from_system()
@@ -52,7 +52,7 @@ func capture(origin: Array, velocity: Array) -> String:
 	if count == 0:
 		return "No image accepted: " + ", ".join(failures)
 	if Save.write_slot(_slot, _session, _sequence + 1) != OK:
-		_session.restore_json(saved)
+		rollback.call()
 		return "Capture could not be saved. No observations from that exposure were kept."
 	_sequence += 1
 	capture_saved.emit(count)
