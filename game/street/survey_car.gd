@@ -8,6 +8,7 @@ const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
 const BRAKING := 12.5
 const COASTING := 2.6
+const BRAKE_LENS_ENERGY := 1.35
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
@@ -50,6 +51,7 @@ var _reverse_look := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
+var _brake_lamps_on := false
 var _reverse_lenses := StandardMaterial3D.new()
 var _part_materials: Dictionary = {}
 var _body_surface: SurfaceTool
@@ -71,7 +73,7 @@ func _ready() -> void:
 	_brake_lenses.albedo_color = Color("#973d30")
 	_brake_lenses.roughness = 0.78
 	_brake_lenses.emission = Color("#f1291c")
-	_brake_lenses.emission_energy_multiplier = 1.35
+	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY
 	_reverse_lenses.albedo_color = Color("#888578")
 	_reverse_lenses.roughness = 0.78
 	_reverse_lenses.emission = Color("#eee6ca")
@@ -616,7 +618,7 @@ func _physics_process(delta: float) -> void:
 	if occupied:
 		_read_driver(delta)
 	else:
-		_brake_lenses.emission_enabled = false
+		_set_brake_lamps(false)
 	velocity = -transform.basis.z * speed + Vector3.DOWN * 2.0
 	move_and_slide()
 	if occupied:
@@ -673,6 +675,17 @@ func _update_road_wheels(signed_travel: float, heading_change: float, delta: flo
 		tire.basis = pose * roll * Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 
 
+func _set_brake_lamps(active: bool) -> void:
+	if _brake_lamps_on == active:
+		return
+	_brake_lamps_on = active
+	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY if active else 0.0
+	# Do not add a cold shader variant at Street entry. Once the player
+	# brakes, keep the variant and reduce the uniform to zero on release.
+	if active and not _brake_lenses.emission_enabled:
+		_brake_lenses.emission_enabled = true
+
+
 func _read_driver(delta: float) -> void:
 	var throttle := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	var target := throttle * (TOP_SPEED if throttle >= 0 else REVERSE_SPEED)
@@ -685,7 +698,7 @@ func _read_driver(delta: float) -> void:
 	elif signf(speed) != signf(throttle) and not is_zero_approx(speed):
 		target = 0.0
 		rate = BRAKING
-	_brake_lenses.emission_enabled = rate == BRAKING
+	_set_brake_lamps(rate == BRAKING)
 	speed = move_toward(speed, target, rate * delta)
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	if _driver != null:
