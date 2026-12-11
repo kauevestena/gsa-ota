@@ -15,6 +15,8 @@ func _ready() -> void:
 	elif OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
 			load("res://street/street_torso_bank.gd").begin_boot_probe()
+		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
+			load("res://street/street_headwear_bank.gd").begin_boot_probe()
 		_open_street.call_deferred()
 
 

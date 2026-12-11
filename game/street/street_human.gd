@@ -7,6 +7,7 @@ const Footwear = preload("res://street/street_footwear.gd")
 const FaceSkinProbe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
+const HeadwearBank = preload("res://street/street_headwear_bank.gd")
 const TorsoGeometryBank = preload("res://street/street_torso_bank.gd")
 # Keep the ordinary visibility layer as well as the street sky-bounce layer.
 const SKY_BOUNCE_LAYER := 1 << 1
@@ -2219,6 +2220,8 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 	var crown := Node3D.new()
 	crown.name = "Headwear"
 	head.add_child(crown)
+	HeadwearBank.prepare(get_script(), Face, _hair_shell_samples.size(),
+		_cap_surface_samples.size(), _hair_maps.size())
 	headwear_id = ["field cap", "silver side sweep", "tight curls", "knit cap", "close crop", "ponytail"][face_id]
 	match face_id:
 		0:
@@ -2262,7 +2265,8 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 
 func _dock_knit_cap(parent: Node3D) -> void:
 	if not _cap_surface_samples.has(&"knit"):
-		_cap_surface_samples[&"knit"] = _dock_knit_arrays()
+		var arrays := HeadwearBank.cap(&"knit", _cap_surface_samples.size())
+		_cap_surface_samples[&"knit"] = _dock_knit_arrays() if arrays.is_empty() else arrays
 	_attach_cached_cap(parent, _cap_surface_samples[&"knit"], "FoldedKnitCap")
 
 
@@ -2336,7 +2340,8 @@ func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
 # a nape adjuster. All points are head-local, including the sewn bill root.
 func _field_cap(parent: Node3D) -> void:
 	if not _cap_surface_samples.has(&"field"):
-		_cap_surface_samples[&"field"] = _field_cap_arrays()
+		var arrays := HeadwearBank.cap(&"field", _cap_surface_samples.size())
+		_cap_surface_samples[&"field"] = _field_cap_arrays() if arrays.is_empty() else arrays
 	_attach_cached_cap(parent, _cap_surface_samples[&"field"], "PanelFieldCap")
 
 
@@ -2438,7 +2443,13 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 	if not _hair_shell_samples.has(key):
 		if _hair_shell_samples.size() >= HAIR_SHELL_LIMIT:
 			_hair_shell_samples.erase(_hair_shell_samples.keys()[0])
-		_hair_shell_samples[key] = _hair_shell_arrays(rings, style, sides, scalp)
+		var baked := HeadwearBank.shell(key, _hair_shell_samples.size(), _close_crop_points)
+		if baked.is_empty():
+			_hair_shell_samples[key] = _hair_shell_arrays(rings, style, sides, scalp)
+		else:
+			_hair_shell_samples[key] = baked[0]
+			if style == 3 and _close_crop_points.is_empty():
+				_close_crop_points = baked[1]
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _hair_shell_samples[key])
 	var piece := MeshInstance3D.new()
@@ -2517,6 +2528,11 @@ func _hair_triangle(shape: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, uv_a
 static func _hair_map(style: int) -> ImageTexture:
 	if _hair_maps.has(style):
 		return _hair_maps[style]
+	var baked := HeadwearBank.hair_map(style, _hair_maps.size())
+	if baked != null:
+		var texture := ImageTexture.create_from_image(baked)
+		_hair_maps[style] = texture
+		return texture
 	# Original directional paint, one 64×32 shared map per cut. Integer
 	# angular frequencies wrap; the tiny crown tip fades to a single tone.
 	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)

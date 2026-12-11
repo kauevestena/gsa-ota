@@ -52,6 +52,9 @@ cmp "$root/game/street/face_shells.zst" "$runtime/face_shells.zst"
 run torso-geometry-bank.log "$godot" --headless --fixed-fps 30 --path "$root/game" \
   --script "$root/tools/generate_torso_geometry.gd" -- "$runtime/torso_geometry.zst" --verify-producer
 cmp "$root/game/street/torso_geometry.zst" "$runtime/torso_geometry.zst"
+run headwear-bank.log "$godot" --headless --fixed-fps 30 --path "$root/game" \
+  --script "$root/tools/generate_headwear_samples.gd" -- "$runtime/headwear_samples.zst" --verify-producer
+cmp "$root/game/street/headwear_samples.zst" "$runtime/headwear_samples.zst"
 run eye-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_eye_samples.gd" -- "$runtime/eye_samples.zst"
 grep -Fxq 'EYE_BANK 206068 29942' "$evidence/eye-bank.log"

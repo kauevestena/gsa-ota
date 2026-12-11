@@ -36,6 +36,9 @@ chmod +x "$templates/linux_release.x86_64"
 "$godot" --headless --fixed-fps 30 --path "$root/game" \
     --script "$root/tools/generate_torso_geometry.gd" -- "$work/torso_geometry.zst" --verify-producer
 cmp "$root/game/street/torso_geometry.zst" "$work/torso_geometry.zst"
+"$godot" --headless --fixed-fps 30 --path "$root/game" \
+    --script "$root/tools/generate_headwear_samples.gd" -- "$work/headwear_samples.zst" --verify-producer
+cmp "$root/game/street/headwear_samples.zst" "$work/headwear_samples.zst"
 "$godot" --headless --path "$root/game" --export-release "Linux Playtest" "$package/gsa-ota.x86_64"
 test -x "$package/gsa-ota.x86_64"
 cp -- "$inputs/GODOT-LICENSE.txt" "$inputs/GODOT-COPYRIGHT.txt" "$package/"
@@ -57,10 +60,11 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     cd "$work/review/gsa-ota-linux-x86_64"
     timeout 20s ./gsa-ota.x86_64 --headless -- --boot-smoke 2>&1 | tee "$work/title.log"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank \
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
+    grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
     if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log"; then
         exit 1
     fi

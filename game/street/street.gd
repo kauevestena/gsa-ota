@@ -134,6 +134,16 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_TORSO_BANK_ACTIVE %d" % torso_rows)
+		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
+			var headwear_source: Script = StreetHuman
+			var counts := StreetHuman.HeadwearBank.boot_probe_counts()
+			var expected := Vector3i(StreetHuman.HeadwearBank.SHELLS,
+				StreetHuman.HeadwearBank.CAPS, StreetHuman.HeadwearBank.MAPS)
+			if not OS.has_feature("template") or headwear_source.has_source_code() or counts != expected:
+				push_error("Expected exact baked headwear in the source-less Linux package; got %s" % str(counts))
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 
