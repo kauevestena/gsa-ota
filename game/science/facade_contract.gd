@@ -156,7 +156,7 @@ static func _valid_observation(o: Dictionary) -> bool:
 	for coordinate in o.center_enu_m:
 		if not _finite_number(coordinate):
 			return false
-	if Camera.ray(Capture.INTRINSICS, o.get("pixel")).has("reason") or not o.get("cells") is Array:
+	if not Capture.accepts_pixel(o.get("pixel")) or not o.get("cells") is Array:
 		return false
 	var seen: Dictionary = {}
 	for cell in o.cells:
