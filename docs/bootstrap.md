@@ -42,3 +42,6 @@ For gameplay evidence record the commit, Godot build, platform, route, inputs, o
 ## Regenerate the stock face shells
 
 The checked-in `game/street/face_shells.zst` contains the exact procedural surface arrays for six stock cast appearances. With the pinned Godot build, run `godot --headless --path game --script ../tools/generate_face_shells.gd -- /absolute/path/to/face_shells.zst` from the repository root. If the procedural shape or pigments change, update the checked-in asset and the sizes and SHA-256 in `street_face.gd` together. The full verification regenerates the bank, checks its exact match and exercises custom and missing-bank fallback. The bank never replaces procedural generation for unlisted combinations.
+
+
+The analogous stock lip-pose bank contains the neutral closed mouth and authored acknowledgment smiles for the depot cast. From the repository root, run `godot --headless --path game --script ../tools/generate_lip_poses.gd -- /absolute/path/to/lip_poses.zst` after changing the lip generator, preset cast or their colors. Update the bounds and SHA-256 in `street_human.gd` with the generated bank. The verifier compares regenerated data exactly and checks that missing, corrupt and unlisted samples still use the procedural path.

@@ -104,6 +104,12 @@ const SMILE_STEPS := 3
 # actual meshes. The current cast uses 21 distinct neutral/smile ribbons.
 const LIP_SAMPLE_LIMIT := 32
 static var _lip_samples: Dictionary = {}
+const LIP_BANK_PATH := "res://street/lip_poses.zst"
+const LIP_BANK_RAW_SIZE := 77748
+const LIP_BANK_PACKED_SIZE := 23469
+const LIP_BANK_SHA256 := "dff42333a386ec132bd12e6539285cfa905c6f3e1810d2b541db39d4516bf47a"
+static var _lip_bank_checked := false
+static var _lip_bank: Dictionary = {}
 const LID_SAMPLE_LIMIT := 16
 const IRIS_SAMPLE_LIMIT := 80
 static var _lid_samples: Dictionary = {}
@@ -2466,12 +2472,62 @@ func _glasses_arm_samples(side: float, bands: Dictionary[int, PackedVector3Array
 	return builder.commit_to_arrays()
 
 
+static func _read_lip_bank(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != LIP_BANK_PACKED_SIZE:
+		return {}
+	var packed := file.get_buffer(LIP_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != LIP_BANK_SHA256:
+		return {}
+	var raw := packed.decompress(LIP_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != LIP_BANK_RAW_SIZE:
+		return {}
+	var packet: Variant = bytes_to_var(raw) # Data only.
+	if not (packet is Dictionary and packet.size() == 1 + (HEADS.size() - 1) * (SMILE_STEPS + 1)):
+		return {}
+	for key in packet:
+		if not (key is Array and key.size() == 4 and key[0] is int and key[1] is Vector4
+				and key[2] is Color and key[3] is float):
+			return {}
+		var id: int = key[0]
+		if id < 0 or id >= HEADS.size() or key[1] != HEADS[id]:
+			return {}
+		var step := roundi(key[3] * SMILE_STEPS)
+		if step < 0 or step > SMILE_STEPS or (id == 0 and step != 0) or float(step) / SMILE_STEPS != key[3]:
+			return {}
+		var arrays: Variant = packet[key]
+		if not (arrays is Array and arrays.size() == Mesh.ARRAY_MAX
+				and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+				and arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array
+				and arrays[Mesh.ARRAY_COLOR] is PackedColorArray
+				and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array):
+			return {}
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		if (count == 0 or arrays[Mesh.ARRAY_NORMAL].size() != count
+				or arrays[Mesh.ARRAY_COLOR].size() != count or arrays[Mesh.ARRAY_INDEX].size() != 270):
+			return {}
+	return packet
+
+
 func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 	# Face id and immutable HEADS preset identify the exact source shape;
 	# include the full skin palette and requested pose, not a rounded key.
 	var key := [face_id, HEADS[face_id], skin, smile]
 	if not _lip_samples.has(key):
-		var samples := _lip_sample_arrays(probe, smile)
+		if not _lip_bank_checked:
+			_lip_bank_checked = true
+			_lip_bank = _read_lip_bank(LIP_BANK_PATH)
+		var samples: Array
+		if _lip_bank.has(key):
+			samples = _lip_bank[key]
+			# Consume only the exact palette/shape/pose key. The regular
+			# bounded cache owns the samples thereafter; meshes stay fresh.
+			_lip_bank.erase(key)
+		else:
+			samples = _lip_sample_arrays(probe, smile)
 		if _lip_samples.size() >= LIP_SAMPLE_LIMIT:
 			_lip_samples.erase(_lip_samples.keys()[0])
 		_lip_samples[key] = samples
