@@ -91,7 +91,19 @@ func ledger() -> int:
 
 
 func save_json() -> String:
-	return JSON.stringify({"version": 1, "settled": _settled, "observations": _observations.values()},
+	return _encode_save(_settled, _observations)
+
+
+func capture_rollback() -> Callable:
+	# Records are never mutated after acceptance. Capture only the ordered
+	# membership and settlement here; format the old save if a write fails.
+	var before := _observations.duplicate()
+	var settled := _settled
+	return func() -> bool: return restore_json(_encode_save(settled, before))
+
+
+static func _encode_save(settled: bool, observations: Dictionary) -> String:
+	return JSON.stringify({"version": 1, "settled": settled, "observations": observations.values()},
 		"", true, true)
 
 
