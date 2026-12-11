@@ -220,6 +220,9 @@ var _field_display_head := Vector3.ZERO
 var applied_glance_chest := 0.0
 
 
+var _dock_pail: MeshInstance3D
+
+
 func _ready() -> void:
 	add_child(_body)
 	add_child(_leg_rig)
@@ -329,6 +332,10 @@ func _ready() -> void:
 		_knees.append(knee)
 		_ankles.append(ankle)
 		_shoulders.append(shoulder)
+	if not surveyor and outfit_id == "dock worker":
+		_dock_pail = _make_dock_pail()
+		add_child(_dock_pail)
+		_update_dock_pail()
 	for piece: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		piece.layers |= SKY_BOUNCE_LAYER
 		if piece.get_meta("painted_on_skin", false) or \
@@ -343,6 +350,66 @@ func _process(delta: float) -> void:
 	_pose_eyelids(_blink_at(_blink_clock))
 	if _hair_tail != null:
 		_update_hair_tail(delta)
+	if _dock_pail != null:
+		_update_dock_pail()
+
+
+
+func _update_dock_pail() -> void:
+	# Bone-local palm point. The original right hand stays free to yield;
+	# a hinged handle lets the pail hang upright while the left arm swings.
+	var hand := _arm_rigs[0]
+	var grip := hand.to_global(hand.get_bone_pose(1) * Vector3(0.006, -0.286, -0.017))
+	var facing := global_basis.orthonormalized()
+	var yaw := Basis(Vector3.UP, atan2(facing.z.x, facing.z.z))
+	_dock_pail.global_transform = Transform3D(yaw.scaled(Vector3.ONE * scale.x), grip)
+
+
+func _make_dock_pail() -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var base := Vector3(-0.016, -0.145, 0.0)
+	var color := Color("#58716b")
+	var lid := Color("#9cae99")
+	var rim := Color("#3f514d")
+	_pail_box(st, base, Vector3(0.096, 0.126, 0.170), color)
+	_pail_box(st, Vector3(-0.016, -0.081, 0.0), Vector3(0.105, 0.014, 0.177), lid)
+	_pail_box(st, Vector3(-0.016, -0.204, 0.0), Vector3(0.099, 0.009, 0.172), rim)
+	for tip in [-0.037, 0.037]:
+		_pail_box(st, Vector3(0.0, -0.040, tip), Vector3(0.012, 0.072, 0.013), rim)
+	_pail_box(st, Vector3(0.0, -0.004, 0.0), Vector3(0.014, 0.013, 0.076), Color("#514f41"))
+	st.index()
+	var part := MeshInstance3D.new()
+	part.name = "DockLunchPail"
+	part.mesh = st.commit()
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 0.79
+	part.material_override = material
+	return part
+
+
+func _pail_box(st: SurfaceTool, center: Vector3, size: Vector3, color: Color) -> void:
+	var half := size * 0.5
+	for axis in range(3):
+		var a := (axis + 1) % 3
+		var b := (axis + 2) % 3
+		for side in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axis] = side
+			var pts: Array[Vector3] = []
+			for uv in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var p := center
+				p[axis] += side * half[axis]
+				p[a] += uv.x * half[a]
+				p[b] += uv.y * half[b]
+				pts.append(p)
+			var ids := [0, 2, 1, 0, 3, 2] if side > 0.0 else [0, 1, 2, 0, 2, 3]
+			for k in ids:
+				st.set_normal(n)
+				st.set_color(color)
+				st.add_vertex(pts[k])
 
 
 func _update_hair_tail(delta: float) -> void:
