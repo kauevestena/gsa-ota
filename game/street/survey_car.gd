@@ -1208,30 +1208,37 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 
 
 func _build_rack_extrusion(surface: SurfaceTool) -> void:
-	# Shape only the exposed ends. The machine's reserved mounting pad
-	# and full roof seating face retain their original coordinates.
-	var color := Color("#323b39")
-	var low := 0.7375
-	var high := 0.8025
-	var xs := [-0.645, -0.16, 0.16, 0.645]
-	var front := [0.376, 0.360, 0.360, 0.376]
-	var rear := [0.455, 0.480, 0.480, 0.455]
-	for i in 3:
-		var left: float = xs[i]
-		var right: float = xs[i + 1]
-		var fl := Vector3(left, high, front[i])
-		var fr := Vector3(right, high, front[i + 1])
-		var bl := Vector3(left, high, rear[i])
-		var br := Vector3(right, high, rear[i + 1])
-		_emit_quad(surface, bl, br, fr, fl, color)
-		_emit_quad(surface, Vector3(right,low,0.360), Vector3(left,low,0.360), fl, fr, color)
-		_emit_quad(surface, Vector3(left,low,0.480), Vector3(right,low,0.480), br, bl, color)
-	_emit_quad(surface, Vector3(-0.645,low,0.360), Vector3(0.645,low,0.360),
-		Vector3(0.645,low,0.480), Vector3(-0.645,low,0.480), color)
-	_emit_quad(surface, Vector3(-0.645,low,0.360), Vector3(-0.645,low,0.480),
-		Vector3(-0.645,high,0.455), Vector3(-0.645,high,0.376), color)
-	_emit_quad(surface, Vector3(0.645,low,0.480), Vector3(0.645,low,0.360),
-		Vector3(0.645,high,0.376), Vector3(0.645,high,0.455), color)
+	# Keep the original forward face, middle attachment pad and roof
+	# seating face. Roll the ends of the aft lip back into the extrusion.
+	var paint := Color("#323b39")
+	var fl := Vector3(-0.645, 0.8025, 0.360)
+	var fr := Vector3(0.645, 0.8025, 0.360)
+	var bl := Vector3(-0.645, 0.8025, 0.455)
+	var br := Vector3(0.645, 0.8025, 0.455)
+	var il := Vector3(-0.16, 0.8025, 0.480)
+	var ir := Vector3(0.16, 0.8025, 0.480)
+	var lf := Vector3(-0.645, 0.7375, 0.360)
+	var rf := Vector3(0.645, 0.7375, 0.360)
+	var lb := Vector3(-0.645, 0.7375, 0.480)
+	var rb := Vector3(0.645, 0.7375, 0.480)
+	_emit_quad(surface, il, ir, fr, fl, paint)
+	_emit_rack_face(surface, bl, il, fl, paint)
+	_emit_rack_face(surface, ir, br, fr, paint)
+	_emit_quad(surface, rf, lf, fl, fr, paint)
+	_emit_quad(surface, lb, rb, ir, il, paint)
+	_emit_rack_face(surface, lb, il, bl, paint)
+	_emit_rack_face(surface, rb, br, ir, paint)
+	_emit_quad(surface, lf, rf, rb, lb, paint)
+	_emit_quad(surface, lf, lb, bl, fl, paint)
+	_emit_quad(surface, rb, rf, fr, br, paint)
+
+
+func _emit_rack_face(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, paint: Color) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	surface.set_normal(normal)
+	surface.set_color(paint)
+	for point: Vector3 in [a, b, c]:
+		surface.add_vertex(point)
 
 
 func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
