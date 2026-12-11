@@ -204,15 +204,27 @@ func _check_face_shell_cache() -> bool:
 			or first.surface_get_arrays(0)[Mesh.ARRAY_COLOR] == different_paint.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 			or first.get_faces() == different_jaw.get_faces()):
 		return false
+	var prepared := Face.mesh_and_probe_triangles(0.95, 1.02, 3, hue)
+	var first_faces: PackedVector3Array = first.get_faces()
+	var changed: PackedVector3Array = prepared[1]
+	if not _same_shell(first, prepared[0]) or prepared[0] in [first, repeat] or changed != first_faces:
+		return false
+	# Callers receive an isolated probe packet, not mutable cache state.
+	changed[0] += Vector3.UP
+	var cached := Face.mesh_and_probe_triangles(0.95, 1.02, 3, hue)
+	if cached[0] == prepared[0] or cached[1] != first_faces or cached[1] == changed:
+		return false
 	for id in Face.FACE_SAMPLE_LIMIT:
-		Face.mesh(0.87 + id * 0.03, 1.08, id % 6, Color.WHITE)
+		var row := Face.mesh_and_probe_triangles(0.87 + id * 0.03, 1.08, id % 6, Color.WHITE)
+		if row[1] != row[0].get_faces():
+			return false
 	if Face._samples.size() != Face.FACE_SAMPLE_LIMIT:
 		return false
 	for entry in Face._samples:
 		if entry.jaw == 0.95 and entry.nose == 1.02 and entry.character == 3 and entry.complexion == hue:
 			return false
-	var after := Face.mesh(0.95, 1.02, 3, hue)
-	return after != first and _same_shell(first, after)
+	var after := Face.mesh_and_probe_triangles(0.95, 1.02, 3, hue)
+	return after[0] != first and _same_shell(first, after[0]) and after[1] == first_faces
 
 
 func _same_shell(a: ArrayMesh, b: ArrayMesh) -> bool:

@@ -38,16 +38,31 @@ static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
 
 
 static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> ArrayMesh:
+	return _mesh_from_samples(_sample_entry(jaw, nose, character, complexion).arrays)
+
+
+static func mesh_and_probe_triangles(jaw: float, nose: float, character: int, complexion: Color) -> Array:
+	var sample := _sample_entry(jaw, nose, character, complexion)
+	var surface := _mesh_from_samples(sample.arrays)
+	# The fitted attachments all consume the same padded, indexed face.
+	# Retain only its exact triangle stream, not the scene's render mesh.
+	if not sample.has("triangles"):
+		sample.triangles = surface.get_faces()
+	return [surface, sample.triangles.duplicate()]
+
+
+static func _sample_entry(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
 	for entry in _samples:
 		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
-			return _mesh_from_samples(entry.arrays)
+			return entry
 	var arrays := _authored_face(jaw, nose, character, complexion)
 	if arrays.is_empty():
 		arrays = _painted_shell(jaw, nose, character, complexion)
 	if _samples.size() >= FACE_SAMPLE_LIMIT:
 		_samples.pop_front()
-	_samples.append({"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays})
-	return _mesh_from_samples(arrays)
+	var entry := {"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays}
+	_samples.append(entry)
+	return entry
 
 
 static func _read_face_bank(path: String) -> Array:
