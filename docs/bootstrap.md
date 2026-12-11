@@ -48,3 +48,6 @@ The analogous stock lip-pose bank contains the neutral closed mouth and authored
 
 
 The six stock torso paint maps live in `game/street/torso_atlases.zst`. After changing torso painting or an authored palette, run `godot --headless --path game --script ../tools/generate_torso_atlases.gd -- /absolute/path/to/torso_atlases.zst` from the repository root and update the bank's sizes and SHA-256 in `street_wardrobe.gd`. Regeneration includes the complete mip chain. Unlisted palettes and unavailable bank data still use the procedural painter.
+
+
+The stock traffic sedan, hatchback and delivery van, and the empty parked wagon, share the exact generated surface bank at `game/street/fleet_surfaces.zst`. After changing their bodywork or authored paint, run `godot --headless --path game --script ../tools/generate_fleet_surfaces.gd -- /absolute/path/to/fleet_surfaces.zst` from the repository root. Update the expected sizes and SHA-256 in `street_vehicle_art.gd` and the verifier's generation count. Each car still creates its own mesh and shader parameters; custom looks fall back to original procedural construction.
