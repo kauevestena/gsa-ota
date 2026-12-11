@@ -50,11 +50,17 @@ static func _unit(v: PackedFloat64Array) -> PackedFloat64Array:
 static func project(k: Dictionary, position: Variant) -> Dictionary:
 	if not _valid_intrinsics(k) or not _valid_vector(position, 3):
 		return _reject("invalid_input")
-	var z: float = position[2]
+	return _project_known_intrinsics(k, float(position[0]), float(position[1]), float(position[2]))
+
+
+# Callers with built-in calibration do not need to validate it for every pixel.
+static func _project_known_intrinsics(k: Dictionary, right: float, down: float, z: float) -> Dictionary:
+	if not is_finite(right) or not is_finite(down) or not is_finite(z):
+		return _reject("invalid_input")
 	if z <= 0:
 		return _reject("behind_camera")
-	var x: float = position[0] / z
-	var y: float = position[1] / z
+	var x: float = right / z
+	var y: float = down / z
 	var r2 := x * x + y * y
 	var scale: float = 1.0 + k.get("k1", 0.0) * r2 + k.get("k2", 0.0) * r2 * r2
 	var u: float = k.cx + k.fx * scale * x

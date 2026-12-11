@@ -46,7 +46,7 @@ static func _sample(point: Array, origin: Array, velocity: Array) -> Dictionary:
 	var right: float = point[0] - origin[0]
 	var down: float = origin[2] - point[2]
 	var forward: float = point[1] - origin[1]
-	var projected := Camera.project(INTRINSICS, [right, down, forward])
+	var projected := Camera._project_known_intrinsics(INTRINSICS, right, down, forward)
 	if projected.has("reason"):
 		return projected
 	if forward / sqrt(right * right + down * down + forward * forward) < 0.5:
