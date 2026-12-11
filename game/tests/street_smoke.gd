@@ -119,6 +119,11 @@ func _run() -> void:
 	quit()
 
 
+
+func _brake_lenses_match(lamps: StandardMaterial3D, energy: float) -> bool:
+	# An unlit lens keeps the same shader feature, with exactly zero energy.
+	return lamps.emission_enabled and is_equal_approx(lamps.emission_energy_multiplier, energy)
+
 func _verify_first_frontage_indexing() -> bool:
 	var street := current_scene as Street
 	var groups: Array = Street._frontage_arrays.keys()
@@ -4244,7 +4249,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if left == null or right == null:
 		return _fail("The survey car is missing its rear brake lenses")
 	var lamps := left.material_override as StandardMaterial3D
-	if lamps == null or right.material_override != lamps or lamps.emission_enabled:
+	if lamps == null or right.material_override != lamps or not _brake_lenses_match(lamps, 0.0):
 		return _fail("The rear lenses must start unlit and work together")
 	var left_reverse := car.get_node_or_null("LeftReverseLens") as MeshInstance3D
 	var right_reverse := car.get_node_or_null("RightReverseLens") as MeshInstance3D
@@ -4298,18 +4303,18 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Chase camera lost the car")
 	for frame in range(3):
 		await physics_frame
-	if lamps.emission_enabled:
+	if not _brake_lenses_match(lamps, 0.0):
 		return _fail("Coasting illuminated the brake lenses")
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if not lamps.emission_enabled or car.speed <= 0.0:
+	if not _brake_lenses_match(lamps, 1.35) or car.speed <= 0.0:
 		return _fail("Brake lenses did not light while slowing")
 	for frame in range(75):
 		await physics_frame
 	if scrub.volume_db > -55.0:
 		return _fail("Corner scrub is audible at a stop")
-	if not is_zero_approx(car.speed) or not lamps.emission_enabled:
+	if not is_zero_approx(car.speed) or not _brake_lenses_match(lamps, 1.35):
 		return _fail("The car must stop with the brake lenses still lit")
 	if not is_zero_approx(car._driver._body.rotation.z) or not _verify_wheel_grip(car):
 		return _fail("The driver failed to settle back into the seat after the corner")
@@ -4319,7 +4324,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	for frame in range(3):
 		await physics_frame
-	if lamps.emission_enabled or not is_zero_approx(car.speed):
+	if not _brake_lenses_match(lamps, 0.0) or not is_zero_approx(car.speed):
 		return _fail("Releasing the brake did not turn the lenses off at rest")
 	print("GSA_OTA_BRAKE_LENSES_PASS")
 	if not await _capture("chase-camera"):
@@ -4346,7 +4351,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	for frame in range(12):
 		await physics_frame
-	if not reversing.emission_enabled or lamps.emission_enabled or car.speed >= -0.25:
+	if not reversing.emission_enabled or not _brake_lenses_match(lamps, 0.0) or car.speed >= -0.25:
 		return _fail("Reverse lenses did not distinguish backing up from braking")
 	if not await _capture("reversing"):
 		return false
@@ -4354,7 +4359,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(30):
 		await physics_frame
-	if not is_zero_approx(car.speed) or reversing.emission_enabled or not lamps.emission_enabled:
+	if not is_zero_approx(car.speed) or reversing.emission_enabled or not _brake_lenses_match(lamps, 1.35):
 		return _fail("The reverse lenses did not turn off at a braked stop")
 	_key(KEY_SPACE, false)
 	print("GSA_OTA_REVERSE_LENSES_PASS")
@@ -4367,6 +4372,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if car.occupied or not walker.visible or car._driver.visible or not walker.is_physics_processing():
 		return _fail("The driver representation stayed visible after leaving the car")
 	print("GSA_OTA_SEATED_SURVEYOR_PASS")
+	if not _brake_lenses_match(lamps, 0.0):
+		return _fail("The brake lenses stayed lit after leaving the car")
 	if engine.playing or scrub.playing:
 		return _fail("Vehicle sound stayed active after car exit")
 	return true

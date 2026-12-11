@@ -31,6 +31,9 @@ func _run() -> void:
 			reversing != car.get_node("RightReverseLens").material_override:
 		_fail("The new lens shape broke left/right lighting parity")
 		return
+	if not _brake_lenses_match(lamps, 0.0):
+		_fail("The empty survey car must have unlit brake lenses")
+		return
 	_key(KEY_E, true)
 	await _wait(2)
 	_key(KEY_E, false)
@@ -38,18 +41,18 @@ func _run() -> void:
 		_fail("Could not enter the production survey car")
 		return
 	await _wait(35)
-	if lamps.emission_enabled or reversing.emission_enabled or not await _capture("parked"):
+	if not _brake_lenses_match(lamps, 0.0) or reversing.emission_enabled or not await _capture("parked"):
 		_fail("Could not review the unlit rear in the production chase camera")
 		return
 	_key(KEY_SPACE, true)
 	await _wait(4)
-	if not lamps.emission_enabled or reversing.emission_enabled or not await _capture("braking"):
+	if not _brake_lenses_match(lamps, 1.35) or reversing.emission_enabled or not await _capture("braking"):
 		_fail("Brake input did not highlight only the painted red rear lenses")
 		return
 	_key(KEY_SPACE, false)
 	_key(KEY_S, true)
 	await _wait(16)
-	if car.speed >= -0.8 or lamps.emission_enabled or not reversing.emission_enabled or \
+	if car.speed >= -0.8 or not _brake_lenses_match(lamps, 0.0) or not reversing.emission_enabled or \
 			not await _capture("reverse"):
 		_fail("Reverse input did not highlight only the reverse lenses")
 		return
@@ -57,6 +60,11 @@ func _run() -> void:
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
 	quit()
 
+
+
+func _brake_lenses_match(lamps: StandardMaterial3D, energy: float) -> bool:
+	# An unlit lens keeps the same shader feature, with exactly zero energy.
+	return lamps.emission_enabled and is_equal_approx(lamps.emission_energy_multiplier, energy)
 
 func _verify_mesh(car: SurveyCar) -> bool:
 	var trim := car.get_node_or_null("SurveyRearFascia") as MeshInstance3D
