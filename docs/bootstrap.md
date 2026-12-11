@@ -63,3 +63,6 @@ The stock trousers bank at `game/street/trouser_samples.zst` stores two survey a
 
 
 The stock face probe index at `game/street/face_probe_index.zst` stores the original triangle bands and bounds for the six authored full heads. Regenerate after changing a face shell, its index width or its bounds guard: `godot --headless --path game --script ../tools/generate_face_probe_index.gd -- /absolute/path/to/face_probe_index.zst`. Update the packed and raw sizes, SHA-256 and verifier receipts. The bank requires exact ordered triangle bytes, keeps ray and column state per probe, shares the existing payload budget, and falls back to the original index builder for custom, changed or unavailable data.
+
+
+The eye sample bank stores the original eyelid and iris pose arrays for six stock heads at `game/street/eye_samples.zst`. Regenerate after changing eye fitting, a stock face shell, its skin palette or the pupil travel positions: `godot --headless --path game --script ../tools/generate_eye_samples.gd -- /absolute/path/to/eye_samples.zst`. Update the sizes, SHA-256 in `street_human.gd`, and verifier receipts together. Only exact facial triangles, palette and fitting inputs may use a bank row; iris samples also require the original lid facets and pupil center. Each actor still creates independent meshes and shares no live pose state.

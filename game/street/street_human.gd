@@ -121,6 +121,14 @@ const LID_SAMPLE_LIMIT := 16
 const IRIS_SAMPLE_LIMIT := 80
 static var _lid_samples: Dictionary = {}
 static var _iris_samples: Dictionary = {}
+## Preserve the original fit and clips, not render resources or pose state.
+const EYE_BANK_PATH := "res://street/eye_samples.zst"
+const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
+const EYE_BANK_RAW_SIZE := 206068
+const EYE_BANK_SIZE := 29942
+const EYE_BANK_SHA := "0672fff48018cb847ff15f3d0aa138a1789caab4ace8f7222442da8bf28ce920"
+static var _eye_bank_checked := false
+static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
 static var _sleeve_samples: Dictionary = {}
 static var _forearm_samples: Dictionary = {}
@@ -2002,17 +2010,24 @@ func _head(hair_mat: Material) -> void:
 	ears.mesh = Ear.mesh_pair(face_id, skin)
 	ears.material_override = facial_paint
 	head.add_child(ears)
+	var prepared_eyes := _take_eye_bank(face_triangles, eye_spacing, 0.086 + brow_lift * 0.3)
 	for side: float in [-1.0, 1.0]:
 		var y := 0.086 + brow_lift * 0.3
+		var prepared: Array = [] if prepared_eyes.is_empty() else prepared_eyes[0 if side < 0.0 else 1]
+		if not prepared.is_empty() and prepared[0] != side:
+			prepared = []
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()
 		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
-		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_probe)
+		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_probe, null if prepared.is_empty() else prepared[1])
 		aperture.material_override = facial_paint
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
 		_eye_marks.append(aperture)
 		var lid_triangles := aperture.mesh.get_faces()
+		# Clip reuse additionally depends on the exact rendered lid facets.
+		if not prepared.is_empty() and prepared[2].to_byte_array() != lid_triangles.to_byte_array():
+			prepared = []
 		var iris_mark := MeshInstance3D.new()
 		iris_mark.name = "LeftIris" if side < 0.0 else "RightIris"
 		iris_mark.material_override = iris
@@ -2021,7 +2036,13 @@ func _head(hair_mat: Material) -> void:
 		# Runtime swaps only these tiny cached meshes, even during a blink.
 		for step in range(-EYE_STEPS, EYE_STEPS + 1):
 			var x := side * eye_spacing + float(step) * IRIS_TRAVEL / EYE_STEPS
-			var iris_mesh := _round_iris(Vector2(x, y + 0.00015), lid_triangles)
+			var at := Vector2(x, y + 0.00015)
+			var sample: Variant = null
+			if not prepared.is_empty():
+				var pose: Array = prepared[3][step + EYE_STEPS]
+				if pose[0] == at:
+					sample = pose[1]
+			var iris_mesh := _round_iris(at, lid_triangles, sample)
 			_iris_meshes.append(iris_mesh)
 			if step == 0:
 				iris_mark.mesh = iris_mesh
@@ -2761,10 +2782,58 @@ func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
 	return _ribbon_samples(columns, colors, false, true).commit_to_arrays()
 
 
-func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> ArrayMesh:
+static func _read_eye_bank(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != EYE_BANK_SIZE:
+		return []
+	var packed := file.get_buffer(EYE_BANK_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != EYE_BANK_SHA:
+		return []
+	var raw := packed.decompress(EYE_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != EYE_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw) # Data only; no object deserialization.
+	if not (packet is Array and packet.size() == 3 and packet[0] == EYE_BANK_VERSION
+			and packet[1] == [EYE_STEPS, IRIS_TRAVEL]
+			and packet[2] is Array and packet[2].size() == 6):
+		return []
+	return packet[2]
+
+
+func _take_eye_bank(triangles: PackedVector3Array, spacing: float, y: float) -> Array:
+	if face_id < 0 or face_id >= 6:
+		return []
+	if not _eye_bank_checked:
+		_eye_bank_checked = true
+		if _lid_samples.is_empty() and _iris_samples.is_empty():
+			_eye_bank = _read_eye_bank(EYE_BANK_PATH)
+	if _eye_bank.is_empty():
+		return []
+	# Keep pending data within the original cache capacities even after
+	# custom inputs, rather than holding or evicting additional poses.
+	if (_lid_samples.size() + (_eye_bank.size() + 1) * 2 > LID_SAMPLE_LIMIT or
+			_iris_samples.size() + (_eye_bank.size() + 1) * 2 * (2 * EYE_STEPS + 1) > IRIS_SAMPLE_LIMIT):
+		_eye_bank.clear()
+	for i in _eye_bank.size():
+		var row: Array = _eye_bank[i]
+		if row[0] != face_id:
+			continue
+		if row[1] != skin or row[2] != spacing or row[3] != y:
+			return []
+		_eye_bank.remove_at(i)
+		if row[4].to_byte_array() == triangles.to_byte_array():
+			return row[5]
+		return []
+	return []
+
+
+func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe, prepared: Variant = null) -> ArrayMesh:
 	var key := [face_id, HEADS[face_id], skin, side, center_x, y]
 	if not _lid_samples.has(key):
-		var arrays := _eyelid_sample_arrays(side, center_x, y, probe)
+		var arrays: Array = _eyelid_sample_arrays(side, center_x, y, probe) if prepared == null or prepared.is_empty() else prepared
 		if _lid_samples.size() >= LID_SAMPLE_LIMIT:
 			_lid_samples.erase(_lid_samples.keys()[0])
 		_lid_samples[key] = arrays
@@ -2832,12 +2901,12 @@ func _ribbon_samples(columns: Array[PackedVector3Array], colors: Array[Color],
 	return builder
 
 
-func _round_iris(at: Vector2, lid_triangles: PackedVector3Array) -> ArrayMesh:
+func _round_iris(at: Vector2, lid_triangles: PackedVector3Array, prepared: Variant = null) -> ArrayMesh:
 	# The precise projected facets and center determine the clipped pupil.
 	# Do not retain ArrayMeshes: every actor still constructs its own poses.
 	var key := [at, lid_triangles]
 	if not _iris_samples.has(key):
-		var arrays := _round_iris_sample_arrays(at, lid_triangles)
+		var arrays: Array = _round_iris_sample_arrays(at, lid_triangles) if prepared == null or prepared.is_empty() else prepared
 		if _iris_samples.size() >= IRIS_SAMPLE_LIMIT:
 			_iris_samples.erase(_iris_samples.keys()[0])
 		_iris_samples[key] = arrays
