@@ -32,16 +32,17 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	return _make_mesh_instance(_surface_arrays(style, paint))
 
 
-static func make_fleet_car(style: Style, paint: Color) -> MeshInstance3D:
-	var key := [style, paint]
+static func make_fleet_car(style: Style, paint: Color, vacant_wagon := false) -> MeshInstance3D:
+	var engraved_wagon := style == Style.WAGON and vacant_wagon
+	var key := [style, paint, engraved_wagon]
 	if not _fleet_surfaces.has(key):
 		if _fleet_surfaces.size() >= FLEET_SURFACE_LIMIT:
 			_fleet_surfaces.erase(_fleet_surfaces.keys()[0])
-		_fleet_surfaces[key] = new()._surface_arrays(style, paint)
+		_fleet_surfaces[key] = new()._surface_arrays(style, paint, engraved_wagon)
 	return _make_mesh_instance(_fleet_surfaces[key])
 
 
-func _surface_arrays(style: Style, paint: Color) -> Array:
+func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Array:
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_uv2(Vector2.RIGHT)
@@ -52,7 +53,7 @@ func _surface_arrays(style: Style, paint: Color) -> Array:
 	# and cargo cap. Keep the stock pressed parcel panels as their own tone.
 	if delivery:
 		_paint = paint.lerp(Color("#3a5e62"), 0.69)
-	_body(hatch, not wagon, style == Style.HATCHBACK, delivery)
+	_body(hatch, not wagon, style == Style.HATCHBACK, delivery, engraved_wagon)
 	_paint = paint
 	if delivery:
 		_delivery_cabin(paint.lerp(Color("#c9b69a"), 0.78))
@@ -115,7 +116,7 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 
 
 func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
-		delivery := false) -> void:
+		delivery := false, engraved_wagon := false) -> void:
 	# Cross-sections describe half-width at the belt and hood/deck height.
 	# Both bodies fit the old traffic envelope and share its axle locations.
 	var nose := -1.86 if hatch else -1.93
@@ -146,6 +147,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			b.y += _utility_cowl(zb)
 		var has_door_skin := pressed_shoulder and \
 			za >= Glass.DOOR_SPAN.x - 0.0001 and zb <= Glass.DOOR_SPAN.y + 0.0001
+		# Author only the passenger span; the cargo skin keeps its old neutral UV.
+		var has_wagon_door := engraved_wagon and za >= -0.8801 and zb <= 1.2001
 		var center_a := Vector3(0.0, a.y + 0.016, za)
 		var center_b := Vector3(0.0, b.y + 0.016, zb)
 		# Pull the stamped top edge in from the widest point at the waist.
@@ -165,6 +168,12 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			if pressed_shoulder:
 				_shoulder_quad(belt_a, belt_b, shoulder_b, shoulder_a, sideways,
 					Vector2(press_a, press_b) * 0.15, hatch, has_door_skin)
+			elif has_wagon_door:
+				var upper: Array[Vector3] = [belt_a, belt_b, shoulder_b, shoulder_a]
+				_surface.set_uv2(PAINT_TAG)
+				_tinted_quad(upper, PackedColorArray([_paint, _paint, _paint, _paint]),
+					sideways, _wagon_door_uvs(upper))
+				_surface.set_uv2(SHELL_TAG)
 			else:
 				_paint_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
@@ -174,7 +183,10 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var tones := PackedColorArray([
 				_rocker_dust(low_a, lower_color), _rocker_dust(low_b, lower_color), lower_color, lower_color
 			])
-			_tinted_quad(lower, tones, sideways, _door_uvs(lower, hatch) if has_door_skin else PackedVector2Array())
+			var door_uv := _door_uvs(lower, hatch) if has_door_skin else PackedVector2Array()
+			if has_wagon_door:
+				door_uv = _wagon_door_uvs(lower)
+			_tinted_quad(lower, tones, sideways, door_uv)
 			if low_a.y > -0.25 or low_b.y > -0.25:
 				var inner_a := low_a - sideways * 0.045 - Vector3.UP * 0.028
 				var inner_b := low_b - sideways * 0.045 - Vector3.UP * 0.028
@@ -300,6 +312,17 @@ func _door_uvs(vertices: Array[Vector3], hatch: bool) -> PackedVector2Array:
 	var coordinates := PackedVector2Array()
 	for point in vertices:
 		coordinates.append(Glass.door_texcoord(point, hatch))
+	return coordinates
+
+
+func _wagon_door_uvs(vertices: Array[Vector3]) -> PackedVector2Array:
+	# Reuse the two-door tile, aligning its center and rear lines with the
+	# wagon's B and C pillars. Leave all geometry, normals and paint alone.
+	var coordinates := PackedVector2Array()
+	for point in vertices:
+		var uv := Vector2(0.50 + 0.4774 * (point.z - 0.0588), (0.277 - point.y) / 0.552)
+		coordinates.append((Vector2(73.0, 101.0) + uv.clamp(Vector2.ZERO, Vector2.ONE)
+			* Vector2(50.0, 22.0)) / 128.0)
 	return coordinates
 
 

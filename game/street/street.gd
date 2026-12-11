@@ -254,7 +254,7 @@ func _park_depot_wagon() -> void:
 	wagon.name = "DepotParkedWagon"
 	wagon.position = Vector3(16.62, 0.67, -7.2)
 	wagon.rotation.y = PI
-	var art := AmbientCar.VehicleArt.make_fleet_car(AmbientCar.VehicleArt.Style.WAGON, Color("#826f58"))
+	var art := AmbientCar.VehicleArt.make_fleet_car(AmbientCar.VehicleArt.Style.WAGON, Color("#826f58"), true)
 	art.name = "StationWagon"
 	var finish := art.material_override.duplicate() as ShaderMaterial
 	finish.set_shader_parameter(&"albedo_atlas", AmbientCar.VehicleArt.Glass.empty_cabin_atlas())
