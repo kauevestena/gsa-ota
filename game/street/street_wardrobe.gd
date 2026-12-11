@@ -155,7 +155,25 @@ static func _field_cloth_fold(cloth: Color, x: int, y: int) -> Color:
 	return worn.darkened((0.23 if rear else 0.18) * trough)
 
 
+# Same immutable authored swatches on repeated Street entry. Materials
+# themselves remain per actor; exact Color keys do not quantize palette tests.
+const SLEEVE_CACHE_LIMIT := 4
+static var _track_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _dock_sleeves: Dictionary[Color, ImageTexture] = {}
+
+
+static func _remember_sleeve(cache: Dictionary[Color, ImageTexture],
+		base: Color, image: Image) -> ImageTexture:
+	var texture := ImageTexture.create_from_image(image)
+	if cache.size() >= SLEEVE_CACHE_LIMIT:
+		cache.erase(cache.keys()[0])
+	cache[base] = texture
+	return texture
+
+
 static func track_sleeve_texture(base: Color) -> ImageTexture:
+	if _track_sleeves.has(base):
+		return _track_sleeves[base]
 	# One low-resolution swatch for both sleeves. U=0 wraps around the
 	# outside seam, leaving one muted piping strip visible front or back.
 	var img := Image.create_empty(64, 96, false, Image.FORMAT_RGB8)
@@ -179,10 +197,12 @@ static func track_sleeve_texture(base: Color) -> ImageTexture:
 				tone = tone.lerp(piping.darkened(0.13 if edge == 3 or edge == 6 else 0.0), taper)
 			img.set_pixel(x, y, tone)
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return _remember_sleeve(_track_sleeves, base, img)
 
 
 static func dock_sleeve_texture(base: Color) -> ImageTexture:
+	if _dock_sleeves.has(base):
+		return _dock_sleeves[base]
 	var ink := _dock_yoke_tone(base)
 	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
 	for y in 48:
@@ -192,7 +212,7 @@ static func dock_sleeve_texture(base: Color) -> ImageTexture:
 			var thread := float((x * 29 + y * 11 + x * y) % 17 - 8) / 520.0
 			img.set_pixel(x, y, ink.lightened(faded + maxf(thread, 0.0)).darkened(shade + maxf(-thread, 0.0)))
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	return _remember_sleeve(_dock_sleeves, base, img)
 
 
 static func _dock_yoke_tone(base: Color) -> Color:
