@@ -58,6 +58,15 @@ grep -Fxq 'GSA_OTA_LIP_BANK_EXACT_PASS 21' "$evidence/lip-pose-bank-smoke.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.log" "$evidence/lip-pose-bank-smoke.log"; then
   exit 1
 fi
+run brow-stroke-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_brow_strokes.gd" -- "$runtime/brow_strokes.zst"
+grep -Fxq 'GSA_OTA_BROW_STROKE_BANK_GENERATED 6 202872 25801' "$evidence/brow-stroke-bank.log"
+cmp "$root/game/street/brow_strokes.zst" "$runtime/brow_strokes.zst"
+run brow-stroke-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/brow_stroke_bank_smoke.gd
+grep -Fxq 'GSA_OTA_BROW_STROKE_BANK_EXACT_PASS 54' "$evidence/brow-stroke-bank-smoke.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank.log" "$evidence/brow-stroke-bank-smoke.log"; then
+  exit 1
+fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
 grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 46272' "$evidence/torso-atlas-bank.log"

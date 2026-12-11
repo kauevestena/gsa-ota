@@ -51,3 +51,6 @@ The six stock torso paint maps live in `game/street/torso_atlases.zst`. After ch
 
 
 The stock traffic sedan, hatchback and delivery van, and the empty parked wagon, share the exact generated surface bank at `game/street/fleet_surfaces.zst`. After changing their bodywork or authored paint, run `godot --headless --path game --script ../tools/generate_fleet_surfaces.gd -- /absolute/path/to/fleet_surfaces.zst` from the repository root. Update the expected sizes and SHA-256 in `street_vehicle_art.gd` and the verifier's generation count. Each car still creates its own mesh and shader parameters; custom looks fall back to original procedural construction.
+
+
+The stock blink and brow surfaces are stored at `game/street/brow_strokes.zst`. After changing the face shell geometry, eye spacing, or brow and blink paths, regenerate with `godot --headless --path game --script ../tools/generate_brow_strokes.gd -- /absolute/path/to/brow_strokes.zst` from the repository root. Update the sizes and SHA-256 in `street_human.gd` and the corresponding verifier receipt. The generator runs the procedural fitter, and the game only uses a saved row when its source triangles and fitting parameters match exactly. Unlisted or missing data still uses the procedural fitter.

@@ -96,6 +96,13 @@ const BROW_STEPS := 3
 # Each actor and each pose still gets its own rendering resource.
 const FACE_STROKE_LIMIT := 6
 static var _face_strokes: Array[Dictionary] = []
+# Keep exact bind surfaces only; per-actor mesh and pose state are still fresh.
+const BROW_STROKE_BANK_PATH := "res://street/brow_strokes.zst"
+const BROW_STROKE_BANK_RAW_SIZE := 202872
+const BROW_STROKE_BANK_PACKED_SIZE := 25801
+const BROW_STROKE_BANK_SHA256 := "ebcb1a4f0a66e90880d77ec18c6ec61f5fa80d6a5ce6cbebbd411e0d90dfc005"
+static var _brow_bank_checked := false
+static var _brow_stroke_bank: Array = []
 # Retain the fitted bind surfaces, never a skeleton or a rendered pose.
 const NECK_SURFACE_LIMIT := 8
 static var _neck_surfaces: Array[Dictionary] = []
@@ -1947,6 +1954,70 @@ func _fitted_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
 		if (entry.face == face_id and entry.surveyor == surveyor and entry.spacing == eye_spacing
 				and entry.lift == brow_lift and entry.triangles == triangles):
 			return entry.arrays
+	var result := _bank_brow_strokes(triangles, eye_spacing, brow_lift)
+	if result.is_empty():
+		result = _compute_strokes(triangles, face_probe, eye_spacing, brow_lift)
+	if _face_strokes.size() >= FACE_STROKE_LIMIT:
+		_face_strokes.pop_front()
+	_face_strokes.append({"face": face_id, "surveyor": surveyor, "spacing": eye_spacing,
+		"lift": brow_lift, "triangles": triangles, "arrays": result})
+	return result
+
+
+
+static func _read_brow_stroke_bank(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != BROW_STROKE_BANK_PACKED_SIZE:
+		return []
+	var packed := file.get_buffer(BROW_STROKE_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != BROW_STROKE_BANK_SHA256:
+		return []
+	var raw := packed.decompress(BROW_STROKE_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != BROW_STROKE_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw) # Data only; no object deserialization.
+	if not (packet is Array and packet.size() == HEADS.size()):
+		return []
+	for id in packet.size():
+		var item: Variant = packet[id]
+		if not (item is Array and item.size() == 6 and item[0] is int and item[0] == id
+				and item[1] is bool and item[1] == (id == 0) and item[2] is float
+				and item[3] is float and item[4] is PackedVector3Array and item[5] is Array
+				and item[4].size() == Face.SEGMENTS * (13 * 6 + 3) and item[5].size() == 2):
+			return []
+		for side in item[5]:
+			if not (side is Array and side.size() == (2 if id == 0 else 2 + BROW_STEPS)):
+				return []
+			for mesh_arrays in side:
+				if not (mesh_arrays is Array and mesh_arrays.size() == Mesh.ARRAY_MAX
+						and mesh_arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+						and mesh_arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array
+						and mesh_arrays[Mesh.ARRAY_NORMAL].size() == mesh_arrays[Mesh.ARRAY_VERTEX].size()
+						and mesh_arrays[Mesh.ARRAY_VERTEX].size() > 0
+						and mesh_arrays[Mesh.ARRAY_VERTEX].size() % 6 == 0):
+					return []
+	return packet
+
+
+func _bank_brow_strokes(triangles: PackedVector3Array, spacing: float, lift: float) -> Array:
+	if not _brow_bank_checked:
+		_brow_bank_checked = true
+		_brow_stroke_bank = _read_brow_stroke_bank(BROW_STROKE_BANK_PATH)
+	for index in _brow_stroke_bank.size():
+		var item: Array = _brow_stroke_bank[index]
+		if (item[0] == face_id and item[1] == surveyor and item[2] == spacing
+				and item[3] == lift and item[4] == triangles):
+			var shapes: Array = item[5]
+			_brow_stroke_bank.remove_at(index)
+			return shapes
+	return []
+
+
+func _compute_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
+		eye_spacing: float, brow_lift: float) -> Array:
 	var brow_probe := FaceSkinProbe.new(_brow_fit_patch(triangles), true) if not surveyor else null
 	var result := []
 	for side: float in [-1.0, 1.0]:
@@ -1968,10 +2039,6 @@ func _fitted_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
 					raised_path[point] += Vector3.UP * height
 				shapes.append(_face_line_arrays(raised_path, 0.004, brow_probe, 0.0011))
 		result.append(shapes)
-	if _face_strokes.size() >= FACE_STROKE_LIMIT:
-		_face_strokes.pop_front()
-	_face_strokes.append({"face": face_id, "surveyor": surveyor, "spacing": eye_spacing,
-		"lift": brow_lift, "triangles": triangles, "arrays": result})
 	return result
 
 
