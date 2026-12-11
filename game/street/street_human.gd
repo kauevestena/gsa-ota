@@ -2379,8 +2379,15 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 	return point
 
 
+# Stock temples wrap an immutable head-local shape, not a pose. Cache the
+# two CPU surfaces as a pair without retaining any scene mesh or material.
+static var _temple_sample_shape := PackedVector3Array()
+static var _temple_samples: Array[Array] = []
+
+
 func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 	var frames := _material(Color("#332e2b"))
+	var temples := _fitted_temples(skin_triangles)
 	for side: float in [-1.0, 1.0]:
 		var rim := PackedVector3Array()
 		for i in 9:
@@ -2390,7 +2397,7 @@ func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 		_face_line(head, rim, 0.004, frames)
 		var temple := MeshInstance3D.new()
 		temple.name = "GlassesTempleLeft" if side < 0.0 else "GlassesTempleRight"
-		temple.mesh = _glasses_arm(side, skin_triangles)
+		temple.mesh = _stroke_mesh(temples[0 if side < 0.0 else 1])
 		temple.material_override = frames
 		head.add_child(temple)
 	_face_line(head, PackedVector3Array([
@@ -2398,8 +2405,18 @@ func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
 
 
-func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
+func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
+	if not _temple_samples.is_empty() and _temple_sample_shape == skin_triangles:
+		return _temple_samples
 	var bands := Face.horizontal_bands(skin_triangles)
+	var pair: Array[Array] = [_glasses_arm_samples(-1.0, bands), _glasses_arm_samples(1.0, bands)]
+	if skin_triangles.size() <= Face.SEGMENTS * (13 * 6 + 3):
+		_temple_sample_shape = skin_triangles
+		_temple_samples = pair
+	return pair
+
+
+func _glasses_arm_samples(side: float, bands: Dictionary[int, PackedVector3Array]) -> Array:
 	var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
 	var path := PackedVector3Array([hinge])
 	# The old straight arm met the ear at both ends but ran under the
@@ -2446,7 +2463,7 @@ func _glasses_arm(side: float, skin_triangles: PackedVector3Array) -> ArrayMesh:
 			builder.add_vertex(profiles[i][k if i == 0 else j])
 	builder.generate_normals()
 	builder.index()
-	return builder.commit()
+	return builder.commit_to_arrays()
 
 
 func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
