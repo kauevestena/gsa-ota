@@ -104,7 +104,7 @@ func _build_visual() -> void:
 		_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_build_roof_skin(_body_surface)
-		_emit_or_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+		_build_rack_extrusion(_body_surface)
 		_build_survey_receiver()
 		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
@@ -1205,6 +1205,33 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 			continue
 		for idx in [0, 1, 2, 0, 2, 3]:
 			surface.add_vertex(xform * (face[idx] as Vector3))
+
+
+func _build_rack_extrusion(surface: SurfaceTool) -> void:
+	# Shape only the exposed ends. The machine's reserved mounting pad
+	# and full roof seating face retain their original coordinates.
+	var color := Color("#323b39")
+	var low := 0.7375
+	var high := 0.8025
+	var xs := [-0.645, -0.16, 0.16, 0.645]
+	var front := [0.376, 0.360, 0.360, 0.376]
+	var rear := [0.455, 0.480, 0.480, 0.455]
+	for i in 3:
+		var left: float = xs[i]
+		var right: float = xs[i + 1]
+		var fl := Vector3(left, high, front[i])
+		var fr := Vector3(right, high, front[i + 1])
+		var bl := Vector3(left, high, rear[i])
+		var br := Vector3(right, high, rear[i + 1])
+		_emit_quad(surface, bl, br, fr, fl, color)
+		_emit_quad(surface, Vector3(right,low,0.360), Vector3(left,low,0.360), fl, fr, color)
+		_emit_quad(surface, Vector3(left,low,0.480), Vector3(right,low,0.480), br, bl, color)
+	_emit_quad(surface, Vector3(-0.645,low,0.360), Vector3(0.645,low,0.360),
+		Vector3(0.645,low,0.480), Vector3(-0.645,low,0.480), color)
+	_emit_quad(surface, Vector3(-0.645,low,0.360), Vector3(-0.645,low,0.480),
+		Vector3(-0.645,high,0.455), Vector3(-0.645,high,0.376), color)
+	_emit_quad(surface, Vector3(0.645,low,0.480), Vector3(0.645,low,0.360),
+		Vector3(0.645,high,0.376), Vector3(0.645,high,0.455), color)
 
 
 func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
