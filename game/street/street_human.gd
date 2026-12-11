@@ -2005,10 +2005,11 @@ func _head(hair_mat: Material) -> void:
 	facial_paint.vertex_color_is_srgb = true
 	var face := MeshInstance3D.new()
 	face.name = "FaceSkin"
-	face.mesh = Face.mesh(profile.z, profile.w, face_id, skin)
+	var cell := Face.mesh_and_probe_triangles(profile.z, profile.w, face_id, skin)
+	face.mesh = cell[0]
 	face.material_override = facial_paint
 	head.add_child(face)
-	var face_triangles := face.mesh.get_faces()
+	var face_triangles: PackedVector3Array = cell[1]
 	var face_probe := FaceSkinProbe.new(face_triangles, true, face_id)
 	if surveyor:
 		var nape := MeshInstance3D.new()
