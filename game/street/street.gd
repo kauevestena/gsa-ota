@@ -47,6 +47,9 @@ const FRONTAGE_FACE_NORMALS := [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT,
 static var _frontage_arrays: Dictionary = {}
 static var _frontage_bytes := 0
 
+var _active_viewport: Viewport
+var _previous_viewport_occlusion := false
+
 var _batch_buckets: Dictionary = {}
 var _batch_active := false
 var _vehicle_toggle_requested := false
@@ -74,6 +77,11 @@ const EXIT_LATCHED := 1.53
 
 
 func _ready() -> void:
+	# Only Depot supplies conservative occluders. Keep Title/Training on
+	# their original viewport settings and leave physics and light passes alone.
+	_active_viewport = get_viewport()
+	_previous_viewport_occlusion = _active_viewport.use_occlusion_culling
+	_active_viewport.use_occlusion_culling = true
 	_setup_light()
 	_asphalt = _surface(Color("#474a49"), 0.37, 42)
 	_concrete = _surface(Color("#969087"), 0.22, 33)
@@ -365,6 +373,11 @@ func _add_pedestrian(parent: Node3D, x: float, phase: float, pace: float,
 	parent.add_child(pedestrian)
 
 
+func _exit_tree() -> void:
+	if is_instance_valid(_active_viewport):
+		_active_viewport.use_occlusion_culling = _previous_viewport_occlusion
+
+
 func _build_frontage() -> void:
 	_building(Vector3(-7.2, 0, 1), 13, 11, 13, -PI / 2, "#795f4f", "")
 	_building(Vector3(-7.2, 0, 13.2), 11, 9, 13, -PI / 2, "#897858", "OFICINA")
@@ -393,6 +406,14 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 	var front := depth / 2.0
 	_begin_building_batch()
 	_box_batched(building, Vector3(0, height / 2, 0), Vector3(width, height, depth), wall, true, true, 29.0)
+	# Stay entirely inside the closed opaque core. Facade windows, trim,
+	# doors, adjacent gaps, and the survey scene never define occlusion.
+	var core := BoxOccluder3D.new()
+	core.size = Vector3(width, height, depth) - Vector3(0.20, 0.20, 0.20)
+	var blocker := OccluderInstance3D.new()
+	blocker.occluder = core
+	blocker.position = Vector3(0, height / 2, 0)
+	building.add_child(blocker)
 	_box_batched(building, Vector3(0, height - 0.1, 0), Vector3(width + 0.35, 0.3, depth + 0.35), _trim, false, true)
 	_box_batched(building, Vector3(0, 0.42, front), Vector3(width, 0.65, 0.14), _concrete, false, false, 33.0)
 	var bays := int(width / 2.8)
