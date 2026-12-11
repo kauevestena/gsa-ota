@@ -58,6 +58,15 @@ grep -Fxq 'GSA_OTA_LIP_BANK_EXACT_PASS 21' "$evidence/lip-pose-bank-smoke.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.log" "$evidence/lip-pose-bank-smoke.log"; then
   exit 1
 fi
+run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 46272' "$evidence/torso-atlas-bank.log"
+cmp "$root/game/street/torso_atlases.zst" "$runtime/torso_atlases.zst"
+run torso-atlas-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/torso_atlas_bank_smoke.gd
+grep -Fxq 'GSA_OTA_TORSO_BANK_EXACT_PASS 6' "$evidence/torso-atlas-bank-smoke.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/torso-atlas-bank.log" "$evidence/torso-atlas-bank-smoke.log"; then
+  exit 1
+fi
 run frontage-samples-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_frontage_samples.gd" -- "$runtime/frontage_samples.zst"
 grep -Fxq GSA_OTA_FRONTAGE_BANK_EXACT_PASS "$evidence/frontage-samples-bank.log"
