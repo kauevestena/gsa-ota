@@ -104,7 +104,7 @@ func _build_visual() -> void:
 		_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_build_roof_skin(_body_surface)
-		_emit_or_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+		_build_rack_extrusion(_body_surface)
 		_build_survey_receiver()
 		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
@@ -1205,6 +1205,40 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 			continue
 		for idx in [0, 1, 2, 0, 2, 3]:
 			surface.add_vertex(xform * (face[idx] as Vector3))
+
+
+func _build_rack_extrusion(surface: SurfaceTool) -> void:
+	# Keep the original forward face, middle attachment pad and roof
+	# seating face. Roll the ends of the aft lip back into the extrusion.
+	var paint := Color("#323b39")
+	var fl := Vector3(-0.645, 0.8025, 0.360)
+	var fr := Vector3(0.645, 0.8025, 0.360)
+	var bl := Vector3(-0.645, 0.8025, 0.455)
+	var br := Vector3(0.645, 0.8025, 0.455)
+	var il := Vector3(-0.16, 0.8025, 0.480)
+	var ir := Vector3(0.16, 0.8025, 0.480)
+	var lf := Vector3(-0.645, 0.7375, 0.360)
+	var rf := Vector3(0.645, 0.7375, 0.360)
+	var lb := Vector3(-0.645, 0.7375, 0.480)
+	var rb := Vector3(0.645, 0.7375, 0.480)
+	_emit_quad(surface, il, ir, fr, fl, paint)
+	_emit_rack_face(surface, bl, il, fl, paint)
+	_emit_rack_face(surface, ir, br, fr, paint)
+	_emit_quad(surface, rf, lf, fl, fr, paint)
+	_emit_quad(surface, lb, rb, ir, il, paint)
+	_emit_rack_face(surface, lb, il, bl, paint)
+	_emit_rack_face(surface, rb, br, ir, paint)
+	_emit_quad(surface, lf, rf, rb, lb, paint)
+	_emit_quad(surface, lf, lb, bl, fl, paint)
+	_emit_quad(surface, rb, rf, fr, br, paint)
+
+
+func _emit_rack_face(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, paint: Color) -> void:
+	var normal := (c - a).cross(b - a).normalized()
+	surface.set_normal(normal)
+	surface.set_color(paint)
+	for point: Vector3 in [a, b, c]:
+		surface.add_vertex(point)
 
 
 func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
