@@ -94,6 +94,13 @@ func save_json() -> String:
 	return _encode_save(_settled, _observations)
 
 
+func settlement_rollback() -> Callable:
+	# Settlement changes only the paid flag, not measurements or their
+	# cached solution. On a failed disk write restore exactly that flag.
+	var settled := _settled
+	return func() -> void: _settled = settled
+
+
 func capture_rollback() -> Callable:
 	# Records are never mutated after acceptance. Capture only the ordered
 	# membership and settlement here; format the old save if a write fails.

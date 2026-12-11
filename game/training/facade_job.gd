@@ -62,13 +62,13 @@ func capture(origin: Array, velocity: Array) -> String:
 func deliver() -> String:
 	if _save_blocked:
 		return "Save slot unavailable. No payment committed."
-	var old := _session.save_json()
+	var rollback := _session.settlement_rollback()
 	var report := Quality.evaluate(_session.process(), CHECKS)
 	var result := _session.settle(report.qc)
 	match result:
 		"approved":
 			if Save.write_slot(_slot, _session, _sequence) != OK:
-				_session.restore_json(old)
+				rollback.call()
 				return "Delivery could not be saved. No payment committed."
 			return "Delivery accepted. 400 Coords deposited."
 		"already_settled":
