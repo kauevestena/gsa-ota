@@ -60,3 +60,6 @@ The stock arm sample bank at `game/street/arm_samples.zst` stores five sleeve an
 
 
 The stock trousers bank at `game/street/trouser_samples.zst` stores two survey and five unmirrored civilian cuts. Regenerate after changing trouser fitting, cuffs or drape: `godot --headless --path game --script ../tools/generate_trouser_samples.gd -- /absolute/path/to/trouser_samples.zst`. Update the sizes and SHA-256 in `street_human.gd` and the verifier receipt. Civilian mirroring still uses the original UV path; custom, missing, corrupt or evicted data is rebuilt by the fitter.
+
+
+The stock face probe index at `game/street/face_probe_index.zst` stores the original triangle bands and bounds for the six authored full heads. Regenerate after changing a face shell, its index width or its bounds guard: `godot --headless --path game --script ../tools/generate_face_probe_index.gd -- /absolute/path/to/face_probe_index.zst`. Update the packed and raw sizes, SHA-256 and verifier receipts. The bank requires exact ordered triangle bytes, keeps ray and column state per probe, shares the existing payload budget, and falls back to the original index builder for custom, changed or unavailable data.
