@@ -23,6 +23,9 @@ func _initialize() -> void:
 	if not _custody_check():
 		_fail("Facade observation custody check failed")
 		return
+	if not _pair_revision_check():
+		_fail("Facade pair order or restored result changed")
+		return
 	var probes := _replay(input, references)
 	if probes.is_empty():
 		_fail("No facade evidence was produced")
@@ -99,6 +102,59 @@ func _custody_check() -> bool:
 	if contract.restore_json(JSON.stringify(bad)) or contract.save_json() != original:
 		return false
 	return contract.settle("approved") == "missing_features" and contract.ledger() == 0
+
+
+func _pair_revision_check() -> bool:
+	# The fourth view creates a diagonal equal to the previous best. Its
+	# earlier first index wins the original ordered (i,j) search.
+	var session := Contract.new()
+	var corners := [[-2.0, -2.0, 1.15], [2.0, -2.0, 1.15],
+		[-2.0, 2.0, 1.15], [2.0, 2.0, 1.15]]
+	var observations: Array[Dictionary] = []
+	for index in corners.size():
+		var sample := Capture.capture("tie-%d" % index, "facade-a", [0.0, 12.0, 2.0],
+			corners[index], [0.0, 0.0, 0.0], index)
+		if sample.has("reason"):
+			return false
+		observations.append(sample)
+	# Make the two equal diagonals yield different valid points.
+	observations[3].pixel[0] += 0.1
+	var first := Contract.Camera.triangulate(Capture.make_ray(observations[1]),
+		Capture.make_ray(observations[2]))
+	var second := Contract.Camera.triangulate(Capture.make_ray(observations[0]),
+		Capture.make_ray(observations[3]))
+	if first.get("ray_separation_m", INF) > 0.10 or second.get("ray_separation_m", INF) > 0.10 or \
+			first.enu_m == second.enu_m:
+		return false
+	for index in 3:
+		if session.submit(observations[index]) != "accepted":
+			return false
+	if session.process().points.get("facade-a") != first.enu_m:
+		return false
+	var before := session.save_json()
+	if session.submit(observations[3]) != "accepted":
+		return false
+	var after := session.process()
+	if after.points.get("facade-a") != second.enu_m:
+		return false
+	var exposed := session.process()
+	exposed.points["facade-a"][0] += 10.0
+	if session.process() != after:
+		return false
+	if session.restore_json("{}") or session.process() != after:
+		return false
+	# Evaluate the same decoded saved evidence; JSON round-trip can move
+	# least-significant bits of a pixel even on the original implementation.
+	var restored: Array = JSON.parse_string(before).observations
+	var restored_first := Contract.Camera.triangulate(Capture.make_ray(restored[1]),
+		Capture.make_ray(restored[2]))
+	var restored_second := Contract.Camera.triangulate(Capture.make_ray(restored[0]),
+		Capture.make_ray(observations[3]))
+	if not session.restore_json(before) or session.process().points.get("facade-a") != restored_first.enu_m:
+		return false
+	var restored_product := after.duplicate(true)
+	restored_product.points["facade-a"] = restored_second.enu_m
+	return session.submit(observations[3]) == "accepted" and session.process() == restored_product
 
 
 func _sha256(bytes: PackedByteArray) -> PackedByteArray:
