@@ -45,3 +45,6 @@ The checked-in `game/street/face_shells.zst` contains the exact procedural surfa
 
 
 The analogous stock lip-pose bank contains the neutral closed mouth and authored acknowledgment smiles for the depot cast. From the repository root, run `godot --headless --path game --script ../tools/generate_lip_poses.gd -- /absolute/path/to/lip_poses.zst` after changing the lip generator, preset cast or their colors. Update the bounds and SHA-256 in `street_human.gd` with the generated bank. The verifier compares regenerated data exactly and checks that missing, corrupt and unlisted samples still use the procedural path.
+
+
+The six stock torso paint maps live in `game/street/torso_atlases.zst`. After changing torso painting or an authored palette, run `godot --headless --path game --script ../tools/generate_torso_atlases.gd -- /absolute/path/to/torso_atlases.zst` from the repository root and update the bank's sizes and SHA-256 in `street_wardrobe.gd`. Regeneration includes the complete mip chain. Unlisted palettes and unavailable bank data still use the procedural painter.

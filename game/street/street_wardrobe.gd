@@ -18,6 +18,13 @@ static var _trouser_patterns: Dictionary = {}
 # A fixed limit also bounds retention during alternate palette auditions.
 const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
+const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
+const TORSO_BANK_RAW_SIZE := 221480
+const TORSO_BANK_PACKED_SIZE := 46272
+const TORSO_BANK_SHA256 := "ce633e32911ee45416b0f9f946433944b70565acd57727f6c53d3dec706533e8"
+const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
+static var _torso_bank_checked := false
+static var _torso_bank: Dictionary = {}
 
 
 # The seam wraps at x=0/64; x=16 is the back of each leg and x=48 the
@@ -211,6 +218,55 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	for painted in _torso_patterns:
 		if painted.base == base and painted.look == look and painted.surveyor == surveyor:
 			return painted.texture
+	var img := _read_torso_template(base, look, surveyor)
+	if img == null:
+		img = _paint_torso(base, look, surveyor)
+	var painted := ImageTexture.create_from_image(img)
+	if _torso_patterns.size() >= TORSO_CACHE_LIMIT:
+		_torso_patterns.pop_front()
+	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
+	return painted
+
+
+static func _read_torso_bank(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != TORSO_BANK_PACKED_SIZE:
+		return {}
+	var packed := file.get_buffer(TORSO_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != TORSO_BANK_SHA256:
+		return {}
+	var raw := packed.decompress(TORSO_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != TORSO_BANK_RAW_SIZE:
+		return {}
+	var data: Variant = bytes_to_var(raw) # Data only.
+	if not (data is Dictionary and data.size() == LOOKS.size() + 1):
+		return {}
+	for key in data:
+		if not (key is Array and key.size() == 3 and key[0] is Color and key[1] is int and key[2] is bool
+				and key[1] >= 0 and key[1] < LOOKS.size() and (not key[2] or key[1] == 0)):
+			return {}
+		if not (data[key] is PackedByteArray and data[key].size() == TORSO_ATLAS_BYTES):
+			return {}
+	return data
+
+
+static func _read_torso_template(base: Color, look: int, surveyor: bool) -> Image:
+	if not _torso_bank_checked:
+		_torso_bank_checked = true
+		_torso_bank = _read_torso_bank(TORSO_BANK_PATH)
+	var key := [base, look, surveyor]
+	if not _torso_bank.has(key):
+		return null
+	var pixels: PackedByteArray = _torso_bank[key]
+	# The normal bounded texture cache owns the result after first use.
+	_torso_bank.erase(key)
+	return Image.create_from_data(96, 96, true, Image.FORMAT_RGB8, pixels)
+
+
+static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -256,11 +312,7 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 	if surveyor:
 		_field_canvas(img, base)
 	img.generate_mipmaps()
-	var painted := ImageTexture.create_from_image(img)
-	if _torso_patterns.size() >= TORSO_CACHE_LIMIT:
-		_torso_patterns.pop_front()
-	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
-	return painted
+	return img
 
 
 static func _torso_grain_image(base: Color) -> Image:
