@@ -125,6 +125,15 @@ func _ready() -> void:
 	_raw_grain_bytes = PackedByteArray()
 	_grain_ramp = null
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
+		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
+			var torso_source: Script = StreetHuman
+			var torso_rows := StreetHuman.TorsoGeometryBank.boot_probe_rows()
+			if (not OS.has_feature("template") or torso_source.has_source_code()
+					or torso_rows != StreetHuman.TorsoGeometryBank.COUNT):
+				push_error("Expected six baked torso rows in the source-less Linux package; got %d" % torso_rows)
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_TORSO_BANK_ACTIVE %d" % torso_rows)
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 

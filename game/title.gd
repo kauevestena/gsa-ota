@@ -13,6 +13,8 @@ func _ready() -> void:
 		print("GSA_OTA_TITLE_READY")
 		get_tree().quit()
 	elif OS.get_cmdline_user_args().has("--boot-street-smoke"):
+		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
+			load("res://street/street_torso_bank.gd").begin_boot_probe()
 		_open_street.call_deferred()
 
 

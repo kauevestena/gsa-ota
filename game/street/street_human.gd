@@ -7,6 +7,7 @@ const Footwear = preload("res://street/street_footwear.gd")
 const FaceSkinProbe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
+const TorsoGeometryBank = preload("res://street/street_torso_bank.gd")
 # Keep the ordinary visibility layer as well as the street sky-bounce layer.
 const SKY_BOUNCE_LAYER := 1 << 1
 # Six original adult casting profiles. (Overall width, face length, jaw
@@ -679,12 +680,18 @@ func _torso_form(material: Material, rings: Array[Vector4], weights: PackedFloat
 	# exact ring coordinates, weights and atlas rows determine the rest.
 	var key := [surveyor, style, rings, weights, atlas_rows]
 	if not _torso_samples.has(key):
-		var surface := SurfaceTool.new()
-		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_append_profiles(surface, rings, 12, weights, 3, Vector3.ZERO, 0.0, PackedFloat32Array(),
-			false, true, relief, atlas_rows)
-		surface.index()
-		var arrays := surface.commit_to_arrays()
+		var arrays: Array = []
+		if not relief.is_valid() or (relief.get_object() == self and relief.get_bound_arguments_count() == 0):
+			var method := relief.get_method() if relief.is_valid() else &""
+			arrays = TorsoGeometryBank.take(key, method, get_script(), Wardrobe.FIELD_POCKETS,
+				_torso_samples.size(), TORSO_SAMPLE_LIMIT)
+		if arrays.is_empty():
+			var surface := SurfaceTool.new()
+			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_append_profiles(surface, rings, 12, weights, 3, Vector3.ZERO, 0.0, PackedFloat32Array(),
+				false, true, relief, atlas_rows)
+			surface.index()
+			arrays = surface.commit_to_arrays()
 		if _torso_samples.size() >= TORSO_SAMPLE_LIMIT:
 			_torso_samples.erase(_torso_samples.keys()[0])
 		_torso_samples[key] = arrays
