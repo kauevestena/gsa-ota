@@ -120,9 +120,11 @@ func _run() -> void:
 
 
 
-func _brake_lenses_match(lamps: StandardMaterial3D, energy: float) -> bool:
-	# An unlit lens keeps the same shader feature, with exactly zero energy.
-	return lamps.emission_enabled and is_equal_approx(lamps.emission_energy_multiplier, energy)
+func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
+	# The original unlit feature set stays in place until the first press.
+	# After that, zero energy turns the lamp off without changing that feature set.
+	return lamps.emission_enabled == primed and is_equal_approx(
+		lamps.emission_energy_multiplier, energy if primed else 1.35)
 
 func _verify_first_frontage_indexing() -> bool:
 	var street := current_scene as Street
@@ -4249,7 +4251,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if left == null or right == null:
 		return _fail("The survey car is missing its rear brake lenses")
 	var lamps := left.material_override as StandardMaterial3D
-	if lamps == null or right.material_override != lamps or not _brake_lenses_match(lamps, 0.0):
+	if lamps == null or right.material_override != lamps or not _brake_lenses_match(lamps, 0.0, false):
 		return _fail("The rear lenses must start unlit and work together")
 	var left_reverse := car.get_node_or_null("LeftReverseLens") as MeshInstance3D
 	var right_reverse := car.get_node_or_null("RightReverseLens") as MeshInstance3D
@@ -4303,7 +4305,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Chase camera lost the car")
 	for frame in range(3):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 0.0):
+	if not _brake_lenses_match(lamps, 0.0, false):
 		return _fail("Coasting illuminated the brake lenses")
 	_key(KEY_SPACE, true)
 	for frame in range(5):

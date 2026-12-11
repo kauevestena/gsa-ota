@@ -73,10 +73,7 @@ func _ready() -> void:
 	_brake_lenses.albedo_color = Color("#973d30")
 	_brake_lenses.roughness = 0.78
 	_brake_lenses.emission = Color("#f1291c")
-	# Keep one material feature set across the first and later brake presses.
-	# The zero energy uniform leaves the red lenses unlit at rest.
-	_brake_lenses.emission_enabled = true
-	_brake_lenses.emission_energy_multiplier = 0.0
+	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY
 	_reverse_lenses.albedo_color = Color("#888578")
 	_reverse_lenses.roughness = 0.78
 	_reverse_lenses.emission = Color("#eee6ca")
@@ -683,6 +680,10 @@ func _set_brake_lamps(active: bool) -> void:
 		return
 	_brake_lamps_on = active
 	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY if active else 0.0
+	# Do not add a cold shader variant at Street entry. Once the player
+	# brakes, keep the variant and reduce the uniform to zero on release.
+	if active and not _brake_lenses.emission_enabled:
+		_brake_lenses.emission_enabled = true
 
 
 func _read_driver(delta: float) -> void:
