@@ -9,6 +9,7 @@ const REWARD := 400
 const MAX_OBSERVATIONS := 120
 
 var _observations: Dictionary = {}
+var _pending_observations: Array[Dictionary] = []
 var _cached_product: Dictionary = {}
 var _feature_fits: Dictionary = {}
 var _settled := false
@@ -24,7 +25,9 @@ func submit(observation: Dictionary) -> String:
 		return "already_settled"
 	if _observations.size() >= MAX_OBSERVATIONS:
 		return "observation_limit"
-	_observations[id] = observation.duplicate(true)
+	var accepted := observation.duplicate(true)
+	_observations[id] = accepted
+	_pending_observations.append(accepted)
 	_cached_product.clear()
 	return "accepted"
 
@@ -38,29 +41,28 @@ func process() -> Dictionary:
 
 
 func _process_observations() -> Dictionary:
+	for feature in FEATURES:
+		if not _feature_fits.has(feature):
+			_feature_fits[feature] = FeatureFit.new()
+	# Each retained record has exactly one position in the acceptance order.
+	# Advance each panel's fitted rays and ordered cell membership together.
+	for observation in _pending_observations:
+		if not observation.qualified:
+			continue
+		var fit: FeatureFit = _feature_fits[observation.feature]
+		fit.append_ray(Capture.make_ray(observation))
+		for cell in observation.cells:
+			fit.cells[int(cell)] = true
+	_pending_observations.clear()
 	var points: Dictionary = {}
 	var area := 0
 	var cell_ids: Dictionary = {}
 	var qualified := 0
 	for feature in FEATURES:
-		if not _feature_fits.has(feature):
-			_feature_fits[feature] = FeatureFit.new()
 		var fit: FeatureFit = _feature_fits[feature]
-		var seen := 0
-		var cells: Dictionary = {}
-		for observation: Dictionary in _observations.values():
-			if observation.feature != feature or not observation.qualified:
-				continue
-			# Observation storage retains insertion order. Existing rays are
-			# immutable copies and never removed individually.
-			if seen == fit.rays.size():
-				fit.append_ray(Capture.make_ray(observation))
-			seen += 1
-			qualified += 1
-			for cell in observation.cells:
-				cells[int(cell)] = true
-		area += cells.size()
-		cell_ids[feature] = cells.keys()
+		qualified += fit.rays.size()
+		area += fit.cells.size()
+		cell_ids[feature] = fit.cells.keys()
 		if not fit.best.is_empty():
 			points[feature] = fit.best.enu_m
 	return {"points": points, "area_m2": area, "qualified": qualified, "total": _observations.size(), "cell_ids": cell_ids}
@@ -131,6 +133,7 @@ func restore_json(serialized: String) -> bool:
 	if saved.settled and accepted.size() < 2 * FEATURES.size():
 		return false
 	_observations = accepted
+	_pending_observations.assign(accepted.values())
 	_feature_fits.clear()
 	_cached_product.clear()
 	_settled = saved.settled
@@ -168,6 +171,7 @@ static func _finite_number(value: Variant) -> bool:
 
 
 class FeatureFit:
+	var cells: Dictionary = {}
 	var rays: Array[Dictionary] = []
 	var best: Dictionary = {}
 	var baseline_squared := 0.0

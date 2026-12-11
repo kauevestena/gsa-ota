@@ -26,6 +26,9 @@ func _initialize() -> void:
 	if not _pair_revision_check():
 		_fail("Facade pair order or restored result changed")
 		return
+	if not _cell_revision_check():
+		_fail("Facade cell ordering or rollback changed")
+		return
 	var probes := _replay(input, references)
 	if probes.is_empty():
 		_fail("No facade evidence was produced")
@@ -155,6 +158,49 @@ func _pair_revision_check() -> bool:
 	var restored_product := after.duplicate(true)
 	restored_product.points["facade-a"] = restored_second.enu_m
 	return session.submit(observations[3]) == "accepted" and session.process() == restored_product
+
+
+func _cell_revision_check() -> bool:
+	var session := Contract.new()
+	var first := Capture.capture("cells-first", "facade-a", [0.0, 12.0, 2.0],
+		[0.0, 0.0, 1.15], [0.0, 0.0, 0.0], 1)
+	if first.has("reason"):
+		return false
+	first.cells = [3, 1]
+	var second := first.duplicate(true)
+	second.id = "cells-second"
+	second.cells = [2, 3]
+	var unqualified := first.duplicate(true)
+	unqualified.id = "cells-unqualified"
+	unqualified.cells = [4]
+	unqualified.qualified = false
+	if session.submit(first) != "accepted" or session.submit(second) != "accepted" or \
+			session.submit(unqualified) != "accepted":
+		return false
+	var prior := session.process()
+	if prior.total != 3 or prior.qualified != 2 or prior.area_m2 != 3 or \
+			prior.cell_ids["facade-a"] != [3, 1, 2]:
+		return false
+	var conflicting := second.duplicate(true)
+	conflicting.cells = [4]
+	if session.submit(conflicting) != "conflicting_id" or session.process() != prior:
+		return false
+	var new_view := first.duplicate(true)
+	new_view.id = "cells-new"
+	new_view.cells = [4]
+	var rollback := session.capture_rollback()
+	# An accepted observation not yet processed must also be discarded.
+	if session.submit(new_view) != "accepted" or not rollback.call() or session.process() != prior:
+		return false
+	rollback = session.capture_rollback()
+	if session.submit(new_view) != "accepted":
+		return false
+	var retained := session.process()
+	if retained.cell_ids["facade-a"] != [3, 1, 2, 4] or retained.qualified != 3:
+		return false
+	var exposed := session.process()
+	exposed.cell_ids["facade-a"].clear()
+	return session.process() == retained and rollback.call() and session.process() == prior
 
 
 func _sha256(bytes: PackedByteArray) -> PackedByteArray:
