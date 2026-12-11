@@ -49,6 +49,15 @@ cmp "$root/game/street/survey_wheel_cover.zst" "$runtime/survey_wheel_cover.zst"
 run face-shell-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_face_shells.gd" -- "$runtime/face_shells.zst"
 cmp "$root/game/street/face_shells.zst" "$runtime/face_shells.zst"
+run lip-pose-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_lip_poses.gd" -- "$runtime/lip_poses.zst"
+grep -Fxq 'GSA_OTA_LIP_BANK_GENERATED 21 77748 23469' "$evidence/lip-pose-bank.log"
+cmp "$root/game/street/lip_poses.zst" "$runtime/lip_poses.zst"
+run lip-pose-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/lip_pose_bank_smoke.gd
+grep -Fxq 'GSA_OTA_LIP_BANK_EXACT_PASS 21' "$evidence/lip-pose-bank-smoke.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.log" "$evidence/lip-pose-bank-smoke.log"; then
+  exit 1
+fi
 run frontage-samples-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_frontage_samples.gd" -- "$runtime/frontage_samples.zst"
 grep -Fxq GSA_OTA_FRONTAGE_BANK_EXACT_PASS "$evidence/frontage-samples-bank.log"
