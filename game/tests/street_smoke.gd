@@ -120,6 +120,13 @@ func _run() -> void:
 
 
 
+func _reverse_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
+	# Keep the original disabled variant until the first reverse, then
+	# preserve the same shader and set zero energy when the lamp is off.
+	return lamps.emission_enabled == primed and is_equal_approx(
+		lamps.emission_energy_multiplier, energy if primed else 1.12)
+
+
 func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
 	# The original unlit feature set stays in place until the first press.
 	# After that, zero energy turns the lamp off without changing that feature set.
@@ -4258,7 +4265,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if left_reverse == null or right_reverse == null:
 		return _fail("The survey car is missing its reverse lenses")
 	var reversing := left_reverse.material_override as StandardMaterial3D
-	if reversing == null or right_reverse.material_override != reversing or reversing.emission_enabled:
+	if reversing == null or right_reverse.material_override != reversing or not _reverse_lenses_match(reversing, 0.0, false):
 		return _fail("Reverse lenses must start unlit and work together")
 	var start := car.position
 	_key(KEY_W, true)
@@ -4266,7 +4273,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		await physics_frame
 	if car.position.z > start.z - 4.0 or car.speed < 5.0:
 		return _fail("Car failed to accelerate on the road")
-	if reversing.emission_enabled:
+	if not _reverse_lenses_match(reversing, 0.0, false):
 		return _fail("Driving forward lit the reverse lenses")
 	await _tap(KEY_E)
 	if not car.occupied:
@@ -4348,12 +4355,12 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if reversing.emission_enabled or not is_zero_approx(car.speed):
+	if not _reverse_lenses_match(reversing, 0.0, false) or not is_zero_approx(car.speed):
 		return _fail("Reverse lenses lit without reversing")
 	_key(KEY_SPACE, false)
 	for frame in range(12):
 		await physics_frame
-	if not reversing.emission_enabled or not _brake_lenses_match(lamps, 0.0) or car.speed >= -0.25:
+	if not _reverse_lenses_match(reversing, 1.12) or not _brake_lenses_match(lamps, 0.0) or car.speed >= -0.25:
 		return _fail("Reverse lenses did not distinguish backing up from braking")
 	if not await _capture("reversing"):
 		return false
@@ -4361,7 +4368,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(30):
 		await physics_frame
-	if not is_zero_approx(car.speed) or reversing.emission_enabled or not _brake_lenses_match(lamps, 1.35):
+	if not is_zero_approx(car.speed) or not _reverse_lenses_match(reversing, 0.0) or not _brake_lenses_match(lamps, 1.35):
 		return _fail("The reverse lenses did not turn off at a braked stop")
 	_key(KEY_SPACE, false)
 	print("GSA_OTA_REVERSE_LENSES_PASS")
@@ -4376,6 +4383,8 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	print("GSA_OTA_SEATED_SURVEYOR_PASS")
 	if not _brake_lenses_match(lamps, 0.0):
 		return _fail("The brake lenses stayed lit after leaving the car")
+	if not _reverse_lenses_match(reversing, 0.0):
+		return _fail("The reverse lenses stayed lit after leaving the car")
 	if engine.playing or scrub.playing:
 		return _fail("Vehicle sound stayed active after car exit")
 	return true

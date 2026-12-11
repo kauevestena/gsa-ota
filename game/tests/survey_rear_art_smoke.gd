@@ -41,25 +41,36 @@ func _run() -> void:
 		_fail("Could not enter the production survey car")
 		return
 	await _wait(35)
-	if not _brake_lenses_match(lamps, 0.0, false) or reversing.emission_enabled or not await _capture("parked"):
+	if not _brake_lenses_match(lamps, 0.0, false) or not _reverse_lenses_match(reversing, 0.0, false) or not await _capture("parked"):
 		_fail("Could not review the unlit rear in the production chase camera")
 		return
 	_key(KEY_SPACE, true)
 	await _wait(4)
-	if not _brake_lenses_match(lamps, 1.35) or reversing.emission_enabled or not await _capture("braking"):
+	if not _brake_lenses_match(lamps, 1.35) or not _reverse_lenses_match(reversing, 0.0, false) or not await _capture("braking"):
 		_fail("Brake input did not highlight only the painted red rear lenses")
 		return
 	_key(KEY_SPACE, false)
 	_key(KEY_S, true)
 	await _wait(16)
-	if car.speed >= -0.8 or not _brake_lenses_match(lamps, 0.0) or not reversing.emission_enabled or \
+	if car.speed >= -0.8 or not _brake_lenses_match(lamps, 0.0) or not _reverse_lenses_match(reversing, 1.12) or \
 			not await _capture("reverse"):
 		_fail("Reverse input did not highlight only the reverse lenses")
 		return
 	_key(KEY_S, false)
+	await _wait(60)
+	if not is_zero_approx(car.speed) or not _reverse_lenses_match(reversing, 0.0):
+		_fail("The reverse lenses stayed lit after coasting to a stop")
+		return
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
 	quit()
 
+
+
+func _reverse_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
+	# Keep the original disabled variant until the first reverse, then
+	# preserve the same shader and set zero energy when the lamp is off.
+	return lamps.emission_enabled == primed and is_equal_approx(
+		lamps.emission_energy_multiplier, energy if primed else 1.12)
 
 
 func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:

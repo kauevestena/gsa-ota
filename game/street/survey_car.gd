@@ -9,6 +9,7 @@ const ACCELERATION := 5.6
 const BRAKING := 12.5
 const COASTING := 2.6
 const BRAKE_LENS_ENERGY := 1.35
+const REVERSE_LENS_ENERGY := 1.12
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
@@ -53,6 +54,7 @@ var _steering_clearance := BoxShape3D.new()
 var _brake_lenses := StandardMaterial3D.new()
 var _brake_lamps_on := false
 var _reverse_lenses := StandardMaterial3D.new()
+var _reverse_lamps_on := false
 var _part_materials: Dictionary = {}
 var _body_surface: SurfaceTool
 var _door_surfaces: Array[SurfaceTool] = []
@@ -77,7 +79,7 @@ func _ready() -> void:
 	_reverse_lenses.albedo_color = Color("#888578")
 	_reverse_lenses.roughness = 0.78
 	_reverse_lenses.emission = Color("#eee6ca")
-	_reverse_lenses.emission_energy_multiplier = 1.12
+	_reverse_lenses.emission_energy_multiplier = REVERSE_LENS_ENERGY
 	_build_visual()
 
 
@@ -629,7 +631,7 @@ func _physics_process(delta: float) -> void:
 	for index in get_slide_collision_count():
 		if absf(get_slide_collision(index).get_normal().y) < 0.5:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
-	_reverse_lenses.emission_enabled = occupied and speed < -0.05
+	_set_reverse_lamps(occupied and speed < -0.05)
 	if occupied:
 		if _driver != null:
 			# Steering the wheel at rest or against a wall should not throw
@@ -684,6 +686,17 @@ func _set_brake_lamps(active: bool) -> void:
 	# brakes, keep the variant and reduce the uniform to zero on release.
 	if active and not _brake_lenses.emission_enabled:
 		_brake_lenses.emission_enabled = true
+
+
+func _set_reverse_lamps(active: bool) -> void:
+	if _reverse_lamps_on == active:
+		return
+	_reverse_lamps_on = active
+	_reverse_lenses.emission_energy_multiplier = REVERSE_LENS_ENERGY if active else 0.0
+	# Keep the original unlit shader until the first reverse. After that,
+	# move only the energy uniform at the original speed threshold.
+	if active and not _reverse_lenses.emission_enabled:
+		_reverse_lenses.emission_enabled = true
 
 
 func _read_driver(delta: float) -> void:
