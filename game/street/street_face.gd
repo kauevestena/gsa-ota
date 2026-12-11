@@ -208,7 +208,24 @@ static func at_height(bands: Dictionary[int, PackedVector3Array], height: float)
 	return bands.get(floori(height / 0.008), PackedVector3Array())
 
 
+# Only immutable CPU surface arrays are retained; the player's avatar
+# and seated driver each get their own mesh resource when they enter.
+static var _nape_samples: Array[Dictionary] = []
+
+
 static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> ArrayMesh:
+	for entry in _nape_samples:
+		if entry.hair == hair and entry.skin == skin and entry.scalp == scalp:
+			return _mesh_from_samples(entry.arrays)
+	var arrays := _fit_nape_samples(scalp, hair, skin)
+	if scalp.size() <= SEGMENTS * (13 * 6 + 3):
+		if _nape_samples.size() >= 2:
+			_nape_samples.pop_front()
+		_nape_samples.append({"scalp": scalp, "hair": hair, "skin": skin, "arrays": arrays})
+	return _mesh_from_samples(arrays)
+
+
+static func _fit_nape_samples(scalp: PackedVector3Array, hair: Color, skin: Color) -> Array:
 	# One low-poly strip fitted directly onto the actual rear scalp. Keep
 	# 40 triangles so the six-character cast remains in its old budget.
 	const STEPS := 10
@@ -247,7 +264,7 @@ static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> A
 				mesh.set_color(tints[index])
 				mesh.add_vertex(points[index])
 	mesh.index()
-	return mesh.commit()
+	return mesh.commit_to_arrays()
 
 
 static func _complexion(p: Vector3, angle: float, character: int, base: Color) -> Color:
