@@ -49,6 +49,17 @@ cmp "$root/game/street/survey_wheel_cover.zst" "$runtime/survey_wheel_cover.zst"
 run face-shell-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_face_shells.gd" -- "$runtime/face_shells.zst"
 cmp "$root/game/street/face_shells.zst" "$runtime/face_shells.zst"
+run eye-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_eye_samples.gd" -- "$runtime/eye_samples.zst"
+grep -Fxq 'EYE_BANK 206068 29942' "$evidence/eye-bank.log"
+cmp "$root/game/street/eye_samples.zst" "$runtime/eye_samples.zst"
+run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/eye_bank_smoke.gd
+grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
+run eye-bank-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/eye_bank_motion.gd
+grep -Fxq 'EYE_MOTION ff6ce22c61fb6837f20c7277f24b5c04e632445d84d85eef1cd5a584bf55030b' "$evidence/eye-bank-motion.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/eye-bank.log" "$evidence/eye-bank-smoke.log" "$evidence/eye-bank-motion.log"; then
+  exit 1
+fi
 run face-probe-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_face_probe_index.gd" -- "$runtime/face_probe_index.zst"
 grep -Fxq 'PROBE_BANK 792368 28156' "$evidence/face-probe-bank.log"
