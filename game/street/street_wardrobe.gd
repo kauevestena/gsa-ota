@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 46272
-const TORSO_BANK_SHA256 := "ce633e32911ee45416b0f9f946433944b70565acd57727f6c53d3dec706533e8"
+const TORSO_BANK_PACKED_SIZE := 47715
+const TORSO_BANK_SHA256 := "9526a9f7c73edbdcd5c2dfb8f23465f2a8505ce4b65c4ae02ead9f6aeade8f4f"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -298,10 +298,10 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
 					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
 				_block(img, x, seam, 1, 1, base.darkened(0.20))
-			_pocket(img, 77, 39, 8, 13, shade, thread)
+			_dock_work_apron(img)
 			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
 			for x in 96:
-				# Soft rise at each side seam, lower around the front and back.
+				# Leave the loose undershirt's original visible hem.
 				var edge := 91 + roundi(2.0 * absf(sin(TAU * x / 96.0)))
 				_block(img, x, edge - 1, 1, 1, shade)
 				_block(img, x, edge, 1, 96 - edge, underlayer)
@@ -313,6 +313,29 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 		_field_canvas(img, base)
 	img.generate_mipmaps()
 	return img
+
+
+static func _dock_work_apron(img: Image) -> void:
+	var canvas := Color("#424950")
+	var thread := canvas.lightened(0.18)
+	var seam := canvas.darkened(0.24)
+	for y in range(9, 96):
+		for x in 96:
+			var front := absf(float(x)-72.0)
+			var back := float(x)-24.0
+			var waist := 65 - roundi(3.0 * absf(cos(TAU * float(x) / 48.0)))
+			var face := y >= 32 and front <= lerpf(13.0, 20.0, smoothstep(32.0, 63.0, y))
+			var rear := y >= 48 and absf(back) <= lerpf(7.0, 23.0, smoothstep(48.0, 63.0, y))
+			var strap_width := 2.7
+			var fore_strap := y <= 34 and absf(front - lerpf(13.0, 8.0, smoothstep(9.0, 32.0, y))) <= strap_width
+			var back_strap := y <= 51 and absf(absf(back) - absf(14.0 - (y-9.0) * 0.45)) <= strap_width
+			if y >= waist or face or rear or fore_strap or back_strap:
+				var yarn := float((x * 13 + y * 29 + x * y) % 19 - 9) / 510.0
+				img.set_pixel(x, y, canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn)))
+	_block(img, 62, 31, 4, 3, thread)
+	_block(img, 78, 31, 4, 3, thread)
+	_pocket(img, 66, 44, 12, 11, seam, thread)
+	_block(img, 71, 56, 2, 9, seam)
 
 
 static func _torso_grain_image(base: Color) -> Image:
