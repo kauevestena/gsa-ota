@@ -22,6 +22,12 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 # builds its own mesh and its own instance parameters on entry.
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
+const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
+const FLEET_BANK_RAW_SIZE := 523552
+const FLEET_BANK_PACKED_SIZE := 43797
+const FLEET_BANK_SHA256 := "760901826cb45415a503749c4223ce07ad699317d93711ed55f9123c06530833"
+static var _fleet_bank_checked := false
+static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
 
 var _surface := SurfaceTool.new()
@@ -38,8 +44,56 @@ static func make_fleet_car(style: Style, paint: Color, vacant_wagon := false) ->
 	if not _fleet_surfaces.has(key):
 		if _fleet_surfaces.size() >= FLEET_SURFACE_LIMIT:
 			_fleet_surfaces.erase(_fleet_surfaces.keys()[0])
-		_fleet_surfaces[key] = new()._surface_arrays(style, paint, engraved_wagon)
+		if not _fleet_bank_checked:
+			_fleet_bank_checked = true
+			_fleet_bank = _read_fleet_bank(FLEET_BANK_PATH)
+		if _fleet_bank.has(key):
+			_fleet_surfaces[key] = _fleet_bank[key]
+			# The normal bounded surface cache takes ownership of consumed samples.
+			_fleet_bank.erase(key)
+		else:
+			_fleet_surfaces[key] = new()._surface_arrays(style, paint, engraved_wagon)
 	return _make_mesh_instance(_fleet_surfaces[key])
+
+
+static func _read_fleet_bank(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != FLEET_BANK_PACKED_SIZE:
+		return {}
+	var packed := file.get_buffer(FLEET_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != FLEET_BANK_SHA256:
+		return {}
+	var raw := packed.decompress(FLEET_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != FLEET_BANK_RAW_SIZE:
+		return {}
+	var data: Variant = bytes_to_var(raw) # Data only.
+	if not (data is Dictionary and data.size() == 4):
+		return {}
+	for key in data:
+		if not (key is Array and key.size() == 3 and key[0] is int
+				and key[0] >= Style.SEDAN and key[0] <= Style.DELIVERY
+				and key[1] is Color and key[2] is bool and (not key[2] or key[0] == Style.WAGON)):
+			return {}
+		var arrays: Variant = data[key]
+		if not (arrays is Array and arrays.size() == Mesh.ARRAY_MAX
+				and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+				and arrays[Mesh.ARRAY_NORMAL] is PackedVector3Array
+				and arrays[Mesh.ARRAY_COLOR] is PackedColorArray
+				and arrays[Mesh.ARRAY_TEX_UV] is PackedVector2Array
+				and arrays[Mesh.ARRAY_TEX_UV2] is PackedVector2Array
+				and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array):
+			return {}
+		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		if count <= 0 or count > 3000 or indices.size() <= 0 or indices.size() > 3000 or indices.size() % 3 != 0:
+			return {}
+		for attribute in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+			if arrays[attribute].size() != count:
+				return {}
+	return data
 
 
 func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Array:

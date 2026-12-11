@@ -73,6 +73,15 @@ grep -Fxq GSA_OTA_FRONTAGE_BANK_EXACT_PASS "$evidence/frontage-samples-bank.log"
 cmp "$root/game/street/frontage_samples.zst" "$runtime/frontage_samples.zst"
 run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/face_shell_bank_smoke.gd
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
+run fleet-source-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 4 523552 43797' "$evidence/fleet-source-bank.log"
+cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
+run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
+grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 4' "$evidence/fleet-source-bank-smoke.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/fleet-source-bank.log" "$evidence/fleet-source-bank-smoke.log"; then
+  exit 1
+fi
 run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
