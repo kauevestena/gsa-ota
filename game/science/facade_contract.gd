@@ -10,6 +10,7 @@ const MAX_OBSERVATIONS := 120
 
 var _observations: Dictionary = {}
 var _cached_product: Dictionary = {}
+var _feature_fits: Dictionary = {}
 var _settled := false
 
 
@@ -42,20 +43,26 @@ func _process_observations() -> Dictionary:
 	var cell_ids: Dictionary = {}
 	var qualified := 0
 	for feature in FEATURES:
-		var samples: Array[Dictionary] = []
+		if not _feature_fits.has(feature):
+			_feature_fits[feature] = FeatureFit.new()
+		var fit: FeatureFit = _feature_fits[feature]
+		var seen := 0
 		var cells: Dictionary = {}
 		for observation: Dictionary in _observations.values():
 			if observation.feature != feature or not observation.qualified:
 				continue
-			samples.append(Capture.make_ray(observation))
+			# Observation storage retains insertion order. Existing rays are
+			# immutable copies and never removed individually.
+			if seen == fit.rays.size():
+				fit.append_ray(Capture.make_ray(observation))
+			seen += 1
 			qualified += 1
 			for cell in observation.cells:
 				cells[int(cell)] = true
 		area += cells.size()
 		cell_ids[feature] = cells.keys()
-		var solved := _best_pair(samples)
-		if not solved.is_empty():
-			points[feature] = solved.enu_m
+		if not fit.best.is_empty():
+			points[feature] = fit.best.enu_m
 	return {"points": points, "area_m2": area, "qualified": qualified, "total": _observations.size(), "cell_ids": cell_ids}
 
 
@@ -105,6 +112,7 @@ func restore_json(serialized: String) -> bool:
 	if saved.settled and accepted.size() < 2 * FEATURES.size():
 		return false
 	_observations = accepted
+	_feature_fits.clear()
 	_cached_product.clear()
 	_settled = saved.settled
 	return true
@@ -140,21 +148,30 @@ static func _finite_number(value: Variant) -> bool:
 	return (value is float or value is int) and is_finite(float(value))
 
 
-static func _best_pair(samples: Array[Dictionary]) -> Dictionary:
+class FeatureFit:
+	var rays: Array[Dictionary] = []
 	var best: Dictionary = {}
-	var best_baseline := 0.0
-	for i in range(samples.size()):
-		for j in range(i + 1, samples.size()):
-			var a := samples[i]
-			var b := samples[j]
-			var baseline_squared := 0.0
-			for axis in range(3):
-				var component: float = b.origin[axis] - a.origin[axis]
-				baseline_squared += component * component
-			if baseline_squared < 1.0 or baseline_squared <= best_baseline:
+	var baseline_squared := 0.0
+	var first_index := -1
+
+	func append_ray(b: Dictionary) -> void:
+		# Only the new pairs can change the current result. Match the old
+		# lexicographic (i,j) choice even when adding an equal-baseline pair
+		# with an earlier first view. At the same i, the new j is always last.
+		var origin_b: Array = b.origin
+		for i in rays.size():
+			var a := rays[i]
+			var origin_a: Array = a.origin
+			var east: float = origin_b[0] - origin_a[0]
+			var north: float = origin_b[1] - origin_a[1]
+			var up: float = origin_b[2] - origin_a[2]
+			var distance := east * east + north * north + up * up
+			if distance < 1.0 or distance < baseline_squared or \
+					(distance == baseline_squared and i >= first_index):
 				continue
 			var solved := Camera.triangulate(a, b)
 			if solved.get("ray_separation_m", INF) <= 0.10:
 				best = solved
-				best_baseline = baseline_squared
-	return best
+				baseline_squared = distance
+				first_index = i
+		rays.append(b)
