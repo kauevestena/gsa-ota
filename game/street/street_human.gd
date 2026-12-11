@@ -124,6 +124,19 @@ static var _iris_samples: Dictionary = {}
 const ARM_SAMPLE_LIMIT := 12
 static var _sleeve_samples: Dictionary = {}
 static var _forearm_samples: Dictionary = {}
+## Exact CPU surface data only; each actor creates its own skin and mesh.
+const ARM_BANK_PATH := "res://street/arm_samples.zst"
+const ARM_BANK_RAW_SIZE := 202212
+const ARM_BANK_PACKED_SIZE := 15349
+const ARM_BANK_SHA256 := "1e11859bba55f8c5a89b1849c64d5e666b22bf407dd31a913b7ccbfb3f0ce8a0"
+const ARM_BANK_SLEEVES := [Vector4i(0, 0, 0, 0), Vector4i(1, 0, 0, 0),
+	Vector4i(0, 1, 0, 0), Vector4i(0, 0, 1, 0), Vector4i(0, 0, 1, 1)]
+const ARM_BANK_FOREARMS := [[false, false, -1.0], [false, false, 1.0],
+	[true, false, -1.0], [true, false, 1.0], [false, true, -1.0], [false, true, 1.0]]
+static var _arm_bank_checked := false
+static var _arm_bank: Array = []
+static var _arm_bank_remaining := 0
+
 static var _digit_samples: Dictionary[float, Array] = {}
 const TROUSER_SAMPLE_LIMIT := 16
 static var _trouser_samples: Dictionary = {}
@@ -364,15 +377,67 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 
 	var sleeve_key := Vector4i(int(short), int(rolled), int(track), int(track and side < 0.0))
 	if not _sleeve_samples.has(sleeve_key):
-		_keep_arm_samples(_sleeve_samples, sleeve_key, _sleeve_arrays(short, rolled, track, track and side < 0.0))
+		var samples := _take_arm_bank(0, ARM_BANK_SLEEVES.find(sleeve_key))
+		if samples.is_empty():
+			samples = _sleeve_arrays(short, rolled, track, track and side < 0.0)
+		_keep_arm_samples(_sleeve_samples, sleeve_key, samples)
 	var sleeve := _sampled_cloth_form(shoulder, cloth, _sleeve_samples[sleeve_key])
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	var skin_key := [short, rolled, side]
 	if not _forearm_samples.has(skin_key):
-		_keep_arm_samples(_forearm_samples, skin_key, _forearm_arrays(short, rolled, side))
+		var samples := _take_arm_bank(1, ARM_BANK_FOREARMS.find(skin_key))
+		if samples.is_empty():
+			samples = _forearm_arrays(short, rolled, side)
+		_keep_arm_samples(_forearm_samples, skin_key, samples)
 	var skin_mesh := _sampled_cloth_form(shoulder, complexion, _forearm_samples[skin_key])
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+static func _read_arm_bank(path: String) -> Array:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != ARM_BANK_PACKED_SIZE:
+		return []
+	var packed := file.get_buffer(ARM_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != ARM_BANK_SHA256:
+		return []
+	var raw := packed.decompress(ARM_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != ARM_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw) # Data only; no object deserialization.
+	if not (packet is Array and packet.size() == 2 and packet[0] is Array and packet[0].size() == ARM_BANK_SLEEVES.size()
+			and packet[1] is Array and packet[1].size() == ARM_BANK_FOREARMS.size()):
+		return []
+	for group in packet:
+		for arrays in group:
+			if not (arrays is Array and arrays.size() == Mesh.ARRAY_MAX
+					and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array
+					and arrays[Mesh.ARRAY_INDEX] is PackedInt32Array):
+				return []
+	return packet
+
+
+static func _take_arm_bank(group: int, slot: int) -> Array:
+	var count := ARM_BANK_SLEEVES.size() if group == 0 else ARM_BANK_FOREARMS.size()
+	if group < 0 or group > 1 or slot < 0 or slot >= count:
+		return []
+	if not _arm_bank_checked:
+		_arm_bank_checked = true
+		_arm_bank = _read_arm_bank(ARM_BANK_PATH)
+		if not _arm_bank.is_empty():
+			_arm_bank_remaining = ARM_BANK_SLEEVES.size() + ARM_BANK_FOREARMS.size()
+	if _arm_bank.is_empty():
+		return []
+	var arrays: Array = _arm_bank[group][slot]
+	if not arrays.is_empty():
+		_arm_bank[group][slot] = []
+		_arm_bank_remaining -= 1
+		if _arm_bank_remaining == 0:
+			_arm_bank.clear()
+	return arrays
 
 
 static func _keep_arm_samples(cache: Dictionary, key: Variant, arrays: Array) -> void:
