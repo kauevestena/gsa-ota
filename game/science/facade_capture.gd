@@ -10,6 +10,21 @@ const PLATFORM := "level-north"
 const EXPOSURE_S := 1.0 / 125.0
 const MAX_BLUR_PX := 2.0
 
+# Bounds are sufficient for this exact fixed pinhole: normalized image
+# coordinates are bounded by (1, .75), and zero distortion makes every
+# finite in-frame pixel invertible. A different calibration uses the
+# complete inverse and does not inherit this shortcut.
+const BOUNDS_ONLY_PIXEL_CHECK := INTRINSICS == {
+	"width": 320, "height": 240, "fx": 160.0, "fy": 160.0,
+	"cx": 160.0, "cy": 120.0, "k1": 0.0, "k2": 0.0,
+}
+
+
+static func accepts_pixel(pixel: Variant) -> bool:
+	if BOUNDS_ONLY_PIXEL_CHECK:
+		return Camera._valid_vector(pixel, 2) and Camera._inside(INTRINSICS, pixel[0], pixel[1])
+	return not Camera.ray(INTRINSICS, pixel).has("reason")
+
 
 static func capture(id: String, feature: String, center: Array, origin: Array,
 		velocity: Array, sample_time_s: float) -> Dictionary:

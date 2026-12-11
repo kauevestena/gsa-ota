@@ -29,6 +29,9 @@ func _initialize() -> void:
 	if not _cell_revision_check():
 		_fail("Facade cell ordering or rollback changed")
 		return
+	if not _pixel_custody_check():
+		_fail("Fixed-calibration custody disagrees with the camera inverse")
+		return
 	var probes := _replay(input, references)
 	if probes.is_empty():
 		_fail("No facade evidence was produced")
@@ -201,6 +204,23 @@ func _cell_revision_check() -> bool:
 	var exposed := session.process()
 	exposed.cell_ids["facade-a"].clear()
 	return session.process() == retained and rollback.call() and session.process() == prior
+
+
+func _pixel_custody_check() -> bool:
+	var width: float = Capture.INTRINSICS.width
+	var height: float = Capture.INTRINSICS.height
+	var samples: Array = [
+		[0.0, 0.0], [-0.0, -0.0], [width - 1e-9, height - 1e-9],
+		PackedFloat64Array([width / 2.0, height / 2.0]), [0.0, 1e-300],
+		[-1e-10, 0.0], [0.0, -1e-10], [width, 0.0], [0.0, height],
+		[NAN, 0.0], [0.0, INF], [-INF, 0.0], [true, 0.0], ["2", 0.0],
+		[], [0.0], [0.0, 0.0, 0.0], Vector2.ZERO, null,
+	]
+	for pixel: Variant in samples:
+		var expected := not Contract.Camera.ray(Capture.INTRINSICS, pixel).has("reason")
+		if Capture.accepts_pixel(pixel) != expected:
+			return false
+	return true
 
 
 func _sha256(bytes: PackedByteArray) -> PackedByteArray:
