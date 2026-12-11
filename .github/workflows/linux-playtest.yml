@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/linux-playtest.yml'
       - 'game/export_presets.cfg'
+      - 'game/project.godot'
+      - 'game/street/street.gd'
       - 'game/street/street_vehicle_art.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'tools/export_linux_playtest.sh'
@@ -13,6 +15,8 @@ on:
     paths:
       - '.github/workflows/linux-playtest.yml'
       - 'game/export_presets.cfg'
+      - 'game/project.godot'
+      - 'game/street/street.gd'
       - 'game/street/street_vehicle_art.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'tools/export_linux_playtest.sh'
