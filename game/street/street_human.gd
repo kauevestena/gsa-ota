@@ -1122,7 +1122,7 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	var waist := Vector3.UP * HIP_HEIGHT
 	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
-	if not surveyor and (variant == 1 or variant == 3):
+	if not surveyor and (variant == 0 or variant == 1 or variant == 3 or variant == 4):
 		_leg_rig.position.z = 0.0
 	# Counterpose the hips at footfall, then solve each leg back onto its
 	# original shoe target so load transfer cannot yaw or drag the soles.
@@ -1188,7 +1188,7 @@ func _route_stance_anchor(touch: float, cycles: float, middle: float) -> float:
 func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float) -> bool:
 	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
 	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
-	if not surveyor and (variant == 1 or variant == 3):
+	if not surveyor and (variant == 0 or variant == 1 or variant == 3 or variant == 4):
 		var shift := _route_endpoint_shift(left, right, cycle, cycles)
 		if not is_zero_approx(shift):
 			# Balance between the existing targets before the short turnaround
