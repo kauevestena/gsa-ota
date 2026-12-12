@@ -23,6 +23,7 @@ on:
       - 'game/street/footstep_audio.gd'
       - 'game/street/street_survey.gd'
       - 'game/street/fleet_surfaces.zst'
+      - 'game/street/street_grain.zst'
       - 'tools/export_linux_playtest.sh'
   push:
     branches: [main]
@@ -47,6 +48,7 @@ on:
       - 'game/street/footstep_audio.gd'
       - 'game/street/street_survey.gd'
       - 'game/street/fleet_surfaces.zst'
+      - 'game/street/street_grain.zst'
       - 'tools/export_linux_playtest.sh'
 
 permissions:

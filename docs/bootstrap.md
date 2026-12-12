@@ -66,3 +66,6 @@ The stock face probe index at `game/street/face_probe_index.zst` stores the orig
 
 
 The eye sample bank stores the original eyelid and iris pose arrays for six stock heads at `game/street/eye_samples.zst`. Regenerate after changing eye fitting, a stock face shell, its skin palette or the pupil travel positions: `godot --headless --path game --script ../tools/generate_eye_samples.gd -- /absolute/path/to/eye_samples.zst`. Update the sizes, SHA-256 in `street_human.gd`, and verifier receipts together. Only exact facial triangles, palette and fitting inputs may use a bank row; iris samples also require the original lid facets and pupil center. Each actor still creates independent meshes and shares no live pose state.
+
+
+The stock street grain bank (`game/street/street_grain.zst`) stores the exact RGB8 texture and mip bytes for the existing 15 authored grain values. Regenerate it with `godot --headless --path game --script ../tools/generate_street_grain.gd -- /absolute/path/to/street_grain.zst` after changing the noise, palette, or authored grain levels. Update its checked size and digest alongside the asset. The verifier regenerates the bytes and the portable Linux smoke checks that the bank is present. Custom values and unavailable or corrupt assets keep the original procedural path.
