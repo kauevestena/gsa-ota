@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 523552
-const FLEET_BANK_PACKED_SIZE := 43794
-const FLEET_BANK_SHA256 := "59f8ce1e89418fdec0171c51c79031fd8e5d8914e0d34b49514abc7703b9f01e"
+const FLEET_BANK_RAW_SIZE := 524632
+const FLEET_BANK_PACKED_SIZE := 43989
+const FLEET_BANK_SHA256 := "392ebaa7d46200f4a05e0aa7ba8a848f57257219952422ed6c9cd9b59a60b76b"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -603,6 +603,34 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 		else:
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
 				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0)
+			if hatch and not wagon and edge == 2:
+				_compact_rear_wiper(a, d)
+
+
+func _compact_rear_wiper(bottom: Vector3, top: Vector3) -> void:
+	# Match the compact rear window's shortened lower edge and retained
+	# top gasket. The matte blade stays low, within the existing glass.
+	var lower := bottom.lerp(top, 0.20)
+	var upper := top.lerp(Vector3(top.x, 0.270, 1.61), 0.09)
+	var rail := Vector2(lower.y, lower.z)
+	var gasket := Vector2(upper.y, upper.z)
+	var offset := Vector2(-0.095, 0.004)
+	_compact_wiper_strip(Vector2(0.270, 0.330), Vector2(0.057, 0.414), 0.024,
+		rail, gasket, 0.008, Color("#333832"))
+	_compact_wiper_strip(Vector2(-0.282, 0.393), Vector2(0.205, 0.425), 0.028,
+		rail, gasket, 0.010, Color("#252c29"))
+	_compact_wiper_strip(Vector2(-0.169, 0.407) + offset, Vector2(0.252, 0.435) + offset, 0.006,
+		rail, gasket, 0.012, Color("#585d54"))
+
+
+func _compact_wiper_strip(a: Vector2, b: Vector2, width: float, rail: Vector2, gasket: Vector2,
+		proud: float, tone: Color) -> void:
+	var edge := (b - a).normalized().orthogonal() * width * 0.5
+	var points: Array[Vector3] = []
+	for v: Vector2 in [a - edge, b - edge, b + edge, a + edge]:
+		var z := lerpf(rail.y, gasket.y, inverse_lerp(rail.x, gasket.x, v.y))
+		points.append(Vector3(v.x, v.y, z + proud))
+	_quad(points[0], points[1], points[2], points[3], tone, Vector3.BACK)
 
 
 func _hatch_roof_skin(upper: PackedVector3Array) -> void:
