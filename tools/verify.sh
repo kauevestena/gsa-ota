@@ -117,6 +117,8 @@ grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 47715' "$evidence/torso-atlas-b
 cmp "$root/game/street/torso_atlases.zst" "$runtime/torso_atlases.zst"
 run torso-atlas-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/torso_atlas_bank_smoke.gd
 grep -Fxq 'GSA_OTA_TORSO_BANK_EXACT_PASS 6' "$evidence/torso-atlas-bank-smoke.log"
+run walkwear-swatches.log "$godot" --headless --path "$root/game" --script res://tests/walkwear_swatches_smoke.gd
+grep -Fxq 'GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 8' "$evidence/walkwear-swatches.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/torso-atlas-bank.log" "$evidence/torso-atlas-bank-smoke.log"; then
   exit 1
 fi
