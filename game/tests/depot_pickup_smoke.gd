@@ -499,6 +499,25 @@ func _verify_wagon() -> bool:
 	if not is_equal_approx(roof_rear, 1.59) or not art.mesh.get_aabb().size.is_equal_approx(WAGON_PARCEL):
 		_fail("The original wagon’s cargo roof and footprint must remain distinct")
 		return false
+	var seal := Color("#514940").lerp(Color("#826f58"), 0.14)
+	var seal_top := seal.lightened(0.047)
+	var seals := Vector2i.ZERO
+	for i in points.size():
+		var col := colors[i]
+		if Vector3(col.r, col.g, col.b).distance_to(Vector3(seal.r, seal.g, seal.b)) > 0.006 and \
+				Vector3(col.r, col.g, col.b).distance_to(Vector3(seal_top.r, seal_top.g, seal_top.b)) > 0.006:
+			continue
+		var v := points[i]
+		if absf(v.x) < 0.60 or v.z < 0.95 or v.z > 1.85 or v.y < 0.269 or v.y > 0.718:
+			continue
+		if v.x < 0.0:
+			seals.x += 1
+		else:
+			seals.y += 1
+	if seals != Vector2i(18, 18):
+		_fail("The parked wagon needs matching rubber surrounds on its two fixed cargo panes: %s" % str(seals))
+		return false
+	print("GSA_OTA_PARKED_WAGON_CARGO_SEALS_PASS")
 	print("GSA_OTA_PARKED_WAGON_MIRRORS_PASS")
 	print("GSA_OTA_PARKED_WAGON_TAIL_STACKS_PASS")
 	print("GSA_OTA_PARKED_WAGON_ROOF_SKIN_PASS")
