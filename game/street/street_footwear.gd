@@ -15,6 +15,13 @@ const SEGMENTS := 12
 # Retain only immutable CPU arrays; each character still owns each ArrayMesh.
 const SAMPLE_LIMIT := 16
 static var _samples: Dictionary = {}
+const STREET_SOLE_HEIGHT := 0.068
+const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
+const SAMPLE_BANK_RAW_SIZE := 136664
+const SAMPLE_BANK_PACKED_SIZE := 27154
+const SAMPLE_BANK_SHA256 := "cb0a3216d2f8cddab4174257a082270accd92a50cc456c09d8aef103c5500996"
+static var _sample_bank_checked := false
+static var _sample_bank: Array = []
 
 
 static func mesh(style: int, side: float, sole_height: float) -> ArrayMesh:
@@ -22,10 +29,52 @@ static func mesh(style: int, side: float, sole_height: float) -> ArrayMesh:
 	if not _samples.has(key):
 		if _samples.size() >= SAMPLE_LIMIT:
 			_samples.erase(_samples.keys()[0])
-		_samples[key] = _build_arrays(style, side, sole_height)
+		var baked := _take_baked_arrays(style, side, sole_height)
+		_samples[key] = _build_arrays(style, side, sole_height) if baked.is_empty() else baked
 	var shoe := ArrayMesh.new()
 	shoe.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _samples[key])
 	return shoe
+
+static func _take_baked_arrays(style: int, side: float, sole_height: float) -> Array:
+	if sole_height != STREET_SOLE_HEIGHT or (side != -1.0 and side != 1.0) or style < 0 or style >= CUTS.size():
+		return []
+	if not _sample_bank_checked:
+		_sample_bank_checked = true
+		_sample_bank = _read_bank()
+	if _sample_bank.is_empty():
+		return []
+	var slot := style * 2 + int(side == 1.0)
+	var samples: Array = _sample_bank[slot]
+	_sample_bank[slot] = []
+	return samples
+
+
+static func _read_bank() -> Array:
+	var file := FileAccess.open(SAMPLE_BANK_PATH, FileAccess.READ)
+	if file == null or file.get_length() != SAMPLE_BANK_PACKED_SIZE:
+		return []
+	var packed := file.get_buffer(SAMPLE_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != SAMPLE_BANK_SHA256:
+		return []
+	var raw := packed.decompress(SAMPLE_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != SAMPLE_BANK_RAW_SIZE:
+		return []
+	var packet: Variant = bytes_to_var(raw)
+	if not (packet is Array and packet.size() == CUTS.size() * 2):
+		return []
+	for item: Variant in packet:
+		if not (item is Array and item.size() == Mesh.ARRAY_MAX and item[Mesh.ARRAY_VERTEX] is PackedVector3Array
+				and item[Mesh.ARRAY_NORMAL] is PackedVector3Array and item[Mesh.ARRAY_COLOR] is PackedColorArray
+				and item[Mesh.ARRAY_INDEX] is PackedInt32Array):
+			return []
+		var count: int = item[Mesh.ARRAY_VERTEX].size()
+		if (count == 0 or item[Mesh.ARRAY_NORMAL].size() != count or item[Mesh.ARRAY_COLOR].size() != count
+				or item[Mesh.ARRAY_INDEX].size() != (8 * 6 + 2 * 3) * SEGMENTS):
+			return []
+	return packet
 
 
 static func _build_arrays(style: int, side: float, sole_height: float) -> Array:

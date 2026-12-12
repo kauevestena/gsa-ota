@@ -21,6 +21,15 @@ func _initialize() -> void:
 				h.update(var_to_bytes([style, side, height, first.get_aabb(), first.surface_get_format(0), first.surface_get_arrays(0)]))
 				samples += 1
 	var fingerprint := h.finish().hex_encode()
+	if not F._sample_bank_checked or F._sample_bank.size() != F.CUTS.size() * 2:
+		push_error("The bundled footwear bank did not load")
+		quit(1)
+		return
+	for slot: Array in F._sample_bank:
+		if not slot.is_empty():
+			push_error("A canonical footwear style/side missed its bank sample")
+			quit(1)
+			return
 	if samples != 36 or fingerprint != ORIGINAL or F._samples.size() != F.SAMPLE_LIMIT:
 		push_error("The bounded footwear samples changed the exact stock build or eviction")
 		quit(1)
