@@ -37,6 +37,10 @@ run() {
 run import.log "$godot" --headless --path "$root/game" --editor --import
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
+mkdir -p "$runtime/practice-data"
+run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
+  "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
+grep -Fxq GSA_OTA_PRACTICE_NUMERICAL_PASS "$evidence/practice-delivery.log"
 run road-audio-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_road_scrub.gd" -- "$runtime/road_scrub.pcm"
 cmp "$root/game/street/road_scrub.pcm" "$runtime/road_scrub.pcm"
