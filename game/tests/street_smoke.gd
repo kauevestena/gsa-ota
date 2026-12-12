@@ -44,6 +44,9 @@ func _run() -> void:
 	if not SatchelCheck.verify(current_scene.get_node("Pedestrians").get_child(1)):
 		quit(1)
 		return
+	if not _verify_commuter_endpoint_footfalls(current_scene.get_node("Pedestrians").get_child(1)):
+		quit(1)
+		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian) or \
 			not _verify_corner_clearance(current_scene.get_node("Pedestrians").get_child(3)) or \
 			not _verify_corner_progress(current_scene.get_node("Pedestrians").get_child(3)):
@@ -118,6 +121,41 @@ func _run() -> void:
 	print("GSA_OTA_STREET_DROVE")
 	quit()
 
+
+
+func _verify_commuter_endpoint_footfalls(commuter: Pedestrian) -> bool:
+	var probe := StreetHuman.new()
+	probe.variant = 1
+	probe.scale = commuter._avatar.scale
+	current_scene.add_child(probe)
+	var checked := 0
+	var worst := 0.0
+	for leg in commuter._legs:
+		probe.position = leg.start
+		probe.rotation.y = leg.heading
+		for arrival in [false, true]:
+			for i in 145:
+				var edge := 0.001 + i / 120.0
+				var time: float = leg.travel_time - edge if arrival else edge
+				var walked := commuter._distance_at_time(leg, time)
+				var route := probe.route_gait(walked, leg.length)
+				var amount := clampf(edge / leg.ease_time, 0.0, 1.0)
+				probe.position = leg.start.lerp(leg.finish, walked / leg.length)
+				probe.walk(walked, amount, leg.length)
+				for side in 2:
+					var target := probe._route_shoe_target(side, route.x, walked / probe.scale.x, route.y, route.z)
+					var ankle := probe._ankles[side].global_transform
+					for foot: Vector3 in [Vector3(0, -StreetHuman.SOLE_HEIGHT, 0.069),
+							Vector3(0, -StreetHuman.SOLE_HEIGHT, -0.183)]:
+						var expected := target.origin + target.basis.orthonormalized() * (foot * probe.scale.x)
+						worst = maxf(worst, (ankle * foot).distance_to(expected))
+						checked += 1
+	probe.free()
+	if worst > 0.00025:
+		push_error("Commuter turnaround moved a planted or swinging shoe off its original course: %.3f mm" % (worst * 1000.0))
+		return false
+	print("GSA_OTA_COMMUTER_ENDPOINT_FOOTFALLS_PASS %.3f mm across %d heel/toe samples" % [worst * 1000.0, checked])
+	return true
 
 
 func _reverse_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
