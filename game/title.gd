@@ -1,7 +1,11 @@
 extends Control
 
+const TITLE_IDLE_SLEEP_US := 2000
+
 var _loading_status: Label
 var _opening_street := false
+var _idle_os_override := false
+var _idle_saved_sleep := 0
 
 
 func _ready() -> void:
@@ -29,11 +33,39 @@ func _ready() -> void:
 		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
 			load("res://street/street_headwear_bank.gd").begin_boot_probe()
 		_open_street.call_deferred()
+	else:
+		_begin_title_idle()
+
+
+func _begin_title_idle() -> void:
+	# A static menu needs new frames only when something redraws. Scripted
+	# and recorded runs still need their original frame cadence.
+	var args := OS.get_cmdline_args()
+	if DisplayServer.get_name() == "headless" or not Engine.get_write_movie_path().is_empty() or \
+			"--script" in args or "-s" in args or OS.low_processor_usage_mode:
+		return
+	_idle_os_override = true
+	_idle_saved_sleep = OS.low_processor_usage_mode_sleep_usec
+	OS.low_processor_usage_mode_sleep_usec = TITLE_IDLE_SLEEP_US
+	OS.low_processor_usage_mode = true
+
+
+func _restore_render_loop_mode() -> void:
+	if not _idle_os_override:
+		return
+	_idle_os_override = false
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = _idle_saved_sleep
+
+
+func _exit_tree() -> void:
+	_restore_render_loop_mode()
 
 
 func _start(profile: String) -> void:
 	if _opening_street:
 		return
+	_restore_render_loop_mode()
 	get_tree().set_meta("survey_profile", profile)
 	get_tree().change_scene_to_file("res://training/training.tscn")
 
@@ -42,6 +74,7 @@ func _open_street() -> void:
 	if _opening_street:
 		return
 	_opening_street = true
+	_restore_render_loop_mode()
 	if (is_instance_valid(_loading_status) and RenderingServer.render_loop_enabled
 			and get_window().mode != Window.MODE_MINIMIZED):
 		var status: Label = $Center/Content/BuildStatus
