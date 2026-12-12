@@ -13,6 +13,7 @@ on:
       - 'game/street/survey_car.gd'
       - 'game/street/street_vehicle_art.gd'
       - 'game/street/street_depot_panelvan.gd'
+      - 'game/street/street_service_pickup.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'tools/export_linux_playtest.sh'
   push:
@@ -28,6 +29,7 @@ on:
       - 'game/street/survey_car.gd'
       - 'game/street/street_vehicle_art.gd'
       - 'game/street/street_depot_panelvan.gd'
+      - 'game/street/street_service_pickup.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'tools/export_linux_playtest.sh'
 
