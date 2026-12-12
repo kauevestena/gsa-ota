@@ -1,4 +1,7 @@
 extends SceneTree
+const Job=preload("res://training/facade_job.gd")
+const Contract=preload("res://science/facade_contract.gd")
+const Capture=preload("res://science/facade_capture.gd")
 func _initialize() -> void:
 	run.call_deferred()
 func _check_pose() -> void:
@@ -7,6 +10,58 @@ func _check_pose() -> void:
 	assert(is_instance_valid(pose) and pose.current)
 	assert(pose.position == Vector3(training._east, 1.15, -training._north))
 	assert(not training._idle_override)
+	_assert_save_bytes(training._job._session)
+
+
+func _assert_save_bytes(session: RefCounted) -> void:
+	assert(session.save_json() == Contract._encode_save(session.is_settled(),session._observations))
+
+
+func _check_save_cache() -> void:
+	var session := Contract.new()
+	_assert_save_bytes(session)
+	for index in 120:
+		var feature: String = Contract.FEATURES[index % 3]
+		var station := [sin(index * 0.57) * 2.7, 4.8 + 0.00357 * index, 0.33]
+		var record := Capture.capture("image-%03d-\"é-水" % index, feature, Job.SCENE[feature],
+			station, [0.0, 0.0, 0.0], 1810000000.0 + index * 0.27127)
+		assert(session.submit(record) == "accepted")
+		if index % 3 == 2:
+			_assert_save_bytes(session)
+	var saved := session.save_json()
+	var rollback := session.settlement_rollback()
+	assert(session.settle("approved") == "approved")
+	_assert_save_bytes(session)
+	rollback.call()
+	assert(session.save_json() == saved)
+	# Restoring different records and rolling back a new capture both reset
+	# the cached prefix. Unknown extension fields still follow canonical JSON.
+	var other := Contract.new()
+	assert(other.restore_json(saved))
+	_assert_save_bytes(other)
+	assert(other.restore_json(Contract.new().save_json()))
+	var undo := other.capture_rollback()
+	var extra := Capture.capture("extra", "facade-a", Job.SCENE["facade-a"],
+		[0.0,4.8,0.33], [0.0,0.0,0.0], 1810000000.0)
+	extra["notes"] = {"optional": "quote \" and emoji 😀"}
+	assert(other.submit(extra) == "accepted")
+	_assert_save_bytes(other)
+	assert(undo.call())
+	_assert_save_bytes(other)
+	assert(other.save_json() == Contract.new().save_json())
+	# Large IDs remain valid and exact, but cannot grow the retained prefix.
+	for i in 3:
+		var first := Capture.capture("first-%d" % i, "facade-a", Job.SCENE["facade-a"],
+			[0.0,4.8,0.33], [0.0,0.0,0.0], 1810000000.0)
+		assert(other.submit(first) == "accepted")
+	_assert_save_bytes(other)
+	assert(other._save_prefix.is_empty())
+	var long_id := Capture.capture("a".repeat(Contract.SAVE_PREFIX_CHAR_LIMIT + 1),
+		"facade-a", Job.SCENE["facade-a"], [0.0,4.8,0.33], [0.0,0.0,0.0], 1810000000.0)
+	assert(other.submit(long_id) == "accepted")
+	_assert_save_bytes(other)
+	assert(not other._save_cache_eligible and other._save_prefix.is_empty())
+
 
 
 func run() -> void:
@@ -67,6 +122,8 @@ func run() -> void:
 		assert(current_scene._job.inspect().ledger== 400)
 		await tap(KEY_ESCAPE)
 		if current_scene == null or current_scene.name != &"Title": await scene_changed
+	_check_save_cache()
+	print("GSA_OTA_PRACTICE_SAVE_BYTES_PASS")
 	print("GSA_OTA_PRACTICE_NUMERICAL_PASS")
 	quit()
 func ticks(n: int) -> void:

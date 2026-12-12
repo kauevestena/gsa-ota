@@ -7,12 +7,19 @@ const Capture := preload("res://science/facade_capture.gd")
 const FEATURES := ["facade-a", "facade-b", "facade-c"]
 const REWARD := 400
 const MAX_OBSERVATIONS := 120
+const SAVE_PREFIX_CHAR_LIMIT := 65_536
+const CANONICAL_RECORD_FIELDS := 12
 
 var _observations: Dictionary = {}
 var _pending_observations: Array[Dictionary] = []
 var _cached_product: Dictionary = {}
 var _feature_fits: Dictionary = {}
 var _settled := false
+# Accepted records are immutable. Keep only the ordered, canonical JSON
+# body already emitted for this session; never cache its paid flag.
+var _save_prefix := ""
+var _save_count := 0
+var _save_cache_eligible := true
 
 
 func submit(observation: Dictionary) -> String:
@@ -26,6 +33,11 @@ func submit(observation: Dictionary) -> String:
 	if _observations.size() >= MAX_OBSERVATIONS:
 		return "observation_limit"
 	var accepted := observation.duplicate(true)
+	# Unknown extension fields may carry values that aren't plain JSON data.
+	if accepted.size() != CANONICAL_RECORD_FIELDS and _save_cache_eligible:
+		_save_cache_eligible = false
+		_save_prefix = ""
+		_save_count = 0
 	_observations[id] = accepted
 	_pending_observations.append(accepted)
 	_cached_product.clear()
@@ -93,7 +105,29 @@ func ledger() -> int:
 
 
 func save_json() -> String:
-	return _encode_save(_settled, _observations)
+	# Keep the canonical direct path for the first three-observation capture.
+	if not _save_cache_eligible or _observations.size() <= 3:
+		return _encode_save(_settled, _observations)
+	if _save_count != _observations.size():
+		var records := _observations.values()
+		var tail := PackedStringArray()
+		for index in range(_save_count, records.size()):
+			tail.append(JSON.stringify(records[index], "", true, true))
+		var suffix := ("" if _save_count == 0 else ",") + ",".join(tail)
+		var body := _save_prefix + suffix
+		if body.length() > SAVE_PREFIX_CHAR_LIMIT:
+			_save_cache_eligible = false
+			_save_prefix = ""
+			_save_count = 0
+			return _wrap_save(body)
+		_save_prefix = body
+		_save_count = records.size()
+	return _wrap_save(_save_prefix)
+
+
+func _wrap_save(body: String) -> String:
+	return "{\"observations\":[" + body + "],\"settled\":" + \
+		("true" if _settled else "false") + ",\"version\":1}"
 
 
 func settlement_rollback() -> Callable:
@@ -126,13 +160,18 @@ func restore_json(serialized: String) -> bool:
 	if not saved.get("observations") is Array or saved.observations.size() > MAX_OBSERVATIONS:
 		return false
 	var accepted: Dictionary = {}
+	var eligible := true
 	for observation in saved.observations:
 		if not observation is Dictionary or not _valid_observation(observation) or accepted.has(observation.id):
 			return false
 		accepted[observation.id] = observation
+		eligible = eligible and observation.size() == CANONICAL_RECORD_FIELDS
 	if saved.settled and accepted.size() < 2 * FEATURES.size():
 		return false
 	_observations = accepted
+	_save_prefix = ""
+	_save_count = 0
+	_save_cache_eligible = eligible
 	_pending_observations.assign(accepted.values())
 	_feature_fits.clear()
 	_cached_product.clear()
