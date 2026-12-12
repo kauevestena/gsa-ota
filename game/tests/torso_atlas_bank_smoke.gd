@@ -25,10 +25,22 @@ func _initialize() -> void:
 		return
 
 	for key in rows:
-		var expected := Wardrobe._paint_torso(key[0], key[1], key[2]).get_data()
+		var authored := Wardrobe._paint_torso(key[0], key[1], key[2])
+		var expected := authored.get_data()
 		if expected != rows[key] or not _exact_texture(key, expected) or Wardrobe._torso_bank.has(key):
 			_fail("A stock torso differed by pixels, mips, ownership or cache consumption")
 			return
+		if key[1] == 2:
+			var raised := 0.0
+			var tucked := 0.0
+			for x in range(68, 77):
+				for offset in range(-1, 2):
+					raised += authored.get_pixel(x, 75 + offset).get_luminance()
+					tucked += authored.get_pixel(x, 82 + offset).get_luminance()
+			if (raised - tucked) / 27.0 < 0.055:
+				_fail("The dock apron's lower fold lost its raised edge and recessed trough")
+				return
+			print("GSA_OTA_DOCK_APRON_FOLD_PASS")
 	var custom := [Color("#6c418a"), 3, false]
 	if not _exact_texture(custom, Wardrobe._paint_torso(custom[0], custom[1], custom[2]).get_data()):
 		_fail("Custom torso did not use procedural painting")

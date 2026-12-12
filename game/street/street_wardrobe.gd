@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 49225
-const TORSO_BANK_SHA256 := "3399b9d0cba0541ec8015247dd9d5c4504f2fd827c2cd44ada6b2219061235d6"
+const TORSO_BANK_PACKED_SIZE := 51223
+const TORSO_BANK_SHA256 := "34255172560ceb9524a2980bdbe9c4f39b4b514f141f96d7d7caa20636ee5f19"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -430,7 +430,18 @@ static func _dock_work_apron(img: Image) -> void:
 			var back_strap := y <= 51 and absf(absf(back) - absf(14.0 - (y-9.0) * 0.45)) <= strap_width
 			if y >= waist or face or rear or fore_strap or back_strap:
 				var yarn := float((x * 13 + y * 29 + x * y) % 19 - 9) / 510.0
-				img.set_pixel(x, y, canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn)))
+				var tone := canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn))
+				# The tight ties pull the same canvas diagonally toward each hip.
+				# Keep the bib and pocket dark, and soften the troughs before the hem.
+				if y >= 62 and front < 24.0:
+					var lateral := front / 24.0
+					var drag := lerpf(78.0, 64.0, lateral * lateral)
+					var strength := smoothstep(62.0, 69.0, y) * (1.0 - smoothstep(85.0, 92.0, y))
+					strength *= 1.0 - smoothstep(17.0, 24.0, front)
+					var raised := (1.0 - smoothstep(0.0, 5.5, absf(y - (drag - 2.5)))) * strength
+					var tucked := (1.0 - smoothstep(0.0, 5.0, absf(y - (drag + 4.0)))) * strength
+					tone = tone.lightened(0.108 * raised).darkened(0.21 * tucked)
+				img.set_pixel(x, y, tone)
 	_block(img, 62, 31, 4, 3, thread)
 	_block(img, 78, 31, 4, 3, thread)
 	_pocket(img, 66, 44, 12, 11, seam, thread)
