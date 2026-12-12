@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 525192
-const FLEET_BANK_PACKED_SIZE := 44273
-const FLEET_BANK_SHA256 := "bbe95119cb3643ec25a15e4af39b0cec974d85d3177fd4858a4424099d7c835e"
+const FLEET_BANK_RAW_SIZE := 525304
+const FLEET_BANK_PACKED_SIZE := 44264
+const FLEET_BANK_SHA256 := "9cb5db5c1da3524214c0f5a4dc5b693d70c2d826c1fd56d538fa314185964202"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -825,7 +825,13 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		# A single molded mask contains the van's upright lamps. Reuse
 		# the two grille quads and the same lens quads as the hatchback.
 		_flat_panel(-0.687, 0.687, -0.028, 0.134, front, Color("#343a37"), Vector3.FORWARD)
-		_flat_panel(-0.420, 0.420, 0.061, 0.088, front - 0.002, Color("#77796b"), Vector3.FORWARD)
+		# Tilt the original shallow upper bar into the dark grille rather
+		# than floating it as a flat bright stripe across the square cab.
+		var upper := Color("#6b756e")
+		var lower := Color("#2e3732")
+		_tinted_quad([Vector3(-0.365, 0.013, front - 0.003), Vector3(0.365, 0.013, front - 0.003),
+			Vector3(0.417, 0.117, front - 0.014), Vector3(-0.417, 0.117, front - 0.014)],
+			PackedColorArray([lower, lower, upper, upper]), Vector3.FORWARD)
 	elif hatch:
 		# The compact's shallow air slot sits beneath a body-coloured nose.
 		_flat_panel(-0.492, 0.492, 0.043, 0.105, front, _paint.lightened(0.07), Vector3.FORWARD)
