@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 48178
-const TORSO_BANK_SHA256 := "c48aef8bf480361b22767511315359cfb37b6f81e286a127947455cd5b3b4f5b"
+const TORSO_BANK_PACKED_SIZE := 49225
+const TORSO_BANK_SHA256 := "3399b9d0cba0541ec8015247dd9d5c4504f2fd827c2cd44ada6b2219061235d6"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -718,6 +718,18 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 			img.set_pixel(x, row, img.get_pixel(x, row).darkened(strength * grain))
 		_block(img, x, y - 1, 1, 1, thread)
 		_block(img, x, y, 1, 1, shade)
+
+	# A closed action pleat falls below the back yoke. It tapers into the
+	# cloth at mid-back, rather than reading as an opening at the hem.
+	for y in range(30, 72):
+		var fade := 1.0 - smoothstep(47.0, 71.0, y)
+		var shift := 0.30 * smoothstep(35.0, 69.0, y)
+		for x in range(18, 31):
+			var distance := float(x - 24) - shift
+			var fold := 1.0 - smoothstep(0.55, 2.55, absf(distance))
+			var lip := 1.0 - smoothstep(0.55, 1.65, absf(distance + 2.25))
+			var grain := img.get_pixel(x, y)
+			img.set_pixel(x, y, grain.darkened(0.18 * fold * fade).lightened(0.13 * lip * fade))
 
 
 static func _block(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
