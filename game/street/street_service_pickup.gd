@@ -15,6 +15,7 @@ const BED_FLOOR := -0.037
 const RAIL_HEIGHT := 0.247
 
 static var _pickup_samples: Array = []
+static var _pickup_vacant_atlas: ImageTexture
 
 
 func make_pickup() -> StaticBody3D:
@@ -39,7 +40,7 @@ func make_pickup() -> StaticBody3D:
 	skin.vertex_color_use_as_albedo = true
 	skin.vertex_color_is_srgb = true
 	skin.roughness = 0.85
-	skin.albedo_texture = Glass.atlas()
+	skin.albedo_texture = _vacant_pickup_glass()
 	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	shell.material_override = skin
 	var pickup := StaticBody3D.new()
@@ -51,6 +52,35 @@ func make_pickup() -> StaticBody3D:
 	solid.position.y = 0.112
 	pickup.add_child(solid)
 	return pickup
+
+
+static func _vacant_pickup_glass() -> ImageTexture:
+	if _pickup_vacant_atlas != null:
+		return _pickup_vacant_atlas
+	# Paint the vacant dash and wheel into the previously unused front
+	# cell on this model. Do not alter the adjacent rear or side cells.
+	var old := Glass.atlas().get_image()
+	var work := old.duplicate() as Image
+	work.clear_mipmaps()
+	for y in Glass.CELL_SIZE:
+		for x in Glass.CELL_SIZE:
+			var uv := (Vector2(x,y) + Vector2.ONE * 0.5) / Glass.CELL_SIZE
+			work.set_pixel(x,y, Glass._color(Glass.Pane.FRONT, uv, true, true))
+	work.generate_mipmaps()
+	var original := old.get_data()
+	var layer := work.get_data()
+	for mip in 4:
+		var width := Glass.ATLAS_SIZE >> mip
+		var size := Glass.CELL_SIZE >> mip
+		var offset := old.get_mipmap_offset(mip)
+		for y in size:
+			# Leave an original texel before the rear pane at each level.
+			for byte in (size - 1) * 3:
+				var at := offset + y * width * 3 + byte
+				original[at] = layer[at]
+	_pickup_vacant_atlas = ImageTexture.create_from_image(Image.create_from_data(
+		Glass.ATLAS_SIZE, Glass.ATLAS_SIZE, true, Image.FORMAT_RGB8, original))
+	return _pickup_vacant_atlas
 
 
 func _pickup_body() -> void:
@@ -133,7 +163,7 @@ func _pickup_cabin() -> void:
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward: Vector3 = [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge]
-		var pane: Glass.Pane = [Glass.Pane.REAR, Glass.Pane.SIDE_REAR,
+		var pane: Glass.Pane = [Glass.Pane.FRONT, Glass.Pane.SIDE_REAR,
 			Glass.Pane.REAR, Glass.Pane.SIDE_REAR][edge]
 		_pickup_window(lower[edge], lower[next], upper[next], upper[edge], outward, pane, edge == 3)
 

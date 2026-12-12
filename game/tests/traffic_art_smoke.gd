@@ -12,6 +12,7 @@ const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES, 766]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
+const ServicePickup = preload("res://street/street_service_pickup.gd")
 const VehicleArt = preload("res://street/street_vehicle_art.gd")
 const ROLL_FRAMES := 25
 const RIM_ORIGIN := Vector2(0.25, 0.75)
@@ -1249,13 +1250,55 @@ func _verify_live_front_cabins() -> bool:
 			return _fail("Parked wagon rear bumper must turn back into both original corners")
 	var pickup := current_scene.get_node_or_null("DepotServicePickup/ServicePickupBody") as MeshInstance3D
 	var pickup_finish := pickup.material_override as StandardMaterial3D if pickup != null else null
-	if pickup_finish == null or pickup_finish.albedo_texture != Glass.atlas():
-		return _fail("The parked service pickup must keep its original glass")
+	if pickup_finish == null or pickup_finish.albedo_texture != ServicePickup._vacant_pickup_glass():
+		return _fail("The parked service pickup must use a vacant windshield.")
+	if not _verify_pickup_windscreen(pickup, pickup_finish.albedo_texture):
+		return false
 	var van := current_scene.get_node_or_null("DepotPanelVan/PanelVanBody") as MeshInstance3D
 	var wagon_atlas := (parked.material_override as ShaderMaterial).get_shader_parameter(&"albedo_atlas") as Texture2D
 	if not _verify_empty_parked_panel_van(van, wagon_atlas):
 		return false
 	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
+	return true
+
+
+func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var windshield_corners := 0
+	for index in indices:
+		var texel := uv[index]
+		if texel.x >= 0.25 or texel.y >= 0.25:
+			continue
+		var point := vertices[index]
+		if point.z <= -0.87 or point.z >= -0.465 or point.y <= 0.27:
+			return _fail("Only the pickup windscreen may address the new front cell.")
+		windshield_corners += 1
+	if windshield_corners != 6:
+		return _fail("The pickup must keep two original windscreen triangles.")
+	var old := Glass.atlas().get_image()
+	var trial := texture.get_image()
+	if old.get_size() != trial.get_size() or old.get_format() != trial.get_format() 			or old.get_mipmap_count() != trial.get_mipmap_count():
+		return _fail("The pickup atlas must keep its original mip layout.")
+	var src := old.get_data()
+	var dst := trial.get_data()
+	var altered := 0
+	for mip in old.get_mipmap_count() + 1:
+		var width := old.get_width() >> mip
+		var front := Glass.CELL_SIZE >> mip
+		var offset := old.get_mipmap_offset(mip)
+		for i in width * width * 3:
+			if src[offset + i] == dst[offset + i]:
+				continue
+			var texel := i / 3
+			if mip >= 4 or texel % width >= front - 1 or texel / width >= front:
+				return _fail("The pickup atlas must leave all nonfront texels and coarse mips exact.")
+			altered += 1
+	if altered <= 900:
+		return _fail("The new pickup dashboard must read through its front cell.")
+	print("GSA_OTA_PICKUP_VACANT_WINDSCREEN_PASS")
 	return true
 
 
