@@ -5,7 +5,10 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [814, 766]
+# Four additional triangles belong to the two front amber returns,
+# checked independently below; no changes to the rear apron or sedan.
+const HATCH_CORNER_TRIANGLES := 4
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES, 766]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -817,8 +820,8 @@ func _verify_hatch_rear_apron(body: MeshInstance3D) -> bool:
 				returns.x += 1
 			elif tip.x > 0.73:
 				returns.y += 1
-	if triangles != 4 or returns != Vector2i.ONE or indices.size() != 814 * 3:
-		return _fail("Compact rear apron must fit both corners within its original 814 triangles.")
+	if triangles != 4 or returns != Vector2i.ONE or indices.size() != SHELL_TRIANGLES[0] * 3:
+		return _fail("Compact rear apron must retain its two corners within the exact hatch shell budget.")
 	print("GSA_OTA_HATCH_REAR_APRON_PASS")
 	return true
 
@@ -932,7 +935,31 @@ func _verify_hatch_front(body: MeshInstance3D) -> bool:
 			intake.end.y > 0.034 or lamps[0].size() != 4 or lamps[1].size() != 4 or \
 			corners[0].size() != 4 or corners[1].size() != 4:
 		return _fail("Hatch nose needs a separate low intake, twin headlamps and outboard indicators.")
-	print("Hatch nose: low %.3f x %.3f m intake; two outboard amber corners." % [intake.size.x, intake.size.y])
+	var wraps := Vector2i.ZERO
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	for i in range(0, indices.size(), 3):
+		var side := signf(verts[indices[i]].x)
+		var wrap := true
+		var finish_colors := 0
+		for j in 3:
+			var k := indices[i + j]
+			var v := verts[k]
+			var x := absf(v.x)
+			var inner := is_equal_approx(x, 0.700) and is_equal_approx(v.z, -1.875)
+			var outer := is_equal_approx(x, 0.815) and is_equal_approx(v.z, -1.713)
+			if signf(v.x) != side or not (inner or outer) or v.y < 0.016 or v.y > 0.100:
+				wrap = false
+				break
+			if uv[k] == Glass.SOLID_UV and normals[k].x * side > 0.78 and normals[k].z < -0.55 					and colors[k].a == 1.0 and colors[k].r > colors[k].g and colors[k].g > colors[k].b:
+				finish_colors += 1
+		if wrap:
+			if finish_colors != 3:
+				return _fail("The hatch indicator returns need opaque amber paint and outward normals.")
+			wraps += Vector2i(1, 0) if side < 0.0 else Vector2i(0, 1)
+	if wraps != Vector2i(2, 2) or indices.size() / 3 != SHELL_TRIANGLES[0]:
+		return _fail("The hatch needs exactly two wrap triangles per roadside corner on the original batch.")
+	print("Hatch nose: low %.3f x %.3f m intake; two outboard amber corners with four wrap triangles." % [intake.size.x, intake.size.y])
 	print("GSA_OTA_HATCH_FRONT_PASS")
 	return true
 

@@ -1,6 +1,8 @@
 extends SceneTree
 ## Review the moving hatchback at an existing road bend from the ordinary camera.
 
+const HATCH_SPRUNG_TRIANGLES := 506 # Includes four front indicator triangles.
+const HATCH_FIXED_TRIANGLES := 312
 const Ambient = preload("res://street/ambient_car.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock := "--baseline" in OS.get_cmdline_user_args()
@@ -95,7 +97,7 @@ func _mounts_are_distinct(car: Ambient) -> bool:
 				return false
 		shell += int(sprung)
 		fixed += int(not sprung)
-	if shell < 400 or fixed < 150 or shell + fixed != 814:
+	if shell != HATCH_SPRUNG_TRIANGLES or fixed != HATCH_FIXED_TRIANGLES:
 		_fail("Roll must keep the same shaft and rim batch")
 		return false
 	print("Traffic chassis: %d sprung and %d fixed wheel triangles." % [shell, fixed])
