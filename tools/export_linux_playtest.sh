@@ -63,11 +63,12 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     cd "$work/review/gsa-ota-linux-x86_64"
     timeout 20s ./gsa-ota.x86_64 --headless -- --boot-smoke 2>&1 | tee "$work/title.log"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank \
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
     grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
+    grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
     if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log"; then
         exit 1
     fi

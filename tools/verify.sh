@@ -183,6 +183,10 @@ run street-occlusion.log timeout 30s "$godot" --headless --fixed-fps 60 --path "
 grep -Fxq 'GSA_OTA_STREET_OCCLUSION_PASS 26' "$evidence/street-occlusion.log"
 run transient-pcm.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/transient_pcm_cache_smoke.gd
 grep -Fxq 'GSA_OTA_TRANSIENT_PCM_EXACT_PASS' "$evidence/transient-pcm.log"
+run street-grain-bank.log "$godot" --headless --path "$root/game" \
+  --script "$root/tools/generate_street_grain.gd" -- "$runtime/street_grain.zst"
+grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_GENERATED 15 245745 83023' "$evidence/street-grain-bank.log"
+cmp "$root/game/street/street_grain.zst" "$runtime/street_grain.zst"
 run street-material-grain.log "$godot" --headless --path "$root/game" --script res://tests/street_material_grain_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_MATERIAL_GRAIN_EXACT_PASS 51' "$evidence/street-material-grain.log"
 run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_smoke.gd

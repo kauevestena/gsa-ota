@@ -27,6 +27,15 @@ const GRAIN_SIZE := 64
 const GRAIN_CACHE_LIMIT := 16
 # Keep the CPU mip bytes, not textures: each street still uploads fresh RIDs.
 static var _grain_mip_bytes: Dictionary[float, PackedByteArray] = {}
+const GRAIN_BANK_PATH := "res://street/street_grain.zst"
+const GRAIN_STOCK := [0.37, 0.22, 0.39, 0.26, 0.32, 0.23, 0.29, 0.20, 0.31, 0.36, 0.24, 0.18, 0.10, 0.19, 0.15]
+const GRAIN_CHAIN_SIZE := 16_383
+const GRAIN_BANK_RAW_SIZE := 245745
+const GRAIN_BANK_PACKED_SIZE := 83023
+const GRAIN_BANK_SHA256 := "09a3179af4c830e967461d34076080b05c0fc6bc9ab7c4373ee41e7662dfbe76"
+static var _grain_bank_attempted := false
+var _grain_preset := PackedByteArray()
+
 
 var _raw_grain: Image
 var _raw_grain_bytes := PackedByteArray()
@@ -131,6 +140,7 @@ func _ready() -> void:
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+	_grain_preset = PackedByteArray()
 	_raw_grain = null
 	_raw_grain_bytes = PackedByteArray()
 	_grain_ramp = null
@@ -160,6 +170,12 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
+		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
+			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
+				push_error("Expected the exact street-grain bank in the Linux package")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15")
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 
@@ -1005,6 +1021,17 @@ func _grain_image(grain: float) -> Image:
 	if _grain_mip_bytes.has(grain):
 		return Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, true, Image.FORMAT_RGB8, _grain_mip_bytes[grain])
 	if _raw_grain == null:
+		var index := GRAIN_STOCK.find(grain)
+		if index >= 0:
+			if not _grain_bank_attempted:
+				_grain_bank_attempted = true
+				_grain_preset = _read_grain_preset(GRAIN_BANK_PATH)
+			if not _grain_preset.is_empty():
+				var offset := index * GRAIN_CHAIN_SIZE
+				var bytes := _grain_preset.slice(offset, offset + GRAIN_CHAIN_SIZE)
+				_remember_grain(grain, bytes)
+				return Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, true, Image.FORMAT_RGB8, bytes)
+	if _raw_grain == null:
 		var noise := FastNoiseLite.new()
 		noise.seed = 149
 		noise.frequency = 0.25
@@ -1038,10 +1065,30 @@ func _grain_image(grain: float) -> Image:
 				var v := lerpf(1.0 - grain, 1.0, t)
 				image.set_pixel(x, y, Color(v, v, v))
 	image.generate_mipmaps()
+	_remember_grain(grain, image.get_data())
+	return image
+
+
+static func _remember_grain(grain: float, mip_chain: PackedByteArray) -> void:
 	if _grain_mip_bytes.size() >= GRAIN_CACHE_LIMIT:
 		_grain_mip_bytes.erase(_grain_mip_bytes.keys()[0])
-	_grain_mip_bytes[grain] = image.get_data()
-	return image
+	_grain_mip_bytes[grain] = mip_chain
+
+
+static func _read_grain_preset(path: String) -> PackedByteArray:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != GRAIN_BANK_PACKED_SIZE:
+		return PackedByteArray()
+	var packed := file.get_buffer(GRAIN_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != GRAIN_BANK_SHA256:
+		return PackedByteArray()
+	var raw := packed.decompress(GRAIN_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != GRAIN_BANK_RAW_SIZE:
+		return PackedByteArray()
+	return raw
 
 
 func _begin_building_batch() -> void:
