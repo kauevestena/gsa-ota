@@ -1,4 +1,6 @@
 extends RefCounted
+
+const HeadDetailBank = preload("res://street/street_head_detail_bank.gd")
 ## Original continuous face surface. Base coordinates are head-local metres;
 ## nose, cheeks and brow are shaped into the same shell, not stacked pieces.
 
@@ -232,7 +234,9 @@ static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> A
 	for entry in _nape_samples:
 		if entry.hair == hair and entry.skin == skin and entry.scalp == scalp:
 			return _mesh_from_samples(entry.arrays)
-	var arrays := _fit_nape_samples(scalp, hair, skin)
+	var arrays := HeadDetailBank.take_nape(scalp, hair, skin)
+	if arrays.is_empty():
+		arrays = _fit_nape_samples(scalp, hair, skin)
 	if scalp.size() <= SEGMENTS * (13 * 6 + 3):
 		if _nape_samples.size() >= 2:
 			_nape_samples.pop_front()
