@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44183
-const FLEET_BANK_SHA256 := "fbaefaa51b92308a31464ae30b9309e02548e5ad606cb58956765511fda0535d"
+const FLEET_BANK_PACKED_SIZE := 44340
+const FLEET_BANK_SHA256 := "f5024bf40251accaf79a0769781adfed05a3d8675302f5ce3930bbc66680984e"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -237,6 +237,15 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var tones := PackedColorArray([
 				_rocker_dust(low_a, lower_color), _rocker_dust(low_b, lower_color), lower_color, lower_color
 			])
+			if engraved_wagon:
+				# The parked touring wagon has a molded stone guard below its
+				# passenger belt. Taper it into the original end caps and
+				# retain the door seams and existing road dust.
+				var cladding := Color("#5d5f55")
+				for i in lower.size():
+					var reach := 1.0 - smoothstep(1.35, 1.82, absf(lower[i].z))
+					var tone := _rocker_dust(lower[i], cladding) if i < 2 else cladding
+					tones[i] = tones[i].lerp(tone, 0.73 * reach)
 			var door_uv := _door_uvs(lower, hatch) if has_door_skin else PackedVector2Array()
 			if has_wagon_door:
 				door_uv = _wagon_door_uvs(lower)
