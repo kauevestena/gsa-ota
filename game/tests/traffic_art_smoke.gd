@@ -225,25 +225,38 @@ func _verify_delivery_front_bumper() -> bool:
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var corners := Vector2i.ZERO
 	var triangle_count := 0
+	var rear_faces := 0
+	var loading_tread_faces := 0
 	for i in range(0, indices.size(), 3):
 		var eligible := true
+		var rear_eligible := true
 		var corner := -1
 		for j in 3:
 			var k := indices[i + j]
 			var p := vertices[k]
 			eligible = eligible and p.z < -1.69 and p.y >= -0.158 and p.y <= -0.037 and \
 				uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
+			rear_eligible = rear_eligible and p.z > 1.822 and p.z <= 1.849 and p.y > -0.158 and p.y < -0.037 and \
+				absf(p.x) < 0.721 and uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
 			if absf(p.x) > 0.80 and p.z > -1.74 and p.z < -1.69 and signf(p.x) * normals[k].x > 0.55:
 				corner = 0 if p.x < 0.0 else 1
 		if eligible:
 			triangle_count += 1
 			if corner >= 0:
 				corners[corner] += 1
+		if rear_eligible:
+			rear_faces += 1
+			var n := normals[indices[i]]
+			if n.dot(Vector3.UP) > 0.40 and n.dot(Vector3.BACK) > 0.45:
+				loading_tread_faces += 1
 	body.free()
+	if rear_faces != 4 or loading_tread_faces != 2:
+		return _fail("The delivery van needs a folded loading tread in its original four rear bumper triangles.")
 	if triangle_count != 4 or corners != Vector2i.ONE:
 		return _fail("Expected four front bumper triangles with a tapered return at each fender.")
 	print("Delivery bumper: left and right returns, unchanged single surface and 782 triangles.")
 	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
+	print("GSA_OTA_DELIVERY_REAR_TREAD_PASS")
 	return true
 
 
