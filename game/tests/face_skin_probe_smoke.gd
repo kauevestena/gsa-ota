@@ -67,6 +67,11 @@ func _run() -> void:
 		push_error("Reused neck and collar changed the bind surfaces or their rig ownership")
 		quit(1)
 		return
+	if not _check_stubble_patch():
+		push_error("The narrow mouth probe changed the fitted stubble")
+		quit(1)
+		return
+	print("GSA_OTA_DOCK_STUBBLE_PATCH_EXACT")
 	print("Face ray broad phase: %d exactly matching queries." % _samples)
 	print("GSA_OTA_FACE_SKIN_PROBE_PASS")
 	quit()
@@ -408,3 +413,20 @@ func _neck_fixture() -> Node3D:
 	skin.mesh = Face.mesh(spec.z, spec.w, 2, Color.WHITE)
 	actor._head_pivot.add_child(skin)
 	return actor
+
+
+func _check_stubble_patch() -> bool:
+	var actor := Human.new()
+	actor.add_child(actor._body)
+	actor.add_child(actor._leg_rig)
+	var exact := true
+	for color in [Color("#965f49"), Color.WHITE, Color("#123456")]:
+		var stock: Vector4 = Human.HEADS[3]
+		var face := Face.mesh(stock.z, stock.w, 3, color).get_faces()
+		var points := PackedVector3Array(Human.DOCK_STUBBLE_POINTS)
+		var patch := actor._face_fit_patch(face, Human.MOUTH_FIT_BOTTOM, Human.MOUTH_FIT_TOP)
+		var a := actor._face_line_mesh(points, Human.DOCK_STUBBLE_WIDTH, Probe.new(face), Human.DOCK_STUBBLE_OFFSET)
+		var b := actor._face_line_mesh(points, Human.DOCK_STUBBLE_WIDTH, Probe.new(patch), Human.DOCK_STUBBLE_OFFSET)
+		exact = exact and not patch.is_empty() and patch.size() < face.size() and a != b 			and a.surface_get_arrays(0) == b.surface_get_arrays(0) and a.get_aabb() == b.get_aabb()
+	actor.free()
+	return exact
