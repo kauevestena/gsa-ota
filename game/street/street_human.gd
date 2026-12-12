@@ -979,10 +979,16 @@ func _commuter_satchel() -> void:
 		Vector4(1.063, 0.065, 0.024, -0.011),
 		Vector4(1.073, 0.053, 0.015, -0.006),
 	]
+	# Let the filled canvas bow out under the turned edge.
+	rings[1].y += 0.008
+	rings[2].y += 0.010
+	rings[3].y += 0.010
+	rings[4].y += 0.009
 	var bone_blend := [0.76, 0.69, 0.44, 0.20, 0.17, 0.09, 0.08]
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var color := Color("#6c5748")
+	# Worn canvas has a lighter turned edge, not a glossy pouch.
+	var color := Color("#8b6d54")
 	var faces := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
 		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
 	for row in rings.size() - 1:
@@ -993,6 +999,9 @@ func _commuter_satchel() -> void:
 				var rim: float = 0.055 if layer == 4 else 0.0
 				var lift := 0.05 * maxf(-sin(angle), 0.0)
 				var tone := color.lightened(rim + lift)
+				var face := maxf(-sin(angle), 0.0)
+				var flap: float = [0.0, 0.0, 0.0, 0.06, 0.76, 0.72, 0.56][layer]
+				tone = tone.lerp(Color("#a28769"), flap * face)
 				surface.set_color(tone.darkened(0.16 if layer in [0, 3] else 0.0))
 				_limb_weights(surface, bone_blend[layer])
 				surface.add_vertex(_satchel_point(rings[layer], angle))
