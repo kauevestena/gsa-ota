@@ -81,6 +81,8 @@ func _cargo_shell() -> void:
 					_side_point(a.lerp(d, 0.38), side), WING, out)
 			elif index == 1:
 				_cargo_press(a, b, c, d, side)
+				if side > 0.0:
+					_cargo_slider(a, b, c, d, side)
 			else:
 				_quad(_side_point(a, side), _side_point(b, side), _side_point(c, side), _side_point(d, side),
 					COACH_PAINT, out)
@@ -121,6 +123,50 @@ func _cargo_press(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -
 			_side_point(points[4], side), COACH_PAINT, out,
 			Glass.parked_cargo_texcoord(local[i]), Glass.parked_cargo_texcoord(local[next]),
 			Glass.parked_cargo_texcoord(local[4]))
+
+
+# Mark the kerb-side sliding cargo door on the pressed steel, not as
+# another box standing in front of it. The same four stock panel vertices
+# define both original planes, so the gap follows the tapered shoulder.
+func _cargo_slider(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -> void:
+	var gap := Color("#657268")
+	var return_edge := Color("#84907f")
+	_slider_stamp(Rect2(0.100, 0.132, 0.760, 0.026), a, b, c, d, side, gap)
+	_slider_stamp(Rect2(0.100, 0.857, 0.760, 0.025), a, b, c, d, side, return_edge)
+	_slider_stamp(Rect2(0.100, 0.158, 0.014, 0.699), a, b, c, d, side, gap)
+	_slider_stamp(Rect2(0.846, 0.158, 0.014, 0.699), a, b, c, d, side, return_edge)
+	_slider_stamp(Rect2(0.165, 0.558, 0.112, 0.064), a, b, c, d, side, Color("#414e45"))
+	_slider_stamp(Rect2(0.183, 0.598, 0.076, 0.015), a, b, c, d, side, Color("#8c9788"), 0.004)
+
+
+func _slider_stamp(box: Rect2, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		side: float, color: Color, proud := 0.003) -> void:
+	# Clip each fine strip at the steel panel's original diagonal.
+	for lower in [true, false]:
+		var corners := [box.position, Vector2(box.end.x, box.position.y), box.end,
+			Vector2(box.position.x, box.end.y)]
+		var polygon: Array[Vector3] = []
+		for i in 4:
+			var point: Vector2 = corners[i]
+			var after: Vector2 = corners[(i + 1) % 4]
+			var sign_a := (point.x - point.y) * (1.0 if lower else -1.0)
+			var sign_b := (after.x - after.y) * (1.0 if lower else -1.0)
+			if sign_a >= 0.0:
+				polygon.append(_slider_point(point, a, b, c, d, side, lower, proud))
+			if sign_a * sign_b < 0.0:
+				var cross := point.lerp(after, sign_a / (sign_a - sign_b))
+				polygon.append(_slider_point(cross, a, b, c, d, side, lower, proud))
+		for i in range(1, polygon.size() - 1):
+			_triangle(polygon[0], polygon[i], polygon[i + 1], color, Vector3.RIGHT * side)
+
+
+func _slider_point(uv: Vector2, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		side: float, lower: bool, proud: float) -> Vector3:
+	var on_face := a + (b - a) * uv.x + (c - b) * uv.y if lower else \
+		a + (c - d) * uv.x + (d - a) * uv.y
+	var at := _side_point(on_face, side)
+	at.x += side * proud
+	return at
 
 
 func _depot_number() -> void:
