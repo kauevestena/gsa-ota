@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 47715
-const TORSO_BANK_SHA256 := "9526a9f7c73edbdcd5c2dfb8f23465f2a8505ce4b65c4ae02ead9f6aeade8f4f"
+const TORSO_BANK_PACKED_SIZE := 48178
+const TORSO_BANK_SHA256 := "c48aef8bf480361b22767511315359cfb37b6f81e286a127947455cd5b3b4f5b"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -617,6 +617,17 @@ static func _track_jacket(img: Image, base: Color) -> void:
 			img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke, 0.82))
 		_block(img, x, edge, 1, 4, stripe)
 		_block(img, x, edge + 4, 1, 1, base.darkened(0.20))
+	# Tie the light shoulder panel back into the darker rib-knit collar.
+	# The narrow curved binding follows the round opening rather than
+	# painting an entire flat colour across the top of the jacket.
+	for center in [24, 72]:
+		for x in range(center - 16, center + 17):
+			var span := absf(float(x - center)) / 16.0
+			var edge := 4 + roundi(7.0 * (1.0 - span * span))
+			for y in range(edge):
+				var feather := 1.0 - smoothstep(float(edge - 2), float(edge + 1), y)
+				var shade := (0.73 + 0.035 * float((x + 3 * y) % 4))
+				img.set_pixel(x, y, img.get_pixel(x, y).lerp(base.darkened(0.08), feather * shade))
 	_block(img, 70, 9, 4, 78, binding)
 	_block(img, 72, 13, 1, 73, stripe.darkened(0.12))
 	_block(img, 71, 15, 2, 5, Color("#aeaa97"))
