@@ -462,7 +462,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if not _verify_pressed_shoulders(body):
 		return false
-	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_hood(body) or \
+	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
+			not _verify_sedan_hood(body) or \
 			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body)):
 		return false
 	var vertices := body.mesh.get_faces()
@@ -637,6 +638,33 @@ func _verify_sedan_rear_bumper(body: MeshInstance3D) -> bool:
 					shell = maxf(shell, (hit as Vector3).x * side)
 			if not is_finite(shell) or probe.x * side - shell < 0.006:
 				return _fail("The notchback bumper return intersects or crowds the lower quarter steel.")
+	return true
+
+
+func _verify_sedan_radiator_mouth(body: MeshInstance3D) -> bool:
+	var data := body.mesh.surface_get_arrays(0)
+	var positions := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var tones := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var refs := {}
+	var corners: Dictionary = {}
+	for i in indices.size():
+		var sample := indices[i]
+		var point := positions[sample]
+		if not is_equal_approx(point.z, -1.938) or absf(point.x) >= 0.235:
+			continue
+		var upper := is_equal_approx(point.y, 0.095)
+		var width := 0.233 if upper else 0.191
+		var value := Color("#6d746d") if upper else Color("#222924")
+		if (not upper and not is_equal_approx(point.y, 0.020)) or not is_equal_approx(absf(point.x), width) or 				normals[sample].z > -0.999 or not uv[sample].is_equal_approx(Glass.SOLID_UV) or 				not tones[sample].is_equal_approx(value):
+			return _fail("Sedan grille must stay inside the unlit lens carrier.")
+		refs[int(i / 3)] = true
+		corners[Vector2i(int(point.x > 0.0), int(upper))] = true
+	if refs.size() != 2 or corners.size() != 4:
+		return _fail("Sedan radiator needs the original two triangles and a formed taper.")
+	print("GSA_OTA_SEDAN_RADIATOR_PASS")
 	return true
 
 

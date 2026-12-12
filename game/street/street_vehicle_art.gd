@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 523552
-const FLEET_BANK_PACKED_SIZE := 43771
-const FLEET_BANK_SHA256 := "e482ec34afa0fc4daa608783438532afd77a50eb010b136cb847c69d759daa05"
+const FLEET_BANK_PACKED_SIZE := 43794
+const FLEET_BANK_SHA256 := "59f8ce1e89418fdec0171c51c79031fd8e5d8914e0d34b49514abc7703b9f01e"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -803,7 +803,14 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 		# nose above the original bumper. The dark pockets separate the
 		# inner and outer modules without mixing in the amber indicators.
 		_flat_panel(-0.695, 0.695, -0.011, 0.130, front, Color("#303632"), Vector3.FORWARD)
-		_flat_panel(-0.233, 0.233, 0.040, 0.058, front - 0.002, Color("#505650"), Vector3.FORWARD)
+		# A wider mouth which tucks down toward the bumper, contained inside
+		# the painted carrier and clear of the four original lamp modules.
+		var z := front - 0.002
+		var upper := Color("#6d746d")
+		var lower := Color("#222924")
+		_tinted_quad([Vector3(-0.191, 0.020, z), Vector3(0.191, 0.020, z),
+			Vector3(0.233, 0.095, z), Vector3(-0.233, 0.095, z)],
+			PackedColorArray([lower, lower, upper, upper]), Vector3.FORWARD)
 	if not hatch and not wagon:
 		# A broad stamped surround ties the low sedan lenses and plate
 		# together without turning the inset into another lamp.
