@@ -102,10 +102,12 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 738 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 750 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van changed its 738-triangle envelope")
+		return _reject("Parked van changed its bounded 750-triangle envelope")
 	if not _verify_upright_lenses(arrays):
+		return false
+	if not _verify_door_number(arrays):
 		return false
 	if not _verify_cargo_press(body, arrays):
 		return false
@@ -113,6 +115,29 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_door_number(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	for start in range(0, indices.size(), 3):
+		if colors[indices[start]].to_html(false) != "d2cbb3":
+			continue
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			var expected_z := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, p.y)) + 0.004
+			if (colors[at].to_html(false) != "d2cbb3" or normals[at].z < 0.99
+					or p.x < -0.5151 or p.x > -0.1819 or p.y < 0.5909 or p.y > 0.7881
+					or absf(p.z - expected_z) > 0.0001):
+				return _reject("Depot number must stay flush inside the one cargo door")
+		faces += 1
+	if faces != 12:
+		return _reject("Depot number should use only six flat opaque quads")
 	return true
 
 
