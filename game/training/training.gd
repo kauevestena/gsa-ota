@@ -6,7 +6,8 @@ const Job := preload("res://training/facade_job.gd")
 const KEYS := {"west": KEY_A, "east": KEY_D, "south": KEY_S, "north": KEY_W,
 	"capture": KEY_SPACE, "process": KEY_Q, "deliver": KEY_ENTER, "menu": KEY_ESCAPE}
 const SPEED := 3.0
-const PRACTICE_IDLE_SLEEP_US := 2000
+const PRACTICE_IDLE_FPS := 100
+const PRACTICE_IDLE_SETTLE := 0.36
 
 var _profile := "ordinary"
 var _job := Job.new()
@@ -16,8 +17,8 @@ var _north := 10.0
 var _hud: Dictionary = {}
 var _may_idle := false
 var _idle_override := false
-var _saved_sleep := 0
-var _input_wake_ticks := 0
+var _saved_fps := 0
+var _idle_wait := PRACTICE_IDLE_SETTLE
 
 
 func _ready() -> void:
@@ -44,22 +45,22 @@ func _ready() -> void:
 	# regression clocks, recording, or an existing player override.
 	var args := OS.get_cmdline_args()
 	_may_idle = (DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty()
-		and "--script" not in args and "-s" not in args and not OS.low_processor_usage_mode)
-	_set_idle(true)
+		and "--script" not in args and "-s" not in args and not OS.low_processor_usage_mode
+		and (Engine.max_fps == 0 or Engine.max_fps > PRACTICE_IDLE_FPS))
 
 
 func _set_idle(idle: bool) -> void:
 	if idle:
 		if not _may_idle or _idle_override or OS.low_processor_usage_mode:
 			return
-		_saved_sleep = OS.low_processor_usage_mode_sleep_usec
+		if Engine.max_fps > 0 and Engine.max_fps <= PRACTICE_IDLE_FPS:
+			return
+		_saved_fps = Engine.max_fps
 		_idle_override = true
-		OS.low_processor_usage_mode_sleep_usec = PRACTICE_IDLE_SLEEP_US
-		OS.low_processor_usage_mode = true
+		Engine.max_fps = PRACTICE_IDLE_FPS
 	elif _idle_override:
 		_idle_override = false
-		OS.low_processor_usage_mode = false
-		OS.low_processor_usage_mode_sleep_usec = _saved_sleep
+		Engine.max_fps = _saved_fps
 
 
 func _exit_tree() -> void:
@@ -72,7 +73,7 @@ func _input(event: InputEvent) -> void:
 	if not _may_idle or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode in KEYS.values():
-		_input_wake_ticks = 2
+		_idle_wait = PRACTICE_IDLE_SETTLE
 		_set_idle(false)
 
 
@@ -82,8 +83,12 @@ func _physics_process(delta: float) -> void:
 		get_tree().change_scene_to_file("res://Title.tscn")
 		return
 	var input := Input.get_vector("survey_west", "survey_east", "survey_south", "survey_north")
-	_set_idle(input == Vector2.ZERO and _input_wake_ticks == 0)
-	_input_wake_ticks = maxi(_input_wake_ticks - 1, 0)
+	if input == Vector2.ZERO:
+		_idle_wait = maxf(_idle_wait - delta, 0.0)
+		_set_idle(_idle_wait == 0.0)
+	else:
+		_idle_wait = PRACTICE_IDLE_SETTLE
+		_set_idle(false)
 	var previous_east := _east
 	var previous_north := _north
 	var previous := Vector2(_east, _north)
