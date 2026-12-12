@@ -44,9 +44,6 @@ func _run() -> void:
 	if not SatchelCheck.verify(current_scene.get_node("Pedestrians").get_child(1)):
 		quit(1)
 		return
-	if not _verify_commuter_endpoint_footfalls(current_scene.get_node("Pedestrians").get_child(1)):
-		quit(1)
-		return
 	if not _verify_pedestrian_turn(pedestrian) or not _verify_oficina_clearance(pedestrian) or \
 			not _verify_corner_clearance(current_scene.get_node("Pedestrians").get_child(3)) or \
 			not _verify_corner_progress(current_scene.get_node("Pedestrians").get_child(3)):
@@ -105,6 +102,11 @@ func _run() -> void:
 		return
 	if get_root().get_camera_3d().position.distance_to(walker.position) > 5.0:
 		push_error("Street camera lost the walker")
+		quit(1)
+		return
+	# Isolate the extra avatar's cache effects from the existing rendered
+	# fixtures, which have all been captured before this numerical check.
+	if not _verify_commuter_endpoint_footfalls(current_scene.get_node("Pedestrians").get_child(1)):
 		quit(1)
 		return
 	var cancel := InputEventKey.new()
