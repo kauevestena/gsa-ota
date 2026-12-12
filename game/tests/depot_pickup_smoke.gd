@@ -192,8 +192,41 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_pickup_front_apron(meshes[0].mesh as ArrayMesh):
 		return false
+	if not _verify_worn_door_pulls(meshes[0].mesh as ArrayMesh):
+		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_worn_door_pulls(mesh: ArrayMesh) -> bool:
+	var data := mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var tones := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var sides := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var marked := 0
+		var side := signf(vertices[indices[i]].x)
+		for j in 3:
+			var point := indices[i+j]
+			var v := vertices[point]
+			if not is_equal_approx(v.x * side, 0.869) 					or not (is_equal_approx(v.y, 0.164) or is_equal_approx(v.y, 0.193)) 					or not (is_equal_approx(v.z, 0.005) or is_equal_approx(v.z, 0.153)):
+				continue
+			marked += 1
+			var upper := v.y > 0.18
+			var bright := v.z < 0.08
+			var finish := ("aaa692" if bright else "77786c") if upper else ("404038" if bright else "353630")
+			if tones[point].a != 1.0 or tones[point].to_html(false) != finish or normals[point].x * side < 0.99:
+				_fail("The pickup pull must stay an opaque, outward-facing worn finish.")
+				return false
+		if marked == 3:
+			sides += Vector2i(1, 0) if side < 0.0 else Vector2i(0, 1)
+	if sides != Vector2i(2, 2):
+		_fail("Each pull must keep its original two existing door triangles.")
+		return false
+	print("GSA_OTA_PICKUP_WORN_PULLS_PASS")
 	return true
 
 

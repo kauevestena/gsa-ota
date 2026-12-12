@@ -85,8 +85,11 @@ func _pickup_body() -> void:
 		_quad(Vector3(side * 0.869, 0.087, 0.203), Vector3(side * 0.869, 0.087, 0.227),
 			Vector3(side * 0.869, 0.242, 0.219), Vector3(side * 0.869, 0.242, 0.195),
 			SILL.darkened(0.27), outward)
-		_quad(Vector3(side * 0.869, 0.164, 0.005), Vector3(side * 0.869, 0.164, 0.153),
-			Vector3(side * 0.869, 0.193, 0.153), Vector3(side * 0.869, 0.193, 0.005), TRIM, outward)
+		# A worn pressed pull: retain its original outline and two faces.
+		# Light catches the top edge while the underside stays inside the recess.
+		_tinted_quad([Vector3(side * 0.869, 0.164, 0.005), Vector3(side * 0.869, 0.164, 0.153),
+			Vector3(side * 0.869, 0.193, 0.153), Vector3(side * 0.869, 0.193, 0.005)],
+			PackedColorArray([Color("#404038"), Color("#353630"), Color("#77786c"), Color("#aaa692")]), outward)
 	_pickup_bonnet(sections)
 	_quad(Vector3(-0.72, -0.247, -1.86), Vector3(0.72, -0.247, -1.86),
 		Vector3(0.72, -0.247, 1.94), Vector3(-0.72, -0.247, 1.94), TRIM, Vector3.DOWN)
