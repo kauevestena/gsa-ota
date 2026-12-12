@@ -1116,6 +1116,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	var waist := Vector3.UP * HIP_HEIGHT
 	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
+	if not surveyor and variant == 1:
+		_leg_rig.position.z = 0.0
 	# Counterpose the hips at footfall, then solve each leg back onto its
 	# original shoe target so load transfer cannot yaw or drag the soles.
 	var hip_turn: float = WALK_HIP_TURN[variant % WALK_HIP_TURN.size()]
@@ -1180,6 +1182,21 @@ func _route_stance_anchor(touch: float, cycles: float, middle: float) -> float:
 func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float) -> bool:
 	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
 	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
+	if not surveyor and variant == 1:
+		var shift := _commuter_endpoint_shift(left, right, cycle, cycles)
+		if not is_zero_approx(shift):
+			# Balance between the existing targets before the short turnaround
+			# steps run out of leg reach. Neither target follows the pelvis.
+			_leg_rig.position.z = shift
+			var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+			if drop <= 0.09:
+				_leg_rig.position.y -= drop
+				if hold_jog_shoe(0, left) and hold_jog_shoe(1, right):
+					_body.position += Vector3(0.0, -drop, shift * 0.38)
+					return true
+				_leg_rig.position.y += drop
+			# Unusual routes can still use the unchanged solver and fallback.
+			_leg_rig.position.z = 0.0
 	var extra_drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
 	if not surveyor and variant == 2:
 		extra_drop = _dock_endpoint_support(extra_drop, cycle, cycles)
@@ -1188,6 +1205,17 @@ func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float
 	_body.position.y -= extra_drop
 	_leg_rig.position.y -= extra_drop
 	return hold_jog_shoe(0, left) and hold_jog_shoe(1, right)
+
+
+func _commuter_endpoint_shift(left: Transform3D, right: Transform3D, cycle: float, cycles: float) -> float:
+	var edge := minf(cycle - ROUTE_ENDPOINT_PHASE, cycles + ROUTE_ENDPOINT_PHASE - cycle)
+	var weight := smoothstep(0.17, 0.41, edge) * (1.0 - smoothstep(0.70, 1.02, edge))
+	if weight <= 0.0:
+		return 0.0
+	var left_z := to_local(left.origin).z - _hips[0].position.z
+	var right_z := to_local(right.origin).z - _hips[1].position.z
+	# Smoothly limit fore-aft pelvis sway to 100 mm in the unscaled rig.
+	return 0.10 * tanh((left_z + right_z) / 0.20) * weight
 
 
 func _dock_endpoint_support(required: float, cycle: float, cycles: float) -> float:
