@@ -510,7 +510,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
 			not _verify_sedan_hood(body) or \
-			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body)):
+			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_sedan_hubs(body)):
 		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
@@ -527,6 +527,34 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_sedan_hubs(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var roles := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var tints := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var sectors: Dictionary[Vector2i, int] = {}
+	for index in indices:
+		var point := points[index]
+		if (uv[index].distance_to(RIM_ORIGIN) > Glass.RIM_UV_RADIUS + 0.001
+				or roles[index].x != 0.0 or absf(point.x) < 0.940):
+			continue
+		var centered := uv[index].is_equal_approx(RIM_ORIGIN)
+		var expected := Color("#a8a796") if centered else Color("#7b8278")
+		if not tints[index].is_equal_approx(expected):
+			return _fail("The notchback needs a muted steel dish and lighter center on each hub.")
+		var wheel := Vector2i(1 if point.x > 0.0 else -1, 1 if point.z > 0.0 else -1)
+		sectors[wheel] = sectors.get(wheel, 0) + 1
+	if sectors.size() != 4:
+		return _fail("The notchback needs all four hub faces on the original mesh.")
+	for count in sectors.values():
+		if count != 30:
+			return _fail("Each notchback hub must keep ten original fan triangles.")
+	print("GSA_OTA_SEDAN_STEEL_HUBS_PASS")
 	return true
 
 

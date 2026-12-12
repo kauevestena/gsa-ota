@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44340
-const FLEET_BANK_SHA256 := "f5024bf40251accaf79a0769781adfed05a3d8675302f5ce3930bbc66680984e"
+const FLEET_BANK_PACKED_SIZE := 44443
+const FLEET_BANK_SHA256 := "caef5a8f46bb52360f74d72ad7bc1ffa4e8e49f4024bc3c5fa4deaca7ff22c21"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -121,7 +121,7 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
-			_wheel(side, axle, hatch, delivery)
+			_wheel(side, axle, hatch, delivery, style == Style.SEDAN)
 		_surface.set_uv2(Vector2.RIGHT)
 	_surface.index()
 	return _surface.commit_to_arrays()
@@ -1167,12 +1167,17 @@ func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Co
 	_quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), paint, outward)
 
 
-func _wheel(side: float, axle: float, hatch: bool, delivery := false) -> void:
+func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := false) -> void:
 	# Painted rings and inset steel hubs instead of an extra mesh per wheel.
 	# The rubber stays darker than the alloy/steel so the circle reads at distance.
 	var rim := Color("#89918a") if hatch else Color("#b5b7a6")
 	var cap := Color.TRANSPARENT
-	if delivery:
+	if sedan:
+		# The stock notchback has a pressed steel dish, not a white disc.
+		# Leave the stamped atlas, tires and rotating UVs unchanged.
+		rim = Color("#7b8278")
+		cap = Color("#a8a796")
+	elif delivery:
 		# The commercial van runs dark steel rims with a small raised-looking center.
 		# Keep the same stamped atlas, wheel mesh and angle.
 		rim = Color("#606660")
