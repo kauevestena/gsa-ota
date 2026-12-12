@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 524856
-const FLEET_BANK_PACKED_SIZE := 44013
-const FLEET_BANK_SHA256 := "44e0cf71ff0bad308b4cdebe5e19ab1b24746ea96b65066fcc690d40cc86eae2"
+const FLEET_BANK_RAW_SIZE := 525080
+const FLEET_BANK_PACKED_SIZE := 44140
+const FLEET_BANK_SHA256 := "1ed3a487a7f8d8e4934a0074e9cc1478ef5a1469a291b0a85fe2b16e5e5ffd20"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -808,6 +808,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_sedan_bumper_rear(z)
 		elif delivery and end < 0.0:
 			_delivery_bumper_front(z)
+		elif delivery and end > 0.0:
+			_delivery_rear_tread(z)
 		elif hatch and end < 0.0:
 			_hatch_bumper_front(z)
 		elif wagon and end < 0.0:
@@ -958,6 +960,23 @@ func _delivery_bumper_front(front: float) -> void:
 		# tone across the tapered return before the tip meets the fender.
 		_triangle(low, tip, high, outer, Vector3(side, 0, -1),
 			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, upper)
+
+
+func _delivery_rear_tread(rear: float) -> void:
+	# Reuse the bumper's four triangles for the molded face and a wide
+	# loading tread. The top turns back to the existing cargo sill.
+	var a := Vector3(-0.713, -0.157, rear + 0.016)
+	var b := Vector3(0.713, -0.157, rear + 0.016)
+	var c := Vector3(0.549, -0.086, rear + 0.022)
+	var d := Vector3(-0.549, -0.086, rear + 0.022)
+	var sill_left := Vector3(-0.524, -0.038, rear - 0.003)
+	var sill_right := Vector3(0.524, -0.038, rear - 0.003)
+	var return_paint := Color("#36443f")
+	var worn_edge := Color("#767b70")
+	var deck := Color("#545b51")
+	_tinted_quad([a, b, c, d], PackedColorArray([TRIM, TRIM, return_paint, return_paint]), Vector3.BACK)
+	_tinted_quad([d, c, sill_right, sill_left], PackedColorArray([worn_edge, worn_edge, deck, deck]),
+		Vector3.UP + Vector3.BACK * 0.25)
 
 
 func _hatch_bumper_front(front: float) -> void:
