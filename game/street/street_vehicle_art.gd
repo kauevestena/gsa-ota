@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 525304
-const FLEET_BANK_PACKED_SIZE := 44264
-const FLEET_BANK_SHA256 := "9cb5db5c1da3524214c0f5a4dc5b693d70c2d826c1fd56d538fa314185964202"
+const FLEET_BANK_RAW_SIZE := 526024
+const FLEET_BANK_PACKED_SIZE := 44039
+const FLEET_BANK_SHA256 := "c23b253195955e7702e8deb7d39455239afe70b3dc668b5d36b1d01343bd83f4"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -875,6 +875,12 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
 			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
 			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
+			_tinted_quad([Vector3(side * 0.700, 0.017, front - 0.009),
+				Vector3(side * 0.815, 0.025, front + 0.153),
+				Vector3(side * 0.815, 0.096, front + 0.153),
+				Vector3(side * 0.700, 0.099, front - 0.009)],
+				PackedColorArray([Color("#b47640"), Color("#8b552c"),
+					Color("#a36d37"), Color("#b47640")]), Vector3(side, 0.0, -1.0))
 		elif not wagon:
 			# Two original sealed beam modules per side in the old
 			# light area, reusing the lens and highlight quad budget.
