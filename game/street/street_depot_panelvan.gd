@@ -104,6 +104,7 @@ func _cargo_shell() -> void:
 	# Twin rear delivery doors, not a broad wagon liftgate.
 	_rear_door_strip(-0.014, 0.014, 0.283, 0.879, WING.darkened(0.26))
 	_rear_door_strip(0.065, 0.234, 0.541, 0.586, TRIM)
+	_depot_number()
 	_flat_panel(-0.09, 0.09, -0.051, 0.048, 1.937, Color("#c9c2a4"), Vector3.BACK)
 
 
@@ -122,11 +123,25 @@ func _cargo_press(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -
 			Glass.parked_cargo_texcoord(local[4]))
 
 
+func _depot_number() -> void:
+	# Match the nearby Depot 07 sign with aged paint. No floating plate or texture.
+	var ink := Color("#d2cbb3")
+	_rear_door_strip(-0.515, -0.375, 0.758, 0.788, ink)
+	_rear_door_strip(-0.515, -0.375, 0.591, 0.621, ink)
+	_rear_door_strip(-0.515, -0.487, 0.621, 0.758, ink)
+	_rear_door_strip(-0.403, -0.375, 0.621, 0.758, ink)
+	_rear_door_strip(-0.328, -0.182, 0.758, 0.788, ink)
+	_quad(_door_at(-0.214, 0.758), _door_at(-0.182, 0.758),
+		_door_at(-0.261, 0.591), _door_at(-0.293, 0.591), ink, Vector3.BACK)
+
+
+func _door_at(x: float, y: float) -> Vector3:
+	return Vector3(x, y, lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, y)) + 0.004)
+
+
 func _rear_door_strip(left: float, right: float, bottom: float, top: float, tone: Color) -> void:
-	var lower := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, bottom)) + 0.004
-	var upper := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, top)) + 0.004
-	_quad(Vector3(left, bottom, lower), Vector3(right, bottom, lower),
-		Vector3(right, top, upper), Vector3(left, top, upper), tone, Vector3.BACK)
+	_quad(_door_at(left, bottom), _door_at(right, bottom),
+		_door_at(right, top), _door_at(left, top), tone, Vector3.BACK)
 
 
 func _side_point(point: Vector3, side: float) -> Vector3:
