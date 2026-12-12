@@ -43,6 +43,13 @@ func _run() -> void:
 	var dock_departure_z := dock.global_position.z
 	var early_swing_samples := [0, 0]
 	var early_swing_min := INF
+	# Sample actual torso height before and after the dock worker's planted
+	# turnaround. Ignore the reported turn itself, which has its own guard.
+	var dock_peak_step := 0.0
+	var dock_peak_accel := 0.0
+	var dock_last_height: float = dock_model._body.global_position.y
+	var dock_last_step := 0.0
+	var dock_samples := 0
 	for leg in _ROUTE:
 		var key: Key = leg[0]
 		if key != 0:
@@ -50,6 +57,15 @@ func _run() -> void:
 		for _tick in leg[1]:
 			await physics_frame
 			ticks += 1
+			var torso_height: float = dock_model._body.global_position.y
+			var torso_step := torso_height - dock_last_height
+			if (ticks >= 868 and ticks <= 909) or (ticks >= 1005 and ticks <= 1035):
+				dock_peak_step = maxf(dock_peak_step, absf(torso_step))
+				dock_peak_accel = maxf(dock_peak_accel, absf(torso_step - dock_last_step))
+				dock_samples += 1
+			dock_last_step = torso_step
+			dock_last_height = torso_height
+
 			if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 				if key != 0:
 					_key(key, false)
@@ -118,6 +134,11 @@ func _run() -> void:
 		return
 	print("GSA_OTA_EARLY_JOG_HEEL_PASS %.1f mm minimum over %s side-view samples" %
 		[1000.0 * early_swing_min, str(early_swing_samples)])
+	if dock_samples != 73 or dock_peak_step < 0.006 or dock_peak_step > 0.022 or dock_peak_accel > 0.015:
+		_fail("Dock worker needs a continuous turnout load: %.1f mm/frame, %.1f mm/frame²" %
+			[1000.0 * dock_peak_step, 1000.0 * dock_peak_accel])
+		return
+	print("GSA_OTA_DOCK_ENDPOINT_SUPPORT_PASS")
 	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
 	quit()
 

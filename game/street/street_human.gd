@@ -1181,11 +1181,27 @@ func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float
 	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
 	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
 	var extra_drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	if not surveyor and variant == 2:
+		extra_drop = _dock_endpoint_support(extra_drop, cycle, cycles)
 	if extra_drop > 0.09:
 		return false
 	_body.position.y -= extra_drop
 	_leg_rig.position.y -= extra_drop
 	return hold_jog_shoe(0, left) and hold_jog_shoe(1, right)
+
+
+func _dock_endpoint_support(required: float, cycle: float, cycles: float) -> float:
+	# Let the dock worker settle before the short turnaround step demands
+	# its full reach. Keep the original sole targets and never use less
+	# drop than the leg solver needs at this phase.
+	var route_phase := cycle - ROUTE_ENDPOINT_PHASE
+	var edge := minf(route_phase, cycles - route_phase)
+	var authored := 0.055 * smoothstep(0.22, 0.49, edge) * (1.0 - smoothstep(0.57, 0.84, edge))
+	var softness := 0.022 * smoothstep(0.0, 0.02, authored)
+	if softness <= 0.00001 or required >= 0.09:
+		return required
+	var blend := maxf(0.0, softness - absf(required - authored))
+	return minf(0.09, maxf(required, authored) + blend * blend / (4.0 * softness))
 
 
 func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, middle: float) -> Transform3D:
