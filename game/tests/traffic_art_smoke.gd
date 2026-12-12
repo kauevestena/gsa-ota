@@ -5,7 +5,7 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-const SHELL_TRIANGLES := [808, 766]
+const SHELL_TRIANGLES := [814, 766]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -452,7 +452,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
-			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body)):
+			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body) or
+			not _verify_compact_rear_wiper(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -502,6 +503,39 @@ func _verify_compact_backlight_rake(body: MeshInstance3D) -> bool:
 		var slope := rad_to_deg(atan2(upper.y - lower.y, lower.z - upper.z))
 		if not is_finite(slope) or slope < 51.5 or slope > 54.5 or lower.y < 0.32:
 			return _fail("The compact needs a raked glass band above its painted rear deck.")
+	return true
+
+
+func _verify_compact_rear_wiper(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var triangles := 0
+	var span := Vector2(INF, -INF)
+	for i in range(0, indices.size(), 3):
+		var matches := 0
+		for corner in 3:
+			var k := indices[i + corner]
+			var v := vertices[k]
+			# Residual relative to the lower band of the measured rear pane.
+			var z := lerpf(1.6472, 1.3643, inverse_lerp(0.3342, 0.69679, v.y))
+			var depth := v.z - z
+			if absf(v.x) >= 0.30 or v.y < 0.314 or v.y > 0.46 or depth < 0.006 or depth > 0.015:
+				continue
+			if normals[k].z <= 0.0 or tags[k] != Vector2.RIGHT or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _fail("The rear wiper must face the rear on the opaque, chassis-following shell.")
+			span = Vector2(minf(span.x, v.x), maxf(span.y, v.x))
+			matches += 1
+		if matches == 3:
+			triangles += 1
+		elif matches != 0:
+			return _fail("A rear wiper triangle straddles the lower glass band.")
+	if triangles != 6 or span.x > -0.28 or span.y < 0.27:
+		return _fail("The compact needs a six-triangle wiper reaching across the lower rear window.")
+	print("GSA_OTA_COMPACT_REAR_WIPER_PASS")
 	return true
 
 
