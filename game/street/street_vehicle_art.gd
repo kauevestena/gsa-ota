@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526024
-const FLEET_BANK_PACKED_SIZE := 44039
-const FLEET_BANK_SHA256 := "c23b253195955e7702e8deb7d39455239afe70b3dc668b5d36b1d01343bd83f4"
+const FLEET_BANK_PACKED_SIZE := 44077
+const FLEET_BANK_SHA256 := "e52e7bec355eefd368a5660c0ca5f30436677506e963fffb2f46227ce03af0a1"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -112,7 +112,7 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 	if delivery:
 		_delivery_cabin(paint.lerp(Color("#c9b69a"), 0.78))
 	else:
-		_greenhouse(hatch, wagon)
+		_greenhouse(hatch, wagon, engraved_wagon)
 	_fascia(hatch, wagon, delivery, engraved_wagon)
 	if wagon:
 		_wagon_roof_bars()
@@ -535,7 +535,7 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
 
 
-func _greenhouse(hatch: bool, wagon: bool) -> void:
+func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 	# Longer roof and upright hatch glass versus a low roof, raked back
 	# light and exposed horizontal parcel deck on the notchback.
 	var low_front := -1.08
@@ -580,8 +580,11 @@ func _greenhouse(hatch: bool, wagon: bool) -> void:
 				var u := splits[window]
 				var v := splits[window + 1]
 				var treatment := Glass.Pane.SIDE_FRONT if window == 0 else Glass.Pane.SIDE_REAR
+				# Set the fixed cargo glazing into a rubber mounting ring. The
+				# two passenger windows retain their painted pillars.
+				var frame := Color("#514940").lerp(_paint, 0.14) if parked_wagon and window == 2 else Color.TRANSPARENT
 				_window(f0.lerp(r0, u), f0.lerp(r0, v), f1.lerp(r1, v), f1.lerp(r1, u),
-					outward, 0.085 if window < 2 else 0.12, treatment, edge == 3)
+					outward, 0.085 if window < 2 else 0.12, treatment, edge == 3, Vector2(-1.0, -1.0), 0, frame)
 		elif side:
 			var split := 0.52 if edge == 1 else 0.48
 			var first := Glass.Pane.SIDE_FRONT if edge == 1 else Glass.Pane.SIDE_REAR
