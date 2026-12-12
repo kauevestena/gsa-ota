@@ -124,10 +124,13 @@ func _verify_delivery_short_cab() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var data := body.mesh.surface_get_arrays(0)
 	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var front := 0
+	var cowl := 0
+	var cowl_band := Color("#8a9986").lerp(Color("#c9b69a"), 0.78)
 	var lip_z := INF
 	var eave_z := -INF
 	for i in range(0, indices.size(), 3):
@@ -135,15 +138,27 @@ func _verify_delivery_short_cab() -> bool:
 		for j in 3:
 			var at := indices[i + j]
 			pane = pane and uv[at].x < 0.25 and uv[at].y < 0.25
+		var painted := true
+		for j in 3:
+			var at := indices[i + j]
+			var point := vertices[at]
+			var sill := is_equal_approx(point.z, -1.305) and is_equal_approx(point.y, 0.250)
+			var glass_edge := is_equal_approx(point.z, -1.156775) and is_equal_approx(point.y, 0.39945)
+			painted = painted and (sill or glass_edge) and normals[at].z < -0.65
+			var expected := cowl_band.darkened(0.09) if sill else cowl_band.lerp(VehicleArt.TRIM, 0.38)
+			painted = painted and Vector3(colors[at].r, colors[at].g, colors[at].b).distance_to(
+				Vector3(expected.r, expected.g, expected.b)) < 0.009
+		if painted:
+			cowl += 1
 		if pane:
 			front += 1
 			for j in 3:
 				var z := vertices[indices[i + j]].z
 				lip_z = minf(lip_z, z)
 				eave_z = maxf(eave_z, z)
-	if front != 2 or not is_equal_approx(lip_z, -1.2324) or not is_equal_approx(eave_z, -0.75445):
+	if front != 2 or cowl != 2 or not is_equal_approx(lip_z, -1.156775) or not is_equal_approx(eave_z, -0.75445):
 		body.free()
-		return _fail("The delivery van needs the short bonnet and its forward windscreen.")
+		return _fail("The delivery cab needs its two painted cowl triangles and exact windscreen bounds.")
 	for side: float in [-1.0, 1.0]:
 		for mark: Vector3 in [Vector3(0.74529 * side, 0.264, 0.1797),
 				Vector3(0.678 * side, 0.860, 0.376)]:
@@ -172,6 +187,7 @@ func _verify_delivery_short_cab() -> bool:
 		return _fail("The short bonnet left a gap below the forward windscreen.")
 	print("Delivery short cab: front glass %.4f to %.5f m; seal overlap %.2f mm." % [lip_z, eave_z, seam * 1000.0])
 	print("GSA_OTA_DELIVERY_SHORT_CAB_PASS")
+	print("GSA_OTA_DELIVERY_COWL_PASS")
 	return true
 
 
