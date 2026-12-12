@@ -489,7 +489,11 @@ func _finish_pace_shoes(delta: float) -> void:
 		var target: Transform3D = _avatar._ankles[side].global_transform
 		var sole := target * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
 		var floor_y := _avatar.global_position.y
-		var under := floor_y - sole.y
+		# The near-ground boot can be pitched through the floor even
+		# when its sole centre clears it. Guard the heel and toe ends.
+		var heel := target * Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)
+		var toe := target * Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)
+		var under := floor_y - minf(sole.y, minf(heel.y, toe.y))
 		if under > 0.0002:
 			target.origin.y += under
 			_avatar.hold_jog_shoe(side, target)

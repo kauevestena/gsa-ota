@@ -6,6 +6,8 @@ const StreetHuman = preload("res://street/street_human.gd")
 const AmbientTraffic = preload("res://street/ambient_car.gd")
 
 func _run() -> void:
+	if not await _live_boot_edges():
+		return
 	if not await _live_recovery_floor():
 		return
 	if not await _live_opening_plant():
@@ -164,6 +166,41 @@ func _live_opening_plant() -> bool:
 		return false
 	print("GSA_OTA_OPENING_PACE_PLANT_PASS %.2f mm across %d near-road acquisitions" %
 		[max_ground_step * 1000.0,new_plants])
+	return true
+
+
+func _live_boot_edges() -> bool:
+	# The longest pitched toe reaches the asphalt before the sole centre.
+	# Replay the ordinary release phase without moving the collision capsule.
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker: Walker = current_scene.get_node("Walker")
+	var camera := root.get_camera_3d()
+	_press([KEY_W], true)
+	Input.flush_buffered_events()
+	for frame in 100:
+		await physics_frame
+	_press([KEY_SHIFT], true)
+	Input.flush_buffered_events()
+	var lowest := 0.0
+	for frame in 18:
+		await physics_frame
+		if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+			_fail("The boot-edge witness left the unobstructed street camera")
+			return false
+		for shoe: MeshInstance3D in walker._avatar._shoes:
+			var floor_y: float = walker._avatar.global_position.y
+			var vertices: PackedVector3Array = shoe.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for vertex in vertices:
+				lowest = minf(lowest, shoe.to_global(vertex).y - floor_y)
+	_press([KEY_W, KEY_SHIFT], false)
+	Input.flush_buffered_events()
+	if lowest < -0.001:
+		_fail("The rendered boot pierced the asphalt by %.2f mm" % [-lowest * 1000.0])
+		return false
+	print("GSA_OTA_VISIBLE_BOOT_EDGE_PASS %.3f mm lowest visible vertex" % [lowest * 1000.0])
 	return true
 
 
