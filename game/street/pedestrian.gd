@@ -507,6 +507,11 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	if variant == 4 and leg.corner_radius <= 0.0:
+		# Make room for the ordinary eye-led glance without snapping the
+		# shoulders back on the first frame a passerby comes into range.
+		var attention := maxf(absf(_eye_yaw), absf(_glance_yaw))
+		_avatar.display_quilted_turn_lead(pivot, signf(angle) * (1.0 - smoothstep(0.018, 0.15, attention)))
 
 
 func _distance_at_time(leg: WalkLeg, leg_time: float) -> float:
