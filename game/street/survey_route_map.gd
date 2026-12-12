@@ -41,7 +41,11 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("#161c1be8"))
+	# Use the canvas polygon path shared by the map's other shapes, rather
+	# than a separate translucent rectangle pipeline on the first survey.
+	draw_colored_polygon(PackedVector2Array([
+		Vector2.ZERO, Vector2(MAP_SIZE.x, 0), MAP_SIZE, Vector2(0, MAP_SIZE.y),
+	]), Color("#161c1be8"))
 	draw_rect(Rect2(Vector2.ZERO, MAP_SIZE), Color("#766b50"), false, 1.0)
 	var road := PackedVector2Array()
 	for corner in ROAD_LOOP:
