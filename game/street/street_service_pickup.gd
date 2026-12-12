@@ -212,6 +212,31 @@ func _pickup_bed() -> void:
 			Vector3(x + 0.022, BED_FLOOR + 0.003, BED_END - 0.047),
 			Vector3(x - 0.022, BED_FLOOR + 0.003, BED_END - 0.047), BED.lightened(0.13), Vector3.UP)
 
+	_pickup_chest()
+
+
+func _pickup_chest() -> void:
+	# A compact off-center toolbox against the cab-side bulkhead. The bed remains
+	# open behind it, and the eight triangles fit inside the stock parcel.
+	var graphite := Color("#414641")
+	var pressed_edge := Color("#737970")
+	var dull_lid := Color("#838578")
+	var bottom := BED_FLOOR + 0.001
+	var front := BED_START + 0.003
+	var foot_a := Vector3(-0.618, bottom, front)
+	var foot_b := Vector3(0.128, bottom, front)
+	var foot_c := Vector3(0.128, bottom, 0.736)
+	var foot_d := Vector3(-0.618, bottom, 0.736)
+	var a := Vector3(-0.597, 0.266, front)
+	var b := Vector3(0.105, 0.266, front)
+	var c := Vector3(0.105, 0.251, 0.712)
+	var d := Vector3(-0.597, 0.251, 0.712)
+	_tinted_quad([a, b, c, d], PackedColorArray([dull_lid, dull_lid, pressed_edge, pressed_edge]), Vector3.UP)
+	_tinted_quad([foot_d, foot_c, c, d],
+		PackedColorArray([graphite, graphite, pressed_edge, pressed_edge]), Vector3.BACK)
+	_quad(foot_b, foot_c, c, b, graphite, Vector3.RIGHT)
+	_quad(foot_d, foot_a, a, d, graphite, Vector3.LEFT)
+
 
 func _pickup_ends() -> void:
 	_flat_panel(-0.713, 0.713, -0.187, 0.177, -2.041, SILL, Vector3.FORWARD)

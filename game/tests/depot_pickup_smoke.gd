@@ -10,6 +10,7 @@ const PARCEL := Vector3(1.88, 1.54, 4.12)
 const CHASE_MARK := Vector2(19, 10.30)
 const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
+const PICKUP_TRIANGLES := 706
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -167,7 +168,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		_fail("Depot pickup needs one art draw and one static street collider")
 		return false
 	var faces := (meshes[0].mesh as Mesh).get_faces()
-	if faces.size() / 3 > 706 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(PARCEL):
+	if faces.size() != PICKUP_TRIANGLES * 3 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(PARCEL):
 		_fail("Depot pickup exceeded the moving vehicle mesh budget or grew its footprint")
 		return false
 	var low := -INF
@@ -183,7 +184,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
-	if not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
+	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
 		return false
@@ -193,6 +194,41 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_tool_chest(mesh: ArrayMesh) -> bool:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var tones := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var directions := {}
+	for i in range(0, indices.size(), 3):
+		var marked := 0
+		for corner in 3:
+			var j := indices[i + corner]
+			var shade := tones[j].to_html(false)
+			if shade not in ["414641", "737970", "838578"]:
+				continue
+			marked += 1
+			var p := vertices[j]
+			if (p.x < -0.619 or p.x > 0.129 or p.y < -0.037 or p.y > 0.267
+					or p.z < 0.362 or p.z > 0.737):
+				_fail("The toolbox escaped the cab-side corner of the cargo bed")
+				return false
+		if marked == 0:
+			continue
+		if marked != 3:
+			_fail("The cargo case paint escaped its own faces")
+			return false
+		var normal := normals[indices[i]]
+		var side := "lid" if normal.y > 0.80 else ("back" if normal.z > 0.80 else ("right" if normal.x > 0.80 else "left"))
+		directions[side] = directions.get(side, 0) + 1
+	if directions != {"lid": 2, "back": 2, "right": 2, "left": 2}:
+		_fail("The cab-side toolbox must keep four opaque faces and the open bed")
+		return false
+	print("GSA_OTA_PICKUP_TOOL_CHEST_PASS")
 	return true
 
 
@@ -233,7 +269,7 @@ func _verify_pickup_front_apron(mesh: ArrayMesh) -> bool:
 
 func _verify_pickup_bonnet(mesh: ArrayMesh) -> bool:
 	var envelope := AABB(Vector3(-0.949, -0.67, -2.058), Vector3(1.898, 1.54738, 4.116))
-	if mesh.get_faces().size() != 698 * 3 or not mesh.get_aabb().is_equal_approx(envelope):
+	if mesh.get_faces().size() != PICKUP_TRIANGLES * 3 or not mesh.get_aabb().is_equal_approx(envelope):
 		_fail("The pickup bonnet must retain the exact original body budget and envelope")
 		return false
 	var data := mesh.surface_get_arrays(0)
@@ -309,8 +345,8 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 		_fail("The pickup needs a recessed rear stamping with four returns and a short centered pull.")
 		return false
 	var envelope := AABB(Vector3(-0.949, -0.67, -2.058), Vector3(1.898, 1.54738, 4.116))
-	if indices.size() != 698 * 3 or not mesh.get_aabb().is_equal_approx(envelope):
-		_fail("The 698-triangle pickup must keep its original art envelope.")
+	if indices.size() != PICKUP_TRIANGLES * 3 or not mesh.get_aabb().is_equal_approx(envelope):
+		_fail("The 706-triangle pickup must keep its original art envelope.")
 		return false
 	print("Depot pickup tailgate: 23 mm outer panel recess, 234 mm pull, unchanged full envelope.")
 	print("GSA_OTA_DEPOT_PICKUP_STAMPED_TAILGATE_PASS")
