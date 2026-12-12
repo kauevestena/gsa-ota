@@ -151,3 +151,5 @@ As the commuter slows for a sidewalk turn or resumes walking, blend the strap ar
 Break up the flat rear canvas below the surveyor’s notebook pocket with soft, asymmetric folds where the vest gathers at the hips. Read them from the normal walking camera in both sun and shade. Keep the yoke, pocket, binding, reflective tape and silhouette unchanged, with no extra surface or change to the seated fit.
 
 Give the surveyor’s trouser fabric a soft knee break and lightly worn shins instead of unbroken blocks of color. Paint the front and rear shading in the existing mipmapped atlas without changing the silhouette, cuffs, cargo pockets, or how the cloth fits inside the car.
+
+Give the moving compact a pressed lip above the dark front intake, with the lower edge turned toward the slot. Preserve the existing intake opening, lamps, bumper, tire envelope and traffic motion. Review the front from the ordinary walking view in sun and shade.
