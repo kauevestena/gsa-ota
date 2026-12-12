@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 526024
-const FLEET_BANK_PACKED_SIZE := 44077
-const FLEET_BANK_SHA256 := "e52e7bec355eefd368a5660c0ca5f30436677506e963fffb2f46227ce03af0a1"
+const FLEET_BANK_RAW_SIZE := 526136
+const FLEET_BANK_PACKED_SIZE := 44164
+const FLEET_BANK_SHA256 := "49f84f0ee7b8fa1d5387da0f3665811aaea3a833c3b5ac0507f420464e8d3c25"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -836,8 +836,13 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			Vector3(0.417, 0.117, front - 0.014), Vector3(-0.417, 0.117, front - 0.014)],
 			PackedColorArray([lower, lower, upper, upper]), Vector3.FORWARD)
 	elif hatch:
-		# The compact's shallow air slot sits beneath a body-coloured nose.
-		_flat_panel(-0.492, 0.492, 0.043, 0.105, front, _paint.lightened(0.07), Vector3.FORWARD)
+		# A pressed lip turns into the compact's recessed intake rather
+		# than ending in a flat paint bar; retain both headlamp positions.
+		var nose_top := _paint.lightened(0.10)
+		var nose_cut := _paint.darkened(0.16)
+		_tinted_quad([Vector3(-0.402, 0.039, front - 0.008), Vector3(0.402, 0.039, front - 0.008),
+			Vector3(0.492, 0.105, front), Vector3(-0.492, 0.105, front)],
+			PackedColorArray([nose_cut, nose_cut, nose_top, nose_top]), Vector3.FORWARD)
 		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
 	elif wagon:
 		_estate_intake(front)
