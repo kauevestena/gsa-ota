@@ -6,6 +6,7 @@ const Job := preload("res://training/facade_job.gd")
 const KEYS := {"west": KEY_A, "east": KEY_D, "south": KEY_S, "north": KEY_W,
 	"capture": KEY_SPACE, "process": KEY_Q, "deliver": KEY_ENTER, "menu": KEY_ESCAPE}
 const SPEED := 3.0
+const PRACTICE_IDLE_SLEEP_US := 2000
 
 var _profile := "ordinary"
 var _job := Job.new()
@@ -13,6 +14,9 @@ var _camera: Camera3D
 var _east := -3.0
 var _north := 10.0
 var _hud: Dictionary = {}
+var _may_idle := false
+var _idle_override := false
+var _saved_sleep := 0
 
 
 func _ready() -> void:
@@ -35,17 +39,46 @@ func _ready() -> void:
 	elif stored.resumed:
 		message = "Survey restored. Your cart is back at the start of the near line."
 	_refresh(message)
+	# The yard is static between inputs. Do not alter command-line
+	# regression clocks, recording, or an existing player override.
+	var args := OS.get_cmdline_args()
+	_may_idle = (DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty()
+		and "--script" not in args and "-s" not in args and not OS.low_processor_usage_mode)
+	_set_idle(true)
+
+
+func _set_idle(idle: bool) -> void:
+	if idle:
+		if not _may_idle or _idle_override or OS.low_processor_usage_mode:
+			return
+		_saved_sleep = OS.low_processor_usage_mode_sleep_usec
+		_idle_override = true
+		OS.low_processor_usage_mode_sleep_usec = PRACTICE_IDLE_SLEEP_US
+		OS.low_processor_usage_mode = true
+	elif _idle_override:
+		_idle_override = false
+		OS.low_processor_usage_mode = false
+		OS.low_processor_usage_mode_sleep_usec = _saved_sleep
+
+
+func _exit_tree() -> void:
+	_set_idle(false)
 
 
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("survey_menu"):
+		_set_idle(false)
 		get_tree().change_scene_to_file("res://Title.tscn")
 		return
 	var input := Input.get_vector("survey_west", "survey_east", "survey_south", "survey_north")
+	_set_idle(input == Vector2.ZERO)
+	var previous_east := _east
+	var previous_north := _north
 	var previous := Vector2(_east, _north)
 	_east = clampf(_east + input.x * SPEED * delta, -8.0, 8.0)
 	_north = clampf(_north + input.y * SPEED * delta, -5.0, 10.0)
-	_sync_camera()
+	if _east != previous_east or _north != previous_north:
+		_sync_camera()
 	if Input.is_action_just_pressed("survey_capture"):
 		_refresh(_job.capture([_east, _north, 1.15],
 			[(_east - previous.x) / delta, (_north - previous.y) / delta, 0.0]))
