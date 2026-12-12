@@ -3,6 +3,7 @@ extends CharacterBody3D
 const CameraClearance = preload("res://street/camera_clearance.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
+const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
@@ -10,6 +11,8 @@ const BRAKING := 12.5
 const COASTING := 2.6
 const BRAKE_LENS_ENERGY := 1.35
 const REVERSE_LENS_ENERGY := 1.12
+const BRAKE_LENS_TINT := Color("#f1291c")
+const REVERSE_LENS_TINT := Color("#eee6ca")
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
@@ -35,6 +38,7 @@ var occupied := false:
 const DEFAULT_BODY_PAINT := "#61755b"
 var body_paint := DEFAULT_BODY_PAINT
 var show_survey_mount := true
+@export var wait_for_depot_fleet_finish := false
 var speed := 0.0
 var steering_yaw_rate := 0.0
 var _viewing_rear := false
@@ -52,9 +56,9 @@ var _driver_roll := 0.0
 var _reverse_look := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
-var _brake_lenses := StandardMaterial3D.new()
+var _brake_lenses: Array[MeshInstance3D] = []
 var _brake_lamps_on := false
-var _reverse_lenses := StandardMaterial3D.new()
+var _reverse_lenses: Array[MeshInstance3D] = []
 var _reverse_lamps_on := false
 var _part_materials: Dictionary = {}
 # Fixed art resources only: the scene still creates every visual node,
@@ -78,15 +82,9 @@ func _ready() -> void:
 	shape.size = Vector3(1.73, 1.24, 3.82)
 	collider.shape = shape
 	add_child(collider)
-	_brake_lenses.albedo_color = Color("#973d30")
-	_brake_lenses.roughness = 0.78
-	_brake_lenses.emission = Color("#f1291c")
-	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY
-	_reverse_lenses.albedo_color = Color("#888578")
-	_reverse_lenses.roughness = 0.78
-	_reverse_lenses.emission = Color("#eee6ca")
-	_reverse_lenses.emission_energy_multiplier = REVERSE_LENS_ENERGY
 	_build_visual()
+	if not wait_for_depot_fleet_finish:
+		reuse_depot_lamp_finish()
 
 
 func _build_visual() -> void:
@@ -299,8 +297,8 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 			Vector3(side * 0.855, 0.126, 1.811), Vector3(side * 0.789, 0.148, 1.902),
 			deck_paint.darkened(0.22), Vector3(side, 0.0, 0.55))
 		var prefix := "Left" if side < 0.0 else "Right"
-		_rear_light(prefix + "BrakeLens", side, 0.536, 0.790, -0.006, 0.116, _brake_lenses)
-		_rear_light(prefix + "ReverseLens", side, 0.455, 0.519, -0.006, 0.092, _reverse_lenses)
+		_rear_light(prefix + "BrakeLens", side, 0.536, 0.790, -0.006, 0.116, true)
+		_rear_light(prefix + "ReverseLens", side, 0.455, 0.519, -0.006, 0.092, false)
 		_rear_panel(mesh, side * 0.555, side * 0.780, 0.122, 0.148, 1.934, 1.922, Color("#ae774c"))
 		# Feather the deck-line onto the retained hull behind the backlight.
 		_rear_quad(mesh, Vector3(side * 0.688, 0.282, 1.405), Vector3(side * 0.708, 0.282, 1.405),
@@ -339,18 +337,38 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 
 
 func _rear_light(lens_name: String, side: float, lo: float, hi: float,
-		bottom: float, top: float, material: Material) -> void:
+		bottom: float, top: float, brake: bool) -> void:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.set_uv(DepotVehicleArt.Glass.SOLID_UV)
 	_rear_quad(mesh, Vector3(side * lo, bottom, 1.951), Vector3(side * hi, bottom, 1.944),
 		Vector3(side * (hi - 0.014), top, 1.926), Vector3(side * lo, top, 1.932),
-		Color.WHITE, Vector3.BACK)
+		Color("#973d30" if brake else "#888578"), Vector3.BACK)
 	var lens := MeshInstance3D.new()
 	lens.name = lens_name
 	lens.mesh = mesh.commit()
-	lens.material_override = material
+	if brake:
+		_brake_lenses.append(lens)
+	else:
+		_reverse_lenses.append(lens)
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lens)
+
+
+func reuse_depot_lamp_finish() -> void:
+	# Street calls this after the fleet has established its shared finish.
+	# Do not reorder the first fleet registration to create lamp materials.
+	if _brake_lenses.is_empty() or _reverse_lenses.is_empty():
+		return # Ambient vehicles supply their own opaque shell.
+	var material := DepotVehicleArt.opaque_finish()
+	for lens in _brake_lenses:
+		lens.material_override = material
+		lens.set_instance_shader_parameter(&"survey_lens_light", BRAKE_LENS_TINT)
+		lens.set_instance_shader_parameter(&"survey_lens_energy", BRAKE_LENS_ENERGY if _brake_lamps_on else 0.0)
+	for lens in _reverse_lenses:
+		lens.material_override = material
+		lens.set_instance_shader_parameter(&"survey_lens_light", REVERSE_LENS_TINT)
+		lens.set_instance_shader_parameter(&"survey_lens_energy", REVERSE_LENS_ENERGY if _reverse_lamps_on else 0.0)
 
 
 func _rear_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
@@ -694,22 +712,16 @@ func _set_brake_lamps(active: bool) -> void:
 	if _brake_lamps_on == active:
 		return
 	_brake_lamps_on = active
-	_brake_lenses.emission_energy_multiplier = BRAKE_LENS_ENERGY if active else 0.0
-	# Do not add a cold shader variant at Street entry. Once the player
-	# brakes, keep the variant and reduce the uniform to zero on release.
-	if active and not _brake_lenses.emission_enabled:
-		_brake_lenses.emission_enabled = true
+	for lens in _brake_lenses:
+		lens.set_instance_shader_parameter(&"survey_lens_energy", BRAKE_LENS_ENERGY if active else 0.0)
 
 
 func _set_reverse_lamps(active: bool) -> void:
 	if _reverse_lamps_on == active:
 		return
 	_reverse_lamps_on = active
-	_reverse_lenses.emission_energy_multiplier = REVERSE_LENS_ENERGY if active else 0.0
-	# Keep the original unlit shader until the first reverse. After that,
-	# move only the energy uniform at the original speed threshold.
-	if active and not _reverse_lenses.emission_enabled:
-		_reverse_lenses.emission_enabled = true
+	for lens in _reverse_lenses:
+		lens.set_instance_shader_parameter(&"survey_lens_energy", REVERSE_LENS_ENERGY if active else 0.0)
 
 
 func _read_driver(delta: float) -> void:

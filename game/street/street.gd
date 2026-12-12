@@ -127,6 +127,7 @@ func _ready() -> void:
 	_populate_sidewalks()
 	_add_resident_contacts()
 	_start_traffic()
+	_car.reuse_depot_lamp_finish()
 	_add_vehicle_contact_shadows()
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
