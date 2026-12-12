@@ -114,7 +114,9 @@ func _run() -> void:
 	# fixtures, which have all been captured before this numerical check.
 	var cast := current_scene.get_node("Pedestrians")
 	if not _verify_resident_endpoint_footfalls(cast.get_child(1), "COMMUTER") or \
-			not _verify_resident_endpoint_footfalls(cast.get_child(3), "TRACK_RESIDENT"):
+			not _verify_resident_endpoint_footfalls(cast.get_child(3), "TRACK_RESIDENT") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(0), "WORK_COAT") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(4), "QUILTED_VEST"):
 		quit(1)
 		return
 	var cancel := InputEventKey.new()
