@@ -106,7 +106,9 @@ func _run() -> void:
 		return
 	# Isolate the extra avatar's cache effects from the existing rendered
 	# fixtures, which have all been captured before this numerical check.
-	if not _verify_commuter_endpoint_footfalls(current_scene.get_node("Pedestrians").get_child(1)):
+	var cast := current_scene.get_node("Pedestrians")
+	if not _verify_resident_endpoint_footfalls(cast.get_child(1), "COMMUTER") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(3), "TRACK_RESIDENT"):
 		quit(1)
 		return
 	var cancel := InputEventKey.new()
@@ -125,21 +127,21 @@ func _run() -> void:
 
 
 
-func _verify_commuter_endpoint_footfalls(commuter: Pedestrian) -> bool:
+func _verify_resident_endpoint_footfalls(resident: Pedestrian, marker: String) -> bool:
 	var probe := StreetHuman.new()
-	probe.variant = 1
-	probe.scale = commuter._avatar.scale
+	probe.variant = resident._avatar.variant
+	probe.scale = resident._avatar.scale
 	current_scene.add_child(probe)
 	var checked := 0
 	var worst := 0.0
-	for leg in commuter._legs:
+	for leg in resident._legs:
 		probe.position = leg.start
 		probe.rotation.y = leg.heading
 		for arrival in [false, true]:
 			for i in 145:
 				var edge := 0.001 + i / 120.0
 				var time: float = leg.travel_time - edge if arrival else edge
-				var walked := commuter._distance_at_time(leg, time)
+				var walked := resident._distance_at_time(leg, time)
 				var route := probe.route_gait(walked, leg.length)
 				var amount := clampf(edge / leg.ease_time, 0.0, 1.0)
 				probe.position = leg.start.lerp(leg.finish, walked / leg.length)
@@ -154,9 +156,9 @@ func _verify_commuter_endpoint_footfalls(commuter: Pedestrian) -> bool:
 						checked += 1
 	probe.free()
 	if worst > 0.00025:
-		push_error("Commuter turnaround moved a planted or swinging shoe off its original course: %.3f mm" % (worst * 1000.0))
+		push_error("%s moved a planted or swinging shoe off its original course: %.3f mm" % [marker, worst * 1000.0])
 		return false
-	print("GSA_OTA_COMMUTER_ENDPOINT_FOOTFALLS_PASS %.3f mm across %d heel/toe samples" % [worst * 1000.0, checked])
+	print("GSA_OTA_%s_ENDPOINT_FOOTFALLS_PASS %.3f mm across %d heel/toe samples" % [marker, worst * 1000.0, checked])
 	return true
 
 
