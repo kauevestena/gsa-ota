@@ -50,6 +50,12 @@ func _check_save_cache() -> void:
 	_assert_save_bytes(other)
 	assert(other.save_json() == Contract.new().save_json())
 	# Large IDs remain valid and exact, but cannot grow the retained prefix.
+	for i in 3:
+		var first := Capture.capture("first-%d" % i, "facade-a", Job.SCENE["facade-a"],
+			[0.0,4.8,0.33], [0.0,0.0,0.0], 1810000000.0)
+		assert(other.submit(first) == "accepted")
+	_assert_save_bytes(other)
+	assert(other._save_prefix.is_empty())
 	var long_id := Capture.capture("a".repeat(Contract.SAVE_PREFIX_CHAR_LIMIT + 1),
 		"facade-a", Job.SCENE["facade-a"], [0.0,4.8,0.33], [0.0,0.0,0.0], 1810000000.0)
 	assert(other.submit(long_id) == "accepted")

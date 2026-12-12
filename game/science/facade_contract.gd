@@ -105,7 +105,8 @@ func ledger() -> int:
 
 
 func save_json() -> String:
-	if not _save_cache_eligible:
+	# Keep the canonical direct path for the first three-observation capture.
+	if not _save_cache_eligible or _observations.size() <= 3:
 		return _encode_save(_settled, _observations)
 	if _save_count != _observations.size():
 		var records := _observations.values()
