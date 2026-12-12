@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44164
-const FLEET_BANK_SHA256 := "49f84f0ee7b8fa1d5387da0f3665811aaea3a833c3b5ac0507f420464e8d3c25"
+const FLEET_BANK_PACKED_SIZE := 44183
+const FLEET_BANK_SHA256 := "fbaefaa51b92308a31464ae30b9309e02548e5ad606cb58956765511fda0535d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -441,7 +441,7 @@ func _delivery_cabin(cap_paint: Color) -> void:
 		var c := eave[next]
 		var d := eave[edge]
 		if edge == 0:
-			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT, false, Vector2(-1.0, -1.0), 0, cap_paint)
+			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT, false, Vector2(-1.0, -1.0), 0, cap_paint, 0, true)
 		elif edge % 2 == 1:
 			# A single framed door window, then fully opaque cargo panels.
 			var low_front := a if edge == 1 else b
@@ -734,12 +734,13 @@ func _wagon_roof_bars() -> void:
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, inset: float, pane: Glass.Pane, mirror := false,
 		side_insets := Vector2(-1.0, -1.0), compact_aft := 0,
-		frame_paint := Color.TRANSPARENT, compact_post_end := 0) -> void:
+		frame_paint := Color.TRANSPARENT, compact_post_end := 0, delivery_cowl := false) -> void:
 	var rim_paint := frame_paint if frame_paint.a > 0.0 else _paint
 	var near_inset := inset if side_insets.x < 0.0 else side_insets.x
 	var far_inset := inset if side_insets.y < 0.0 else side_insets.y
-	var lower_a := a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), 0.12)
-	var lower_b := b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), 0.12)
+	var glass_sill := 0.245 if delivery_cowl else 0.12
+	var lower_a := a.lerp(b, near_inset).lerp(d.lerp(c, near_inset), glass_sill)
+	var lower_b := b.lerp(a, far_inset).lerp(c.lerp(d, far_inset), glass_sill)
 	var upper_a := d.lerp(c, near_inset).lerp(a.lerp(b, near_inset), 0.09)
 	var upper_b := c.lerp(d, far_inset).lerp(b.lerp(a, far_inset), 0.09)
 	# Follow the aft deck with painted steel, not glass. Preserve the
@@ -780,7 +781,14 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		c = _compact_post_point(c)
 		lower_b = _compact_post_point(lower_b)
 		upper_b = _compact_post_point(upper_b)
-	_quad(a, b, lower_b, lower_a, TRIM, outward)
+	if delivery_cowl:
+		# Commercial cab: a body-coloured stamped cowl rises to the
+		# dark glass joint while leaving the van's outer shell untouched.
+		var joint := rim_paint.lerp(TRIM, 0.38)
+		var apron := rim_paint.darkened(0.09)
+		_tinted_quad([a, b, lower_b, lower_a], PackedColorArray([apron, apron, joint, joint]), outward)
+	else:
+		_quad(a, b, lower_b, lower_a, TRIM, outward)
 	_quad(a, lower_a, upper_a, d, rim_paint, outward)
 	_quad(lower_b, b, c, upper_b, rim_paint, outward)
 	_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
