@@ -1139,7 +1139,7 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			print("Commuter crown: %.1f mm high, %.1f mm wide" % [high.y * 1000.0, (high.x - low.x) * 1000.0])
 			shaped = high.x - low.x > 0.165 and high.y > 0.243 and high.y < 0.256 and \
 				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
-		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260 and _verify_dock_knit_cap(crown)
+		3: shaped = low.z > -0.107 and high.y > 0.237 and high.y < 0.244 and _verify_dock_knit_cap(crown)
 		4: shaped = high.y < 0.228 and low.z > -0.096
 		5: shaped = high.z > 0.15 and low.y < -0.08
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
@@ -1168,6 +1168,29 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 			knit = maxf(knit, colors[i].get_luminance())
 	if front - back < 0.009 or front - back > 0.014 or knit - seam < 0.085:
 		return _fail("The cuff lost its shaped brim or darker fold")
+	var face := crown.get_parent().get_node_or_null("FaceSkin") as MeshInstance3D
+	if face == null:
+		return _fail("Dock cap fit requires the authored head shell.")
+	var skin_faces := face.mesh.get_faces()
+	var cap_faces := cap.mesh.get_faces()
+	var clearance := INF
+	var sampled := 0
+	for point in skin_faces:
+		if point.y < 0.166:
+			continue
+		var origin := Vector3(0.0, point.y, 0.0)
+		var delta := point - origin
+		var reach := -INF
+		var direction := delta.normalized()
+		for i in range(0, cap_faces.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, direction,
+				cap_faces[i], cap_faces[i + 1], cap_faces[i + 2])
+			if hit is Vector3:
+				reach = maxf(reach, origin.distance_to(hit))
+		clearance = minf(clearance, reach - delta.length())
+		sampled += 1
+	if sampled < 250 or clearance < 0.008:
+		return _fail("Dock watch cap must cover the upper scalp with 8 mm clearance.")
 	print("GSA_OTA_DOCK_KNIT_CAP_PASS")
 	return true
 
