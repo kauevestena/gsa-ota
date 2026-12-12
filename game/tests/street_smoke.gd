@@ -2,6 +2,7 @@ extends SceneTree
 
 const BoardingWait = preload("res://tests/boarding_wait.gd")
 
+const FaceProbe = preload("res://street/face_skin_probe.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
 const Street = preload("res://street/street.gd")
@@ -23,6 +24,11 @@ func _run() -> void:
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
+	if FaceProbe._bank_checked or FaceProbe._index_cache.size() != 1 			or FaceProbe._index_bytes <= 0 or FaceProbe._index_bytes > 64 * 1024:
+		push_error("The stock cast constructed a full-face index instead of only the stubble patch")
+		quit(1)
+		return
+	print("GSA_OTA_STOCK_FACE_PROBE_LAZY_PASS")
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var car: SurveyCar = current_scene.get_node("SurveyCar")
 	var pedestrian: Node3D = current_scene.get_node("Pedestrians").get_child(0)

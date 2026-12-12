@@ -147,6 +147,7 @@ run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
+grep -Fxq GSA_OTA_DOCK_STUBBLE_PATCH_EXACT "$evidence/face-skin-probe.log"
 run face-ribbon.log "$godot" --headless --path "$root/game" --script res://tests/face_ribbon_smoke.gd
 grep -Fxq 'GSA_OTA_FACE_RIBBON_EXACT_PASS 144' "$evidence/face-ribbon.log"
 run footwear-samples.log "$godot" --headless --path "$root/game" --script res://tests/footwear_samples_smoke.gd
@@ -202,6 +203,7 @@ grep -Fxq 'GSA_OTA_COMMUTER_SATCHEL_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SCULPTED_QUILT_BAFFLES_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_BOUND_QUILT_VEST_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SCULPTED_FACE_SHELL_PASS' "$evidence/street.log"
+grep -Fxq GSA_OTA_STOCK_FACE_PROBE_LAZY_PASS "$evidence/street.log"
 grep -Fxq 'GSA_OTA_DISTINCT_FOOTWEAR_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_DISTINCT_TROUSER_PATTERNS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_FIELD_CARGO_RELIEF_PASS' "$evidence/street.log"

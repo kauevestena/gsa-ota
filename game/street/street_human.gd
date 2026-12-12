@@ -8,6 +8,12 @@ const FaceSkinProbe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
 const HeadwearBank = preload("res://street/street_headwear_bank.gd")
+const MOUTH_FIT_BOTTOM := 0.012
+const MOUTH_FIT_TOP := 0.045
+const DOCK_STUBBLE_POINTS := [Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
+	Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]
+const DOCK_STUBBLE_WIDTH := 0.006
+const DOCK_STUBBLE_OFFSET := 0.0011
 const TorsoGeometryBank = preload("res://street/street_torso_bank.gd")
 # Keep the ordinary visibility layer as well as the street sky-bounce layer.
 const SKY_BOUNCE_LAYER := 1 << 1
@@ -2076,7 +2082,19 @@ func _head(hair_mat: Material) -> void:
 	face.material_override = facial_paint
 	head.add_child(face)
 	var face_triangles: PackedVector3Array = cell[1]
-	var face_probe := FaceSkinProbe.new(face_triangles, true, face_id)
+	# The authored contours already carry their exact fitted vertices.
+	# Construct a full index only when a stock asset misses or custom art
+	# actually calls the procedural fitter.
+	var fitted_face: Array[FaceSkinProbe] = []
+	var probe_for_face := func() -> FaceSkinProbe:
+		if fitted_face.is_empty():
+			fitted_face.append(FaceSkinProbe.new(face_triangles, true, face_id))
+		return fitted_face[0]
+	var fitted_mouth: Array[FaceSkinProbe] = []
+	var probe_for_mouth := func() -> FaceSkinProbe:
+		if fitted_mouth.is_empty():
+			fitted_mouth.append(FaceSkinProbe.new(_face_fit_patch(face_triangles, MOUTH_FIT_BOTTOM, MOUTH_FIT_TOP), true))
+		return fitted_mouth[0]
 	if surveyor:
 		var nape := MeshInstance3D.new()
 		nape.name = "FieldNape"
@@ -2090,7 +2108,7 @@ func _head(hair_mat: Material) -> void:
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	# Both original ear shells share rigid head-local space and skin paint.
 	# One surface keeps their exact relief and colors without another draw.
-	var strokes := _fitted_strokes(face_triangles, face_probe, eye_spacing, brow_lift)
+	var strokes := _fitted_strokes(face_triangles, null, eye_spacing, brow_lift, probe_for_face)
 	var ears := MeshInstance3D.new()
 	ears.name = "EarShellPair"
 	ears.mesh = Ear.mesh_pair(face_id, skin)
@@ -2105,7 +2123,7 @@ func _head(hair_mat: Material) -> void:
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()
 		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
-		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_probe, null if prepared.is_empty() else prepared[1])
+		aperture.mesh = _eyelid_contour(side, eye_spacing, y, null, null if prepared.is_empty() else prepared[1], probe_for_face)
 		aperture.material_override = facial_paint
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
@@ -2137,10 +2155,10 @@ func _head(hair_mat: Material) -> void:
 		_eye_marks.append(iris_mark)
 		var index := 0 if side < 0.0 else 1
 		var shapes: Array = strokes[index]
-		var lid := _attach_face_line(head, _stroke_mesh(shapes[0]), brow, face_probe)
+		var lid := _attach_fitted_face_line(head, _stroke_mesh(shapes[0]), brow, not face_triangles.is_empty())
 		lid.visible = false
 		_closed_lids.append(lid)
-		var brow_mark := _attach_face_line(head, _stroke_mesh(shapes[1]), brow, face_probe)
+		var brow_mark := _attach_fitted_face_line(head, _stroke_mesh(shapes[1]), brow, not face_triangles.is_empty())
 		brow_mark.name = "LeftBrow" if side < 0.0 else "RightBrow"
 		_brows.append(brow_mark)
 		if not surveyor:
@@ -2150,22 +2168,22 @@ func _head(hair_mat: Material) -> void:
 
 	_lips = MeshInstance3D.new()
 	_lips.name = "LipContour"
-	_lips.mesh = _lip_contour(face_probe)
+	_lips.mesh = _lip_contour(null, 0.0, probe_for_face)
 	_lips.material_override = facial_paint
 	_lips.set_meta("painted_on_skin", true)
 	head.add_child(_lips)
 	if not surveyor:
 		_lip_poses.append(_lips.mesh)
-		var lip_probe := FaceSkinProbe.new(_face_fit_patch(face_triangles, 0.012, 0.045), true)
+		# Fitted stock or cached poses do not need a temporary probe. Reuse
+		# the same patch for every procedural fallback for this head.
 		for step in range(1, SMILE_STEPS + 1):
-			_lip_poses.append(_lip_contour(lip_probe, float(step) / SMILE_STEPS))
+			_lip_poses.append(_lip_contour(null, float(step) / SMILE_STEPS, probe_for_mouth))
 	if face_id == 2:
 		_glasses(head, face_triangles)
 	elif face_id == 3:
 		var stubble := _material(skin.lerp(hair, 0.45))
-		_face_line(head, PackedVector3Array([
-			Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
-			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_probe, 0.0011)
+		_face_line(head, PackedVector3Array(DOCK_STUBBLE_POINTS), DOCK_STUBBLE_WIDTH,
+			stubble, probe_for_mouth.call(), DOCK_STUBBLE_OFFSET)
 
 
 func set_wait_smile(amount: float) -> void:
@@ -2180,13 +2198,15 @@ func set_wait_smile(amount: float) -> void:
 
 
 func _fitted_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
-		eye_spacing: float, brow_lift: float) -> Array:
+		eye_spacing: float, brow_lift: float, fitted_probe: Callable = Callable()) -> Array:
 	for entry in _face_strokes:
 		if (entry.face == face_id and entry.surveyor == surveyor and entry.spacing == eye_spacing
 				and entry.lift == brow_lift and entry.triangles == triangles):
 			return entry.arrays
 	var result := _bank_brow_strokes(triangles, eye_spacing, brow_lift)
 	if result.is_empty():
+		if face_probe == null and fitted_probe.is_valid():
+			face_probe = fitted_probe.call() as FaceSkinProbe
 		result = _compute_strokes(triangles, face_probe, eye_spacing, brow_lift)
 	if _face_strokes.size() >= FACE_STROKE_LIMIT:
 		_face_strokes.pop_front()
@@ -2825,7 +2845,7 @@ static func _read_lip_bank(path: String) -> Dictionary:
 	return packet
 
 
-func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
+func _lip_contour(probe: FaceSkinProbe, smile := 0.0, fitted_probe: Callable = Callable()) -> ArrayMesh:
 	# Face id and immutable HEADS preset identify the exact source shape;
 	# include the full skin palette and requested pose, not a rounded key.
 	var key := [face_id, HEADS[face_id], skin, smile]
@@ -2840,6 +2860,8 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 			# bounded cache owns the samples thereafter; meshes stay fresh.
 			_lip_bank.erase(key)
 		else:
+			if probe == null and fitted_probe.is_valid():
+				probe = fitted_probe.call() as FaceSkinProbe
 			samples = _lip_sample_arrays(probe, smile)
 		if _lip_samples.size() >= LIP_SAMPLE_LIMIT:
 			_lip_samples.erase(_lip_samples.keys()[0])
@@ -2931,10 +2953,17 @@ func _take_eye_bank(triangles: PackedVector3Array, spacing: float, y: float) -> 
 	return []
 
 
-func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe, prepared: Variant = null) -> ArrayMesh:
+func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe, prepared: Variant = null,
+		fitted_probe: Callable = Callable()) -> ArrayMesh:
 	var key := [face_id, HEADS[face_id], skin, side, center_x, y]
 	if not _lid_samples.has(key):
-		var arrays: Array = _eyelid_sample_arrays(side, center_x, y, probe) if prepared == null or prepared.is_empty() else prepared
+		var arrays: Array
+		if prepared == null or prepared.is_empty():
+			if probe == null and fitted_probe.is_valid():
+				probe = fitted_probe.call() as FaceSkinProbe
+			arrays = _eyelid_sample_arrays(side, center_x, y, probe)
+		else:
+			arrays = prepared
 		if _lid_samples.size() >= LID_SAMPLE_LIMIT:
 			_lid_samples.erase(_lid_samples.keys()[0])
 		_lid_samples[key] = arrays
@@ -3061,10 +3090,15 @@ func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material
 
 func _attach_face_line(parent: Node3D, mesh: ArrayMesh, material: Material,
 		probe: FaceSkinProbe) -> MeshInstance3D:
+	return _attach_fitted_face_line(parent, mesh, material, probe != null and not probe.is_empty())
+
+
+func _attach_fitted_face_line(parent: Node3D, mesh: ArrayMesh, material: Material,
+		fitted: bool) -> MeshInstance3D:
 	var mark := MeshInstance3D.new()
 	mark.mesh = mesh
 	mark.material_override = material
-	if probe != null and not probe.is_empty():
+	if fitted:
 		mark.set_meta("painted_on_skin", true)
 	parent.add_child(mark)
 	return mark
