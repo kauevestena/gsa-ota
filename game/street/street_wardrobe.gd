@@ -37,6 +37,19 @@ static func trouser_texture(base: Color, look: int, surveyor: bool,
 		key += ":shorts:" + short_skin.to_html(false)
 	if _trouser_patterns.has(key):
 		return _trouser_patterns[key]
+	var img := _take_walkwear(["trousers", base, look, surveyor, short_skin])
+	if img == null:
+		img = _paint_trousers(base, look, surveyor, short_skin)
+	var cloth := ImageTexture.create_from_image(img)
+	# The playable cast is fixed. Bound the cache for diagnostic alternate palettes.
+	if _trouser_patterns.size() >= 24:
+		_trouser_patterns.clear()
+	_trouser_patterns[key] = cloth
+	return cloth
+
+
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color) -> Image:
+	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
 	var crease := base.lightened(0.13)
@@ -114,12 +127,7 @@ static func trouser_texture(base: Color, look: int, surveyor: bool,
 	if shorts:
 		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
-	var cloth := ImageTexture.create_from_image(img)
-	# The playable cast is fixed. Bound the cache for diagnostic alternate palettes.
-	if _trouser_patterns.size() >= 24:
-		_trouser_patterns.clear()
-	_trouser_patterns[key] = cloth
-	return cloth
+	return img
 
 
 # Cut the stripe cleanly at the warm-weather nylon hem and keep the
@@ -174,6 +182,13 @@ static func _remember_sleeve(cache: Dictionary[Color, ImageTexture],
 static func track_sleeve_texture(base: Color) -> ImageTexture:
 	if _track_sleeves.has(base):
 		return _track_sleeves[base]
+	var img := _take_walkwear(["track", base])
+	if img == null:
+		img = _paint_track_sleeve(base)
+	return _remember_sleeve(_track_sleeves, base, img)
+
+
+static func _paint_track_sleeve(base: Color) -> Image:
 	# One low-resolution swatch for both sleeves. U=0 wraps around the
 	# outside seam, leaving one muted piping strip visible front or back.
 	var img := Image.create_empty(64, 96, false, Image.FORMAT_RGB8)
@@ -197,12 +212,19 @@ static func track_sleeve_texture(base: Color) -> ImageTexture:
 				tone = tone.lerp(piping.darkened(0.13 if edge == 3 or edge == 6 else 0.0), taper)
 			img.set_pixel(x, y, tone)
 	img.generate_mipmaps()
-	return _remember_sleeve(_track_sleeves, base, img)
+	return img
 
 
 static func dock_sleeve_texture(base: Color) -> ImageTexture:
 	if _dock_sleeves.has(base):
 		return _dock_sleeves[base]
+	var img := _take_walkwear(["dock", base])
+	if img == null:
+		img = _paint_dock_sleeve(base)
+	return _remember_sleeve(_dock_sleeves, base, img)
+
+
+static func _paint_dock_sleeve(base: Color) -> Image:
 	var ink := _dock_yoke_tone(base)
 	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
 	for y in 48:
@@ -212,7 +234,7 @@ static func dock_sleeve_texture(base: Color) -> ImageTexture:
 			var thread := float((x * 29 + y * 11 + x * y) % 17 - 8) / 520.0
 			img.set_pixel(x, y, ink.lightened(faded + maxf(thread, 0.0)).darkened(shade + maxf(-thread, 0.0)))
 	img.generate_mipmaps()
-	return _remember_sleeve(_dock_sleeves, base, img)
+	return img
 
 
 static func _dock_yoke_tone(base: Color) -> Color:
@@ -246,6 +268,63 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 		_torso_patterns.pop_front()
 	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
 	return painted
+
+
+const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
+const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573)}
+const WALKWEAR_RAW_SIZE := 157280
+const WALKWEAR_PACKED_SIZE := 27172
+const WALKWEAR_SHA256 := "b2b644f044ee70ddc2e3177dba022d2daad5721095672a7ad97c6251c89ba3cc"
+static var _walkwear_checked := false
+static var _walkwear: Dictionary = {}
+
+
+static func _read_walkwear(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() != WALKWEAR_PACKED_SIZE:
+		return {}
+	var packed := f.get_buffer(WALKWEAR_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != WALKWEAR_SHA256:
+		return {}
+	var raw := packed.decompress(WALKWEAR_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != WALKWEAR_RAW_SIZE:
+		return {}
+	var data: Variant = bytes_to_var(raw) # Data only.
+	if not (data is Dictionary and data.size() == LOOKS.size() + 3):
+		return {}
+	var styles := {"trousers": 0, "dock": 0, "track": 0}
+	for key in data:
+		if not (key is Array and key.size() >= 2 and key[0] is String and WALKWEAR_LAYOUT.has(key[0])
+				and key[1] is Color and data[key] is PackedByteArray):
+			return {}
+		if key[0] == "trousers":
+			if not (key.size() == 5 and key[2] is int and key[2] >= 0 and key[2] < LOOKS.size()
+					and key[3] is bool and key[4] is Color):
+				return {}
+		elif key.size() != 2:
+			return {}
+		var spec: Vector3i = WALKWEAR_LAYOUT[key[0]]
+		if data[key].size() != spec.z:
+			return {}
+		styles[key[0]] += 1
+	if styles != {"trousers": LOOKS.size() + 1, "dock": 1, "track": 1}:
+		return {}
+	return data
+
+
+static func _take_walkwear(key: Array) -> Image:
+	if not _walkwear_checked:
+		_walkwear_checked = true
+		_walkwear = _read_walkwear(WALKWEAR_PATH)
+	if not _walkwear.has(key):
+		return null
+	var spec: Vector3i = WALKWEAR_LAYOUT[key[0]]
+	var pixels: PackedByteArray = _walkwear[key]
+	_walkwear.erase(key)
+	return Image.create_from_data(spec.x, spec.y, true, Image.FORMAT_RGB8, pixels)
 
 
 static func _read_torso_bank(path: String) -> Dictionary:
