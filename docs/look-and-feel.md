@@ -72,7 +72,7 @@ Give the commuter rain shell a short dropped hem behind the hips, finished with 
 Give the track jacket a soft windbreaker shape: a rounded yoke, a slightly bloused body above the fitted hem, and sleeves that gather above the cuffs. Use a pale sand yoke over deep petrol nylon for a broad light/dark split that stays legible in street shade. Let a curved rib-knit collar frame the neck without obscuring the yoke or zip. Keep the same shoulder attachments, cloth surface and geometry budget. Check the silhouette from the ordinary walking camera in front and behind.
 Give the quilted vest bound armholes and a neckline that reveal the knit underneath, keeping the existing padded seams. Let the contrasting zip and lower hem help the layers read on the walking camera. Give the resident subdued warm khaki chinos with enough value separation to keep the swinging leg visible against shaded pavement. Preserve their sewn seams, cuffs and the fitted vest above them.
 
-Round the dock worker’s knit cap and let its folded cuff rise at the brow and dip at the back. Use a single shell and keep the facial features and ears in place.
+Fit the dock worker’s knit cap closer to the head. Let the low crown settle toward the nape while the unchanged folded cuff rises at the brow. Keep one closed shell, the scalp covered, and the facial features and ears in place.
 
 When a pedestrian has actually stopped for the surveyor, give their acknowledgment one brief closed-mouth smile and let it settle back to neutral. Do not turn a casual passing glance into a grin or replay the smile during the same wait.
 
