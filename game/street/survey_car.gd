@@ -183,8 +183,11 @@ func _build_survey_receiver() -> void:
 	housing.name = "SurveyReceiverHousing"
 	housing.position = SURVEY_MOUNT
 	housing.mesh = art
+	# Compatibility already shades in sRGB. Use the same shader variant
+	# as the other painted surfaces without changing Forward+ or Mobile.
 	var finish := StandardMaterial3D.new()
 	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	finish.roughness = 0.76
 	housing.material_override = finish
 	add_child(housing)
@@ -559,6 +562,7 @@ func _build_front_seat(side: float) -> void:
 		_front_seat_mesh = mesh.commit()
 	var finish := StandardMaterial3D.new()
 	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	finish.roughness = 0.92
 	var seat := MeshInstance3D.new()
 	seat.name = "LeftClothSeatback" if side < 0.0 else "RightClothSeatback"
@@ -954,6 +958,7 @@ func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
 	fenders.mesh = art
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	material.roughness = 0.80
 	fenders.material_override = material
 	add_child(fenders)
@@ -1098,6 +1103,7 @@ func _build_door_mirror(hinge: Node3D, side: float) -> void:
 	mirror.mesh = art
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	material.roughness = 0.72
 	mirror.material_override = material
 	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
