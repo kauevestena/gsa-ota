@@ -102,19 +102,49 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 750 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 768 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van changed its bounded 750-triangle envelope")
+		return _reject("Parked van changed its bounded 768-triangle envelope")
 	if not _verify_upright_lenses(arrays):
 		return false
 	if not _verify_door_number(arrays):
 		return false
-	if not _verify_cargo_press(body, arrays):
+	if not _verify_cargo_press(body, arrays) or not _verify_slider(arrays):
 		return false
 	if not _verify_cargo_rear_surround(arrays):
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_slider(arrays: Array) -> bool:
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counts := Vector3i.ZERO
+	for i in range(0, indices.size(), 3):
+		var match_count := 0
+		for j in 3:
+			var k := indices[i + j]
+			var c := colors[k].to_html(false)
+			var p := pts[k]
+			if p.y < 0.35 or p.y > 0.94 or p.z < 0.0 or p.z > 1.28 or \
+					not c in ["657268", "84907f", "414e45", "8c9788"]:
+				continue
+			if p.x < 0.74 or p.x > 0.80 or normals[k].x < 0.99 or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _reject("The cargo slider must stay on the kerb-side solid panel.")
+			match_count += 1
+		if match_count == 3:
+			var c := colors[indices[i]].to_html(false)
+			counts[2 if c == "8c9788" else (1 if c == "414e45" else 0)] += 1
+		elif match_count != 0:
+			return _reject("The cargo gap must not cross into unrelated faces.")
+	if counts != Vector3i(14, 2, 2):
+		return _reject("The cargo door needs a folded outline and two separate grip tones.")
+	print("GSA_OTA_PARKED_CARGO_SLIDER_PASS")
 	return true
 
 
