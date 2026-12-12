@@ -20,12 +20,69 @@ func _run() -> void:
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
-			not _coat_wait_hand() or not _offer_does_not_repose_other_residents():
+			not _coat_wait_hand() or not _offer_does_not_repose_other_residents() or not _quilted_turn_lead():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
 	quit()
+
+
+func _quilted_turn_lead() -> bool:
+	# Use both original endpoint poses, with attention either disengaged or
+	# directed away from the turn. The overlay must leave all support targets.
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(4)
+	var avatar: StreetHuman = resident._avatar
+	if avatar.outfit_id != "quilted vest" or resident._legs.size() != 2:
+		push_error("Quilted-vest turnaround fixture changed")
+		return false
+	resident.set_process(false)
+	resident.set_physics_process(false)
+	resident._glance_chest = 0.0
+	resident._glance_yaw = 0.0
+	for leg in resident._legs:
+		if leg.corner_radius > 0.0:
+			push_error("The shoulder lead must use an ordinary endpoint")
+			return false
+		for pivot: float in [0.0, 0.01, 0.22, 0.50, 0.78, 0.99]:
+			var time := leg.starts_at + leg.travel_time + pivot * leg.turn_time
+			resident._eye_yaw = 0.16 # Full attention suppresses the optional shoulder lead.
+			resident._sample_pose(time)
+			var lower := _quilted_lower_pose(resident)
+			var head_local := avatar._head_pivot.transform
+			var yaw := avatar._body.rotation.y
+			resident._eye_yaw = 0.0
+			resident._sample_pose(time)
+			var lead := angle_difference(yaw, avatar._body.rotation.y) * signf(leg.turn_angle)
+			if not _quilted_pose_matches(lower, _quilted_lower_pose(resident)) or \
+					not head_local.is_equal_approx(avatar._head_pivot.transform):
+				push_error("A quilted-vest shoulder lead moved its shoes, pelvis or local gaze")
+				return false
+			var timely := (lead > 0.10 and lead < 0.18) if pivot == 0.22 else \
+				((lead < -0.10 and lead > -0.18) if pivot == 0.78 else absf(lead) < 0.001)
+			if not timely:
+				push_error("The quilted resident did not lead and settle at the expected point: %.6f" % lead)
+				return false
+			resident._eye_yaw = 0.085
+			resident._sample_pose(time)
+			var feathered := angle_difference(yaw, avatar._body.rotation.y)
+			if absf(lead) > 0.10 and (absf(feathered) <= 0.015 or absf(feathered) >= absf(lead) - 0.015):
+				push_error("The ordinary glance should ease the shoulder lead down without switching it abruptly")
+				return false
+	print("GSA_OTA_QUILTED_TURN_LEAD_PASS")
+	return true
+
+
+func _quilted_lower_pose(resident: Pedestrian) -> Array[Transform3D]:
+	return [resident.global_transform, resident._avatar._leg_rig.global_transform,
+		resident._avatar._ankles[0].global_transform, resident._avatar._ankles[1].global_transform]
+
+
+func _quilted_pose_matches(a: Array[Transform3D], b: Array[Transform3D]) -> bool:
+	for i in a.size():
+		if not a[i].is_equal_approx(b[i]):
+			return false
+	return true
 
 
 func _coat_wait_hand() -> bool:
