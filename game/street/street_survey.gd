@@ -6,6 +6,8 @@ const SurveyMap = preload("res://street/survey_route_map.gd")
 const STREET_ORIGIN := Vector3(-25.84, 0.33, 1.0)
 const SLOT := "user://depot-quarter-survey.json"
 const CONFIRM_SAMPLE_RATE := 22050
+# Cache only fixed samples; every entry still creates its own one-shot resource.
+static var _confirmation_pcm := PackedByteArray()
 
 var _job: Job
 var _hud: Label
@@ -95,27 +97,28 @@ func _confirm_saved_capture(_observation_count: int) -> void:
 
 
 func _shutter_click() -> AudioStreamWAV:
-	# Two short mechanical transients, no external sample or screen flash.
-	var length := roundi(CONFIRM_SAMPLE_RATE * 0.10)
-	var samples := PackedByteArray()
-	samples.resize(length * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9307
-	var previous := 0.0
-	for index in length:
-		var t := float(index) / CONFIRM_SAMPLE_RATE
-		var noise := rng.randf_range(-1.0, 1.0)
-		var edge := (noise - previous) * 0.5
-		previous = noise
-		var first := exp(-t * 170.0) * minf(1.0, t * 1600.0)
-		var tail := t - 0.036
-		var second := 0.50 * exp(-maxf(tail, 0.0) * 140.0) * clampf(tail * 1600.0, 0.0, 1.0)
-		var sample := (0.50 * edge + 0.46 * sin(TAU * 1150.0 * t)) * (first + second)
-		samples.encode_s16(index * 2, roundi(sample * 32767.0))
+	if _confirmation_pcm.is_empty():
+		var length := roundi(CONFIRM_SAMPLE_RATE * 0.10)
+		var samples := PackedByteArray()
+		samples.resize(length * 2)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9307
+		var previous := 0.0
+		for index in length:
+			var t := float(index) / CONFIRM_SAMPLE_RATE
+			var noise := rng.randf_range(-1.0, 1.0)
+			var edge := (noise - previous) * 0.5
+			previous = noise
+			var first := exp(-t * 170.0) * minf(1.0, t * 1600.0)
+			var tail := t - 0.036
+			var second := 0.50 * exp(-maxf(tail, 0.0) * 140.0) * clampf(tail * 1600.0, 0.0, 1.0)
+			var sample := (0.50 * edge + 0.46 * sin(TAU * 1150.0 * t)) * (first + second)
+			samples.encode_s16(index * 2, roundi(sample * 32767.0))
+		_confirmation_pcm = samples
 	var wave := AudioStreamWAV.new()
 	wave.format = AudioStreamWAV.FORMAT_16_BITS
 	wave.mix_rate = CONFIRM_SAMPLE_RATE
-	wave.data = samples
+	wave.data = _confirmation_pcm
 	return wave
 
 
