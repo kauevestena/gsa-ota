@@ -27,8 +27,10 @@ func _build() -> void:
 		_fail("Could not load the production Street")
 		return
 	var groups := {}
-	for boxes: Array in Street._frontage_arrays:
-		var arrays: Array = Street._frontage_arrays[boxes]["arrays"]
+	for boxes: Array in Street._frontage_meshes:
+		# The runtime retains the compiled mesh, not the original attributes.
+		# Regenerate the source arrays to keep the bank exact before GPU packing.
+		var arrays: Array = current_scene._indexed_frontage_boxes(boxes)
 		if var_to_bytes(arrays) != var_to_bytes(current_scene._reference_box_arrays(boxes)):
 			_fail("Indexed frontage did not match the original vertex attributes")
 			return

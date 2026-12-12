@@ -135,10 +135,15 @@ func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := tru
 
 func _verify_first_frontage_indexing() -> bool:
 	var street := current_scene as Street
-	var groups: Array = Street._frontage_arrays.keys()
+	var groups: Array = Street._frontage_meshes.keys()
 	if groups.is_empty():
 		push_error("Expected actual authored frontage batches")
 		return false
+	for boxes: Array in groups:
+		var mesh: ArrayMesh = street._frontage_mesh(boxes)
+		if mesh != Street._frontage_meshes[boxes]["mesh"] or mesh.get_surface_count() != 1 or mesh.surface_get_material(0) != null:
+			push_error("Expected reusable frontage geometry without a shared scene material")
+			return false
 	var cube := [Transform3D.IDENTITY, Vector3(2, 3, 4), 1.0]
 	var touching := [Transform3D(Basis.IDENTITY, Vector3(2, 0, 0)), Vector3(2, 3, 4), 1.0]
 	var tilted := [Transform3D(Basis(Vector3.UP, 0.077), Vector3(1, 2, -5)), Vector3(1.3, 0.7, 2.1), 0.32]
