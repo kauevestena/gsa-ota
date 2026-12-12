@@ -466,7 +466,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
 			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body) or
-			not _verify_compact_rear_wiper(body)):
+			not _verify_compact_rear_wiper(body) or not _verify_hatch_rear_apron(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -779,6 +779,34 @@ func _verify_sedan_tail_panel(body: MeshInstance3D) -> bool:
 		return _fail("The notchback needs a shallow two-tone surround between the tail lamps.")
 	print("Sedan rear: four opaque inset triangles between the lamps.")
 	print("GSA_OTA_SEDAN_TAIL_PANEL_PASS")
+	return true
+
+
+func _verify_hatch_rear_apron(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var triangles := 0
+	var returns := Vector2i.ZERO
+	for start in range(0, indices.size(), 3):
+		var inside := true
+		var tip := Vector3.ZERO
+		for j in 3:
+			var v := positions[indices[start + j]]
+			if absf(v.x) > 0.757 or v.y < -0.158 or v.y > -0.037 or v.z < 1.721 or v.z > 1.849:
+				inside = false
+				break
+			if v.z < 1.740:
+				tip = v
+		if inside:
+			triangles += 1
+			if tip.x < -0.73:
+				returns.x += 1
+			elif tip.x > 0.73:
+				returns.y += 1
+	if triangles != 4 or returns != Vector2i.ONE or indices.size() != 814 * 3:
+		return _fail("Compact rear apron must fit both corners within its original 814 triangles.")
+	print("GSA_OTA_HATCH_REAR_APRON_PASS")
 	return true
 
 

@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 525080
-const FLEET_BANK_PACKED_SIZE := 44140
-const FLEET_BANK_SHA256 := "1ed3a487a7f8d8e4934a0074e9cc1478ef5a1469a291b0a85fe2b16e5e5ffd20"
+const FLEET_BANK_RAW_SIZE := 525192
+const FLEET_BANK_PACKED_SIZE := 44273
+const FLEET_BANK_SHA256 := "bbe95119cb3643ec25a15e4af39b0cec974d85d3177fd4858a4424099d7c835e"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -812,6 +812,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_delivery_rear_tread(z)
 		elif hatch and end < 0.0:
 			_hatch_bumper_front(z)
+		elif hatch and end > 0.0:
+			_hatch_rear_apron(z)
 		elif wagon and end < 0.0:
 			_estate_apron(z)
 		elif engraved_wagon and end > 0.0:
@@ -921,6 +923,25 @@ func _estate_apron(front: float) -> void:
 		var high := top_left if side < 0.0 else top_right
 		var tip := Vector3(side * 0.812, -0.090, front + 0.131)
 		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, -1.0),
+			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
+
+
+func _hatch_rear_apron(rear: float) -> void:
+	# Turn the little bumper into the rear quarters using the original
+	# four triangles. Keep the liftgate and light clusters separate.
+	var low_left := Vector3(-0.618, -0.157, rear + 0.020)
+	var low_right := Vector3(0.618, -0.157, rear + 0.020)
+	var top_left := Vector3(-0.664, -0.038, rear + 0.022)
+	var top_right := Vector3(0.664, -0.038, rear + 0.022)
+	var crest := Color("#62635a")
+	var lower := TRIM.darkened(0.075)
+	_tinted_quad([low_left, low_right, top_right, top_left],
+		PackedColorArray([lower, lower, crest, crest]), Vector3.BACK)
+	for side: float in [-1.0, 1.0]:
+		var low := low_left if side < 0.0 else low_right
+		var high := top_left if side < 0.0 else top_right
+		var tip := Vector3(side * 0.756, -0.104, rear - 0.104)
+		_triangle(low, tip, high, lower, Vector3(side, 0.0, 1.0),
 			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
 
 
