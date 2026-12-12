@@ -227,9 +227,13 @@ func _verify_delivery_front_bumper() -> bool:
 	var triangle_count := 0
 	var rear_faces := 0
 	var loading_tread_faces := 0
+	var grille_faces := 0
 	for i in range(0, indices.size(), 3):
 		var eligible := true
 		var rear_eligible := true
+		var grille_eligible := true
+		var grille_near := INF
+		var grille_far := -INF
 		var corner := -1
 		for j in 3:
 			var k := indices[i + j]
@@ -238,8 +242,14 @@ func _verify_delivery_front_bumper() -> bool:
 				uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
 			rear_eligible = rear_eligible and p.z > 1.822 and p.z <= 1.849 and p.y > -0.158 and p.y < -0.037 and \
 				absf(p.x) < 0.721 and uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
+			grille_eligible = grille_eligible and absf(p.x) < 0.419 and p.y > 0.012 and p.y < 0.118 and \
+				p.z > -1.881 and p.z < -1.867 and uv[k].is_equal_approx(Glass.SOLID_UV)
+			grille_near = minf(grille_near, p.z)
+			grille_far = maxf(grille_far, p.z)
 			if absf(p.x) > 0.80 and p.z > -1.74 and p.z < -1.69 and signf(p.x) * normals[k].x > 0.55:
 				corner = 0 if p.x < 0.0 else 1
+		if grille_eligible and grille_far - grille_near > 0.010 and grille_far - grille_near < 0.012:
+			grille_faces += 1
 		if eligible:
 			triangle_count += 1
 			if corner >= 0:
@@ -250,6 +260,8 @@ func _verify_delivery_front_bumper() -> bool:
 			if n.dot(Vector3.UP) > 0.40 and n.dot(Vector3.BACK) > 0.45:
 				loading_tread_faces += 1
 	body.free()
+	if grille_faces != 2:
+		return _fail("The delivery grille lip must keep its two angled triangles.")
 	if rear_faces != 4 or loading_tread_faces != 2:
 		return _fail("The delivery van needs a folded loading tread in its original four rear bumper triangles.")
 	if triangle_count != 4 or corners != Vector2i.ONE:
@@ -257,6 +269,7 @@ func _verify_delivery_front_bumper() -> bool:
 	print("Delivery bumper: left and right returns, unchanged single surface and 782 triangles.")
 	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
 	print("GSA_OTA_DELIVERY_REAR_TREAD_PASS")
+	print("GSA_OTA_DELIVERY_GRILLE_RETURN_PASS")
 	return true
 
 
