@@ -40,6 +40,22 @@ jobs:
           mkdir -p evidence/street
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Verify the surveyor is dressed on the first rendered Street frame
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          export GSA_OTA_FIRST_FRAME_PNG="$PWD/evidence/street-first-frame.png"
+          timeout 60s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --path game --script res://tests/street_first_skin_frame_smoke.gd 2>&1 | tee evidence/street-first-frame.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/street-first-frame.log
+          grep -Eq '^GSA_OTA_FIRST_SKIN_FRAME_PASS (1[89]|2[0-4])/24$' evidence/street-first-frame.log
+          test -s "$GSA_OTA_FIRST_FRAME_PNG"
       - name: Render the street route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
