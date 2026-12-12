@@ -9,6 +9,7 @@ const Street = preload("res://street/street.gd")
 const WardrobeGrain = preload("res://street/street_wardrobe.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
+const SurveyLamps = preload("res://tests/survey_lamp_contract.gd")
 const SatchelCheck = preload("res://tests/street_satchel_check.gd")
 
 var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
@@ -167,19 +168,6 @@ func _verify_resident_endpoint_footfalls(resident: Pedestrian, marker: String) -
 	print("GSA_OTA_%s_ENDPOINT_FOOTFALLS_PASS %.3f mm across %d heel/toe samples" % [marker, worst * 1000.0, checked])
 	return true
 
-
-func _reverse_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
-	# Keep the original disabled variant until the first reverse, then
-	# preserve the same shader and set zero energy when the lamp is off.
-	return lamps.emission_enabled == primed and is_equal_approx(
-		lamps.emission_energy_multiplier, energy if primed else 1.12)
-
-
-func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
-	# The original unlit feature set stays in place until the first press.
-	# After that, zero energy turns the lamp off without changing that feature set.
-	return lamps.emission_enabled == primed and is_equal_approx(
-		lamps.emission_energy_multiplier, energy if primed else 1.35)
 
 func _verify_first_frontage_indexing() -> bool:
 	var street := current_scene as Street
@@ -4329,27 +4317,15 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		await physics_frame
 	if not left_contact:
 		return _fail("The left turn did not keep both driver palms on the wheel")
-	var left := car.get_node_or_null("LeftBrakeLens") as MeshInstance3D
-	var right := car.get_node_or_null("RightBrakeLens") as MeshInstance3D
-	if left == null or right == null:
-		return _fail("The survey car is missing its rear brake lenses")
-	var lamps := left.material_override as StandardMaterial3D
-	if lamps == null or right.material_override != lamps or not _brake_lenses_match(lamps, 0.0, false):
-		return _fail("The rear lenses must start unlit and work together")
-	var left_reverse := car.get_node_or_null("LeftReverseLens") as MeshInstance3D
-	var right_reverse := car.get_node_or_null("RightReverseLens") as MeshInstance3D
-	if left_reverse == null or right_reverse == null:
-		return _fail("The survey car is missing its reverse lenses")
-	var reversing := left_reverse.material_override as StandardMaterial3D
-	if reversing == null or right_reverse.material_override != reversing or not _reverse_lenses_match(reversing, 0.0, false):
-		return _fail("Reverse lenses must start unlit and work together")
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 0.0):
+		return _fail("Both rear lamp pairs must start unlit on the existing fleet program")
 	var start := car.position
 	_key(KEY_W, true)
 	for frame in range(90):
 		await physics_frame
 	if car.position.z > start.z - 4.0 or car.speed < 5.0:
 		return _fail("Car failed to accelerate on the road")
-	if not _reverse_lenses_match(reversing, 0.0, false):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		return _fail("Driving forward lit the reverse lenses")
 	await _tap(KEY_E)
 	if not car.occupied:
@@ -4388,18 +4364,18 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Chase camera lost the car")
 	for frame in range(3):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 0.0, false):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0):
 		return _fail("Coasting illuminated the brake lenses")
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 1.35) or car.speed <= 0.0:
+	if not SurveyLamps.pair_matches(car, "Brake", 1.35) or car.speed <= 0.0:
 		return _fail("Brake lenses did not light while slowing")
 	for frame in range(75):
 		await physics_frame
 	if scrub.volume_db > -55.0:
 		return _fail("Corner scrub is audible at a stop")
-	if not is_zero_approx(car.speed) or not _brake_lenses_match(lamps, 1.35):
+	if not is_zero_approx(car.speed) or not SurveyLamps.pair_matches(car, "Brake", 1.35):
 		return _fail("The car must stop with the brake lenses still lit")
 	if not is_zero_approx(car._driver._body.rotation.z) or not _verify_wheel_grip(car):
 		return _fail("The driver failed to settle back into the seat after the corner")
@@ -4409,7 +4385,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	for frame in range(3):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 0.0) or not is_zero_approx(car.speed):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not is_zero_approx(car.speed):
 		return _fail("Releasing the brake did not turn the lenses off at rest")
 	print("GSA_OTA_BRAKE_LENSES_PASS")
 	if not await _capture("chase-camera"):
@@ -4431,12 +4407,12 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if not _reverse_lenses_match(reversing, 0.0, false) or not is_zero_approx(car.speed):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not is_zero_approx(car.speed):
 		return _fail("Reverse lenses lit without reversing")
 	_key(KEY_SPACE, false)
 	for frame in range(12):
 		await physics_frame
-	if not _reverse_lenses_match(reversing, 1.12) or not _brake_lenses_match(lamps, 0.0) or car.speed >= -0.25:
+	if not SurveyLamps.pair_matches(car, "Reverse", 1.12) or not SurveyLamps.pair_matches(car, "Brake", 0.0) or car.speed >= -0.25:
 		return _fail("Reverse lenses did not distinguish backing up from braking")
 	if not await _capture("reversing"):
 		return false
@@ -4444,7 +4420,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(30):
 		await physics_frame
-	if not is_zero_approx(car.speed) or not _reverse_lenses_match(reversing, 0.0) or not _brake_lenses_match(lamps, 1.35):
+	if not is_zero_approx(car.speed) or not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not SurveyLamps.pair_matches(car, "Brake", 1.35):
 		return _fail("The reverse lenses did not turn off at a braked stop")
 	_key(KEY_SPACE, false)
 	print("GSA_OTA_REVERSE_LENSES_PASS")
@@ -4457,9 +4433,9 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if car.occupied or not walker.visible or car._driver.visible or not walker.is_physics_processing():
 		return _fail("The driver representation stayed visible after leaving the car")
 	print("GSA_OTA_SEATED_SURVEYOR_PASS")
-	if not _brake_lenses_match(lamps, 0.0):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0):
 		return _fail("The brake lenses stayed lit after leaving the car")
-	if not _reverse_lenses_match(reversing, 0.0):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		return _fail("The reverse lenses stayed lit after leaving the car")
 	if engine.playing or scrub.playing:
 		return _fail("Vehicle sound stayed active after car exit")

@@ -21,6 +21,7 @@ script = ExtResource("2")
 [node name="SurveyCar" type="CharacterBody3D" parent="."]
 position = Vector3(-22, 0.67, 21)
 script = ExtResource("3")
+wait_for_depot_fleet_finish = true
 
 [node name="Camera" type="Camera3D" parent="."]
 current = true

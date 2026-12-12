@@ -5,6 +5,8 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D front_cabin : source_color, filter_linear_mipmap, repeat_disable;
 instance uniform bool traffic_front_cabin = false;
+instance uniform vec4 survey_lens_light : source_color = vec4(0.0);
+instance uniform float survey_lens_energy = 0.0;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
 instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
@@ -138,7 +140,8 @@ void fragment() {
 	}
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
-	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
+	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a)
+		+ survey_lens_light.rgb * survey_lens_energy;
 	// Authored 1980s/90s freight mark painted only on this opaque side stamping.
 	// The mark needs no transforms, simulation state or extra material draw.
 	if (cargo_live_role && abs(cargo_original.w)>0.98 && abs(cargo_original.x)>0.62 &&
