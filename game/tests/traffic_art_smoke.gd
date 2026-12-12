@@ -1113,6 +1113,15 @@ func _verify_live_front_cabins() -> bool:
 		return _fail("The parked wagon must not opt into the moving dashboard")
 	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader):
 		return false
+	for side: float in [-1.0, 1.0]:
+		var tip := Vector3(side * 0.775, -0.085, 1.808)
+		var corner_found := false
+		for point in parked.mesh.get_faces():
+			if point.is_equal_approx(tip):
+				corner_found = true
+				break
+		if not corner_found:
+			return _fail("Parked wagon rear bumper must turn back into both original corners")
 	var pickup := current_scene.get_node_or_null("DepotServicePickup/ServicePickupBody") as MeshInstance3D
 	var pickup_finish := pickup.material_override as StandardMaterial3D if pickup != null else null
 	if pickup_finish == null or pickup_finish.albedo_texture != Glass.atlas():
