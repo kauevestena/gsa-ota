@@ -529,6 +529,14 @@ func _finish_pace_shoes(delta: float) -> void:
 			trial.origin.y += toe_off
 			if _avatar.hold_jog_shoe(side, trial):
 				continue
+		# A fast swing can skim the road while the stride shortens.
+		# Lift the unplanted shoe without dragging its horizontal target
+		# backward and forcing a catch-up jump on the very next tick.
+		if not _in_stance[side] and from.distance_to(to) >= 5.4 * delta:
+			var early_lift := target
+			early_lift.origin.y += 0.014
+			if _avatar.hold_jog_shoe(side, early_lift):
+				continue
 		var lo := 0.0
 		var hi := 1.0
 		for repeat in 7:

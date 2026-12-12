@@ -153,3 +153,5 @@ Break up the flat rear canvas below the surveyor’s notebook pocket with soft, 
 Give the surveyor’s trouser fabric a soft knee break and lightly worn shins instead of unbroken blocks of color. Paint the front and rear shading in the existing mipmapped atlas without changing the silhouette, cuffs, cargo pockets, or how the cloth fits inside the car.
 
 Give the moving compact a pressed lip above the dark front intake, with the lower edge turned toward the slot. Preserve the existing intake opening, lamps, bumper, tire envelope and traffic motion. Review the front from the ordinary walking view in sun and shade.
+
+During jog-to-walk, keep an airborne heel clear on a fast shortening step. Let it lift slightly without dragging the foot backward or forcing a catch-up hop on the next step. Keep the supporting shoe, movement and camera unchanged. Check ordinary forward and sideways keyboard approaches.
