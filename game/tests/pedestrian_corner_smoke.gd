@@ -34,6 +34,8 @@ func _run() -> void:
 	var stage := 0
 	var readable := 0
 	var eyes_first := false
+	var gaze_frames := 0
+	var peak_gaze_pitch := 0.0
 	var head_lead := 0.0
 	var settle_yaw := INF
 	var clip_start := -1
@@ -52,6 +54,12 @@ func _run() -> void:
 		var in_view := _readable(walker, camera, feet, head, depth)
 		if in_view:
 			readable += 1
+			if absf(model._body.rotation.x) > 0.09:
+				# At walking pace the jacket can lean into the stride; the
+				# head should not carry that steep pitch onto the eyes.
+				var look: Vector3 = -model._head_pivot.global_basis.z.normalized()
+				peak_gaze_pitch = maxf(peak_gaze_pitch, absf(asin(clampf(look.y, -1.0, 1.0))))
+				gaze_frames += 1
 			if absf(heading) < 0.02 and where.z > CORNER.z:
 				eyes_first = eyes_first or (model._eye_step <= -2 and absf(head_yaw) < deg_to_rad(6.0))
 				head_lead = maxf(head_lead, head_yaw)
@@ -102,6 +110,12 @@ func _run() -> void:
 		_fail("No eyes-first anticipation, insufficient head lead, or gaze held after the turn: %s, %.1f°, %.1f°" %
 			[eyes_first, rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
 		return
+	if gaze_frames < 12 or peak_gaze_pitch > deg_to_rad(4.0):
+		_fail("Walking gaze did not stay steady above the leaning torso: %d frames, %.2f degrees" %
+			[gaze_frames, rad_to_deg(peak_gaze_pitch)])
+		return
+	print("GSA_OTA_TRACK_GAZE_PASS %d readable frames, max pitch %.2f degrees." %
+		[gaze_frames, rad_to_deg(peak_gaze_pitch)])
 	print("Eyes led the turn, head led the body %.1f°, and settled within %.1f°." %
 		[rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
 	if DisplayServer.get_name() == "headless" and not await _verify_corner_waits(walker, resident):
