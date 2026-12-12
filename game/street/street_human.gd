@@ -1669,6 +1669,19 @@ func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: in
 	hold_jog_shoe(1, right)
 
 
+# Momentary upper-body anticipation on an ordinary turnaround. The
+# two-foot handover, local gaze, route frame and support solver stay fixed.
+func display_quilted_turn_lead(phase: float, direction: float) -> void:
+	if phase <= 0.0 or phase >= 1.0 or is_zero_approx(direction):
+		return
+	var lead := 0.23 * sin(TAU * phase) * sin(PI * phase) * direction
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	_body.rotation.y += lead
+	_body.position += before - _body.basis * waist
+	_fit_waist()
+
+
 func jog_support_drop(side: int, pose: Transform3D) -> float:
 	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
 	var budget := THIGH + SHIN - 0.004
