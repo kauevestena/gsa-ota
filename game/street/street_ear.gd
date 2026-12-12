@@ -1,4 +1,6 @@
 extends RefCounted
+
+const HeadDetailBank = preload("res://street/street_head_detail_bank.gd")
 ## Original pinna in head-local metres. The attachment sits inside the head;
 ## the helix, recessed bowl, tragus and rounded lobe are one surface.
 
@@ -31,7 +33,8 @@ static func mesh_pair(character: int, skin: Color) -> ArrayMesh:
 	if not _ear_surfaces.has(key):
 		if _ear_surfaces.size() >= EAR_SURFACE_LIMIT:
 			_ear_surfaces.erase(_ear_surfaces.keys()[0])
-		_ear_surfaces[key] = _paired_arrays(character, skin)
+		var baked := HeadDetailBank.take_ears(key)
+		_ear_surfaces[key] = _paired_arrays(character, skin) if baked.is_empty() else baked
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ear_surfaces[key])
 	return mesh
