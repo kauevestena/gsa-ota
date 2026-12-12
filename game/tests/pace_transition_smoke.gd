@@ -8,6 +8,8 @@ const AmbientTraffic = preload("res://street/ambient_car.gd")
 func _run() -> void:
 	if not await _live_boot_edges():
 		return
+	if not await _live_swing_release():
+		return
 	if not await _live_recovery_floor():
 		return
 	if not await _live_opening_plant():
@@ -201,6 +203,46 @@ func _live_boot_edges() -> bool:
 		_fail("The rendered boot pierced the asphalt by %.2f mm" % [-lowest * 1000.0])
 		return false
 	print("GSA_OTA_VISIBLE_BOOT_EDGE_PASS %.3f mm lowest visible vertex" % [lowest * 1000.0])
+	return true
+
+
+func _live_swing_release() -> bool:
+	# The second airborne sample is a fast, near-ground advance at this
+	# ordinary pace-change phase. Verify its visible heel and descent in
+	# front and profile, without relocating the player or muting traffic.
+	const HEEL_POINT := Vector3(0, -StreetHuman.SOLE_HEIGHT, 0.069)
+	for direction: Key in [KEY_W, KEY_D]:
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		current_scene.get_node("Center/Content/Street").pressed.emit()
+		await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		_press([direction], true)
+		Input.flush_buffered_events()
+		for frame in 88:
+			await physics_frame
+		_press([KEY_SHIFT], true)
+		Input.flush_buffered_events()
+		var shoe: MeshInstance3D = walker._avatar._shoes[1]
+		var arrivals := PackedVector3Array()
+		var floors := PackedFloat32Array()
+		for frame in 5:
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+				_fail("The release witness did not stay on the ordinary walking camera and pavement")
+				return false
+			arrivals.append(shoe.to_global(HEEL_POINT))
+			floors.append(walker._avatar.global_position.y)
+		_press([direction, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		var clearance := arrivals[2].y - floors[2]
+		var recovery := Vector2(arrivals[4].x - arrivals[3].x, arrivals[4].z - arrivals[3].z).length()
+		if clearance < 0.021 or clearance > 0.035 or recovery > 0.104:
+			_fail("The swinging heel skimmed or caught up: %.2f mm above road, %.2f mm recovery" %
+				[clearance * 1000.0, recovery * 1000.0])
+			return false
+	print("GSA_OTA_PACE_SWING_RELEASE_PASS")
 	return true
 
 

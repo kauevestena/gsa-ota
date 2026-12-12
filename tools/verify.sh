@@ -309,6 +309,7 @@ done
 run pace-transition.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pace_transition_smoke.gd
 grep -Fxq 'GSA_OTA_PACE_SOLE_SETTLE_PASS' "$evidence/pace-transition.log"
 grep -Fxq 'GSA_OTA_PACE_TRANSITION_PASS' "$evidence/pace-transition.log"
+grep -Fxq 'GSA_OTA_PACE_SWING_RELEASE_PASS' "$evidence/pace-transition.log"
 run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_QUILTED_TURN_LEAD_PASS' "$evidence/pedestrian-yield.log"
