@@ -44,7 +44,9 @@ const FRONTAGE_FACE_CORNERS := [[4, 7, 5, 6], [1, 2, 0, 3], [5, 3, 1, 7],
 	[0, 6, 4, 2], [6, 3, 7, 2], [0, 5, 1, 4]]
 const FRONTAGE_FACE_NORMALS := [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT,
 	Vector3.LEFT, Vector3.UP, Vector3.DOWN]
-static var _frontage_arrays: Dictionary = {}
+# The ordered geometry is immutable. Keep only the bounded ArrayMesh, not a
+# second copy of its source arrays. Materials and instances remain scene-local.
+static var _frontage_meshes: Dictionary = {}
 static var _frontage_bytes := 0
 
 var _active_viewport: Viewport
@@ -1071,9 +1073,7 @@ func _flush_building_batch(building: Node3D) -> void:
 	for key in _batch_buckets:
 		var bucket: Dictionary = _batch_buckets[key]
 		var geometry := MeshInstance3D.new()
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _frontage_samples(bucket["boxes"]))
-		geometry.mesh = mesh
+		geometry.mesh = _frontage_mesh(bucket["boxes"])
 		geometry.material_override = bucket["mat"]
 		if not bucket["shadow"]:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1126,27 +1126,24 @@ static func _decode_frontage_preset(encoded: PackedByteArray) -> Dictionary:
 	return decoded
 
 
-func _frontage_samples(boxes: Array) -> Array:
-	# Only retain raw CPU arrays, keyed by exact ordered box transforms,
-	# sizes, and UV scales. The visible mesh/material stays scene-local.
-	if _frontage_arrays.has(boxes):
-		return _frontage_arrays[boxes]["arrays"]
-	var arrays: Array
-	if _frontage_preset.has(boxes):
-		arrays = _frontage_preset[boxes]
-	else:
-		arrays = _indexed_frontage_boxes(boxes)
+func _frontage_mesh(boxes: Array) -> ArrayMesh:
+	if _frontage_meshes.has(boxes):
+		return _frontage_meshes[boxes]["mesh"]
+	var arrays: Array = _frontage_preset[boxes] if _frontage_preset.has(boxes) else _indexed_frontage_boxes(boxes)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var bytes: int = (arrays[Mesh.ARRAY_VERTEX].size() + arrays[Mesh.ARRAY_NORMAL].size()) * 12 \
 		+ arrays[Mesh.ARRAY_TEX_UV].size() * 8 + arrays[Mesh.ARRAY_INDEX].size() * 4
 	if bytes > FRONTAGE_SAMPLE_BYTES:
-		return arrays
-	while _frontage_arrays.size() >= FRONTAGE_BATCH_LIMIT or _frontage_bytes + bytes > FRONTAGE_SAMPLE_BYTES:
-		var oldest: Array = _frontage_arrays.keys()[0]
-		_frontage_bytes -= _frontage_arrays[oldest]["bytes"]
-		_frontage_arrays.erase(oldest)
-	_frontage_arrays[boxes] = {"arrays": arrays, "bytes": bytes}
+		return mesh
+	while _frontage_meshes.size() >= FRONTAGE_BATCH_LIMIT or _frontage_bytes + bytes > FRONTAGE_SAMPLE_BYTES:
+		var oldest: Array = _frontage_meshes.keys()[0]
+		_frontage_bytes -= _frontage_meshes[oldest]["bytes"]
+		_frontage_meshes.erase(oldest)
+	_frontage_meshes[boxes] = {"mesh": mesh, "bytes": bytes}
 	_frontage_bytes += bytes
-	return arrays
+	return mesh
+
 
 func _indexed_frontage_boxes(boxes: Array) -> Array:
 	var used: Dictionary[Vector3, bool] = {}
