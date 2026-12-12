@@ -32,7 +32,8 @@ var occupied := false:
 			_reverse_look = 0.0
 		if _driver != null:
 			_driver.visible = value
-var body_paint := "#61755b"
+const DEFAULT_BODY_PAINT := "#61755b"
+var body_paint := DEFAULT_BODY_PAINT
 var show_survey_mount := true
 var speed := 0.0
 var steering_yaw_rate := 0.0
@@ -56,6 +57,11 @@ var _brake_lamps_on := false
 var _reverse_lenses := StandardMaterial3D.new()
 var _reverse_lamps_on := false
 var _part_materials: Dictionary = {}
+# Fixed art resources only: the scene still creates every visual node,
+# transform, material override and collider independently on every entry.
+static var _receiver_mesh: ArrayMesh
+static var _default_fenders_mesh: ArrayMesh
+static var _default_mirror_meshes: Dictionary[float, ArrayMesh] = {}
 var _body_surface: SurfaceTool
 var _door_surfaces: Array[SurfaceTool] = []
 
@@ -170,6 +176,21 @@ func _roof_triangle(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
 func _build_survey_receiver() -> void:
 	# This housing is only the visible receiver. SURVEY_MOUNT remains the
 	# observation origin and the crossbar and vehicle collision are unchanged.
+	if _receiver_mesh == null:
+		_receiver_mesh = _author_receiver_mesh()
+	var art := _receiver_mesh
+	var housing := MeshInstance3D.new()
+	housing.name = "SurveyReceiverHousing"
+	housing.position = SURVEY_MOUNT
+	housing.mesh = art
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.roughness = 0.76
+	housing.material_override = finish
+	add_child(housing)
+
+
+func _author_receiver_mesh() -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lower := _horizontal_octagon(0.097, 0.070, -0.060, 0.020)
@@ -188,15 +209,7 @@ func _build_survey_receiver() -> void:
 		_receiver_cap_triangle(mesh, lower[j], lower[i], Vector3.DOWN, shell.darkened(0.22))
 		_receiver_cap_triangle(mesh, crown[i], crown[j], Vector3.UP, shell.lightened(0.09))
 	mesh.index()
-	var housing := MeshInstance3D.new()
-	housing.name = "SurveyReceiverHousing"
-	housing.position = SURVEY_MOUNT
-	housing.mesh = mesh.commit()
-	var finish := StandardMaterial3D.new()
-	finish.vertex_color_use_as_albedo = true
-	finish.roughness = 0.76
-	housing.material_override = finish
-	add_child(housing)
+	return mesh.commit()
 
 
 func _horizontal_octagon(x: float, z: float, y: float, clip: float) -> PackedVector3Array:
@@ -928,6 +941,25 @@ func _bonnet_point(x: float, t: float, front: float, rear: float, half: float, h
 
 
 func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
+	var canonical := (body_paint == DEFAULT_BODY_PAINT
+		and lower == Vector4(0.79, 1.83, -0.28, 0)
+		and upper == Vector4(0.88, 1.91, 0.08, 0) and paint == _lower_work_paint())
+	var art: ArrayMesh = _default_fenders_mesh if canonical else null
+	if art == null:
+		art = _author_fenders_mesh(lower, upper, paint)
+		if canonical:
+			_default_fenders_mesh = art
+	var fenders := MeshInstance3D.new()
+	fenders.name = "SurveyWheelFenders"
+	fenders.mesh = art
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.80
+	fenders.material_override = material
+	add_child(fenders)
+
+
+func _author_fenders_mesh(lower: Vector4, upper: Vector4, paint: Color) -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var liner := Color("#3a4037")
@@ -960,14 +992,7 @@ func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
 					axle - (p.z + q.z) * 0.5)
 				_rear_quad(mesh, p, p + inward, q + inward, q, liner, into_opening)
 	mesh.index()
-	var fenders := MeshInstance3D.new()
-	fenders.name = "SurveyWheelFenders"
-	fenders.mesh = mesh.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.80
-	fenders.material_override = material
-	add_child(fenders)
+	return mesh.commit()
 
 
 func _wheel_arch_point(side: float, axle: float, radius: float, angle: float,
@@ -1061,6 +1086,25 @@ func _door_skin_point(side: float, bottom: Vector4, middle: Vector4, upper: Vect
 
 
 func _build_door_mirror(hinge: Node3D, side: float) -> void:
+	var canonical := body_paint == DEFAULT_BODY_PAINT and absf(side) == 1.0
+	var art: ArrayMesh = _default_mirror_meshes.get(side) if canonical else null
+	if art == null:
+		art = _author_mirror_mesh(side)
+		if canonical:
+			_default_mirror_meshes[side] = art
+	var mirror := MeshInstance3D.new()
+	mirror.name = "DoorMirror"
+	mirror.position = -hinge.position
+	mirror.mesh = art
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.roughness = 0.72
+	mirror.material_override = material
+	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hinge.add_child(mirror)
+
+
+func _author_mirror_mesh(side: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Old block: x 0.695–0.925, y 0.295–0.405, z -0.735–-0.585.
@@ -1091,16 +1135,7 @@ func _build_door_mirror(hinge: Node3D, side: float) -> void:
 	_octagon_cap(surface, nose, shell.darkened(0.09), Vector3.FORWARD)
 	_octagon_cap(surface, lens, Color("#8b9b96"), Vector3.BACK)
 	surface.index()
-	var mirror := MeshInstance3D.new()
-	mirror.name = "DoorMirror"
-	mirror.position = -hinge.position
-	mirror.mesh = surface.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.72
-	mirror.material_override = material
-	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hinge.add_child(mirror)
+	return surface.commit()
 
 
 func _mirror_ring(side: float, x: float, y: float, dx: float, dy: float, z: float,
