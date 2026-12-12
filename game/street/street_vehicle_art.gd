@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 524632
-const FLEET_BANK_PACKED_SIZE := 43989
-const FLEET_BANK_SHA256 := "392ebaa7d46200f4a05e0aa7ba8a848f57257219952422ed6c9cd9b59a60b76b"
+const FLEET_BANK_RAW_SIZE := 524856
+const FLEET_BANK_PACKED_SIZE := 44013
+const FLEET_BANK_SHA256 := "44e0cf71ff0bad308b4cdebe5e19ab1b24746ea96b65066fcc690d40cc86eae2"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -113,7 +113,7 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 		_delivery_cabin(paint.lerp(Color("#c9b69a"), 0.78))
 	else:
 		_greenhouse(hatch, wagon)
-	_fascia(hatch, wagon, delivery)
+	_fascia(hatch, wagon, delivery, engraved_wagon)
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
@@ -795,7 +795,7 @@ func _compact_post_point(point: Vector3) -> Vector3:
 	return point + Vector3.BACK * lerpf(sill_shift, 0.056, height)
 
 
-func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
+func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> void:
 	var front := -1.866 if hatch else -1.936
 	var rear := 1.826 if hatch else 1.936
 	var lip := 0.719 if hatch else 0.752
@@ -812,6 +812,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool) -> void:
 			_hatch_bumper_front(z)
 		elif wagon and end < 0.0:
 			_estate_apron(z)
+		elif engraved_wagon and end > 0.0:
+			_estate_rear_apron(z)
 		else:
 			_flat_panel(-lip, lip, -0.157, -0.056, z + end * 0.020, TRIM, forward)
 			_flat_panel(-lip * 0.97, lip * 0.97, -0.067, -0.038, z + end * 0.022, Color("#62635a"), forward)
@@ -917,6 +919,24 @@ func _estate_apron(front: float) -> void:
 		var high := top_left if side < 0.0 else top_right
 		var tip := Vector3(side * 0.812, -0.090, front + 0.131)
 		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, -1.0),
+			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
+
+
+func _estate_rear_apron(rear: float) -> void:
+	# The rear protection wraps into the lower corners as molded plastic.
+	# Replace, rather than stack over, the original four fascia triangles.
+	var lower_left := Vector3(-0.646, -0.157, rear + 0.020)
+	var lower_right := Vector3(0.646, -0.157, rear + 0.020)
+	var upper_right := Vector3(0.694, -0.040, rear + 0.022)
+	var upper_left := Vector3(-0.694, -0.040, rear + 0.022)
+	var crest := Color("#62635a")
+	_tinted_quad([lower_left, lower_right, upper_right, upper_left],
+		PackedColorArray([TRIM, TRIM, crest, crest]), Vector3.BACK)
+	for side: float in [-1.0, 1.0]:
+		var lower := lower_left if side < 0.0 else lower_right
+		var upper := upper_left if side < 0.0 else upper_right
+		var tip := Vector3(0.775 * side, -0.085, rear - 0.128)
+		_triangle(lower, tip, upper, TRIM, Vector3(side, 0.0, 1.0),
 			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
 
 
