@@ -17,6 +17,7 @@ var _hud: Dictionary = {}
 var _may_idle := false
 var _idle_override := false
 var _saved_sleep := 0
+var _input_wake_ticks := 0
 
 
 func _ready() -> void:
@@ -65,13 +66,24 @@ func _exit_tree() -> void:
 	_set_idle(false)
 
 
+func _input(event: InputEvent) -> void:
+	# Resume normal drawing on receipt of a practice key, not one physics
+	# tick later. Let that input's camera or HUD update reach the window.
+	if not _may_idle or not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.physical_keycode in KEYS.values():
+		_input_wake_ticks = 2
+		_set_idle(false)
+
+
 func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("survey_menu"):
 		_set_idle(false)
 		get_tree().change_scene_to_file("res://Title.tscn")
 		return
 	var input := Input.get_vector("survey_west", "survey_east", "survey_south", "survey_north")
-	_set_idle(input == Vector2.ZERO)
+	_set_idle(input == Vector2.ZERO and _input_wake_ticks == 0)
+	_input_wake_ticks = maxi(_input_wake_ticks - 1, 0)
 	var previous_east := _east
 	var previous_north := _north
 	var previous := Vector2(_east, _north)
