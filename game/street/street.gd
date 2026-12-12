@@ -134,6 +134,12 @@ func _ready() -> void:
 	_raw_grain = null
 	_raw_grain_bytes = PackedByteArray()
 	_grain_ramp = null
+	# The new Street viewport can present before the deferred skin upload.
+	# Send the initialized pose to the renderer now, without ticking the world,
+	# waiting a frame, or synchronizing the whole render thread.
+	if DisplayServer.get_name() != "headless":
+		for rig: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+			rig.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
 			var torso_source: Script = StreetHuman
