@@ -1116,7 +1116,7 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	var waist := Vector3.UP * HIP_HEIGHT
 	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
-	if not surveyor and variant == 1:
+	if not surveyor and (variant == 1 or variant == 3):
 		_leg_rig.position.z = 0.0
 	# Counterpose the hips at footfall, then solve each leg back onto its
 	# original shoe target so load transfer cannot yaw or drag the soles.
@@ -1182,8 +1182,8 @@ func _route_stance_anchor(touch: float, cycles: float, middle: float) -> float:
 func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float) -> bool:
 	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
 	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
-	if not surveyor and variant == 1:
-		var shift := _commuter_endpoint_shift(left, right, cycle, cycles)
+	if not surveyor and (variant == 1 or variant == 3):
+		var shift := _route_endpoint_shift(left, right, cycle, cycles)
 		if not is_zero_approx(shift):
 			# Balance between the existing targets before the short turnaround
 			# steps run out of leg reach. Neither target follows the pelvis.
@@ -1207,7 +1207,7 @@ func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float
 	return hold_jog_shoe(0, left) and hold_jog_shoe(1, right)
 
 
-func _commuter_endpoint_shift(left: Transform3D, right: Transform3D, cycle: float, cycles: float) -> float:
+func _route_endpoint_shift(left: Transform3D, right: Transform3D, cycle: float, cycles: float) -> float:
 	var edge := minf(cycle - ROUTE_ENDPOINT_PHASE, cycles + ROUTE_ENDPOINT_PHASE - cycle)
 	var weight := smoothstep(0.17, 0.41, edge) * (1.0 - smoothstep(0.70, 1.02, edge))
 	if weight <= 0.0:
