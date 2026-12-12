@@ -1297,6 +1297,24 @@ func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) 
 		return _fail("Keep real headrests low and remove the false high silhouette on both panes")
 	if empty.get_pixel(11, 8) != original.get_pixel(11, 8) or empty.get_pixel(84, 8) != original.get_pixel(84, 8):
 		return _fail("Do not change the parked wagon's baked sky reflection")
+	var surfaces := parked.mesh.surface_get_arrays(0)
+	var vertices := surfaces[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := surfaces[Mesh.ARRAY_COLOR] as PackedColorArray
+	var count := Vector2i.ZERO
+	var contrast := 0.0
+	for i in vertices.size():
+		var v := vertices[i]
+		if absf(v.y - 0.11) > 0.0001 or absf(v.z) > 1.0 or absf(v.x) < 0.84:
+			continue
+		var warm := colors[i].r - colors[i].b
+		if warm < 0.10:
+			count.x += 1
+			contrast += warm
+		else:
+			count.y += 1
+	if mini(count.x, count.y) < 2 or contrast / float(count.x) > 0.082:
+		return _fail("The parked wagon needs distinct graphite protection below its warm door shoulders")
+	print("GSA_OTA_PARKED_WAGON_LOWER_CLADDING_PASS")
 	print("Parked wagon vacant panes: front %.3f and side %.3f brighter at the old head." %
 		[front_head, side_head])
 	print("GSA_OTA_PARKED_WAGON_EMPTY_GLASS_PASS")
