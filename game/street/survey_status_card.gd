@@ -11,11 +11,132 @@ const PAD_T := 6.0
 const PAD_B := 8.0
 const LINE_LIMIT := 4
 
+
+class CoverageLine extends Label:
+	# Only the built-in left-to-right coverage row uses this cache.
+	# Keep the glyphs returned by TextServer, not guessed character widths.
+	const PIECE_LIMIT := 64
+	const ROW := "^A [■□]{4}  B [■□]{4}  C [■□]{4}  ·  [0-9]{1,2}/12 m²  ·  RMSE (—|[0-9]+[.][0-9]{3} m)  ·  (0|400) Coords$"
+	var _grammar: RegEx
+	var _pieces: Dictionary = {}
+	var _active: Array[Array] = []
+	var _ascent := 0.0
+	var _font: Font
+	var _last_row := ""
+	var _measured := Vector2.ZERO
+
+	func set_row(message: String, source: Label) -> Vector2:
+		var font := source.get_theme_font("font")
+		# A screen reader, customized font, outline or shadow uses
+		# the existing Label, including its original static text value.
+		if DisplayServer.accessibility_screen_reader_active() > 0 \
+				or font != ThemeDB.get_default_theme().get_font("font", "Label") \
+				or source.get_theme_font_size("font_size") != FONT_SIZE \
+				or source.get_theme_constant("outline_size") != 0 \
+				or source.get_theme_color("font_shadow_color").a != 0.0:
+			return Vector2.ZERO
+		if _font != font:
+			reset()
+			_font = font
+		if message == _last_row:
+			return _measured
+		if message.length() > 128:
+			return Vector2.ZERO
+		if _grammar == null:
+			_grammar = RegEx.create_from_string(ROW)
+		if _grammar.search(message) == null:
+			return Vector2.ZERO
+		var parts: Array[String] = [message.substr(0, 8), message.substr(8, 8),
+			message.substr(16, 6), message.substr(22)]
+		var server := TextServerManager.get_primary_interface()
+		if _pieces.is_empty():
+			# Shape the first complete row once, just as the Label did.
+			# Seed the cache by slicing its already shaped buffer.
+			var whole := _shape(message, font)
+			server.shaped_text_get_size(whole.get_rid())
+			var start := 0
+			var seed := {}
+			for part in parts:
+				var slice := server.shaped_text_substr(whole.get_rid(), start, part.length())
+				if not slice.is_valid():
+					return Vector2.ZERO
+				seed[part] = _read_shaped(server, slice)
+				server.free_rid(slice)
+				if seed[part][0].is_empty():
+					return Vector2.ZERO
+				start += part.length()
+			_pieces = seed
+		var missing := 0
+		for part in parts:
+			if not _pieces.has(part):
+				missing += 1
+		if _pieces.size() + missing > PIECE_LIMIT:
+			return Vector2.ZERO
+		var active: Array[Array] = []
+		var ascent := 0.0
+		var descent := 0.0
+		var width := 0.0
+		for part in parts:
+			if not _pieces.has(part):
+				var line := _shape(part, font)
+				var shaped := _read_shaped(server, line.get_rid())
+				if shaped[0].is_empty():
+					return Vector2.ZERO
+				_pieces[part] = shaped
+			var entry: Array = _pieces[part]
+			active.append(entry[0])
+			ascent = maxf(ascent, entry[1])
+			descent = maxf(descent, entry[2])
+			width += entry[3]
+		# Keep the Label accessibility role and the original full text as
+		# its name without asking a second Label to shape the same glyphs.
+		_active = active
+		_ascent = ascent
+		accessibility_name = message
+		_last_row = message
+		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
+		queue_redraw()
+		return _measured
+
+	func reset() -> void:
+		_font = null
+		_last_row = ""
+		_measured = Vector2.ZERO
+		_pieces.clear()
+		_active.clear()
+		hide()
+
+	func _shape(text: String, font: Font) -> TextLine:
+		var line := TextLine.new()
+		line.direction = TextServer.DIRECTION_LTR
+		line.add_string(text, font, FONT_SIZE)
+		return line
+
+	func _read_shaped(server: TextServer, rid: RID) -> Array:
+		var glyphs := server.shaped_text_get_glyphs(rid)
+		var width := 0.0
+		for glyph: Dictionary in glyphs:
+			width += glyph.advance * float(glyph.repeat)
+		return [glyphs, server.shaped_text_get_ascent(rid),
+			server.shaped_text_get_descent(rid), width]
+
+	func _draw() -> void:
+		var server := TextServerManager.get_primary_interface()
+		var x := 0.0
+		for glyphs in _active:
+			for glyph: Dictionary in glyphs:
+				for repeat in int(glyph.repeat):
+					if glyph.font_rid.is_valid():
+						server.font_draw_glyph(glyph.font_rid, get_canvas_item(), glyph.font_size,
+							Vector2(x, _ascent) + glyph.offset, glyph.index, TEXT_COLOR)
+					x += glyph.advance
+
 var text := ""
 var _plate := StyleBoxFlat.new()
 var _empty_plate := StyleBoxEmpty.new()
 var _lines: Array[Label] = []
 var _fallback: Label
+var _coverage: CoverageLine
 var _layout_pending := false
 
 
@@ -36,6 +157,11 @@ func _ready() -> void:
 		line.visible = false
 		add_child(line)
 		_lines.append(line)
+	_coverage = CoverageLine.new()
+	_coverage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_coverage.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_coverage.hide()
+	add_child(_coverage)
 
 
 func show_status(message: String) -> void:
@@ -51,6 +177,8 @@ func _notification(what: int) -> void:
 	if not is_node_ready() or text.is_empty() or _layout_pending:
 		return
 	_layout_pending = true
+	if is_instance_valid(_coverage):
+		_coverage.reset()
 	_layout_status.call_deferred()
 
 
@@ -60,6 +188,7 @@ func _layout_status() -> void:
 	# A different layout direction or extended translations can still use
 	# the original single Label layout rather than a hand-composed paragraph.
 	if is_layout_rtl() or parts.size() > LINE_LIMIT or parts.has(""):
+		_coverage.hide()
 		_show_undivided(text)
 		return
 	if _fallback != null and _fallback.visible:
@@ -67,21 +196,33 @@ func _layout_status() -> void:
 		add_theme_stylebox_override("panel", _plate)
 	var width := 0.0
 	var bottom := PAD_T
+	var uses_coverage := false
 	var spacing := _lines[0].get_theme_constant("line_spacing") + _lines[0].get_theme_constant("paragraph_spacing")
 	for i in _lines.size():
 		var line := _lines[i]
-		line.visible = i < parts.size()
-		if not line.visible:
+		if i >= parts.size():
+			line.hide()
 			continue
-		if line.text != parts[i]:
-			line.text = parts[i]
-		var measured := line.get_combined_minimum_size()
-		line.size = measured
-		line.position = Vector2(PAD_H, bottom)
+		var measured := Vector2.ZERO
+		if i == 1:
+			measured = _coverage.set_row(parts[i], line)
+		if measured != Vector2.ZERO:
+			line.hide()
+			_coverage.position = Vector2(PAD_H, bottom)
+			_coverage.size = measured
+			uses_coverage = true
+		else:
+			line.show()
+			if line.text != parts[i]:
+				line.text = parts[i]
+			measured = line.get_combined_minimum_size()
+			line.size = measured
+			line.position = Vector2(PAD_H, bottom)
 		width = maxf(width, measured.x)
 		bottom += measured.y
 		if i + 1 < parts.size():
 			bottom += spacing
+	_coverage.visible = uses_coverage
 	_fit(Vector2(width + 2.0 * PAD_H, bottom + PAD_B))
 
 
