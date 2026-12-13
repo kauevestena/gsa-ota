@@ -14,6 +14,8 @@ const PANEL_ROW := 32.0
 # The parked work van inherits the vacant glass and uses the otherwise
 # unaddressed sedan door tile. Keep the moving and wagon atlases unchanged.
 const PARKED_CARGO_TILE := Rect2i(72, 100, 52, 24)
+# Keep the distant, mixed atlas samples identical to the legacy cabin.
+const PARKED_FRONT_DETAIL_MIPS := 3
 const PARKED_CARGO_DETAIL_MIPS := 4
 const HOOD_START := Vector2(60, 68)
 const HOOD_SIZE := Vector2(12, 56)
@@ -118,8 +120,33 @@ static func empty_cabin_atlas() -> ImageTexture:
 			for y in range(CELL_SIZE, CELL_SIZE * 2):
 				paint.blit_rect(paint, Rect2i(left, CELL_SIZE - 1, CELL_SIZE, 1), Vector2i(left, y))
 		paint.generate_mipmaps()
-		_empty_cabin_atlas = ImageTexture.create_from_image(paint)
+		_empty_cabin_atlas = _parked_front_detail(paint)
 	return _empty_cabin_atlas
+
+
+static func _parked_front_detail(legacy: Image) -> ImageTexture:
+	var painted := legacy.duplicate() as Image
+	painted.clear_mipmaps()
+	for y in CELL_SIZE:
+		for x in CELL_SIZE:
+			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / CELL_SIZE
+			painted.set_pixel(x, y, _color(Pane.FRONT, point, false, true, true))
+	for y in range(CELL_SIZE, CELL_SIZE * 2):
+		painted.blit_rect(painted, Rect2i(0, CELL_SIZE - 1, CELL_SIZE, 1), Vector2i(0, y))
+	painted.generate_mipmaps()
+	var preserved := legacy.get_data()
+	var detail := painted.get_data()
+	# Keep unrelated atlas cells and the coarse mips byte-identical.
+	for level in PARKED_FRONT_DETAIL_MIPS:
+		var offset := legacy.get_mipmap_offset(level)
+		var stride := (ATLAS_SIZE >> level) * 3
+		var row_bytes := (CELL_SIZE >> level) * 3
+		for row in ((CELL_SIZE * 2) >> level):
+			var start := offset + row * stride
+			for channel in row_bytes:
+				preserved[start + channel] = detail[start + channel]
+	return ImageTexture.create_from_image(Image.create_from_data(
+		ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, preserved))
 
 
 static func parked_panelvan_atlas() -> ImageTexture:
@@ -274,7 +301,8 @@ static func _stamp(point: Vector2) -> Color:
 	return Color(shade, shade, shade)
 
 
-static func _color(pane: Pane, point: Vector2, layered_front := false, empty_seats := false) -> Color:
+static func _color(pane: Pane, point: Vector2, layered_front := false, empty_seats := false,
+		molded_seats := false) -> Color:
 	# One subdued baked reflection and indistinct interior shapes; neither is
 	# tied to the weather, camera pose, or in-game passengers.
 	var forward_glass := pane in [Pane.FRONT, Pane.REAR]
@@ -293,7 +321,10 @@ static func _color(pane: Pane, point: Vector2, layered_front := false, empty_sea
 		Pane.FRONT:
 			shapes = _oval(point, Vector2(0.71, 0.83), Vector2(0.14, 0.21))
 			if empty_seats:
-				shapes = maxf(shapes, _oval(point, Vector2(0.35, 0.83), Vector2(0.14, 0.21)))
+				if molded_seats:
+					shapes = maxf(_vacant_seatback(point, 0.35), _vacant_seatback(point, 0.71))
+				else:
+					shapes = maxf(shapes, _oval(point, Vector2(0.35, 0.83), Vector2(0.14, 0.21)))
 			else:
 				driver = maxf(_oval(point, Vector2(0.35, 0.55), Vector2(0.093, 0.14)),
 					_oval(point, Vector2(0.36, 0.88), Vector2(0.17, 0.24)))
@@ -310,6 +341,15 @@ static func _color(pane: Pane, point: Vector2, layered_front := false, empty_sea
 			shapes = _oval(point, Vector2(0.63, 0.83), Vector2(0.12, 0.19))
 	var cabin := glass.lerp(SEAT, shapes * 0.67).lerp(DRIVER, driver * 0.71)
 	return _front_dash(point, cabin) if layered_front else cabin
+
+
+static func _vacant_seatback(point: Vector2, column: float) -> float:
+	var cap := (point - Vector2(column, 0.807)).abs() - Vector2(0.078, 0.080)
+	var rim := cap.max(Vector2.ZERO).length() + minf(maxf(cap.x, cap.y), 0.0) - 0.023
+	var cushion := (1.0 - smoothstep(0.103, 0.141, absf(point.x - column))) * \
+		smoothstep(0.783, 0.872, point.y)
+	var headrest := 0.94 * (1.0 - smoothstep(-0.015, 0.024, rim))
+	return maxf(headrest, cushion)
 
 
 static func _front_dash(point: Vector2, cabin: Color) -> Color:
