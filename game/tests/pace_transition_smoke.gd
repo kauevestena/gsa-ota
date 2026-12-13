@@ -21,6 +21,8 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var walker: Walker = current_scene.get_node("Walker")
+	if not _verify_toe_brush(walker):
+		return
 	for actor in current_scene.get_children():
 		if actor is AmbientTraffic:
 			actor.queue_free()
@@ -105,6 +107,22 @@ func _run() -> void:
 	print("GSA_OTA_PACE_SOLE_SETTLE_PASS")
 	print("GSA_OTA_PACE_TRANSITION_PASS")
 	quit()
+
+
+func _verify_toe_brush(walker: Walker) -> bool:
+	var at := Transform3D(Basis.IDENTITY, Vector3(1.0, 0.100, 2.0))
+	var brush := walker._release_toe_brush(at, 0.0)
+	var toe := brush * Walker.PACE_RELEASE_TOE
+	var heel := brush * Walker.PACE_RELEASE_HEEL
+	if not brush.origin.is_equal_approx(at.origin) or absf(toe.y - 0.004) > 0.00015 or heel.y < 0.030:
+		_fail("Release brush lost its small toe clearance or moved the ankle")
+		return false
+	var high := Transform3D(Basis.IDENTITY, Vector3(1.0, 0.200, 2.0))
+	if walker._release_toe_brush(high, 0.0) != high:
+		_fail("Release brush must not force a high swing down to the pavement")
+		return false
+	print("GSA_OTA_PACE_TOE_BRUSH_PASS")
+	return true
 
 
 func _live_sharp_pace_cut() -> bool:

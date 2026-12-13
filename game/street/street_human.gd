@@ -1580,10 +1580,22 @@ func show_jog_heel_lift(side: int, lift: float) -> void:
 # Clear the display pose before another animation takes over the cloth.
 # A purely rendered ankle/cloth correction after the final contact solve.
 # The physical ankle, leg pivots and plant cache stay at the nominal pose.
+var _cut_saved_shoe: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+
+
 func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	var ankle := _ankles[side]
 	var target := ankle.global_transform
 	target.origin = to_global(target_local)
+	return _show_cut_display_pose(side, target, false)
+
+
+func show_cut_releasing_shoe(side: int, pose: Transform3D) -> bool:
+	return _show_cut_display_pose(side, pose, true)
+
+
+func _show_cut_display_pose(side: int, target: Transform3D, orient_shoe: bool) -> bool:
+	var ankle := _ankles[side]
 	var off := _leg_rig.to_local(target.origin) - _hips[side].position
 	var reach := off.length()
 	if reach > THIGH + SHIN - 0.002 or off.y >= 0.0:
@@ -1599,6 +1611,7 @@ func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	var knee_world := _leg_rig.global_basis * hip * Basis(Vector3.RIGHT, -bend)
 	var rig := _trouser_rigs[side]
 	_cut_display[side] = true
+	_cut_saved_shoe[side] = _shoes[side].transform
 	_cut_saved_leg[side] = rig.get_bone_pose(0)
 	_cut_saved_pants[side] = rig.get_bone_pose_rotation(1)
 	_cut_saved_cuff[side] = rig.get_bone_pose_rotation(2)
@@ -1606,7 +1619,10 @@ func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, -bend))
 	rig.set_bone_pose_rotation(2, (knee_world.orthonormalized().inverse() *
 		target.basis.orthonormalized()).get_rotation_quaternion())
-	_shoes[side].position = ankle.to_local(target.origin)
+	if orient_shoe:
+		_shoes[side].global_transform = target
+	else:
+		_shoes[side].position = ankle.to_local(target.origin)
 	return true
 
 
@@ -1618,7 +1634,7 @@ func clear_cut_air_shoes() -> void:
 		rig.set_bone_pose(0, _cut_saved_leg[side])
 		rig.set_bone_pose_rotation(1, _cut_saved_pants[side])
 		rig.set_bone_pose_rotation(2, _cut_saved_cuff[side])
-		_shoes[side].position = Vector3.ZERO
+		_shoes[side].transform = _cut_saved_shoe[side]
 		_cut_display[side] = false
 
 
