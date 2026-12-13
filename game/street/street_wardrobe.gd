@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 51223
-const TORSO_BANK_SHA256 := "34255172560ceb9524a2980bdbe9c4f39b4b514f141f96d7d7caa20636ee5f19"
+const TORSO_BANK_PACKED_SIZE := 51785
+const TORSO_BANK_SHA256 := "24d0bc645475bbd4673a05534ed67b70afadff7474f6a55c93572a49c562784b"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -708,7 +708,15 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 	for y in range(3, 52):
 		var opening := roundi(lerpf(10.0, 0.0, smoothstep(13.0, 51.0, y)))
 		if opening > 0:
-			_block(img, 72 - opening, y, opening * 2, 1, shirt.darkened(0.024 * float(y % 3)))
+			# Keep the pale collar opening, but give the exposed tee a
+			# round neck and a shadow inside the canvas instead of a bib.
+			for x in range(72 - opening, 72 + opening):
+				var neck := 10.0 - 4.3 * pow(absf(float(x - 72)) / 10.0, 1.55)
+				var rib := smoothstep(neck - 1.5, neck + 1.5, float(y)) * (1.0 - smoothstep(neck + 2.4, neck + 5.0, float(y)))
+				var underneath := smoothstep(23.0, 48.0, float(y))
+				var tone := shirt.lerp(Color("#646959"), underneath * 0.82)
+				tone = tone.lerp(Color("#71736b"), rib * 0.64)
+				img.set_pixel(x, y, tone.darkened(0.024 * float(y % 3)))
 		var fold := roundi(lerpf(6.0, 1.0, smoothstep(24.0, 43.0, y)))
 		if y >= 11:
 			_block(img, 72 - opening - fold, y, fold, 1, collar)
