@@ -1,5 +1,6 @@
 extends SceneTree
 
+const StatusCard = preload("res://street/survey_status_card.gd")
 const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Reaches the painted survey views through driving inputs, with no car pose writes.
 
@@ -40,7 +41,7 @@ func _run() -> void:
 	if not car.occupied:
 		_fail("Could not enter the car")
 		return
-	var status: Label = current_scene.get_node("HUD/StreetSurveyStatus")
+	var status: StatusCard = current_scene.get_node("HUD/StreetSurveyStatus")
 	await _tap(KEY_F)
 	if "--resume-only" in OS.get_cmdline_user_args():
 		if not _expect(status, ["Survey restored", "12/12", "400 Coords"]):
@@ -219,7 +220,7 @@ func _drive_or_fail(car: SurveyCar, target: Vector2, precision := false,
 	return false
 
 
-func _expect(status: Label, expected: Array[String]) -> bool:
+func _expect(status: StatusCard, expected: Array[String]) -> bool:
 	for fragment in expected:
 		if not fragment in status.text:
 			_fail("Expected '%s' in the survey HUD, found '%s'" % [fragment, status.text])
