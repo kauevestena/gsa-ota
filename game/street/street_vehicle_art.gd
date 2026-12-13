@@ -127,17 +127,21 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 	return _surface.commit_to_arrays()
 
 
-static func _make_mesh_instance(arrays: Array) -> MeshInstance3D:
+static func opaque_finish() -> ShaderMaterial:
 	if _finish == null:
 		_finish = ShaderMaterial.new()
 		_finish.shader = Finish
 		_finish.set_shader_parameter(&"albedo_atlas", Glass.atlas())
 		_finish.set_shader_parameter(&"front_cabin", Glass.front_cabin())
+	return _finish
+
+
+static func _make_mesh_instance(arrays: Array) -> MeshInstance3D:
 	var shell := MeshInstance3D.new()
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	shell.mesh = mesh
-	shell.material_override = _finish
+	shell.material_override = opaque_finish()
 	return shell
 
 
