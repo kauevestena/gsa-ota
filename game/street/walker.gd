@@ -28,6 +28,11 @@ const AIR_SHOE_TRAVEL := 0.082
 # An instant stop or pace change can take over the next display tick.
 # Cap the outstanding visual correction to bound that handoff, too.
 const AIR_SHOE_DEBT := 0.165
+const PACE_RELEASE_EDGE_TRAVEL := 0.154
+const PACE_RELEASE_HEEL := Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)
+const PACE_RELEASE_TOE := Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)
+var _presented_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+var _presented_pace_cut := false
 
 @onready var _camera: Camera3D = $"../Camera"
 @onready var _field_wagon: Node3D = get_node_or_null("../SurveyCar")
@@ -192,6 +197,8 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 
 func _physics_process(delta: float) -> void:
+	for side in 2:
+		_presented_shoes[side] = _avatar._shoes[side].global_transform
 	if _wall_arm != Vector2.ZERO:
 		_avatar.clear_wall_arm()
 	_avatar.clear_field_vest_check()
@@ -298,6 +305,12 @@ func _physics_process(delta: float) -> void:
 	_update_air_shoe_cut(moving and is_on_floor() and _relaxed_mix == 0.0 and _gait > 0.98,
 		alignment, ground_step)
 
+	var clear_pace_cut := target_mix == 0.0 and _pace_recovery > 0.0 and _relaxed_mix == 0.0 \
+		and moving and is_on_floor() and not is_on_wall() and _gait > 0.98
+	if clear_pace_cut and (alignment < 0.86 or _presented_pace_cut):
+		_presented_pace_cut = _show_quick_pace_release() or _presented_pace_cut
+	else:
+		_presented_pace_cut = false
 	_update_field_idle(delta, moving)
 
 
@@ -427,6 +440,83 @@ func _update_air_shoe_cut(active: bool, alignment: float, step: float) -> void:
 			_cut_shoe_filter[side] = false
 		_cut_shoe_previous[side] = nominal
 	_cut_shoe_ready = active
+
+
+func _show_quick_pace_release() -> bool:
+	var adjusted := false
+	var pavement := _avatar.global_position.y
+	for side in 2:
+		if _avatar._cut_display[side] or _avatar._display_heel_side == side:
+			continue
+		var prior := _presented_shoes[side]
+		var pose := _avatar._shoes[side].global_transform
+		var old_heel := prior * PACE_RELEASE_HEEL
+		var old_toe := prior * PACE_RELEASE_TOE
+		var heel := pose * PACE_RELEASE_HEEL
+		var toe := pose * PACE_RELEASE_TOE
+		if maxf(minf(heel.y, toe.y), minf(old_heel.y, old_toe.y)) - pavement > 0.074:
+			continue
+		var shift_heel := Vector2(old_heel.x - heel.x, old_heel.z - heel.z)
+		var shift_toe := Vector2(old_toe.x - toe.x, old_toe.z - toe.z)
+		if maxf(shift_heel.length(), shift_toe.length()) <= 0.170:
+			continue
+		# Keep the authored yaw and pitch. Translate into the intersection
+		# of the two sole-edge limits instead of limiting the ankle alone.
+		var correction := Vector2.ZERO
+		for iteration in 8:
+			correction = shift_heel + (correction - shift_heel).limit_length(PACE_RELEASE_EDGE_TRAVEL)
+			correction = shift_toe + (correction - shift_toe).limit_length(PACE_RELEASE_EDGE_TRAVEL)
+		if maxf(correction.distance_to(shift_heel), correction.distance_to(shift_toe)) > PACE_RELEASE_EDGE_TRAVEL + 0.001:
+			continue
+		if correction.length_squared() > 0.10 * 0.10:
+			continue
+		var target := pose
+		target.origin += Vector3(correction.x, maxf(0.0, pavement + 0.012 - minf(heel.y, toe.y)), correction.y)
+		var extra := _avatar.jog_support_drop(side, target)
+		if not is_finite(extra) or extra > 0.028:
+			continue
+		target.origin.y += extra
+		# The original release sometimes brushes the pavement between two
+		# swings. Let the toe make that brief contact at a modest pitch
+		# instead of extending the period when both shoes are airborne.
+		var tipped := target
+		if _presented_pace_cut and minf(heel.y, toe.y) - pavement < 0.006:
+			tipped = _release_toe_brush(target, pavement)
+		var new_heel := tipped * PACE_RELEASE_HEEL
+		var new_toe := tipped * PACE_RELEASE_TOE
+		var heel_step := Vector2(new_heel.x - old_heel.x, new_heel.z - old_heel.z).length()
+		var toe_step := Vector2(new_toe.x - old_toe.x, new_toe.z - old_toe.z).length()
+		if maxf(heel_step, toe_step) <= 0.162 \
+				and _avatar.show_cut_releasing_shoe(side, tipped):
+			adjusted = true
+
+	return adjusted
+
+
+func _release_toe_brush(boot: Transform3D, pavement: float) -> Transform3D:
+	var limit := deg_to_rad(12.0)
+	var height := pavement + 0.004
+	var most_tipped := boot
+	most_tipped.basis = boot.basis * Basis(Vector3.RIGHT, -limit)
+	var toe := boot * PACE_RELEASE_TOE
+	var tip := most_tipped * PACE_RELEASE_TOE
+	if toe.y <= height or tip.y > height:
+		return boot
+	var low := 0.0
+	var high := limit
+	var trial := boot
+	for iteration in 10:
+		var halfway := (low + high) * 0.5
+		trial.basis = boot.basis * Basis(Vector3.RIGHT, -halfway)
+		var toe_y := (trial * PACE_RELEASE_TOE).y
+		if toe_y > height:
+			low = halfway
+		else:
+			high = halfway
+	trial.basis = boot.basis * Basis(Vector3.RIGHT, -high)
+	if (trial * PACE_RELEASE_HEEL).y < pavement + 0.010:
+		return boot
+	return trial
 
 
 # Let the collision body stop immediately; only the visible feet take the
