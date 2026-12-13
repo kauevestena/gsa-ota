@@ -66,8 +66,10 @@ func _start(profile: String) -> void:
 	if _opening_street:
 		return
 	_restore_render_loop_mode()
-	get_tree().set_meta("survey_profile", profile)
-	get_tree().change_scene_to_file("res://training/training.tscn")
+	var tree := get_tree()
+	tree.set_meta("survey_profile", profile)
+	if tree.change_scene_to_file("res://training/training.tscn") == OK and tree.has_meta("depot_shader_palette"):
+		tree.remove_meta("depot_shader_palette")
 
 
 func _open_street() -> void:
