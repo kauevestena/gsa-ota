@@ -2545,7 +2545,8 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 					return false
 			elif sleeve.material_override != dock_surface:
 				return _fail("Both dock crew sleeves should share one sleeve texture")
-		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if model.outfit_id == "quilted vest" else -0.457)
+		var rolled := model.surveyor or model.outfit_id == "quilted vest"
+		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if rolled else -0.457)
 		var cuff_bone := 0 if short else 1
 		var fabric_ring := _cuff_edge(sleeve, cuff, cuff_bone)
 		var hand_ring := _cuff_edge(hand, cuff, cuff_bone)
