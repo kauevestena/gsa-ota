@@ -32,7 +32,15 @@ func make_pickup() -> StaticBody3D:
 		_surface.index()
 		_pickup_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _pickup_samples)
+	var arrays := _pickup_samples
+	if DisplayServer.get_name() != "headless" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# Match the parked van's Compatibility vertex stride without changing
+		# the material inputs. The neutral UV2 lane is not read by this shader.
+		arrays = arrays.duplicate()
+		var unused_uv2 := PackedVector2Array()
+		unused_uv2.resize(arrays[Mesh.ARRAY_VERTEX].size())
+		arrays[Mesh.ARRAY_TEX_UV2] = unused_uv2
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var shell := MeshInstance3D.new()
 	shell.mesh = mesh
 	shell.name = "ServicePickupBody"
