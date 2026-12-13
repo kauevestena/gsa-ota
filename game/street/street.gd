@@ -88,6 +88,8 @@ const EXIT_LATCHED := 1.53
 
 
 func _ready() -> void:
+	if get_tree().has_meta("depot_shader_palette"):
+		RenderingServer.frame_post_draw.connect(_release_street_shader_palette, CONNECT_ONE_SHOT)
 	# Only Depot supplies conservative occluders. Keep Title/Training on
 	# their original viewport settings and leave physics and light passes alone.
 	_active_viewport = get_viewport()
@@ -950,7 +952,46 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.physical_keycode == KEY_E and event.pressed and not event.echo:
 		_vehicle_toggle_requested = true
 	elif event.is_action_pressed("ui_cancel"):
+		_keep_street_shader_variants()
 		get_tree().change_scene_to_file("res://Title.tscn")
+
+
+func _release_street_shader_palette() -> void:
+	var tree := get_tree()
+	if tree != null and tree.has_meta("depot_shader_palette"):
+		tree.remove_meta("depot_shader_palette")
+
+
+func _keep_street_shader_variants() -> void:
+	# Compatibility discards a generated StandardMaterial3D shader when its
+	# last material goes away. Keep one existing reference for each Depot
+	# finish family while the title is open, but do not use it to draw again.
+	if DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return
+	var palette: Array[StandardMaterial3D] = []
+	var candidates: Array[Material] = [_asphalt]
+	for part: GeometryInstance3D in [
+			get_node_or_null("AsphaltRepairs") as GeometryInstance3D,
+			_walker.find_child("RightIris", true, false) as GeometryInstance3D,
+			_walker.find_child("LipContour", true, false) as GeometryInstance3D,
+			_car.get_node_or_null("SurveyWheelFenders") as GeometryInstance3D,
+			_car.get_node_or_null("CabinPane1") as GeometryInstance3D,
+			_car.get_node_or_null("SurveyBodyShell") as GeometryInstance3D]:
+		if part != null:
+			candidates.append(part.material_override)
+	for candidate: Material in candidates:
+		var material := candidate as StandardMaterial3D
+		if material == null or material.next_pass != null or palette.has(material):
+			continue
+		var pixels := 0
+		for slot: int in BaseMaterial3D.TEXTURE_MAX:
+			var texture := material.get_texture(slot)
+			if texture != null:
+				pixels += texture.get_width() * texture.get_height()
+		# Large future art assets may opt out; their lifecycle is independent.
+		if pixels <= 4096:
+			palette.append(material)
+	get_tree().set_meta("depot_shader_palette", palette)
 
 
 func _setup_light() -> void:
