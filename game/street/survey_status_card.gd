@@ -17,6 +17,13 @@ class CoverageLine extends Label:
 	# Keep the glyphs returned by TextServer, not guessed character widths.
 	const PIECE_LIMIT := 64
 	const ROW := "^A [■□]{4}  B [■□]{4}  C [■□]{4}  ·  [0-9]{1,2}/12 m²  ·  RMSE (—|[0-9]+[.][0-9]{3} m)  ·  (0|400) Coords$"
+	# Only the stock, current theme font may seed a fresh card. Keep at
+	# most one complete first-row shape, not per-save or per-scene history.
+	static var _resume_seed_font: Font
+	static var _resume_seed_row := ""
+	static var _resume_seed: Dictionary = {}
+	static var _resume_seed_context: Array = []
+	static var _resume_seed_rids: Array[RID] = []
 	var _grammar: RegEx
 	var _pieces: Dictionary = {}
 	var _active: Array[Array] = []
@@ -49,6 +56,8 @@ class CoverageLine extends Label:
 		var parts: Array[String] = [message.substr(0, 8), message.substr(8, 8),
 			message.substr(16, 6), message.substr(22)]
 		var server := TextServerManager.get_primary_interface()
+		if _pieces.is_empty() and _seed_is_current(message, font, server):
+			_pieces = _resume_seed.duplicate()
 		if _pieces.is_empty():
 			# Shape the first complete row once, just as the Label did.
 			# Seed the cache by slicing its already shaped buffer.
@@ -65,6 +74,7 @@ class CoverageLine extends Label:
 				if seed[part][0].is_empty():
 					return Vector2.ZERO
 				start += part.length()
+			_remember_seed(message, font, server, seed)
 			_pieces = seed
 		var missing := 0
 		for part in parts:
@@ -97,6 +107,40 @@ class CoverageLine extends Label:
 		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
 		queue_redraw()
 		return _measured
+
+	static func _invalidate_seed() -> void:
+		_resume_seed_row = ""
+		_resume_seed_context.clear()
+		_resume_seed_rids.clear()
+		_resume_seed.clear()
+
+	func _seed_is_current(message: String, font: Font, server: TextServer) -> bool:
+		if _resume_seed_font != font or _resume_seed_row != message or _resume_seed_context != [
+				server.get_instance_id(), TranslationServer.get_locale()]:
+			return false
+		# The engine can release system fallback faces independently of
+		# the default Theme Font. A retired RID must trigger a fresh shape.
+		for rid in _resume_seed_rids:
+			if not server.has(rid):
+				_invalidate_seed()
+				return false
+		return not _resume_seed.is_empty()
+
+	func _remember_seed(message: String, font: Font, server: TextServer, seed: Dictionary) -> void:
+		if _resume_seed_font != font:
+			if _resume_seed_font != null and _resume_seed_font.changed.is_connected(_invalidate_seed):
+				_resume_seed_font.changed.disconnect(_invalidate_seed)
+			_resume_seed_font = font
+			font.changed.connect(_invalidate_seed)
+		_resume_seed_row = message
+		_resume_seed_context = [server.get_instance_id(), TranslationServer.get_locale()]
+		_resume_seed = seed.duplicate()
+		_resume_seed_rids.clear()
+		for shaped: Array in seed.values():
+			for glyph: Dictionary in shaped[0]:
+				var rid: RID = glyph.font_rid
+				if rid.is_valid() and rid not in _resume_seed_rids:
+					_resume_seed_rids.append(rid)
 
 	func reset() -> void:
 		_font = null

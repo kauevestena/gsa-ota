@@ -82,6 +82,61 @@ func _run() -> void:
 		actual.show_status("Survey status\n%s\nReady\nC  Capture" % last)
 	assert(actual._coverage._pieces.size() <= 64)
 	assert(not actual._coverage.visible and actual._lines[1].text == last)
+	leaf.queue_free()
+	await process_frame
+	await _review_coverage_reentry()
 	print("GSA_OTA_SURVEY_COVERAGE_GLYPH_LAYOUT_PASS")
 	print("GSA_OTA_SURVEY_STATUS_LAYOUT_PASS")
 	quit()
+
+
+
+func _review_coverage_reentry() -> void:
+	# This check exercises the optional drawing path only in a normal
+	# non-screen-reader session; the checks above cover its fallback.
+	if DisplayServer.accessibility_screen_reader_active() > 0:
+		return
+	var text := "Survey status\n%s\nReady\nC  Capture" % PAID_CELLS
+	var first := Card.new()
+	root.add_child(first)
+	first.show_status(text)
+	var expected_size := first.size
+	var font: Font = first._lines[1].get_theme_font("font")
+	var server := TextServerManager.get_primary_interface()
+	assert(first._coverage._seed_is_current(PAID_CELLS, font, server))
+	var ids: Array[RID] = first._coverage._resume_seed_rids.duplicate()
+	first.queue_free()
+	await process_frame
+	var second := Card.new()
+	root.add_child(second)
+	assert(second._coverage._seed_is_current(PAID_CELLS, font, server))
+	second.show_status(text)
+	assert(second.size == expected_size and second.text == text)
+	assert(second._coverage.accessibility_name == PAID_CELLS)
+	font.emit_changed()
+	assert(not second._coverage._seed_is_current(PAID_CELLS, font, server))
+	second.queue_free()
+	await process_frame
+
+	var refreshed := Card.new()
+	root.add_child(refreshed)
+	refreshed.show_status(text)
+	assert(refreshed._coverage._seed_is_current(PAID_CELLS, font, server))
+	ids = refreshed._coverage._resume_seed_rids.duplicate()
+	refreshed.queue_free()
+	await process_frame
+	# Some platforms have all the glyphs in the bundled font; others
+	# supply the squares from a TextServer system fallback.
+	var own := font.get_rids()
+	if ids.any(func(rid: RID) -> bool: return rid not in own):
+		server.font_clear_system_fallback_cache()
+		if ids.any(func(rid: RID) -> bool: return not server.has(rid)):
+			var third := Card.new()
+			root.add_child(third)
+			assert(not third._coverage._seed_is_current(PAID_CELLS, font, server))
+			third.show_status(text)
+			assert(third._coverage._seed_is_current(PAID_CELLS, font, server))
+			assert(third.size == expected_size and third._coverage.accessibility_name == PAID_CELLS)
+			third.queue_free()
+			await process_frame
+	print("GSA_OTA_SURVEY_COVERAGE_REENTRY_PASS")
