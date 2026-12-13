@@ -102,6 +102,10 @@ static func ray(k: Dictionary, pixel: Variant) -> Dictionary:
 	return _reject("radial_inverse_nonconvergent")
 
 
+static func _insufficient_parallax(cosine: float) -> bool:
+	return acos(absf(cosine)) < deg_to_rad(5.0)
+
+
 static func triangulate(a: Dictionary, b: Dictionary) -> Dictionary:
 	for view in [a, b]:
 		if not _valid_vector(view.get("origin"), 3) or not _valid_vector(view.get("direction"), 3):
@@ -118,7 +122,7 @@ static func triangulate(a: Dictionary, b: Dictionary) -> Dictionary:
 	if _length(base) <= 1e-9:
 		return _reject("coincident_views")
 	var c := clampf(_dot(u, v), -1.0, 1.0)
-	if acos(absf(c)) < deg_to_rad(5.0):
+	if _insufficient_parallax(c):
 		return _reject("insufficient_parallax")
 	var d := _dot(u, base)
 	var e := _dot(v, base)

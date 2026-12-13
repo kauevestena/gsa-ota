@@ -212,6 +212,7 @@ static func _finite_number(value: Variant) -> bool:
 class FeatureFit:
 	var cells: Dictionary = {}
 	var rays: Array[Dictionary] = []
+	var unit_directions: Array[PackedFloat64Array] = []
 	var best: Dictionary = {}
 	var baseline_squared := 0.0
 	var first_index := -1
@@ -221,6 +222,7 @@ class FeatureFit:
 		# lexicographic (i,j) choice even when adding an equal-baseline pair
 		# with an earlier first view. At the same i, the new j is always last.
 		var origin_b: Array = b.origin
+		var unit_b := Camera._unit(PackedFloat64Array(b.direction))
 		for i in rays.size():
 			var a := rays[i]
 			var origin_a: Array = a.origin
@@ -231,9 +233,18 @@ class FeatureFit:
 			if distance < 1.0 or distance < baseline_squared or \
 					(distance == baseline_squared and i >= first_index):
 				continue
+			# Reuse the exact normalization and angular rule of the
+			# public solver. Skip only a pair that cannot produce a fit;
+			# preserve eligibility, tie order, and the full accepted solve.
+			var unit_a := unit_directions[i]
+			if not unit_a.is_empty() and not unit_b.is_empty():
+				var cosine := clampf(Camera._dot(unit_a, unit_b), -1.0, 1.0)
+				if Camera._insufficient_parallax(cosine):
+					continue
 			var solved := Camera.triangulate(a, b)
 			if solved.get("ray_separation_m", INF) <= 0.10:
 				best = solved
 				baseline_squared = distance
 				first_index = i
 		rays.append(b)
+		unit_directions.append(unit_b)
