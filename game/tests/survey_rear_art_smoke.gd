@@ -114,8 +114,34 @@ func _verify_quarter_shoulder(car: SurveyCar) -> bool:
 	var points: PackedVector3Array = blend[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = blend[Mesh.ARRAY_NORMAL]
 	var indices: PackedInt32Array = blend[Mesh.ARRAY_INDEX]
-	if indices.size() > 380 * 3:
-		return _fail("The shoulder pressing exceeds its opaque shell triangle budget")
+	# Guard the old body budget separately from the twelve tightly scoped
+	# front wiper triangles. Only the two authored low-glass strips qualify.
+	var wipers := 0
+	var blade_sides := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var windscreen_detail := true
+		var center_x := 0.0
+		for corner in 3:
+			var point := points[indices[i + corner]]
+			var front := lerpf(-1.08, -0.62, inverse_lerp(0.278, 0.726, point.y))
+			var proud := front - point.z
+			windscreen_detail = windscreen_detail and point.y > 0.281 and point.y < 0.398 \
+				and absf(point.x) < 0.682 and (absf(proud - 0.008) < 0.00002 or absf(proud - 0.012) < 0.00002)
+			center_x += point.x / 3.0
+		if windscreen_detail:
+			wipers += 1
+			if center_x < 0.07:
+				blade_sides.x += 1
+			else:
+				blade_sides.y += 1
+	if wipers != 12 or blade_sides != Vector2i(6, 6):
+		return _fail("Keep two bounded six-triangle front wipers on the original shell")
+	if indices.size() - wipers * 3 > 380 * 3:
+		return _fail("The original opaque shell, excluding bounded wipers, exceeds its triangle budget")
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		var proxy := (body.mesh as ArrayMesh).shadow_mesh
+		if proxy == null or proxy.get_faces().size() != indices.size() - wipers * 3 - 6:
+			return _fail("Keep the original shell shadow without casting the decorative wipers")
 	for side: float in [-1.0, 1.0]:
 		var mid := Vector3(side * 0.85426, 0.198, 1.804413)
 		var rolled := false
