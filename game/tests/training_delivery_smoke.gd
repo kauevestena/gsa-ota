@@ -64,6 +64,39 @@ func _check_save_cache() -> void:
 
 
 
+func _check_dense_parallax() -> bool:
+	# Walking straight toward a panel changes range, but not enough angle
+	# to triangulate. Test both an incremental fit and a fresh saved fit.
+	var session := Contract.new()
+	var feature := "facade-b"
+	for i in Contract.MAX_OBSERVATIONS - 1:
+		var north := lerpf(-5.0, 4.5, float(i) / (Contract.MAX_OBSERVATIONS - 2))
+		var record := Capture.capture("range-%d" % i, feature, Job.SCENE[feature],
+			[0.0, north, 1.15], [0.0, 0.0, 0.0], float(i))
+		assert(session.submit(record) == "accepted")
+	var product := session.process()
+	assert(product.qualified == Contract.MAX_OBSERVATIONS - 1 and product.points.is_empty())
+	var resumed := Contract.new()
+	assert(resumed.restore_json(session.save_json()))
+	assert(resumed.process() == product)
+
+	# A later side view supplies real parallax; do not skip its fit or
+	# mutate the saved measurements when discarding the earlier pairs.
+	var side := Capture.capture("side", feature, Job.SCENE[feature],
+		[4.5, 3.0, 1.15], [0.0, 0.0, 0.0], float(Contract.MAX_OBSERVATIONS))
+	assert(session.submit(side) == "accepted")
+	assert(resumed.submit(side) == "accepted")
+	var fitted := session.process()
+	assert(resumed.process() == fitted)
+	_assert_save_bytes(session)
+	_assert_save_bytes(resumed)
+	assert(fitted.qualified == Contract.MAX_OBSERVATIONS and fitted.points.size() == 1)
+	var point: Array = fitted.points[feature]
+	for axis in 3:
+		assert(is_equal_approx(point[axis], Job.SCENE[feature][axis]))
+	return true
+
+
 func run() -> void:
 	# Never read, overwrite or delete someone's ordinary and calm save slots.
 	var scratch := OS.get_environment("GSA_OTA_PRACTICE_TEST_DATA")
@@ -123,6 +156,9 @@ func run() -> void:
 		await tap(KEY_ESCAPE)
 		if current_scene == null or current_scene.name != &"Title": await scene_changed
 	_check_save_cache()
+	if not _check_dense_parallax():
+		quit(1)
+		return
 	print("GSA_OTA_PRACTICE_SAVE_BYTES_PASS")
 	print("GSA_OTA_PRACTICE_NUMERICAL_PASS")
 	quit()
