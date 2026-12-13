@@ -12,6 +12,9 @@ const DOOR_APPROACH_SPEED := 2.15
 const STOP_STEP := 0.19
 const PACE_SOLE_LIMIT := 3.5
 const RELAXED_PACE_SOLE_LIMIT := 2.2
+const PACE_CUT_WEIGHT_RATE := 7.0
+const PACE_SKIM_HEIGHT := 0.020
+const PACE_TURN_SKIM_EXIT := 0.070
 const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
 const JOG_CUT_ARM_RATE := 9.0
@@ -50,6 +53,8 @@ var _cut_dip := 0.0
 var _blocked_yaw := 0.0
 var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
+var _pace_pose_strength := 0.0
+var _pace_cut_smoothing := false
 var _pace_prior_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _in_stance := [false, false]
 var _shoe_held := [false, false]
@@ -243,12 +248,26 @@ func _physics_process(delta: float) -> void:
 	_gait = move_toward(_gait, float(moving), delta * 8.0)
 	var support_weight := 1.0 if moving and (_shoe_held[0] or _shoe_held[1]) else 0.0
 	var jog_strength := _gait * maxf(alignment, support_weight)
+	# A sharp heading change can switch the visual stride strength by a
+	# full unit while the body and the stride advance normally. During a
+	# pace blend, ease the authored pose itself rather than braking a boot
+	# after the foot has been placed.
+	if _pace_recovery > 0.0 and moving and is_on_floor() and _gait > 0.98:
+		# Don't re-arm a new cut after the player has reached a full
+		# walk. An already-blending pose can still finish its release.
+		if _relaxed_mix < 1.0 and absf(jog_strength - _pace_pose_strength) > delta * PACE_CUT_WEIGHT_RATE:
+			_pace_cut_smoothing = true
+		if _pace_cut_smoothing:
+			jog_strength = move_toward(_pace_pose_strength, jog_strength, delta * PACE_CUT_WEIGHT_RATE)
+	else:
+		_pace_cut_smoothing = false
+	_pace_pose_strength = jog_strength
 	_step_jog_cut_arms(moving and is_on_floor() and _gait > 0.98 and _relaxed_mix == 0.0, alignment, jog_strength, delta)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
 	_sample_player_gait(jog_strength)
 	_keep_jog_contacts(moving and is_on_floor(), alignment, jog_strength, target_mix < _relaxed_mix, delta)
 	if _pace_recovery > 0.0 and moving and is_on_floor():
-		_finish_pace_shoes(delta)
+		_finish_pace_shoes(delta, alignment)
 	if _stop_seconds >= 0.0:
 		_settle_jog_stop(delta)
 	var contact := _contact_index(_stride)
@@ -482,7 +501,7 @@ func _sample_player_gait(weight: float) -> void:
 		_avatar.apply_entry_pose(running, walking, _pace_weight())
 
 
-func _finish_pace_shoes(delta: float) -> void:
+func _finish_pace_shoes(delta: float, alignment: float) -> void:
 	# A cut dip or held target might survive the crossfade. Restore the
 	# sole at the floor with a knee bend, without moving the collision body.
 	for side in 2:
@@ -504,7 +523,14 @@ func _finish_pace_shoes(delta: float) -> void:
 		var prior := _pace_prior_shoes[side] * (Vector3.DOWN * StreetHuman.SOLE_HEIGHT)
 		# Limit the ground skim during a pace change, not the airborne arc.
 		# Unrestrained airborne swinging is what gives a jog its stride.
-		if maxf(prior.y, sole.y) > floor_y + 0.020:
+		var height := maxf(prior.y, sole.y) - floor_y
+		var release_skim := 0.0
+		if _pace_cut_smoothing and alignment < 0.92:
+			# Ease off the ground constraint as the swing rises.
+			release_skim = smoothstep(PACE_SKIM_HEIGHT, PACE_TURN_SKIM_EXIT, height)
+		else:
+			release_skim = float(height > PACE_SKIM_HEIGHT)
+		if release_skim >= 1.0:
 			continue
 		var from := Vector2(prior.x, prior.z)
 		var to := Vector2(sole.x, sole.z)
@@ -514,7 +540,7 @@ func _finish_pace_shoes(delta: float) -> void:
 		# the leg stranded behind its reachable arc.
 		var near_walk := smoothstep(0.73, 0.99, _relaxed_mix)
 		var visible_skate_limit := lerpf(PACE_SOLE_LIMIT, RELAXED_PACE_SOLE_LIMIT, near_walk)
-		var limited := from.move_toward(to, visible_skate_limit * delta)
+		var limited := from.move_toward(to, visible_skate_limit * delta).lerp(to, release_skim)
 		if limited.distance_squared_to(to) <= 0.00000001:
 			continue
 		var trial := target

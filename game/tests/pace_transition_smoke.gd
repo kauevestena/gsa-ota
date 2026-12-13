@@ -6,6 +6,8 @@ const StreetHuman = preload("res://street/street_human.gd")
 const AmbientTraffic = preload("res://street/ambient_car.gd")
 
 func _run() -> void:
+	if not await _live_sharp_pace_cut():
+		return
 	if not await _live_boot_edges():
 		return
 	if not await _live_swing_release():
@@ -103,6 +105,77 @@ func _run() -> void:
 	print("GSA_OTA_PACE_SOLE_SETTLE_PASS")
 	print("GSA_OTA_PACE_TRANSITION_PASS")
 	quit()
+
+
+func _live_sharp_pace_cut() -> bool:
+	# Stock button focus, traffic, and player physics for every replay.
+	# Track the whole release, not only the frame where the sole is low.
+	for scenario: Array in [[false, 43, KEY_D, 5, 0.150], [true, 53, KEY_A, 10, 0.235]]:
+		var start_walk: bool = scenario[0]
+		var turn: Key = scenario[2]
+		var offset: int = scenario[3]
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		await process_frame
+		if root.gui_get_focus_owner() != current_scene.get_node("Center/Content/Street"):
+			_fail("Sharp pace cut could not use normal Title focus")
+			return false
+		_opening_title_key(true)
+		await process_frame
+		_opening_title_key(false)
+		if current_scene == null or current_scene.name == &"Title":
+			await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		if start_walk:
+			_press([KEY_SHIFT], true)
+			Input.flush_buffered_events()
+			for tick in 18:
+				await physics_frame
+		_press([KEY_W], true)
+		Input.flush_buffered_events()
+		for tick: int in scenario[1]:
+			await physics_frame
+		var previous := _sharp_pace_sole_edges(walker)
+		var worst := 0.0
+		_press([KEY_SHIFT], not start_walk)
+		Input.flush_buffered_events()
+		for tick in 22:
+			if tick == offset:
+				_press([KEY_W], false)
+				_press([turn], true)
+				Input.flush_buffered_events()
+			elif tick == offset + 10:
+				_press([turn], false)
+				Input.flush_buffered_events()
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+				_fail("Sharp pace cut left the normal camera or clear asphalt")
+				return false
+			var edges := _sharp_pace_sole_edges(walker)
+			for edge in 4:
+				var travel := edges[edge] - previous[edge]
+				worst = maxf(worst, Vector2(travel.x, travel.z).length())
+				if edges[edge].y < walker._avatar.global_position.y - 0.001:
+					_fail("Sharp pace cut pressed a shoe edge through the asphalt")
+					return false
+			previous = edges
+		_press([KEY_W, turn, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		if worst > float(scenario[4]):
+			_fail("Sharp pace cut popped a shoe edge by %.1f mm" % [worst * 1000.0])
+			return false
+		print("Pace cut %s worst %.1f mm" % [str(scenario.slice(0, 4)), worst * 1000.0])
+	print("GSA_OTA_SHARP_PACE_CUT_PASS")
+	return true
+
+
+func _sharp_pace_sole_edges(walker: Walker) -> PackedVector3Array:
+	var edges := PackedVector3Array()
+	for ankle: Node3D in walker._avatar._ankles:
+		edges.append(ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)))
+		edges.append(ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)))
+	return edges
 
 
 func _live_opening_plant() -> bool:
