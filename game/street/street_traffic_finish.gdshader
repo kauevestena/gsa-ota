@@ -21,14 +21,6 @@ varying vec4 cargo_original;
 
 void vertex() {
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
-	// Only the two coplanar compact tail faces carry this mode. Reuse
-	// the cargo interpolator; its ordinary |normal.x| <= 1 can never
-	// overlap the compact's original-height payload.
-	if (UV2.x == 1.125) {
-		vec3 actual_coat = COLOR.rgb * (0.89 / 0.90);
-		cargo_original = vec4(mix(actual_coat, vec3(157.0, 139.0, 115.0) / 255.0, 0.79),
-			VERTEX.y + 2.0);
-	}
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -111,15 +103,6 @@ void fragment() {
 		surface_color = texture(albedo_atlas, UV).rgb;
 	}
 	ALBEDO = COLOR.rgb * surface_color;
-	if (cargo_original.w >= 1.962 && cargo_original.w < 2.11) {
-		// Exact stock bumper crest and side belt, not a screen-space
-		// adjustment. Keep the original paint above and underneath.
-		vec3 coat = cargo_original.rgb;
-		if (!OUTPUT_IS_SRGB) {
-			coat = pow((coat + 0.055) / 1.055, vec3(2.4));
-		}
-		ALBEDO = coat * surface_color;
-	}
 	if (sedan_roof_press.z > 0.5) {
 		// Shade only the two tagged original sedan roof faces. The car still
 		// casts the same silhouette and uses the same neutral atlas sample.

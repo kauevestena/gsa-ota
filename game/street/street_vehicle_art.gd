@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44448
-const FLEET_BANK_SHA256 := "003e716f873c4365f2f612f3c9b7e29bf6446be3105cffe16ffff7067f7a0db4"
+const FLEET_BANK_PACKED_SIZE := 44736
+const FLEET_BANK_SHA256 := "460074ab4ab62c9360eefd7dcc1b68aecb7e06207618e6c9988226c22b5e5243"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -234,11 +234,14 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var low_b := _lower_edge(b, zb, side)
 			var lower: Array[Vector3] = [low_a, low_b, belt_b, belt_a]
 			var lower_color := _paint.darkened(0.11)
-			if compact_sill:
-				lower_color = _compact_lower_paint(lower_color)
 			var tones := PackedColorArray([
 				_rocker_dust(low_a, lower_color), _rocker_dust(low_b, lower_color), lower_color, lower_color
 			])
+			if compact_sill:
+				for i in lower.size():
+					var base := lower_color if i >= 2 else _rocker_dust(lower[i], lower_color)
+					var sand := Color("#9d8b73") if i >= 2 else _rocker_dust(lower[i], Color("#9d8b73"))
+					tones[i] = _compact_lower_paint(lower[i].z, base, sand)
 			if engraved_wagon:
 				# The parked touring wagon has a molded stone guard below its
 				# passenger belt. Taper it into the original end caps and
@@ -266,11 +269,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 	for end: float in [-1.0, 1.0]:
 		var z := nose if end < 0.0 else tail
 		var at := _profile(sections, z)
-		if compact_sill and end > 0.0:
-			_surface.set_uv2(Vector2(1.125, 0.0))
 		_quad(Vector3(-at.x, -0.195, z), Vector3(at.x, -0.195, z),
 			Vector3(at.x, at.y, z), Vector3(-at.x, at.y, z), _paint.darkened(0.10), Vector3.BACK * end)
-		_surface.set_uv2(SHELL_TAG)
 		_quad(Vector3(-at.x, at.y, z), Vector3(at.x, at.y, z), Vector3(0, at.y + 0.016, z),
 			Vector3(0, at.y + 0.016, z), _paint.darkened(0.08), Vector3.BACK * end)
 	for side: float in [-1.0, 1.0]:
@@ -296,10 +296,15 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
 
 
-func _compact_lower_paint(body: Color) -> Color:
-	# Factory two-tone: muted warm sand on the large lower pressings,
-	# complementing oxide paint without recoloring the molded black strip.
-	return body.lerp(Color("#9d8b73"), 0.79)
+func _compact_lower_paint(z: float, body: Color, sand: Color) -> Color:
+	# Warm factory lower door pressing, easing back to the car's paint
+	# across the existing wheel-arch stations. The end caps stay body color.
+	var front_return := smoothstep(-1.50, -0.89, z)
+	var rear_return := 1.0 - smoothstep(0.71, 1.47, z)
+	var tint := body.lerp(sand, 0.79 * front_return * rear_return)
+	# Alpha is the existing brake-lens mask, not part of the paint finish.
+	tint.a = body.a
+	return tint
 
 
 func _compact_sill(sections: PackedVector3Array) -> void:
@@ -319,8 +324,10 @@ func _compact_sill(sections: PackedVector3Array) -> void:
 			upper.append(edge)
 			lower.append(edge - Vector3.UP * drop[station] - outward * (0.273 * drop[station]))
 		for i in range(stations.size() - 1):
-			var top_a := _rocker_dust(upper[i], _compact_lower_paint(_paint.darkened(0.11)))
-			var top_b := _rocker_dust(upper[i + 1], _compact_lower_paint(_paint.darkened(0.11)))
+			var top_a := _compact_lower_paint(upper[i].z, _rocker_dust(upper[i], _paint.darkened(0.11)),
+				_rocker_dust(upper[i], Color("#9d8b73")))
+			var top_b := _compact_lower_paint(upper[i + 1].z, _rocker_dust(upper[i + 1], _paint.darkened(0.11)),
+				_rocker_dust(upper[i + 1], Color("#9d8b73")))
 			var mid := top_a.lerp(top_b, 0.5)
 			_triangle(upper[i], upper[i + 1], lower[i + 1], mid, outward,
 				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, mid.darkened(0.27))
