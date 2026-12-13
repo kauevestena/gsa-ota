@@ -1,5 +1,6 @@
 extends SceneTree
 
+const StatusCard = preload("res://street/survey_status_card.gd")
 const BoardingWait = preload("res://tests/boarding_wait.gd")
 ## Tests acquisition and settlement at known street viewpoints. The separate
 ## street smoke exercises real motion; this test positions a stopped car.
@@ -8,7 +9,7 @@ const Survey = preload("res://street/street_survey.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 
 var _car: SurveyCar
-var _status: Label
+var _status: StatusCard
 var _confirmed := 0
 
 

@@ -3,6 +3,7 @@ extends Node3D
 const Job = preload("res://training/facade_job.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const SurveyMap = preload("res://street/survey_route_map.gd")
+const StatusCard = preload("res://street/survey_status_card.gd")
 const STREET_ORIGIN := Vector3(-25.84, 0.33, 1.0)
 const SLOT := "user://depot-quarter-survey.json"
 const CONFIRM_SAMPLE_RATE := 22050
@@ -10,7 +11,7 @@ const CONFIRM_SAMPLE_RATE := 22050
 static var _confirmation_pcm := PackedByteArray()
 
 var _job: Job
-var _hud: Label
+var _hud := StatusCard.new()
 var _shutter := AudioStreamPlayer.new()
 var _route_map := SurveyMap.new()
 
@@ -22,22 +23,7 @@ func _ready() -> void:
 	_shutter.stream = _shutter_click()
 	_shutter.volume_db = -10.0
 	add_child(_shutter)
-	_hud = Label.new()
-	_hud.name = "StreetSurveyStatus"
-	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_theme_font_size_override("font_size", 15)
-	_hud.add_theme_color_override("font_color", Color("#eee8d8"))
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("#161c1be8")
-	plate.border_color = Color("#b19457")
-	plate.border_width_top = 2
-	plate.content_margin_left = 10.0
-	plate.content_margin_right = 10.0
-	plate.content_margin_top = 6.0
-	plate.content_margin_bottom = 8.0
-	_hud.add_theme_stylebox_override("normal", plate)
 	$"../HUD".add_child(_hud)
-	_hud.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hud.visible = false
 	_route_map.car = _car
 	_route_map.visible = false
@@ -148,14 +134,7 @@ func _refresh(status: String) -> void:
 
 
 func _show_status(message: String) -> void:
-	if message == _hud.text:
-		return
-	_hud.text = message
-	var card_size := _hud.get_combined_minimum_size()
-	_hud.offset_left = 16.0
-	_hud.offset_right = 16.0 + card_size.x
-	_hud.offset_top = -12.0 - card_size.y
-	_hud.offset_bottom = -12.0
+	_hud.show_status(message)
 
 
 func _to_enu(street: Vector3) -> Vector3:
