@@ -112,6 +112,7 @@ func _build_visual() -> void:
 		_build_roof_skin(_body_surface)
 		_build_rack_extrusion(_body_surface)
 		_build_survey_receiver()
+		_build_windscreen_wipers(_body_surface)
 		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
 	_build_front_fascia(Color(belt_paint))
@@ -372,6 +373,7 @@ func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 const DASH_CENTER := Vector3(0, 0.258, -0.77)
 const DASH_SIZE := Vector3(1.29, 0.105, 0.23)
 const DASH_CASTER_START := 2.0 / 3.0
+const WINDSCREEN_WIPER_INDICES := 36 # Six quads, emitted last on the shell.
 
 
 func _build_cabin() -> void:
@@ -470,6 +472,32 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose()
 	_driver.visible = occupied
+
+
+func _build_windscreen_wipers(mesh: SurfaceTool) -> void:
+	# Rest two original, low swept blades across the base of the fixed glass.
+	# They follow its rake in the existing opaque body, not the camera mount.
+	for x: float in [-0.595, 0.102]:
+		var pivot := Vector2(x, 0.302)
+		var tip := pivot + Vector2(0.262, 0.058)
+		_windscreen_wiper_strip(mesh, pivot, tip, 0.026, 0.008, Color("#3a423a"))
+		_windscreen_wiper_strip(mesh, tip - Vector2(0.113, 0.005),
+			tip + Vector2(0.302, 0.014), 0.029, 0.012, Color("#2d342e"))
+		_windscreen_wiper_strip(mesh, pivot - Vector2(0.025, 0.0),
+			pivot + Vector2(0.025, 0.0), 0.038, 0.012, Color("#303a32"))
+
+
+func _windscreen_wiper_strip(mesh: SurfaceTool, a: Vector2, b: Vector2,
+		width: float, proud: float, paint: Color) -> void:
+	var edge := (b - a).orthogonal().normalized() * width * 0.5
+	_rear_quad(mesh, _windscreen_wiper_point(a - edge, proud),
+		_windscreen_wiper_point(b - edge, proud), _windscreen_wiper_point(b + edge, proud),
+		_windscreen_wiper_point(a + edge, proud), paint, Vector3(0.0, 0.46, -0.448))
+
+
+func _windscreen_wiper_point(point: Vector2, proud: float) -> Vector3:
+	var front := lerpf(-1.08, -0.62, inverse_lerp(0.278, 0.726, point.y))
+	return Vector3(point.x, point.y, front - proud)
 
 
 func _build_hatch_wiper(mesh: SurfaceTool) -> void:
@@ -1292,8 +1320,9 @@ func _use_dashboard_shadow() -> bool:
 
 func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 	# The lower front of the dashboard can cast patterned self-shadow
-	# through the windshield. Keep the upper strip that casts the
-	# exterior shadow, plus every other shell triangle.
+	# through the windshield. Keep its upper exterior caster and the
+	# original shell casters. The thin parked wiper strips are decorative
+	# and stay out of the directional shadow pass.
 	var surface := mesh.surface_get_arrays(0)
 	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 	var source: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
@@ -1302,7 +1331,9 @@ func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 	var front := DASH_CENTER.z - half.z
 	var lower := DASH_CENTER.y - half.y - 0.00001
 	var split := DASH_CENTER.y - half.y + DASH_SIZE.y * DASH_CASTER_START + 0.00001
-	for i in range(0, source.size(), 3):
+	if source.size() < WINDSCREEN_WIPER_INDICES:
+		return
+	for i in range(0, source.size() - WINDSCREEN_WIPER_INDICES, 3):
 		var panel := true
 		for k in 3:
 			var point := vertices[source[i + k]]
@@ -1312,7 +1343,7 @@ func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 		if not panel:
 			for k in 3:
 				indices.append(source[i + k])
-	if source.size() - indices.size() != 6:
+	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES:
 		# A reshaped dash should keep its original shadow until reviewed.
 		return
 	var data := []

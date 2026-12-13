@@ -92,7 +92,7 @@ The character and survey review jobs run in parallel. Open `ota-character-eviden
 2. Compare the clip and stills with the original-release references. Record a pass or rework for each table row, with a timestamp or still and a short reason. Review driving and camera response by playing the route in the actual build. All rows must pass to accept the first playable block.
 3. Complete the same MMS job in the build. Accept the contract, capture from several viewpoints, process, inspect and fill a coverage gap, deliver, then restart and check that payment occurred once. Report this result alongside the automated MMS conformance results in the PR.
 
-Shape the survey car’s hood as a stamped panel with a shallow lip and twin recessed creases, retaining the original outline and windshield joint. Compare the same normal look-back view while parked and reversing.
+Shape the survey car’s hood as a stamped panel with a shallow lip and twin recessed creases, retaining the original outline and windshield joint. Compare the same normal look-back view while parked and reversing. Seat two low parked wipers along the front glass, on the existing opaque shell. Keep the original glass and driver visibility.
 
 Let the survey car’s front tires follow accepted turning motion, with more angle on the inside wheel, including in reverse. Keep the rear axles straight across the car and preserve the same ground-travel roll, tire size and handling.
 
