@@ -930,23 +930,30 @@ func _build_front_bonnet(front: float, rear: float, half: float, belt_y: float, 
 	# slab. Shape a shallow crease inside it rather than adding decals.
 	var stops := PackedFloat32Array([0.0, 0.04, 0.065, 0.21, 0.66, 0.966, 1.0])
 	var width := PackedFloat32Array([-1.0, -0.91, -0.882, -0.72, 0.0, 0.72, 0.882, 0.91, 1.0])
-	var shades := PackedColorArray([
-		paint.darkened(0.035), paint.darkened(0.20), paint.darkened(0.04), paint.lightened(0.041),
-		paint.lightened(0.041), paint.darkened(0.04), paint.darkened(0.20), paint.darkened(0.035)])
+	# Keep the recessed channels but let the paint turn continuously into
+	# them rather than coloring each whole grid cell a different stripe.
+	var tones := PackedColorArray([
+		paint, paint.darkened(0.07), paint.darkened(0.16), paint.lightened(0.018),
+		paint.lightened(0.041), paint.lightened(0.018), paint.darkened(0.16), paint.darkened(0.07), paint])
+	var fade := PackedFloat32Array([0.0, 0.55, 0.84, 1.0, 1.0, 0.28, 0.0])
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(stops.size() - 1):
 		for col in range(width.size() - 1):
-			var shade := shades[col]
-			if row == 1:
-				shade = shade.darkened(0.20)
-			elif row == 0 or row == 5:
-				shade = paint
-			_rear_quad(mesh, _bonnet_point(width[col], stops[row], front, rear, half, belt_y),
+			var points := [
+				_bonnet_point(width[col], stops[row], front, rear, half, belt_y),
 				_bonnet_point(width[col + 1], stops[row], front, rear, half, belt_y),
 				_bonnet_point(width[col + 1], stops[row + 1], front, rear, half, belt_y),
-				_bonnet_point(width[col], stops[row + 1], front, rear, half, belt_y),
-				shade, Vector3.UP)
+				_bonnet_point(width[col], stops[row + 1], front, rear, half, belt_y)]
+			var normal: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+			var front_face := normal.dot(Vector3.UP) >= 0.0
+			mesh.set_normal(normal if front_face else -normal)
+			var shades := [
+				paint.lerp(tones[col], fade[row]), paint.lerp(tones[col + 1], fade[row]),
+				paint.lerp(tones[col + 1], fade[row + 1]), paint.lerp(tones[col], fade[row + 1])]
+			for vertex in ([0, 1, 2, 0, 2, 3] if front_face else [0, 2, 1, 0, 3, 2]):
+				mesh.set_color(shades[vertex])
+				mesh.add_vertex(points[vertex])
 	mesh.index()
 	var surface := MeshInstance3D.new()
 	surface.name = "SurveyFrontBonnet"
