@@ -206,6 +206,7 @@ func _run() -> void:
 		_fail("Protected review selection changed source, crossed albums or altered raw evidence")
 		return
 	print("GSA_OTA_HIST01_REVIEW_SELECTION_PASS")
+	print("GSA_OTA_HIST01_REVIEW_STATUS_PASS")
 	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
 	print("GSA_OTA_HIST01_RGB_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
@@ -251,8 +252,28 @@ func _review_selection_witness(desk: Control) -> bool:
 	await _tap(KEY_S)
 	if not desk.selected_photo_ids().is_empty() or not status.text.ends_with("excluded"):
 		return false
+	await _tap(KEY_M)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_J)
+	if desk.get_node("ReviewStatus").visible or not desk.get_node("MaskPreview").visible:
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_J)
+	if not _status_is(desk, second.digest, "Selected photos: 0 of 1 · No photos selected"):
+		return false
+	await _tap(KEY_UP)
+	if not _status_is(desk, first.digest, "Selected photos: 5 of 5"):
+		return false
+	await _tap(KEY_DOWN)
+	if not _status_is(desk, second.digest, "Selected photos: 0 of 1 · No photos selected"):
+		return false
+	await _tap(KEY_ESCAPE)
 	await _tap(KEY_I)
 	var original_rgb: Dictionary = desk.get("_measurement")
+	await _tap(KEY_J)
+	if desk.get_node("ReviewStatus").visible:
+		return false
 	await _tap(KEY_S)  # Diagnostic mode does not choose or judge photos.
 	if original_rgb.is_empty() or desk.get("_measurement") != original_rgb or not desk.selected_photo_ids().is_empty():
 		return false
@@ -271,6 +292,16 @@ func _review_selection_witness(desk: Control) -> bool:
 		return false
 	await _tap(KEY_S)
 	if desk.selected_photo_ids() != [shared_id]:
+		return false
+	await _tap(KEY_J)
+	if not _status_is(desk, second.digest, "Selected photos: 1 of 1"):
+		return false
+	await _tap(KEY_UP)
+	if not _status_is(desk, first.digest, "Selected photos: 4 of 5"):
+		return false
+	await _tap(KEY_DOWN)
+	await _tap(KEY_J)
+	if desk.get_node("ReviewStatus").visible:
 		return false
 	var detached: Array = desk.selected_photo_ids()
 	detached.clear()
@@ -292,6 +323,14 @@ func _review_selection_witness(desk: Control) -> bool:
 		and FileAccess.get_file_as_bytes(second_path) == second_bytes \
 		and current_scene.camera_observation_at(0) == recorded \
 		and current_scene.get_node("HUD/Register").text == "Recon visits: 0 / 20"
+
+
+func _status_is(desk: Control, digest: String, scope: String) -> bool:
+	var panel: Control = desk.get_node("ReviewStatus")
+	if not panel.visible or panel.get_node("Digest").text != "SHA-256: " + digest \
+			or panel.get_node("Scope").text != scope:
+		return false
+	return panel.get_node("Checks").text.split("not assessed").size() == 6
 
 
 func _offload_native(register: Label) -> String:
@@ -455,6 +494,17 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	await _tap(KEY_M)
 	if desk.get_node("MaskPreview").visible:
 		return false
+	await _tap(KEY_J)
+	var review: Control = desk.get_node("ReviewStatus")
+	if not review.visible or not review.get_node("Source").text.ends_with("Unreadable") \
+			or not review.get_node("Digest").text.is_empty() \
+			or review.get_node("Scope").text != "No verified selection is available for this copy.":
+		return false
+	await _tap(KEY_UP)
+	if not _status_is(desk, Store.load_slot(1).digest, "Selected photos: 5 of 5"):
+		return false
+	await _tap(KEY_DOWN)
+	await _tap(KEY_ESCAPE)
 	await _tap(KEY_S)
 	var no_selection: bool = desk.selected_photo_ids().is_empty() \
 		and desk.get_node("Selection").text == "Review list unavailable"
