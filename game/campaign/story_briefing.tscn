@@ -56,8 +56,13 @@ autowrap_mode = 3
 [node name="Status" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "Briefing only. The story field assignment is not yet playable; Depot practice does not count toward it."
+text = "Take the cart out to inspect the frontages. The full assignment is not yet playable: scouting does not take photos or deliver a survey. Depot practice is separate."
 autowrap_mode = 3
+
+[node name="Recon" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Scout Commerce Street"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

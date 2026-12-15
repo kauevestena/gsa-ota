@@ -42,7 +42,7 @@ func _run() -> void:
 		if not root.get_visible_rect().encloses(child.get_global_rect()):
 			_fail("Briefing item outside the viewport: %s" % child.name)
 			return
-		if child is BaseButton and child.name != "Back":
+		if child is BaseButton and child.name not in ["Back", "Recon"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_ESCAPE)
