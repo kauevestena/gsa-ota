@@ -1,11 +1,12 @@
 extends Node3D
 ## Reconnaissance on the original line of frontages. A visit is not a camera
-## observation. The cart optic can preview raw pixels but this scene never loads
-## a campaign/practice service or evaluates a survey product.
+## observation. Protecting raw evidence is explicit; this scene never loads a
+## campaign/practice service or evaluates a survey product.
 
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
+const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const INSPECTION_WINDOW_M := 1.6
@@ -17,6 +18,7 @@ const UPPER_PITCH_DEG := 26.0
 @onready var _waypoint: Label = $HUD/Waypoint
 @onready var _status: Label = $HUD/Status
 @onready var _photo_preview: ColorRect = $HUD/PhotoPreview
+@onready var _custody_view: ColorRect = $HUD/CustodyView
 var _sites: Array[Vector3] = []
 var _signs: Array[Label3D] = []
 var _visits: Dictionary = {}
@@ -37,7 +39,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _shot_pending or _photo_preview.visible:
+	if _shot_pending or _photo_preview.visible or _custody_view.visible:
 		return
 	var direction := _drive_intent()
 	if direction == 0:
@@ -51,6 +53,10 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
+		return
+	if _custody_view.visible:
+		get_viewport().set_input_as_handled()
+		_custody_view.route_key(event)
 		return
 	if _photo_preview.visible or _shot_pending:
 		get_viewport().set_input_as_handled()
@@ -72,6 +78,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_C:
 			get_viewport().set_input_as_handled()
 			_take_photo()
+		KEY_U:
+			get_viewport().set_input_as_handled()
+			_protect_current_roll()
+		KEY_O:
+			get_viewport().set_input_as_handled()
+			if not _custody_view.open_local():
+				_status.text = "No protected copies yet. Use U to protect the current photo roll."
 		KEY_T:
 			get_viewport().set_input_as_handled()
 			_pitch_deg = UPPER_PITCH_DEG if _pitch_deg == 0.0 else 0.0
@@ -82,6 +95,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_open_photo(_roll.capture_count() - 1)
 			else:
 				_status.text = "No raw photos yet. Use C while stopped at a numbered frontage."
+
+
+func _protect_current_roll() -> void:
+	if _drive_intent() != 0:
+		_status.text = "Stop the cart before protecting a copy."
+		return
+	var records := []
+	for index in _roll.capture_count():
+		records.append(_roll.snapshot_at(index))
+	var reply := EvidenceStore.offload(records)
+	match reply.status:
+		"protected":
+			_status.text = "Verified local copy %02d protected. The cart roll is unchanged." % reply.slot
+		"already_protected":
+			_status.text = "Matching local copy %02d was already protected." % reply.slot
+		"empty":
+			_status.text = "No raw photos yet. Nothing to protect."
+		"full":
+			_status.text = "Eight protected copies already stored. The cart roll is unchanged."
+		"interrupted_or_busy":
+			_status.text = "Local transfer busy or interrupted. The cart roll is unchanged."
+		_:
+			_status.text = "Local copy could not be verified. The cart roll is unchanged."
 
 
 func _take_photo() -> void:

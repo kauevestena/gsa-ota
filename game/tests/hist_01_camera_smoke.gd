@@ -4,6 +4,7 @@ extends SceneTree
 
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Roll := preload("res://campaign/hist_01_capture_roll.gd")
+const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Optics := preload("res://science/camera_kernel.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const TITLE := "res://Title.tscn"
@@ -33,6 +34,7 @@ func _run() -> void:
 		quit()
 		return
 	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
 	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
 		_fail("Cannot open the normal title")
 		return
@@ -167,8 +169,12 @@ func _run() -> void:
 	if not await _native_tilt_witness(before_review[2], preview, cart):
 		_fail("Upward render must expose real upper material and preserve the level view")
 		return
-	if DirAccess.get_files_at("user://") != files:
+	if DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
 		_fail("Preview must not create a save or write the image to disk")
+		return
+	var native_receipt := await _offload_native(register)
+	if native_receipt.is_empty():
+		_fail("Native explicit custody or exact local image review failed")
 		return
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(BRIEFING):
@@ -180,10 +186,62 @@ func _run() -> void:
 			or current_scene.get_node("HUD/CaptureCount").text != "Raw photos: 0":
 		_fail("A fresh cart session retained an old image roll")
 		return
+	await _tap(KEY_O)
+	var reopened: Control = current_scene.get_node("HUD/CustodyView")
+	if not reopened.visible or not reopened.get_node("Batch").text.contains(native_receipt.left(10)) \
+			or not current_scene.camera_observation().is_empty() \
+			or DirAccess.get_files_at("user://") != files:
+		_fail("A new cart session failed to restore protected evidence without restoring the roll")
+		return
+	await _tap(KEY_ESCAPE)
+	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
 	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
 	print("GSA_OTA_HIST01_TILT_RENDER_PASS")
 	quit()
+
+
+func _offload_native(register: Label) -> String:
+	if not Store.slots().is_empty():
+		return ""
+	var before := []
+	for i in range(5):
+		before.append(current_scene.camera_observation_at(i))
+	await _tap(KEY_U)
+	var stored := Store.load_slot(1)
+	if stored.status != "verified" or stored.records != before:
+		return ""
+	await _tap(KEY_U)
+	if Store.slots() != [1] or not current_scene.get_node("HUD/Status").text.contains("already protected"):
+		return ""
+	var stage := ProjectSettings.globalize_path(Store.VAULT).path_join(".incoming")
+	if DirAccess.make_dir_absolute(stage) != OK:
+		return ""
+	await _tap(KEY_U)
+	var removed := DirAccess.remove_absolute(stage)
+	if removed != OK or not current_scene.get_node("HUD/Status").text.contains("interrupted"):
+		return ""
+	var path := Store.VAULT.path_join("batch-01/raw-%s.bin" % stored.digest)
+	var on_disk := FileAccess.get_file_as_bytes(path)
+	if on_disk.is_empty():
+		return ""
+	await _tap(KEY_O)
+	var desk: Control = current_scene.get_node("HUD/CustodyView")
+	if not desk.visible or not desk.get_node("Batch").text.contains(stored.digest.left(10)):
+		return ""
+	await _tap(KEY_RIGHT)
+	var decoded := Image.new()
+	if not desk.get_node("Caption").text.ends_with("level") or decoded.load_png_from_buffer(before[1].png) != OK:
+		return ""
+	var rendered: Image = desk.get_node("Image").texture.get_image()
+	if rendered.get_data() != decoded.get_data():
+		return ""
+	await _tap(KEY_ESCAPE)
+	for i in range(5):
+		if current_scene.camera_observation_at(i) != before[i]:
+			return ""
+	return stored.digest if not desk.visible and register.text == "Recon visits: 0 / 20" \
+		and FileAccess.get_file_as_bytes(path) == on_disk and Store.slots() == [1] else ""
 
 
 func _native_tilt_witness(level: Dictionary, preview: Control, cart: Node3D) -> bool:

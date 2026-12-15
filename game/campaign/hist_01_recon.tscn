@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_01_recon.gd" id="1"]
+[ext_resource type="PackedScene" path="res://campaign/hist_01_custody_view.tscn" id="2"]
 
 [node name="CommerceStreetRecon" type="Node3D"]
 script = ExtResource("1")
@@ -64,6 +65,13 @@ offset_left = 16.0
 offset_top = 101.0
 text = "T: change aim   ·   Mount: level"
 
+[node name="CustodyControls" type="Label" parent="HUD"]
+offset_left = 580.0
+offset_top = 101.0
+offset_right = 942.0
+text = "U: protect roll   O: protected copies"
+horizontal_alignment = 2
+
 [node name="PhotoPreview" type="ColorRect" parent="HUD"]
 visible = false
 offset_right = 960.0
@@ -104,3 +112,5 @@ offset_top = 465.0
 offset_right = 800.0
 text = "Raw preview only. QC and privacy not evaluated.
 Left/Right: browse photos   C, R or Esc: back to the cart"
+
+[node name="CustodyView" parent="HUD" instance=ExtResource("2")]

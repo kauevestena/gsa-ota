@@ -28,7 +28,7 @@ The session roll keeps up to 64 raw PNGs or 24 MiB of encoded pixels, whichever
 limit is reached first. Every successful shutter, including a retake, appends a
 distinct ordered capture ID. Full rolls refuse new shots without eviction or
 replacing any previous observation. The roll disappears on leaving the route.
-Nothing is written to a save or image file.
+Scouting, taking photos and reading the cart roll do not write to disk.
 
 The versioned record pairs the rendered PNG with pinhole intrinsics in pixels
 (57° vertical FOV, no modeled distortion), the ideal ENU camera pose in metres,
@@ -45,6 +45,31 @@ fraction, privacy, bundle format and coverage are not evaluated; a preview
 cannot be delivered or paid. Canonical HIST-01 control/checkpoint coordinates
 are not available in Old Center's target data; the neighboring sidewalk
 contract's controls are not used here.
+
+### Verified local copies
+
+Press `U` at a stop to protect a snapshot of the current roll. Press `O` to
+review verified copies; Up/Down selects a batch and Left/Right browses its
+photos. A new cart session starts with an empty roll; the independent local
+evidence view can still reopen protected copies. Viewing does not move or
+modify evidence. Capturing a retake leaves the original record intact.
+
+This is an OTA adaptation of the original
+[batch custody boundary](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Missions/Persistence/BatchCustodyStore.cs)
+and the shared separation between raw observations, processing and delivery.
+A copy includes the original PNG bytes, capture IDs, calibration and metadata
+in a versioned checksummed payload. It is staged and read back in a dedicated
+local directory before publication by rename. The same whole roll is
+idempotent; a changed roll needs a new slot. No copy is overwritten or
+evicted. The vault holds eight copies of at most 25 MiB each, plus at most one
+staging copy of that size. The volatile roll is unchanged on failure. An
+interrupted staging area is not a protected copy; earlier verified copies
+remain available even if new writes are blocked.
+
+“Protected” means a checksum-verified local copy, not encryption, remote
+backup, QC approval, a shared delivery bundle or completion. The store never
+writes a Depot practice save or the campaign settlement slot. As with other
+local files, simultaneous storage failure or deletion can lose the copies.
 
 `game/campaign/hist_01.gd` owns an independent versioned story save. The story
 owner must hold one live service per slot and use a dedicated campaign path, not
