@@ -19,6 +19,16 @@ theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 theme_override_font_sizes/font_size = 24
 text = "Protected raw photos · Local evidence"
 
+[node name="DraftMarker" type="Label" parent="."]
+visible = false
+offset_left = 580.0
+offset_top = 48.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.92, 0.86, 0.66, 1)
+horizontal_alignment = 2
+text = "Mask draft · Backspace: cancel"
+
 [node name="Batch" type="Label" parent="."]
 offset_left = 160.0
 offset_top = 48.0
