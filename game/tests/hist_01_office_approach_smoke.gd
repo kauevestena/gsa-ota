@@ -1,0 +1,172 @@
+extends SceneTree
+## Native route, isolated storage: enter the real briefing, drive the actual
+## cart, and open only the existing protected review at the original curb.
+const TITLE := "res://Title.tscn"
+const BRIEFING := "res://campaign/story_briefing.tscn"
+const RECON := "res://campaign/hist_01_recon.tscn"
+const Store := preload("res://campaign/hist_01_evidence_store.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
+		_fail("No normal title")
+		return
+	for i in range(3):
+		await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(BRIEFING):
+		_fail("No briefing")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RECON):
+		_fail("No cart route")
+		return
+
+	var cart: Node3D = current_scene.get_node("Cart")
+	var desk: Control = current_scene.get_node("HUD/CustodyView")
+	var status: Label = current_scene.get_node("HUD/Status")
+	var marker: Node3D = current_scene.get_node("OfficeMarker")
+	var plaque: MeshInstance3D = marker.get_child(0)
+	var user_dirs := DirAccess.get_directories_at("user://")
+	if cart.position.x != 15.0 or marker.position != Vector3(232.0, 1.5, -5.0) \
+			or plaque.layers != 2 or plaque.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF \
+			or marker.get_child(1).layers != 2:
+		_fail("Altered start or marker entered the survey layer")
+		return
+
+	# The harness accelerates time while traveling; these are still ordinary
+	# key inputs and the real cart physics, not a position override.
+	await _drive(KEY_D, 285)
+	if cart.position != Vector3(232.0, 0.0, 0.0):
+		_fail("Office station not reached on the existing asphalt")
+		return
+	_key(KEY_D, true)
+	await _tap(KEY_SPACE)
+	_key(KEY_D, false)
+	if desk.visible or not status.text.contains("Stop the cart"):
+		_fail("Moving interaction opened the Office")
+		return
+	await _tap(KEY_SPACE)
+	if desk.visible or not status.text.contains("protect the roll first") or not Store.slots().is_empty() \
+			or DirAccess.get_directories_at("user://") != user_dirs:
+		_fail("Empty Office did not explain protection or unexpectedly wrote")
+		return
+
+	await _drive(KEY_S, 10)
+	await _tap(KEY_SPACE)
+	if cart.position.z != 6.0 or desk.visible or not status.text.contains("numbered frontage"):
+		_fail("Approach from outside the native horizontal radius was allowed")
+		return
+	await _drive(KEY_W, 10)
+	await _drive(KEY_A, 28)
+	if absf(cart.position.x - 210.0) > 0.75 or cart.position.z != 0.0:
+		_fail("Could not return to the real last frontage: %s" % cart.position)
+		return
+	await _tap(KEY_C)
+	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
+	for i in range(15):
+		if preview.visible:
+			break
+		await process_frame
+	var observation: Dictionary = current_scene.camera_observation_at(0)
+	if not preview.visible or observation.is_empty() or observation.metadata.intended_frontage != "facade_20":
+		_fail("Last frontage capture regressed")
+		return
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_U)
+	var one := Store.load_slot(1)
+	if one.status != "verified" or one.records != [observation]:
+		_fail("Explicit protection no longer supplies the real raw capture")
+		return
+	var path := Store.VAULT.path_join("batch-01/raw-%s.bin" % one.digest)
+	var old_bytes := FileAccess.get_file_as_bytes(path)
+
+	# Create an unreadable disposable higher slot. Office should never
+	# pass its contents to review; regular gallery remains inspectable.
+	var bad := ProjectSettings.globalize_path(Store.VAULT).path_join("batch-02")
+	if DirAccess.make_dir_absolute(bad) != OK:
+		_fail("Could not isolate corrupt-copy test")
+		return
+	await _drive(KEY_D, 32)
+	await _tap(KEY_SPACE)
+	if not desk.visible or not desk.get_node("Batch").text.contains(one.digest.left(10)):
+		_fail("Office did not open the verified copy ahead of an unreadable one")
+		return
+	await _tap(KEY_K)
+	if not desk.get_node("InputTray").visible or not desk.get_node("InputTray/Source").text.contains("1 selected"):
+		_fail("Existing protected input tray was not reachable")
+		return
+	await _tap(KEY_ENTER)
+	var source := Image.new()
+	if source.load_png_from_buffer(observation.png) != OK or not desk.visible \
+			or desk.get_node("Image").texture.get_image().get_data() != source.get_data():
+		_fail("Office review did not show the exact protected photo")
+		return
+	await _tap(KEY_ESCAPE)
+	await _drive(KEY_A, 13)
+	await _tap(KEY_SPACE)
+	if desk.visible or cart.position.x >= 227.0:
+		_fail("Leaving the physical curb did not close the interaction")
+		return
+	await _tap(KEY_O)
+	if not desk.visible or not desk.get_node("Batch").text.contains("unreadable"):
+		_fail("Ordinary O no longer opens the existing gallery independently")
+		return
+	await _tap(KEY_K)
+	if desk.get_node("InputTray/Page").text != "Raw input tray unavailable.":
+		_fail("Unreadable copy supplied input material")
+		return
+	await _tap(KEY_O)
+	if DirAccess.remove_absolute(bad) != OK or Store.slots() != [1] \
+			or FileAccess.get_file_as_bytes(path) != old_bytes or Store.load_slot(1).records != [observation] \
+			or observation != current_scene.camera_observation_at(0) \
+			or not current_scene.camera_observation_at(1).is_empty() \
+			or current_scene.get_node("HUD/Register").text != "Recon visits: 0 / 20":
+		_fail("Office approach created a photo, visit or storage revision")
+		return
+	print("GSA_OTA_HIST01_OFFICE_APPROACH_PASS")
+	quit()
+
+
+func _drive(code: Key, frames: int) -> void:
+	Engine.time_scale = 12.0
+	_key(code, true)
+	for i in range(frames):
+		await physics_frame
+	_key(code, false)
+	await physics_frame
+	Engine.time_scale = 1.0
+	await physics_frame
+
+
+func _wait_for(path: String) -> bool:
+	for i in range(15):
+		if current_scene != null and current_scene.scene_file_path == path:
+			return true
+		await process_frame
+	return false
+
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	await process_frame
+	_key(code, false)
+	await process_frame
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _fail(message: String) -> void:
+	printerr("HIST-01 Office approach: " + message)
+	quit(1)

@@ -24,14 +24,17 @@ var _tray_page := -1
 var _excluded_by_digest: Dictionary[String, Dictionary] = {}
 
 
-func open_local() -> bool:
+func open_local(require_verified: bool = false) -> bool:
 	_excluded_by_digest.clear()
 	_slots = Store.slots()
 	if _slots.is_empty():
 		return false
-	_select_batch(_slots.size() - 1)
-	show()
-	return true
+	for index in range(_slots.size() - 1, -1, -1):
+		_select_batch(index)
+		if not require_verified or (not _digest.is_empty() and $Image.texture != null):
+			show()
+			return true
+	return false
 
 
 func route_key(event: InputEventKey) -> void:
