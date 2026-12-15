@@ -113,4 +113,10 @@ offset_right = 800.0
 text = "Raw preview only. QC and privacy not evaluated.
 Left/Right: browse photos   C, R or Esc: back to the cart"
 
+[node name="FrameCandidates" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 511.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 15
+
 [node name="CustodyView" parent="HUD" instance=ExtResource("2")]

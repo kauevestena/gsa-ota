@@ -7,6 +7,7 @@ const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
 const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
+const PhotoSupport := preload("res://campaign/hist_01_photo_support.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const INSPECTION_WINDOW_M := 1.6
@@ -26,6 +27,8 @@ var _materials: Dictionary = {}
 var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
 var _shot_pending := false
 var _roll := CaptureRoll.new()
+var _photo_support := PhotoSupport.new()
+var _support_receipts: Dictionary = {}
 var _viewing := -1
 var _pitch_deg := 0.0
 
@@ -34,6 +37,7 @@ func _ready() -> void:
 	for frontage: Array in Route.FRONTAGES:
 		_sites.append(Route.local_position(frontage))
 	_build_route()
+	_configure_photo_geometry()
 	_build_cart()
 	_follow_cart()
 
@@ -164,8 +168,12 @@ func _take_photo() -> void:
 	elif outcome != "captured":
 		_status.text = "No rendered photograph was available. Nothing was recorded."
 	else:
+		var index := _roll.capture_count() - 1
+		var metadata := _roll.metadata_at(index)
+		var id: String = metadata.capture_id
+		_support_receipts[id] = _photo_support.receipt(id, pose, metadata.intrinsics_px)
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
-		_open_photo(_roll.capture_count() - 1, pixels)
+		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
 
 
@@ -193,8 +201,12 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	$HUD/PhotoPreview/Calibration.text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · " + _aim_label(captured_pitch)
 	$HUD/PhotoPreview/Ordinal.text = "#%s · %d / %d" % [
 		metadata.capture_id.right(4), index + 1, _roll.capture_count()]
+	var receipt: Dictionary = _support_receipts.get(metadata.capture_id, {})
+	if receipt.is_empty():
+		$HUD/PhotoPreview/FrameCandidates.text = "No lower-strip framing receipt for this photo."
+	else:
+		$HUD/PhotoPreview/FrameCandidates.text = "%d framed cell candidates · lower strip only · no coverage credit" % receipt.candidate_cell_ids.size()
 	_photo_preview.show()
-
 
 
 func _aim_label(pitch: float) -> String:
@@ -208,6 +220,31 @@ func camera_observation() -> Dictionary:
 
 func camera_observation_at(index: int) -> Dictionary:
 	return _roll.snapshot_at(index)
+
+
+func photo_support_at(index: int) -> Dictionary:
+	var meta := _roll.metadata_at(index)
+	var receipt: Dictionary = _support_receipts.get(meta.get("capture_id", ""), {})
+	return receipt.duplicate(true)
+
+
+func _configure_photo_geometry() -> void:
+	# Only solid, axis-aligned scene boxes on the sensor's actual draw layer.
+	# The cart's separate 3D markers, photos and HUD never supply bounds.
+	var sidewalk_top := 0.0
+	for child: Node in get_children():
+		if not child is MeshInstance3D or not child.mesh is BoxMesh or (child.layers & 1) == 0:
+			continue
+		var box: MeshInstance3D = child
+		var shape := box.mesh.get_aabb()
+		var bounds := AABB(box.position + shape.position, shape.size)
+		var frontage: String = child.get_meta("photo_frontage", "")
+		if child.has_meta("photo_sidewalk"):
+			sidewalk_top = bounds.end.y
+		if child.has_meta("photo_wall"):
+			_photo_support.add_rendered_wall(frontage, bounds, sidewalk_top)
+		var obstacle: String = child.get_meta("photo_obstacle", "scene_box")
+		_photo_support.add_rendered_box(bounds, frontage, obstacle)
 
 
 func _drive_intent() -> int:
@@ -275,13 +312,17 @@ func _build_route() -> void:
 	_box(self, Vector3(midpoint, -0.33, -1.0), Vector3(span + 135.0, 0.50, 165), Color("#817a6e"))
 	_box(self, Vector3(midpoint, -0.22, 0.2), Vector3(span + 70.0, 0.4, 17), Color("#54575b"))
 	_box(self, Vector3(midpoint, 0, -3.78), Vector3(span + 70.0, 0.24, 2.6), Color("#8d877b"))
+	get_child(get_child_count() - 1).set_meta("photo_sidewalk", true)
 	_box(self, Vector3(midpoint, 0.02, 4.2), Vector3(span + 70.0, 0.09, 0.14), Color("#c1a879"))
 	var walls := [Color("#b88d70"), Color("#969e9c"), Color("#c4a678"), Color("#a48775"),
 		Color("#b4aca1")]
 	for i in _sites.size():
 		var site := _sites[i]
 		var height := 5.0 + float((i * 7) % 4) * 0.85
+		var facade_start := get_child_count()
+		var frontage: String = Route.FRONTAGES[i][0]
 		_box(self, Vector3(site.x, height * 0.5, site.z - 3.1), Vector3(9.9, height, 6.1), walls[i % walls.size()])
+		get_child(facade_start).set_meta("photo_wall", true)
 		_box(self, Vector3(site.x, height, site.z - 2.98), Vector3(9.94, 0.22, 6.32), Color("#514943"))
 		_box(self, Vector3(site.x, 2.8, site.z + 0.05), Vector3(9.8, 0.23, 0.30), Color("#5d534c"))
 		_box(self, Vector3(site.x + 1.6, 1.34, site.z + 0.014), Vector3(2.05, 2.45, 0.14), Color("#57605b"))
@@ -290,11 +331,16 @@ func _build_route() -> void:
 		_box(self, Vector3(site.x - 2.4, 1.42, site.z + 0.103), Vector3(2.65, 0.07, 0.05), Color("#b8aa91"))
 		_box(self, Vector3(site.x + 1.6, 0.13, site.z + 0.21), Vector3(2.19, 0.19, 0.54), Color("#a29482"))
 		_box(self, Vector3(site.x + 4.9, 0.126, site.z + 1.28), Vector3(0.044, 0.012, 2.45), Color("#777368"))
+		for mesh_index in range(facade_start, get_child_count()):
+			get_child(mesh_index).set_meta("photo_frontage", frontage)
 		if i % 4 == 0:
+			var lamp_start := get_child_count()
 			var lamppost := Vector3(site.x + 4.0, 0, -2.70)
 			_box(self, lamppost + Vector3(0, 1.79, 0), Vector3(0.12, 3.36, 0.12), Color("#3c4949"))
 			_box(self, lamppost + Vector3(0, 3.46, 0.28), Vector3(0.13, 0.12, 0.62), Color("#3c4949"))
 			_box(self, lamppost + Vector3(0, 3.43, 0.55), Vector3(0.21, 0.12, 0.34), Color("#b6ad8f"))
+			for mesh_index in range(lamp_start, get_child_count()):
+				get_child(mesh_index).set_meta("photo_obstacle", "street_lamp_%02d" % (i + 1))
 		for column: float in [-3.35, -1.1, 1.1, 3.35]:
 			_box(self, Vector3(site.x + column, height - 1.2, site.z + 0.027),
 				Vector3(1.12, 1.37, 0.10), Color("#39464c"))

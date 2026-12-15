@@ -46,6 +46,35 @@ cannot be delivered or paid. Canonical HIST-01 control/checkpoint coordinates
 are not available in Old Center's target data; the neighboring sidewalk
 contract's controls are not used here.
 
+### Provisional lower-façade framing
+
+The [shared HIST-01 handoff at 99dc502](https://github.com/kauevestena/gsa-spec/blob/99dc5020fab9f083a6dac724eed64a0e3e1c8ad1/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)
+describes the original four 2 m cells on each 8 × 2 m south-facing strip.
+OTA's 20 rendered walls are wider and vary in height. The versioned
+`ota-commerce-south-strip-v1` reference puts an adapted 8 × 2 m strip
+centrally on each actual drawn south wall (nominally N7400005.05 m), starting
+at the *rendered sidewalk top* (nominally U100.12 m), not beneath the curb.
+That makes 80 reference cells over 320 m². Wall-local trim belongs to its
+surface; other opaque drawn boxes, including street lamps, can obstruct rays.
+
+Each successful real shutter gets a temporary geometry receipt keyed to its
+own raw capture ID. The ideal optical pose and calibration project the cell
+centre and four corners; they must fit the frame. The centre and four inset
+corner rays are tested against the actual opaque render-box bounds. The preview
+and the cart's `R` review report framed candidates only. For example,
+recentering a clipped level shot can go from three to four candidates.
+A geometry-only reachability check found 60 candidate cells across all 20
+IDs at legal stops 1.4 m west of centre, versus 80 at centred stops. That
+check did not capture or qualify any photo. An upward photo can show real upper windows and report zero **lower strip**
+candidates; it isn't a failed photograph.
+
+The model does not detect features in pixels, estimate a navigation pose, or
+evaluate image validity, exposure, privacy or bundle format. It grants no
+quality-eligible cell or coverage credit. Visits and rejected shutters never
+create a receipt. These separate receipts are not serialized in the original
+raw PNG, the local protected copy, the practice saves or the campaign state.
+They clear with the cart session.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to
