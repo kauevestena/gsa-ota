@@ -195,12 +195,96 @@ func _run() -> void:
 		_fail("A new cart session failed to restore protected evidence without restoring the roll")
 		return
 	await _tap(KEY_ESCAPE)
+	if not await _review_selection_witness(reopened):
+		_fail("Protected review selection changed source, crossed albums or altered raw evidence")
+		return
+	print("GSA_OTA_HIST01_REVIEW_SELECTION_PASS")
 	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
 	print("GSA_OTA_HIST01_RGB_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
 	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
 	print("GSA_OTA_HIST01_TILT_RENDER_PASS")
 	quit()
+
+
+func _review_selection_witness(desk: Control) -> bool:
+	# A second actual cart session starts its capture numbers at 0001
+	# again, but its protected PNG and batch digest are different.
+	var first := Store.load_slot(1)
+	if first.status != "verified" or first.records.size() != 5:
+		return false
+	_key(KEY_D, true)
+	for tick in range(225):
+		await physics_frame
+	_key(KEY_D, false)
+	await physics_frame
+	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
+	await _tap(KEY_C)
+	await _wait_photo(preview)
+	var recorded: Dictionary = current_scene.camera_observation_at(0)
+	if not preview.visible or recorded.is_empty() or recorded.metadata.intended_frontage != "facade_02":
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_U)
+	var second := Store.load_slot(2)
+	if second.status != "verified" or second.records != [recorded] \
+			or second.digest == first.digest or second.records[0].png == first.records[0].png:
+		return false
+	var shared_id: String = "hist01-capture-0001"
+	if second.records[0].metadata.capture_id != shared_id or first.records[0].metadata.capture_id != shared_id:
+		return false
+	var first_path := Store.VAULT.path_join("batch-01/raw-%s.bin" % first.digest)
+	var second_path := Store.VAULT.path_join("batch-02/raw-%s.bin" % second.digest)
+	var first_bytes := FileAccess.get_file_as_bytes(first_path)
+	var second_bytes := FileAccess.get_file_as_bytes(second_path)
+	var status: Label = desk.get_node("Selection")
+	await _tap(KEY_O)
+	if desk.selected_photo_ids() != [shared_id] or not status.text.ends_with("included"):
+		return false
+	await _tap(KEY_S)
+	if not desk.selected_photo_ids().is_empty() or not status.text.ends_with("excluded"):
+		return false
+	await _tap(KEY_I)
+	var original_rgb: Dictionary = desk.get("_measurement")
+	await _tap(KEY_S)  # Diagnostic mode does not choose or judge photos.
+	if original_rgb.is_empty() or desk.get("_measurement") != original_rgb or not desk.selected_photo_ids().is_empty():
+		return false
+	await _tap(KEY_I)
+	await _tap(KEY_UP)
+	if desk.selected_photo_ids().size() != 5 or not shared_id in desk.selected_photo_ids():
+		return false
+	await _tap(KEY_S)
+	if desk.selected_photo_ids().size() != 4 or shared_id in desk.selected_photo_ids():
+		return false
+	await _tap(KEY_RIGHT)
+	if not status.text.ends_with("included") or desk.selected_photo_ids().size() != 4:
+		return false
+	await _tap(KEY_DOWN)
+	if not desk.selected_photo_ids().is_empty():
+		return false
+	await _tap(KEY_S)
+	if desk.selected_photo_ids() != [shared_id]:
+		return false
+	var detached: Array = desk.selected_photo_ids()
+	detached.clear()
+	if desk.selected_photo_ids() != [shared_id]:
+		return false
+	await _tap(KEY_UP)
+	if desk.selected_photo_ids().size() != 4 or shared_id in desk.selected_photo_ids():
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_O)
+	if desk.selected_photo_ids() != [shared_id]:
+		return false
+	await _tap(KEY_UP)
+	if desk.selected_photo_ids().size() != 5 or not shared_id in desk.selected_photo_ids():
+		return false
+	await _tap(KEY_ESCAPE)
+	return not desk.visible and desk.selected_photo_ids().is_empty() \
+		and Store.slots() == [1, 2] and FileAccess.get_file_as_bytes(first_path) == first_bytes \
+		and FileAccess.get_file_as_bytes(second_path) == second_bytes \
+		and current_scene.camera_observation_at(0) == recorded \
+		and current_scene.get_node("HUD/Register").text == "Recon visits: 0 / 20"
 
 
 func _offload_native(register: Label) -> String:
@@ -286,6 +370,9 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	stage.store_string("invalid")
 	stage.close()
 	await _tap(KEY_O)
+	await _tap(KEY_S)
+	var no_selection: bool = desk.selected_photo_ids().is_empty() \
+		and desk.get_node("Selection").text == "Review list unavailable"
 	await _tap(KEY_I)
 	var panel: Control = desk.get_node("RGBPanel")
 	var failed_closed: bool = desk.visible and panel.visible and desk.get("_measurement").is_empty() \
@@ -295,7 +382,7 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 		and desk.get_node("Batch").text.begins_with("Copy 01")
 	await _tap(KEY_ESCAPE)
 	var cleaned := DirAccess.remove_absolute(test_file) == OK and DirAccess.remove_absolute(dir) == OK
-	return failed_closed and reset and cleaned and not desk.visible
+	return no_selection and failed_closed and reset and cleaned and not desk.visible
 
 
 func _native_tilt_witness(level: Dictionary, preview: Control, cart: Node3D) -> bool:

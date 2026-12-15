@@ -9,9 +9,13 @@ var _photo := 0
 var _records: Array = []
 var _digest := ""
 var _measurement: Dictionary = {}
+# Only derived review membership, keyed by the verified batch digest, then
+# the immutable capture ID. Neither key is a gallery slot or page number.
+var _excluded_by_digest: Dictionary[String, Dictionary] = {}
 
 
 func open_local() -> bool:
+	_excluded_by_digest.clear()
 	_slots = Store.slots()
 	if _slots.is_empty():
 		return false
@@ -24,6 +28,7 @@ func route_key(event: InputEventKey) -> void:
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
 		_hide_rgb()
 		_records.clear()
+		_excluded_by_digest.clear()
 		_digest = ""
 		$Image.texture = null
 		hide()
@@ -32,6 +37,8 @@ func route_key(event: InputEventKey) -> void:
 			_hide_rgb()
 		else:
 			_show_rgb()
+	elif event.physical_keycode == KEY_S and not $RGBPanel.visible:
+		_toggle_selection()
 	elif event.keycode == KEY_UP and _batch > 0:
 		_select_batch(_batch - 1)
 	elif event.keycode == KEY_DOWN and _batch < _slots.size() - 1:
@@ -52,7 +59,8 @@ func _select_batch(index: int) -> void:
 		_digest = ""
 		$Image.texture = null
 		$Batch.text = "Copy %02d · unreadable" % _slots[index]
-		$Caption.text = "The copy could not be verified. Its files were left unchanged."
+		$Caption.text = "Copy unreadable. Files left unchanged."
+		_update_selection()
 		return
 	_records = stored.records
 	_digest = stored.digest
@@ -67,6 +75,7 @@ func _show_photo(index: int) -> void:
 	if pixels.load_png_from_buffer(entry.png) != OK:
 		$Image.texture = null
 		$Caption.text = "The protected photo could not be read."
+		_update_selection()
 		return
 	$Image.texture = ImageTexture.create_from_image(pixels)
 	var metadata: Dictionary = entry.metadata
@@ -74,7 +83,43 @@ func _show_photo(index: int) -> void:
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))
 	$Caption.text = "Capture %s · %s · %s" % [metadata.capture_id.right(4),
 		metadata.intended_frontage, "level" if pitch == 0 else "%+d° up" % pitch]
+	_update_selection()
 
+
+func selected_photo_ids() -> Array[String]:
+	var selected: Array[String] = []
+	if _digest.is_empty() or $Image.texture == null:
+		return selected
+	var excluded: Dictionary = _excluded_by_digest.get(_digest, {})
+	# Custody verifies each capture ID is unique in the copy.
+	for entry: Dictionary in _records:
+		var id: String = entry.metadata.capture_id
+		if not excluded.has(id):
+			selected.append(id)
+	return selected
+
+
+func _toggle_selection() -> void:
+	if _digest.is_empty() or _photo < 0 or _photo >= _records.size() or $Image.texture == null:
+		return
+	var id: String = _records[_photo].metadata.capture_id
+	var excluded: Dictionary = _excluded_by_digest.get(_digest, {})
+	if excluded.has(id):
+		excluded.erase(id)
+	else:
+		excluded[id] = true
+	_excluded_by_digest[_digest] = excluded
+	_update_selection()
+
+
+func _update_selection() -> void:
+	if _digest.is_empty() or _photo < 0 or _photo >= _records.size() or $Image.texture == null:
+		$Selection.text = "Review list unavailable"
+		return
+	var selected := selected_photo_ids()
+	var id: String = _records[_photo].metadata.capture_id
+	var status := "included" if id in selected else "excluded"
+	$Selection.text = "Review list %d / %d · %s" % [selected.size(), _records.size(), status]
 
 
 func _hide_rgb() -> void:

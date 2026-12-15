@@ -25,6 +25,13 @@ offset_top = 48.0
 offset_left = 160.0
 offset_top = 68.0
 
+[node name="Selection" type="Label" parent="."]
+offset_left = 535.0
+offset_top = 68.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+horizontal_alignment = 2
+
 [node name="Image" type="TextureRect" parent="."]
 offset_left = 160.0
 offset_top = 96.0
@@ -57,5 +64,5 @@ autowrap_mode = 3
 
 [node name="Footer" type="Label" parent="."]
 offset_left = 160.0
-offset_top = 469.0
-text = "Verified local copy only. Not encrypted, assessed or delivered.\nUp/Down: copies   Left/Right: photos   I: RGB readout   O/Esc: cart"
+offset_top = 463.0
+text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB readout   O/Esc: cart"

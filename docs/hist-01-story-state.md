@@ -100,6 +100,24 @@ backup, QC approval, a shared delivery bundle or completion. The store never
 writes a Depot practice save or the campaign settlement slot. As with other
 local files, simultaneous storage failure or deletion can lose the copies.
 
+#### Temporary review list
+
+The protected desk starts with all verified photos in the review list. In
+the photo view, press `S` to exclude or re-include the photo you are looking
+at. Each protected copy has its own temporary list, keyed by verified copy
+digest and capture ID; switching copies does not carry choices over. Closing
+the desk clears choices, and reopening starts with all included. Unreadable
+copies cannot be selected. Switching to the RGB diagnostic does not make or
+change a review decision.
+
+As in the original [Office input selection](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityContractDelivery.cs#L282-L301),
+the list is derived from protected records and does not edit them. Here,
+included/excluded are manual review choices, not valid/rejected verdicts.
+The [shared reviewed-image fraction fixture](https://github.com/kauevestena/gsa-spec/blob/b5b131043cde849015a3adbe936652ad8be3a462/specs/hist-01-review-image-conformance.md)
+uses unique selected IDs and an 80% threshold only *after* trusted capture
+verdicts exist. OTA does not infer those verdicts, compute the fraction,
+prune by RGB or promote a list to coverage, privacy approval or delivery.
+
 #### Optional pixel readout
 
 Press `I` while reviewing a protected photo to measure that verified PNG's
