@@ -12,6 +12,21 @@ const _PREFIX := "revision-"
 
 var _root: String
 var _variant: String
+var _grant_stamp := RefCounted.new()
+
+
+class ActiveGrant extends RefCounted:
+	var _owner: WeakRef
+	var _stamp: RefCounted
+	var _root: String
+	var _revision: int
+	var _head: String
+	var _id: String
+	var _variant: String
+
+	func _current_identity() -> Dictionary:
+		var authority: Variant = _owner.get_ref() if _owner != null else null
+		return authority._identity_for_grant(self) if authority != null else {}
 
 
 class ProofLease extends RefCounted:
@@ -64,6 +79,35 @@ func abandon(expected_revision: int, id: String, confirmed: bool) -> Dictionary:
 	if not confirmed:
 		return {"outcome": "confirmation_required"}
 	return _append(expected_revision, "abandon", id)
+
+
+func grant_capture_frontier() -> ActiveGrant:
+	var state := _replay()
+	if state.outcome != "ok" or state.state != "active":
+		return null
+	var grant := ActiveGrant.new()
+	grant._owner = weakref(self)
+	grant._stamp = _grant_stamp
+	grant._root = _root
+	grant._revision = state.revision
+	grant._head = state.head
+	grant._id = state.assignment_id
+	grant._variant = _variant
+	return grant
+
+
+func _identity_for_grant(grant: ActiveGrant) -> Dictionary:
+	if grant == null or grant._owner == null or grant._owner.get_ref() != self \
+			or grant._stamp != _grant_stamp or grant._root != _root or grant._variant != _variant:
+		return {}
+	var state := _replay()
+	if state.outcome != "ok" or state.state != "active" or state.revision != grant._revision \
+			or state.head != grant._head or state.assignment_id != grant._id:
+		return {}
+	return {
+		"schema": "ota-hist01-active-frontier/1", "mission": "HIST-01",
+		"contract": "contract_hist_01", "state": "active", "assignment_id": grant._id, "variant": _variant,
+	}
 
 
 func arm_fixture() -> RefCounted:
