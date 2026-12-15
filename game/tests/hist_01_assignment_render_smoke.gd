@@ -4,6 +4,7 @@ extends SceneTree
 
 const Start := preload("res://campaign/hist_01_assignment_start.gd")
 const Captures := preload("res://campaign/hist_01_assignment_capture.gd")
+const Commit := preload("res://campaign/hist_01_assigned_commit.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
@@ -12,6 +13,7 @@ const BRIEFING := "res://campaign/story_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 
 var _readbacks := 0
+var _observations: Array[RefCounted] = []
 
 
 func _initialize() -> void:
@@ -103,7 +105,50 @@ func _run() -> void:
 		_fail("Renderer witness touched Scout, local user data or the isolated start record")
 		return
 	print("GSA_OTA_HIST01_ASSIGNMENT_RENDER_PASS 2")
+	if not _commit_and_reopen(source, slot, slot_path, [first, second]) or _readbacks != 2 \
+			or not _scout_untouched(scene) or FileAccess.file_exists(Store.VAULT) or DirAccess.dir_exists_absolute(Store.VAULT) \
+			or DirAccess.get_files_at("user://") != user_files or DirAccess.get_directories_at("user://") != user_dirs \
+			or DirAccess.get_files_at(slot_path) != PackedStringArray([Start.COMMITTED]) \
+			or FileAccess.get_sha256(committed_path) != committed_hash:
+		_fail("Disposable assignment commit/reopen lost the original frames or touched Scout/start data")
+		return
+	print("GSA_OTA_HIST01_ASSIGNMENT_RENDER_COMMIT_PASS 2")
 	quit()
+
+
+func _commit_and_reopen(source: RefCounted, slot: RefCounted, slot_path: String, frames: Array) -> bool:
+	# Retain just the two issued objects. Their dictionaries are here only for
+	# comparison; no decoded/new frame or Scout image enters custody.
+	if _observations.size() != 2:
+		return false
+	var pending: RefCounted = source.prepare_pending_batch(_observations)
+	var storage := DirAccess.create_temp("ota-assignment-render-commit")
+	if pending == null or storage == null or Commit.inspect(slot, storage) != {"outcome": "available"}:
+		return false
+	var sealed: Dictionary = pending.snapshot()
+	if sealed.state != "pending_unprotected" or sealed.observations != frames:
+		return false
+	var published: Dictionary = Commit.commit(slot, pending, storage)
+	if published.get("outcome") != "protected" or published.get("payload") != sealed:
+		return false
+	var registration: Dictionary = published.registration
+	if registration.assignment_id != sealed.assignment_id or registration.variant != sealed.variant \
+			or registration.mission != sealed.mission or registration.contract != sealed.contract \
+			or registration.observation_ids != [frames[0].observation_id, frames[1].observation_id]:
+		return false
+	var path := storage.get_current_dir().path_join(sealed.assignment_id)
+	var terminal := path.path_join(Commit.TERMINAL)
+	var digest := FileAccess.get_sha256(terminal)
+	var fresh := DirAccess.open(storage.get_current_dir())
+	var fresh_slot := Start.open_slot(slot_path, sealed.variant)
+	var reopened := Commit.inspect(fresh_slot, fresh)
+	var retry := Commit.commit(fresh_slot, pending, fresh)
+	return not digest.is_empty() and reopened == published \
+		and retry == {"outcome": "already_protected", "payload": sealed, "registration": registration} \
+		and FileAccess.get_sha256(terminal) == digest \
+		and DirAccess.get_files_at(path) == PackedStringArray([Commit.TERMINAL]) \
+		and storage.get_directories() == PackedStringArray([sealed.assignment_id]) \
+		and storage.get_files().is_empty()
 
 
 func _expose(scene: Node3D, source: RefCounted, pose: Transform3D, frontage: Vector3, id: String) -> Dictionary:
@@ -147,6 +192,7 @@ func _expose(scene: Node3D, source: RefCounted, pose: Transform3D, frontage: Vec
 			or m.privacy_status != "not_evaluated" or m.qc_status != "not_evaluated" \
 			or not _facade_pixels(image, wall, window):
 		return {}
+	_observations.append(observation)
 	return receipt
 
 
