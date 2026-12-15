@@ -1,6 +1,7 @@
 extends ColorRect
 
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
+const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
 
 var _slots: Array[int] = []
@@ -126,8 +127,10 @@ func _show_photo(index: int) -> void:
 	var metadata: Dictionary = entry.metadata
 	$Batch.text = "Copy %02d · %s · photo %d / %d" % [_slots[_batch], _digest.left(10), index + 1, _records.size()]
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))
-	$Caption.text = "Capture %s · %s · %s" % [metadata.capture_id.right(4),
-		metadata.intended_frontage, "level" if pitch == 0 else "%+d° up" % pitch]
+	var yaw := roundi(Sensor.enu_yaw_degrees(metadata.pose.forward_enu))
+	var bearing := "" if yaw == 0 else "%d° %s · " % [absi(yaw), "E" if yaw > 0 else "W"]
+	$Caption.text = "Capture %s · %s · %s%s" % [metadata.capture_id.right(4),
+		metadata.intended_frontage, bearing, "level" if pitch == 0 else "%+d° up" % pitch]
 	_update_selection()
 
 

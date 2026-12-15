@@ -75,6 +75,7 @@ jobs:
           grep -Fxq GSA_OTA_HIST01_NATIVE_SETBACK_PASS evidence/hist-01-photo-support.log
           grep -Fxq 'GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0' evidence/hist-01-photo-support.log
           grep -Fxq 'GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3' evidence/hist-01-photo-support.log
           timeout 35s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --path game --script res://tests/story_briefing_smoke.gd 2>&1 | tee evidence/hist-01-control-lesson.log

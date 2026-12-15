@@ -14,6 +14,7 @@ const CART_SPEED := 4.0
 const MAX_SETBACK_M := 6.0
 const INSPECTION_WINDOW_M := 1.6
 const UPPER_PITCH_DEG := 26.0
+const YAW_STEP_DEG := 15.0
 
 @onready var _cart: Node3D = $Cart
 @onready var _camera: Camera3D = $Camera
@@ -35,6 +36,7 @@ var _photo_support := PhotoSupport.new()
 var _support_receipts: Dictionary = {}
 var _viewing := -1
 var _pitch_deg := 0.0
+var _yaw_deg := 0.0
 
 
 func _ready() -> void:
@@ -118,7 +120,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_T:
 			get_viewport().set_input_as_handled()
 			_pitch_deg = UPPER_PITCH_DEG if _pitch_deg == 0.0 else 0.0
-			$HUD/Optic.text = "T: change aim   ·   Mount: " + _aim_label(_pitch_deg)
+			_update_aim_label()
+		KEY_Q, KEY_E:
+			get_viewport().set_input_as_handled()
+			if _drive_intent() != Vector2.ZERO:
+				_status.text = "Stop the cart before turning the camera."
+				return
+			var turn := -YAW_STEP_DEG if event.physical_keycode == KEY_Q else YAW_STEP_DEG
+			_yaw_deg = clampf(_yaw_deg + turn, -YAW_STEP_DEG, YAW_STEP_DEG)
+			_update_aim_label()
 		KEY_R:
 			get_viewport().set_input_as_handled()
 			if _roll.capture_count() > 0:
@@ -198,7 +208,7 @@ func _take_photo() -> void:
 		return
 
 	_shot_pending = true
-	var pose := RawImage.optical_pose(_cart.global_position, _pitch_deg)
+	var pose := RawImage.optical_pose(_cart.global_position, _pitch_deg, _yaw_deg)
 	var trigger := Time.get_ticks_usec()
 	var sensor := SubViewport.new()
 	sensor.size = RawImage.IMAGE_SIZE
@@ -259,7 +269,7 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	# A stored photo keeps its own orientation even after the cart is re-aimed.
 	var up_component: float = metadata.pose.forward_enu[2]
 	var captured_pitch := rad_to_deg(asin(clampf(up_component, -1.0, 1.0)))
-	$HUD/PhotoPreview/Calibration.text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · " + _aim_label(captured_pitch)
+	$HUD/PhotoPreview/Calibration.text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · " + _aim_label(captured_pitch, RawImage.enu_yaw_degrees(metadata.pose.forward_enu))
 	$HUD/PhotoPreview/Ordinal.text = "#%s · %d / %d" % [
 		metadata.capture_id.right(4), index + 1, _roll.capture_count()]
 	var receipt: Dictionary = _support_receipts.get(metadata.capture_id, {})
@@ -283,9 +293,19 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	_photo_preview.show()
 
 
-func _aim_label(pitch: float) -> String:
+func _update_aim_label() -> void:
+	var facing := "N" if _yaw_deg == 0.0 else "%d° %s" % [absf(_yaw_deg), "E" if _yaw_deg > 0.0 else "W"]
+	var tilt := "level" if _pitch_deg == 0.0 else "+%d°" % _pitch_deg
+	$HUD/Optic.text = "Q/E: yaw   T: pitch   ·   %s, %s" % [facing, tilt]
+
+
+func _aim_label(pitch: float, yaw: float) -> String:
 	var whole_deg := roundi(pitch)
-	return "level" if whole_deg == 0 else "%+d° up" % whole_deg
+	var pitch_label := "level" if whole_deg == 0 else "%+d° up" % whole_deg
+	var turn := roundi(yaw)
+	if turn == 0:
+		return pitch_label
+	return "%d° %s of N · %s" % [absi(turn), "east" if turn > 0 else "west", pitch_label]
 
 
 func camera_observation() -> Dictionary:

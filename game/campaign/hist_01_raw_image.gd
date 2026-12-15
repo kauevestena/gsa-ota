@@ -20,11 +20,19 @@ static func optics() -> Dictionary:
 		"k1": 0.0, "k2": 0.0}
 
 
-static func optical_pose(cart: Vector3, pitch_deg: float = 0.0) -> Transform3D:
+static func optical_pose(cart: Vector3, pitch_deg: float = 0.0, yaw_deg: float = 0.0) -> Transform3D:
 	# Positive pitch lifts the north-facing -Z sightline. The camera is
 	# adjusted by the player; its orientation never aims at feature truth.
 	var aim := Basis.IDENTITY if pitch_deg == 0.0 else Basis(Vector3.RIGHT, deg_to_rad(pitch_deg))
+	# Positive yaw turns east about Up; multiply outside pitch so tilt
+	# remains relative to the aimed lens, without moving the optical center.
+	if yaw_deg != 0.0:
+		aim = Basis(Vector3.UP, deg_to_rad(-yaw_deg)) * aim
 	return Transform3D(aim, cart + Vector3.UP * MOUNT_HEIGHT_M)
+
+
+static func enu_yaw_degrees(forward: Array) -> float:
+	return rad_to_deg(atan2(forward[0], forward[1]))
 
 
 static func pose_in_enu(transform: Transform3D) -> Dictionary:

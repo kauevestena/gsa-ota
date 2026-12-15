@@ -50,6 +50,9 @@ func _run() -> void:
 	if not witness.visible_facades(pose, Sensor.optics()).is_empty():
 		_fail("Fully blocked geometry produced a false semantic ID")
 		return
+	if not _mixed_optic_pose():
+		_fail("Combined yaw and pitch do not preserve the correct ENU frame")
+		return
 	print("GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS")
 
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
@@ -168,6 +171,9 @@ func _run() -> void:
 	if not await _native_adjacent_facade(preview):
 		_fail("Wide photo did not establish independently visible adjacent facade")
 		return
+	if not await _native_reaim(preview):
+		_fail("Stopped optical yaw did not recover a specific clipped cell and restore centered capture")
+		return
 	await _tap(KEY_U)
 	if not current_scene.get_node("HUD/Status").text.contains("protected"):
 		_fail("Explicit local copy did not protect the roll")
@@ -185,6 +191,12 @@ func _run() -> void:
 	if not current_scene.get_node("HUD/CustodyView").visible:
 		_fail("Previously protected copy not visible")
 		return
+	var desk: Control = current_scene.get_node("HUD/CustodyView")
+	for i in range(8):
+		await _tap(KEY_RIGHT)
+	if not desk.get_node("Caption").text.contains("15° E · level"):
+		_fail("Protected view did not describe the stored yaw independently of live aim")
+		return
 	await _tap(KEY_F)
 	if current_scene.get_node("HUD/RollSummary").visible:
 		_fail("Live summary is not a protected album view")
@@ -197,7 +209,90 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0")
 	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
 	print("GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02")
+	print("GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3")
 	quit()
+
+
+func _mixed_optic_pose() -> bool:
+	var cart := Vector3(18.6, 0, 1.0)
+	var heading := deg_to_rad(15.0)
+	var pitch := deg_to_rad(26.0)
+	var centered := Sensor.optical_pose(cart, 26.0)
+	for direction in [-1.0, 1.0]:
+		var oriented := Sensor.optical_pose(cart, 26.0, direction * 15.0)
+		if oriented.origin != centered.origin or not is_equal_approx(oriented.basis.determinant(), 1.0):
+			return false
+		var enu := Sensor.pose_in_enu(oriented)
+		var f: Array = enu.forward_enu
+		var r: Array = enu.right_enu
+		var d: Array = enu.down_enu
+		var expected := Vector3(direction * sin(heading) * cos(pitch), cos(heading) * cos(pitch), sin(pitch))
+		if not Vector3(f[0], f[1], f[2]).is_equal_approx(expected) \
+				or not Vector3(r[0], r[1], r[2]).cross(Vector3(d[0], d[1], d[2])).is_equal_approx(expected) \
+				or not is_equal_approx(Sensor.enu_yaw_degrees(f), direction * 15.0):
+			return false
+	return true
+
+
+func _native_reaim(preview: Control) -> bool:
+	# Back at the exact same stopped station for all three renders.
+	await _drive(150, KEY_W)
+	await _drive(21, KEY_A)
+	_key(KEY_A, true)
+	await _tap(KEY_E)
+	_key(KEY_A, false)
+	if current_scene.get("_yaw_deg") != 0.0 \
+			or not current_scene.get_node("HUD/Status").text.contains("Stop the cart"):
+		return false
+	# Verify bounds for both signs and then recenter.
+	await _tap(KEY_Q)
+	await _tap(KEY_Q)
+	if current_scene.get("_yaw_deg") != -15.0:
+		return false
+	await _tap(KEY_E)
+	var shots := []
+	for i in range(3):
+		if i == 1:
+			await _tap(KEY_E)
+			await _tap(KEY_E)
+		elif i == 2:
+			await _tap(KEY_Q)
+		await _tap(KEY_C)
+		for tick in range(15):
+			if preview.visible:
+				break
+			await process_frame
+		var photo: Dictionary = current_scene.camera_observation_at(7 + i)
+		var receipt: Dictionary = current_scene.photo_support_at(7 + i)
+		var want := 4 if i == 1 else 3
+		if not preview.visible or photo.is_empty() or not _strip(receipt, want):
+			printerr("Yaw capture ", i, ": ", receipt)
+			return false
+		if i == 1 and (not preview.get_node("Calibration").text.contains("15° east of N") \
+				or not is_equal_approx(Sensor.enu_yaw_degrees(photo.metadata.pose.forward_enu), 15.0)):
+			return false
+		shots.append(photo)
+		# Q/E must not change current or saved aim inside a photo modal.
+		var aim: float = current_scene.get("_yaw_deg")
+		await _tap(KEY_Q)
+		await _tap(KEY_E)
+		if current_scene.get("_yaw_deg") != aim:
+			return false
+		await _tap(KEY_ESCAPE)
+	var aimed: Dictionary = shots[1]
+	var original: Dictionary = shots[0]
+	if shots[2].png != original.png or shots[2].metadata.pose != original.metadata.pose \
+			or aimed.png == original.png or aimed.metadata.pose.origin_enu_m != original.metadata.pose.origin_enu_m \
+			or aimed.metadata.intrinsics_px != original.metadata.intrinsics_px \
+			or aimed.metadata.intended_frontage != original.metadata.intended_frontage \
+			or current_scene.camera_observation_at(7) != original:
+		return false
+	await _tap(KEY_R)
+	await _tap(KEY_LEFT)
+	if not preview.get_node("Calibration").text.contains("15° east of N"):
+		return false
+	await _tap(KEY_ESCAPE)
+	return current_scene.get("_yaw_deg") == 0.0 and current_scene.camera_observation_at(8) == aimed
 
 
 func _ids(receipt: Dictionary) -> Array:
