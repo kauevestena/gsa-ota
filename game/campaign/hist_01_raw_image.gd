@@ -35,16 +35,21 @@ static func pose_in_enu(transform: Transform3D) -> Dictionary:
 
 
 static func from_render(image: Image, captured_pose: Transform3D,
-		intended_frontage: String, trigger_usec: int) -> RefCounted:
+		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int) -> RefCounted:
 	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE:
 		return null
 	var bytes := image.save_png_to_buffer()
-	if bytes.is_empty():
+	var digest := HashingContext.new()
+	if bytes.is_empty() or digest.start(HashingContext.HASH_SHA256) != OK \
+			or digest.update(bytes) != OK:
 		return null
 	var record := new()
 	record._png = bytes
 	record._metadata = {
-		"schema": "gsa-ota-hist01-raw-image/1",
+		"schema": "gsa-ota-hist01-raw-image/2",
+		"capture_id": capture_id,
+		"session_started_monotonic_usec": session_usec,
+		"png_sha256": digest.finish().hex_encode(),
 		"contract_id": "contract_hist_01",
 		"camera_profile": PROFILE,
 		"weather": "dry_day",
@@ -61,7 +66,20 @@ static func from_render(image: Image, captured_pose: Transform3D,
 
 
 func snapshot() -> Dictionary:
-	return {"metadata": _metadata.duplicate(true), "png": _png.duplicate()}
+	return {"metadata": metadata(), "png": _png.duplicate()}
+
+
+func metadata() -> Dictionary:
+	return _metadata.duplicate(true)
+
+
+func png_size() -> int:
+	return _png.size()
+
+
+func decoded_image() -> Image:
+	var image := Image.new()
+	return image if image.load_png_from_buffer(_png) == OK else null
 
 
 static func _enu_axis(v: Vector3) -> Array[float]:

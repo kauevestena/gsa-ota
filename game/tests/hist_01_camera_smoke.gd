@@ -3,6 +3,7 @@ extends SceneTree
 ## earned through the ordinary keyboard path, not a generated test rectangle.
 
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
+const Roll := preload("res://campaign/hist_01_capture_roll.gd")
 const Optics := preload("res://science/camera_kernel.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const TITLE := "res://Title.tscn"
@@ -21,6 +22,10 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_OPTICAL_POSE_PASS")
 	if DisplayServer.get_name() == "headless":
+		if not _capacity_witness():
+			_fail("A full camera roll modified/evicted an observation")
+			return
+		print("GSA_OTA_HIST01_CAMERA_CAPACITY_PASS 64")
 		quit()
 		return
 	var files := DirAccess.get_files_at("user://")
@@ -41,6 +46,12 @@ func _run() -> void:
 	var cart: Node3D = current_scene.get_node("Cart")
 	var register: Label = current_scene.get_node("HUD/Register")
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
+	var ordinal: Label = preview.get_node("Ordinal")
+	var count: Label = current_scene.get_node("HUD/CaptureCount")
+	await _tap(KEY_R)
+	if preview.visible or count.text != "Raw photos: 0":
+		_fail("Reviewing an empty roll created a photo")
+		return
 	await _tap(KEY_C)
 	if not current_scene.camera_observation().is_empty() or preview.visible:
 		_fail("Out-of-range shutter produced an observation")
@@ -98,14 +109,97 @@ func _run() -> void:
 		if preview.visible or current_scene.scene_file_path != RECON:
 			_fail("Closing the image preview should return to the cart")
 			return
+		if i == 0:
+			var first: Dictionary = current_scene.camera_observation_at(0)
+			await _tap(KEY_C)
+			for tick in range(15):
+				if preview.visible:
+					break
+				await process_frame
+			var retake: Dictionary = current_scene.camera_observation_at(1)
+			if not preview.visible or count.text != "Raw photos: 2" or retake.is_empty() \
+					or retake.metadata.capture_id == first.metadata.capture_id \
+					or retake.metadata.pose != first.metadata.pose \
+					or retake.metadata.trigger_monotonic_usec <= first.metadata.trigger_monotonic_usec \
+					or current_scene.camera_observation_at(0) != first:
+				_fail("A real shutter retake did not append and preserve the source")
+				return
+			await _tap(KEY_ESCAPE)
 	if images[0] == images[1] or absf((poses[1] - poses[0]) - 10.0) > 0.1:
 		_fail("Moving to the next frontage did not produce new pixels and an E baseline")
+		return
+	var before_review := []
+	for i in range(3):
+		var entry: Dictionary = current_scene.camera_observation_at(i)
+		if entry.is_empty() or entry.metadata.capture_id != ("hist01-capture-%04d" % (i + 1)):
+			_fail("Capture order and identity are not append-only")
+			return
+		before_review.append(entry)
+	await _tap(KEY_R)
+	if not preview.visible or ordinal.text != "#0003 · 3 / 3":
+		_fail("R should review the latest photo without taking another")
+		return
+	await _tap(KEY_LEFT)
+	if ordinal.text != "#0002 · 2 / 3":
+		_fail("Review could not browse to the retake")
+		return
+	await _tap(KEY_LEFT)
+	if ordinal.text != "#0001 · 1 / 3":
+		_fail("Review could not browse to the first capture")
+		return
+	await _tap(KEY_RIGHT)
+	if ordinal.text != "#0002 · 2 / 3":
+		_fail("Review cannot browse forward")
+		return
+	await _tap(KEY_R)
+	for i in range(3):
+		if current_scene.camera_observation_at(i) != before_review[i]:
+			_fail("Review changed stored observation bytes or metadata")
+			return
+	if preview.visible or not current_scene.camera_observation_at(3).is_empty() \
+			or register.text != "Recon visits: 0 / 20" or count.text != "Raw photos: 3":
+		_fail("Reviewing or closing the roll added visits or captures")
 		return
 	if DirAccess.get_files_at("user://") != files:
 		_fail("Preview must not create a save or write the image to disk")
 		return
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING):
+		_fail("Exiting the cart did not return to briefing")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RECON) or not current_scene.camera_observation().is_empty() \
+			or current_scene.get_node("HUD/CaptureCount").text != "Raw photos: 0":
+		_fail("A fresh cart session retained an old image roll")
+		return
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
+	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
 	quit()
+
+
+func _capacity_witness() -> bool:
+	# Uniform bytes here test archive ownership/caps only; the native branch
+	# above proves images on the real artist-authored Commerce Street surfaces.
+	var roll := Roll.new()
+	var fixture := Image.create(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGB8)
+	fixture.fill(Color("#37505e"))
+	var pose := Sensor.optical_pose(Vector3(20.0, 0.0, 0.0))
+	if roll.append_render(null, pose, "facade_01", Time.get_ticks_usec()) != "unavailable":
+		return false
+	if roll.append_render(fixture, pose, "facade_01", Time.get_ticks_usec()) != "captured":
+		return false
+	var first := roll.snapshot_at(0)
+	for i in range(1, Roll.MAX_CAPTURES):
+		if roll.append_render(fixture, pose, "facade_01", Time.get_ticks_usec()) != "captured":
+			return false
+	var final := roll.snapshot_at(Roll.MAX_CAPTURES - 1)
+	return not roll.can_begin_capture() \
+		and roll.append_render(fixture, pose, "facade_20", Time.get_ticks_usec()) == "full" \
+		and roll.capture_count() == Roll.MAX_CAPTURES and roll.snapshot_at(0) == first \
+		and roll.snapshot_at(Roll.MAX_CAPTURES - 1) == final \
+		and Roll.fits(2, Roll.MAX_PNG_BYTES - 1, 1) \
+		and not Roll.fits(2, Roll.MAX_PNG_BYTES - 1, 2)
 
 
 func _projection_witness() -> bool:
@@ -130,6 +224,11 @@ func _valid_raw_image(sample: Dictionary, frontage: Array) -> bool:
 	var m: Dictionary = sample.metadata
 	var png: PackedByteArray = sample.png
 	var decoded := Image.new()
+	var digest := HashingContext.new()
+	if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(png) != OK \
+			or m.png_sha256 != digest.finish().hex_encode() \
+			or m.session_started_monotonic_usec > m.trigger_monotonic_usec:
+		return false
 	if Array(png.slice(0, 8)) != PNG_HEADER or decoded.load_png_from_buffer(png) != OK \
 			or decoded.get_size() != Sensor.IMAGE_SIZE or m.intended_frontage != frontage[0] \
 			or m.pose.origin_enu_m[1] != 7400000.0 or m.trigger_monotonic_usec <= 0 \

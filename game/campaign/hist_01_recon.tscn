@@ -31,7 +31,7 @@ text = "HIST-01 · Commerce Street reconnaissance"
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 16.0
 offset_top = 44.0
-text = "A/D or arrows: cart    Space: inspect    C: photo preview    Esc: briefing"
+text = "A/D or arrows: cart   Space: inspect   C: photo   R: review   Esc: briefing"
 
 [node name="Status" type="Label" parent="HUD"]
 offset_left = 16.0
@@ -52,6 +52,13 @@ offset_top = 45.0
 offset_right = 942.0
 horizontal_alignment = 2
 
+[node name="CaptureCount" type="Label" parent="HUD"]
+offset_left = 790.0
+offset_top = 74.0
+offset_right = 942.0
+text = "Raw photos: 0"
+horizontal_alignment = 2
+
 [node name="PhotoPreview" type="ColorRect" parent="HUD"]
 visible = false
 offset_right = 960.0
@@ -66,6 +73,12 @@ offset_right = 800.0
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 theme_override_font_sizes/font_size = 24
 text = "Simulated raw image"
+
+[node name="Ordinal" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 650.0
+offset_top = 26.0
+offset_right = 800.0
+horizontal_alignment = 2
 
 [node name="Calibration" type="Label" parent="HUD/PhotoPreview"]
 offset_left = 160.0
@@ -85,4 +98,4 @@ offset_left = 160.0
 offset_top = 465.0
 offset_right = 800.0
 text = "Raw preview only. QC and privacy not evaluated.
-C or Esc: back to the cart"
+Left/Right: browse photos   C, R or Esc: back to the cart"

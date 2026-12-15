@@ -5,6 +5,7 @@ extends Node3D
 
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
+const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const INSPECTION_WINDOW_M := 1.6
@@ -21,7 +22,8 @@ var _visits: Dictionary = {}
 var _materials: Dictionary = {}
 var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
 var _shot_pending := false
-var _photo: RefCounted
+var _roll := CaptureRoll.new()
+var _viewing := -1
 
 
 func _ready() -> void:
@@ -50,8 +52,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if _photo_preview.visible or _shot_pending:
 		get_viewport().set_input_as_handled()
-		if _photo_preview.visible and event.physical_keycode in [KEY_C, KEY_ESCAPE]:
-			_photo_preview.hide()
+		if _photo_preview.visible:
+			if event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
+				_photo_preview.hide()
+			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
+				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
+				if next >= 0 and next < _roll.capture_count():
+					_open_photo(next)
 		return
 	match event.physical_keycode:
 		KEY_ESCAPE:
@@ -62,16 +69,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_inspect()
 		KEY_C:
 			get_viewport().set_input_as_handled()
-			_preview_photo()
+			_take_photo()
+		KEY_R:
+			get_viewport().set_input_as_handled()
+			if _roll.capture_count() > 0:
+				_open_photo(_roll.capture_count() - 1)
+			else:
+				_status.text = "No raw photos yet. Use C while stopped at a numbered frontage."
 
 
-func _preview_photo() -> void:
+func _take_photo() -> void:
 	var i := _closest_frontage()
 	if _drive_intent() != 0:
 		_status.text = "Stop the cart before taking a photo."
 		return
 	if absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
 		_status.text = "Move alongside a numbered frontage before taking a photo."
+		return
+	if not _roll.can_begin_capture():
+		_report_full_roll()
 		return
 	if DisplayServer.get_name() == "headless":
 		_status.text = "Photo preview requires a rendered game window."
@@ -98,21 +114,42 @@ func _preview_photo() -> void:
 	await RenderingServer.frame_post_draw
 
 	var pixels := sensor.get_texture().get_image()
-	_photo = RawImage.from_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
 	sensor.queue_free()
 	_shot_pending = false
-	if _photo == null:
+	if outcome == "full":
+		_report_full_roll()
+	elif outcome != "captured":
 		_status.text = "No rendered photograph was available. Nothing was recorded."
-		return
+	else:
+		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
+		_open_photo(_roll.capture_count() - 1, pixels)
+		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
 
+
+func _report_full_roll() -> void:
+	_status.text = "Photo roll full. New image not added; previous photos are kept."
+
+
+func _open_photo(index: int, direct_pixels: Image = null) -> void:
+	var metadata := _roll.metadata_at(index)
+	var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
+	if metadata.is_empty() or pixels == null:
+		return
+	_viewing = index
 	$HUD/PhotoPreview/Image.texture = ImageTexture.create_from_image(pixels)
-	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage %02d" % (i + 1)
+	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage " + metadata.intended_frontage.right(2)
+	$HUD/PhotoPreview/Ordinal.text = "#%s · %d / %d" % [
+		metadata.capture_id.right(4), index + 1, _roll.capture_count()]
 	_photo_preview.show()
-	_status.text = "Raw image preview only. Visits, quality and delivery are unchanged."
 
 
 func camera_observation() -> Dictionary:
-	return {} if _photo == null else _photo.snapshot()
+	return _roll.snapshot_at(_roll.capture_count() - 1)
+
+
+func camera_observation_at(index: int) -> Dictionary:
+	return _roll.snapshot_at(index)
 
 
 func _drive_intent() -> int:

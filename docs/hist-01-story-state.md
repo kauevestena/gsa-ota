@@ -17,14 +17,20 @@ start a campaign, apply rewards or count practice toward story. The briefing fol
 
 `C` while stopped previews a simulated 640 × 360 image rendered from the
 actual scene at the cart's 1.45 m mount. The sensor looks north and keeps the
-chase HUD, cart and recon tags out of the image. `C` or Esc returns to the
-cart. Only the current raw preview is kept in memory; a new shutter replaces
-it. Nothing is written to a save or image file.
+chase HUD, cart and recon tags out of the image. Select `R` from the cart to
+review the latest image, and Left/Right to browse older captures. In preview,
+`C`, `R` or Esc returns to the cart without another shutter.
+
+The session roll keeps up to 64 raw PNGs or 24 MiB of encoded pixels, whichever
+limit is reached first. Every successful shutter, including a retake, appends a
+distinct ordered capture ID. Full rolls refuse new shots without eviction or
+replacing any previous observation. The roll disappears on leaving the route.
+Nothing is written to a save or image file.
 
 The versioned record pairs the rendered PNG with pinhole intrinsics in pixels
 (57° vertical FOV, no modeled distortion), the ideal ENU camera pose in metres,
-camera axes, an engine-monotonic shutter time, and the **intended** frontage
-ID. The pose is not a GNSS measurement and the ID is not feature detection.
+camera axes, a monotonic session start and shutter time, a session-local capture
+ID, SHA-256 of the image bytes, and the **intended** frontage ID. The pose is not a GNSS measurement and the ID is not feature detection.
 For example, a cart at E500020 m, N7400000 m has an optic height U101.45 m;
 frontage 01's source centre is 5 m forward and 0.45 m down, at about
 pixel (320, 209.84) in the [shared camera convention](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/camera-conformance.md).
