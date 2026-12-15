@@ -40,6 +40,16 @@ func _run() -> void:
 			or blocked != "street_lamp_01" or not clear.is_empty() or not _planned_stops(support):
 		_fail("Actual render layout/projection failed: %s %s %s / %s %s" % [red, center, up, blocked, clear])
 		return
+	var witness := Support.new()
+	var pose := Sensor.optical_pose(Vector3(20, 0, 0))
+	witness.add_rendered_wall("only", AABB(Vector3(15, 0, -12), Vector3(10, 5, 7)), 0.12)
+	if witness.visible_facades(pose, Sensor.optics()).is_empty():
+		_fail("Clear synthetic visibility control is empty")
+		return
+	witness.add_rendered_box(AABB(Vector3(15, 0, -2.9), Vector3(10, 5, 0.4)), "", "opaque screen")
+	if not witness.visible_facades(pose, Sensor.optics()).is_empty():
+		_fail("Fully blocked geometry produced a false semantic ID")
+		return
 	print("GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS")
 
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
@@ -86,6 +96,11 @@ func _run() -> void:
 				or receipt.capture_id != photo.metadata.capture_id or not _strip(receipt, counts[i]) \
 				or photo.metadata.has("candidate_cell_ids") or photo.metadata.qc_status != "not_evaluated":
 			_fail("Real photo/candidate association failed at shutter %d: %s" % [i, receipt])
+			return
+		if _ids(receipt) != ["facade_01"] or photo.metadata.has("simulated_visible_facades") \
+				or receipt.facade_visibility_profile != Support.FACADE_VISIBILITY_PROFILE \
+				or not preview.get_node("VisibleFacades").text.contains("facade_01"):
+			_fail("Semantic identity did not match the near/upper actual image: %s" % receipt)
 			return
 		saved.append(receipt.duplicate(true))
 		receipt.candidate_cell_ids.clear()
@@ -150,6 +165,9 @@ func _run() -> void:
 			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
 		_fail("Current-roll union failed across frontages or wrote to custody")
 		return
+	if not await _native_adjacent_facade(preview):
+		_fail("Wide photo did not establish independently visible adjacent facade")
+		return
 	await _tap(KEY_U)
 	if not current_scene.get_node("HUD/Status").text.contains("protected"):
 		_fail("Explicit local copy did not protect the roll")
@@ -178,7 +196,41 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0")
 	print("GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0")
 	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
+	print("GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02")
 	quit()
+
+
+func _ids(receipt: Dictionary) -> Array:
+	var ids := []
+	for item: Dictionary in receipt.get("simulated_visible_facades", []):
+		ids.append(item.id)
+	return ids
+
+
+func _native_adjacent_facade(preview: Control) -> bool:
+	await _drive(150, KEY_A)
+	await _drive(135, KEY_S)
+	await _tap(KEY_C)
+	for tick in range(15):
+		if preview.visible:
+			break
+		await process_frame
+	var photo: Dictionary = current_scene.camera_observation_at(6)
+	var receipt: Dictionary = current_scene.photo_support_at(6)
+	if not preview.visible or photo.is_empty() or photo.metadata.intended_frontage != "facade_01" \
+			or _ids(receipt) != ["facade_01", "facade_02"] or photo.metadata.has("simulated_visible_facades"):
+		printerr("Wide semantic visibility: ", receipt)
+		return false
+	var adjacent: Dictionary = receipt.simulated_visible_facades[1]
+	if adjacent.clear_rays != 3 or adjacent.center_px.x < 610.0 or adjacent.center_px.x >= 640.0 \
+			or not preview.get_node("VisibleFacades").text.contains("facade_01, facade_02"):
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_R)
+	if not preview.visible or not preview.get_node("VisibleFacades").text.contains("facade_01, facade_02"):
+		return false
+	await _tap(KEY_ESCAPE)
+	return current_scene.photo_support_at(6) == receipt and current_scene.camera_observation_at(6) == photo
 
 
 func _summary_is(count: int, groups: Array) -> bool:

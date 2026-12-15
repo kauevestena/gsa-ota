@@ -124,6 +124,27 @@ those gates or the distinct [shared #27 valid-photo fraction](https://github.com
 It neither reads protected copies nor saves a summary. Upper windows, visits
 and intended target labels do not add cells.
 
+### Simulated facade visibility
+
+The live photo preview can show simulated facade IDs independently of the
+intended frontage and the provisional lower-strip cells. Its source is
+the labelled, actually rendered wall geometry, not recognition from RGB.
+For each south-facing wall it projects the face center and four inset
+points. The center must be in frame and at least three of the five rays must
+be in frame and clear of other authored render boxes. Wall-local trim is
+part of its wall. The distance limit is the existing 100 m forward projection
+range. This adapts the original
+[five-ray visibility evaluator](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Core/Sensors/Camera/CameraVisibilityEvaluator.cs).
+It does not reproduce the original camera's projected-size cutoff or
+rolling-shutter model. An upward image can show a facade without any complete
+lower-strip cells, and a wide image can include a neighbor that wasn't intended.
+
+These geometric IDs are temporary, tied to the individual live shutter and
+not persisted with raw images or protected copies. The original
+[capture scheduler and city flow](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/SaoDatumCityScene.cs#L1763-L1785)
+only credit features after the camera quality verdict. This preview does not
+supply a verdict or approve an observed frontage, area, privacy or delivery.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to

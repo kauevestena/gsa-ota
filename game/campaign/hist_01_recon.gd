@@ -229,7 +229,10 @@ func _take_photo() -> void:
 		var index := _roll.capture_count() - 1
 		var metadata := _roll.metadata_at(index)
 		var id: String = metadata.capture_id
-		_support_receipts[id] = _photo_support.receipt(id, pose, metadata.intrinsics_px)
+		var receipt := _photo_support.receipt(id, pose, metadata.intrinsics_px)
+		receipt["facade_visibility_profile"] = PhotoSupport.FACADE_VISIBILITY_PROFILE
+		receipt["simulated_visible_facades"] = _photo_support.visible_facades(pose, metadata.intrinsics_px)
+		_support_receipts[id] = receipt
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
@@ -252,7 +255,7 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 			return
 		image_control.texture = ImageTexture.create_from_image(pixels)
 	_viewing = index
-	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage " + metadata.intended_frontage.right(2)
+	$HUD/PhotoPreview/Heading.text = "Simulated raw image · intended frontage " + metadata.intended_frontage.right(2)
 	# A stored photo keeps its own orientation even after the cart is re-aimed.
 	var up_component: float = metadata.pose.forward_enu[2]
 	var captured_pitch := rad_to_deg(asin(clampf(up_component, -1.0, 1.0)))
@@ -270,6 +273,11 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 		var scale := ("min side %.0f px" % minimum) if is_finite(minimum) else "no projected size"
 		$HUD/PhotoPreview/FrameCandidates.text = "%d framed lower-strip cells · %s · no coverage credit" % [
 			receipt.candidate_cell_ids.size(), scale]
+	var visible := PackedStringArray()
+	for facade: Dictionary in receipt.get("simulated_visible_facades", []):
+		visible.append(facade.id)
+	$HUD/PhotoPreview/VisibleFacades.text = "Simulated visible facades: %s (scene IDs; no credit)" % (
+		", ".join(visible) if not visible.is_empty() else "none")
 	if Input.is_physical_key_pressed(KEY_S):
 		_release_s_before_driving = true
 	_photo_preview.show()
@@ -310,7 +318,7 @@ func _configure_photo_geometry() -> void:
 		if child.has_meta("photo_wall"):
 			_photo_support.add_rendered_wall(frontage, bounds, sidewalk_top)
 		var obstacle: String = child.get_meta("photo_obstacle", "scene_box")
-		_photo_support.add_rendered_box(bounds, frontage, obstacle)
+		_photo_support.add_rendered_box(bounds, frontage, obstacle, child.get_meta("photo_semantic_frontage", ""))
 
 
 func _drive_intent() -> Vector2:
@@ -410,11 +418,14 @@ func _build_route() -> void:
 			_box(self, lamppost + Vector3(0, 3.43, 0.55), Vector3(0.21, 0.12, 0.34), Color("#b6ad8f"))
 			for mesh_index in range(lamp_start, get_child_count()):
 				get_child(mesh_index).set_meta("photo_obstacle", "street_lamp_%02d" % (i + 1))
+		var upper_start := get_child_count()
 		for column: float in [-3.35, -1.1, 1.1, 3.35]:
 			_box(self, Vector3(site.x + column, height - 1.2, site.z + 0.027),
 				Vector3(1.12, 1.37, 0.10), Color("#39464c"))
 			_box(self, Vector3(site.x + column, height - 1.89, site.z + 0.029),
 				Vector3(1.23, 0.11, 0.22), Color("#d5bd9a"))
+		for mesh_index in range(upper_start, get_child_count()):
+			get_child(mesh_index).set_meta("photo_semantic_frontage", frontage)
 		var marker := Label3D.new()
 		marker.text = "%02d" % (i + 1)
 		marker.layers = RECON_DISPLAY_LAYER
