@@ -67,7 +67,7 @@ autowrap_mode = 3
 [node name="Footer" type="Label" parent="."]
 offset_left = 160.0
 offset_top = 463.0
-text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB readout   M: mask preview   J: review status   O/Esc: cart"
+text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB   M: mask preview   J: review status   B: pin revisit   O/Esc: cart"
 
 [node name="MaskPreview" type="ColorRect" parent="."]
 visible = false

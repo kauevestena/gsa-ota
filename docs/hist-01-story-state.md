@@ -263,3 +263,19 @@ area from the same protected selection. OTA does not assess those three
 checks, privacy or the derived submission format in this panel. A temporary
 mask, local checksum, RGB readout or live framing candidate is not a verdict.
 No report, product, archive change or delivery is created.
+
+### Manual revisit pin
+
+From a readable protected photo in the gallery, press `B` to pin its
+**intended** frontage. This is your manual choice regardless of whether the
+photo is included in the review list. Close the gallery to see the stop,
+source copy and photo, and along-street direction/distance on the cart HUD.
+The notice says “alongside” in the existing inspection window; it does not
+record a visit or take a photo. Press `B` on the cart to clear the pin. Another
+pinned photo replaces it, and leaving the cart route clears it.
+
+This is practical preparation in the spirit of the original
+[recollection guidance](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/features/F06-contratos-cq/spec.md#L25-L41),
+not the original [quality-based diagnosis](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityContractDelivery.cs#L352-L373).
+A pin means neither the photo failed nor the facade was observed. It does not
+auto-drive the cart, change review selection, or write to custody or saves.

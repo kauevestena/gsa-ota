@@ -207,6 +207,7 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_REVIEW_SELECTION_PASS")
 	print("GSA_OTA_HIST01_REVIEW_STATUS_PASS")
+	print("GSA_OTA_HIST01_MANUAL_REVISIT_PASS")
 	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
 	print("GSA_OTA_HIST01_RGB_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
@@ -247,6 +248,8 @@ func _review_selection_witness(desk: Control) -> bool:
 	var second_bytes := FileAccess.get_file_as_bytes(second_path)
 	var status: Label = desk.get_node("Selection")
 	await _tap(KEY_O)
+	if not await _manual_revisit_witness(desk, first.digest, second.digest):
+		return false
 	if desk.selected_photo_ids() != [shared_id] or not status.text.ends_with("included"):
 		return false
 	await _tap(KEY_S)
@@ -323,6 +326,64 @@ func _review_selection_witness(desk: Control) -> bool:
 		and FileAccess.get_file_as_bytes(second_path) == second_bytes \
 		and current_scene.camera_observation_at(0) == recorded \
 		and current_scene.get_node("HUD/Register").text == "Recon visits: 0 / 20"
+
+
+func _manual_revisit_witness(desk: Control, first: String, second: String) -> bool:
+	var note: Control = current_scene.get_node("HUD/Revisit")
+	var label: Label = note.get_node("Text")
+	var cart: Node3D = current_scene.get_node("Cart")
+	var parked := cart.position
+	var raw: Dictionary = current_scene.camera_observation_at(0)
+	await _tap(KEY_S)
+	await _tap(KEY_B)
+	if not desk.selected_photo_ids().is_empty() or not desk.visible or not note.visible \
+			or not label.text.contains("frontage 02 · alongside") or not label.text.contains(second.left(10)) \
+			or not label.text.contains("photo 0001") or cart.position != parked:
+		return false
+	await _tap(KEY_ESCAPE)
+	_key(KEY_A, true)
+	for tick in range(150):
+		await physics_frame
+	_key(KEY_A, false)
+	await physics_frame
+	if not label.text.contains("east along the cart route"):
+		return false
+	_key(KEY_D, true)
+	for tick in range(186):
+		await physics_frame
+	_key(KEY_D, false)
+	await physics_frame
+	if not label.text.contains("west along the cart route"):
+		return false
+	await _tap(KEY_O)
+	await _tap(KEY_UP)
+	await _tap(KEY_J)
+	await _tap(KEY_B)
+	if not label.text.contains(second.left(10)):
+		return false
+	await _tap(KEY_J)
+	await _tap(KEY_I)
+	await _tap(KEY_B)
+	if not label.text.contains(second.left(10)):
+		return false
+	await _tap(KEY_I)
+	await _tap(KEY_M)
+	await _tap(KEY_B)
+	if not label.text.contains(second.left(10)):
+		return false
+	await _tap(KEY_M)
+	await _tap(KEY_B)
+	if not label.text.contains("frontage 01") or not label.text.contains(first.left(10)) \
+			or not label.text.contains("photo 0001") or not label.text.contains("west along the cart route"):
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_B)
+	if note.visible or current_scene.camera_observation_at(0) != raw \
+			or not current_scene.camera_observation_at(1).is_empty() \
+			or current_scene.get_node("HUD/Register").text != "Recon visits: 0 / 20":
+		return false
+	await _tap(KEY_O)
+	return desk.visible and not note.visible
 
 
 func _status_is(desk: Control, digest: String, scope: String) -> bool:
@@ -491,6 +552,9 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	stage.store_string("invalid")
 	stage.close()
 	await _tap(KEY_O)
+	await _tap(KEY_B)
+	if current_scene.get_node("HUD/Revisit").visible:
+		return false
 	await _tap(KEY_M)
 	if desk.get_node("MaskPreview").visible:
 		return false

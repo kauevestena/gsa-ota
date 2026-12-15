@@ -1,5 +1,7 @@
 extends ColorRect
 
+signal revisit_requested(frontage: String, batch_digest: String, capture_id: String)
+
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
@@ -42,6 +44,11 @@ func route_key(event: InputEventKey) -> void:
 		_digest = ""
 		$Image.texture = null
 		hide()
+	elif event.physical_keycode == KEY_B and not $RGBPanel.visible:
+		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
+			var metadata: Dictionary = _records[_photo].metadata
+			revisit_requested.emit(metadata.intended_frontage, _digest, metadata.capture_id)
+			$Title.text = "Manual revisit pinned · " + metadata.intended_frontage
 	elif event.physical_keycode == KEY_J and not $RGBPanel.visible:
 		_refresh_review_status()
 		$ReviewStatus.show()
@@ -96,6 +103,7 @@ func _refresh_review_status() -> void:
 
 
 func _select_batch(index: int) -> void:
+	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
 	_batch = index
 	_photo = 0
@@ -114,6 +122,7 @@ func _select_batch(index: int) -> void:
 
 
 func _show_photo(index: int) -> void:
+	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
 	_photo = index
 	var entry: Dictionary = _records[index]

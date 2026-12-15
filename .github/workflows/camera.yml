@@ -65,6 +65,7 @@ jobs:
           grep -Fxq GSA_OTA_HIST01_REVIEW_SELECTION_PASS evidence/hist-01-camera.log
           grep -Fxq GSA_OTA_HIST01_MASK_NATIVE_PASS evidence/hist-01-camera.log
           grep -Fxq GSA_OTA_HIST01_REVIEW_STATUS_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_MANUAL_REVISIT_PASS evidence/hist-01-camera.log
           timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/hist_01_photo_support_smoke.gd 2>&1 | tee evidence/hist-01-photo-support.log

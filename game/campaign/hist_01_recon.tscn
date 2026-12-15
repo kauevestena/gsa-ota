@@ -77,6 +77,20 @@ offset_right = 942.0
 text = "U: protect roll   O: protected copies"
 horizontal_alignment = 2
 
+[node name="Revisit" type="ColorRect" parent="HUD"]
+visible = false
+offset_top = 137.0
+offset_right = 960.0
+offset_bottom = 168.0
+mouse_filter = 2
+color = Color(0.022, 0.052, 0.056, 0.92)
+
+[node name="Text" type="Label" parent="HUD/Revisit"]
+offset_left = 16.0
+offset_top = 2.0
+offset_right = 942.0
+theme_override_colors/font_color = Color(0.92, 0.86, 0.66, 1)
+
 [node name="PhotoPreview" type="ColorRect" parent="HUD"]
 visible = false
 offset_right = 960.0

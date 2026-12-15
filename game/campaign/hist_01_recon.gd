@@ -37,6 +37,8 @@ var _support_receipts: Dictionary = {}
 var _viewing := -1
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
+var _revisit_index := -1
+var _revisit_source := ""
 
 
 func _ready() -> void:
@@ -45,6 +47,7 @@ func _ready() -> void:
 	_build_route()
 	_configure_photo_geometry()
 	_build_cart()
+	_custody_view.revisit_requested.connect(_pin_revisit)
 	_follow_cart()
 
 
@@ -114,6 +117,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_status.text = "No protected copies yet. Use U to protect the current photo roll."
 			elif Input.is_physical_key_pressed(KEY_S):
 				_release_s_before_driving = true
+		KEY_B:
+			get_viewport().set_input_as_handled()
+			_revisit_index = -1
+			_revisit_source = ""
+			_update_revisit()
 		KEY_F:
 			get_viewport().set_input_as_handled()
 			_show_roll_summary()
@@ -357,7 +365,31 @@ func _closest_frontage() -> int:
 	return best
 
 
+func _pin_revisit(frontage: String, batch_digest: String, capture_id: String) -> void:
+	for index in Route.FRONTAGES.size():
+		if Route.FRONTAGES[index][0] != frontage:
+			continue
+		_revisit_index = index
+		_revisit_source = "copy %s / photo %s" % [batch_digest.left(10), capture_id.right(4)]
+		_update_revisit()
+		return
+
+
+func _update_revisit() -> void:
+	var panel: ColorRect = $HUD/Revisit
+	panel.visible = _revisit_index >= 0
+	if not panel.visible:
+		return
+	var distance := _sites[_revisit_index].x - _cart.position.x
+	var location := "alongside"
+	if absf(distance) > INSPECTION_WINDOW_M:
+		location = "%.1f m %s along the cart route" % [absf(distance), "east" if distance > 0 else "west"]
+	$HUD/Revisit/Text.text = "Manual revisit: frontage %02d · %s · %s   B: clear" % [
+		_revisit_index + 1, location, _revisit_source]
+
+
 func _follow_cart() -> void:
+	_update_revisit()
 	$HUD/Setback.text = "W/S: near / back off · %.1f m south" % _cart.position.z
 	_camera.position = _cart.position + Vector3(-6.3, 3.8, 6.6)
 	_camera.look_at(_cart.position + Vector3(5.3, 1.5, -4.0))
