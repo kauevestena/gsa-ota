@@ -7,6 +7,8 @@ const PROFILE := "ota-commerce-south-strip-v1"
 const CELL_M := 2.0
 const COLS := 4
 const MAX_FORWARD_M := 100.0
+const FACADE_VISIBILITY_PROFILE := "ota-south-wall-five-ray-v1"
+const MIN_CLEAR_FACADE_RAYS := 3
 
 var _faces: Array[Dictionary] = []
 var _boxes: Array[Dictionary] = []
@@ -18,12 +20,13 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 		return
 	_faces.append({
 		"id": frontage, "west": wall.get_center().x - CELL_M * COLS * 0.5,
-		"base_y": base_y, "south_z": wall.end.z,
+		"base_y": base_y, "south_z": wall.end.z, "wall": wall,
 	})
 
 
-func add_rendered_box(bounds: AABB, owner: String, name: String) -> void:
-	_boxes.append({"bounds": bounds, "owner": owner, "name": name})
+func add_rendered_box(bounds: AABB, owner: String, name: String, semantic_owner: String = "") -> void:
+	_boxes.append({"bounds": bounds, "owner": owner, "name": name,
+		"semantic_owner": owner if semantic_owner.is_empty() else semantic_owner})
 
 
 func surface_count() -> int:
@@ -97,10 +100,38 @@ func summarize_receipts(receipts: Array[Dictionary]) -> Dictionary:
 	return {"candidate_cell_ids": cell_ids, "frontages_with_candidates": frontage_ids}
 
 
-func first_blocker(from: Vector3, to: Vector3, target: String) -> String:
+## Independent from the lower-strip support grid. Reads simulated identities
+## from the visible south wall, not from intended target metadata or RGB.
+func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary]:
+	var from := optic_pose.origin
+	var inverse := optic_pose.affine_inverse()
+	var visible: Array[Dictionary] = []
+	for face: Dictionary in _faces:
+		var wall: AABB = face.wall
+		var mid := wall.get_center()
+		mid.z = wall.end.z
+		if from.z <= mid.z:
+			continue
+		var center_px := _pixel(inverse * mid, k)
+		if center_px.x < 0.0:
+			continue
+		var delta := wall.size * 0.325  # 65% of each half dimension, like the original evaluator.
+		var offsets: Array[Vector3] = [Vector3.ZERO, Vector3(-delta.x, -delta.y, 0),
+			Vector3(-delta.x, delta.y, 0), Vector3(delta.x, -delta.y, 0), Vector3(delta.x, delta.y, 0)]
+		var clear := 0
+		for offset: Vector3 in offsets:
+			var target := mid + offset
+			if _inside(inverse * target, k) and first_blocker(from, target, face.id, true).is_empty():
+				clear += 1
+		if clear >= MIN_CLEAR_FACADE_RAYS:
+			visible.append({"id": face.id, "center_px": center_px, "clear_rays": clear})
+	return visible
+
+
+func first_blocker(from: Vector3, to: Vector3, target: String, semantic: bool = false) -> String:
 	var ray_bounds := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
 	for box: Dictionary in _boxes:
-		if box.owner == target or not box.bounds.intersects(ray_bounds):
+		if box["semantic_owner" if semantic else "owner"] == target or not box.bounds.intersects(ray_bounds):
 			continue
 		if box.bounds.intersects_segment(from, to) != null:
 			return box.name
