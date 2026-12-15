@@ -21,6 +21,7 @@ const YAW_STEP_DEG := 15.0
 @onready var _register: Label = $HUD/Register
 @onready var _waypoint: Label = $HUD/Waypoint
 @onready var _status: Label = $HUD/Status
+@onready var _photo_pair: ColorRect = $HUD/PhotoPair
 @onready var _photo_preview: ColorRect = $HUD/PhotoPreview
 @onready var _roll_summary: ColorRect = $HUD/RollSummary
 @onready var _custody_view: ColorRect = $HUD/CustodyView
@@ -35,6 +36,7 @@ var _roll := CaptureRoll.new()
 var _photo_support := PhotoSupport.new()
 var _support_receipts: Dictionary = {}
 var _viewing := -1
+var _pair_reference := -1
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
@@ -91,7 +93,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
 		if _photo_preview.visible:
-			if event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
+			if _photo_pair.visible:
+				if event.physical_keycode in [KEY_P, KEY_ESCAPE]:
+					_close_photo_pair()
+			elif event.physical_keycode == KEY_P:
+				_compare_photo_key()
+			elif event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
+				_pair_reference = -1
 				_photo_preview.hide()
 			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
 				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
@@ -298,7 +306,54 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 		", ".join(visible) if not visible.is_empty() else "none")
 	if Input.is_physical_key_pressed(KEY_S):
 		_release_s_before_driving = true
+	_update_photo_footer()
 	_photo_preview.show()
+
+
+func _compare_photo_key() -> void:
+	if _pair_reference < 0 or _pair_reference == _viewing:
+		_pair_reference = _viewing if _pair_reference < 0 else -1
+		_update_photo_footer()
+		return
+	var reference := _roll.metadata_at(_pair_reference)
+	var comparison := _roll.metadata_at(_viewing)
+	var ref_image := _roll.image_at(_pair_reference)
+	var current: Texture2D = $HUD/PhotoPreview/Image.texture
+	if reference.is_empty() or comparison.is_empty() or ref_image == null or current == null:
+		return
+	var origin_a: Array = reference.pose.origin_enu_m
+	var origin_b: Array = comparison.pose.origin_enu_m
+	var east: float = origin_b[0] - origin_a[0]
+	var north: float = origin_b[1] - origin_a[1]
+	var up: float = origin_b[2] - origin_a[2]
+	var separation := sqrt(east * east + north * north + up * up)
+	$HUD/PhotoPair/ReferenceId.text = "Reference photo #%s" % reference.capture_id.right(4)
+	$HUD/PhotoPair/CompareId.text = "Compared photo #%s" % comparison.capture_id.right(4)
+	$HUD/PhotoPair/ReferenceImage.texture = ImageTexture.create_from_image(ref_image)
+	$HUD/PhotoPair/CompareImage.texture = current
+	$HUD/PhotoPair/Separation.text = "Simulated optical-center separation: %.3f m" % separation
+	$HUD/PhotoPair/Displacement.text = "Compared minus reference:  E %+.3f m    N %+.3f m    U %+.3f m" % [
+		east, north, up]
+	$HUD/PhotoPair/Meaning.text = (
+		"Same optical center. The framing can change without moving the camera."
+		if separation == 0.0 else "Different optical centers. This is not a feature match or depth result."
+	)
+	_photo_pair.show()
+
+
+func _close_photo_pair() -> void:
+	_photo_pair.hide()
+	$HUD/PhotoPair/ReferenceImage.texture = null
+	$HUD/PhotoPair/CompareImage.texture = null
+
+
+func _update_photo_footer() -> void:
+	var action := "P: set pair reference"
+	if _pair_reference >= 0:
+		var id: String = _roll.metadata_at(_pair_reference).capture_id
+		action = ("P: clear reference" if _pair_reference == _viewing else "P: compare with #" + id.right(4))
+	$HUD/PhotoPreview/Footer.text = ("Raw preview only. QC and privacy not evaluated.\n"
+		+ "Left/Right: browse    %s    C/R/Esc: cart" % action)
 
 
 func _update_aim_label() -> void:

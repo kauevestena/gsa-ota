@@ -154,6 +154,25 @@ not persisted with raw images or protected copies. The original
 only credit features after the camera quality verdict. This preview does not
 supply a verdict or approve an observed frontage, area, privacy or delivery.
 
+### Compare two optical centers
+
+In a live photo preview, press `P` to set that photo as a reference. Browse
+to a different capture and press `P` to compare the two rendered images and
+their optical-center separation. East, north and up are shown as the
+compared photo's ideal ENU origin minus the reference origin. `P` or Esc
+returns from the comparison; `P` on the reference clears it. Returning to
+the cart clears the reference and the comparison never reads protected
+batches.
+
+Two photos with different framing can come from the exact same station.
+A new station changes the ENU baseline; this alone proves neither matching
+features nor useful parallax. The [original two-image exercise](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/features/F04-cameras/spec.md#L41-L48)
+distinguishes displaced and degenerate pairs. The [shared ray contract](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/camera-conformance.md)
+needs corresponding forward rays as well as the two origins for
+triangulation. This display uses existing simulated origins, not GNSS,
+does not triangulate and adds no new requirement to the original image job.
+Nothing is written or scored.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to

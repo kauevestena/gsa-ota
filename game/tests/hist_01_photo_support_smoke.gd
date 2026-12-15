@@ -174,6 +174,9 @@ func _run() -> void:
 	if not await _native_reaim(preview):
 		_fail("Stopped optical yaw did not recover a specific clipped cell and restore centered capture")
 		return
+	if not await _native_pair_compare(preview):
+		_fail("Live pair comparison changed data or confused a yaw retake with translation")
+		return
 	await _tap(KEY_U)
 	if not current_scene.get_node("HUD/Status").text.contains("protected"):
 		_fail("Explicit local copy did not protect the roll")
@@ -197,6 +200,10 @@ func _run() -> void:
 	if not desk.get_node("Caption").text.contains("15° E · level"):
 		_fail("Protected view did not describe the stored yaw independently of live aim")
 		return
+	await _tap(KEY_P)
+	if current_scene.get_node("HUD/PhotoPair").visible:
+		_fail("Live photo comparisons must not access the protected gallery")
+		return
 	await _tap(KEY_F)
 	if current_scene.get_node("HUD/RollSummary").visible:
 		_fail("Live summary is not a protected album view")
@@ -210,7 +217,87 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
 	print("GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02")
 	print("GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3")
+	print("GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south")
 	quit()
+
+
+func _native_pair_compare(preview: Control) -> bool:
+	var pair: Control = current_scene.get_node("HUD/PhotoPair")
+	var cart: Node3D = current_scene.get_node("Cart")
+	var initial := cart.position
+	var reference: Dictionary = current_scene.camera_observation_at(7)
+	var aimed: Dictionary = current_scene.camera_observation_at(8)
+	await _drive(45, KEY_S)
+	var displacement_m := cart.position.z - initial.z
+	await _tap(KEY_C)
+	for tick in range(15):
+		if preview.visible:
+			break
+		await process_frame
+	if not preview.visible or displacement_m < 2.95 or displacement_m > 3.3:
+		return false
+	var translated: Dictionary = current_scene.camera_observation_at(10)
+	for i in range(3):
+		await _tap(KEY_LEFT)
+	await _tap(KEY_P)
+	if pair.visible or not preview.get_node("Footer").text.contains("clear reference"):
+		return false
+	await _tap(KEY_P)
+	if pair.visible or not preview.get_node("Footer").text.contains("set pair reference"):
+		return false
+	await _tap(KEY_P)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_P)
+	if not _pair_images(pair, reference, aimed) or reference.png == aimed.png \
+			or reference.metadata.pose.origin_enu_m != aimed.metadata.pose.origin_enu_m \
+			or pair.get_node("Separation").text != "Simulated optical-center separation: 0.000 m" \
+			or not pair.get_node("Meaning").text.begins_with("Same optical center"):
+		return false
+	var parked := cart.position
+	_key(KEY_S, true)
+	await _tap(KEY_P)
+	await physics_frame
+	_key(KEY_S, false)
+	if cart.position != parked or not _pair_released(pair):
+		return false
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_P)
+	var signed := "E +0.000 m    N %+.3f m    U +0.000 m" % -displacement_m
+	if not _pair_images(pair, reference, translated) \
+			or not pair.get_node("Displacement").text.ends_with(signed) \
+			or pair.get_node("Separation").text != ("Simulated optical-center separation: %.3f m" % displacement_m) \
+			or not pair.get_node("Meaning").text.begins_with("Different optical centers"):
+		return false
+	await _tap(KEY_ESCAPE)
+	if not _pair_released(pair) or not preview.visible:
+		return false
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_R)
+	if pair.visible or not preview.get_node("Footer").text.contains("set pair reference"):
+		return false
+	await _tap(KEY_ESCAPE)
+	print("PAIR_NATIVE_BASELINE %.3f m south; same-station yaw 0.000 m" % displacement_m)
+	return current_scene.camera_observation_at(7) == reference \
+		and current_scene.camera_observation_at(8) == aimed \
+		and current_scene.camera_observation_at(10) == translated
+
+
+func _pair_released(pair: Control) -> bool:
+	return not pair.visible and pair.get_node("ReferenceImage").texture == null \
+		and pair.get_node("CompareImage").texture == null
+
+
+func _pair_images(pair: Control, reference: Dictionary, compared: Dictionary) -> bool:
+	if not pair.visible or not pair.get_node("ReferenceId").text.ends_with(reference.metadata.capture_id.right(4)) \
+			or not pair.get_node("CompareId").text.ends_with(compared.metadata.capture_id.right(4)):
+		return false
+	var ref_image := Image.new()
+	var compare_image := Image.new()
+	if ref_image.load_png_from_buffer(reference.png) != OK or compare_image.load_png_from_buffer(compared.png) != OK:
+		return false
+	return pair.get_node("ReferenceImage").texture.get_image().get_data() == ref_image.get_data() \
+		and pair.get_node("CompareImage").texture.get_image().get_data() == compare_image.get_data()
 
 
 func _mixed_optic_pose() -> bool:
