@@ -5,6 +5,7 @@ extends SceneTree
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Roll := preload("res://campaign/hist_01_capture_roll.gd")
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
+const RGB := preload("res://campaign/hist_01_rgb_readout.gd")
 const Optics := preload("res://science/camera_kernel.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const TITLE := "res://Title.tscn"
@@ -195,6 +196,7 @@ func _run() -> void:
 		return
 	await _tap(KEY_ESCAPE)
 	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
+	print("GSA_OTA_HIST01_RGB_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
 	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
 	print("GSA_OTA_HIST01_TILT_RENDER_PASS")
@@ -234,14 +236,66 @@ func _offload_native(register: Label) -> String:
 	if not desk.get_node("Caption").text.ends_with("level") or decoded.load_png_from_buffer(before[1].png) != OK:
 		return ""
 	var rendered: Image = desk.get_node("Image").texture.get_image()
-	if rendered.get_data() != decoded.get_data():
+	if rendered.get_data() != decoded.get_data() or not await _rgb_review_witness(desk, before, decoded):
 		return ""
 	await _tap(KEY_ESCAPE)
+	if not await _unavailable_rgb_witness(desk):
+		return ""
 	for i in range(5):
 		if current_scene.camera_observation_at(i) != before[i]:
 			return ""
 	return stored.digest if not desk.visible and register.text == "Recon visits: 0 / 20" \
 		and FileAccess.get_file_as_bytes(path) == on_disk and Store.slots() == [1] else ""
+
+
+func _rgb_review_witness(desk: Control, stored: Array, first_image: Image) -> bool:
+	var panel: Control = desk.get_node("RGBPanel")
+	var readout: Label = panel.get_node("Readout")
+	if panel.visible or not desk.get("_measurement").is_empty():
+		return false
+	await _tap(KEY_I)
+	var first: Dictionary = desk.get("_measurement")
+	if not panel.visible or first.is_empty() or first != RGB.measure(first_image) \
+			or not readout.text.contains("not exposure"):
+		return false
+	await _tap(KEY_RIGHT)
+	if panel.visible or not desk.get("_measurement").is_empty() \
+			or not desk.get_node("Caption").text.contains("facade_02"):
+		return false
+	await _tap(KEY_I)
+	var second_image := Image.new()
+	if second_image.load_png_from_buffer(stored[2].png) != OK:
+		return false
+	var second: Dictionary = desk.get("_measurement")
+	if not panel.visible or second.is_empty() or second != RGB.measure(second_image) or second == first:
+		return false
+	await _tap(KEY_I)
+	return not panel.visible and desk.get("_measurement").is_empty()
+
+
+func _unavailable_rgb_witness(desk: Control) -> bool:
+	# This test never alters the verified first batch. A disposable malformed
+	# batch in isolated native test data forces the actual unavailable UI.
+	var dir := ProjectSettings.globalize_path(Store.VAULT).path_join("batch-08")
+	if DirAccess.make_dir_absolute(dir) != OK:
+		return false
+	var test_file := dir.path_join("broken-fixture.bin")
+	var stage := FileAccess.open(test_file, FileAccess.WRITE)
+	if stage == null:
+		return false
+	stage.store_string("invalid")
+	stage.close()
+	await _tap(KEY_O)
+	await _tap(KEY_I)
+	var panel: Control = desk.get_node("RGBPanel")
+	var failed_closed: bool = desk.visible and panel.visible and desk.get("_measurement").is_empty() \
+		and panel.get_node("Readout").text.begins_with("RGB readout unavailable")
+	await _tap(KEY_UP)
+	var reset: bool = not panel.visible and desk.get("_measurement").is_empty() \
+		and desk.get_node("Batch").text.begins_with("Copy 01")
+	await _tap(KEY_ESCAPE)
+	var cleaned := DirAccess.remove_absolute(test_file) == OK and DirAccess.remove_absolute(dir) == OK
+	return failed_closed and reset and cleaned and not desk.visible
 
 
 func _native_tilt_witness(level: Dictionary, preview: Control, cart: Node3D) -> bool:

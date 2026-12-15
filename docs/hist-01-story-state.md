@@ -100,6 +100,23 @@ backup, QC approval, a shared delivery bundle or completion. The store never
 writes a Depot practice save or the campaign settlement slot. As with other
 local files, simultaneous storage failure or deletion can lose the copies.
 
+#### Optional pixel readout
+
+Press `I` while reviewing a protected photo to measure that verified PNG's
+encoded RGB8 values. The readout shows each channel's minimum and maximum,
+counts exact black and white triplets, and counts pixels with any channel at
+code 255. “Identical RGB triplets” describes encoded bytes only. The panel
+is off by default; moving to another photo or copy discards it rather than
+scanning in the background. Unavailable or non-opaque data produces no
+readout. Viewing these values never alters the protected copy.
+
+This is not sensor clipping, exposure, blur, lens obstruction, or a valid-photo
+assessment. Original GSA's [frame quality routine](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Core/Sensors/Camera/CameraExposureMetrics.cs)
+combines simulated environment and motion with visible features; the
+[shared office fixture](https://github.com/kauevestena/gsa-spec/blob/6fbb5e2198336466813d4c9c09a2033d005ec730/specs/hist-01-image-coverage-conformance.md)
+starts after photo eligibility has already been determined. This readout
+does not set or infer any of those decisions, or qualify a geometric candidate.
+
 `game/campaign/hist_01.gd` owns an independent versioned story save. The story
 owner must hold one live service per slot and use a dedicated campaign path, not
 a Depot or street save. An unset product validator fails closed. A future story

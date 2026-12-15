@@ -51,6 +51,8 @@ run hist-01-custody-write.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_HIST01_CUSTODY_WRITE_PASS "$evidence/hist-01-custody-write.log"
 run hist-01-custody-restore.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_custody_smoke.gd -- --restore
 grep -Fxq GSA_OTA_HIST01_CUSTODY_RESTORE_PASS "$evidence/hist-01-custody-restore.log"
+run hist-01-rgb.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_rgb_smoke.gd
+grep -Fxq GSA_OTA_HIST01_RGB_CODES_PASS "$evidence/hist-01-rgb.log"
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
   "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
