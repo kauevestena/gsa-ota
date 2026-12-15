@@ -210,3 +210,18 @@ Only the chosen rectangle is filled with RGB (32, 32, 32) in a temporary
 derivative. It uses native image pixels, not legacy thumbnail scaling.
 No regions are detected or taken from capture flags; the preview adds no
 privacy verdict, applies no QC, writes nothing and cannot be exported.
+
+### Protected review status
+
+Press `J` in the protected gallery's photo view to see the current copy's
+checksum and number of selected photos. Up/Down switches copies and refreshes
+the entire panel; `J` or Esc returns to the photo, and `O` returns to the cart.
+An unreadable copy has no verified selection; a readable copy can have zero
+photos selected. The panel changes neither case.
+
+The [shared same-revision review rules](https://github.com/kauevestena/gsa-spec/blob/2005143c5a61e0c5e2b2844b2952487e072bb31c/specs/hist-01-photographic-review-conformance.md)
+derive the valid-photo fraction, required facade observations and useful
+area from the same protected selection. OTA does not assess those three
+checks, privacy or the derived submission format in this panel. A temporary
+mask, local checksum, RGB readout or live framing candidate is not a verdict.
+No report, product, archive change or delivery is created.

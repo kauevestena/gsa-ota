@@ -29,7 +29,11 @@ func route_key(event: InputEventKey) -> void:
 	if $MaskPreview.visible and event.physical_keycode != KEY_O:
 		$MaskPreview.route_key(event)
 		return
+	if $ReviewStatus.visible and event.physical_keycode != KEY_O:
+		_route_review_status(event)
+		return
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
+		$ReviewStatus.hide()
 		$MaskPreview.discard()
 		_reset_rgb()
 		_records.clear()
@@ -37,6 +41,9 @@ func route_key(event: InputEventKey) -> void:
 		_digest = ""
 		$Image.texture = null
 		hide()
+	elif event.physical_keycode == KEY_J and not $RGBPanel.visible:
+		_refresh_review_status()
+		$ReviewStatus.show()
 	elif event.physical_keycode == KEY_M and not $RGBPanel.visible:
 		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
 			$MaskPreview.begin_preview(_records[_photo], $Image.texture)
@@ -55,6 +62,36 @@ func route_key(event: InputEventKey) -> void:
 		_show_photo(_photo - 1)
 	elif event.keycode == KEY_RIGHT and _photo < _records.size() - 1:
 		_show_photo(_photo + 1)
+
+
+func _route_review_status(event: InputEventKey) -> void:
+	if event.physical_keycode in [KEY_J, KEY_ESCAPE]:
+		$ReviewStatus.hide()
+		return
+	if event.keycode == KEY_UP and _batch > 0:
+		_select_batch(_batch - 1)
+	elif event.keycode == KEY_DOWN and _batch < _slots.size() - 1:
+		_select_batch(_batch + 1)
+	else:
+		return
+	_refresh_review_status()
+
+
+func _refresh_review_status() -> void:
+	var source: Label = $ReviewStatus/Source
+	var scope: Label = $ReviewStatus/Scope
+	var digest: Label = $ReviewStatus/Digest
+	if _digest.is_empty() or $Image.texture == null:
+		source.text = "Copy %02d · Unreadable" % _slots[_batch]
+		digest.text = ""
+		scope.text = "No verified selection is available for this copy."
+		return
+	source.text = "Copy %02d · Local bytes checksum-verified" % _slots[_batch]
+	digest.text = "SHA-256: " + _digest
+	var selected := selected_photo_ids()
+	scope.text = "Selected photos: %d of %d" % [selected.size(), _records.size()]
+	if selected.is_empty():
+		scope.text += " · No photos selected"
 
 
 func _select_batch(index: int) -> void:
