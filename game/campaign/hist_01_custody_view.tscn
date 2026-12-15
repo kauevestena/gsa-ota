@@ -1,0 +1,38 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_01_custody_view.gd" id="1"]
+
+[node name="CustodyView" type="ColorRect"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="Title" type="Label" parent="."]
+offset_left = 160.0
+offset_top = 15.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "Protected raw photos · Local evidence"
+
+[node name="Batch" type="Label" parent="."]
+offset_left = 160.0
+offset_top = 48.0
+
+[node name="Caption" type="Label" parent="."]
+offset_left = 160.0
+offset_top = 68.0
+
+[node name="Image" type="TextureRect" parent="."]
+offset_left = 160.0
+offset_top = 96.0
+offset_right = 800.0
+offset_bottom = 456.0
+mouse_filter = 2
+
+[node name="Footer" type="Label" parent="."]
+offset_left = 160.0
+offset_top = 469.0
+text = "Verified local copy only. Not encrypted, assessed or delivered.\nUp/Down: copies   Left/Right: photos   O or Esc: back to the cart"
