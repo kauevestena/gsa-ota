@@ -1,8 +1,11 @@
 # HIST-01: story-state groundwork
 
-The default game still opens the existing Depot and street practice. HIST-01 is
-not yet offered in the title or job board. This increment does not implement the
-cart, story targets, cinematics, product QC, or a playable HIST-01 route.
+Explore the Depot Quarter remains the default title action, and both practice
+routes remain separate. Choose **Story briefing** from the title to read the
+campaign premise and the first City Hall commission. The briefing does not
+start the story or create a save. The cart, field targets, cinematics, product
+QC and playable HIST-01 route are not implemented. The briefing follows the
+[shared campaign premise](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/gameplay.md#campaign-premise).
 
 `game/campaign/hist_01.gd` owns an independent versioned story save. The story
 owner must hold one live service per slot and use a dedicated campaign path, not

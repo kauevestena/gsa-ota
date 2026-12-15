@@ -11,6 +11,7 @@ var _idle_saved_sleep := 0
 func _ready() -> void:
 	$Center/Content/Street.pressed.connect(_open_street)
 	$Center/Content/Street.grab_focus()
+	$StoryBriefing.pressed.connect(_open_story_briefing)
 	if DisplayServer.get_name() != "headless":
 		var status: Label = $Center/Content/BuildStatus
 		_loading_status = status.duplicate() as Label
@@ -86,3 +87,10 @@ func _open_street() -> void:
 		# or the global MovieWriter/audio block timeline.
 		RenderingServer.force_draw(true, 0.0)
 	get_tree().change_scene_to_file("res://street/street.tscn")
+
+
+func _open_story_briefing() -> void:
+	if _opening_street:
+		return
+	_restore_render_loop_mode()
+	get_tree().change_scene_to_file("res://campaign/story_briefing.tscn")

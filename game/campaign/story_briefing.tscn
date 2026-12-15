@@ -1,0 +1,65 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/story_briefing.gd" id="1"]
+
+[node name="StoryBriefing" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(630, 0)
+layout_mode = 2
+theme_override_constants/separation = 15
+
+[node name="BoardTitle" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 34
+text = "São Datum · Story briefing"
+
+[node name="Premise" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "Elias Anacleto is a recent cartographic engineering graduate, out of work. He inherits a handcart and a hen named Gimbalina from his grandmother and puts the cart to work mapping São Datum."
+autowrap_mode = 3
+
+[node name="MissionTitle" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "HIST-01 · Commerce Street Facades"
+
+[node name="Client" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "City Hall · Old Center"
+
+[node name="Brief" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "Photograph twenty specified facades with a camera and basic GNSS. Use control observations to align the survey. Keep independent check observations separate to verify the result."
+autowrap_mode = 3
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Briefing only. The story field assignment is not yet playable; Depot practice does not count toward it."
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to title"
