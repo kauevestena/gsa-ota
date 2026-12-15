@@ -26,13 +26,20 @@ func open_local() -> bool:
 
 
 func route_key(event: InputEventKey) -> void:
+	if $MaskPreview.visible and event.physical_keycode != KEY_O:
+		$MaskPreview.route_key(event)
+		return
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
+		$MaskPreview.discard()
 		_reset_rgb()
 		_records.clear()
 		_excluded_by_digest.clear()
 		_digest = ""
 		$Image.texture = null
 		hide()
+	elif event.physical_keycode == KEY_M and not $RGBPanel.visible:
+		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
+			$MaskPreview.begin_preview(_records[_photo], $Image.texture)
 	elif event.physical_keycode == KEY_I:
 		if $RGBPanel.visible:
 			_hide_rgb()

@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_01_custody_view.gd" id="1"]
+
+[ext_resource type="Script" path="res://campaign/hist_01_mask_preview.gd" id="2"]
 
 [node name="CustodyView" type="ColorRect"]
 visible = false
@@ -65,4 +67,47 @@ autowrap_mode = 3
 [node name="Footer" type="Label" parent="."]
 offset_left = 160.0
 offset_top = 463.0
-text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB readout   O/Esc: cart"
+text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB readout   M: mask preview (photo view)   O/Esc: cart"
+
+[node name="MaskPreview" type="ColorRect" parent="."]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+mouse_filter = 2
+color = Color(0.025, 0.052, 0.057, 1)
+script = ExtResource("2")
+
+[node name="Heading" type="Label" parent="MaskPreview"]
+offset_left = 160.0
+offset_top = 18.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+
+[node name="Status" type="Label" parent="MaskPreview"]
+offset_left = 160.0
+offset_top = 67.0
+
+[node name="Image" type="TextureRect" parent="MaskPreview"]
+offset_left = 160.0
+offset_top = 96.0
+offset_right = 800.0
+offset_bottom = 456.0
+mouse_filter = 2
+
+[node name="Outline" type="ReferenceRect" parent="MaskPreview"]
+visible = false
+mouse_filter = 2
+border_color = Color(0.38, 0.94, 0.91, 1)
+border_width = 1.0
+editor_only = false
+
+[node name="Cursor" type="ColorRect" parent="MaskPreview"]
+offset_right = 3.0
+offset_bottom = 3.0
+mouse_filter = 2
+color = Color(0.38, 0.94, 0.91, 1)
+
+[node name="Footer" type="Label" parent="MaskPreview"]
+offset_left = 160.0
+offset_top = 463.0
+text = "Arrows: move by 8 px   Shift + arrows: 1 px   M/Esc: original   O: cart\nTemporary preview only. Original unchanged. No privacy check or export."

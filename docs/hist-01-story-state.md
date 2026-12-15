@@ -193,3 +193,20 @@ Run `bash tools/verify.sh ../gsa-spec` with the exact shared checkout named in
 temporary on-disk saves for both variants. Evidence goes to
 `evidence/progression-results.json`. This is story-state evidence only, not
 scientific product validation or native gameplay acceptance.
+
+
+### Temporary mask preview
+
+In a verified protected simulated photo, press `M` to choose a rectangle.
+Arrow keys move the cursor by 8 source pixels or by 1 with Shift. Enter
+sets the first corner; a second Enter explicitly previews a mask through
+both selected pixels. Coordinates are zero-based from the top left. `M` or
+Esc restores the original; `O` discards the draft and returns to the cart.
+
+This is a local full-resolution adaptation of the [original Office derivative
+boundary](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/features/F07-escritorio/spec.md#L25-L51)
+and the [shared authorized-thumbnail example](https://github.com/kauevestena/gsa-spec/blob/b0a3983c4e05ca518992d9c3adabcffdf93c89b2/specs/hist-01-thumbnail-mask-conformance.md).
+Only the chosen rectangle is filled with RGB (32, 32, 32) in a temporary
+derivative. It uses native image pixels, not legacy thumbnail scaling.
+No regions are detected or taken from capture flags; the preview adds no
+privacy verdict, applies no QC, writes nothing and cannot be exported.
