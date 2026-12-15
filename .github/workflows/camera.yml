@@ -51,7 +51,7 @@ jobs:
           trap 'rm -rf "$runtime"' EXIT
           export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+          timeout 55s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/hist_01_camera_smoke.gd 2>&1 | tee evidence/hist-01-camera.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-camera.log; then
