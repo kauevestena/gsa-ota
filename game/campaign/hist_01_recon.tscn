@@ -144,6 +144,64 @@ offset_top = 520.0
 offset_right = 800.0
 theme_override_font_sizes/font_size = 13
 
+[node name="PhotoPair" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 18.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "Compare two live raw photos"
+
+[node name="ReferenceId" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 65.0
+
+[node name="CompareId" type="Label" parent="HUD/PhotoPair"]
+offset_left = 504.0
+offset_top = 65.0
+
+[node name="ReferenceImage" type="TextureRect" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 93.0
+offset_right = 456.0
+offset_bottom = 330.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CompareImage" type="TextureRect" parent="HUD/PhotoPair"]
+offset_left = 504.0
+offset_top = 93.0
+offset_right = 924.0
+offset_bottom = 330.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Separation" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 350.0
+theme_override_font_sizes/font_size = 20
+
+[node name="Displacement" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 384.0
+
+[node name="Meaning" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 422.0
+
+[node name="Close" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 481.0
+text = "Ideal simulated poses, not GNSS or quality checks.   P/Esc: back to photo"
+
 [node name="RollSummary" type="ColorRect" parent="HUD"]
 visible = false
 offset_right = 960.0
