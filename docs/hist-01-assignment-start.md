@@ -119,3 +119,25 @@ is evaluated.
 ```sh
 godot --headless --path game --script res://tests/hist_01_assigned_commit_smoke.gd
 ```
+
+## Assigned payload codec (data only)
+
+The bounded encode/decode helper shares the existing assignment observation
+and pending-selection schemas and limits. It checks a supplied assignment
+identity, ordered distinct observation IDs, exact optical metadata and PNG
+integrity before accepting canonical bytes. Two distinct exposures that
+happen to have the same PNG are still distinct. The helper does not use a
+journal, a start slot, the filesystem or a shutter grant. Successful decode
+does **not** establish issuance, authorization, registration, custody,
+delivery, privacy or QC.
+
+Both start-slot and lifecycle-issued shapes can be checked as data. Only
+the existing start-slot custody service can operate its fixed proof
+terminal, and its separately checked typed issuer, namespace, framing,
+checksums, publish and retry behavior remain in that service. This change
+does not define a lifecycle store or make a lifecycle selection usable by
+the old writer.
+
+```sh
+godot --headless --path game --script res://tests/hist_01_assigned_codec_smoke.gd
+```
