@@ -67,7 +67,7 @@ autowrap_mode = 3
 [node name="Footer" type="Label" parent="."]
 offset_left = 160.0
 offset_top = 463.0
-text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB   M: mask preview   J: review status   B: pin revisit   O/Esc: cart"
+text = "Local copy, not encrypted. Review choices do not assess quality or deliver.\nUp/Down: copies   Left/Right: photos   S: toggle review (photo view)\nI: RGB   M: mask   J: status   B: revisit   K: input tray   O/Esc: cart"
 
 [node name="MaskPreview" type="ColorRect" parent="."]
 visible = false
@@ -155,3 +155,145 @@ text = "This is the current copy and selection, not a product or quality report.
 offset_left = 160.0
 offset_top = 466.0
 text = "Up/Down: copies   J/Esc: back to photos   O: cart"
+
+[node name="InputTray" type="ColorRect" parent="."]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="InputTray"]
+offset_left = 140.0
+offset_top = 15.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "Office input tray · Temporary preview"
+
+[node name="Source" type="Label" parent="InputTray"]
+offset_left = 140.0
+offset_top = 51.0
+
+[node name="Page" type="Label" parent="InputTray"]
+offset_left = 140.0
+offset_top = 484.0
+
+[node name="Controls" type="Label" parent="InputTray"]
+offset_left = 140.0
+offset_top = 512.0
+text = "Arrows: select   Enter: open source photo   K/Esc: gallery   O: cart"
+
+[node name="Tiles" type="Control" parent="InputTray"]
+mouse_filter = 2
+
+[node name="Tile0" type="Control" parent="InputTray/Tiles"]
+offset_left = 140.0
+offset_top = 80.0
+offset_right = 460.0
+offset_bottom = 282.0
+mouse_filter = 2
+
+[node name="Image" type="TextureRect" parent="InputTray/Tiles/Tile0"]
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="InputTray/Tiles/Tile0"]
+offset_top = 180.0
+offset_right = 320.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Focus" type="ReferenceRect" parent="InputTray/Tiles/Tile0"]
+visible = false
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+border_color = Color(0.79, 0.96, 0.86, 1)
+border_width = 3.0
+editor_only = false
+
+[node name="Tile1" type="Control" parent="InputTray/Tiles"]
+offset_left = 500.0
+offset_top = 80.0
+offset_right = 820.0
+offset_bottom = 282.0
+mouse_filter = 2
+
+[node name="Image" type="TextureRect" parent="InputTray/Tiles/Tile1"]
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="InputTray/Tiles/Tile1"]
+offset_top = 180.0
+offset_right = 320.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Focus" type="ReferenceRect" parent="InputTray/Tiles/Tile1"]
+visible = false
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+border_color = Color(0.79, 0.96, 0.86, 1)
+border_width = 3.0
+editor_only = false
+
+[node name="Tile2" type="Control" parent="InputTray/Tiles"]
+offset_left = 140.0
+offset_top = 282.0
+offset_right = 460.0
+offset_bottom = 484.0
+mouse_filter = 2
+
+[node name="Image" type="TextureRect" parent="InputTray/Tiles/Tile2"]
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="InputTray/Tiles/Tile2"]
+offset_top = 180.0
+offset_right = 320.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Focus" type="ReferenceRect" parent="InputTray/Tiles/Tile2"]
+visible = false
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+border_color = Color(0.79, 0.96, 0.86, 1)
+border_width = 3.0
+editor_only = false
+
+[node name="Tile3" type="Control" parent="InputTray/Tiles"]
+offset_left = 500.0
+offset_top = 282.0
+offset_right = 820.0
+offset_bottom = 484.0
+mouse_filter = 2
+
+[node name="Image" type="TextureRect" parent="InputTray/Tiles/Tile3"]
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Caption" type="Label" parent="InputTray/Tiles/Tile3"]
+offset_top = 180.0
+offset_right = 320.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Focus" type="ReferenceRect" parent="InputTray/Tiles/Tile3"]
+visible = false
+offset_right = 320.0
+offset_bottom = 180.0
+mouse_filter = 2
+border_color = Color(0.79, 0.96, 0.86, 1)
+border_width = 3.0
+editor_only = false
