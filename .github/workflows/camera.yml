@@ -105,6 +105,7 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_PASS 2' evidence/hist-01-assignment-render.log
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_COMMIT_PASS 2' evidence/hist-01-assignment-render.log
       - name: Verify the physical Commerce Street Office approach
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
