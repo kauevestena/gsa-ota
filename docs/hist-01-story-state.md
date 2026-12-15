@@ -20,6 +20,14 @@ criteria. Recon visits are separate from images. This route does not save,
 start a campaign, apply rewards or count practice toward story. The briefing follows the
 [shared campaign premise](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/gameplay.md#campaign-premise).
 
+The briefing attributes the coffee-and-contracts greeting to Dona Clara;
+City Hall still commissions the job. The
+[shared presentation handoff](https://github.com/kauevestena/gsa-spec/blob/d9a604bc8be9d4dd2ef8d8fb1e5e885e51b6ea2f/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)
+traces her proposal, preparation and delivery beats. This is a text excerpt
+of her [original office greeting](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Missions/Campaign/Act1ClosureAndFullCampaignScripts.cs#L659-L662),
+not a new scene or delivery interaction. The rack calibration reminder is
+not shown because the current recon cart does not implement it.
+
 `C` while stopped previews a simulated 640 × 360 image rendered from the
 actual scene at the cart's 1.45 m mount. Press `T` to switch between level
 and a +26° upward view of the upper frontage. This changes the optical

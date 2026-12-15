@@ -37,6 +37,8 @@ func _run() -> void:
 	var page := current_scene.get_node("Center/Content")
 	if not page.get_node("Premise").text.contains("Gimbalina") or \
 			not page.get_node("MissionTitle").text.contains("HIST-01") or \
+			page.get_node("Client").text != "City Hall · Old Center" or \
+			page.get_node("Greeting").text != "Dona Clara: “Fresh coffee is brewed and contracts are posted.”" or \
 			not page.get_node("Status").text.contains("not yet playable") or \
 			not page.get_node("Back").has_focus():
 		_fail("Briefing must describe canonical content and focus its only action")
