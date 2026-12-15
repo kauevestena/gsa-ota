@@ -1,0 +1,196 @@
+extends SceneTree
+## Exercises the actual recon scene in both modes. The geometry proof runs
+## without granting observations; the native arm uses real successful shutters.
+
+const Sensor := preload("res://campaign/hist_01_raw_image.gd")
+const Route := preload("res://campaign/hist_01_frontages.gd")
+const Support := preload("res://campaign/hist_01_photo_support.gd")
+const TITLE := "res://Title.tscn"
+const BRIEFING := "res://campaign/story_briefing.tscn"
+const RECON := "res://campaign/hist_01_recon.tscn"
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
+		_fail("No normal title")
+		return
+	for i in range(3):
+		await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(BRIEFING):
+		_fail("No story briefing")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RECON):
+		_fail("No live recon scene")
+		return
+
+	var support: RefCounted = current_scene.get("_photo_support")
+	var red: Dictionary = support.receipt("geometry-only", Sensor.optical_pose(Vector3(18.6, 0, 0)), Sensor.optics())
+	var center: Dictionary = support.receipt("geometry-only", Sensor.optical_pose(Vector3(20.0, 0, 0)), Sensor.optics())
+	var up: Dictionary = support.receipt("geometry-only", Sensor.optical_pose(Vector3(20.0, 0, 0), 26.0), Sensor.optics())
+	var blocked: String = support.first_blocker(Vector3(24.0, 1.45, 0.0), Vector3(24.0, 1.45, -5.05), "facade_01")
+	var clear: String = support.first_blocker(Vector3(23.6, 1.45, 0.0), Vector3(23.6, 1.45, -5.05), "facade_01")
+	if support.surface_count() != 20 or not _strip(red, 3) or not _strip(center, 4) or not _strip(up, 0) \
+			or blocked != "street_lamp_01" or not clear.is_empty() or not _planned_stops(support):
+		_fail("Actual render layout/projection failed: %s %s %s / %s %s" % [red, center, up, blocked, clear])
+		return
+	print("GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS")
+
+	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	await _tap(KEY_C)
+	if not current_scene.photo_support_at(0).is_empty() or preview.visible:
+		_fail("A shutter far from the target created evidence")
+		return
+	await _drive(54)
+	await _tap(KEY_SPACE)
+	if not current_scene.photo_support_at(0).is_empty() \
+			or current_scene.get_node("HUD/Register").text != "Recon visits: 1 / 20":
+		_fail("Recon credited photo evidence")
+		return
+	if DisplayServer.get_name() == "headless":
+		await _tap(KEY_C)
+		if not current_scene.camera_observation().is_empty() or not current_scene.photo_support_at(0).is_empty():
+			_fail("No rendered photo should mean no evidence receipt")
+			return
+		quit()
+		return
+
+	var counts := [3, 4, 0]
+	var saved := []
+	for i in range(3):
+		if i == 1:
+			await _drive(21)
+		elif i == 2:
+			await _tap(KEY_T)
+		await _tap(KEY_C)
+		for tick in range(15):
+			if preview.visible:
+				break
+			await process_frame
+		var receipt: Dictionary = current_scene.photo_support_at(i)
+		var photo: Dictionary = current_scene.camera_observation_at(i)
+		if not preview.visible or photo.is_empty() or receipt.is_empty() \
+				or receipt.capture_id != photo.metadata.capture_id or not _strip(receipt, counts[i]) \
+				or photo.metadata.has("candidate_cell_ids") or photo.metadata.qc_status != "not_evaluated":
+			_fail("Real photo/candidate association failed at shutter %d: %s" % [i, receipt])
+			return
+		saved.append(receipt.duplicate(true))
+		receipt.candidate_cell_ids.clear()
+		if current_scene.photo_support_at(i) != saved[i]:
+			_fail("A caller can mutate the stored receipt")
+			return
+		await _tap(KEY_ESCAPE)
+	# Reopen the exact same latest live photo twice, then navigate to
+	# two previous images. The display may reuse a texture only when both
+	# its actual PNG pixels and its same-shot receipt still match.
+	for repeat in range(2):
+		await _tap(KEY_R)
+		if not _review_matches(preview, current_scene.camera_observation_at(2), 0):
+			_fail("Reopening the same live photo mismatched its image or receipt")
+			return
+		await _tap(KEY_ESCAPE)
+	await _tap(KEY_R)
+	await _tap(KEY_LEFT)
+	if not _review_matches(preview, current_scene.camera_observation_at(1), 4):
+		_fail("Review did not show the recentered photo's image and unchanged receipt")
+		return
+	await _tap(KEY_LEFT)
+	if not _review_matches(preview, current_scene.camera_observation_at(0), 3):
+		_fail("Review did not show the clipped photo's image and unchanged receipt")
+		return
+	await _tap(KEY_ESCAPE)
+	for i in range(3):
+		if current_scene.photo_support_at(i) != saved[i]:
+			_fail("Closing review changed a receipt")
+			return
+	if current_scene.get_node("HUD/Register").text != "Recon visits: 1 / 20" \
+			or current_scene.get_node("HUD/CaptureCount").text != "Raw photos: 3" \
+			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
+		_fail("Review changed counts or wrote to local custody")
+		return
+	print("GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0")
+	quit()
+
+
+func _planned_stops(support: RefCounted) -> bool:
+	# Different cart positions expose different candidate totals even when
+	# the same 20 facade IDs appear. These are geometry probes, not photos.
+	var centered_cells := {}
+	var shifted_cells := {}
+	var shifted_ids := {}
+	for frontage: Array in Route.FRONTAGES:
+		var x := Route.local_position(frontage).x
+		var centered: Dictionary = support.receipt("planned", Sensor.optical_pose(Vector3(x, 0, 0)), Sensor.optics())
+		var shifted: Dictionary = support.receipt("planned", Sensor.optical_pose(Vector3(x - 1.4, 0, 0)), Sensor.optics())
+		for cell: String in centered.candidate_cell_ids:
+			centered_cells[cell] = true
+		for cell: String in shifted.candidate_cell_ids:
+			shifted_cells[cell] = true
+			shifted_ids[cell.split("/")[1]] = true
+	return centered_cells.size() == 80 and shifted_cells.size() == 60 and shifted_ids.size() == 20
+
+
+func _review_matches(preview: Control, stored: Dictionary, count: int) -> bool:
+	if not preview.visible or stored.is_empty() \
+			or not preview.get_node("FrameCandidates").text.begins_with("%d framed" % count):
+		return false
+	var decoded := Image.new()
+	if decoded.load_png_from_buffer(stored.png) != OK:
+		return false
+	var image: Image = preview.get_node("Image").texture.get_image()
+	return image.get_size() == decoded.get_size() and image.get_data() == decoded.get_data()
+
+
+func _strip(receipt: Dictionary, count: int) -> bool:
+	if receipt.get("photo_validity") != "not_evaluated" or receipt.get("cell_size_m") != 2.0 \
+			or receipt.get("support_profile") != Support.PROFILE \
+			or not receipt.quality_eligible_cell_ids.is_empty() or receipt.candidate_cell_ids.size() != count:
+		return false
+	for index in range(count):
+		if receipt.candidate_cell_ids[index] != ("%s/facade_01/%d" % [Support.PROFILE, index]):
+			return false
+	return true
+
+
+func _wait_for(path: String) -> bool:
+	for tick in range(15):
+		if current_scene != null and current_scene.scene_file_path == path:
+			return true
+		await process_frame
+	return false
+
+
+func _drive(frames: int) -> void:
+	_key(KEY_D, true)
+	for tick in range(frames):
+		await physics_frame
+	_key(KEY_D, false)
+	await physics_frame
+
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	await process_frame
+	_key(code, false)
+	await process_frame
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _fail(message: String) -> void:
+	printerr("HIST-01 support: " + message)
+	quit(1)
