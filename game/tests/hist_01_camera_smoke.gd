@@ -208,6 +208,7 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_REVIEW_SELECTION_PASS")
 	print("GSA_OTA_HIST01_REVIEW_STATUS_PASS")
 	print("GSA_OTA_HIST01_MANUAL_REVISIT_PASS")
+	print("GSA_OTA_HIST01_INPUT_TRAY_PASS")
 	print("GSA_OTA_HIST01_CUSTODY_NATIVE_PASS")
 	print("GSA_OTA_HIST01_RGB_NATIVE_PASS")
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
@@ -249,6 +250,8 @@ func _review_selection_witness(desk: Control) -> bool:
 	var status: Label = desk.get_node("Selection")
 	await _tap(KEY_O)
 	if not await _manual_revisit_witness(desk, first.digest, second.digest):
+		return false
+	if not await _input_tray_witness(desk, first, second):
 		return false
 	if desk.selected_photo_ids() != [shared_id] or not status.text.ends_with("included"):
 		return false
@@ -326,6 +329,101 @@ func _review_selection_witness(desk: Control) -> bool:
 		and FileAccess.get_file_as_bytes(second_path) == second_bytes \
 		and current_scene.camera_observation_at(0) == recorded \
 		and current_scene.get_node("HUD/Register").text == "Recon visits: 0 / 20"
+
+
+func _input_tray_witness(desk: Control, first: Dictionary, second: Dictionary) -> bool:
+	var tray: Control = desk.get_node("InputTray")
+	var tiles: Control = tray.get_node("Tiles")
+	await _tap(KEY_S)
+	await _tap(KEY_K)
+	if not tray.visible or tray.get_node("Page").text != "No selected photos.":
+		return false
+	await _tap(KEY_ENTER)
+	if not tray.visible:
+		return false
+	await _tap(KEY_K)
+	await _tap(KEY_S)
+	await _tap(KEY_K)
+	if not _tray_matches(tray, second, 0, 0):
+		return false
+	await _tap(KEY_ENTER)
+	if tray.visible or not _desk_matches(desk, second.records[0]):
+		return false
+	await _tap(KEY_UP)
+	await _tap(KEY_K)
+	if not _tray_matches(tray, first, 0, 0):
+		return false
+	for i in range(4):
+		await _tap(KEY_RIGHT)
+	if not _tray_matches(tray, first, 4, 0) or tiles.get_child(1).get_node("Image").texture != null \
+			or tray.get_node("Page").text != "Input 5 of 5 · Page 2 of 2":
+		return false
+	await _tap(KEY_ENTER)
+	if tray.visible or not _desk_matches(desk, first.records[4]):
+		return false
+	for tile: Control in tiles.get_children():
+		if tile.get_node("Image").texture != null:
+			return false
+	await _tap(KEY_S)
+	await _tap(KEY_K)
+	for i in range(5):
+		await _tap(KEY_RIGHT)
+	if not _tray_matches(tray, first, 3, 3) or tray.get_node("Page").text != "Input 4 of 4 · Page 1 of 1":
+		return false
+	await _tap(KEY_K)
+	await _tap(KEY_S)
+	await _tap(KEY_K)
+	await _tap(KEY_RIGHT)
+	# Disposable in-memory fault only: a pictured source disappears after
+	# opening. Returning must fail closed, never open a different ordinal.
+	var active_records: Array = desk.get("_records")
+	var stable := active_records[1] as Dictionary
+	active_records[1] = active_records[0]
+	await _tap(KEY_ENTER)
+	active_records[1] = stable
+	if not tray.visible:
+		return false
+	await _tap(KEY_K)
+	# A source with unavailable pixels also keeps its slot and count. No
+	# protected file is changed; restore the disposable live test cache.
+	var retained: Dictionary = active_records[0]
+	var missing := retained.duplicate()
+	missing["png"] = PackedByteArray()
+	active_records[0] = missing
+	await _tap(KEY_K)
+	var unavailable: Control = tiles.get_child(0)
+	var kept_place: bool = unavailable.visible and unavailable.get_node("Image").texture == null \
+		and unavailable.get_node("Caption").text == "#0001 · Unavailable" \
+		and tray.get_node("Page").text == "Input 1 of 5 · Page 1 of 2"
+	await _tap(KEY_ENTER)
+	var failed_closed: bool = tray.visible
+	await _tap(KEY_K)
+	active_records[0] = retained
+	if not kept_place or not failed_closed:
+		return false
+	await _tap(KEY_DOWN)
+	return not tray.visible and _desk_matches(desk, second.records[0])
+
+
+func _tray_matches(tray: Control, source: Dictionary, index: int, slot: int) -> bool:
+	if not tray.visible or not tray.get_node("Source").text.contains(source.digest.left(10)):
+		return false
+	var tile: Control = tray.get_node("Tiles").get_child(slot)
+	var current: Texture2D = tile.get_node("Image").texture
+	var expected := Image.new()
+	if current == null or expected.load_png_from_buffer(source.records[index].png) != OK:
+		return false
+	expected.resize(320, 180, Image.INTERPOLATE_BILINEAR)
+	return current.get_width() == 320 and current.get_height() == 180 \
+		and current.get_image().get_data() == expected.get_data() \
+		and tile.get_node("Caption").text.begins_with("#" + source.records[index].metadata.capture_id.right(4))
+
+
+func _desk_matches(desk: Control, source: Dictionary) -> bool:
+	var current: Texture2D = desk.get_node("Image").texture
+	var expected := Image.new()
+	return current != null and expected.load_png_from_buffer(source.png) == OK \
+		and current.get_image().get_data() == expected.get_data()
 
 
 func _manual_revisit_witness(desk: Control, first: String, second: String) -> bool:
@@ -552,6 +650,14 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	stage.store_string("invalid")
 	stage.close()
 	await _tap(KEY_O)
+	await _tap(KEY_K)
+	var tray: Control = desk.get_node("InputTray")
+	if not tray.visible or tray.get_node("Page").text != "Raw input tray unavailable.":
+		return false
+	await _tap(KEY_ENTER)
+	if not tray.visible:
+		return false
+	await _tap(KEY_K)
 	await _tap(KEY_B)
 	if current_scene.get_node("HUD/Revisit").visible:
 		return false

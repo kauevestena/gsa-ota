@@ -2,6 +2,8 @@ extends ColorRect
 
 signal revisit_requested(frontage: String, batch_digest: String, capture_id: String)
 
+const TRAY_PAGE_SIZE := 4
+const TRAY_THUMB_SIZE := Vector2i(320, 180)
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
@@ -13,6 +15,10 @@ var _records: Array = []
 var _digest := ""
 var _measurement: Dictionary = {}
 var _cached_rgb: Dictionary = {}
+var _tray_digest := ""
+var _tray_sources: Array[Dictionary] = []
+var _tray_index := 0
+var _tray_page := -1
 # Only derived review membership, keyed by the verified batch digest, then
 # the immutable capture ID. Neither key is a gallery slot or page number.
 var _excluded_by_digest: Dictionary[String, Dictionary] = {}
@@ -35,7 +41,11 @@ func route_key(event: InputEventKey) -> void:
 	if $ReviewStatus.visible and event.physical_keycode != KEY_O:
 		_route_review_status(event)
 		return
+	if $InputTray.visible and event.physical_keycode != KEY_O:
+		_route_input_tray(event)
+		return
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
+		_close_input_tray()
 		$ReviewStatus.hide()
 		$MaskPreview.discard()
 		_reset_rgb()
@@ -44,6 +54,8 @@ func route_key(event: InputEventKey) -> void:
 		_digest = ""
 		$Image.texture = null
 		hide()
+	elif event.physical_keycode == KEY_K and not $RGBPanel.visible:
+		_open_input_tray()
 	elif event.physical_keycode == KEY_B and not $RGBPanel.visible:
 		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
 			var metadata: Dictionary = _records[_photo].metadata
@@ -70,6 +82,99 @@ func route_key(event: InputEventKey) -> void:
 		_show_photo(_photo - 1)
 	elif event.keycode == KEY_RIGHT and _photo < _records.size() - 1:
 		_show_photo(_photo + 1)
+
+
+func _open_input_tray() -> void:
+	_close_input_tray()
+	if _digest.is_empty() or $Image.texture == null:
+		$InputTray/Source.text = "No checksum-verified photo selection is available."
+	else:
+		_tray_digest = _digest
+		var selected := selected_photo_ids()
+		for index in _records.size():
+			var capture_id: String = _records[index].metadata.capture_id
+			if capture_id in selected:
+				_tray_sources.append({"index": index, "capture_id": capture_id})
+		$InputTray/Source.text = "Copy %s · %d selected raw inputs · Not a processed product" % [
+			_tray_digest.left(10), _tray_sources.size()]
+	$InputTray.show()
+	_render_input_page()
+
+
+func _close_input_tray() -> void:
+	$InputTray.hide()
+	_tray_sources.clear()
+	_tray_digest = ""
+	_tray_index = 0
+	_tray_page = -1
+	for tile: Control in $InputTray/Tiles.get_children():
+		tile.get_node("Image").texture = null
+		tile.hide()
+
+
+func _route_input_tray(event: InputEventKey) -> void:
+	if event.physical_keycode in [KEY_K, KEY_ESCAPE]:
+		_close_input_tray()
+		return
+	if _tray_sources.is_empty():
+		return
+	if event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
+		var pick := _tray_sources[_tray_index]
+		var tile: Control = $InputTray/Tiles.get_child(_tray_index % TRAY_PAGE_SIZE)
+		if tile.get_node("Image").texture == null or not _tray_source_matches(pick):
+			return
+		_close_input_tray()
+		_show_photo(pick.index)
+		return
+	var step := 0
+	match event.keycode:
+		KEY_LEFT: step = -1
+		KEY_RIGHT: step = 1
+		KEY_UP: step = -2
+		KEY_DOWN: step = 2
+	if step != 0:
+		_tray_index = clampi(_tray_index + step, 0, _tray_sources.size() - 1)
+		_render_input_page()
+
+
+func _tray_source_matches(pick: Dictionary) -> bool:
+	return not _tray_digest.is_empty() and _digest == _tray_digest \
+		and pick.index >= 0 and pick.index < _records.size() \
+		and _records[pick.index].metadata.capture_id == pick.capture_id
+
+
+func _render_input_page() -> void:
+	var page_label: Label = $InputTray/Page
+	if _tray_sources.is_empty():
+		page_label.text = "No selected photos." if not _tray_digest.is_empty() else "Raw input tray unavailable."
+		return
+	@warning_ignore("integer_division")
+	var page := _tray_index / TRAY_PAGE_SIZE
+	var pages := ceili(float(_tray_sources.size()) / TRAY_PAGE_SIZE)
+	if page != _tray_page:
+		_tray_page = page
+		for slot in TRAY_PAGE_SIZE:
+			var tile: Control = $InputTray/Tiles.get_child(slot)
+			var image: TextureRect = tile.get_node("Image")
+			image.texture = null
+			var index := page * TRAY_PAGE_SIZE + slot
+			tile.visible = index < _tray_sources.size()
+			if not tile.visible:
+				continue
+			var pick := _tray_sources[index]
+			var caption: Label = tile.get_node("Caption")
+			var pixels := Image.new()
+			if not _tray_source_matches(pick) or _records[pick.index].png.is_empty() \
+					or pixels.load_png_from_buffer(_records[pick.index].png) != OK:
+				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
+				continue
+			pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
+			image.texture = ImageTexture.create_from_image(pixels)
+			caption.text = "#%s · %s intended" % [pick.capture_id.right(4),
+				_records[pick.index].metadata.intended_frontage]
+	for slot in TRAY_PAGE_SIZE:
+		$InputTray/Tiles.get_child(slot).get_node("Focus").visible = slot == _tray_index % TRAY_PAGE_SIZE
+	page_label.text = "Input %d of %d · Page %d of %d" % [_tray_index + 1, _tray_sources.size(), page + 1, pages]
 
 
 func _route_review_status(event: InputEventKey) -> void:

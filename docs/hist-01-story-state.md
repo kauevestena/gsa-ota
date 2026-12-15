@@ -298,3 +298,22 @@ This is practical preparation in the spirit of the original
 not the original [quality-based diagnosis](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityContractDelivery.cs#L352-L373).
 A pin means neither the photo failed nor the facade was observed. It does not
 auto-drive the cart, change review selection, or write to custody or saves.
+
+### Prepare selected Office inputs
+
+From the protected gallery's raw photo view, press `K` to preview the inputs
+for the current copy. The temporary tray shows exactly that copy's manually
+included photos. Arrows move through the selected subset (four thumbnails
+per page); Enter opens that exact source photo in the gallery. `K` or Esc
+discards the tray, and `O` returns to the cart. Reopening uses the updated
+manual selection. An unreadable copy or an empty selection provides no source
+photo to open. A thumbnail that cannot be decoded keeps its place and is
+marked unavailable rather than quietly removed.
+
+The [original Office](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityContractDelivery.cs#L282-L301)
+chooses protected samples for its processing recipe. In keeping with the
+[shared same-selection rule](https://github.com/kauevestena/gsa-spec/blob/2005143c5a61e0c5e2b2844b2952487e072bb31c/specs/hist-01-photographic-review-conformance.md),
+this tray cannot mix copies, even when they display identical capture IDs.
+These are unmodified source images resized for temporary display. There is
+no job, export, masked product, quality check or delivery, and nothing is
+written.
