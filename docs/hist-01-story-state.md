@@ -51,6 +51,26 @@ cannot be delivered or paid. Canonical HIST-01 control/checkpoint coordinates
 are not available in Old Center's target data; the neighboring sidewalk
 contract's controls are not used here.
 
+### Optional controls and independent check lesson
+
+Choose **Try controls and an independent check** on the story briefing. This
+standalone classroom example fits one East offset from two public controls,
+then reveals a separate withheld check only when requested. The references
+are the East components of the authored public
+[`control_old_center_01` and `control_old_center_02`](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/game/world/tutorial-block.json#L1170-L1219),
+not independent checkpoints. The measured values and both numbers for the
+separate check are invented. The mean reference-minus-reading correction is
++1.00 m east. The held-out prediction remains 0.35 m west of its own reference
+(predicted minus reference = −0.35 m); its numbers never enter the fit.
+
+The [pinned shared classroom example](https://github.com/kauevestena/gsa-spec/blob/b93282fa7a9f3343c54a3dbfad35d8cb1b87eb40/specs/hist-01-control-lesson.md)
+uses the same readings and distinguishes an alternate check reference from
+the unchanged fit. The [shared handoff at 99dc502](https://github.com/kauevestena/gsa-spec/blob/99dc5020fab9f083a6dac724eed64a0e3e1c8ad1/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)
+keeps this teaching goal separate from the original live photo office. This
+illustrates why a check must remain independent; it is not 3D adjustment,
+a GNSS survey, a new live check mark, an accuracy gate, or a step the player
+must pass to start recon or receive a payout. Nothing is saved.
+
 ### Provisional lower-façade framing
 
 The [shared HIST-01 handoff at 99dc502](https://github.com/kauevestena/gsa-spec/blob/99dc5020fab9f083a6dac724eed64a0e3e1c8ad1/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)

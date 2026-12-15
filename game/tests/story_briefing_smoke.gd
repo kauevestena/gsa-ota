@@ -4,6 +4,9 @@ extends SceneTree
 
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
+const LESSON := "res://campaign/hist_01_control_lesson.tscn"
+const RECON := "res://campaign/hist_01_recon.tscn"
+const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
 const TRAINING := "res://training/training.tscn"
 
 
@@ -16,6 +19,7 @@ func _run() -> void:
 		_fail("Could not open title")
 		return
 	var before := DirAccess.get_files_at("user://")
+	var dirs := DirAccess.get_directories_at("user://")
 	var street: Button = current_scene.get_node("Center/Content/Street")
 	if not street.has_focus():
 		_fail("Depot Quarter must retain launch focus")
@@ -42,9 +46,45 @@ func _run() -> void:
 		if not root.get_visible_rect().encloses(child.get_global_rect()):
 			_fail("Briefing item outside the viewport: %s" % child.name)
 			return
-		if child is BaseButton and child.name not in ["Back", "Recon"]:
+		if child is BaseButton and child.name not in ["Back", "Recon", "ControlLesson"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
+	await _tap(KEY_TAB)
+	if not page.get_node("Recon").has_focus():
+		_fail("Scout must retain the first tab stop from focused Back")
+		return
+	await _tap(KEY_TAB)
+	if not page.get_node("ControlLesson").has_focus():
+		_fail("The optional lesson must be reachable after Scout")
+		return
+	await _tap(KEY_ENTER)
+	if not await _wait_for(LESSON) or not await _verify_control_lesson():
+		_fail("The optional supporting lesson did not enforce its steps")
+		return
+	await _tap(KEY_ENTER)
+	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Lesson did not return to briefing's default focus")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(LESSON) or not _unrevealed_lesson(current_scene.get_node("Center/Content")):
+		_fail("Re-entering the lesson did not reset the withheld state")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING):
+		_fail("Could not leave unopened check with Esc")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RECON):
+		_fail("The old Scout keyboard entry changed")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING):
+		_fail("Scout didn't return to briefing")
+		return
+	print("GSA_OTA_HIST01_CONTROL_LESSON_PASS")
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(TITLE) or not current_scene.get_node("Center/Content/Street").has_focus():
 		_fail("Escape did not return to the default title focus")
@@ -60,7 +100,7 @@ func _run() -> void:
 	if not await _wait_for(TITLE):
 		_fail("Could not activate the briefing's focused Back button")
 		return
-	if DirAccess.get_files_at("user://") != before:
+	if DirAccess.get_files_at("user://") != before or DirAccess.get_directories_at("user://") != dirs:
 		_fail("Opening a briefing must not create a save")
 		return
 	for variant: String in ["ordinary", "calm"]:
@@ -76,6 +116,46 @@ func _run() -> void:
 			return
 	print("GSA_OTA_STORY_BRIEFING_PASS")
 	quit()
+
+
+func _unrevealed_lesson(content: Control) -> bool:
+	return content.get_node("Actions/Fit").has_focus() and content.get_node("Actions/Check").disabled \
+		and content.get_node("CheckNote").text.contains("hidden") \
+		and not content.get_node("CheckNote").text.contains("500120")
+
+
+func _verify_control_lesson() -> bool:
+	var content := current_scene.get_node("Center/Content") as Control
+	await process_frame
+	for item: Control in content.get_children():
+		if not root.get_visible_rect().encloses(item.get_global_rect()):
+			return false
+	if not _unrevealed_lesson(content):
+		return false
+	current_scene._reveal_check()
+	if not _unrevealed_lesson(content):
+		return false
+	var refs := [500010.0, 500230.0]
+	var reads := [500009.20, 500228.80]
+	var shift := Lesson.fit_east_m(refs, reads)
+	if not is_equal_approx(shift, 1.0) \
+			or not is_equal_approx(Lesson.fit_east_m(refs, [500009.70, 500228.80]), 0.75):
+		return false
+	var below := Lesson.check_residual_m(shift, 500118.65, 500120.0)
+	var above := Lesson.check_residual_m(shift, 500118.65, 500119.30)
+	if not is_equal_approx(below, -0.35) or not is_equal_approx(above, 0.35) \
+			or Lesson.fit_east_m(refs, reads) != shift:
+		return false
+	await _tap(KEY_ENTER)
+	if not content.get_node("Actions/Check").has_focus() or content.get_node("Actions/Check").disabled \
+			or not content.get_node("FitNote").text.contains("+1.00 m") \
+			or not content.get_node("CheckNote").text.contains("hidden"):
+		return false
+	await _tap(KEY_ENTER)
+	var check_text: String = content.get_node("CheckNote").text
+	return content.get_node("Actions/Back").has_focus() and check_text.contains("500119.65 m") \
+		and check_text.contains("500120.00 m") and check_text.contains("-0.35 m") \
+		and check_text.contains("west of the reference") and content.get_node("FitNote").text.contains("+1.00 m")
 
 
 func _open(path: String) -> bool:

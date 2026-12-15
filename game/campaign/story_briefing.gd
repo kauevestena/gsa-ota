@@ -11,6 +11,7 @@ var _saved_sleep_usec := 0
 func _ready() -> void:
 	_back.pressed.connect(_leave)
 	$Center/Content/Recon.pressed.connect(_open_recon)
+	$Center/Content/ControlLesson.pressed.connect(_open_control_lesson)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -45,3 +46,7 @@ func _exit_tree() -> void:
 
 func _open_recon() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_01_recon.tscn")
+
+
+func _open_control_lesson() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_01_control_lesson.tscn")
