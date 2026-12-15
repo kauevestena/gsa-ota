@@ -172,6 +172,12 @@ rm -f "$evidence/facade-results.json"
 run facade.log "$godot" --headless --path "$root/game" --script res://science/facade_conformance.gd -- \
   "$facade/inputs.json" "$facade/evaluation.json" "$evidence/facade-results.json" "$revision"
 "$python" "$spec/tools/check_facade.py" --results "$evidence/facade-results.json"
+"$python" "$spec/tools/check_progression.py"
+progression="$spec/fixtures/hist-01-progression/0.1.0"
+rm -f "$evidence/progression-results.json"
+run progression.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_replay.gd -- \
+  "$progression/inputs.json" "$evidence/progression-results.json" "$revision" "$runtime/story-slots"
+"$python" "$spec/tools/check_progression.py" --results "$evidence/progression-results.json"
 export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
 touch "$GSA_OTA_TEST_DATA/.ota-depot-test-marker"
 run depot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd
