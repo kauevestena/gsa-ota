@@ -175,11 +175,17 @@ func _report_full_roll() -> void:
 
 func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	var metadata := _roll.metadata_at(index)
-	var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
-	if metadata.is_empty() or pixels == null:
+	if metadata.is_empty():
 		return
+	var image_control: TextureRect = $HUD/PhotoPreview/Image
+	# This texture and index belong only to the append-only live roll.
+	# The protected viewer owns a separate texture and selection.
+	if direct_pixels != null or index != _viewing or image_control.texture == null:
+		var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
+		if pixels == null:
+			return
+		image_control.texture = ImageTexture.create_from_image(pixels)
 	_viewing = index
-	$HUD/PhotoPreview/Image.texture = ImageTexture.create_from_image(pixels)
 	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage " + metadata.intended_frontage.right(2)
 	# A stored photo keeps its own orientation even after the cart is re-aimed.
 	var up_component: float = metadata.pose.forward_enu[2]
