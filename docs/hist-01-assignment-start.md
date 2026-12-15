@@ -65,3 +65,27 @@ does not constitute a rendered route or native gameplay certification:
 ```sh
 godot --headless --path game --script res://tests/hist_01_assignment_capture_smoke.gd
 ```
+
+## Pending batch (isolated, not yet protected)
+
+The assignment acquisition scope can prepare a sealed, in-memory selection
+from the observation objects it issued. It checks the still-committed exact
+assignment identity, unique observations and intact optical metadata and PNG
+bytes. Matching PNG digests alone do not establish ownership or duplicate
+exposures. A different acquisition context, even after reopening the same
+assignment, cannot supply earlier observation objects to this preparation.
+No imported snapshots, Scout albums or previous assignments are accepted.
+One failed member rejects the whole list without changing the source or an
+outstanding shutter. Snapshot copies cannot modify the prepared batch.
+
+This isolated issuer tracks at most 64 **live** receipts by weak reference
+and discards released entries on the next arm. There is no retained copy of a
+live roll inside the issuer. A prepared snapshot is limited to 64 observations
+and 24 MiB of PNG data. These are defensive memory limits for this opt-in module,
+not a live gameplay capacity, coverage/QC threshold or mission rule.
+Preparation is `pending_unprotected` only: it writes nothing, creates no
+reservation or manifest and does not register custody or grant credit.
+
+```sh
+godot --headless --path game --script res://tests/hist_01_pending_batch_smoke.gd
+```
