@@ -193,6 +193,18 @@ the setback or west limit. The [original live Office handler](https://github.com
 distinguishes entry from offload and some later processing actions; this
 adapts only the protected review entrance.
 
+On a fresh cart route, before inspecting, capturing or creating local
+custody, the same stopped Space interaction opens Dona Clara’s read-only
+City Hall proposal. Enter or Esc returns to the same curb without accepting
+a contract, requiring practice, saving or creating a review. The original
+[HIST-01 proposal](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/content/missions/HIST-01.json#L19-L28)
+is tied to opening the board; in the original live city an inactive visit to
+the [Office door](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityStreetInteractions.cs#L711-L719)
+opens the [Contracts tab](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/SaoDatumTablet.cs#L109-L115).
+The [shared presentation](https://github.com/kauevestena/gsa-spec/blob/d9a604bc8be9d4dd2ef8d8fb1e5e885e51b6ea2f/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)
+names Dona Clara as speaker and City Hall as client. An existing unreadable
+vault is not a fresh visit and cannot summon the proposal or validate a copy.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to

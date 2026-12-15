@@ -29,6 +29,7 @@ func _run() -> void:
 
 	var cart: Node3D = current_scene.get_node("Cart")
 	var desk: Control = current_scene.get_node("HUD/CustodyView")
+	var commission: Control = current_scene.get_node("HUD/Commission")
 	var status: Label = current_scene.get_node("HUD/Status")
 	var marker: Node3D = current_scene.get_node("OfficeMarker")
 	var plaque: MeshInstance3D = marker.get_child(0)
@@ -48,18 +49,51 @@ func _run() -> void:
 	_key(KEY_D, true)
 	await _tap(KEY_SPACE)
 	_key(KEY_D, false)
-	if desk.visible or not status.text.contains("Stop the cart"):
+	if desk.visible or commission.visible or not status.text.contains("Stop the cart"):
 		_fail("Moving interaction opened the Office")
 		return
 	await _tap(KEY_SPACE)
-	if desk.visible or not status.text.contains("protect the roll first") or not Store.slots().is_empty() \
-			or DirAccess.get_directories_at("user://") != user_dirs:
-		_fail("Empty Office did not explain protection or unexpectedly wrote")
+	var parked := cart.position
+	if desk.visible or not commission.visible or not commission.get_node("Back").has_focus() \
+			or not commission.get_node("Heading").text.contains("Dona Clara") \
+			or not commission.get_node("Client").text.contains("City Hall") \
+			or not commission.get_node("Proposal").text.contains("twenty Commerce Street facades") \
+			or not Store.slots().is_empty() or DirAccess.get_directories_at("user://") != user_dirs:
+		_fail("Fresh Office did not present the original commission or unexpectedly wrote")
+		return
+	await _drive(KEY_A, 5)
+	await _tap(KEY_C)
+	if cart.position != parked or not current_scene.camera_observation_at(0).is_empty():
+		_fail("Commission let the cart move or take a raw photo")
+		return
+	await _tap(KEY_ENTER)
+	if commission.visible or cart.position != parked:
+		_fail("Back did not return to the exact curb")
+		return
+	await _tap(KEY_SPACE)
+	await _tap(KEY_ESCAPE)
+	if commission.visible or cart.position != parked or not Store.slots().is_empty():
+		_fail("Escape did not return to the curb without changes")
+		return
+
+	# A corrupt-only vault is existing custody even with no live shutter.
+	var vault := ProjectSettings.globalize_path(Store.VAULT)
+	var corrupt_only := vault.path_join("batch-01")
+	if DirAccess.make_dir_recursive_absolute(corrupt_only) != OK:
+		_fail("Could not isolate unreadable-only copy test")
+		return
+	await _tap(KEY_SPACE)
+	if desk.visible or commission.visible or not status.text.contains("No verified copy") \
+			or Store.slots() != [1]:
+		_fail("Existing unreadable custody was treated as a fresh Office visit")
+		return
+	if DirAccess.remove_absolute(corrupt_only) != OK or DirAccess.remove_absolute(vault) != OK:
+		_fail("Could not reset disposable unreadable copy")
 		return
 
 	await _drive(KEY_S, 10)
 	await _tap(KEY_SPACE)
-	if cart.position.z != 6.0 or desk.visible or not status.text.contains("numbered frontage"):
+	if cart.position.z != 6.0 or desk.visible or commission.visible or not status.text.contains("numbered frontage"):
 		_fail("Approach from outside the native horizontal radius was allowed")
 		return
 	await _drive(KEY_W, 10)
@@ -78,6 +112,12 @@ func _run() -> void:
 		_fail("Last frontage capture regressed")
 		return
 	await _tap(KEY_ESCAPE)
+	await _drive(KEY_D, 32)
+	await _tap(KEY_SPACE)
+	if commission.visible or desk.visible or not status.text.contains("protect the roll first") \
+			or not Store.slots().is_empty() or current_scene.camera_observation_at(0) != observation:
+		_fail("A nonempty unprotected roll lost the explicit U guidance")
+		return
 	await _tap(KEY_U)
 	var one := Store.load_slot(1)
 	if one.status != "verified" or one.records != [observation]:
@@ -130,6 +170,7 @@ func _run() -> void:
 		_fail("Office approach created a photo, visit or storage revision")
 		return
 	print("GSA_OTA_HIST01_OFFICE_APPROACH_PASS")
+	print("GSA_OTA_HIST01_FRESH_COMMISSION_PASS")
 	quit()
 
 

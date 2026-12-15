@@ -247,4 +247,52 @@ offset_top = 464.0
 offset_right = 800.0
 text = "F or Esc: back to the cart"
 
+[node name="Commission" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 79.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 28
+text = "Dona Clara · Office commission"
+
+[node name="Client" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 137.0
+offset_right = 800.0
+text = "HIST-01 · City Hall · Commerce Street"
+
+[node name="Proposal" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 192.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 20
+text = "“City Hall needs photographs of all twenty Commerce Street facades. The handcart, initial camera and basic GNSS are enough for this commission.”"
+autowrap_mode = 3
+
+[node name="Limits" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 310.0
+offset_right = 800.0
+text = "This is the proposal, not an accepted contract. Return to the cart to scout the street."
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 405.0
+offset_right = 340.0
+offset_bottom = 439.0
+text = "Back to the cart"
+
+[node name="Hint" type="Label" parent="HUD/Commission"]
+offset_left = 362.0
+offset_top = 409.0
+text = "Enter or Esc to return"
+
 [node name="CustodyView" parent="HUD" instance=ExtResource("2")]
