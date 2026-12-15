@@ -10,6 +10,8 @@ const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
 const PhotoSupport := preload("res://campaign/hist_01_photo_support.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
+# Keep both cart wheels inside the authored asphalt (south edge at 8.7 m).
+const MAX_SETBACK_M := 6.0
 const INSPECTION_WINDOW_M := 1.6
 const UPPER_PITCH_DEG := 26.0
 
@@ -26,6 +28,7 @@ var _visits: Dictionary = {}
 var _materials: Dictionary = {}
 var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
 var _shot_pending := false
+var _release_s_before_driving := false
 var _roll := CaptureRoll.new()
 var _photo_support := PhotoSupport.new()
 var _support_receipts: Dictionary = {}
@@ -43,27 +46,37 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _release_s_before_driving and not Input.is_physical_key_pressed(KEY_S):
+		_release_s_before_driving = false
 	if _shot_pending or _photo_preview.visible or _custody_view.visible:
 		return
 	var direction := _drive_intent()
-	if direction == 0:
+	if direction == Vector2.ZERO:
 		return
-	var next_x := clampf(_cart.position.x + direction * CART_SPEED * delta,
+	var move := direction.normalized() * CART_SPEED * delta
+	var next_x := clampf(_cart.position.x + move.x,
 		_sites.front().x - 6.0, _sites.back().x + 6.0)
-	if next_x != _cart.position.x:
-		_cart.position.x = next_x
+	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
+	if next_x != _cart.position.x or next_z != _cart.position.z:
+		_cart.position = Vector3(next_x, _cart.position.y, next_z)
 		_follow_cart()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.physical_keycode == KEY_S and not event.pressed:
+		_release_s_before_driving = false
 	if not event.pressed or event.echo:
 		return
 	if _custody_view.visible:
 		get_viewport().set_input_as_handled()
+		if event.physical_keycode == KEY_S:
+			_release_s_before_driving = true
 		_custody_view.route_key(event)
 		return
 	if _photo_preview.visible or _shot_pending:
 		get_viewport().set_input_as_handled()
+		if event.physical_keycode == KEY_S:
+			_release_s_before_driving = true
 		if _photo_preview.visible:
 			if event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
 				_photo_preview.hide()
@@ -89,6 +102,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			if not _custody_view.open_local():
 				_status.text = "No protected copies yet. Use U to protect the current photo roll."
+			elif Input.is_physical_key_pressed(KEY_S):
+				_release_s_before_driving = true
 		KEY_T:
 			get_viewport().set_input_as_handled()
 			_pitch_deg = UPPER_PITCH_DEG if _pitch_deg == 0.0 else 0.0
@@ -102,7 +117,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _protect_current_roll() -> void:
-	if _drive_intent() != 0:
+	if _drive_intent() != Vector2.ZERO:
 		_status.text = "Stop the cart before protecting a copy."
 		return
 	var records := []
@@ -126,7 +141,7 @@ func _protect_current_roll() -> void:
 
 func _take_photo() -> void:
 	var i := _closest_frontage()
-	if _drive_intent() != 0:
+	if _drive_intent() != Vector2.ZERO:
 		_status.text = "Stop the cart before taking a photo."
 		return
 	if absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
@@ -205,7 +220,15 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	if receipt.is_empty():
 		$HUD/PhotoPreview/FrameCandidates.text = "No lower-strip framing receipt for this photo."
 	else:
-		$HUD/PhotoPreview/FrameCandidates.text = "%d framed cell candidates · lower strip only · no coverage credit" % receipt.candidate_cell_ids.size()
+		var spans: Dictionary = receipt.projected_min_side_px
+		var minimum := INF
+		for span: float in spans.values():
+			minimum = minf(minimum, span)
+		var scale := ("min side %.0f px" % minimum) if is_finite(minimum) else "no projected size"
+		$HUD/PhotoPreview/FrameCandidates.text = "%d framed lower-strip cells · %s · no coverage credit" % [
+			receipt.candidate_cell_ids.size(), scale]
+	if Input.is_physical_key_pressed(KEY_S):
+		_release_s_before_driving = true
 	_photo_preview.show()
 
 
@@ -247,10 +270,12 @@ func _configure_photo_geometry() -> void:
 		_photo_support.add_rendered_box(bounds, frontage, obstacle)
 
 
-func _drive_intent() -> int:
+func _drive_intent() -> Vector2:
 	var west := Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	var east := Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
-	return int(east) - int(west)
+	var north := Input.is_physical_key_pressed(KEY_W)
+	var south := Input.is_physical_key_pressed(KEY_S) and not _release_s_before_driving
+	return Vector2(int(east) - int(west), int(south) - int(north))
 
 
 func _closest_frontage() -> int:
@@ -262,6 +287,7 @@ func _closest_frontage() -> int:
 
 
 func _follow_cart() -> void:
+	$HUD/Setback.text = "W/S: near / back off · %.1f m south" % _cart.position.z
 	_camera.position = _cart.position + Vector3(-6.3, 3.8, 6.6)
 	_camera.look_at(_cart.position + Vector3(5.3, 1.5, -4.0))
 	var nearest := _closest_frontage()
@@ -273,7 +299,7 @@ func _follow_cart() -> void:
 
 func _inspect() -> void:
 	var i := _closest_frontage()
-	if _drive_intent() != 0:
+	if _drive_intent() != Vector2.ZERO:
 		_status.text = "Stop the cart before inspecting a frontage."
 	elif absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
 		_status.text = "Move alongside a numbered frontage to inspect it."

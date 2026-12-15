@@ -34,6 +34,7 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 	var from := optic_pose.origin
 	var inverse := optic_pose.affine_inverse()
 	var candidates: Array[String] = []
+	var pixel_size: Dictionary = {}
 	for face: Dictionary in _faces:
 		var south: float = face.south_z
 		if from.z <= south:
@@ -48,18 +49,27 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 				Vector3(west, bottom, south), Vector3(west + CELL_M, bottom, south),
 				Vector3(west, bottom + CELL_M, south), Vector3(west + CELL_M, bottom + CELL_M, south)]
 			var clear := first_blocker(from, center, face.id).is_empty()
+			var min_pixel := Vector2(INF, INF)
+			var max_pixel := Vector2(-INF, -INF)
 			for point: Vector3 in corners:
 				# Full corners must project into the frame. An inset ray tests
 				# opaque scene occlusion without sampling a shared cell edge.
-				if not clear or not _inside(inverse * point, k) \
+				var pixel := _pixel(inverse * point, k)
+				if not clear or pixel.x < 0.0 \
 						or not first_blocker(from, center.lerp(point, 0.9), face.id).is_empty():
 					clear = false
 					break
+				min_pixel = min_pixel.min(pixel)
+				max_pixel = max_pixel.max(pixel)
 			if clear:
-				candidates.append("%s/%s/%d" % [PROFILE, face.id, column])
+				var id := "%s/%s/%d" % [PROFILE, face.id, column]
+				candidates.append(id)
+				var span := max_pixel - min_pixel
+				pixel_size[id] = minf(span.x, span.y)
 	return {
 		"capture_id": capture_id, "support_profile": PROFILE, "cell_size_m": CELL_M,
-		"candidate_cell_ids": candidates, "photo_validity": "not_evaluated",
+		"candidate_cell_ids": candidates, "projected_min_side_px": pixel_size,
+		"photo_validity": "not_evaluated",
 		"quality_eligible_cell_ids": [],
 	}
 
@@ -75,6 +85,13 @@ func first_blocker(from: Vector3, to: Vector3, target: String) -> String:
 
 
 func _inside(local_camera: Vector3, k: Dictionary) -> bool:
+	return _pixel(local_camera, k).x >= 0.0
+
+
+func _pixel(local_camera: Vector3, k: Dictionary) -> Vector2:
 	if -local_camera.z > MAX_FORWARD_M:
-		return false
-	return Optics.project(k, [local_camera.x, -local_camera.y, -local_camera.z]).has("pixel")
+		return Vector2(-1, -1)
+	var projected := Optics.project(k, [local_camera.x, -local_camera.y, -local_camera.z])
+	if not projected.has("pixel"):
+		return Vector2(-1, -1)
+	return Vector2(projected.pixel[0], projected.pixel[1])

@@ -3,11 +3,16 @@
 Explore the Depot Quarter remains the default title action, and both practice
 routes remain separate. Choose **Story briefing** from the title to read the
 campaign premise and the first City Hall commission. **Scout Commerce
-Street** opens a dedicated reconnaissance route. Roll east or west with A/D or the arrow
-keys, stop alongside a numbered frontage, and press Space to inspect it. Esc
+Street** opens a dedicated reconnaissance route. Roll east or west with A/D
+or the arrow keys. W/S approach the original camera line or back away from
+the façades. Stop alongside a numbered frontage and press Space to inspect
+it. Esc
 returns to the briefing. Re-entering restarts the visit counter.
 
-Recon is scoped to site orientation on a single lane. It uses all twenty
+Recon stays inside the existing paved strip. The cart is constrained between
+its original line and 6 m south of it; the asphalt continues to 8.7 m south.
+Backing off changes the optical centre's actual northing, not the camera's
+focal length or capture rules. It uses all twenty
 facade centres and identifiers from the pinned [original Old Center region](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/content/regions/old-center.json),
 translated from ENU into the local scene. The cart path, frontage visuals and
 along-lane inspection window are OTA presentation, not scientific acceptance
@@ -60,10 +65,13 @@ surface; other opaque drawn boxes, including street lamps, can obstruct rays.
 Each successful real shutter gets a temporary geometry receipt keyed to its
 own raw capture ID. The ideal optical pose and calibration project the cell
 centre and four corners; they must fit the frame. The centre and four inset
-corner rays are tested against the actual opaque render-box bounds. The preview
-and the cart's `R` review report framed candidates only. For example,
+corner rays are tested against the actual opaque render-box bounds. The preview and cart's `R` review show framed candidates and their smallest
+projected bounding-box side in pixels. This is the projection-size quantity
+used by the [original capture grid](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Missions/Gameplay/CityPhotoCoverage.cs#L87-L105);
+OTA does not adopt the original sensor's 16-pixel floor as a validity gate. For example,
 recentering a clipped level shot can go from three to four candidates.
-A geometry-only reachability check found 60 candidate cells across all 20
+Backing off at the same off-centre stop can also recover a cell, but the
+same cell spans fewer pixels in the farther view. A geometry-only reachability check found 60 candidate cells across all 20
 IDs at legal stops 1.4 m west of centre, versus 80 at centred stops. That
 check did not capture or qualify any photo. An upward photo can show real upper windows and report zero **lower strip**
 candidates; it isn't a failed photograph.
