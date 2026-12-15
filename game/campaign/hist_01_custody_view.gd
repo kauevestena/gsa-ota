@@ -9,6 +9,7 @@ var _photo := 0
 var _records: Array = []
 var _digest := ""
 var _measurement: Dictionary = {}
+var _cached_rgb: Dictionary = {}
 # Only derived review membership, keyed by the verified batch digest, then
 # the immutable capture ID. Neither key is a gallery slot or page number.
 var _excluded_by_digest: Dictionary[String, Dictionary] = {}
@@ -26,7 +27,7 @@ func open_local() -> bool:
 
 func route_key(event: InputEventKey) -> void:
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
-		_hide_rgb()
+		_reset_rgb()
 		_records.clear()
 		_excluded_by_digest.clear()
 		_digest = ""
@@ -50,7 +51,7 @@ func route_key(event: InputEventKey) -> void:
 
 
 func _select_batch(index: int) -> void:
-	_hide_rgb()
+	_reset_rgb()
 	_batch = index
 	_photo = 0
 	var stored := Store.load_slot(_slots[index])
@@ -68,7 +69,7 @@ func _select_batch(index: int) -> void:
 
 
 func _show_photo(index: int) -> void:
-	_hide_rgb()
+	_reset_rgb()
 	_photo = index
 	var entry: Dictionary = _records[index]
 	var pixels := Image.new()
@@ -122,6 +123,11 @@ func _update_selection() -> void:
 	$Selection.text = "Review list %d / %d · %s" % [selected.size(), _records.size(), status]
 
 
+func _reset_rgb() -> void:
+	_cached_rgb = {}
+	_hide_rgb()
+
+
 func _hide_rgb() -> void:
 	_measurement = {}
 	$RGBPanel.hide()
@@ -136,13 +142,15 @@ func _show_rgb() -> void:
 	summary.text = "RGB readout unavailable. No verified opaque RGB image is open."
 	if _photo < 0 or _photo >= _records.size():
 		return
-	var stored: Dictionary = _records[_photo]
-	var pixels := Image.new()
-	if pixels.load_png_from_buffer(stored.png) != OK:
+	if _cached_rgb.is_empty():
+		var stored: Dictionary = _records[_photo]
+		var pixels := Image.new()
+		if pixels.load_png_from_buffer(stored.png) != OK:
+			return
+		_cached_rgb = Readout.measure(pixels)
+	if _cached_rgb.is_empty():
 		return
-	_measurement = Readout.measure(pixels)
-	if _measurement.is_empty():
-		return
+	_measurement = _cached_rgb
 
 	var lo: Array = _measurement.minimum_rgb8
 	var hi: Array = _measurement.maximum_rgb8
