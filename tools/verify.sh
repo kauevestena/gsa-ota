@@ -196,6 +196,9 @@ rm -f "$evidence/progression-results.json"
 run progression.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_replay.gd -- \
   "$progression/inputs.json" "$evidence/progression-results.json" "$revision" "$runtime/story-slots"
 "$python" "$spec/tools/check_progression.py" --results "$evidence/progression-results.json"
+run hist-01-assignment-start.log timeout 20s "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_01_assignment_start_smoke.gd
+grep -Fxq GSA_OTA_HIST01_ASSIGNMENT_START_PASS "$evidence/hist-01-assignment-start.log"
 export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
 touch "$GSA_OTA_TEST_DATA/.ota-depot-test-marker"
 run depot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd
