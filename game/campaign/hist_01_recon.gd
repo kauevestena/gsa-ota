@@ -21,6 +21,7 @@ const UPPER_PITCH_DEG := 26.0
 @onready var _waypoint: Label = $HUD/Waypoint
 @onready var _status: Label = $HUD/Status
 @onready var _photo_preview: ColorRect = $HUD/PhotoPreview
+@onready var _roll_summary: ColorRect = $HUD/RollSummary
 @onready var _custody_view: ColorRect = $HUD/CustodyView
 var _sites: Array[Vector3] = []
 var _signs: Array[Label3D] = []
@@ -48,7 +49,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _release_s_before_driving and not Input.is_physical_key_pressed(KEY_S):
 		_release_s_before_driving = false
-	if _shot_pending or _photo_preview.visible or _custody_view.visible:
+	if _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible:
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
@@ -72,6 +73,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
 		_custody_view.route_key(event)
+		return
+	if _roll_summary.visible:
+		get_viewport().set_input_as_handled()
+		if event.physical_keycode == KEY_S:
+			_release_s_before_driving = true
+		if event.physical_keycode in [KEY_F, KEY_ESCAPE]:
+			_roll_summary.hide()
 		return
 	if _photo_preview.visible or _shot_pending:
 		get_viewport().set_input_as_handled()
@@ -104,6 +112,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_status.text = "No protected copies yet. Use U to protect the current photo roll."
 			elif Input.is_physical_key_pressed(KEY_S):
 				_release_s_before_driving = true
+		KEY_F:
+			get_viewport().set_input_as_handled()
+			_show_roll_summary()
 		KEY_T:
 			get_viewport().set_input_as_handled()
 			_pitch_deg = UPPER_PITCH_DEG if _pitch_deg == 0.0 else 0.0
@@ -114,6 +125,38 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_open_photo(_roll.capture_count() - 1)
 			else:
 				_status.text = "No raw photos yet. Use C while stopped at a numbered frontage."
+
+
+func current_roll_framing() -> Dictionary:
+	var receipts: Array[Dictionary] = []
+	for index in _roll.capture_count():
+		var receipt := photo_support_at(index)
+		if not receipt.is_empty():
+			receipts.append(receipt)
+	return _photo_support.summarize_receipts(receipts)
+
+
+func _show_roll_summary() -> void:
+	var summary := current_roll_framing()
+	var groups: Array = summary.frontages_with_candidates
+	$HUD/RollSummary/Count.text = "Unique candidate cells: %d" % summary.candidate_cell_ids.size()
+	var rows := PackedStringArray()
+	var row := PackedStringArray()
+	for id: String in groups:
+		row.append(id)
+		if row.size() == 5:
+			rows.append("     ".join(row))
+			row.clear()
+	if not row.is_empty():
+		rows.append("     ".join(row))
+	if _roll.capture_count() == 0:
+		rows.append("The live roll is empty.")
+	elif rows.is_empty():
+		rows.append("No whole lower-strip cells in the current roll.")
+	$HUD/RollSummary/FrontageIds.text = "\n".join(rows)
+	if Input.is_physical_key_pressed(KEY_S):
+		_release_s_before_driving = true
+	_roll_summary.show()
 
 
 func _protect_current_roll() -> void:

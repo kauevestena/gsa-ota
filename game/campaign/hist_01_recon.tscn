@@ -32,7 +32,7 @@ text = "HIST-01 · Commerce Street reconnaissance"
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 16.0
 offset_top = 44.0
-text = "A/D or arrows: cart   Space: inspect   C: photo   R: review   Esc: briefing"
+text = "A/D or arrows: cart   Space: inspect   C: photo   R: review   F: roll framing   Esc: briefing"
 
 [node name="Status" type="Label" parent="HUD"]
 offset_left = 16.0
@@ -123,5 +123,50 @@ offset_left = 160.0
 offset_top = 511.0
 offset_right = 800.0
 theme_override_font_sizes/font_size = 15
+
+[node name="RollSummary" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 58.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 25
+text = "Current roll · Provisional lower-strip framing"
+
+[node name="Count" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 111.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 21
+
+[node name="FrontageHeading" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 162.0
+offset_right = 800.0
+text = "Frontage groups with at least one candidate cell"
+
+[node name="FrontageIds" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 204.0
+offset_right = 800.0
+theme_override_constants/line_spacing = 8
+
+[node name="Limits" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 361.0
+offset_right = 800.0
+text = "Live cart roll only; retakes don't add the same cell twice.\nNot feature detection, image quality, or credited coverage.\nUpper windows and protected copies are not included."
+
+[node name="Close" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 464.0
+offset_right = 800.0
+text = "F or Esc: back to the cart"
 
 [node name="CustodyView" parent="HUD" instance=ExtResource("2")]
