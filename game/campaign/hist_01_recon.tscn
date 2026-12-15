@@ -17,7 +17,7 @@ far = 115.0
 
 [node name="Panel" type="ColorRect" parent="HUD"]
 offset_right = 960.0
-offset_bottom = 116.0
+offset_bottom = 137.0
 color = Color(0.022, 0.052, 0.056, 0.92)
 mouse_filter = 2
 
@@ -59,6 +59,11 @@ offset_right = 942.0
 text = "Raw photos: 0"
 horizontal_alignment = 2
 
+[node name="Optic" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 101.0
+text = "T: change aim   ·   Mount: level"
+
 [node name="PhotoPreview" type="ColorRect" parent="HUD"]
 visible = false
 offset_right = 960.0
@@ -84,7 +89,7 @@ horizontal_alignment = 2
 offset_left = 160.0
 offset_top = 56.0
 offset_right = 800.0
-text = "640 × 360 · Pinhole · Ideal cart pose, not a GNSS measurement"
+text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · level"
 
 [node name="Image" type="TextureRect" parent="HUD/PhotoPreview"]
 offset_left = 160.0

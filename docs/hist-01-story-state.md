@@ -16,8 +16,11 @@ start a campaign, apply rewards or count practice toward story. The briefing fol
 [shared campaign premise](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/gameplay.md#campaign-premise).
 
 `C` while stopped previews a simulated 640 × 360 image rendered from the
-actual scene at the cart's 1.45 m mount. The sensor looks north and keeps the
-chase HUD, cart and recon tags out of the image. Select `R` from the cart to
+actual scene at the cart's 1.45 m mount. Press `T` to switch between level
+and a +26° upward view of the upper frontage. This changes the optical
+orientation, not the cart baseline, focal length or target. The pose recorded
+with each photo is also used to label it when reviewed. The sensor faces north
+and keeps the chase HUD, cart and recon tags out of the image. Select `R` from the cart to
 review the latest image, and Left/Right to browse older captures. In preview,
 `C`, `R` or Esc returns to the cart without another shutter.
 
@@ -34,8 +37,14 @@ ID, SHA-256 of the image bytes, and the **intended** frontage ID. The pose is no
 For example, a cart at E500020 m, N7400000 m has an optic height U101.45 m;
 frontage 01's source centre is 5 m forward and 0.45 m down, at about
 pixel (320, 209.84) in the [shared camera convention](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/camera-conformance.md).
-Coverage, valid-image fraction, privacy and bundle format are not evaluated;
-the preview cannot be delivered or paid.
+The pinned [original photo contract](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/content/contracts/facades.json)
+requires 90% useful area on 2 m cells and all twenty specified features.
+An upward view can include upper material clipped by a level frame; it does
+not prove area coverage or create a second survey station. Valid-image
+fraction, privacy, bundle format and coverage are not evaluated; a preview
+cannot be delivered or paid. Canonical HIST-01 control/checkpoint coordinates
+are not available in Old Center's target data; the neighboring sidewalk
+contract's controls are not used here.
 
 `game/campaign/hist_01.gd` owns an independent versioned story save. The story
 owner must hold one live service per slot and use a dedicated campaign path, not
