@@ -5,6 +5,7 @@ extends SceneTree
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Roll := preload("res://campaign/hist_01_capture_roll.gd")
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
+const Mask := preload("res://campaign/hist_01_mask_preview.gd")
 const RGB := preload("res://campaign/hist_01_rgb_readout.gd")
 const Optics := preload("res://science/camera_kernel.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
@@ -19,6 +20,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if Mask.rectangle_between(Sensor.IMAGE_SIZE, Vector2i(650, 380), Vector2i(632, 350)) \
+			!= Rect2i(632, 350, 8, 10) \
+			or Mask.rectangle_between(Sensor.IMAGE_SIZE, Vector2i(-6, -5), Vector2i(0, 0)) \
+			!= Rect2i(0, 0, 1, 1):
+		_fail("Reversed edge selections did not clamp inclusively")
+		return
 	if not _projection_witness():
 		_fail("57-degree pinhole projection/ENU sign or units changed")
 		return
@@ -322,6 +329,12 @@ func _offload_native(register: Label) -> String:
 	var rendered: Image = desk.get_node("Image").texture.get_image()
 	if rendered.get_data() != decoded.get_data() or not await _rgb_review_witness(desk, before, decoded):
 		return ""
+	var original := Image.new()
+	if original.load_png_from_buffer(before[2].png) != OK or not await _mask_witness(desk, original):
+		return ""
+	if Store.load_slot(1).records != before:
+		return ""
+	print("GSA_OTA_HIST01_MASK_NATIVE_PASS")
 	await _tap(KEY_ESCAPE)
 	if not await _unavailable_rgb_witness(desk):
 		return ""
@@ -357,6 +370,75 @@ func _rgb_review_witness(desk: Control, stored: Array, first_image: Image) -> bo
 	return not panel.visible and desk.get("_measurement").is_empty()
 
 
+func _mask_witness(desk: Control, original: Image) -> bool:
+	var mask: Control = desk.get_node("MaskPreview")
+	var rgb: Control = desk.get_node("RGBPanel")
+	var selection: Array = desk.selected_photo_ids()
+	await _tap(KEY_I)
+	var diagnostic: Dictionary = desk.get("_measurement")
+	await _tap(KEY_M)
+	if mask.visible or not rgb.visible or desk.get("_measurement") != diagnostic:
+		return false
+	await _tap(KEY_I)
+	await _tap(KEY_M)
+	if not mask.visible or not mask.get_node("Heading").text.contains("Raw simulated"):
+		return false
+	var texture: TextureRect = mask.get_node("Image")
+	if texture.texture.get_image().get_data() != original.get_data():
+		return false
+	await _tap(KEY_ENTER)
+	await _tap(KEY_LEFT)
+	await _tap(KEY_UP)
+	await _tap(KEY_LEFT, true)
+	if mask.get_node("Status").text != "Pixel (311, 172) · First (320, 180) · Enter: preview mask":
+		return false
+	await _tap(KEY_S)
+	await _tap(KEY_I)
+	if rgb.visible or desk.selected_photo_ids() != selection:
+		return false
+	await _tap(KEY_ENTER)
+	if not mask.get_node("Heading").text.contains("Not saved") \
+			or not mask.get_node("Status").text.contains("311–320, 172–180"):
+		return false
+	var trial: Image = texture.texture.get_image()
+	var a := original.get_data()
+	var b := trial.get_data()
+	var channels := 3 if original.get_format() == Image.FORMAT_RGB8 else 4
+	var differences := 0
+	for y in range(360):
+		for x in range(640):
+			var inside := x >= 311 and x <= 320 and y >= 172 and y <= 180
+			var offset := (y * 640 + x) * channels
+			for k in range(channels):
+				var expected := (32 if k < 3 else 255) if inside else a[offset + k]
+				if b[offset + k] != expected:
+					return false
+				differences += int(b[offset + k] != a[offset + k])
+	if differences <= 0 or desk.get_node("Image").texture.get_image().get_data() != a:
+		return false
+	await _tap(KEY_ESCAPE)
+	if mask.visible or texture.texture != null or not desk.visible or desk.selected_photo_ids() != selection:
+		return false
+	await _tap(KEY_I)
+	if desk.get("_measurement") != diagnostic:
+		return false
+	await _tap(KEY_I)
+	await _tap(KEY_M)
+	await _tap(KEY_ENTER)
+	await _tap(KEY_M)
+	if mask.visible or texture.texture != null or desk.get_node("Image").texture.get_image().get_data() != a:
+		return false
+	var photo: int = desk.get("_photo")
+	await _tap(KEY_M)
+	await _tap(KEY_O)
+	if mask.visible or texture.texture != null or desk.visible:
+		return false
+	await _tap(KEY_O)
+	for i in range(photo):
+		await _tap(KEY_RIGHT)
+	return desk.visible and not mask.visible and desk.get_node("Image").texture.get_image().get_data() == a
+
+
 func _unavailable_rgb_witness(desk: Control) -> bool:
 	# This test never alters the verified first batch. A disposable malformed
 	# batch in isolated native test data forces the actual unavailable UI.
@@ -370,6 +452,9 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	stage.store_string("invalid")
 	stage.close()
 	await _tap(KEY_O)
+	await _tap(KEY_M)
+	if desk.get_node("MaskPreview").visible:
+		return false
 	await _tap(KEY_S)
 	var no_selection: bool = desk.selected_photo_ids().is_empty() \
 		and desk.get_node("Selection").text == "Review list unavailable"
@@ -549,18 +634,19 @@ func _wait_for(path: String) -> bool:
 	return false
 
 
-func _tap(code: Key) -> void:
-	_key(code, true)
+func _tap(code: Key, shift: bool = false) -> void:
+	_key(code, true, shift)
 	await process_frame
-	_key(code, false)
+	_key(code, false, shift)
 	await process_frame
 
 
-func _key(code: Key, down: bool) -> void:
+func _key(code: Key, down: bool, shift: bool = false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = code
 	event.physical_keycode = code
 	event.pressed = down
+	event.shift_pressed = shift
 	Input.parse_input_event(event)
 
 
