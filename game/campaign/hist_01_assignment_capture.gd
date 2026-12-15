@@ -4,6 +4,7 @@ extends RefCounted
 ## or accept any serialized raw, envelope or archive as evidence.
 
 const Start := preload("res://campaign/hist_01_assignment_start.gd")
+const Lifecycle := preload("res://campaign/hist_01_lifecycle_proof.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const SCHEMA := "gsa-ota-hist01-assignment-capture/1"
@@ -13,6 +14,7 @@ const MAX_LIVE_OBSERVATIONS := 64
 const MAX_PENDING_PNG_BYTES := 24 * 1024 * 1024
 
 var _slot: Start
+var _frontier: Lifecycle.ActiveGrant
 var _assignment: Dictionary
 var _session_usec: int
 var _lease: RefCounted
@@ -33,16 +35,9 @@ class Observation extends RefCounted:
 		return result
 
 
-class PendingBatch extends RefCounted:
+class SealedSelection extends RefCounted:
 	var _header: Dictionary
 	var _observations: Array[Dictionary]
-	var _issuer: WeakRef
-	var _origin: RefCounted
-
-	func _from_active_issuer(active: Dictionary) -> bool:
-		var issuer: Variant = _issuer.get_ref() if _issuer != null else null
-		return issuer != null and _origin == issuer._pending_origin \
-			and issuer._assignment == active and issuer._same_active_assignment()
 
 	func snapshot() -> Dictionary:
 		var result := _header.duplicate(true)
@@ -58,6 +53,28 @@ class PendingBatch extends RefCounted:
 		return result
 
 
+class PendingBatch extends SealedSelection:
+	var _issuer: WeakRef
+	var _origin: RefCounted
+
+	func _from_active_issuer(active: Dictionary) -> bool:
+		var issuer: Variant = _issuer.get_ref() if _issuer != null else null
+		return issuer != null and issuer._slot != null and issuer._frontier == null \
+			and _origin == issuer._pending_origin and issuer._assignment == active and issuer._same_active_assignment()
+
+
+class LifecycleSelection extends SealedSelection:
+	var _frontier: Lifecycle.ActiveGrant
+
+	func _authorized_at(grant: Lifecycle.ActiveGrant) -> bool:
+		if grant == null or grant != _frontier:
+			return false
+		var active: Dictionary = grant._current_identity()
+		return not active.is_empty() and _header.get("assignment_id") == active.assignment_id \
+			and _header.get("variant") == active.variant and _header.get("mission") == active.mission \
+			and _header.get("contract") == active.contract
+
+
 static func open(slot: Start) -> RefCounted:
 	if slot == null:
 		return null
@@ -67,6 +84,19 @@ static func open(slot: Start) -> RefCounted:
 	var source := new()
 	source._slot = slot
 	source._assignment = committed.assignment
+	source._session_usec = Time.get_ticks_usec()
+	return source
+
+
+static func open_lifecycle(grant: Lifecycle.ActiveGrant) -> RefCounted:
+	if grant == null:
+		return null
+	var active: Dictionary = grant._current_identity()
+	if active.is_empty():
+		return null
+	var source := new()
+	source._frontier = grant
+	source._assignment = active
 	source._session_usec = Time.get_ticks_usec()
 	return source
 
@@ -106,7 +136,7 @@ func finish_render(lease: RefCounted, frame: Image) -> RefCounted:
 	var observation_id := random.hex_encode()
 	var raw := RawImage.from_render(frame, _pose, _frontage, _trigger_usec,
 		"hist01-assigned-" + observation_id, _session_usec)
-	if raw == null:
+	if raw == null or (_frontier != null and not _same_active_assignment()):
 		return null
 	var observation := Observation.new()
 	observation._identity = _observation_identity(observation_id)
@@ -148,9 +178,16 @@ func prepare_pending_batch(selection: Array) -> RefCounted:
 		return null
 	# No source/lease mutation on either path. This is merely the immutable
 	# pending selection; publication and registration are explicitly absent.
-	var pending := PendingBatch.new()
-	pending._issuer = weakref(self)
-	pending._origin = _pending_origin
+	var pending: SealedSelection
+	if _frontier == null:
+		var start_only := PendingBatch.new()
+		start_only._issuer = weakref(self)
+		start_only._origin = _pending_origin
+		pending = start_only
+	else:
+		var lifecycle_only := LifecycleSelection.new()
+		lifecycle_only._frontier = _frontier
+		pending = lifecycle_only
 	pending._header = {
 		"schema": PENDING_SCHEMA, "state": "pending_unprotected",
 		"mission": _assignment.mission, "contract": _assignment.contract,
@@ -181,6 +218,9 @@ static func _matches_digest(bytes: PackedByteArray, expected: String) -> bool:
 
 
 func _same_active_assignment() -> bool:
+	if _frontier != null:
+		var live := _frontier._current_identity()
+		return not live.is_empty() and live == _assignment
 	if _slot == null:
 		return false
 	var current: Dictionary = _slot.inspect()
