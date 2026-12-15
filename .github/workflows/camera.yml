@@ -105,6 +105,24 @@ jobs:
             exit 1
           fi
           grep -Fxq GSA_OTA_HIST01_OFFICE_APPROACH_PASS evidence/hist-01-office-approach.log
+      - name: Verify the temporary Office mask draft
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_office_mask_draft_smoke.gd 2>&1 | tee evidence/hist-01-office-mask-draft.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-mask-draft.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS evidence/hist-01-office-mask-draft.log
       - name: Verify the surveyor is dressed on the first rendered Street frame
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

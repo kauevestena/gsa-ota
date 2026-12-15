@@ -337,3 +337,20 @@ this tray cannot mix copies, even when they display identical capture IDs.
 These are unmodified source images resized for temporary display. There is
 no job, export, masked product, quality check or delivery, and nothing is
 written.
+
+### Keep or cancel one temporary Office mask draft
+
+Use Space at the physical Office curb to open the verified gallery. For one
+included photo, open `M`, choose both corners, then press `V` to keep that
+rectangle for this Office review. The `K` tray marks that one derived
+thumbnail **MASK DRAFT**. Enter still opens the exact immutable raw photo.
+Backspace in the gallery cancels the draft. A new retained rectangle replaces
+the old one; switching copies, changing the review selection, or closing
+the gallery cancels it. The ordinary `O` shortcut does not keep drafts.
+
+The draft is bound to the verified copy checksum, capture ID, raw PNG checksum
+and exact current selection. The thumbnail is redrawn on demand from the
+unchanged source and the manually retained rectangle. There is no detector,
+approval of privacy, approved product, submission, export or storage write.
+This adapts the [original Office derivative boundary](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/features/F07-escritorio/spec.md#L8-L32)
+without creating its processing job or product.

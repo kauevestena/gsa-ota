@@ -507,7 +507,7 @@ func _inspect() -> void:
 		_status.text = "Stop the cart before opening Office review." if _at_office() \
 			else "Stop the cart before inspecting a frontage."
 	elif _at_office():
-		if not _custody_view.open_local(true):
+		if not _custody_view.open_local(true, true):
 			_status.text = "No verified copy. U: protect the roll first. O: inspect local copies."
 	elif absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
 		_status.text = "Move alongside a numbered frontage to inspect it."

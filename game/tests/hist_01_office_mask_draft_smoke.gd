@@ -1,0 +1,215 @@
+extends SceneTree
+## Use only native simulated photos, explicit U, and the actual Office curb
+## to exercise the temporary per-selection derivative boundary.
+const TITLE := "res://Title.tscn"
+const BRIEFING := "res://campaign/story_briefing.tscn"
+const RECON := "res://campaign/hist_01_recon.tscn"
+const Store := preload("res://campaign/hist_01_evidence_store.gd")
+const MASK := Rect2i(288, 148, 33, 33)
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
+		_fail("No normal title")
+		return
+	for i in range(3):
+		await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _enter_cart():
+		_fail("No first cart")
+		return
+	var first := await _capture_copy(7, 1)
+	if first.is_empty():
+		_fail("No first protected photo")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _enter_cart():
+		_fail("No second cart")
+		return
+	var second := await _capture_copy(19, 2)
+	if second.is_empty() or first.digest == second.digest or first.records[0].png == second.records[0].png \
+			or first.records[0].metadata.capture_id != second.records[0].metadata.capture_id:
+		_fail("Need two distinct real same-display-ID references")
+		return
+	var first_path := Store.VAULT.path_join("batch-01/raw-%s.bin" % first.digest)
+	var second_path := Store.VAULT.path_join("batch-02/raw-%s.bin" % second.digest)
+	var original_files: Array = [FileAccess.get_file_as_bytes(first_path), FileAccess.get_file_as_bytes(second_path)]
+	await _drive(270)
+	var desk: Control = current_scene.get_node("HUD/CustodyView")
+	var raw := Image.new()
+	if raw.load_png_from_buffer(second.records[0].png) != OK:
+		_fail("Second source does not decode")
+		return
+
+	await _tap(KEY_SPACE)
+	if not desk.visible or not await _keep(desk, true, raw) or not await _tray(desk, raw, true):
+		_fail("Explicit Office retention did not render exactly the draft pixels")
+		return
+	await _tap(KEY_ENTER)
+	if desk.get_node("InputTray").visible or not _texture_matches(desk.get_node("Image"), raw):
+		_fail("Enter did not return the immutable source")
+		return
+	await _tap(KEY_BACKSPACE)
+	if not await _tray(desk, raw, false):
+		_fail("Cancellation did not restore the raw thumbnail")
+		return
+	await _tap(KEY_K)
+	if not await _keep(desk, true, raw):
+		_fail("Could not keep another draft")
+		return
+	await _tap(KEY_S)
+	if not desk.get("_mask_draft").is_empty() or not await _keep(desk, false, raw):
+		_fail("Excluded input kept a draft or allowed a new one")
+		return
+	await _tap(KEY_S)
+	if not await _tray(desk, raw, false):
+		_fail("Restoring inclusion resurrected a stale draft")
+		return
+	await _tap(KEY_K)
+	if not await _keep(desk, true, raw):
+		_fail("Could not stage prior to copy switch")
+		return
+	await _tap(KEY_UP)
+	var other := Image.new()
+	if other.load_png_from_buffer(first.records[0].png) != OK \
+			or not desk.get("_mask_draft").is_empty() or not await _tray(desk, other, false):
+		_fail("Draft crossed verified copy boundary at repeated ID")
+		return
+	await _tap(KEY_K)
+	await _tap(KEY_DOWN)
+	if not await _tray(desk, raw, false):
+		_fail("Copy switch resurrected draft")
+		return
+	await _tap(KEY_K)
+	if not await _keep(desk, true, raw):
+		_fail("Could not stage before exit")
+		return
+	await _tap(KEY_O)
+	await _tap(KEY_O)
+	if not desk.visible or not desk.get("_mask_draft").is_empty() or not await _keep(desk, false, raw):
+		_fail("Standard O gallery acquired an Office-only draft")
+		return
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_SPACE)
+	if not await _tray(desk, raw, false):
+		_fail("Office entry resurrected a closed draft")
+		return
+	await _tap(KEY_O)
+	if Store.slots() != [1, 2] or Store.load_slot(1).records != first.records \
+			or Store.load_slot(2).records != second.records \
+			or FileAccess.get_file_as_bytes(first_path) != original_files[0] \
+			or FileAccess.get_file_as_bytes(second_path) != original_files[1] \
+			or current_scene.camera_observation_at(0) != second.records[0]:
+		_fail("Gallery rewrote the live or protected source")
+		return
+	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
+	quit()
+
+
+func _keep(desk: Control, should_keep: bool, raw: Image) -> bool:
+	await _tap(KEY_M)
+	var mask: Control = desk.get_node("MaskPreview")
+	await _tap(KEY_V) # Before a rectangle exists, nothing happens.
+	if not mask.visible or not desk.get("_mask_draft").is_empty():
+		return false
+	await _tap(KEY_ENTER)
+	for i in range(4):
+		await _tap(KEY_LEFT)
+		await _tap(KEY_UP)
+	await _tap(KEY_ENTER)
+	if not _texture_matches(mask.get_node("Image"), _filled(raw)):
+		return false
+	await _tap(KEY_V)
+	var kept: bool = not desk.get("_mask_draft").is_empty()
+	await _tap(KEY_ESCAPE)
+	return not mask.visible and kept == should_keep
+
+
+func _filled(raw: Image) -> Image:
+	var expected := raw.duplicate() as Image
+	# Independent per-pixel oracle for the explicitly chosen rectangle.
+	for y in range(MASK.position.y, MASK.end.y):
+		for x in range(MASK.position.x, MASK.end.x):
+			expected.set_pixel(x, y, Color8(32, 32, 32))
+	return expected
+
+
+func _tray(desk: Control, raw: Image, using_draft: bool) -> bool:
+	await _tap(KEY_K)
+	var tray: Control = desk.get_node("InputTray")
+	var tile: Control = tray.get_node("Tiles/Tile0")
+	var expected := _filled(raw) if using_draft else raw.duplicate() as Image
+	expected.resize(320, 180, Image.INTERPOLATE_BILINEAR)
+	return tray.visible and (tile.get_node("Caption").text.contains("MASK DRAFT") == using_draft) \
+		and _texture_matches(tile.get_node("Image"), expected)
+
+
+func _texture_matches(node: TextureRect, expected: Image) -> bool:
+	return node.texture != null and node.texture.get_image().get_data() == expected.get_data()
+
+
+func _enter_cart() -> bool:
+	if not await _wait_for(BRIEFING):
+		return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	return await _wait_for(RECON)
+
+
+func _capture_copy(frames: int, slot: int) -> Dictionary:
+	await _drive(frames)
+	await _tap(KEY_C)
+	for i in range(15):
+		if current_scene.get_node("HUD/PhotoPreview").visible:
+			break
+		await process_frame
+	var raw: Dictionary = current_scene.camera_observation_at(0)
+	if raw.is_empty():
+		return {}
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_U)
+	var saved := Store.load_slot(slot)
+	return saved if saved.status == "verified" and saved.records == [raw] else {}
+
+
+func _drive(frames: int) -> void:
+	Engine.time_scale = 12.0
+	_key(KEY_D, true)
+	for i in range(frames):
+		await physics_frame
+	_key(KEY_D, false)
+	await physics_frame
+	Engine.time_scale = 1.0
+	await physics_frame
+
+
+func _wait_for(path: String) -> bool:
+	for i in range(15):
+		if current_scene != null and current_scene.scene_file_path == path:
+			return true
+		await process_frame
+	return false
+
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	await process_frame
+	_key(code, false)
+	await process_frame
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+
+
+func _fail(message: String) -> void:
+	printerr("HIST-01 Office mask draft: " + message)
+	quit(1)

@@ -1,16 +1,22 @@
 extends ColorRect
 
+signal keep_requested(bounds: Rect2i)
+
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const NO_CORNER := Vector2i(-1, -1)
+const BASIC_CONTROLS := "Arrows: move by 8 px   Shift + arrows: 1 px   M/Esc: original   O: cart"
+const BASIC_LIMITS := "Temporary preview only. Original unchanged. No privacy check or export."
 const MASK_COLOR := Color8(32, 32, 32)
 
 var _source: Image
 var _cursor := Vector2i.ZERO
 var _first := NO_CORNER
 var _applied := false
+var _allow_keep := false
+var _applied_bounds := Rect2i()
 
 
-func begin_preview(entry: Dictionary, raw_texture: Texture2D) -> bool:
+func begin_preview(entry: Dictionary, raw_texture: Texture2D, allow_keep: bool = false) -> bool:
 	var source := Image.new()
 	if entry.metadata.source != "simulation_scene_renderer" \
 			or source.load_png_from_buffer(entry.png) != OK or source.get_size() != Sensor.IMAGE_SIZE \
@@ -20,6 +26,9 @@ func begin_preview(entry: Dictionary, raw_texture: Texture2D) -> bool:
 	_cursor = Sensor.IMAGE_SIZE / 2
 	_first = NO_CORNER
 	_applied = false
+	_allow_keep = allow_keep
+	_applied_bounds = Rect2i()
+	$Footer.text = BASIC_CONTROLS + "\n" + BASIC_LIMITS
 	$Image.texture = raw_texture
 	_update_editor()
 	show()
@@ -37,6 +46,8 @@ func route_key(event: InputEventKey) -> void:
 		discard()
 		return
 	if _applied:
+		if _allow_keep and event.physical_keycode == KEY_V:
+			keep_requested.emit(_applied_bounds)
 		return
 	var delta := Vector2i.ZERO
 	match event.keycode:
@@ -49,10 +60,11 @@ func route_key(event: InputEventKey) -> void:
 				_first = _cursor
 			else:
 				var bounds := rectangle_between(_source.get_size(), _first, _cursor)
-				var masked := _source.duplicate() as Image
-				masked.fill_rect(bounds, MASK_COLOR)
-				$Image.texture = ImageTexture.create_from_image(masked)
+				$Image.texture = ImageTexture.create_from_image(masked_copy(_source, bounds))
+				_applied_bounds = bounds
 				_applied = true
+				if _allow_keep:
+					$Footer.text = "V: keep for this Office review   M/Esc: original   O: cart\n" + BASIC_LIMITS
 				$Heading.text = "Draft mask preview · Not saved"
 				$Status.text = "Masked pixels: %d–%d, %d–%d (inclusive)" % [
 					bounds.position.x, bounds.end.x - 1, bounds.position.y, bounds.end.y - 1]
@@ -76,6 +88,18 @@ func _update_editor() -> void:
 		$Outline.size = Vector2(bounds.size)
 	$Outline.visible = _first != NO_CORNER
 	$Status.text = "Pixel (%d, %d) · %s" % [_cursor.x, _cursor.y, step]
+
+
+func keep_feedback(accepted: bool) -> void:
+	var action := "Kept in this Office review. K in the gallery shows the draft thumbnail." if accepted \
+		else "Draft not kept. Include the photo in the current review first."
+	$Footer.text = action + "\nM/Esc: original   O: cart · " + BASIC_LIMITS
+
+
+static func masked_copy(source: Image, bounds: Rect2i) -> Image:
+	var masked := source.duplicate() as Image
+	masked.fill_rect(bounds, MASK_COLOR)
+	return masked
 
 
 static func rectangle_between(size_px: Vector2i, first: Vector2i, last: Vector2i) -> Rect2i:

@@ -6,6 +6,7 @@ const TRAY_PAGE_SIZE := 4
 const TRAY_THUMB_SIZE := Vector2i(320, 180)
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
+const Mask := preload("res://campaign/hist_01_mask_preview.gd")
 const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
 
 var _slots: Array[int] = []
@@ -15,6 +16,8 @@ var _records: Array = []
 var _digest := ""
 var _measurement: Dictionary = {}
 var _cached_rgb: Dictionary = {}
+var _from_office := false
+var _mask_draft: Dictionary = {}
 var _tray_digest := ""
 var _tray_sources: Array[Dictionary] = []
 var _tray_index := 0
@@ -24,7 +27,13 @@ var _tray_page := -1
 var _excluded_by_digest: Dictionary[String, Dictionary] = {}
 
 
-func open_local(require_verified: bool = false) -> bool:
+func _ready() -> void:
+	$MaskPreview.keep_requested.connect(_keep_mask_draft)
+
+
+func open_local(require_verified: bool = false, from_office: bool = false) -> bool:
+	_clear_mask_draft()
+	_from_office = from_office
 	_excluded_by_digest.clear()
 	_slots = Store.slots()
 	if _slots.is_empty():
@@ -49,6 +58,8 @@ func route_key(event: InputEventKey) -> void:
 		return
 	if event.physical_keycode in [KEY_O, KEY_ESCAPE]:
 		_close_input_tray()
+		_clear_mask_draft()
+		_from_office = false
 		$ReviewStatus.hide()
 		$MaskPreview.discard()
 		_reset_rgb()
@@ -57,6 +68,8 @@ func route_key(event: InputEventKey) -> void:
 		_digest = ""
 		$Image.texture = null
 		hide()
+	elif event.physical_keycode == KEY_BACKSPACE and _from_office and not $RGBPanel.visible:
+		_clear_mask_draft()
 	elif event.physical_keycode == KEY_K and not $RGBPanel.visible:
 		_open_input_tray()
 	elif event.physical_keycode == KEY_B and not $RGBPanel.visible:
@@ -69,7 +82,7 @@ func route_key(event: InputEventKey) -> void:
 		$ReviewStatus.show()
 	elif event.physical_keycode == KEY_M and not $RGBPanel.visible:
 		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
-			$MaskPreview.begin_preview(_records[_photo], $Image.texture)
+			$MaskPreview.begin_preview(_records[_photo], $Image.texture, _from_office)
 	elif event.physical_keycode == KEY_I:
 		if $RGBPanel.visible:
 			_hide_rgb()
@@ -85,6 +98,41 @@ func route_key(event: InputEventKey) -> void:
 		_show_photo(_photo - 1)
 	elif event.keycode == KEY_RIGHT and _photo < _records.size() - 1:
 		_show_photo(_photo + 1)
+
+
+func _keep_mask_draft(bounds: Rect2i) -> void:
+	var permitted := false
+	if _from_office and not _digest.is_empty() and _photo >= 0 and _photo < _records.size() \
+			and bounds.has_area() and Rect2i(Vector2i.ZERO, Sensor.IMAGE_SIZE).encloses(bounds):
+		var entry: Dictionary = _records[_photo]
+		var selected := selected_photo_ids()
+		var id: String = entry.metadata.capture_id
+		var raw_hash := _png_sha(entry.png)
+		if id in selected and not raw_hash.is_empty() and raw_hash == entry.metadata.png_sha256:
+			_mask_draft = {"copy": _digest, "capture_id": id, "raw_sha": raw_hash,
+				"selected_ids": selected, "bounds": bounds}
+			$DraftMarker.show()
+			permitted = true
+	$MaskPreview.keep_feedback(permitted)
+
+
+func _clear_mask_draft() -> void:
+	_mask_draft.clear()
+	$DraftMarker.hide()
+
+
+func _mask_applies(entry: Dictionary) -> bool:
+	return _from_office and not _mask_draft.is_empty() and _mask_draft.copy == _digest \
+		and entry.metadata.capture_id == _mask_draft.capture_id \
+		and entry.metadata.png_sha256 == _mask_draft.raw_sha and _png_sha(entry.png) == _mask_draft.raw_sha \
+		and selected_photo_ids() == _mask_draft.selected_ids
+
+
+func _png_sha(bytes: PackedByteArray) -> String:
+	var digest := HashingContext.new()
+	if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(bytes) != OK:
+		return ""
+	return digest.finish().hex_encode()
 
 
 func _open_input_tray() -> void:
@@ -171,10 +219,14 @@ func _render_input_page() -> void:
 					or pixels.load_png_from_buffer(_records[pick.index].png) != OK:
 				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
 				continue
+			var entry: Dictionary = _records[pick.index]
+			var using_draft := _mask_applies(entry)
+			if using_draft:
+				pixels = Mask.masked_copy(pixels, _mask_draft.bounds)
 			pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
 			image.texture = ImageTexture.create_from_image(pixels)
-			caption.text = "#%s · %s intended" % [pick.capture_id.right(4),
-				_records[pick.index].metadata.intended_frontage]
+			caption.text = "#%s · %s intended%s" % [pick.capture_id.right(4),
+				entry.metadata.intended_frontage, " · MASK DRAFT" if using_draft else ""]
 	for slot in TRAY_PAGE_SIZE:
 		$InputTray/Tiles.get_child(slot).get_node("Focus").visible = slot == _tray_index % TRAY_PAGE_SIZE
 	page_label.text = "Input %d of %d · Page %d of %d" % [_tray_index + 1, _tray_sources.size(), page + 1, pages]
@@ -211,6 +263,7 @@ func _refresh_review_status() -> void:
 
 
 func _select_batch(index: int) -> void:
+	_clear_mask_draft()
 	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
 	_batch = index
@@ -274,6 +327,7 @@ func _toggle_selection() -> void:
 	else:
 		excluded[id] = true
 	_excluded_by_digest[_digest] = excluded
+	_clear_mask_draft()
 	_update_selection()
 
 
