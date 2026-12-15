@@ -30,6 +30,7 @@ const OFFICE_RADIUS_M := 5.5
 @onready var _photo_preview: ColorRect = $HUD/PhotoPreview
 @onready var _roll_summary: ColorRect = $HUD/RollSummary
 @onready var _custody_view: ColorRect = $HUD/CustodyView
+@onready var _commission: ColorRect = $HUD/Commission
 var _sites: Array[Vector3] = []
 var _signs: Array[Label3D] = []
 var _visits: Dictionary = {}
@@ -61,13 +62,14 @@ func _ready() -> void:
 	_configure_photo_geometry()
 	_build_cart()
 	_custody_view.revisit_requested.connect(_pin_revisit)
+	$HUD/Commission/Back.pressed.connect(_close_commission)
 	_follow_cart()
 
 
 func _physics_process(delta: float) -> void:
 	if _release_s_before_driving and not Input.is_physical_key_pressed(KEY_S):
 		_release_s_before_driving = false
-	if _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible:
+	if _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
@@ -85,6 +87,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_S and not event.pressed:
 		_release_s_before_driving = false
 	if not event.pressed or event.echo:
+		return
+	if _commission.visible:
+		get_viewport().set_input_as_handled()
+		if event.physical_keycode == KEY_S:
+			_release_s_before_driving = true
+		if event.physical_keycode == KEY_ESCAPE:
+			_close_commission()
 		return
 	if _custody_view.visible:
 		get_viewport().set_input_as_handled()
@@ -488,7 +497,7 @@ func _follow_cart() -> void:
 	_waypoint.text = "Nearest: frontage %02d · %s" % [nearest + 1,
 		"in inspection range" if absf(offset) <= INSPECTION_WINDOW_M else "%.1f m %s" % [absf(offset), side]]
 	if _at_office():
-		_waypoint.text = "Office curb · Space: review"
+		_waypoint.text = "Office curb · Space: open Office"
 	elif _cart.position.x > _sites.back().x + INSPECTION_WINDOW_M:
 		var east := _office_approach.x - _cart.position.x
 		_waypoint.text = ("Office curb: %.1f m east" % east if east >= 3.0
@@ -507,7 +516,10 @@ func _inspect() -> void:
 		_status.text = "Stop the cart before opening Office review." if _at_office() \
 			else "Stop the cart before inspecting a frontage."
 	elif _at_office():
-		if not _custody_view.open_local(true, true):
+		if _can_read_fresh_commission():
+			_commission.show()
+			$HUD/Commission/Back.grab_focus()
+		elif not _custody_view.open_local(true, true):
 			_status.text = "No verified copy. U: protect the roll first. O: inspect local copies."
 	elif absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
 		_status.text = "Move alongside a numbered frontage to inspect it."
@@ -520,6 +532,20 @@ func _inspect() -> void:
 		_status.text = "Frontage %02d inspected. No photo was taken." % (i + 1)
 		if _visits.size() == _sites.size():
 			_status.text = "All frontages inspected. This is recon only; no survey product was delivered."
+
+
+func _can_read_fresh_commission() -> bool:
+	if _roll.capture_count() > 0 or not _visits.is_empty():
+		return false
+	# A vault already present, even an unreadable/interrupted one, is not
+	# a first visit. Never inspect or alter its contents to open the board.
+	var vault_path := ProjectSettings.globalize_path(EvidenceStore.VAULT)
+	return not DirAccess.dir_exists_absolute(vault_path) and not FileAccess.file_exists(vault_path)
+
+
+func _close_commission() -> void:
+	$HUD/Commission/Back.release_focus()
+	_commission.hide()
 
 
 func _build_office_marker() -> void:
