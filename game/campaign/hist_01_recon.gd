@@ -42,6 +42,7 @@ var _photo_support := PhotoSupport.new()
 var _support_receipts: Dictionary = {}
 var _viewing := -1
 var _pair_reference := -1
+var _pair_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
@@ -50,6 +51,9 @@ var _office_approach := Route.local_position(OFFICE_APPROACH)
 
 
 func _ready() -> void:
+	get_viewport().size_changed.connect(_sync_pair_draw)
+	_photo_pair.item_rect_changed.connect(_sync_pair_draw)
+	_photo_pair.visibility_changed.connect(_sync_pair_draw)
 	for frontage: Array in Route.FRONTAGES:
 		_sites.append(Route.local_position(frontage))
 	_build_route()
@@ -349,9 +353,32 @@ func _compare_photo_key() -> void:
 
 
 func _close_photo_pair() -> void:
+	_pair_draw_lease.release()
 	_photo_pair.hide()
 	$HUD/PhotoPair/ReferenceImage.texture = null
 	$HUD/PhotoPair/CompareImage.texture = null
+
+
+func _sync_pair_draw() -> void:
+	if not is_inside_tree():
+		_pair_draw_lease.release()
+		return
+	var viewport := get_viewport()
+	# The untransformed, solid pair is the only modal that owns this lease.
+	# An expanded viewport or a partially covered root must still draw 3D.
+	if viewport == get_tree().root and not _shot_pending and _photo_preview.visible \
+			and _photo_pair.is_visible_in_tree() and _photo_pair.color.a == 1.0 \
+			and _photo_pair.modulate.a == 1.0 and _photo_pair.self_modulate.a == 1.0 \
+			and _photo_pair.material == null and not _photo_pair.use_parent_material \
+			and _photo_pair.get_global_transform_with_canvas().is_equal_approx(Transform2D.IDENTITY) \
+			and _photo_pair.get_global_rect().encloses(viewport.get_visible_rect()):
+		_pair_draw_lease.acquire(viewport)
+	else:
+		_pair_draw_lease.release()
+
+
+func _exit_tree() -> void:
+	_pair_draw_lease.release()
 
 
 func _update_photo_footer() -> void:

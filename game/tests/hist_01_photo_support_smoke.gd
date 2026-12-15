@@ -2,6 +2,7 @@ extends SceneTree
 ## Exercises the actual recon scene in both modes. The geometry proof runs
 ## without granting observations; the native arm uses real successful shutters.
 
+const PairRenderLease := preload("res://campaign/hist_01_pair_render_lease.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const Support := preload("res://campaign/hist_01_photo_support.gd")
@@ -15,6 +16,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if not _lease_ownership():
+		_fail("Pair render leases did not restore the inherited viewport policy")
+		return
 	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
 		_fail("No normal title")
 		return
@@ -201,7 +205,7 @@ func _run() -> void:
 		_fail("Protected view did not describe the stored yaw independently of live aim")
 		return
 	await _tap(KEY_P)
-	if current_scene.get_node("HUD/PhotoPair").visible:
+	if root.disable_3d or current_scene.get_node("HUD/PhotoPair").visible:
 		_fail("Live photo comparisons must not access the protected gallery")
 		return
 	await _tap(KEY_F)
@@ -217,12 +221,16 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
 	print("GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02")
 	print("GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3")
+	if not await _native_pair_teardown():
+		_fail("A forced scene exit left the paired view's viewport lease active")
+		return
 	print("GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south")
+	print("GSA_OTA_HIST01_PAIR_RENDER_SCOPE_PASS")
 	quit()
 
 
 func _native_pair_compare(preview: Control) -> bool:
-	var pair: Control = current_scene.get_node("HUD/PhotoPair")
+	var pair: ColorRect = current_scene.get_node("HUD/PhotoPair")
 	var cart: Node3D = current_scene.get_node("Cart")
 	var initial := cart.position
 	var reference: Dictionary = current_scene.camera_observation_at(7)
@@ -247,8 +255,10 @@ func _native_pair_compare(preview: Control) -> bool:
 		return false
 	await _tap(KEY_P)
 	await _tap(KEY_RIGHT)
+	var expected_preview := await _rendered_pixels()
 	await _tap(KEY_P)
-	if not _pair_images(pair, reference, aimed) or reference.png == aimed.png \
+	if not root.disable_3d or not await _paired_pixels_and_coverage(pair) \
+			or not _pair_images(pair, reference, aimed) or reference.png == aimed.png \
 			or reference.metadata.pose.origin_enu_m != aimed.metadata.pose.origin_enu_m \
 			or pair.get_node("Separation").text != "Simulated optical-center separation: 0.000 m" \
 			or not pair.get_node("Meaning").text.begins_with("Same optical center"):
@@ -258,7 +268,8 @@ func _native_pair_compare(preview: Control) -> bool:
 	await _tap(KEY_P)
 	await physics_frame
 	_key(KEY_S, false)
-	if cart.position != parked or not _pair_released(pair):
+	if cart.position != parked or not _pair_released(pair) or root.disable_3d \
+			or await _rendered_pixels() != expected_preview:
 		return false
 	await _tap(KEY_RIGHT)
 	await _tap(KEY_RIGHT)
@@ -270,17 +281,92 @@ func _native_pair_compare(preview: Control) -> bool:
 			or not pair.get_node("Meaning").text.begins_with("Different optical centers"):
 		return false
 	await _tap(KEY_ESCAPE)
-	if not _pair_released(pair) or not preview.visible:
+	if not _pair_released(pair) or not preview.visible or root.disable_3d:
 		return false
 	await _tap(KEY_ESCAPE)
+	var first_revealed := await _rendered_pixels()
 	await _tap(KEY_R)
-	if pair.visible or not preview.get_node("Footer").text.contains("set pair reference"):
+	if pair.visible or root.disable_3d or not preview.get_node("Footer").text.contains("set pair reference"):
 		return false
 	await _tap(KEY_ESCAPE)
+	if root.disable_3d or await _rendered_pixels() != first_revealed:
+		return false
 	print("PAIR_NATIVE_BASELINE %.3f m south; same-station yaw 0.000 m" % displacement_m)
 	return current_scene.camera_observation_at(7) == reference \
 		and current_scene.camera_observation_at(8) == aimed \
 		and current_scene.camera_observation_at(10) == translated
+
+
+func _lease_ownership() -> bool:
+	var viewport := SubViewport.new()
+	var older := PairRenderLease.new()
+	var newer := PairRenderLease.new()
+	older.acquire(viewport)
+	newer.acquire(viewport)
+	older.release()
+	var ok := viewport.disable_3d
+	newer.release()
+	ok = ok and not viewport.disable_3d
+	# The inherited true flag belongs to someone else.
+	viewport.disable_3d = true
+	older.acquire(viewport)
+	newer.acquire(viewport)
+	newer.release()
+	ok = ok and viewport.disable_3d
+	older.release()
+	ok = ok and viewport.disable_3d
+	viewport.free()
+	return ok
+
+
+func _rendered_pixels() -> PackedByteArray:
+	await RenderingServer.frame_post_draw
+	return root.get_texture().get_image().get_data()
+
+
+func _paired_pixels_and_coverage(pair: ColorRect) -> bool:
+	var suppressed := await _rendered_pixels()
+	# Test-only stock control on the same camera and samples. Do not change
+	# panel pixels while comparing the two render policies.
+	current_scene.get("_pair_draw_lease").release()
+	if root.disable_3d or await _rendered_pixels() != suppressed:
+		return false
+	current_scene._sync_pair_draw()
+	if not root.disable_3d:
+		return false
+	# Test-only partial coverage, followed by a real item-rect resize signal.
+	var full := pair.size
+	pair.size.x -= 48.0
+	if root.disable_3d:
+		return false
+	pair.size = full
+	return not suppressed.is_empty() and root.disable_3d and await _rendered_pixels() == suppressed
+
+
+func _native_pair_teardown() -> bool:
+	# Use the live route to open a pair, then exercise an externally requested
+	# scene change while the modal still owns the root lease.
+	await _drive(54)
+	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
+	for i in range(2):
+		await _tap(KEY_C)
+		for tick in range(15):
+			if preview.visible:
+				break
+			await process_frame
+		if not preview.visible or current_scene.camera_observation_at(i).is_empty():
+			return false
+		if i == 0:
+			await _tap(KEY_ESCAPE)
+			await _tap(KEY_E)
+	await _tap(KEY_LEFT)
+	await _tap(KEY_P)
+	await _tap(KEY_RIGHT)
+	await _tap(KEY_P)
+	if not root.disable_3d or not current_scene.get_node("HUD/PhotoPair").visible \
+			or change_scene_to_file(BRIEFING) != OK or not await _wait_for(BRIEFING):
+		return false
+	return not root.disable_3d
 
 
 func _pair_released(pair: Control) -> bool:
