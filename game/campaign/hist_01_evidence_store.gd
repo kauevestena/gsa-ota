@@ -81,7 +81,9 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	writer.flush()
 	var error := writer.get_error()
 	writer.close()
-	var written := _read(stage)
+	# Validate the on-disk envelope, then require exact byte-for-byte
+	# readback of the payload whose PNGs offload() already decoded.
+	var written := _read(stage, bytes)
 	if error != OK or written.status != "verified" or written.digest != digest:
 		return {"status": "write_failed"}
 	var target := _slot_path(folder, free)
@@ -91,7 +93,7 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	return {"status": "protected", "slot": free}
 
 
-static func _read(folder: String) -> Dictionary:
+static func _read(folder: String, validated_stage_bytes: PackedByteArray = PackedByteArray()) -> Dictionary:
 	var names := DirAccess.get_files_at(folder)
 	if names.size() != 1:
 		return {"status": "corrupt"}
@@ -112,17 +114,20 @@ static func _read(folder: String) -> Dictionary:
 	stream.close()
 	if bytes.size() != length or _sha256(bytes) != expected:
 		return {"status": "corrupt"}
+	var has_validated_stage_bytes := not validated_stage_bytes.is_empty()
+	if has_validated_stage_bytes and bytes != validated_stage_bytes:
+		return {"status": "corrupt"}
 	# bytes_to_var does not permit object deserialization. All values are
 	# data for this versioned store; never instantiate scripts from custody.
 	var body: Variant = bytes_to_var(bytes)
 	if not body is Dictionary or body.get("schema") != SCHEMA or not body.get("records") is Array:
 		return {"status": "corrupt"}
-	if not _valid_records(body.records):
+	if not _valid_records(body.records, not has_validated_stage_bytes):
 		return {"status": "corrupt"}
 	return {"status": "verified", "digest": expected, "records": body.records}
 
 
-static func _valid_records(records: Array) -> bool:
+static func _valid_records(records: Array, decode_png: bool = true) -> bool:
 	if records.is_empty() or records.size() > Roll.MAX_CAPTURES:
 		return false
 	var payload_bytes := 0
@@ -136,7 +141,7 @@ static func _valid_records(records: Array) -> bool:
 		var m: Dictionary = entry.metadata
 		var png: PackedByteArray = entry.png
 		payload_bytes += png.size()
-		if payload_bytes > Roll.MAX_PNG_BYTES or not _valid_png(png):
+		if payload_bytes > Roll.MAX_PNG_BYTES or not _valid_png(png, decode_png):
 			return false
 		if m.get("schema") != "gsa-ota-hist01-raw-image/2" or m.get("contract_id") != "contract_hist_01" \
 				or m.get("camera_profile") != Sensor.PROFILE or m.get("intrinsics_px") != Sensor.optics() \
@@ -177,7 +182,7 @@ static func _valid_pose(pose: Variant) -> bool:
 	return true
 
 
-static func _valid_png(png: PackedByteArray) -> bool:
+static func _valid_png(png: PackedByteArray, decode: bool) -> bool:
 	if png.size() < 45 or png.size() > MAX_PHOTO_BYTES or Array(png.slice(0, 8)) != PNG_HEADER \
 			or Array(png.slice(png.size() - 12)) != PNG_END:
 		return false
@@ -185,6 +190,8 @@ static func _valid_png(png: PackedByteArray) -> bool:
 		(png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23])
 	if dimensions != Sensor.IMAGE_SIZE:
 		return false
+	if not decode:
+		return true
 	var image := Image.new()
 	return image.load_png_from_buffer(png) == OK and image.get_size() == Sensor.IMAGE_SIZE
 
