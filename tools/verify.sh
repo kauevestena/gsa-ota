@@ -43,6 +43,7 @@ run hist-01-recon.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --
 grep -Fxq "GSA_OTA_HIST01_RECON_PASS 20" "$evidence/hist-01-recon.log"
 run hist-01-optics.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_camera_smoke.gd
 grep -Fxq GSA_OTA_HIST01_OPTICAL_POSE_PASS "$evidence/hist-01-optics.log"
+grep -Fxq 'GSA_OTA_HIST01_CAMERA_CAPACITY_PASS 64' "$evidence/hist-01-optics.log"
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
   "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
