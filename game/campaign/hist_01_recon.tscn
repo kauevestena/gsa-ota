@@ -65,6 +65,11 @@ offset_left = 16.0
 offset_top = 101.0
 text = "T: change aim   ·   Mount: level"
 
+[node name="Setback" type="Label" parent="HUD"]
+offset_left = 305.0
+offset_top = 101.0
+text = "W/S: near / back off · 0.0 m south"
+
 [node name="CustodyControls" type="Label" parent="HUD"]
 offset_left = 580.0
 offset_top = 101.0

@@ -60,6 +60,10 @@ func _run() -> void:
 		if not current_scene.camera_observation().is_empty() or not current_scene.photo_support_at(0).is_empty():
 			_fail("No rendered photo should mean no evidence receipt")
 			return
+		if not await _paved_bounds():
+			_fail("Setback crossed the safe lane or drifted along the facades")
+			return
+		print("GSA_OTA_HIST01_PAVED_SETBACK_PASS")
 		quit()
 		return
 
@@ -116,8 +120,74 @@ func _run() -> void:
 			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
 		_fail("Review changed counts or wrote to local custody")
 		return
+	if not await _native_setback(preview, saved[0]):
+		_fail("Native backing off did not recover framing at smaller pixel scale")
+		return
 	print("GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0")
+	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
 	quit()
+
+
+func _paved_bounds() -> bool:
+	var cart: Node3D = current_scene.get_node("Cart")
+	var original := cart.position
+	await _drive(150, KEY_S)
+	if absf(cart.position.z - 6.0) > 0.00001 or cart.position.x != original.x:
+		return false
+	await _drive(150, KEY_W)
+	return cart.position == original
+
+
+func _native_setback(preview: Control, original_receipt: Dictionary) -> bool:
+	# Same off-centred frontage/stop as the first photo. Only the real
+	# northing of the cart changes before the second level observation.
+	var near: Dictionary = current_scene.camera_observation_at(0)
+	await _tap(KEY_T)
+	await _drive(21, KEY_A)
+	_key(KEY_S, true)
+	await _tap(KEY_C)
+	_key(KEY_S, false)
+	if not current_scene.camera_observation_at(3).is_empty() or not current_scene.photo_support_at(3).is_empty():
+		return false
+	await _drive(45, KEY_S)
+	await _tap(KEY_C)
+	for tick in range(15):
+		if preview.visible:
+			break
+		await process_frame
+	var far: Dictionary = current_scene.camera_observation_at(3)
+	var receipt: Dictionary = current_scene.photo_support_at(3)
+	if not preview.visible or far.is_empty() or not _strip(receipt, 4):
+		return false
+	var before: Dictionary = near.metadata
+	var after: Dictionary = far.metadata
+	var first: Array = before.pose.origin_enu_m
+	var second: Array = after.pose.origin_enu_m
+	var k: Dictionary = before.intrinsics_px
+	var cell: String = original_receipt.candidate_cell_ids[0]
+	var larger: float = original_receipt.projected_min_side_px[cell]
+	var smaller: float = receipt.projected_min_side_px[cell]
+	var expected_larger: float = 2.0 * k.fx / (7400005.05 - first[1])
+	var expected_smaller: float = 2.0 * k.fx / (7400005.05 - second[1])
+	if before.intended_frontage != after.intended_frontage or far.png == near.png \
+			or before.intrinsics_px != after.intrinsics_px or before.pose.forward_enu != after.pose.forward_enu \
+			or absf(second[0] - first[0]) >= 0.001 or second[2] != first[2] \
+			or first[1] - second[1] < 2.95 or first[1] - second[1] > 3.3 \
+			or smaller >= larger or absf(larger - expected_larger) > 0.05 or absf(smaller - expected_smaller) > 0.05 \
+			or not preview.get_node("FrameCandidates").text.contains("min side"):
+		return false
+	var cart: Node3D = current_scene.get_node("Cart")
+	var parked := cart.position
+	# A held S in a modal must not become movement as that modal closes.
+	_key(KEY_S, true)
+	await _tap(KEY_ESCAPE)
+	for tick in range(5):
+		await physics_frame
+	_key(KEY_S, false)
+	print("HIST01_SETBACK_WIDTH %.2f px -> %.2f px at %.2f m south" % [larger, smaller, first[1] - second[1]])
+	return cart.position == parked and current_scene.photo_support_at(0) == original_receipt \
+		and current_scene.camera_observation_at(0) == near \
+		and current_scene.get_node("HUD/Register").text == "Recon visits: 1 / 20"
 
 
 func _planned_stops(support: RefCounted) -> bool:
@@ -155,7 +225,8 @@ func _strip(receipt: Dictionary, count: int) -> bool:
 			or not receipt.quality_eligible_cell_ids.is_empty() or receipt.candidate_cell_ids.size() != count:
 		return false
 	for index in range(count):
-		if receipt.candidate_cell_ids[index] != ("%s/facade_01/%d" % [Support.PROFILE, index]):
+		var id := "%s/facade_01/%d" % [Support.PROFILE, index]
+		if receipt.candidate_cell_ids[index] != id or receipt.projected_min_side_px.get(id, 0.0) <= 0.0:
 			return false
 	return true
 
@@ -168,11 +239,11 @@ func _wait_for(path: String) -> bool:
 	return false
 
 
-func _drive(frames: int) -> void:
-	_key(KEY_D, true)
+func _drive(frames: int, code: Key = KEY_D) -> void:
+	_key(code, true)
 	for tick in range(frames):
 		await physics_frame
-	_key(KEY_D, false)
+	_key(code, false)
 	await physics_frame
 
 
