@@ -10,11 +10,26 @@ returns to the briefing. Re-entering restarts the visit counter.
 Recon is scoped to site orientation on a single lane. It uses all twenty
 facade centres and identifiers from the pinned [original Old Center region](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/content/regions/old-center.json),
 translated from ENU into the local scene. The cart path, frontage visuals and
-inspection radius are OTA presentation, not scientific acceptance criteria.
-A visit is not a photograph; recon never saves, starts a campaign, applies
-rewards or counts practice toward story. Field photography, product QC and
-delivery are still unavailable. The briefing follows the
+along-lane inspection window are OTA presentation, not scientific acceptance
+criteria. Recon visits are separate from images. This route does not save,
+start a campaign, apply rewards or count practice toward story. The briefing follows the
 [shared campaign premise](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/gameplay.md#campaign-premise).
+
+`C` while stopped previews a simulated 640 × 360 image rendered from the
+actual scene at the cart's 1.45 m mount. The sensor looks north and keeps the
+chase HUD, cart and recon tags out of the image. `C` or Esc returns to the
+cart. Only the current raw preview is kept in memory; a new shutter replaces
+it. Nothing is written to a save or image file.
+
+The versioned record pairs the rendered PNG with pinhole intrinsics in pixels
+(57° vertical FOV, no modeled distortion), the ideal ENU camera pose in metres,
+camera axes, an engine-monotonic shutter time, and the **intended** frontage
+ID. The pose is not a GNSS measurement and the ID is not feature detection.
+For example, a cart at E500020 m, N7400000 m has an optic height U101.45 m;
+frontage 01's source centre is 5 m forward and 0.45 m down, at about
+pixel (320, 209.84) in the [shared camera convention](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/camera-conformance.md).
+Coverage, valid-image fraction, privacy and bundle format are not evaluated;
+the preview cannot be delivered or paid.
 
 `game/campaign/hist_01.gd` owns an independent versioned story save. The story
 owner must hold one live service per slot and use a dedicated campaign path, not
