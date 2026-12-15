@@ -1,0 +1,190 @@
+extends Node3D
+## Reconnaissance on the original line of frontages. A visit is not a camera
+## observation and no campaign/practice service is loaded by this scene.
+
+const Route := preload("res://campaign/hist_01_frontages.gd")
+const CART_SPEED := 4.0
+const INSPECTION_WINDOW_M := 1.6
+
+@onready var _cart: Node3D = $Cart
+@onready var _camera: Camera3D = $Camera
+@onready var _register: Label = $HUD/Register
+@onready var _waypoint: Label = $HUD/Waypoint
+@onready var _status: Label = $HUD/Status
+var _sites: Array[Vector3] = []
+var _signs: Array[Label3D] = []
+var _visits: Dictionary = {}
+var _materials: Dictionary = {}
+
+
+func _ready() -> void:
+	for frontage: Array in Route.FRONTAGES:
+		_sites.append(Route.local_position(frontage))
+	_build_route()
+	_build_cart()
+	_follow_cart()
+
+
+func _physics_process(delta: float) -> void:
+	var direction := _drive_intent()
+	if direction == 0:
+		return
+	var next_x := clampf(_cart.position.x + direction * CART_SPEED * delta,
+		_sites.front().x - 6.0, _sites.back().x + 6.0)
+	if next_x != _cart.position.x:
+		_cart.position.x = next_x
+		_follow_cart()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or event.echo:
+		return
+	match event.physical_keycode:
+		KEY_ESCAPE:
+			get_viewport().set_input_as_handled()
+			get_tree().change_scene_to_file("res://campaign/story_briefing.tscn")
+		KEY_SPACE:
+			get_viewport().set_input_as_handled()
+			_inspect()
+
+
+func _drive_intent() -> int:
+	var west := Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	var east := Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
+	return int(east) - int(west)
+
+
+func _closest_frontage() -> int:
+	var best := 0
+	for i in range(1, _sites.size()):
+		if absf(_cart.position.x - _sites[i].x) < absf(_cart.position.x - _sites[best].x):
+			best = i
+	return best
+
+
+func _follow_cart() -> void:
+	_camera.position = _cart.position + Vector3(-6.3, 3.8, 6.6)
+	_camera.look_at(_cart.position + Vector3(5.3, 1.5, -4.0))
+	var nearest := _closest_frontage()
+	var offset := _sites[nearest].x - _cart.position.x
+	var side := "east" if offset > 0.0 else "west"
+	_waypoint.text = "Nearest: frontage %02d · %s" % [nearest + 1,
+		"in inspection range" if absf(offset) <= INSPECTION_WINDOW_M else "%.1f m %s" % [absf(offset), side]]
+
+
+func _inspect() -> void:
+	var i := _closest_frontage()
+	if _drive_intent() != 0:
+		_status.text = "Stop the cart before inspecting a frontage."
+	elif absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
+		_status.text = "Move alongside a numbered frontage to inspect it."
+	elif _visits.has(Route.FRONTAGES[i][0]):
+		_status.text = "Frontage %02d already inspected. No photo was taken." % (i + 1)
+	else:
+		_visits[Route.FRONTAGES[i][0]] = true
+		_signs[i].modulate = Color("#93e4b6")
+		_register.text = "Recon visits: %d / %d" % [_visits.size(), _sites.size()]
+		_status.text = "Frontage %02d inspected. No photo was taken." % (i + 1)
+		if _visits.size() == _sites.size():
+			_status.text = "All frontages inspected. This is recon only; no survey product was delivered."
+
+
+func _build_route() -> void:
+	var world := WorldEnvironment.new()
+	world.environment = Environment.new()
+	world.environment.background_mode = Environment.BG_COLOR
+	world.environment.background_color = Color("#a4bbbf")
+	world.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	world.environment.ambient_light_color = Color("#e7e5df")
+	world.environment.ambient_light_energy = 0.52
+	world.environment.fog_enabled = true
+	world.environment.fog_light_color = Color("#b7c5c3")
+	world.environment.fog_density = 0.005
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-46, -33, 0)
+	sun.light_color = Color("#fff0ce")
+	sun.light_energy = 0.68
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 72.0
+	add_child(sun)
+	var span: float = _sites.back().x - _sites.front().x
+	var midpoint: float = (_sites.front().x + _sites.back().x) * 0.5
+	_box(self, Vector3(midpoint, -0.33, -1.0), Vector3(span + 135.0, 0.50, 165), Color("#817a6e"))
+	_box(self, Vector3(midpoint, -0.22, 0.2), Vector3(span + 70.0, 0.4, 17), Color("#54575b"))
+	_box(self, Vector3(midpoint, 0, -3.78), Vector3(span + 70.0, 0.24, 2.6), Color("#8d877b"))
+	_box(self, Vector3(midpoint, 0.02, 4.2), Vector3(span + 70.0, 0.09, 0.14), Color("#c1a879"))
+	var walls := [Color("#b88d70"), Color("#969e9c"), Color("#c4a678"), Color("#a48775"),
+		Color("#b4aca1")]
+	for i in _sites.size():
+		var site := _sites[i]
+		var height := 5.0 + float((i * 7) % 4) * 0.85
+		_box(self, Vector3(site.x, height * 0.5, site.z - 3.1), Vector3(9.9, height, 6.1), walls[i % walls.size()])
+		_box(self, Vector3(site.x, height, site.z - 2.98), Vector3(9.94, 0.22, 6.32), Color("#514943"))
+		_box(self, Vector3(site.x, 2.8, site.z + 0.05), Vector3(9.8, 0.23, 0.30), Color("#5d534c"))
+		_box(self, Vector3(site.x + 1.6, 1.34, site.z + 0.014), Vector3(2.05, 2.45, 0.14), Color("#57605b"))
+		_box(self, Vector3(site.x - 2.4, 1.6, site.z + 0.017), Vector3(2.65, 1.45, 0.15), Color("#37464c"))
+		_box(self, Vector3(site.x - 2.4, 1.6, site.z + 0.10), Vector3(0.07, 1.44, 0.05), Color("#b8aa91"))
+		_box(self, Vector3(site.x - 2.4, 1.42, site.z + 0.103), Vector3(2.65, 0.07, 0.05), Color("#b8aa91"))
+		_box(self, Vector3(site.x + 1.6, 0.13, site.z + 0.21), Vector3(2.19, 0.19, 0.54), Color("#a29482"))
+		_box(self, Vector3(site.x + 4.9, 0.126, site.z + 1.28), Vector3(0.044, 0.012, 2.45), Color("#777368"))
+		if i % 4 == 0:
+			var lamppost := Vector3(site.x + 4.0, 0, -2.70)
+			_box(self, lamppost + Vector3(0, 1.79, 0), Vector3(0.12, 3.36, 0.12), Color("#3c4949"))
+			_box(self, lamppost + Vector3(0, 3.46, 0.28), Vector3(0.13, 0.12, 0.62), Color("#3c4949"))
+			_box(self, lamppost + Vector3(0, 3.43, 0.55), Vector3(0.21, 0.12, 0.34), Color("#b6ad8f"))
+		for column: float in [-3.35, -1.1, 1.1, 3.35]:
+			_box(self, Vector3(site.x + column, height - 1.2, site.z + 0.027),
+				Vector3(1.12, 1.37, 0.10), Color("#39464c"))
+			_box(self, Vector3(site.x + column, height - 1.89, site.z + 0.029),
+				Vector3(1.23, 0.11, 0.22), Color("#d5bd9a"))
+		var marker := Label3D.new()
+		marker.text = "%02d" % (i + 1)
+		marker.font_size = 48
+		marker.pixel_size = 0.015
+		marker.outline_size = 13
+		marker.modulate = Color("#ffe2a4")
+		marker.position = site + Vector3(0.0, 1.1, 0.20)
+		add_child(marker)
+		_signs.append(marker)
+		_box(self, Vector3(site.x, 0.005, -1.2), Vector3(0.9, 0.01, 0.14), Color("#dbbe77"))
+
+
+func _build_cart() -> void:
+	var wood := Color("#78583d")
+	var trim := Color("#a37b51")
+	_box(_cart, Vector3(0, 0.33, 0), Vector3(1.22, 0.14, 0.78), wood)
+	for z: float in [-0.38, 0.38]:
+		_box(_cart, Vector3(0, 0.51, z), Vector3(1.25, 0.28, 0.08), trim)
+		_box(_cart, Vector3(0.70, 0.38, z), Vector3(0.60, 0.07, 0.06), wood)
+		var wheel := MeshInstance3D.new()
+		var tire := CylinderMesh.new()
+		tire.top_radius = 0.26
+		tire.bottom_radius = 0.26
+		tire.height = 0.075
+		wheel.mesh = tire
+		wheel.rotation_degrees.x = 90.0
+		wheel.position = Vector3(0.03, 0.27, z * 1.23)
+		wheel.material_override = _material(Color("#282829"))
+		_cart.add_child(wheel)
+		_box(_cart, Vector3(0.03, 0.27, z * 1.31), Vector3(0.11, 0.11, 0.06), trim)
+	_box(_cart, Vector3(-0.55, 0.48, 0), Vector3(0.08, 0.24, 0.74), wood)
+
+
+func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+	var shape := BoxMesh.new()
+	shape.size = size
+	var node := MeshInstance3D.new()
+	node.mesh = shape
+	node.material_override = _material(color)
+	node.position = at
+	parent.add_child(node)
+
+
+func _material(color: Color) -> StandardMaterial3D:
+	if not _materials.has(color):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = color
+		material.roughness = 0.93
+		_materials[color] = material
+	return _materials[color]

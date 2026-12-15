@@ -10,6 +10,7 @@ var _saved_sleep_usec := 0
 
 func _ready() -> void:
 	_back.pressed.connect(_leave)
+	$Center/Content/Recon.pressed.connect(_open_recon)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -40,3 +41,7 @@ func _exit_tree() -> void:
 		return
 	OS.low_processor_usage_mode = false
 	OS.low_processor_usage_mode_sleep_usec = _saved_sleep_usec
+
+
+func _open_recon() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_01_recon.tscn")
