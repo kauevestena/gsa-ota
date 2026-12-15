@@ -21,6 +21,10 @@ func _run() -> void:
 		_fail("57-degree pinhole projection/ENU sign or units changed")
 		return
 	print("GSA_OTA_HIST01_OPTICAL_POSE_PASS")
+	if not _tilted_projection_witness():
+		_fail("Tilt sign, pixels or unchanged optical centre differs from Gate A projection")
+		return
+	print("GSA_OTA_HIST01_PITCH_PROJECTION_PASS")
 	if DisplayServer.get_name() == "headless":
 		if not _capacity_witness():
 			_fail("A full camera roll modified/evicted an observation")
@@ -160,6 +164,9 @@ func _run() -> void:
 			or register.text != "Recon visits: 0 / 20" or count.text != "Raw photos: 3":
 		_fail("Reviewing or closing the roll added visits or captures")
 		return
+	if not await _native_tilt_witness(before_review[2], preview, cart):
+		_fail("Upward render must expose real upper material and preserve the level view")
+		return
 	if DirAccess.get_files_at("user://") != files:
 		_fail("Preview must not create a save or write the image to disk")
 		return
@@ -175,7 +182,84 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
 	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
+	print("GSA_OTA_HIST01_TILT_RENDER_PASS")
 	quit()
+
+
+func _native_tilt_witness(level: Dictionary, preview: Control, cart: Node3D) -> bool:
+	var parked := cart.position
+	var calibration: Label = preview.get_node("Calibration")
+	var heading: Label = preview.get_node("Heading")
+	await _tap(KEY_T)
+	await _tap(KEY_C)
+	await _wait_photo(preview)
+	var tilted: Dictionary = current_scene.camera_observation_at(3)
+	if not preview.visible or tilted.is_empty() or tilted.png == level.png \
+			or tilted.metadata.pose.origin_enu_m != level.metadata.pose.origin_enu_m \
+			or tilted.metadata.intrinsics_px != level.metadata.intrinsics_px \
+			or tilted.metadata.qc_status != "not_evaluated" or cart.position != parked \
+			or not calibration.text.contains("+26° up") or not heading.text.ends_with("02") \
+			or not _real_upper_material(level, tilted):
+		return false
+
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_T)
+	await _tap(KEY_C)
+	await _wait_photo(preview)
+	var restored: Dictionary = current_scene.camera_observation_at(4)
+	if not preview.visible or restored.is_empty() or restored.png != level.png \
+			or restored.metadata.pose != level.metadata.pose or not calibration.text.ends_with("level"):
+		return false
+	await _tap(KEY_LEFT)
+	if not calibration.text.ends_with("+26° up") or not heading.text.ends_with("02"):
+		return false
+	await _tap(KEY_ESCAPE)
+	return not preview.visible and cart.position == parked \
+		and current_scene.camera_observation_at(2) == level \
+		and current_scene.camera_observation_at(3) == tilted \
+		and current_scene.get_node("HUD/CaptureCount").text == "Raw photos: 5" \
+		and current_scene.get_node("HUD/Register").text == "Recon visits: 0 / 20"
+
+
+func _wait_photo(preview: Control) -> void:
+	for tick in range(15):
+		if preview.visible:
+			return
+		await process_frame
+
+
+func _real_upper_material(level: Dictionary, tilted: Dictionary) -> bool:
+	# These coordinates lie in the rendered upper window panel and adjoining
+	# masonry at the OTA adaptation of canonical facade_02. Neither point is
+	# a surveyed checkpoint, and these tests do not certify captured area.
+	var frontage: Array = Route.FRONTAGES[1]
+	var upper_window := [frontage[1] + 1.35, frontage[2] - 0.076, 106.35]
+	var upper_wall := [frontage[1] + 2.0, frontage[2] + 0.05, 106.35]
+	var k: Dictionary = tilted.metadata.intrinsics_px
+	if _project(k, level.metadata.pose, upper_window).x >= 0:
+		return false
+	var window := _project(k, tilted.metadata.pose, upper_window)
+	var wall := _project(k, tilted.metadata.pose, upper_wall)
+	var pixels := Image.new()
+	return window.x >= 0 and wall.x >= 0 and pixels.load_png_from_buffer(tilted.png) == OK \
+		and pixels.get_size() == Sensor.IMAGE_SIZE \
+		and pixels.get_pixelv(Vector2i(wall)).get_luminance() \
+			> pixels.get_pixelv(Vector2i(window)).get_luminance() + 0.08
+
+
+func _tilted_projection_witness() -> bool:
+	var pose := Sensor.pose_in_enu(Sensor.optical_pose(Vector3(30, 0, 0), 26.0))
+	var k := Sensor.optics()
+	var sine := sin(deg_to_rad(26.0))
+	var cosine := cos(deg_to_rad(26.0))
+	# At exactly 5 m north and 4.9 m up, derive the pixel independently
+	# using the rotated down and forward components from the pinned Gate A.
+	var expected_v: float = k.cy + k.fy * (5.0 * sine - 4.9 * cosine) / (5.0 * cosine + 4.9 * sine)
+	var measured := _project(k, pose, [500030, 7400005, 106.35])
+	return measured.distance_to(Vector2(320.0, expected_v)) < 0.001 \
+		and pose.origin_enu_m == Sensor.pose_in_enu(Sensor.optical_pose(Vector3(30, 0, 0))).origin_enu_m \
+		and absf(pose.forward_enu[1] - cosine) < 0.000001 \
+		and absf(pose.forward_enu[2] - sine) < 0.000001
 
 
 func _capacity_witness() -> bool:

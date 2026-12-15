@@ -9,6 +9,7 @@ const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const INSPECTION_WINDOW_M := 1.6
+const UPPER_PITCH_DEG := 26.0
 
 @onready var _cart: Node3D = $Cart
 @onready var _camera: Camera3D = $Camera
@@ -24,6 +25,7 @@ var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
 var _shot_pending := false
 var _roll := CaptureRoll.new()
 var _viewing := -1
+var _pitch_deg := 0.0
 
 
 func _ready() -> void:
@@ -70,6 +72,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_C:
 			get_viewport().set_input_as_handled()
 			_take_photo()
+		KEY_T:
+			get_viewport().set_input_as_handled()
+			_pitch_deg = UPPER_PITCH_DEG if _pitch_deg == 0.0 else 0.0
+			$HUD/Optic.text = "T: change aim   ·   Mount: " + _aim_label(_pitch_deg)
 		KEY_R:
 			get_viewport().set_input_as_handled()
 			if _roll.capture_count() > 0:
@@ -94,7 +100,7 @@ func _take_photo() -> void:
 		return
 
 	_shot_pending = true
-	var pose := RawImage.optical_pose(_cart.global_position)
+	var pose := RawImage.optical_pose(_cart.global_position, _pitch_deg)
 	var trigger := Time.get_ticks_usec()
 	var sensor := SubViewport.new()
 	sensor.size = RawImage.IMAGE_SIZE
@@ -139,9 +145,19 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	_viewing = index
 	$HUD/PhotoPreview/Image.texture = ImageTexture.create_from_image(pixels)
 	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage " + metadata.intended_frontage.right(2)
+	# A stored photo keeps its own orientation even after the cart is re-aimed.
+	var up_component: float = metadata.pose.forward_enu[2]
+	var captured_pitch := rad_to_deg(asin(clampf(up_component, -1.0, 1.0)))
+	$HUD/PhotoPreview/Calibration.text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · " + _aim_label(captured_pitch)
 	$HUD/PhotoPreview/Ordinal.text = "#%s · %d / %d" % [
 		metadata.capture_id.right(4), index + 1, _roll.capture_count()]
 	_photo_preview.show()
+
+
+
+func _aim_label(pitch: float) -> String:
+	var whole_deg := roundi(pitch)
+	return "level" if whole_deg == 0 else "%+d° up" % whole_deg
 
 
 func camera_observation() -> Dictionary:
