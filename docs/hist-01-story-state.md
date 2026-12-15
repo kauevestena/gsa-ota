@@ -83,6 +83,19 @@ create a receipt. These separate receipts are not serialized in the original
 raw PNG, the local protected copy, the practice saves or the campaign state.
 They clear with the cart session.
 
+Press `F` from the cart to inspect provisional lower-strip framing across the
+current live roll, then `F` or Esc to go back. The summary takes the union of
+whole candidate cells from successful shutters' temporary receipts. A retake
+can add a newly framed cell but cannot add the same cell twice. The list shows
+frontage groups with at least one candidate cell; it is not a list of
+independently detected frontages or the intended targets of shutters. For the
+[original area and frontage checks clarified by shared #26](https://github.com/kauevestena/gsa-spec/blob/6fbb5e2198336466813d4c9c09a2033d005ec730/specs/hist-01-image-coverage-conformance.md),
+actual valid images are required and a center-only valid photo can document
+a facade even without a complete cell. The framing summary does not apply
+those gates or the distinct [shared #27 valid-photo fraction](https://github.com/kauevestena/gsa-spec/blob/b5b131043cde849015a3adbe936652ad8be3a462/specs/hist-01-review-image-conformance.md).
+It neither reads protected copies nor saves a summary. Upper windows, visits
+and intended target labels do not add cells.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to

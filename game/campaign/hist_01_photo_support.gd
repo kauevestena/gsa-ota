@@ -74,6 +74,29 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 	}
 
 
+## Only already-captured, current-profile receipts are supplied by the live roll.
+## Derive frontage groups from known cell IDs, not from intended target metadata.
+func summarize_receipts(receipts: Array[Dictionary]) -> Dictionary:
+	var authored: Dictionary = {}
+	for face: Dictionary in _faces:
+		for column in range(COLS):
+			authored["%s/%s/%d" % [PROFILE, face.id, column]] = face.id
+	var cells: Dictionary = {}
+	var frontages: Dictionary = {}
+	for receipt: Dictionary in receipts:
+		if receipt.get("support_profile") != PROFILE:
+			continue
+		for id: String in receipt.candidate_cell_ids:
+			if authored.has(id):
+				cells[id] = true
+				frontages[authored[id]] = true
+	var cell_ids := cells.keys()
+	var frontage_ids := frontages.keys()
+	cell_ids.sort()
+	frontage_ids.sort()
+	return {"candidate_cell_ids": cell_ids, "frontages_with_candidates": frontage_ids}
+
+
 func first_blocker(from: Vector3, to: Vector3, target: String) -> String:
 	var ray_bounds := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
 	for box: Dictionary in _boxes:

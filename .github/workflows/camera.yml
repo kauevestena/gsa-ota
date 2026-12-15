@@ -71,6 +71,7 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0' evidence/hist-01-photo-support.log
           grep -Fxq GSA_OTA_HIST01_NATIVE_SETBACK_PASS evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0' evidence/hist-01-photo-support.log
       - name: Verify the surveyor is dressed on the first rendered Street frame
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

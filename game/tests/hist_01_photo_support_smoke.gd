@@ -51,7 +51,7 @@ func _run() -> void:
 		return
 	await _drive(54)
 	await _tap(KEY_SPACE)
-	if not current_scene.photo_support_at(0).is_empty() \
+	if not await _summary_is(0, []) or not current_scene.photo_support_at(0).is_empty() \
 			or current_scene.get_node("HUD/Register").text != "Recon visits: 1 / 20":
 		_fail("Recon credited photo evidence")
 		return
@@ -67,12 +67,13 @@ func _run() -> void:
 		quit()
 		return
 
-	var counts := [3, 4, 0]
+	var counts := [3, 3, 4, 0]
+	var unique_counts := [3, 3, 4, 4]
 	var saved := []
-	for i in range(3):
-		if i == 1:
+	for i in range(4):
+		if i == 2:
 			await _drive(21)
-		elif i == 2:
+		elif i == 3:
 			await _tap(KEY_T)
 		await _tap(KEY_C)
 		for tick in range(15):
@@ -92,18 +93,27 @@ func _run() -> void:
 			_fail("A caller can mutate the stored receipt")
 			return
 		await _tap(KEY_ESCAPE)
+		if i == 1:
+			var first: Dictionary = current_scene.camera_observation_at(0)
+			if first.png != photo.png or first.metadata.capture_id == photo.metadata.capture_id:
+				_fail("Stationary retake did not get a distinct ID for the same pixels")
+				return
+		if not await _summary_is(unique_counts[i], ["facade_01"]) \
+				or current_scene.camera_observation_at(i) != photo:
+			_fail("Opening the live framing summary changed a raw record or miscounted shot %d" % i)
+			return
 	# Reopen the exact same latest live photo twice, then navigate to
 	# two previous images. The display may reuse a texture only when both
 	# its actual PNG pixels and its same-shot receipt still match.
 	for repeat in range(2):
 		await _tap(KEY_R)
-		if not _review_matches(preview, current_scene.camera_observation_at(2), 0):
+		if not _review_matches(preview, current_scene.camera_observation_at(3), 0):
 			_fail("Reopening the same live photo mismatched its image or receipt")
 			return
 		await _tap(KEY_ESCAPE)
 	await _tap(KEY_R)
 	await _tap(KEY_LEFT)
-	if not _review_matches(preview, current_scene.camera_observation_at(1), 4):
+	if not _review_matches(preview, current_scene.camera_observation_at(2), 4):
 		_fail("Review did not show the recentered photo's image and unchanged receipt")
 		return
 	await _tap(KEY_LEFT)
@@ -111,21 +121,87 @@ func _run() -> void:
 		_fail("Review did not show the clipped photo's image and unchanged receipt")
 		return
 	await _tap(KEY_ESCAPE)
-	for i in range(3):
+	for i in range(4):
 		if current_scene.photo_support_at(i) != saved[i]:
 			_fail("Closing review changed a receipt")
 			return
 	if current_scene.get_node("HUD/Register").text != "Recon visits: 1 / 20" \
-			or current_scene.get_node("HUD/CaptureCount").text != "Raw photos: 3" \
+			or current_scene.get_node("HUD/CaptureCount").text != "Raw photos: 4" \
 			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
 		_fail("Review changed counts or wrote to local custody")
 		return
 	if not await _native_setback(preview, saved[0]):
 		_fail("Native backing off did not recover framing at smaller pixel scale")
 		return
+	# Proof across a second real frontage, then new visit session with a
+	# previously protected batch. Neither a browse nor a fresh roll imports it.
+	await _drive(171)
+	await _tap(KEY_C)
+	for tick in range(15):
+		if preview.visible:
+			break
+		await process_frame
+	var other: Dictionary = current_scene.photo_support_at(5)
+	if not preview.visible or other.is_empty() or other.candidate_cell_ids.size() != 4:
+		_fail("Second frontage did not make an actual wide lower-strip receipt")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _summary_is(8, ["facade_01", "facade_02"]) \
+			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != directories:
+		_fail("Current-roll union failed across frontages or wrote to custody")
+		return
+	await _tap(KEY_U)
+	if not current_scene.get_node("HUD/Status").text.contains("protected"):
+		_fail("Explicit local copy did not protect the roll")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING):
+		_fail("Couldn't leave the cart after protecting")
+		return
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RECON) or not await _summary_is(0, []):
+		_fail("A fresh cart session inherited prior live framing")
+		return
+	await _tap(KEY_O)
+	if not current_scene.get_node("HUD/CustodyView").visible:
+		_fail("Previously protected copy not visible")
+		return
+	await _tap(KEY_F)
+	if current_scene.get_node("HUD/RollSummary").visible:
+		_fail("Live summary is not a protected album view")
+		return
+	await _tap(KEY_ESCAPE)
+	if not await _summary_is(0, []):
+		_fail("Reading an album populated the live summary")
+		return
+	print("GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0")
 	print("GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0")
 	print("GSA_OTA_HIST01_NATIVE_SETBACK_PASS")
 	quit()
+
+
+func _summary_is(count: int, groups: Array) -> bool:
+	var summary := current_scene.get_node("HUD/RollSummary") as Control
+	var data: Dictionary = current_scene.current_roll_framing()
+	var cart: Node3D = current_scene.get_node("Cart")
+	var parked := cart.position
+	await _tap(KEY_F)
+	if not summary.visible or summary.get_node("Count").text != "Unique candidate cells: %d" % count \
+			or data.frontages_with_candidates != groups or data.candidate_cell_ids.size() != count:
+		return false
+	var group_label: String = summary.get_node("FrontageIds").text
+	if (groups.is_empty() and group_label.contains("facade_")) \
+			or (not groups.is_empty() and group_label != "     ".join(groups)):
+		return false
+	# While the summary has control, W and S never move the cart. A held
+	# S cannot start driving after F closes it, either.
+	_key(KEY_S, true)
+	await _tap(KEY_F)
+	await physics_frame
+	_key(KEY_S, false)
+	await physics_frame
+	return not summary.visible and cart.position == parked and current_scene.current_roll_framing() == data
 
 
 func _paved_bounds() -> bool:
@@ -147,7 +223,7 @@ func _native_setback(preview: Control, original_receipt: Dictionary) -> bool:
 	_key(KEY_S, true)
 	await _tap(KEY_C)
 	_key(KEY_S, false)
-	if not current_scene.camera_observation_at(3).is_empty() or not current_scene.photo_support_at(3).is_empty():
+	if not current_scene.camera_observation_at(4).is_empty() or not current_scene.photo_support_at(4).is_empty():
 		return false
 	await _drive(45, KEY_S)
 	await _tap(KEY_C)
@@ -155,8 +231,8 @@ func _native_setback(preview: Control, original_receipt: Dictionary) -> bool:
 		if preview.visible:
 			break
 		await process_frame
-	var far: Dictionary = current_scene.camera_observation_at(3)
-	var receipt: Dictionary = current_scene.photo_support_at(3)
+	var far: Dictionary = current_scene.camera_observation_at(4)
+	var receipt: Dictionary = current_scene.photo_support_at(4)
 	if not preview.visible or far.is_empty() or not _strip(receipt, 4):
 		return false
 	var before: Dictionary = near.metadata
