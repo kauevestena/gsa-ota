@@ -52,4 +52,19 @@ text = "Practice yard · Ordinary"
 
 [node name="Calm" type="Button" parent="Center/Content"]
 layout_mode = 2
+focus_next = NodePath("../../../StoryBriefing")
 text = "Practice yard · Calm"
+
+[node name="StoryBriefing" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -185.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 51.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../Center/Content/Calm")
+text = "Story briefing"

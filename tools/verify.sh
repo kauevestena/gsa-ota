@@ -37,6 +37,8 @@ run() {
 run import.log "$godot" --headless --path "$root/game" --editor --import
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
+run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
+grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
   "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
