@@ -89,3 +89,33 @@ reservation or manifest and does not register custody or grant credit.
 ```sh
 godot --headless --path game --script res://tests/hist_01_pending_batch_smoke.gd
 ```
+
+## One assigned custody publication (isolated engineering proof)
+
+This proof accepts a typed pending batch linked to its still-active issuer
+and the exact committed #429 assignment, with an explicit existing trusted
+disposable storage directory separate from game project and user data.
+It can publish **one** batch in that isolated assignment namespace. This is
+not a gameplay batch limit, a live workflow, or a stable live-storage migration
+plan. No Scout album, U/O flow, campaign slot, Office or camera format changes.
+
+The exclusive directory creator writes a bounded staged file, verifies it
+through the reopen decoder, rechecks the active assignment, then renames
+within that directory. The terminal checksum covers the exact ordered payload,
+including assignment identity and unique observation metadata and PNGs. A
+reader derives the registration from that verified terminal, not a separate
+index, unverified stage or saved flag. Exact same-order retry returns the same
+receipt without a write; a different order or subset cannot replace it. Equal
+PNG bytes from distinct issued exposures are allowed.
+
+An interruption before rename, or write failure after reservation, never
+registers; there is no takeover or cleanup. After successful rename, a new
+reader verifies the same artifact independently. This tests local atomic
+publication by cooperating processes on Linux, not fsync/power-loss durability,
+concurrent transitions out of the immutable active-start state, hostile writers,
+or authentication of imagery. No QC, privacy, delivery, payout or progression
+is evaluated.
+
+```sh
+godot --headless --path game --script res://tests/hist_01_assigned_commit_smoke.gd
+```
