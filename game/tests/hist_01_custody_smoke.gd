@@ -76,6 +76,28 @@ func _restore_phase() -> bool:
 			or Store.offload(shortened, VAULT).status != "invalid":
 		return false
 
+	# The already-validated readback must reject a different complete
+	# body, even if the file's own digest, schema and data are all valid.
+	var folder := FIXTURE + "/readback"
+	var stage_path := folder.path_join(".incoming")
+	var a := _fixture(6)
+	var a_bytes := var_to_bytes({"schema": Store.SCHEMA, "records": a})
+	var b_bytes := var_to_bytes({"schema": Store.SCHEMA, "records": _fixture(7)})
+	var a_digest := _digest(a_bytes)
+	var b_digest := _digest(b_bytes)
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(stage_path)) != OK \
+			or not _put_bytes(stage_path.path_join("raw-%s.bin" % a_digest), a_bytes) \
+			or Store._read(stage_path, a_bytes).records != a \
+			or Store._read(stage_path, b_bytes).status != "corrupt" \
+			or DirAccess.remove_absolute(ProjectSettings.globalize_path(stage_path.path_join("raw-%s.bin" % a_digest))) != OK:
+		return false
+	# A mismatched staged pathname digest must not allow an atomic
+	# publication. This uses a test-only folder outside the main fixture.
+	var rejected := Store._commit(ProjectSettings.globalize_path(folder),
+		ProjectSettings.globalize_path(stage_path), a_bytes, b_digest)
+	if rejected.status != "write_failed" or not Store.slots(folder).is_empty():
+		return false
+
 	var stage := VAULT + "/.incoming"
 	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(stage)) != OK \
 			or not _put_bytes(stage + "/partial.bin", PackedByteArray([1, 2, 3])):
