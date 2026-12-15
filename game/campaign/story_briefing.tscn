@@ -22,7 +22,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(630, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 7
 
 [node name="BoardTitle" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -46,6 +46,12 @@ text = "HIST-01 · Commerce Street Facades"
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 text = "City Hall · Old Center"
+
+[node name="Greeting" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "Dona Clara: “Fresh coffee is brewed and contracts are posted.”"
+autowrap_mode = 3
 
 [node name="Brief" type="Label" parent="Center/Content"]
 layout_mode = 2
