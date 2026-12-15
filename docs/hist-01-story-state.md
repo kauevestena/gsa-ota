@@ -31,7 +31,16 @@ not shown because the current recon cart does not implement it.
 `C` while stopped previews a simulated 640 × 360 image rendered from the
 actual scene at the cart's 1.45 m mount. Press `T` to switch between level
 and a +26° upward view of the upper frontage. This changes the optical
-orientation, not the cart baseline, focal length or target. The pose recorded
+orientation, not the cart baseline, focal length or target. Press `Q`/`E`
+while stopped to turn the lens west/east in 15° steps, from 15° west through
+north to 15° east. The lens turns in place around the existing optical center,
+including when pitched. The stored ENU axes describe the actual view; the
+station, optics and intended frontage are unchanged. Turning toward a clipped
+edge and taking a new shot can record more of the facade, but it does not
+create a second camera station, parallax, calibration or quality credit.
+This is a framing interaction for the existing simulation; the original
+[camera geometry](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Core/Sensors/Camera/CameraMountEstimate.cs)
+also treats the mounting transform separately from the body trajectory. The pose recorded
 with each photo is also used to label it when reviewed. The sensor faces north
 and keeps the chase HUD, cart and recon tags out of the image. Select `R` from the cart to
 review the latest image, and Left/Right to browse older captures. In preview,

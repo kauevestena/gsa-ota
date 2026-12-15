@@ -63,7 +63,7 @@ horizontal_alignment = 2
 [node name="Optic" type="Label" parent="HUD"]
 offset_left = 16.0
 offset_top = 101.0
-text = "T: change aim   ·   Mount: level"
+text = "Q/E: yaw   T: pitch   ·   N, level"
 
 [node name="Setback" type="Label" parent="HUD"]
 offset_left = 305.0
