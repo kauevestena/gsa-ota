@@ -1,8 +1,11 @@
 extends Node3D
 ## Reconnaissance on the original line of frontages. A visit is not a camera
-## observation and no campaign/practice service is loaded by this scene.
+## observation. The cart optic can preview raw pixels but this scene never loads
+## a campaign/practice service or evaluates a survey product.
 
 const Route := preload("res://campaign/hist_01_frontages.gd")
+const RawImage := preload("res://campaign/hist_01_raw_image.gd")
+const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const INSPECTION_WINDOW_M := 1.6
 
@@ -11,10 +14,13 @@ const INSPECTION_WINDOW_M := 1.6
 @onready var _register: Label = $HUD/Register
 @onready var _waypoint: Label = $HUD/Waypoint
 @onready var _status: Label = $HUD/Status
+@onready var _photo_preview: ColorRect = $HUD/PhotoPreview
 var _sites: Array[Vector3] = []
 var _signs: Array[Label3D] = []
 var _visits: Dictionary = {}
 var _materials: Dictionary = {}
+var _shot_pending := false
+var _photo: RefCounted
 
 
 func _ready() -> void:
@@ -26,6 +32,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if _shot_pending or _photo_preview.visible:
+		return
 	var direction := _drive_intent()
 	if direction == 0:
 		return
@@ -39,6 +47,11 @@ func _physics_process(delta: float) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
+	if _photo_preview.visible or _shot_pending:
+		get_viewport().set_input_as_handled()
+		if _photo_preview.visible and event.physical_keycode in [KEY_C, KEY_ESCAPE]:
+			_photo_preview.hide()
+		return
 	match event.physical_keycode:
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
@@ -46,6 +59,59 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			get_viewport().set_input_as_handled()
 			_inspect()
+		KEY_C:
+			get_viewport().set_input_as_handled()
+			_preview_photo()
+
+
+func _preview_photo() -> void:
+	var i := _closest_frontage()
+	if _drive_intent() != 0:
+		_status.text = "Stop the cart before taking a photo."
+		return
+	if absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
+		_status.text = "Move alongside a numbered frontage before taking a photo."
+		return
+	if DisplayServer.get_name() == "headless":
+		_status.text = "Photo preview requires a rendered game window."
+		return
+
+	_shot_pending = true
+	var pose := RawImage.optical_pose(_cart.global_position)
+	var trigger := Time.get_ticks_usec()
+	var sensor := SubViewport.new()
+	sensor.size = RawImage.IMAGE_SIZE
+	sensor.world_3d = get_world_3d()
+	sensor.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	sensor.gui_disable_input = true
+	add_child(sensor)
+
+	var optic := Camera3D.new()
+	optic.keep_aspect = Camera3D.KEEP_HEIGHT
+	optic.fov = RawImage.FOV_Y_DEG
+	optic.cull_mask = 1  # Actual world surfaces, without recon markers or cart.
+	sensor.add_child(optic)
+	optic.global_transform = pose
+	optic.make_current()
+	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+
+	var pixels := sensor.get_texture().get_image()
+	_photo = RawImage.from_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	sensor.queue_free()
+	_shot_pending = false
+	if _photo == null:
+		_status.text = "No rendered photograph was available. Nothing was recorded."
+		return
+
+	$HUD/PhotoPreview/Image.texture = ImageTexture.create_from_image(pixels)
+	$HUD/PhotoPreview/Heading.text = "Simulated raw image · frontage %02d" % (i + 1)
+	_photo_preview.show()
+	_status.text = "Raw image preview only. Visits, quality and delivery are unchanged."
+
+
+func camera_observation() -> Dictionary:
+	return {} if _photo == null else _photo.snapshot()
 
 
 func _drive_intent() -> int:
@@ -140,6 +206,7 @@ func _build_route() -> void:
 				Vector3(1.23, 0.11, 0.22), Color("#d5bd9a"))
 		var marker := Label3D.new()
 		marker.text = "%02d" % (i + 1)
+		marker.layers = RECON_DISPLAY_LAYER
 		marker.font_size = 48
 		marker.pixel_size = 0.015
 		marker.outline_size = 13
@@ -163,12 +230,15 @@ func _build_cart() -> void:
 		tire.bottom_radius = 0.26
 		tire.height = 0.075
 		wheel.mesh = tire
+		wheel.layers = RECON_DISPLAY_LAYER
 		wheel.rotation_degrees.x = 90.0
 		wheel.position = Vector3(0.03, 0.27, z * 1.23)
 		wheel.material_override = _material(Color("#282829"))
 		_cart.add_child(wheel)
 		_box(_cart, Vector3(0.03, 0.27, z * 1.31), Vector3(0.11, 0.11, 0.06), trim)
 	_box(_cart, Vector3(-0.55, 0.48, 0), Vector3(0.08, 0.24, 0.74), wood)
+	_box(_cart, Vector3(0, 0.95, 0), Vector3(0.055, 0.9, 0.055), Color("#535858"))
+	_box(_cart, Vector3(0, RawImage.MOUNT_HEIGHT_M, 0), Vector3(0.20, 0.11, 0.14), Color("#282829"))
 
 
 func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
@@ -176,6 +246,8 @@ func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
 	shape.size = size
 	var node := MeshInstance3D.new()
 	node.mesh = shape
+	if parent == _cart:
+		node.layers = RECON_DISPLAY_LAYER
 	node.material_override = _material(color)
 	node.position = at
 	parent.add_child(node)

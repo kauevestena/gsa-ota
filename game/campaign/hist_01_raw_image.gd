@@ -1,0 +1,68 @@
+extends RefCounted
+## An immutable, volatile raw image and its acquisition metadata. Nothing here
+## evaluates scientific quality, privacy, or eligibility for a story delivery.
+
+const Frame := preload("res://science/map_frame.gd")
+const Route := preload("res://campaign/hist_01_frontages.gd")
+const IMAGE_SIZE := Vector2i(640, 360)
+const FOV_Y_DEG := 57.0
+const MOUNT_HEIGHT_M := 1.45
+const PROFILE := "ota-hist01-pinhole-v1"
+
+var _png := PackedByteArray()
+var _metadata: Dictionary = {}
+
+
+static func optics() -> Dictionary:
+	var focal_px := IMAGE_SIZE.y * 0.5 / tan(deg_to_rad(FOV_Y_DEG * 0.5))
+	return {"width": IMAGE_SIZE.x, "height": IMAGE_SIZE.y,
+		"fx": focal_px, "fy": focal_px, "cx": IMAGE_SIZE.x * 0.5, "cy": IMAGE_SIZE.y * 0.5,
+		"k1": 0.0, "k2": 0.0}
+
+
+static func optical_pose(cart: Vector3) -> Transform3D:
+	# Godot -Z looks north from the cart; optic never aims at feature truth.
+	return Transform3D(Basis.IDENTITY, cart + Vector3.UP * MOUNT_HEIGHT_M)
+
+
+static func pose_in_enu(transform: Transform3D) -> Dictionary:
+	return {
+		"origin_enu_m": Array(Frame.to_enu(transform.origin, PackedFloat64Array(Route.ORIGIN_ENU))),
+		"right_enu": _enu_axis(transform.basis.x),
+		"down_enu": _enu_axis(-transform.basis.y),
+		"forward_enu": _enu_axis(-transform.basis.z),
+	}
+
+
+static func from_render(image: Image, captured_pose: Transform3D,
+		intended_frontage: String, trigger_usec: int) -> RefCounted:
+	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE:
+		return null
+	var bytes := image.save_png_to_buffer()
+	if bytes.is_empty():
+		return null
+	var record := new()
+	record._png = bytes
+	record._metadata = {
+		"schema": "gsa-ota-hist01-raw-image/1",
+		"contract_id": "contract_hist_01",
+		"camera_profile": PROFILE,
+		"weather": "dry_day",
+		"source": "simulation_scene_renderer",
+		"intended_frontage": intended_frontage,
+		"trigger_monotonic_usec": trigger_usec,
+		"intrinsics_px": optics(),
+		"pose": pose_in_enu(captured_pose),
+		"pose_provenance": "ideal_simulation_mount_not_a_gnss_measurement",
+		"qc_status": "not_evaluated",
+		"privacy_status": "not_evaluated",
+	}
+	return record
+
+
+func snapshot() -> Dictionary:
+	return {"metadata": _metadata.duplicate(true), "png": _png.duplicate()}
+
+
+static func _enu_axis(v: Vector3) -> Array[float]:
+	return [v.x, -v.z, v.y]
