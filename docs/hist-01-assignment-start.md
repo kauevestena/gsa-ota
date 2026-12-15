@@ -36,3 +36,32 @@ godot --headless --path game --script res://tests/hist_01_assignment_start_smoke
 
 See the shared [HIST-01 handoff](https://github.com/kauevestena/gsa-spec/blob/99dc5020fab9f083a6dac724eed64a0e3e1c8ad1/specs/progression.md#hist-01--commerce-street-facades--adaptation-handoff-proposed)
 and the original [dispatch-to-acceptance flow](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/SaoDatumTablet.cs#L387-L487).
+
+
+## Field capture provenance (isolated)
+
+`hist_01_assignment_capture.gd` opens only from a committed active start slot.
+It issues at most one outstanding, single-use shutter lease before a draw.
+The same acquisition context must finish that lease and must still see the
+exact committed identity. Invalid frames, cancellation, another context and
+an assignment change cannot reuse a lease. The adapter is not connected to
+a scene. A future assigned route must own both the fresh viewport request
+and readback and pass only that readback to the armed shutter. The adapter
+cannot infer when an arbitrary image was produced from its pixels or hash.
+
+The read-only snapshot has schema `gsa-ota-hist01-assignment-capture/1`,
+`mission`, `contract`, `variant`, `assignment_id`, an opaque
+`observation_id` (separate from the PNG digest), and the nested optical
+`raw` snapshot. The optical format and existing free Scout and protected
+album schemas stay unchanged. The enclosing receipt and the distinct
+assigned capture ID keep it out of the existing free-scouting vault.
+No snapshot, archive or old photo is imported or reclassified. A receipt
+records acquisition provenance only, not protected custody, validity,
+privacy, coverage, delivery or payout.
+
+The isolated test uses synthetic image fixtures and disposable slots; it
+does not constitute a rendered route or native gameplay certification:
+
+```sh
+godot --headless --path game --script res://tests/hist_01_assignment_capture_smoke.gd
+```
