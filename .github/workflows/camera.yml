@@ -72,6 +72,14 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0' evidence/hist-01-photo-support.log
           grep -Fxq GSA_OTA_HIST01_NATIVE_SETBACK_PASS evidence/hist-01-photo-support.log
           grep -Fxq 'GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0' evidence/hist-01-photo-support.log
+          timeout 35s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --path game --script res://tests/story_briefing_smoke.gd 2>&1 | tee evidence/hist-01-control-lesson.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-control-lesson.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
       - name: Verify the surveyor is dressed on the first rendered Street frame
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

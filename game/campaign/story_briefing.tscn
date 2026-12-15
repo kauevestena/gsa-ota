@@ -22,7 +22,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(630, 0)
 layout_mode = 2
-theme_override_constants/separation = 15
+theme_override_constants/separation = 10
 
 [node name="BoardTitle" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -63,6 +63,11 @@ autowrap_mode = 3
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Scout Commerce Street"
+
+[node name="ControlLesson" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Try controls and an independent check"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
