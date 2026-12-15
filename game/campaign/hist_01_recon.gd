@@ -19,6 +19,7 @@ var _sites: Array[Vector3] = []
 var _signs: Array[Label3D] = []
 var _visits: Dictionary = {}
 var _materials: Dictionary = {}
+var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
 var _shot_pending := false
 var _photo: RefCounted
 
@@ -242,8 +243,11 @@ func _build_cart() -> void:
 
 
 func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
-	var shape := BoxMesh.new()
-	shape.size = size
+	var shape: BoxMesh = _box_shapes.get(size)
+	if shape == null:
+		shape = BoxMesh.new()
+		shape.size = size
+		_box_shapes[size] = shape
 	var node := MeshInstance3D.new()
 	node.mesh = shape
 	if parent == _cart:
