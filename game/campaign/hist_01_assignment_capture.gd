@@ -20,6 +20,7 @@ var _pose: Transform3D
 var _frontage: String
 var _trigger_usec: int
 var _issued: Dictionary = {}
+var _pending_origin := RefCounted.new()
 
 
 class Observation extends RefCounted:
@@ -35,6 +36,13 @@ class Observation extends RefCounted:
 class PendingBatch extends RefCounted:
 	var _header: Dictionary
 	var _observations: Array[Dictionary]
+	var _issuer: WeakRef
+	var _origin: RefCounted
+
+	func _from_active_issuer(active: Dictionary) -> bool:
+		var issuer: Variant = _issuer.get_ref() if _issuer != null else null
+		return issuer != null and _origin == issuer._pending_origin \
+			and issuer._assignment == active and issuer._same_active_assignment()
 
 	func snapshot() -> Dictionary:
 		var result := _header.duplicate(true)
@@ -141,6 +149,8 @@ func prepare_pending_batch(selection: Array) -> RefCounted:
 	# No source/lease mutation on either path. This is merely the immutable
 	# pending selection; publication and registration are explicitly absent.
 	var pending := PendingBatch.new()
+	pending._issuer = weakref(self)
+	pending._origin = _pending_origin
 	pending._header = {
 		"schema": PENDING_SCHEMA, "state": "pending_unprotected",
 		"mission": _assignment.mission, "contract": _assignment.contract,
