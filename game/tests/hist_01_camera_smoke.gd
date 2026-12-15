@@ -15,8 +15,19 @@ const RECON := "res://campaign/hist_01_recon.tscn"
 const PNG_HEADER := [137, 80, 78, 71, 13, 10, 26, 10]
 
 
+var _native_started_usec := 0
+
+
 func _initialize() -> void:
+	if DisplayServer.get_name() != "headless":
+		_native_started_usec = Time.get_ticks_usec()
 	_run.call_deferred()
+
+
+func _native_phase(phase: String) -> void:
+	# Use script-monotonic time, not the CI log collector's arrival time.
+	printerr("GSA_OTA_HIST01_CAMERA_PHASE %s %.3f ms" % [
+		phase, (Time.get_ticks_usec() - _native_started_usec) / 1000.0])
 
 
 func _run() -> void:
@@ -41,6 +52,7 @@ func _run() -> void:
 		print("GSA_OTA_HIST01_CAMERA_CAPACITY_PASS 64")
 		quit()
 		return
+	_native_phase("title_start")
 	var files := DirAccess.get_files_at("user://")
 	var directories := DirAccess.get_directories_at("user://")
 	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
@@ -184,6 +196,7 @@ func _run() -> void:
 	if native_receipt.is_empty():
 		_fail("Native explicit custody or exact local image review failed")
 		return
+	_native_phase("custody_verified_reentry_start")
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(BRIEFING):
 		_fail("Exiting the cart did not return to briefing")
@@ -202,6 +215,7 @@ func _run() -> void:
 		_fail("A new cart session failed to restore protected evidence without restoring the roll")
 		return
 	await _tap(KEY_ESCAPE)
+	_native_phase("custody_reentry_verified")
 	if not await _review_selection_witness(reopened):
 		_fail("Protected review selection changed source, crossed albums or altered raw evidence")
 		return
@@ -214,6 +228,7 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_CAMERA_RENDER_PASS 2")
 	print("GSA_OTA_HIST01_CAMERA_ROLL_PASS 3")
 	print("GSA_OTA_HIST01_TILT_RENDER_PASS")
+	_native_phase("before_quit")
 	quit()
 
 
@@ -223,11 +238,13 @@ func _review_selection_witness(desk: Control) -> bool:
 	var first := Store.load_slot(1)
 	if first.status != "verified" or first.records.size() != 5:
 		return false
+	_native_phase("selection_225_ticks_start")
 	_key(KEY_D, true)
 	for tick in range(225):
 		await physics_frame
 	_key(KEY_D, false)
 	await physics_frame
+	_native_phase("selection_225_ticks_end")
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
 	await _tap(KEY_C)
 	await _wait_photo(preview)
@@ -439,6 +456,7 @@ func _manual_revisit_witness(desk: Control, first: String, second: String) -> bo
 			or not label.text.contains("photo 0001") or cart.position != parked:
 		return false
 	await _tap(KEY_ESCAPE)
+	_native_phase("revisit_150_ticks_start")
 	_key(KEY_A, true)
 	for tick in range(150):
 		await physics_frame
@@ -446,6 +464,8 @@ func _manual_revisit_witness(desk: Control, first: String, second: String) -> bo
 	await physics_frame
 	if not label.text.contains("east along the cart route"):
 		return false
+	_native_phase("revisit_150_ticks_end")
+	_native_phase("revisit_186_ticks_start")
 	_key(KEY_D, true)
 	for tick in range(186):
 		await physics_frame
@@ -453,6 +473,7 @@ func _manual_revisit_witness(desk: Control, first: String, second: String) -> bo
 	await physics_frame
 	if not label.text.contains("west along the cart route"):
 		return false
+	_native_phase("revisit_186_ticks_end")
 	await _tap(KEY_O)
 	await _tap(KEY_UP)
 	await _tap(KEY_J)
@@ -533,7 +554,9 @@ func _offload_native(register: Label) -> String:
 	if Store.load_slot(1).records != before:
 		return ""
 	print("GSA_OTA_HIST01_MASK_NATIVE_PASS")
+	_native_phase("mask_verified")
 	await _tap(KEY_ESCAPE)
+	_native_phase("unavailable_custody_start")
 	if not await _unavailable_rgb_witness(desk):
 		return ""
 	for i in range(5):
