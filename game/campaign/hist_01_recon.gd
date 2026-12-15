@@ -15,6 +15,11 @@ const MAX_SETBACK_M := 6.0
 const INSPECTION_WINDOW_M := 1.6
 const UPPER_PITCH_DEG := 26.0
 const YAW_STEP_DEG := 15.0
+# Original tutorial-block office entrance and the city's horizontal curb approach.
+const OFFICE_ENTRY := ["office_entry", 500232.0, 7400005.0, 101.5]
+const OFFICE_APPROACH := ["office_approach", 500232.0, 7400003.5, 100.0]
+const OFFICE_RADIUS_M := 5.5
+
 
 @onready var _cart: Node3D = $Cart
 @onready var _camera: Camera3D = $Camera
@@ -41,12 +46,14 @@ var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
 var _revisit_source := ""
+var _office_approach := Route.local_position(OFFICE_APPROACH)
 
 
 func _ready() -> void:
 	for frontage: Array in Route.FRONTAGES:
 		_sites.append(Route.local_position(frontage))
 	_build_route()
+	_build_office_marker()
 	_configure_photo_geometry()
 	_build_cart()
 	_custody_view.revisit_requested.connect(_pin_revisit)
@@ -63,7 +70,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var move := direction.normalized() * CART_SPEED * delta
 	var next_x := clampf(_cart.position.x + move.x,
-		_sites.front().x - 6.0, _sites.back().x + 6.0)
+		_sites.front().x - 6.0, _office_approach.x)
 	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
 	if next_x != _cart.position.x or next_z != _cart.position.z:
 		_cart.position = Vector3(next_x, _cart.position.y, next_z)
@@ -453,12 +460,28 @@ func _follow_cart() -> void:
 	var side := "east" if offset > 0.0 else "west"
 	_waypoint.text = "Nearest: frontage %02d · %s" % [nearest + 1,
 		"in inspection range" if absf(offset) <= INSPECTION_WINDOW_M else "%.1f m %s" % [absf(offset), side]]
+	if _at_office():
+		_waypoint.text = "Office curb · Space: review"
+	elif _cart.position.x > _sites.back().x + INSPECTION_WINDOW_M:
+		var east := _office_approach.x - _cart.position.x
+		_waypoint.text = ("Office curb: %.1f m east" % east if east >= 3.0
+			else "Office curb: W to approach")
+
+
+
+func _at_office() -> bool:
+	var offset := Vector2(_cart.position.x - _office_approach.x, _cart.position.z - _office_approach.z)
+	return offset.length_squared() <= OFFICE_RADIUS_M * OFFICE_RADIUS_M
 
 
 func _inspect() -> void:
 	var i := _closest_frontage()
 	if _drive_intent() != Vector2.ZERO:
-		_status.text = "Stop the cart before inspecting a frontage."
+		_status.text = "Stop the cart before opening Office review." if _at_office() \
+			else "Stop the cart before inspecting a frontage."
+	elif _at_office():
+		if not _custody_view.open_local(true):
+			_status.text = "No verified copy. U: protect the roll first. O: inspect local copies."
 	elif absf(_sites[i].x - _cart.position.x) > INSPECTION_WINDOW_M:
 		_status.text = "Move alongside a numbered frontage to inspect it."
 	elif _visits.has(Route.FRONTAGES[i][0]):
@@ -470,6 +493,29 @@ func _inspect() -> void:
 		_status.text = "Frontage %02d inspected. No photo was taken." % (i + 1)
 		if _visits.size() == _sites.size():
 			_status.text = "All frontages inspected. This is recon only; no survey product was delivered."
+
+
+func _build_office_marker() -> void:
+	# A recon-only marker on the original entrance, not a science target
+	# or new map obstacle. It must not cast a shadow into survey renders.
+	var marker_root := Node3D.new()
+	marker_root.name = "OfficeMarker"
+	marker_root.position = Route.local_position(OFFICE_ENTRY)
+	add_child(marker_root)
+	_box(marker_root, Vector3.ZERO, Vector3(4.0, 3.0, 0.2), Color("#396a60"))
+	var plaque := marker_root.get_child(0) as MeshInstance3D
+	plaque.layers = RECON_DISPLAY_LAYER
+	plaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var label := Label3D.new()
+	label.text = "OFFICE REVIEW"
+	label.position = Vector3(0.0, 1.72, 0.20)
+	label.layers = RECON_DISPLAY_LAYER
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.font_size = 48
+	label.pixel_size = 0.018
+	label.outline_size = 10
+	label.modulate = Color("#c0f1db")
+	marker_root.add_child(label)
 
 
 func _build_route() -> void:

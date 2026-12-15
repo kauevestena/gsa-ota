@@ -173,6 +173,26 @@ triangulation. This display uses existing simulated origins, not GNSS,
 does not triangulate and adds no new requirement to the original image job.
 Nothing is written or scored.
 
+### Stop at the Office curb
+
+Continue east on the already paved Commerce Street runout to the marked
+Office entrance, then stop and press Space. If you have a verified protected
+copy, this opens the existing gallery and its `K` input tray. If none is
+readable, the curb tells you how to protect the live roll first with `U`.
+You can still use `O` elsewhere to browse all copies, including unreadable
+ones. The curb does not offload automatically, accept a contract, record a
+visit or start processing or delivery.
+
+The entrance marker is placed at the
+[original public Office entrance](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/game/world/tutorial-block.json#L1120-L1143)
+(E500232 m, N7400005 m, U101.5 m); it does not enter the raw survey view.
+The [live original curb condition](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityStreetInteractions.cs#L617-L618)
+uses a horizontal 5.5 m radius about E500232 m, N7400003.5 m. The cart's
+existing lane reaches local x=232 m at this entrance; there is no change to
+the setback or west limit. The [original live Office handler](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/CityStreetInteractions.cs#L686-L719)
+distinguishes entry from offload and some later processing actions; this
+adapts only the protected review entrance.
+
 ### Verified local copies
 
 Press `U` at a stop to protect a snapshot of the current roll. Press `O` to
