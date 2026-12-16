@@ -1868,17 +1868,21 @@ func clear_field_vest_check() -> void:
 
 
 func balance_walking_head(amount: float) -> void:
-	# Let the coat and dock residents look ahead as their weight shifts.
-	# The track resident keeps the forward torso lean without tipping the
-	# whole head with it. Do not alter yaw, eyes or the idle nod.
+	# Keep walking gaze readable over body sway. The commuter keeps
+	# looking ahead while one shoulder is carried into the strap.
+	# Do not alter yaw, eyes or the idle nod.
 	var style := variant % WALK_STYLES.size()
-	if surveyor or (style != 0 and style != 2 and style != 3):
+	if surveyor or style < 0 or style > 3:
 		return
 	var weight := smoothstep(0.28, 0.92, amount)
 	if weight <= 0.0:
 		return
-	_head_pivot.rotation.x -= (0.61 if style == 3 else 0.42) * weight * _body.rotation.x
-	_head_pivot.rotation.z -= (0.69 if style == 0 else (0.72 if style == 3 else 0.58)) * weight * _body.rotation.z
+	if style == 1:
+		_head_pivot.rotation.x -= 0.67 * weight * _body.rotation.x
+		_head_pivot.rotation.z -= 0.59 * weight * _body.rotation.z
+	else:
+		_head_pivot.rotation.x -= (0.61 if style == 3 else 0.42) * weight * _body.rotation.x
+		_head_pivot.rotation.z -= (0.69 if style == 0 else (0.72 if style == 3 else 0.58)) * weight * _body.rotation.z
 	_fit_neck()
 
 
