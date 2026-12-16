@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44736
-const FLEET_BANK_SHA256 := "460074ab4ab62c9360eefd7dcc1b68aecb7e06207618e6c9988226c22b5e5243"
+const FLEET_BANK_PACKED_SIZE := 44770
+const FLEET_BANK_SHA256 := "598d847b05e46d3d36069ac2e6ebc8cdf6493bbf438d078c00060da84405a6e3"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -916,7 +916,9 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		if delivery:
 			_flat_panel(side * 0.495, side * 0.647, 0.011, 0.128, front - 0.006, Color("#ddd8be"), Vector3.FORWARD)
 			_flat_panel(side * 0.506, side * 0.636, 0.082, 0.120, front - 0.008, Color("#efebd7"), Vector3.FORWARD)
+			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.495, side * 0.647, -0.027, 0.006, front - 0.009, Color("#be8145"), Vector3.FORWARD)
+			_surface.set_uv2(SHELL_TAG)
 		elif hatch:
 			# Broad low lights and outboard amber corners frame the short hood.
 			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
@@ -1144,7 +1146,9 @@ func _delivery_tail_stack(side: float) -> void:
 	var red := Color("#a34636")
 	red.a = 0.0
 	_delivery_tail_lens(side, 0.306, 0.524, red)
+	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	_delivery_tail_lens(side, 0.531, 0.664, Color("#c7834e"))
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _delivery_tail_lens(side: float, lower: float, upper: float, tone: Color) -> void:
