@@ -198,6 +198,8 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_worn_door_pulls(meshes[0].mesh as ArrayMesh):
 		return false
+	if not _verify_unlit_pickup_lenses(meshes[0].mesh as ArrayMesh):
+		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
 	return true
@@ -615,3 +617,28 @@ func _capture(label: String, minimum_width: float, center := PARKING) -> bool:
 func _ticks(count: int) -> void:
 	for tick in count:
 		await physics_frame
+
+func _verify_unlit_pickup_lenses(mesh: ArrayMesh) -> bool:
+	var surface := mesh.surface_get_arrays(0)
+	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = surface[Mesh.ARRAY_COLOR]
+	var caps := Vector2i.ZERO
+	var bases := Vector2i.ZERO
+	for index in indices:
+		var point := vertices[index]
+		if not is_equal_approx(point.z, -2.048) or absf(point.x) < 0.4139 or absf(point.x) > 0.6351:
+			continue
+		var side := 0 if point.x < 0.0 else 1
+		if is_equal_approx(point.y, 0.014) and absf(colors[index].r - Color("#969386").r) < 0.005:
+			bases[side] += 1
+		elif is_equal_approx(point.y, 0.124) and absf(colors[index].r - Color("#c8bea4").r) < 0.005:
+			caps[side] += 1
+		else:
+			_fail("Pickup lamp corners must stay on the original shaded lens face")
+			return false
+	if bases != Vector2i(3, 3) or caps != Vector2i(3, 3):
+		_fail("Both pickup lenses need the original two faces and a distinct lower shade")
+		return false
+	print("GSA_OTA_PICKUP_UNLIT_LENSES_PASS")
+	return true
