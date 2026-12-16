@@ -1,0 +1,13 @@
+{
+  "suite": "hist-10-works-delivery/0.1.0",
+  "reviews": {
+    "at-inclusive-side-boundary": {"cloud_passed": true, "field_upload_passed": true, "format_valid": true, "delivery_passed": true, "short_sides": []},
+    "same-global-count-one-side-short": {"cloud_passed": false, "field_upload_passed": true, "format_valid": true, "delivery_passed": false, "short_sides": ["south"]},
+    "complete-cloud-office-only": {"cloud_passed": true, "field_upload_passed": false, "format_valid": true, "delivery_passed": false, "short_sides": []},
+    "complete-cloud-field-upload": {"cloud_passed": true, "field_upload_passed": true, "format_valid": true, "delivery_passed": true, "short_sides": []},
+    "all-sides-covered-but-base-cloud-failed": {"cloud_passed": false, "field_upload_passed": true, "format_valid": true, "delivery_passed": false, "short_sides": []},
+    "satisfying-summary-but-no-protected-batch": {"cloud_passed": true, "field_upload_passed": true, "format_valid": false, "delivery_passed": false, "short_sides": []},
+    "batch-without-eligible-points": {"cloud_passed": false, "field_upload_passed": true, "format_valid": false, "delivery_passed": false, "short_sides": ["south", "east", "north", "west"]},
+    "side-gaps-two-opposite-edges": {"cloud_passed": false, "field_upload_passed": false, "format_valid": false, "delivery_passed": false, "short_sides": ["east", "west"]}
+  }
+}

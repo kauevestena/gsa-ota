@@ -22,12 +22,12 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(620, 0)
 layout_mode = 2
-theme_override_constants/separation = 5
+theme_override_constants/separation = 2
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 30
 text = "São Datum · Regional landmarks"
 
 [node name="Intro" type="Label" parent="Center/Content"]
@@ -83,6 +83,11 @@ text = "Read the original Harbor Tunnel briefing"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Practice the original Serra boundary review"
+
+[node name="WorksPractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Practise the Ghost Construction Office review"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

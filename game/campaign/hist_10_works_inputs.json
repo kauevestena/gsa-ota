@@ -1,0 +1,15 @@
+{
+  "suite": "hist-10-works-delivery/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "side_order": ["south", "east", "north", "west"],
+  "cases": [
+    {"id": "at-inclusive-side-boundary", "covered": [90, 90, 90, 90], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 1, "protected_batches": 1, "eligible_points": 8000},
+    {"id": "same-global-count-one-side-short", "covered": [89, 91, 90, 90], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 1, "protected_batches": 1, "eligible_points": 8000},
+    {"id": "complete-cloud-office-only", "covered": [100, 100, 100, 100], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 0, "protected_batches": 1, "eligible_points": 10000},
+    {"id": "complete-cloud-field-upload", "covered": [100, 100, 100, 100], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 1, "protected_batches": 1, "eligible_points": 10000},
+    {"id": "all-sides-covered-but-base-cloud-failed", "covered": [100, 100, 100, 100], "total": [100, 100, 100, 100], "base_cloud_passed": false, "qualifying_field_uploads": 1, "protected_batches": 1, "eligible_points": 10000},
+    {"id": "satisfying-summary-but-no-protected-batch", "covered": [100, 100, 100, 100], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 1, "protected_batches": 0, "eligible_points": 10000},
+    {"id": "batch-without-eligible-points", "covered": [0, 0, 0, 0], "total": [100, 100, 100, 100], "base_cloud_passed": false, "qualifying_field_uploads": 1, "protected_batches": 1, "eligible_points": 0},
+    {"id": "side-gaps-two-opposite-edges", "covered": [100, 89, 100, 89], "total": [100, 100, 100, 100], "base_cloud_passed": true, "qualifying_field_uploads": 0, "protected_batches": 0, "eligible_points": 8000}
+  ]
+}

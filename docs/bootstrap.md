@@ -81,3 +81,7 @@ From that board, **Practise adjusting a handcart photo** opens an optional synth
 ## Scout shutter presentation
 
 The standalone windowed X11 Compatibility path can keep the last displayed Scout frame for one draw while the separate survey optic renders. It requires an unchanged view that has already drawn and restores the viewport's previous update policy immediately after the shutter. Other platforms, fullscreen, recently changed views and nonstandard viewport policies use the normal draw. The view retention does not replace or alter the raw capture, support receipt, optical pose, or preview.
+
+## Ghost Construction Office practice
+
+From **Story briefing → Regional landmarks**, open **Practise the Ghost Construction Office review**. Compare two surveys with the same aggregate coverage, then an Office-only batch with a protected field upload. The [original prepared-evidence reference](https://github.com/kauevestena/gsa-spec/blob/85da9f5dedb9186f243b72b9f3bd77125508299a/specs/hist-10-works-delivery-conformance.md) supplies the cases. The interface cannot start HIST-10, write campaign saves, issue payments or affect fleet eligibility.
