@@ -106,7 +106,7 @@ Cut curved wheel openings into the survey car’s front and rear fenders and giv
 
 Give the survey car two matte cloth front seatbacks with shaped shoulders and separate rounded headrests on paired posts. Keep the surveyor’s original seat and steering grip. Review the upholstery through the rear glass and through an open door.
 
-Round the survey car’s outer front door panels with shallow stamped relief and a tapered rubber rub strip in the same opaque batch as the inner door and window frame. Keep the glass edge, sill, shut lines, handle and swing intact. Check the same street-camera view during an ordinary E entry from either side.
+Round the survey car’s outer front door panels with shallow stamped relief and a tapered rubber rub strip in the same opaque batch as the inner door and window frame. Keep the glass edge, sill, shut lines, handle and swing intact. Check the same street-camera view during an ordinary E entry from either side. On the inside, a muted cloth insert sits above the darker molded pocket panel; leave both on the same door surface, with the same exterior, handle and hinge.
 
 Shape the front door mirrors with a dark stalk, tapered housing and a recessed, rear-facing glass insert. Keep them attached to the doors as they open; the glass uses a fixed painted finish, not a live reflection.
 

@@ -1102,8 +1102,10 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 		var card_lo := Vector4(sill.x - 0.035, sill.y, bottom.z, 0)
 		var card_mid := Vector4(middle.x - 0.035, middle.y, middle.z, 0)
 		var card_up := Vector4(upper.x - 0.035, upper.y, upper.z, 0)
-		_panel_strip_to(door_surface, -pivot.position, side, card_lo, card_mid, nose, tail, nose, tail, "#474942")
-		_panel_strip_to(door_surface, -pivot.position, side, card_mid, card_up, nose, tail, nose, tail, "#52564c")
+		# The upper cloth insert reads above the molded dark pocket panel.
+		# Both remain on the original interior plane of the moving door.
+		_panel_strip_to(door_surface, -pivot.position, side, card_lo, card_mid, nose, tail, nose, tail, "#3c4039")
+		_panel_strip_to(door_surface, -pivot.position, side, card_mid, card_up, nose, tail, nose, tail, "#716b59")
 		for end in [nose, tail]:
 			_emit_quad(door_surface, Vector3(side * bottom.x, bottom.z, end) - pivot.position,
 				Vector3(side * card_lo.x, bottom.z, end) - pivot.position,
