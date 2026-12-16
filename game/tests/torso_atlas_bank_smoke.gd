@@ -30,6 +30,18 @@ func _initialize() -> void:
 		if expected != rows[key] or not _exact_texture(key, expected) or Wardrobe._torso_bank.has(key):
 			_fail("A stock torso differed by pixels, mips, ownership or cache consumption")
 			return
+		if key[1] == 0 and not key[2]:
+			# The tee remains lighter than the neckline and the jacket's
+			# near-side fold, but the exposed center should not read as a bib.
+			var center := authored.get_pixel(72, 16).get_luminance()
+			var neck := authored.get_pixel(72, 11).get_luminance()
+			var seam := authored.get_pixel(79, 16).get_luminance()
+			var facing := authored.get_pixel(81, 16).get_luminance()
+			if center < 0.51 or center > 0.61 or center - neck < 0.09 \
+					or center - seam < 0.055 or seam - facing < 0.12:
+				_fail("The work jacket lost its recessed crewneck and separate facing")
+				return
+			print("GSA_OTA_WORK_JACKET_CREWNECK_PASS")
 		if key[1] == 2:
 			var raised := 0.0
 			var tucked := 0.0
