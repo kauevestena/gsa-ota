@@ -434,8 +434,19 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var post_signs := {}
 	var crown_extent := 0.0
+	var back_lip := 0
+	var cloth_face := 0
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for i in positions.size():
 		var v := positions[i]
+		if is_equal_approx(v.y, 0.065) or is_equal_approx(v.y, 0.313):
+			var shade := Vector3(colors[i].r, colors[i].g, colors[i].b)
+			var pad := Color("#443f36").lightened(0.10)
+			if normals[i].z > 0.99 and shade.distance_to(Vector3(pad.r, pad.g, pad.b)) < 0.008:
+				back_lip += 1
+			var fabric := Color("#5f6156")
+			if normals[i].z < -0.99 and shade.distance_to(Vector3(fabric.r, fabric.g, fabric.b)) < 0.008:
+				cloth_face += 1
 		if colors[i].is_equal_approx(Color("#7b8072")):
 			post_signs[signf(v.x)] = true
 		if is_equal_approx(v.y, 0.505):
@@ -451,6 +462,9 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
 			push_error("Seatback has a degenerate triangle")
 			return false
+	if back_lip < 4 or cloth_face < 4:
+		return _fail("Work seats need contrasting cloth faces and rear padding using the original rings")
+	print("GSA_OTA_SURVEY_SEAT_CLOTH_PASS")
 	print("GSA_OTA_SURVEY_UPHOLSTERY_PASS")
 	return true
 

@@ -599,14 +599,16 @@ func _build_front_seat(side: float) -> void:
 	if _front_seat_mesh == null:
 		var mesh := SurfaceTool.new()
 		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var cloth := Color("#4c5851")
-		var back := Color("#3d493f")
+		# Muted taupe seat cloth keeps the separate lead-gray equipment
+		# case and dark glass readable under the same 1990s-style light.
+		var cloth := Color("#5f6156")
+		var back := Color("#443f36")
 		var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
 		var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
 		var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
 		var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
 		_seat_join(mesh, foot, lower, cloth.darkened(0.13), back)
-		_seat_join(mesh, lower, shoulder, cloth, back)
+		_seat_join(mesh, lower, shoulder, cloth, back.lightened(0.10))
 		_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back)
 		_octagon_cap(mesh, foot, back, Vector3.DOWN)
 		_octagon_cap(mesh, crest, cloth, Vector3.UP)
