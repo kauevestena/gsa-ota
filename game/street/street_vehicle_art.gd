@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44853
-const FLEET_BANK_SHA256 := "113a7bed06e00ff78fddf9f117e256047c08fa19b3771d40a44f86b03b6b7957"
+const FLEET_BANK_RAW_SIZE := 527296
+const FLEET_BANK_PACKED_SIZE := 45413
+const FLEET_BANK_SHA256 := "4837712ad9843e73428f6e0191cc3f06537d0d997412f900c3ad8aac523a05f4"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -587,10 +587,7 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 	elif hatch:
 		_hatch_roof_skin(upper)
 	else:
-		# A restrained pressed-steel finish on the two existing roof faces.
-		_surface.set_uv2(SEDAN_ROOF_TAG)
-		_quad(upper[0], upper[1], upper[2], upper[3], _paint.lightened(0.095), Vector3.UP)
-		_surface.set_uv2(SHELL_TAG)
+		_sedan_roof_skin(upper)
 	for edge in 4:
 		var next := (edge + 1) % 4
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
@@ -684,15 +681,38 @@ func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 			var lift := heights[i] * shoulders[j]
 			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
 			tones.append(_paint.lightened(0.081 + 0.097 * lift / 0.083))
-	# The painted crown is one panel. Blend only its vertex normals;
-	# keep the original faces, paint, glass seam and silhouette.
+	_smoothed_roof_panel(points, tones, rows.size(), lanes.size(), PAINT_TAG)
+
+
+func _sedan_roof_skin(upper: PackedVector3Array) -> void:
+	# A shallow curved pressing distinguishes the notchback's long cabin
+	# without lifting its four glass seams or hiding the separate rear deck.
+	var rows := PackedFloat32Array([0.0, 0.25, 0.72, 1.0])
+	var lanes := PackedFloat32Array([0.0, 0.19, 0.50, 0.81, 1.0])
+	var shoulders := PackedFloat32Array([0.0, 0.66, 1.0, 0.66, 0.0])
+	var heights := PackedFloat32Array([0.0, 0.061, 0.053, 0.0])
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	for row in rows.size():
+		var left := upper[0].lerp(upper[3], rows[row])
+		var right := upper[1].lerp(upper[2], rows[row])
+		for lane in lanes.size():
+			var lift := heights[row] * shoulders[lane]
+			points.append(left.lerp(right, lanes[lane]) + Vector3.UP * lift)
+			tones.append(_paint.lightened(0.067 + 0.112 * lift / 0.061))
+	_smoothed_roof_panel(points, tones, rows.size(), lanes.size(), SEDAN_ROOF_TAG)
+
+
+func _smoothed_roof_panel(points: PackedVector3Array, tones: PackedColorArray,
+		rows: int, lanes: int, paint_tag: Vector2) -> void:
+	# Accumulate surface normals through the single opaque roof panel.
 	var normals := PackedVector3Array()
 	normals.resize(points.size())
 	var faces: Array[Vector3i] = []
-	for i in rows.size() - 1:
-		for j in lanes.size() - 1:
-			var k := i * lanes.size() + j
-			var n := k + lanes.size()
+	for i in rows - 1:
+		for j in lanes - 1:
+			var k := i * lanes + j
+			var n := k + lanes
 			for face: Vector3i in [Vector3i(k, k + 1, n + 1), Vector3i(k, n + 1, n)]:
 				var area := (points[face.z] - points[face.x]).cross(points[face.y] - points[face.x])
 				if area.y < 0.0:
@@ -703,7 +723,7 @@ func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 					normals[vertex] += area
 	for i in normals.size():
 		normals[i] = normals[i].normalized()
-	_surface.set_uv2(PAINT_TAG)
+	_surface.set_uv2(paint_tag)
 	for face in faces:
 		for vertex: int in [face.x, face.y, face.z]:
 			_surface.set_color(tones[vertex])
