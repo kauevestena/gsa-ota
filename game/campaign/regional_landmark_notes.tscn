@@ -69,6 +69,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "Serra Triangulation Beacon · Farol de Triangulação da Serra\nViaduct Control Monolith · Monólito de Controle do Viaduto"
 
+[node name="BusBriefing" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read the original Bus Corridor briefing"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
