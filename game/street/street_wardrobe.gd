@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 51785
-const TORSO_BANK_SHA256 := "24d0bc645475bbd4673a05534ed67b70afadff7474f6a55c93572a49c562784b"
+const TORSO_BANK_PACKED_SIZE := 52630
+const TORSO_BANK_SHA256 := "777074f76bfef8b0e9f423a2bf305cfa7b4e1fa103f07b819e4c27b0136cba04"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -419,6 +419,11 @@ static func _dock_work_apron(img: Image) -> void:
 	var thread := canvas.lightened(0.18)
 	var seam := canvas.darkened(0.24)
 	for y in range(9, 96):
+		# Two narrower woven ties cross between the shoulder blades and
+		# fasten at the apron, rather than forming one flat painted X.
+		var tie_run := clampf((y - 9.0) / 46.0, 0.0, 1.0)
+		var left_tie := lerpf(-14.0, 9.0, tie_run) + sin(PI * tie_run) * 1.4
+		var right_tie := lerpf(14.0, -9.0, tie_run) + sin(PI * tie_run) * 0.4
 		for x in 96:
 			var front := absf(float(x)-72.0)
 			var back := float(x)-24.0
@@ -427,8 +432,7 @@ static func _dock_work_apron(img: Image) -> void:
 			var rear := y >= 48 and absf(back) <= lerpf(7.0, 23.0, smoothstep(48.0, 63.0, y))
 			var strap_width := 2.7
 			var fore_strap := y <= 34 and absf(front - lerpf(13.0, 8.0, smoothstep(9.0, 32.0, y))) <= strap_width
-			var back_strap := y <= 51 and absf(absf(back) - absf(14.0 - (y-9.0) * 0.45)) <= strap_width
-			if y >= waist or face or rear or fore_strap or back_strap:
+			if y >= waist or face or rear or fore_strap:
 				var yarn := float((x * 13 + y * 29 + x * y) % 19 - 9) / 510.0
 				var tone := canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn))
 				# The tight ties pull the same canvas diagonally toward each hip.
@@ -442,6 +446,16 @@ static func _dock_work_apron(img: Image) -> void:
 					var tucked := (1.0 - smoothstep(0.0, 5.0, absf(y - (drag + 4.0)))) * strength
 					tone = tone.lightened(0.108 * raised).darkened(0.21 * tucked)
 				img.set_pixel(x, y, tone)
+			if y < 55:
+				var under := img.get_pixel(x, y)
+				for tie in [Vector2(right_tie, 0.05), Vector2(left_tie, 0.22)]:
+					var distance: float = back - tie.x
+					var opacity := 1.0 - smoothstep(1.55, 2.55, absf(distance))
+					if opacity <= 0.0:
+						continue
+					var web := canvas.lightened(tie.y + 0.095 * (1.0 - absf(distance + 0.35) / 3.0))
+					under = under.lerp(web, opacity)
+				img.set_pixel(x, y, under)
 	_block(img, 62, 31, 4, 3, thread)
 	_block(img, 78, 31, 4, 3, thread)
 	_pocket(img, 66, 44, 12, 11, seam, thread)
