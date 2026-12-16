@@ -10,6 +10,7 @@ const Mask := preload("res://campaign/hist_01_mask_preview.gd")
 const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
 
 var _slots: Array[int] = []
+var geometry_preview: Callable
 var _batch := 0
 var _photo := 0
 var _records: Array = []
@@ -249,6 +250,8 @@ func _refresh_review_status() -> void:
 	var source: Label = $ReviewStatus/Source
 	var scope: Label = $ReviewStatus/Scope
 	var digest: Label = $ReviewStatus/Digest
+	var geometry: Label = $ReviewStatus/Geometry
+	geometry.text = ""
 	if _digest.is_empty() or $Image.texture == null:
 		source.text = "Copy %02d · Unreadable" % _slots[_batch]
 		digest.text = ""
@@ -260,6 +263,17 @@ func _refresh_review_status() -> void:
 	scope.text = "Selected photos: %d of %d" % [selected.size(), _records.size()]
 	if selected.is_empty():
 		scope.text += " · No photos selected"
+	if _from_office and geometry_preview.is_valid():
+		var metadata: Array[Dictionary] = []
+		for entry: Dictionary in _records:
+			if entry.metadata.capture_id in selected:
+				metadata.append(entry.metadata.duplicate(true))
+		var preview: Dictionary = geometry_preview.call(metadata)
+		if preview.is_empty():
+			geometry.text = "Geometry preview unavailable for this selection."
+		else:
+			geometry.text = "Geometry only: visible facades %d · candidate cells %d" % [
+				preview.facades, preview.cells]
 
 
 func _select_batch(index: int) -> void:

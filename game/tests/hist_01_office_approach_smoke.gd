@@ -147,6 +147,37 @@ func _run() -> void:
 	if not desk.visible or not desk.get_node("Batch").text.contains(one.digest.left(10)):
 		_fail("Office did not open the verified copy ahead of an unreadable one")
 		return
+	var raw_receipt: Dictionary = current_scene.photo_support_at(0)
+	var expected := "Geometry only: visible facades %d · candidate cells %d" % [
+		raw_receipt.simulated_visible_facades.size(), raw_receipt.candidate_cell_ids.size()]
+	await _tap(KEY_J)
+	var report := desk.get_node("ReviewStatus")
+	if not report.visible or report.get_node("Geometry").text != expected \
+			or not report.get_node("Checks").text.contains("Valid images: not assessed"):
+		_fail("Office framing preview must match the selected photo without awarding credit")
+		return
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_S)
+	await _tap(KEY_J)
+	if not report.visible or report.get_node("Geometry").text != "Geometry only: visible facades 0 · candidate cells 0":
+		_fail("Excluded photo still contributed to the preview")
+		return
+	await _tap(KEY_ESCAPE)
+	await _tap(KEY_S)
+	await _tap(KEY_J)
+	if report.get_node("Geometry").text != expected:
+		_fail("Restoring selection did not restore the same framing data")
+		return
+	await _tap(KEY_DOWN)
+	if not report.visible or not report.get_node("Geometry").text.is_empty():
+		_fail("Unavailable source retained the previous framing preview")
+		return
+	await _tap(KEY_UP)
+	if report.get_node("Geometry").text != expected:
+		_fail("Verified source did not restore its own framing preview")
+		return
+	await _tap(KEY_ESCAPE)
+	print("GSA_OTA_HIST01_OFFICE_GEOMETRY_SELECTION_PASS")
 	await _tap(KEY_K)
 	if not desk.get_node("InputTray").visible or not desk.get_node("InputTray/Source").text.contains("1 selected"):
 		_fail("Existing protected input tray was not reachable")
