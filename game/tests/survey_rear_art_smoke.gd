@@ -78,9 +78,27 @@ func _verify_mesh(car: SurveyCar) -> bool:
 		triangles += lamp.mesh.get_faces().size() / 3
 	if triangles > 72:
 		return _fail("Rear styling exceeded the stock lamp/plate/bumper triangle budget")
+	var surface := trim.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var grip := 0
+	var bevel := 0
+	for i in range(0, indices.size(), 3):
+		var inside := true
+		var crest := false
+		for corner in 3:
+			var p := points[indices[i + corner]]
+			inside = inside and absf(p.x) <= 0.183 and p.y >= 0.072 and p.y <= 0.134 and p.z >= 1.906 and p.z <= 1.935
+			crest = crest or absf(p.z - 1.907) < 0.00001
+		if inside:
+			grip += 1
+			bevel += int(crest)
+	if grip != 12 or bevel != 6:
+		return _fail("Tailgate pull must have 6 grip triangles and 6 rounded upper returns above the plate")
 	var colliders := car.find_children("*", "CollisionShape3D", false, false)
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
 		return _fail("Vehicle physics envelope was changed by art")
+	print("GSA_OTA_SURVEY_TAILGATE_PULL_PASS")
 	print("Survey rear: %d/72 triangles, four independent lenses, stock collider." % triangles)
 	return true
 

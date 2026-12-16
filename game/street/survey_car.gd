@@ -322,6 +322,19 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 			Vector3(x1, -0.083, z1), Vector3(x0, -0.083, z0), rubber, Vector3.BACK)
 		_rear_quad(mesh, Vector3(x0, -0.164, z0 - 0.026), Vector3(x1, -0.164, z1 - 0.026),
 			Vector3(x1, -0.122, z1), Vector3(x0, -0.122, z0), molding.darkened(0.21), Vector3.DOWN)
+	# A molded pull sits over the plate, inset from the bumper's rear plane.
+	# Keep the pull in the opaque fascia batch and soften the two ends.
+	var pull_bottom := [Vector3(-0.182, 0.085, 1.918), Vector3(-0.145, 0.073, 1.934),
+		Vector3(0.145, 0.073, 1.934), Vector3(0.182, 0.085, 1.918)]
+	var pull_top := [Vector3(-0.182, 0.111, 1.912), Vector3(-0.145, 0.125, 1.934),
+		Vector3(0.145, 0.125, 1.934), Vector3(0.182, 0.111, 1.912)]
+	for span in 3:
+		_rear_quad(mesh, pull_bottom[span], pull_bottom[span + 1], pull_top[span + 1], pull_top[span],
+			rubber.darkened(0.24), Vector3.BACK)
+		var a: Vector3 = pull_top[span]
+		var b: Vector3 = pull_top[span + 1]
+		_rear_quad(mesh, a, b, Vector3(b.x, b.y + 0.008, 1.907), Vector3(a.x, a.y + 0.008, 1.907),
+			molding.darkened(0.34), Vector3.UP)
 	_rear_panel(mesh, -0.173, 0.173, -0.057, 0.048, 1.943, 1.943, rubber.darkened(0.22))
 	_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
 	_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
