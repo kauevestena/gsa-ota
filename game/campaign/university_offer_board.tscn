@@ -77,6 +77,11 @@ text = "Compare with bicycle"
 layout_mode = 2
 text = "Next example"
 
+[node name="Practice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Practise adjusting a handcart photo"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
