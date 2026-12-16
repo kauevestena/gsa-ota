@@ -26,6 +26,8 @@ func _run() -> void:
 		return
 	if not _stock_control and not _verify_quarter_shoulder(car):
 		return
+	if not _stock_control and not _verify_hard_case_lid(car):
+		return
 	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		_fail("Both rear lamp pairs must start unlit on the existing fleet program")
 		return
@@ -80,6 +82,38 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey rear: %d/72 triangles, four independent lenses, stock collider." % triangles)
+	return true
+
+
+func _verify_hard_case_lid(car: SurveyCar) -> bool:
+	var body := car.get_node("SurveyBodyShell") as MeshInstance3D
+	var arrays := body.mesh.surface_get_arrays(0)
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	for start in range(0, indices.size(), 3):
+		var on_lid := true
+		for corner in 3:
+			var p := points[indices[start + corner]]
+			on_lid = on_lid and absf(p.y - 0.482) < 0.00001 and absf(p.x + 0.315) <= 0.209 and absf(p.z - 0.943) <= 0.184
+		if not on_lid:
+			continue
+		var center := 0
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			var middle := Vector2(p.x + 0.315, p.z - 0.943).length_squared() < 0.00000001
+			if normals[at].y < 0.9999 or colors[at].to_html(false) != ("485754" if middle else "84918a"):
+				return _fail("Hard-case finish must stay on its original upward lid")
+			center += int(middle)
+		if center != 1:
+			return _fail("The molded lid must reuse its original fan")
+		faces += 1
+	if faces != 8:
+		return _fail("The larger case needs exactly eight unmodified lid triangles")
+	print("GSA_OTA_SURVEY_HARD_CASE_LID_PASS")
 	return true
 
 
