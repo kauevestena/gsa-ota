@@ -272,7 +272,8 @@ func _native_pair_compare(preview: Control) -> bool:
 		if preview.visible:
 			break
 		await process_frame
-	if not preview.visible or displacement_m < 2.95 or displacement_m > 3.3:
+	if not preview.visible or displacement_m < 2.95 or displacement_m > 3.3 \
+			or not await _photo_pixels_and_coverage(preview):
 		return false
 	var translated: Dictionary = current_scene.camera_observation_at(10)
 	for i in range(3):
@@ -298,7 +299,7 @@ func _native_pair_compare(preview: Control) -> bool:
 	await _tap(KEY_P)
 	await physics_frame
 	_key(KEY_S, false)
-	if cart.position != parked or not _pair_released(pair) or root.disable_3d \
+	if cart.position != parked or not _pair_released(pair) or not root.disable_3d \
 			or await _rendered_pixels() != expected_preview:
 		return false
 	await _tap(KEY_RIGHT)
@@ -311,12 +312,12 @@ func _native_pair_compare(preview: Control) -> bool:
 			or not pair.get_node("Meaning").text.begins_with("Different optical centers"):
 		return false
 	await _tap(KEY_ESCAPE)
-	if not _pair_released(pair) or not preview.visible or root.disable_3d:
+	if not _pair_released(pair) or not preview.visible or not root.disable_3d:
 		return false
 	await _tap(KEY_ESCAPE)
 	var first_revealed := await _rendered_pixels()
 	await _tap(KEY_R)
-	if pair.visible or root.disable_3d or not preview.get_node("Footer").text.contains("set pair reference"):
+	if pair.visible or not root.disable_3d or not preview.get_node("Footer").text.contains("set pair reference"):
 		return false
 	await _tap(KEY_ESCAPE)
 	if root.disable_3d or await _rendered_pixels() != first_revealed:
@@ -354,14 +355,33 @@ func _rendered_pixels() -> PackedByteArray:
 	return root.get_texture().get_image().get_data()
 
 
+func _photo_pixels_and_coverage(preview: ColorRect) -> bool:
+	if not root.disable_3d:
+		return false
+	var covered := await _rendered_pixels()
+	current_scene.get("_photo_draw_lease").release()
+	if root.disable_3d or covered.is_empty() or await _rendered_pixels() != covered:
+		return false
+	current_scene._sync_photo_draw()
+	var full_size := preview.size
+	preview.size.x -= 48.0
+	if root.disable_3d:
+		return false
+	preview.size = full_size
+	if not root.disable_3d or await _rendered_pixels() != covered:
+		return false
+	print("GSA_OTA_HIST01_PREVIEW_RENDER_SCOPE_PASS")
+	return true
+
+
 func _paired_pixels_and_coverage(pair: ColorRect) -> bool:
 	var suppressed := await _rendered_pixels()
 	# Test-only stock control on the same camera and samples. Do not change
 	# panel pixels while comparing the two render policies.
-	current_scene.get("_pair_draw_lease").release()
+	current_scene.get("_photo_draw_lease").release()
 	if root.disable_3d or await _rendered_pixels() != suppressed:
 		return false
-	current_scene._sync_pair_draw()
+	current_scene._sync_photo_draw()
 	if not root.disable_3d:
 		return false
 	# Test-only partial coverage, followed by a real item-rect resize signal.

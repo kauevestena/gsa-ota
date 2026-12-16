@@ -1,5 +1,5 @@
 extends RefCounted
-## A pair overlay owns a lease, not the viewport's shared 3D flag.
+## A photo overlay owns a lease, not the viewport's shared 3D flag.
 
 static var _viewports: Dictionary = {}
 var _viewport_id := 0
