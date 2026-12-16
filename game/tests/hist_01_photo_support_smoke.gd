@@ -6,6 +6,7 @@ const PairRenderLease := preload("res://campaign/hist_01_pair_render_lease.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const Support := preload("res://campaign/hist_01_photo_support.gd")
+const ReferenceProjection := preload("res://science/camera_kernel.gd")
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
@@ -13,6 +14,32 @@ const RECON := "res://campaign/hist_01_recon.tscn"
 
 func _initialize() -> void:
 	_run.call_deferred()
+
+
+func _review_calibration(witness: RefCounted, pose: Transform3D) -> bool:
+	var k := Sensor.optics()
+	k.k1 = -0.14
+	k.k2 = 0.035
+	k.cx += 12.0
+	# South facade center is (20, 2.5, -5) for the witness.
+	var camera_point := pose.affine_inverse() * Vector3(20.0, 2.5, -5.0)
+	var reference := ReferenceProjection.project(k, [camera_point.x, -camera_point.y, -camera_point.z])
+	var visible: Array[Dictionary] = witness.visible_facades(pose, k)
+	if visible.size() != 1 or not reference.has("pixel") or visible[0].center_px != Vector2(reference.pixel[0], reference.pixel[1]):
+		return false
+	var valid: Dictionary = witness.receipt("calibration-boundary", pose, k)
+	if valid.candidate_cell_ids.is_empty():
+		return false
+	for bad: Dictionary in [{}, {"fx": INF}, {"fx": -1}, {"cy": NAN}, {"k1": "not numeric"}]:
+		var invalid := k.duplicate() if not bad.is_empty() else {}
+		invalid.merge(bad, true)
+		var receipt: Dictionary = witness.receipt("calibration-boundary", pose, invalid)
+		if not witness.visible_facades(pose, invalid).is_empty() or not receipt.candidate_cell_ids.is_empty() or \
+				not receipt.projected_min_side_px.is_empty() or receipt.capture_id != valid.capture_id or \
+				receipt.photo_validity != valid.photo_validity:
+			return false
+	print("GSA_OTA_HIST01_REVIEW_CALIBRATION_PASS")
+	return true
 
 
 func _run() -> void:
@@ -47,6 +74,9 @@ func _run() -> void:
 	var witness := Support.new()
 	var pose := Sensor.optical_pose(Vector3(20, 0, 0))
 	witness.add_rendered_wall("only", AABB(Vector3(15, 0, -12), Vector3(10, 5, 7)), 0.12)
+	if not _review_calibration(witness, pose):
+		_fail("Known projection must preserve custom calibration and invalid-input behavior")
+		return
 	if witness.visible_facades(pose, Sensor.optics()).is_empty():
 		_fail("Clear synthetic visibility control is empty")
 		return
