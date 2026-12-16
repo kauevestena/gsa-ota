@@ -142,7 +142,7 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank
 fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
-grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 52630' "$evidence/torso-atlas-bank.log"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 52739' "$evidence/torso-atlas-bank.log"
 cmp "$root/game/street/torso_atlases.zst" "$runtime/torso_atlases.zst"
 run torso-atlas-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/torso_atlas_bank_smoke.gd
 grep -Fxq 'GSA_OTA_TORSO_BANK_EXACT_PASS 6' "$evidence/torso-atlas-bank-smoke.log"
@@ -264,6 +264,7 @@ grep -Fxq 'GSA_OTA_SURVEY_CARGO_TRAY_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_HATCH_WIPER_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_ROOF_SKIN_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_DOCK_TEE_DRAPE_PASS' "$evidence/street.log"
+grep -Fxq 'GSA_OTA_RUSSET_WORK_JACKET_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_DOCK_APRON_WEBBING_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_RELAXED_CHINOS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_MIRROR_PASS' "$evidence/street.log"

@@ -2,7 +2,7 @@ extends SceneTree
 ## Serialize exact RGB8 torso pixels and all mip levels for the depot cast.
 
 const Wardrobe = preload("res://street/street_wardrobe.gd")
-const STOCK_JACKETS := [Color("#84754d"), Color("#536267"), Color("#735049"), Color("#3a625d"), Color("#585e53")]
+const STOCK_JACKETS := [Color("#795445"), Color("#536267"), Color("#735049"), Color("#3a625d"), Color("#585e53")]
 
 
 func _initialize() -> void:

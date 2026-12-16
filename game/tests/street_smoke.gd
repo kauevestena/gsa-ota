@@ -2040,6 +2040,12 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 	for side in [-1, 1]:
 		if map.get_pixel(72 + side * 12, 24).get_luminance() - map.get_pixel(72 + side * 23, 24).get_luminance() < 0.06:
 			return _fail("Both collar folds must read against the jacket cloth")
+	# The town resident's dyed canvas must not read like the surveyor's
+	# khaki field gear in the ordinary sunny sidewalk view.
+	var rust := map.get_pixel(24, 54)
+	if rust.r - rust.g < 0.105 or rust.g - rust.b > 0.09:
+		return _fail("The work jacket should read as chestnut canvas")
+	print("GSA_OTA_RUSSET_WORK_JACKET_PASS")
 	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
 	var arrays := torso.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
