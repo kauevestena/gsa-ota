@@ -37,6 +37,7 @@ The Depot survey HUD reuses shaped lines when QC or delivery changes only the me
 
 | Scope | MTA reference | OTA evidence |
 | --- | --- | --- |
+| HIST-09 Serra repeatability | [MTA #110](https://github.com/kauevestena/gsa-mta/pull/110), main `406104eeb68dbf85550b0a6be7f14d3037c49bef` | Story briefing → Regional notes → Serra practice. Both pairs show the same 2 m shift; only one passes the 3D repeat test. Six shared numerical cases and scripted keyboard checks; standalone exercise only. |
 | MMS-02 / camera Gate A: projection, rays and triangulation | `5902c76aacb48dd28774aa9d3c078663ad6262f7` tracks the shared camera fixture, with Lua 5.1/5.4 verification. | Same Gate A inputs and external evaluator, with a headless title boot. |
 | Facade acquisition, QC, recollection and settlement (Gate B) | MTA uses real Lua services with simulated engine boundaries. | The headless shared replay reaches 6/12 m², rejects a blurred pass, recollects to 12/12 m² and preserves one 400-Coords payout across reload. |
 | Actual play | Requires an interactive MTA client. | Depot survey is keyboard-playable; an automated Godot route exercises both profiles and game restart. Human playtest pending. |

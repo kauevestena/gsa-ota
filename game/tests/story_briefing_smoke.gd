@@ -155,10 +155,11 @@ func _verify_regional_notes() -> bool:
 				return false
 		for child: Control in regional.get_children():
 			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing"]:
+					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice"]:
 				_fail("Regional item clipped or offers a progression action: " + str(child.name))
 				return false
-		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close):
+		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
+				or not await _verify_serra_practice(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -249,6 +250,58 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 		_fail("The tunnel reference changed save files")
 		return false
 	print("GSA_OTA_HIST06_REFERENCE_BRIEF_PASS")
+	return true
+
+
+func _verify_serra_practice(close: Key) -> bool:
+	var before_files := DirAccess.get_files_at("user://")
+	var before_dirs := DirAccess.get_directories_at("user://")
+	for stop in 3:
+		await _tap(KEY_TAB)
+	if root.gui_get_focus_owner() == null or root.gui_get_focus_owner().name != "SerraPractice":
+		_fail("Optional Serra practice must follow the two original briefings")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_09_serra_practice.tscn"):
+		_fail("Serra practice did not open")
+		return false
+	var fields := current_scene.get_node("Center/Content")
+	if not fields.get_node("Actions/Agree").has_focus() or not fields.get_node("Status").text.contains("Mestre Bastos") \
+			or not fields.get_node("Briefing").text.contains("City Hall"):
+		_fail("Missing Serra briefing or the initial practice button")
+		return false
+	await _tap(KEY_ENTER)
+	var first: String = fields.get_node("Review").text
+	await _tap(KEY_TAB)
+	if not fields.get_node("Actions/Recheck").has_focus():
+		_fail("Missing next keyboard stop for the weak repeat")
+		return false
+	await _tap(KEY_ENTER)
+	var second: String = fields.get_node("Review").text
+	if not first.contains("0.04 m  ·  Horizontal offset: 2.00 m") or not first.contains("Confirmed") \
+			or not second.contains("0.10 m  ·  Horizontal offset: 2.00 m") or not second.contains("Repeat check failed"):
+		_fail("Practice must demonstrate different repeat outcomes for the same horizontal offset")
+		return false
+	var capture := OS.get_environment("GSA_OTA_SERRA_PRACTICE_CAPTURE")
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture) != OK:
+			_fail("Could not capture Serra practice")
+			return false
+	for node: Control in fields.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Serra practice clipped: " + str(node.name))
+			return false
+	await _tap(KEY_TAB)
+	if not fields.get_node("Actions/Back").has_focus():
+		_fail("No keyboard route back from the Serra outcomes")
+		return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus() \
+			or before_files != DirAccess.get_files_at("user://") or before_dirs != DirAccess.get_directories_at("user://"):
+		_fail("Serra practice must return to regional notes without writing save files")
+		return false
+	print("GSA_OTA_HIST09_SERRA_PRACTICE_PASS")
 	return true
 
 

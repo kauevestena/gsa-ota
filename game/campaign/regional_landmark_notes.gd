@@ -4,6 +4,7 @@ extends Control
 const BRIEFINGS := {
 	"BusBriefing": "res://campaign/hist_05_reference_briefing.tscn",
 	"TunnelBriefing": "res://campaign/hist_06_reference_briefing.tscn",
+	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
 }
 @export_file("*.tscn") var back_path := "res://campaign/story_briefing.tscn"
 

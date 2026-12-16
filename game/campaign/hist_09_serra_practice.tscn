@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_09_serra_practice.gd" id="1"]
+
+[node name="SerraPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(680, 0)
+layout_mode = 2
+theme_override_constants/separation = 13
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 32
+text = "HIST-09 · Serra boundary practice"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+text = "Mestre Bastos · Office exercise, not a campaign mission"
+
+[node name="Briefing" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "City Hall asks Elias to survey six suspected moved boundary marks. Compare the field readings with the historical cadastre and report the discrepancies without editing the record."
+
+[node name="Question" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "In this synthetic example, both pairs show the same 2 m eastward offset. Pair 1 has heights +0.02 and −0.02 m. Pair 2 has +0.05 and −0.05 m. Which pair agrees within 0.08 m in 3D?"
+
+[node name="Actions" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Agree" type="Button" parent="Center/Content/Actions"]
+layout_mode = 2
+text = "Review pair 1"
+
+[node name="Recheck" type="Button" parent="Center/Content/Actions"]
+layout_mode = 2
+text = "Review pair 2"
+
+[node name="Back" type="Button" parent="Center/Content/Actions"]
+layout_mode = 2
+text = "Back to regional notes"
+
+[node name="Review" type="Label" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "Review a pair to see whether the repeat supports its horizontal offset."
