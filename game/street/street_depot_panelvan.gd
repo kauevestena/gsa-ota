@@ -220,7 +220,12 @@ func _side_point(point: Vector3, side: float) -> Vector3:
 
 func _van_ends() -> void:
 	_flat_panel(-0.71, 0.71, -0.188, -0.064, -1.953, TRIM, Vector3.FORWARD)
-	_flat_panel(-0.735, 0.735, -0.195, -0.076, 1.953, TRIM, Vector3.BACK)
+	# Give the loading bumper a lighter rolled edge and a dark lower
+	# face. Keep both original triangles, silhouette and static collision.
+	_tinted_quad([Vector3(-0.735, -0.195, 1.953), Vector3(0.735, -0.195, 1.953),
+		Vector3(0.735, -0.076, 1.953), Vector3(-0.735, -0.076, 1.953)],
+		PackedColorArray([Color("#272a27"), Color("#272a27"), Color("#656d64"), Color("#656d64")]),
+		Vector3.BACK)
 	_flat_panel(-0.425, 0.425, -0.018, 0.113, -1.933, TRIM, Vector3.FORWARD)
 	for rail: float in [0.018, 0.053, 0.087]:
 		_flat_panel(-0.36, 0.36, rail, rail + 0.013, -1.936, Color("#6a7567"), Vector3.FORWARD)

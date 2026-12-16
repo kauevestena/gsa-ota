@@ -107,6 +107,8 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return _reject("Parked van must keep its envelope and add exactly 18 opaque stencil triangles")
 	if not _verify_upright_lenses(arrays):
 		return false
+	if not _verify_loading_bumper(arrays):
+		return false
 	if not _verify_door_number(arrays) or not _verify_side_depot_mark(arrays):
 		return false
 	if not _verify_cargo_press(body, arrays) or not _verify_slider(arrays):
@@ -115,6 +117,41 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_loading_bumper(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var old_plane := 0
+	var lower := 0
+	var upper := 0
+	for start in range(0, indices.size(), 3):
+		var full := true
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			if absf(p.z - 1.953) > 0.0001 or absf(absf(p.x) - 0.735) > 0.0001:
+				full = false
+		if not full:
+			continue
+		old_plane += 1
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			if normals[at].z < 0.999:
+				return _reject("Loading bumper changed the original outward plane")
+			if absf(p.y + 0.195) < 0.0001 and colors[at].to_html(false) == "272a27":
+				lower += 1
+			elif absf(p.y + 0.076) < 0.0001 and colors[at].to_html(false) == "656d64":
+				upper += 1
+			else:
+				return _reject("Loading bumper finish must stay on its original rear-facing plane")
+	if old_plane != 2 or lower != 3 or upper != 3:
+		return _reject("Expected one shaded loading bumper without extra geometry")
+	print("GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS")
 	return true
 
 
