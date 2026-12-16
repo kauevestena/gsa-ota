@@ -4,6 +4,9 @@ extends RefCounted
 
 const Codec := preload("res://campaign/hist_01_assigned_payload_codec.gd")
 const SealedSelection := preload("res://campaign/hist_01_sealed_selection.gd")
+const DirectoryStage := preload("res://campaign/hist_01_scratch_directory_stage.gd")
+const STAGED_MARKER := ".ota-hist01-staged-journal-proof"
+const STAGED_PROTOCOL := "ota-hist01-staged-journal-proof/1\n"
 const SCHEMA := "ota-hist01-lifecycle-proof/1"
 const MISSION := "HIST-01"
 const CONTRACT := "contract_hist_01"
@@ -21,6 +24,7 @@ const _PREFIX := "revision-"
 
 var _root: String
 var _variant: String
+var _staged_scratch := false
 var _grant_stamp := RefCounted.new()
 
 
@@ -76,6 +80,25 @@ static func open_root(root: DirAccess, variant: String) -> RefCounted:
 	control._root = path
 	control._variant = variant
 	return control
+
+
+static func open_staged_scratch(path: String, variant: String) -> RefCounted:
+	# The fixture must explicitly provision a separate disposable protocol
+	# root. Opening does not create or convert a journal.
+	if variant not in ["ordinary", "calm"] or _staged_root(path) == null:
+		return null
+	var control := new()
+	control._root = path
+	control._variant = variant
+	control._staged_scratch = true
+	return control
+
+
+static func _staged_root(path: String) -> DirAccess:
+	var directory := DirectoryStage.trusted_folder(path)
+	if directory == null or directory.is_link(STAGED_MARKER) or not directory.file_exists(STAGED_MARKER):
+		return null
+	return directory if _bounded_text(path.path_join(STAGED_MARKER)) == STAGED_PROTOCOL else null
 
 
 func inspect() -> Dictionary:
@@ -195,13 +218,19 @@ func _append(revision: int, operation: String, id: String, fixture := "", assign
 	# Validate and compute the outcome in a disposable projection, not game state.
 	if not _apply(current, event, assigned):
 		return {"outcome": "conflict" if real_batch else "invalid_transition"}
-	var folder := _root.path_join(_name(revision + 1))
-	if DirAccess.make_dir_absolute(folder) != OK:
+	var destination := _root.path_join(_name(revision + 1))
+	var folder := destination
+	if _staged_scratch:
+		folder = DirectoryStage.allocate(_root)
+		if folder.is_empty():
+			return {"outcome": "scratch_full"}
+	elif DirAccess.make_dir_absolute(folder) != OK:
 		var newer := _replay()
 		if newer.outcome != "ok":
 			return newer
 		return {"outcome": "stale" if newer.revision != revision else "write_failed"}
-	var staging := folder.path_join(STAGE)
+	var filename := ASSIGNED_TERMINAL if real_batch else TERMINAL
+	var staging := folder.path_join(filename if _staged_scratch else STAGE)
 	var file := FileAccess.open(staging, FileAccess.WRITE)
 	if file == null:
 		return {"outcome": "write_failed"}
@@ -214,21 +243,31 @@ func _append(revision: int, operation: String, id: String, fixture := "", assign
 	file.close()
 	if not wrote or error != OK:
 		return {"outcome": "write_failed"}
-	if real_batch:
-		# Public replay refuses the reserved frontier. Only this exclusive mkdir
-		# winner may check the exact predecessor prefix excluding its own tail.
-		var prefix := _replay(_name(revision + 1))
-		if prefix.outcome != "ok" or prefix.head != expected_head or prefix.revision != revision \
-				or prefix.assignment_id != id or prefix.state != "active":
+	if _staged_scratch or real_batch:
+		# Legacy's exclusive mkdir winner alone can exclude its reserved
+		# tail. Scratch candidates were never part of canonical replay.
+		var prefix := _replay("" if _staged_scratch else _name(revision + 1))
+		if prefix.outcome != "ok":
+			return prefix if _staged_scratch else {"outcome": "stale"}
+		if prefix.head != event.previous_sha256 or prefix.revision != revision:
 			return {"outcome": "stale"}
-		var verified := _read_assigned(staging, prefix)
-		if verified.get("event") != event or verified.get("body") != assigned.body:
-			return {"outcome": "write_failed"}
-	elif _bounded_text(staging) != encoded:
+		if real_batch:
+			if prefix.head != expected_head or prefix.assignment_id != id or prefix.state != "active":
+				return {"outcome": "stale"}
+			var verified := _read_assigned(staging, prefix)
+			if verified.get("event") != event or verified.get("body") != assigned.body:
+				return {"outcome": "write_failed"}
+	if not real_batch and _bounded_text(staging) != encoded:
 		return {"outcome": "write_failed"}
-	# Publication and registration share this one winning terminal rename.
-	var terminal := folder.path_join(ASSIGNED_TERMINAL if real_batch else TERMINAL)
-	if DirAccess.rename_absolute(staging, terminal) != OK:
+	# Publication and registration share one terminal. The opt-in physical
+	# policy publishes the whole nonempty directory at the same frontier.
+	if _staged_scratch:
+		if DirectoryStage.publish(folder, destination, filename) != OK:
+			var newer := _replay()
+			if newer.outcome != "ok":
+				return newer
+			return {"outcome": "stale" if newer.revision != revision else "write_failed"}
+	elif DirAccess.rename_absolute(staging, folder.path_join(filename)) != OK:
 		return {"outcome": "write_failed"}
 	if real_batch:
 		# Read the committed frontier with the same validator before exposing its receipt.
@@ -246,12 +285,25 @@ func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
 	var parent := DirAccess.open(_root.get_base_dir())
 	if parent == null or parent.is_link(_root.get_file()):
 		return {"outcome": "invalid"}
-	var directory := DirAccess.open(_root)
+	var directory := _staged_root(_root) if _staged_scratch else DirAccess.open(_root)
 	if directory == null:
 		return {"outcome": "invalid"}
 	directory.include_hidden = true
 	var names := directory.get_directories()
-	if not directory.get_files().is_empty() or names.size() > MAX_REVISIONS:
+	if _staged_scratch:
+		if directory.get_files() != PackedStringArray([STAGED_MARKER]) or not owned_tail.is_empty():
+			return {"outcome": "invalid"}
+		var canonical := PackedStringArray()
+		for name in names:
+			if DirectoryStage.is_candidate_name(name):
+				if directory.is_link(name):
+					return {"outcome": "invalid"}
+			else:
+				canonical.append(name)
+		names = canonical
+	elif not directory.get_files().is_empty():
+		return {"outcome": "invalid"}
+	if names.size() > MAX_REVISIONS:
 		return {"outcome": "invalid"}
 	names.sort()
 	if not owned_tail.is_empty():
@@ -276,7 +328,7 @@ func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
 		if not child.get_directories().is_empty():
 			return {"outcome": "invalid"}
 		if files.is_empty() or files == PackedStringArray([STAGE]):
-			return {"outcome": "reserved" if i == names.size() - 1 else "invalid"}
+			return {"outcome": "reserved" if not _staged_scratch and i == names.size() - 1 else "invalid"}
 		if files == PackedStringArray([ASSIGNED_TERMINAL]):
 			if state.assigned_count >= MAX_ASSIGNED_EVENTS:
 				return {"outcome": "invalid"}
