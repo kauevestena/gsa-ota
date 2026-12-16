@@ -20,19 +20,19 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Content" type="VBoxContainer" parent="Center"]
-custom_minimum_size = Vector2(630, 0)
+custom_minimum_size = Vector2(750, 0)
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 4
 
 [node name="BoardTitle" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
-theme_override_font_sizes/font_size = 34
+theme_override_font_sizes/font_size = 32
 text = "São Datum · Story briefing"
 
 [node name="Premise" type="Label" parent="Center/Content"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 18
 text = "Elias Anacleto is a recent cartographic engineering graduate, out of work. He inherits a handcart and a hen named Gimbalina from his grandmother and puts the cart to work mapping São Datum."
 autowrap_mode = 3
 
@@ -55,7 +55,7 @@ autowrap_mode = 3
 
 [node name="Brief" type="Label" parent="Center/Content"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 18
 text = "Photograph twenty specified facades with a camera and basic GNSS. Use control observations to align the survey. Keep independent check observations separate to verify the result."
 autowrap_mode = 3
 
@@ -74,6 +74,11 @@ text = "Scout Commerce Street"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Try controls and an independent check"
+
+[node name="RegionalNotes" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Browse regional landmark names"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

@@ -12,6 +12,7 @@ func _ready() -> void:
 	_back.pressed.connect(_leave)
 	$Center/Content/Recon.pressed.connect(_open_recon)
 	$Center/Content/ControlLesson.pressed.connect(_open_control_lesson)
+	$Center/Content/RegionalNotes.pressed.connect(_open_regional_notes)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -50,3 +51,7 @@ func _open_recon() -> void:
 
 func _open_control_lesson() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_01_control_lesson.tscn")
+
+
+func _open_regional_notes() -> void:
+	get_tree().change_scene_to_file("res://campaign/regional_landmark_notes.tscn")
