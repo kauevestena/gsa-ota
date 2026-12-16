@@ -156,6 +156,12 @@ offset_top = 210.0
 theme_override_constants/line_spacing = 7
 text = "Valid images: not assessed\nRequired facades: not assessed\nUseful area coverage: not assessed\nPrivacy: not assessed\nBundle format: not assessed"
 
+[node name="Geometry" type="Label" parent="ReviewStatus"]
+offset_left = 160.0
+offset_top = 365.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+
 [node name="Limits" type="Label" parent="ReviewStatus"]
 offset_left = 160.0
 offset_top = 393.0

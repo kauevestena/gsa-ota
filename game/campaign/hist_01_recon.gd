@@ -3,6 +3,7 @@ extends Node3D
 ## observation. Protecting raw evidence is explicit; this scene never loads a
 ## campaign/practice service or evaluates a survey product.
 
+const Frame := preload("res://science/map_frame.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
@@ -79,6 +80,7 @@ func _ready() -> void:
 	_scout_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	$HUD/CustodyControls.text = "M: map   " + $HUD/CustodyControls.text
 	_custody_view.revisit_requested.connect(_pin_revisit)
+	_custody_view.geometry_preview = _project_review_selection
 	$HUD/Commission/Back.pressed.connect(_close_commission)
 	_follow_cart()
 
@@ -236,6 +238,32 @@ func current_roll_visible_facades() -> Array:
 	var ids := visible.keys()
 	ids.sort()
 	return ids
+
+
+# Geometry only. Stored metadata was checked by custody; this does not
+# assess image eligibility, masks, or a product, and saves nothing.
+func _project_review_selection(metadata: Array[Dictionary]) -> Dictionary:
+	var receipts: Array[Dictionary] = []
+	var visible: Dictionary = {}
+	for item: Dictionary in metadata:
+		if item.get("camera_profile") != RawImage.PROFILE:
+			return {}
+		var pose: Dictionary = item.pose
+		var basis := Basis(_local_view_axis(pose.right_enu), -_local_view_axis(pose.down_enu),
+			-_local_view_axis(pose.forward_enu))
+		if not basis.is_finite() or absf(basis.determinant() - 1.0) > 0.001:
+			return {}
+		var position := Frame.to_local(PackedFloat64Array(pose.origin_enu_m), PackedFloat64Array(Route.ORIGIN_ENU))
+		var optic := Transform3D(basis, position)
+		receipts.append(_photo_support.receipt(item.capture_id, optic, item.intrinsics_px))
+		for face: Dictionary in _photo_support.visible_facades(optic, item.intrinsics_px):
+			visible[face.id] = true
+	var summary := _photo_support.summarize_receipts(receipts)
+	return {"facades": visible.size(), "cells": summary.candidate_cell_ids.size()}
+
+
+static func _local_view_axis(enu: Array) -> Vector3:
+	return Vector3(enu[0], enu[2], -enu[1])
 
 
 func _show_roll_summary() -> void:
