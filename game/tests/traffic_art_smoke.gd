@@ -1226,6 +1226,8 @@ func _verify_live_front_cabins() -> bool:
 		var body := current_scene.get_node_or_null(path) as MeshInstance3D
 		if body == null or body.get_instance_shader_parameter(&"traffic_front_cabin") != true:
 			return _fail("The live route car did not opt into the front cabin: " + path)
+		if body.get_instance_shader_parameter(&"parked_estate_rear") == true:
+			return _fail("The cargo shelf must not shade moving traffic glass: " + path)
 		var finish := body.material_override as ShaderMaterial
 		if finish == null or finish.get_shader_parameter(&"albedo_atlas") != Glass.atlas() or \
 				finish.get_shader_parameter(&"front_cabin") != Glass.front_cabin() or \
@@ -1237,6 +1239,8 @@ func _verify_live_front_cabins() -> bool:
 	var parked := current_scene.get_node_or_null("DepotParkedWagon/StationWagon") as MeshInstance3D
 	if parked == null or parked.get_instance_shader_parameter(&"traffic_front_cabin") == true:
 		return _fail("The parked wagon must not opt into the moving dashboard")
+	if parked.get_instance_shader_parameter(&"parked_estate_rear") != true:
+		return _fail("The parked wagon rear glass lacks its cargo shelf")
 	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader):
 		return false
 	for side: float in [-1.0, 1.0]:
@@ -1258,6 +1262,7 @@ func _verify_live_front_cabins() -> bool:
 	var wagon_atlas := (parked.material_override as ShaderMaterial).get_shader_parameter(&"albedo_atlas") as Texture2D
 	if not _verify_empty_parked_panel_van(van, wagon_atlas):
 		return false
+	print("GSA_OTA_PARKED_ESTATE_CARGO_SHELF_PASS")
 	print("GSA_OTA_TRAFFIC_FRONT_CABIN_ROUTE_ONLY_PASS")
 	return true
 
