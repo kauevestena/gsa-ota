@@ -43,6 +43,9 @@ var _scout_map := ScoutMap.new()
 var _scout_pin := Label.new()
 var _map_drive_release := false
 var _shot_pending := false
+var _shutter_dirty_draw := 0
+var _shutter_root := RID()
+var _shutter_update_mode := RenderingServer.VIEWPORT_UPDATE_DISABLED
 var _release_s_before_driving := false
 var _roll := CaptureRoll.new()
 var _photo_support := PhotoSupport.new()
@@ -60,6 +63,12 @@ var _office_approach := Route.local_position(OFFICE_APPROACH)
 
 
 func _ready() -> void:
+	_mark_shutter_dirty()
+	get_viewport().size_changed.connect(_mark_shutter_dirty)
+	var root_window := get_viewport() as Window
+	if root_window != null:
+		root_window.focus_exited.connect(_mark_shutter_dirty)
+		root_window.visibility_changed.connect(_mark_shutter_dirty)
 	get_viewport().size_changed.connect(_sync_recon_overlay_draw)
 	_photo_pair.item_rect_changed.connect(_sync_recon_overlay_draw)
 	_photo_pair.visibility_changed.connect(_sync_recon_overlay_draw)
@@ -108,11 +117,18 @@ func _physics_process(delta: float) -> void:
 	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
 	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
 	if next_x != _cart.position.x or next_z != _cart.position.z:
+		_mark_shutter_dirty()
 		_cart.position = Vector3(next_x, _cart.position.y, next_z)
 		_follow_cart()
 
 
 func _input(event: InputEvent) -> void:
+	# Any input might change either the street or the HUD. An ordinary C
+	# press only schedules the shutter; it doesn't alter the visible view.
+	var inert_key: bool = event is InputEventKey and (not event.pressed or event.echo)
+	if not inert_key and not (event is InputEventKey and event.pressed and not event.echo
+			and event.physical_keycode == KEY_C and not _shot_pending and not _photo_preview.visible):
+		_mark_shutter_dirty()
 	if not _scout_map.visible or not event is InputEventKey:
 		return
 	get_viewport().set_input_as_handled()
@@ -376,6 +392,38 @@ func _protect_current_roll() -> void:
 			_status.text = "Local copy could not be verified. The cart roll is unchanged."
 
 
+func _mark_shutter_dirty() -> void:
+	_shutter_dirty_draw = Engine.get_frames_drawn()
+	_restore_shutter_window()
+
+
+func _hold_presented_shutter_window() -> void:
+	# Only an unchanged, already-presented standalone X11 Compatibility
+	# frame can stand in for the street draw while the separate optic draws.
+	var window := get_viewport() as Window
+	if window == null or window != get_tree().root or window.is_embedded() \
+			or not window.visible or window.mode != Window.MODE_WINDOWED or window.disable_3d \
+			or DisplayServer.get_name().to_lower() != "x11" \
+			or RenderingServer.get_current_rendering_method() != "gl_compatibility" \
+			or Engine.get_frames_drawn() <= _shutter_dirty_draw:
+		return
+	var rid := window.get_viewport_rid()
+	var mode := RenderingServer.viewport_get_update_mode(rid)
+	if mode != RenderingServer.VIEWPORT_UPDATE_WHEN_VISIBLE and mode != RenderingServer.VIEWPORT_UPDATE_ALWAYS:
+		return
+	_shutter_root = rid
+	_shutter_update_mode = mode
+	RenderingServer.viewport_set_update_mode(rid, RenderingServer.VIEWPORT_UPDATE_DISABLED)
+
+
+func _restore_shutter_window() -> void:
+	if not _shutter_root.is_valid():
+		return
+	if RenderingServer.viewport_get_update_mode(_shutter_root) == RenderingServer.VIEWPORT_UPDATE_DISABLED:
+		RenderingServer.viewport_set_update_mode(_shutter_root, _shutter_update_mode)
+	_shutter_root = RID()
+
+
 func _take_photo() -> void:
 	var i := _closest_frontage()
 	if _drive_intent() != Vector2.ZERO:
@@ -408,8 +456,10 @@ func _take_photo() -> void:
 	sensor.add_child(optic)
 	optic.global_transform = pose
 	optic.make_current()
+	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
+	_restore_shutter_window()
 
 	var pixels := sensor.get_texture().get_image()
 	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
@@ -540,6 +590,7 @@ func _sync_recon_overlay_draw() -> void:
 
 
 func _exit_tree() -> void:
+	_restore_shutter_window()
 	_recon_overlay_draw_lease.release()
 
 

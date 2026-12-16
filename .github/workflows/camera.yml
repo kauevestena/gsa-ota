@@ -81,6 +81,13 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02' evidence/hist-01-photo-support.log
           grep -Fxq 'GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3' evidence/hist-01-photo-support.log
           grep -Fxq 'GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south' evidence/hist-01-photo-support.log
+          timeout 25s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/scout_shutter_window_scope.gd 2>&1 | tee evidence/hist-01-shutter-window.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-shutter-window.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_SCOUT_SHUTTER_WINDOW_SCOPE_PASS evidence/hist-01-shutter-window.log
           timeout 35s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --path game --script res://tests/story_briefing_smoke.gd 2>&1 | tee evidence/hist-01-control-lesson.log
