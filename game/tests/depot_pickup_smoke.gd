@@ -10,7 +10,9 @@ const PARCEL := Vector3(1.88, 1.54, 4.12)
 const CHASE_MARK := Vector2(19, 10.30)
 const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
-const PICKUP_TRIANGLES := 706
+const PICKUP_BODY_TRIANGLES := 706
+const PICKUP_MIRROR_TRIANGLES := 32
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -28,6 +30,8 @@ func _run() -> void:
 	if not _stock and not _verify_pickup(pickup):
 		return
 	if not _stock and not _verify_rebuilt_body(pickup):
+		return
+	if not _stock and not _verify_pickup_mirrors(pickup):
 		return
 	var walker := current_scene.get_node("Walker") as CharacterBody3D
 	if not _stock and not _short_review:
@@ -379,7 +383,7 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 		return false
 	var envelope := AABB(Vector3(-0.949, -0.67, -2.058), Vector3(1.898, 1.54738, 4.116))
 	if indices.size() != PICKUP_TRIANGLES * 3 or not mesh.get_aabb().is_equal_approx(envelope):
-		_fail("The 706-triangle pickup must keep its original art envelope.")
+		_fail("The original pickup envelope must contain the mirror pair.")
 		return false
 	print("Depot pickup tailgate: 23 mm outer panel recess, 234 mm pull, unchanged full envelope.")
 	print("GSA_OTA_DEPOT_PICKUP_STAMPED_TAILGATE_PASS")
@@ -436,6 +440,35 @@ func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -
 	print("Depot pickup roof: 26 mm centre pressing, 32 roof triangles; glass joins unchanged.")
 	print("GSA_OTA_DEPOT_PICKUP_PRESSED_ROOF_PASS")
 	print("GSA_OTA_DEPOT_PICKUP_WINDOW_SEALS_PASS")
+	return true
+
+
+func _verify_pickup_mirrors(pickup: StaticBody3D) -> bool:
+	var bank := (pickup.get_node("ServicePickupBody").mesh as ArrayMesh).surface_get_arrays(0)
+	var vertices: PackedVector3Array = bank[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = bank[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = bank[Mesh.ARRAY_INDEX]
+	for side: float in [-1.0, 1.0]:
+		var glass_faces := 0
+		var cap_faces := 0
+		var tip := 0.0
+		for i in range(0, indices.size(), 3):
+			var belongs := true
+			for j in 3:
+				var v := vertices[indices[i + j]]
+				belongs = belongs and v.x * side >= 0.788 and v.y >= 0.330 and v.y <= 0.455 \
+					and v.z >= -0.771 and v.z <= -0.652
+			if not belongs:
+				continue
+			var n := normals[indices[i]]
+			glass_faces += int(n.z > 0.90)
+			cap_faces += int(n.z < -0.90)
+			for j in 3:
+				tip = maxf(tip, vertices[indices[i + j]].x * side)
+		if glass_faces != 2 or cap_faces != 2 or not is_equal_approx(tip, 0.928) or tip > PARCEL.x * 0.5:
+			_fail("Both distinct pickup mirrors must face back and stay inside the parked collider")
+			return false
+	print("GSA_OTA_DEPOT_PICKUP_MIRRORS_PASS")
 	return true
 
 

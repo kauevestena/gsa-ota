@@ -27,6 +27,7 @@ func make_pickup() -> StaticBody3D:
 		_pickup_bed()
 		_pickup_ends()
 		for side: float in [-1.0, 1.0]:
+			_pickup_mirror(side)
 			for axle in AXLES:
 				_wheel(side, axle, true)
 		_surface.index()
@@ -174,6 +175,30 @@ func _pickup_cabin() -> void:
 		var pane: Glass.Pane = [Glass.Pane.FRONT, Glass.Pane.SIDE_REAR,
 			Glass.Pane.REAR, Glass.Pane.SIDE_REAR][edge]
 		_pickup_window(lower[edge], lower[next], upper[next], upper[edge], outward, pane, edge == 3)
+
+
+func _pickup_mirror(side: float) -> void:
+	# Boxy period utility housing on a short angled door stem. The tip
+	# stays inside both the tire envelope and the fixed parked collider.
+	var outward := Vector3.RIGHT * side
+	var inner := 0.789 * side
+	var tip := 0.928 * side
+	var front := PackedVector3Array([Vector3(inner, 0.338, -0.769),
+		Vector3(tip, 0.355, -0.747), Vector3(tip, 0.438, -0.747), Vector3(inner, 0.451, -0.769)])
+	var back := PackedVector3Array([Vector3(inner, 0.332, -0.654),
+		Vector3(tip, 0.350, -0.670), Vector3(tip, 0.441, -0.670), Vector3(inner, 0.454, -0.654)])
+	var case_color := Color("#565751")
+	_quad(front[0], front[1], front[2], front[3], case_color, Vector3.FORWARD)
+	_tinted_quad([back[0], back[1], back[2], back[3]],
+		PackedColorArray([Color("#555c56"), Color("#555c56"), Color("#999f92"), Color("#999f92")]), Vector3.BACK)
+	_quad(front[1], back[1], back[2], front[2], case_color.darkened(0.10), outward)
+	_quad(front[3], front[2], back[2], back[3], case_color.lightened(0.23), Vector3.UP)
+	_quad(back[0], back[1], front[1], front[0], TRIM, Vector3.DOWN)
+	_quad(front[0], front[3], back[3], back[0], case_color, -outward)
+	_quad(Vector3(side * 0.726, 0.269, -0.744), Vector3(inner, 0.350, -0.751),
+		Vector3(inner, 0.350, -0.691), Vector3(side * 0.726, 0.269, -0.684), TRIM, Vector3.UP)
+	_quad(Vector3(side * 0.729, 0.259, -0.739), Vector3(inner, 0.332, -0.748),
+		Vector3(inner, 0.332, -0.695), Vector3(side * 0.729, 0.259, -0.686), TRIM, Vector3.DOWN)
 
 
 func _pickup_window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
