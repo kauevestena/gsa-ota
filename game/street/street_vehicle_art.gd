@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44791
-const FLEET_BANK_SHA256 := "3361fcf41d7c56a6f6ee3c9caffff1e01a5ff0511e1694786670ea8a88fc8f27"
+const FLEET_BANK_PACKED_SIZE := 44817
+const FLEET_BANK_SHA256 := "79d334570b5b1cc1cc1d819ce25d94fc5bff0a1f9b212afcf7740788d2b5cbfd"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -937,7 +937,9 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			# light area, reusing the lens and highlight quad budget.
 			_flat_panel(side * 0.487, side * 0.666, 0.014, 0.113, front - 0.006, Color("#e6dfc0"), Vector3.FORWARD)
 			_flat_panel(side * 0.282, side * 0.414, 0.026, 0.105, front - 0.006, Color("#c6c3a7"), Vector3.FORWARD)
-			_flat_panel(side * 0.637, side * 0.698, -0.020, 0.008, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
+			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
+			_flat_panel(side * 0.557, side * 0.698, -0.030, 0.010, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
+			_surface.set_uv2(SHELL_TAG)
 		else:
 			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
 			_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
@@ -1183,20 +1185,16 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	red.a = 0.0
 	var amber := Color("#c7834e")
 	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
-	if hatch:
-		_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
+	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	_flat_panel(inside, corner, split, top, z, amber, Vector3.BACK)
-	if hatch:
-		_surface.set_uv2(SHELL_TAG)
+	_surface.set_uv2(SHELL_TAG)
 	var outward := Vector3.RIGHT * side
 	_quad(Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
 		Vector3(tip, split, side_z), Vector3(corner, split, z), red, outward)
-	if hatch:
-		_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
+	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	_quad(Vector3(corner, split, z), Vector3(tip, split, side_z),
 		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z), amber, outward)
-	if hatch:
-		_surface.set_uv2(SHELL_TAG)
+	_surface.set_uv2(SHELL_TAG)
 
 
 func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Color, outward: Vector3) -> void:
