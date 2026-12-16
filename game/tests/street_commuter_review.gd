@@ -31,6 +31,8 @@ func _run() -> void:
 	var captures := 0
 	var support_samples := 0
 	var widest_support_bend := 0.0
+	var strap_gaze_ticks := 0
+	var max_strap_pitch := 0.0
 	for leg in (VEST_ROUTE if quilted else COMMUTER_ROUTE):
 		var key: Key = leg[0]
 		if key != 0:
@@ -57,6 +59,10 @@ func _run() -> void:
 				if support > 0.0:
 					support_samples += 1
 					widest_support_bend = maxf(widest_support_bend, support)
+			if not quilted and absf(model._body.rotation.x) > 0.062:
+				strap_gaze_ticks += 1
+				var gaze: Vector3 = -model._head_pivot.global_basis.z.normalized()
+				max_strap_pitch = maxf(max_strap_pitch, absf(asin(clampf(gaze.y, -1.0, 1.0))))
 			visible_ticks += 1
 			maximum_height = maxf(maximum_height, height)
 			if captures >= 2 or (captures > 0 and absf(resident.global_position.z - previous_passage) < 0.48):
@@ -82,6 +88,12 @@ func _run() -> void:
 			return
 		print("GSA_OTA_QUILTED_UPRIGHT_SUPPORT_PASS %.2f° over %d live samples" %
 			[widest_support_bend, support_samples])
+	else:
+		if strap_gaze_ticks < 12 or max_strap_pitch > deg_to_rad(2.6):
+			_fail("Commuter looked down with the loaded strap: %.2f° over %d visible steps" %
+				[rad_to_deg(max_strap_pitch), strap_gaze_ticks])
+			return
+		print("GSA_OTA_COMMUTER_STRAP_GAZE_PASS")
 	print("%s visible for %d ticks, up to %.1f pixels tall at 540p" % [label, visible_ticks, maximum_height])
 	print("GSA_OTA_LIVE_QUILTED_VEST_PASS" if quilted else "GSA_OTA_LIVE_COMMUTER_PASS")
 	quit()
