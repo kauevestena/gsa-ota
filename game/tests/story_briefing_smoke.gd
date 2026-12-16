@@ -8,6 +8,8 @@ const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
+const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
+const Works = preload("res://campaign/hist_10_works_practice.gd")
 const UNIVERSITY_PRACTICE := "res://campaign/university_control_practice.tscn"
 const UNIVERSITY := "res://campaign/university_offer_board.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
@@ -294,17 +296,86 @@ func _verify_regional_notes() -> bool:
 				return false
 		for child: Control in regional.get_children():
 			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice"]:
+					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice"]:
 				_fail("Regional item clipped or offers a progression action: " + str(child.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
-				or not await _verify_serra_practice(close):
+				or not await _verify_serra_practice(close) or not await _verify_works_practice(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 			_fail("Closing regional notes must return to Story Back")
 			return false
 	print("GSA_OTA_REGIONAL_LANDMARK_NOTES_PASS")
+	return true
+
+
+func _verify_works_practice(close: Key) -> bool:
+	var source := FileAccess.get_file_as_string(Works.DATA)
+	var suite: Variant = JSON.parse_string(source)
+	var truth: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/hist_10_works_expected.json"))
+	if not suite is Dictionary or not truth is Dictionary or suite.suite != truth.suite or suite.cases.size() != 8:
+		_fail("Missing exact original worksite fixture pair")
+		return false
+	for row: Dictionary in suite.cases:
+		if Works.review_prepared(row) != truth.reviews.get(row.id):
+			_fail("Worksite fixture did not match original case: " + row.id)
+			return false
+	if not Works.review_prepared(suite.cases[0].merged({"covered":[1,0,0,0], "total":[0,0,0,0]}, true)).is_empty():
+		_fail("Invalid worksite totals should not produce a review")
+		return false
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for i in 4:
+		await _tap(KEY_TAB)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.name != "WorksPractice":
+		_fail("The optional Ghost Construction practice displaced existing regional keyboard stops")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(WORKS_PRACTICE):
+		_fail("Ghost Construction practice did not open")
+		return false
+	var page := current_scene.get_node("Center/Content")
+	await process_frame
+	for child: Control in page.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+			_fail("Worksite practice item outside the viewport: " + str(child.name))
+			return false
+	if not page.get_node("Back").has_focus() or not page.get_node("Practice").text.contains("cannot start HIST-10") \
+			or not page.get_node("Consequence").text.contains("requires reputation"):
+		_fail("The worksite reference is not read-only")
+		return false
+	var samples := [
+		["Gap", "360/400", "Recollect the south"],
+		["Even", "360/400", "Pass in this practice"],
+		["Office", "400/400", "Office-only batch cannot replace"],
+		["Field", "400/400", "Pass in this practice"],
+	]
+	for sample: Array in samples:
+		await _tap(KEY_TAB)
+		focused = root.gui_get_focus_owner()
+		if focused == null or focused.name != sample[0]:
+			_fail("Unexpected worksite practice focus")
+			return false
+		await _tap(KEY_ENTER)
+		if not page.get_node("Totals").text.contains(sample[1]) or not page.get_node("Result").text.contains(sample[2]):
+			_fail("Worksite practice displayed the wrong evidence for " + sample[0])
+			return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var output := OS.get_environment("GSA_OTA_WORKS_PRACTICE_REVIEW")
+		if not output.is_empty():
+			root.get_texture().get_image().save_png(output.path_join("works-practice.png"))
+	await _tap(KEY_TAB)
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Worksite practice did not restore regional Back focus")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("Worksite practice wrote into the campaign data directory")
+		return false
+	print("GSA_OTA_PORT_WORKS_PRACTICE_PASS")
 	return true
 
 
