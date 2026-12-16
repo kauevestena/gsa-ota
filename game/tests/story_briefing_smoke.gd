@@ -132,7 +132,7 @@ func _verify_control_lesson() -> bool:
 	for item: Control in content.get_children():
 		if not root.get_visible_rect().encloses(item.get_global_rect()):
 			return false
-	if not _unrevealed_lesson(content):
+	if not _unrevealed_lesson(content) or not _history_note_fits(content):
 		return false
 	current_scene._reveal_check()
 	if not _unrevealed_lesson(content):
@@ -155,9 +155,25 @@ func _verify_control_lesson() -> bool:
 		return false
 	await _tap(KEY_ENTER)
 	var check_text: String = content.get_node("CheckNote").text
+	if not _history_note_fits(content):
+		return false
+	print("GSA_OTA_OLD_CENTER_FIELD_NOTE_PASS")
 	return content.get_node("Actions/Back").has_focus() and check_text.contains("500119.65 m") \
 		and check_text.contains("500120.00 m") and check_text.contains("-0.35 m") \
 		and check_text.contains("west of the reference") and content.get_node("FitNote").text.contains("+1.00 m")
+
+
+func _history_note_fits(content: Control) -> bool:
+	var note: Label = content.get_node("HistoryNote")
+	var actions: Control = content.get_node("Actions")
+	return note.is_visible_in_tree() and note.focus_mode == Control.FOCUS_NONE \
+		and root.get_visible_rect().encloses(note.get_global_rect()) \
+		and root.get_visible_rect().encloses(actions.get_global_rect()) \
+		and actions.get_global_rect().end.y <= root.get_visible_rect().end.y - 12.0 \
+		and not note.get_global_rect().intersects(actions.get_global_rect()) \
+		and note.text.contains("Zero Stone of São Datum") \
+		and note.text.contains("Old Commerce Clock Bench") \
+		and note.text.contains("not used here")
 
 
 func _open(path: String) -> bool:
