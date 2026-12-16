@@ -13,6 +13,7 @@ const BED_START := 0.36
 const BED_END := 1.96
 const BED_FLOOR := -0.037
 const RAIL_HEIGHT := 0.247
+const BED_TUB_INSET := 0.530
 
 static var _pickup_samples: Array = []
 static var _pickup_vacant_atlas: ImageTexture
@@ -278,7 +279,45 @@ func _pickup_bed() -> void:
 			Vector3(x + 0.022, BED_FLOOR + 0.003, BED_END - 0.047),
 			Vector3(x - 0.022, BED_FLOOR + 0.003, BED_END - 0.047), BED.lightened(0.13), Vector3.UP)
 
+	for side: float in [-1.0, 1.0]:
+		_pickup_wheel_tub(side)
+
 	_pickup_chest()
+
+
+func _pickup_wheel_tub(side: float) -> void:
+	# The rear wheel passes slightly above the floor. Give its travel
+	# space a pressed steel cover inside the rails, not a raised flat box.
+	# Both ends land on the original floor and the outer edge meets the
+	# existing sloped bed wall. The center ribbed load lane stays clear.
+	var stations := PackedVector2Array([
+		Vector2(-0.38, 0.0), Vector2(-0.29, 0.085), Vector2(-0.16, 0.147),
+		Vector2(0.0, 0.168), Vector2(0.16, 0.147), Vector2(0.29, 0.085), Vector2(0.38, 0.0),
+	])
+	var axle := AXLES[1]
+	for i in stations.size() - 1:
+		var a := stations[i]
+		var b := stations[i+1]
+		var za: float = axle + a.x
+		var zb: float = axle + b.x
+		var ya := BED_FLOOR + a.y
+		var yb := BED_FLOOR + b.y
+		var inner_a := Vector3(side * BED_TUB_INSET, ya, za)
+		var inner_b := Vector3(side * BED_TUB_INSET, yb, zb)
+		var outer_a := Vector3(side * lerpf(0.68, 0.72, a.y / (RAIL_HEIGHT - BED_FLOOR)), ya, za)
+		var outer_b := Vector3(side * lerpf(0.68, 0.72, b.y / (RAIL_HEIGHT - BED_FLOOR)), yb, zb)
+		var carry := Vector3(0.0, b.x-a.x, a.y-b.y).normalized()
+		_quad(inner_a, inner_b, outer_b, outer_a, BED.lightened(0.24), carry)
+		var floor_a := Vector3(inner_a.x, BED_FLOOR, za)
+		var floor_b := Vector3(inner_b.x, BED_FLOOR, zb)
+		var flank := BED.darkened(0.23)
+		if i == 0:
+			_triangle(floor_a, floor_b, inner_b, flank, -side * Vector3.RIGHT)
+		elif i == stations.size() - 2:
+			_triangle(floor_a, floor_b, inner_a, flank, -side * Vector3.RIGHT)
+		else:
+			_quad(floor_a, floor_b, inner_b, inner_a, flank, -side * Vector3.RIGHT)
+
 
 
 func _pickup_chest() -> void:

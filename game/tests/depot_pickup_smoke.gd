@@ -11,8 +11,9 @@ const CHASE_MARK := Vector2(19, 10.30)
 const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
 const PICKUP_BODY_TRIANGLES := 724
+const PICKUP_WHEEL_TUB_TRIANGLES := 44
 const PICKUP_MIRROR_TRIANGLES := 32
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -179,7 +180,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	var rail := -INF
 	var roof_extent := -INF
 	for point in faces:
-		if point.z > 0.75 and point.z < 1.93 and absf(point.x) < 0.64:
+		if point.z > 0.75 and point.z < 1.93 and absf(point.x) < 0.64 and not _inside_tub(point):
 			low = maxf(low, point.y)
 		if point.z > 0.75 and absf(point.x) > 0.7:
 			rail = maxf(rail, point.y)
@@ -187,6 +188,8 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 			roof_extent = maxf(roof_extent, point.z)
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
+		return false
+	if not _verify_wheel_tubs(faces):
 		return false
 	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_chest_catches(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
 		return false
@@ -204,6 +207,38 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _inside_tub(v: Vector3) -> bool:
+	return absf(v.x) >= Pickup.BED_TUB_INSET - 0.0002 and absf(v.x) < 0.707 and \
+		absf(v.z - 1.2) < 0.381 and v.y >= Pickup.BED_FLOOR - 0.0002 and v.y < 0.140
+
+
+func _verify_wheel_tubs(faces: PackedVector3Array) -> bool:
+	var each := PackedInt32Array([0, 0])
+	var peak := PackedFloat32Array([Pickup.BED_FLOOR, Pickup.BED_FLOOR])
+	for offset in range(0, faces.size(), 3):
+		var a := faces[offset]
+		var side := 0 if a.x < 0.0 else 1
+		var in_tub := true
+		for j in 3:
+			var v := faces[offset+j]
+			in_tub = in_tub and (v.x < 0.0) == (a.x < 0.0) and _inside_tub(v)
+		if not in_tub:
+			continue
+		each[side] += 1
+		for j in 3:
+			var v := faces[offset+j]
+			peak[side] = maxf(peak[side], v.y)
+			if v.y > Pickup.BED_FLOOR + 0.166 and absf(v.z - 1.2) > 0.0001:
+				_fail("The pressed wheel housing peak must align with the rear axle")
+				return false
+	if each[0] != 22 or each[1] != 22 or not is_equal_approx(peak[0], peak[1]) or \
+			not is_equal_approx(peak[0], Pickup.BED_FLOOR + 0.168):
+		_fail("Expected two 22-triangle axle caps below the rails: %s / %s" % [each, peak])
+		return false
+	print("GSA_OTA_PICKUP_WHEEL_TUBS_PASS 2 x 22, 0.168 m over floor, 1.06 m between covers")
 	return true
 
 
