@@ -10,7 +10,7 @@ const PARCEL := Vector3(1.88, 1.54, 4.12)
 const CHASE_MARK := Vector2(19, 10.30)
 const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
-const PICKUP_BODY_TRIANGLES := 714
+const PICKUP_BODY_TRIANGLES := 724
 const PICKUP_MIRROR_TRIANGLES := 32
 const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES
 
@@ -173,7 +173,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	var faces := (meshes[0].mesh as Mesh).get_faces()
 	if faces.size() != PICKUP_TRIANGLES * 3 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(PARCEL):
-		_fail("Depot pickup exceeded the moving vehicle mesh budget or grew its footprint")
+		_fail("Depot pickup changed its fixed mesh budget or grew its footprint")
 		return false
 	var low := -INF
 	var rail := -INF
@@ -196,12 +196,48 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_pickup_front_apron(meshes[0].mesh as ArrayMesh):
 		return false
+	if not _verify_pickup_grille(meshes[0].mesh as ArrayMesh):
+		return false
 	if not _verify_worn_door_pulls(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_unlit_pickup_lenses(meshes[0].mesh as ArrayMesh):
 		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
+	return true
+
+
+func _verify_pickup_grille(mesh: ArrayMesh) -> bool:
+	var data := mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var bands := {"303630": 0, "777c6e": 0, "2b312c": 0,
+		"a0a190": 0, "2d322c": 0, "858a7c": 0, "343931": 0}
+	for i in range(0, indices.size(), 3):
+		var central := true
+		for j in 3:
+			var p := vertices[indices[i + j]]
+			central = central and absf(p.x) < 0.390 and p.y > -0.014 and p.y < 0.152 \
+				and p.z > -2.053 and p.z < -2.047
+		if not central:
+			continue
+		var finish := colors[indices[i]].to_html(false)
+		if not bands.has(finish):
+			_fail("The original grille faces must not overlap the new grille.")
+			return false
+		for j in 3:
+			var at := indices[i + j]
+			if colors[at].a != 1.0 or colors[at].to_html(false) != finish or normals[at].z > -0.99:
+				_fail("Each grille strip needs one opaque, forward-facing finish.")
+				return false
+		bands[finish] += 1
+	for band: String in bands:
+		if bands[band] != 2:
+			_fail("The pickup grille needs three steel slats set between four dark bands.")
+			return false
+	print("GSA_OTA_PICKUP_SLATTED_GRILLE_PASS")
 	return true
 
 
