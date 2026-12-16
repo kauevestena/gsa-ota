@@ -1,0 +1,83 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/university_offer_board.gd" id="1"]
+
+[node name="UniversityOfferBoard" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 29
+text = "University · Accessible sidewalk network"
+
+[node name="Translation" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Rede de calçadas acessíveis · Old Center"
+
+[node name="Scope" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "Compare two survey platforms and the segment lists from four original examples. The University commission is optional and separate from HIST-03."
+
+[node name="Offer" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 22
+
+[node name="Targets" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Eligibility" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 18
+
+[node name="Requirements" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Both routes use a camera, basic GNSS and 16 storage units. The Office checks all selected segments, at least 80% usable photos, independent relative RMSE at most 0.20 m, redaction and valid format."
+
+[node name="Note" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Planning reference only. Changing platform or seed here does not start a job, award a payment, or unlock anything."
+
+[node name="Options" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Handcart" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+text = "Compare with handcart"
+
+[node name="Bicycle" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+text = "Compare with bicycle"
+
+[node name="NextOffer" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+text = "Next example"
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Story briefing"

@@ -69,3 +69,7 @@ The eye sample bank stores the original eyelid and iris pose arrays for six stoc
 
 
 The stock street grain bank (`game/street/street_grain.zst`) stores the exact RGB8 texture and mip bytes for the existing 15 authored grain values. Regenerate it with `godot --headless --path game --script ../tools/generate_street_grain.gd -- /absolute/path/to/street_grain.zst` after changing the noise, palette, or authored grain levels. Update its checked size and digest alongside the asset. The verifier regenerates the bytes and the portable Linux smoke checks that the bank is present. Custom values and unavailable or corrupt assets keep the original procedural path.
+
+## University sidewalk planning reference
+
+From Story briefing, choose **Compare University sidewalk offers**. The fixed rows come from the shared [four original offer fixtures](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/fixtures/proc-calcadas-offers/0.1.0/offers.json) and their [source handoff](https://github.com/kauevestena/gsa-spec/blob/3cd0d2c66d35892843be0c3cb24701ab06fde64e/specs/proc-calcadas-offers.md). Loop A requires at least a bicycle; Loop B fits a handcart. Platform choices are hypothetical: the board checks the level in a teaching example, not fleet ownership, and it cannot accept a mission, write a save, issue a payment, or affect HIST-03. These source rows are pinned independently of the main conformance fixture revision.
