@@ -374,7 +374,7 @@ func _populate_sidewalks() -> void:
 	walkers.name = "Pedestrians"
 	add_child(walkers)
 	# Leave room for the whole arm swing, and turn before the lamp posts.
-	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065", 17.1)
+	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#795445", "#3a4340", "#ae8065", 17.1)
 	_add_pedestrian(walkers, 27.0, 0.71, 1.35, "#536267", "#424247", "#825a4b")
 	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
 	# The north edge has room to follow the curb past the apartments.
