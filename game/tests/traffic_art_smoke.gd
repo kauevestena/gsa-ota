@@ -421,6 +421,8 @@ func _verify_delivery_cargo_panels() -> bool:
 	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var counts := Vector2i.ZERO
+	var highest := Vector2.ZERO
+	var outermost := Vector2.ZERO
 	for i in range(0, indices.size(), 3):
 		var found := 0
 		var side := 0
@@ -431,6 +433,8 @@ func _verify_delivery_cargo_panels() -> bool:
 				continue
 			found += 1
 			side = 0 if vertex[k].x < 0.0 else 1
+			highest[side] = maxf(highest[side], vertex[k].y)
+			outermost[side] = maxf(outermost[side], absf(vertex[k].x))
 			if absf(normal[k].x) < 0.99 or not uv[k].is_equal_approx(Glass.SOLID_UV) or \
 					vertex[k].y < 0.46 or vertex[k].y > 0.77 or vertex[k].z < 0.10 or vertex[k].z > 1.68:
 				body.free()
@@ -442,6 +446,10 @@ func _verify_delivery_cargo_panels() -> bool:
 	body.free()
 	if counts != Vector2i(2, 2):
 		return _fail("Expected two opaque steel triangles on each side of the delivery van.")
+	if not highest.is_equal_approx(Vector2(0.726466, 0.726466)) or \
+			not outermost.is_equal_approx(Vector2(0.695047, 0.695047)):
+		return _fail("Both cargo flanks need the recessed pressed steel head without moving the outer body")
+	print("GSA_OTA_DELIVERY_CARGO_PRESS_PASS")
 	print("Delivery cargo sides: two painted triangles per flank, unchanged 782-triangle mesh.")
 	print("GSA_OTA_DELIVERY_CARGO_PANEL_PAINT_PASS")
 	return true

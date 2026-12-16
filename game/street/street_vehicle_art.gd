@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45413
-const FLEET_BANK_SHA256 := "4837712ad9843e73428f6e0191cc3f06537d0d997412f900c3ad8aac523a05f4"
+const FLEET_BANK_PACKED_SIZE := 45422
+const FLEET_BANK_SHA256 := "4557c48eb644797cb48efffe42a1544353e4301e2bc43c2f63a955bb2bb2e4bf"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -547,12 +547,17 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	var rim_b := b.lerp(a, 0.08).lerp(c.lerp(d, 0.08), 0.36)
 	var rim_c := c.lerp(d, 0.08).lerp(b.lerp(a, 0.08), 0.17)
 	var rim_d := d.lerp(c, 0.08).lerp(a.lerp(b, 0.08), 0.17)
-	var inset := -outward * 0.009
+	# A deeper draw at the head of the steel stamping catches the
+	# overhead light; the flat parcel panel keeps the original slope.
+	# The outer sill, pillars, silhouette and one batch stay intact.
+	var inset := -outward * 0.031
+	rim_c += (rim_b - rim_c) * 0.115
+	rim_d += (rim_a - rim_d) * 0.115
 	_quad(a, b, strip_base_b, strip_base_a, cap_paint, outward)
 	_quad(strip_base_a, strip_base_b, strip_top_b, strip_top_a, TRIM, outward)
 	_quad(strip_top_a, strip_top_b, rim_b + inset, rim_a + inset, cap_paint.lightened(0.06), outward)
 	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, cap_paint, outward)
-	_quad(c, d, rim_d + inset, rim_c + inset, cap_paint.darkened(0.10), outward)
+	_quad(c, d, rim_d + inset, rim_c + inset, cap_paint.darkened(0.225), outward)
 	_quad(d, strip_top_a, rim_a + inset, rim_d + inset, cap_paint, outward)
 	# A softly faded solid panel gives the work van a two-tone flank.
 	# Leave the barn doors, jambs, rubber strip and metal relief alone.
