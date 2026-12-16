@@ -23,12 +23,13 @@ static func measure(image: Image) -> Dictionary:
 	if raw.size() != count * stride:
 		return {}
 
-	var red_low := 255
-	var green_low := 255
-	var blue_low := 255
-	var red_high := 0
-	var green_high := 0
-	var blue_high := 0
+	# Seed from a validated pixel. Most channels change neither endpoint.
+	var red_low := raw[0]
+	var green_low := raw[1]
+	var blue_low := raw[2]
+	var red_high := red_low
+	var green_high := green_low
+	var blue_high := blue_low
 	var black := 0
 	var white := 0
 	var any_255 := 0
@@ -38,18 +39,24 @@ static func measure(image: Image) -> Dictionary:
 		var red := raw[offset]
 		var green := raw[offset + 1]
 		var blue := raw[offset + 2]
-		red_low = mini(red_low, red)
-		red_high = maxi(red_high, red)
-		green_low = mini(green_low, green)
-		green_high = maxi(green_high, green)
-		blue_low = mini(blue_low, blue)
-		blue_high = maxi(blue_high, blue)
-		if red == 0 and green == 0 and blue == 0:
-			black += 1
-		if red == 255 and green == 255 and blue == 255:
-			white += 1
+		if red < red_low:
+			red_low = red
+		elif red > red_high:
+			red_high = red
+		if green < green_low:
+			green_low = green
+		elif green > green_high:
+			green_high = green
+		if blue < blue_low:
+			blue_low = blue
+		elif blue > blue_high:
+			blue_high = blue
 		if red == 255 or green == 255 or blue == 255:
 			any_255 += 1
+			if (red & green & blue) == 255:
+				white += 1
+		elif (red | green | blue) == 0:
+			black += 1
 
 	return {
 		"pixels": count, "minimum_rgb8": [red_low, green_low, blue_low],
