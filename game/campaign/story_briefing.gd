@@ -6,6 +6,8 @@ var _owns_idle_mode := false
 var _saved_sleep_usec := 0
 
 @onready var _back: Button = $Center/Content/Back
+@onready var _status: Label = $Center/Content/Status
+@onready var _scout_loading: Label = $Center/Content/Status/ScoutLoading
 
 
 func _ready() -> void:
@@ -46,7 +48,16 @@ func _exit_tree() -> void:
 
 
 func _open_recon() -> void:
-	get_tree().change_scene_to_file("res://campaign/hist_01_recon.tscn")
+	if DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty() \
+			and RenderingServer.render_loop_enabled and get_window().mode != Window.MODE_MINIMIZED:
+		_status.self_modulate.a = 0.0
+		_scout_loading.self_modulate.a = 1.0
+		# Present the already-laid-out notice before loading the scene.
+		# This submits a canvas redraw without ticking gameplay or audio.
+		RenderingServer.force_draw(true, 0.0)
+	if get_tree().change_scene_to_file("res://campaign/hist_01_recon.tscn") != OK:
+		_status.self_modulate.a = 1.0
+		_scout_loading.self_modulate.a = 0.0
 
 
 func _open_control_lesson() -> void:

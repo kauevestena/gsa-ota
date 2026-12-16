@@ -65,6 +65,13 @@ theme_override_font_sizes/font_size = 16
 text = "Take the cart out to inspect frontages and preview raw photos. The full assignment is not yet playable: no product checks or delivery. Depot practice is separate."
 autowrap_mode = 3
 
+[node name="ScoutLoading" type="Label" parent="Center/Content/Status"]
+self_modulate = Color(1, 1, 1, 0)
+layout_mode = 0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 16
+text = "Loading Commerce Street Scout…"
+
 [node name="Recon" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
