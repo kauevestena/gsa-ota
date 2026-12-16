@@ -1912,6 +1912,21 @@ func settle_wait(load: float, rear: float) -> void:
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
 
 
+# Bank the track jacket into a moving curb arc without turning the route
+# frame, pelvis, planted shoes or the eyes' authored look-ahead.
+func display_track_corner_bank(amount: float) -> void:
+	if surveyor or outfit_id != "track jacket" or absf(amount) < 0.0001:
+		return
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	var roll := 0.16 * amount
+	_body.rotation.z += roll
+	_body.position += before - _body.basis * waist
+	_head_pivot.rotation.z -= 0.79 * roll
+	_fit_waist()
+	_fit_neck()
+
+
 func clear_curved_walk_arm() -> void:
 	if _curve_arm_side < 0:
 		return

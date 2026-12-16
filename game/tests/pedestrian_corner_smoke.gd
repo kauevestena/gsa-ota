@@ -118,8 +118,9 @@ func _run() -> void:
 		[gaze_frames, rad_to_deg(peak_gaze_pitch)])
 	print("Eyes led the turn, head led the body %.1f°, and settled within %.1f°." %
 		[rad_to_deg(head_lead), rad_to_deg(settle_yaw)])
-	if DisplayServer.get_name() == "headless" and not await _verify_corner_waits(walker, resident):
-		return
+	if DisplayServer.get_name() == "headless":
+		if not await _verify_corner_waits(walker, resident) or not _verify_corner_bank(walker, resident):
+			return
 	print("GSA_OTA_RESIDENT_CORNER_PASS")
 	quit()
 
@@ -172,6 +173,44 @@ func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool
 		print("Corner yield %d: %.3f m gap, %.3f mm planted drift; resumed %.3f m past." %
 			[index, gap, drift * 1000.0, passed])
 	print("GSA_OTA_RESIDENT_CORNER_YIELD_PASS")
+	return true
+
+
+func _verify_corner_bank(walker: CharacterBody3D, resident: Pedestrian) -> bool:
+	resident.set_process(false)
+	resident.set_physics_process(false)
+	var avatar: StreetHuman = resident._avatar
+	var arcs := 0
+	for leg in resident._legs:
+		if leg.corner_radius <= 0.0:
+			continue
+		arcs += 1
+		for phase: float in [0.0, 0.15, 0.5, 0.85, 1.0]:
+			for nearby: bool in [false, true]:
+				resident._yield_rate = 1.0
+				resident._elapsed = leg.starts_at + leg.travel_time + leg.turn_time * phase
+				avatar.clear_curved_walk_arm()
+				resident._sample_pose(resident._elapsed)
+				walker.global_position = resident.global_position + Vector3(1.0 if nearby else 3.0, 0.9, 0.0)
+				var route := resident.global_transform
+				var pelvis := avatar._leg_rig.global_transform
+				var left := avatar._ankles[0].global_transform
+				var right := avatar._ankles[1].global_transform
+				var pitch: float = -avatar._head_pivot.global_basis.z.normalized().y
+				var roll: float = avatar._body.rotation.z
+				resident._display_curved_walk_arm()
+				var bank: float = (avatar._body.rotation.z - roll) * signf(leg.turn_angle)
+				var expected := 0.0 if nearby else 0.16 * pow(sin(PI * phase), 2.0)
+				if absf(bank - expected) > 0.001 or route != resident.global_transform \
+						or pelvis != avatar._leg_rig.global_transform or left != avatar._ankles[0].global_transform \
+						or right != avatar._ankles[1].global_transform \
+						or absf(pitch + avatar._head_pivot.global_basis.z.normalized().y) > 0.01:
+					_fail("Track jacket bank did not follow a clear moving arc with fixed planted targets")
+					return false
+	if arcs != 2:
+		_fail("Expected both directions of the production corner")
+		return false
+	print("GSA_OTA_TRACK_CORNER_BANK_PASS")
 	return true
 
 

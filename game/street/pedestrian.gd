@@ -207,13 +207,15 @@ func _display_curved_walk_arm() -> void:
 	var on_leg := _elapsed - leg.starts_at
 	var until := leg.travel_time - on_leg
 	var balance := 0.0
+	var body_bank := 0.0
 	var turn_angle := leg.turn_angle
 	if leg.corner_radius > 0.0 and until <= 0.32:
 		if until >= 0.0:
 			balance = 0.55 * (1.0 - smoothstep(0.0, 0.32, until))
 		else:
 			var arc := clampf(-until / leg.turn_time, 0.0, 1.0)
-			balance = 0.55 + 0.45 * sin(PI * arc) * sin(PI * arc)
+			body_bank = sin(PI * arc) * sin(PI * arc)
+			balance = 0.55 + 0.45 * body_bank
 	elif on_leg < 0.32:
 		var last := _legs[posmod(slot - 1, _legs.size())]
 		if last.corner_radius > 0.0:
@@ -225,9 +227,12 @@ func _display_curved_walk_arm() -> void:
 	# Avoid widening into a person; never influence the path or feet.
 	if is_instance_valid(attention_target) and attention_target.visible:
 		var player := attention_target.global_position - global_position
-		balance *= smoothstep(1.20, 1.75, Vector2(player.x, player.z).length())
-	balance *= smoothstep(0.42, 0.86, _yield_rate)
-	_avatar.show_curved_walk_arm(balance, 1 if turn_angle > 0.0 else 0)
+		var clearance := smoothstep(1.20, 1.75, Vector2(player.x, player.z).length())
+		balance *= clearance
+		body_bank *= clearance
+	var walking := smoothstep(0.42, 0.86, _yield_rate)
+	_avatar.display_track_corner_bank(body_bank * walking * signf(turn_angle))
+	_avatar.show_curved_walk_arm(balance * walking, 1 if turn_angle > 0.0 else 0)
 
 
 func _update_yield_mark(leg: WalkLeg) -> void:
