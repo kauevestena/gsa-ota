@@ -10,7 +10,7 @@ const PARCEL := Vector3(1.88, 1.54, 4.12)
 const CHASE_MARK := Vector2(19, 10.30)
 const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
-const PICKUP_BODY_TRIANGLES := 706
+const PICKUP_BODY_TRIANGLES := 714
 const PICKUP_MIRROR_TRIANGLES := 32
 const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES
 
@@ -188,7 +188,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
-	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
+	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_chest_catches(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
 		return false
@@ -233,6 +233,37 @@ func _verify_worn_door_pulls(mesh: ArrayMesh) -> bool:
 		_fail("Each pull must keep its original two existing door triangles.")
 		return false
 	print("GSA_OTA_PICKUP_WORN_PULLS_PASS")
+	return true
+
+
+func _verify_chest_catches(mesh: ArrayMesh) -> bool:
+	var a := mesh.surface_get_arrays(0)
+	var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var ids: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var count := Vector2i.ZERO
+	for i in range(0, ids.size(), 3):
+		var ink := colors[ids[i]].to_html(false)
+		if ink not in ["303632", "838e81"]:
+			continue
+		for corner in 3:
+			var at := ids[i + corner]
+			var point := pts[at]
+			var z := lerpf(0.736, 0.712, inverse_lerp(Pickup.BED_FLOOR + 0.001, 0.251, point.y))
+			z += 0.002 if ink == "303632" else 0.004
+			if colors[at].to_html(false) != ink or normals[at].z < 0.99 or \
+					minf(absf(point.x + 0.46), absf(point.x + 0.03)) > 0.0641 or \
+					point.y < 0.1259 or point.y > 0.2241 or absf(point.z - z) > 0.0001 or \
+					not uv[at].is_equal_approx(Pickup.Glass.SOLID_UV):
+				_fail("Toolbox catch escaped the original rear face")
+				return false
+		count[0 if ink == "303632" else 1] += 1
+	if count != Vector2i(4, 4):
+		_fail("Use two flush two-tone toolbox catches and no separate draw")
+		return false
+	print("GSA_OTA_PICKUP_CHEST_CATCHES_PASS")
 	return true
 
 
