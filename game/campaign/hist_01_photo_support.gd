@@ -9,9 +9,13 @@ const COLS := 4
 const MAX_FORWARD_M := 100.0
 const FACADE_VISIBILITY_PROFILE := "ota-south-wall-five-ray-v1"
 const MIN_CLEAR_FACADE_RAYS := 3
+const VIEW_BAND_M := 10.0
+const VIEW_BAND_PADDING_M := 9.0
+const MAX_VIEW_BANDS := 32
 
 var _faces: Array[Dictionary] = []
 var _boxes: Array[Dictionary] = []
+var _bands: Dictionary[int, Array] = {}
 
 
 func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> void:
@@ -27,6 +31,7 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 func add_rendered_box(bounds: AABB, owner: String, name: String, semantic_owner: String = "") -> void:
 	_boxes.append({"bounds": bounds, "owner": owner, "name": name,
 		"semantic_owner": owner if semantic_owner.is_empty() else semantic_owner})
+	_bands.clear()
 
 
 func surface_count() -> int:
@@ -130,13 +135,35 @@ func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary
 
 func first_blocker(from: Vector3, to: Vector3, target: String, semantic: bool = false) -> String:
 	var ray_bounds := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
-	for box: Dictionary in _boxes:
-		if box["semantic_owner" if semantic else "owner"] == target or not box.bounds.intersects(ray_bounds):
+	var owner_key := "semantic_owner" if semantic else "owner"
+	for box: Dictionary in _boxes_for_ray(ray_bounds):
+		if not box.bounds.intersects(ray_bounds) or box[owner_key] == target:
 			continue
 		if box.bounds.intersects_segment(from, to) != null:
 			return box.name
 	return ""
 
+
+# Each band is an order-preserving superset of every ray inside that
+# padded x interval. Wide rays retain the full list. Exact overlap, owner
+# exemptions and segment intersection are still checked at the call site.
+func _boxes_for_ray(ray_bounds: AABB) -> Array:
+	var cell := floori(ray_bounds.get_center().x / VIEW_BAND_M)
+	var left := float(cell) * VIEW_BAND_M - VIEW_BAND_PADDING_M
+	var right := left + VIEW_BAND_M + 2.0 * VIEW_BAND_PADDING_M
+	if ray_bounds.position.x < left or ray_bounds.end.x > right:
+		return _boxes
+	if _bands.has(cell):
+		return _bands[cell]
+	if _bands.size() >= MAX_VIEW_BANDS:
+		return _boxes
+	var local: Array[Dictionary] = []
+	for box: Dictionary in _boxes:
+		var bounds: AABB = box.bounds
+		if bounds.end.x >= left and bounds.position.x <= right:
+			local.append(box)
+	_bands[cell] = local
+	return local
 
 func _inside(local_camera: Vector3, k: Dictionary) -> bool:
 	return _pixel(local_camera, k).x >= 0.0
