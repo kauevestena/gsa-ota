@@ -1,0 +1,67 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/regional_landmark_notes.gd" id="1"]
+
+[node name="BusCorridorReference" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+back_path = "res://campaign/regional_landmark_notes.tscn"
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 32
+text = "HIST-05 · Bus Corridor"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+text = "Original City Hall briefing · Not playable in GSA OTA"
+
+[node name="Objective" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Survey six blue bus-stop signs along the marked lanes in the Port (Porto) and Waterfront (Orla). Use a car equipped with panoramic cameras."
+
+[node name="Acquisition" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Initialize navigation before capture. Make six-face panoramas from separated positions from 10:00 until before 16:00 in game time. Offload the observations for Office review."
+
+[node name="Inventory" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Intermediate Office inventory: all six stops, at least 90% usable stop-bearing photos, and an absolute RMSE of at most 6 m on independent checks. Privacy and bundle format are checked separately."
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+text = "This is the original inventory briefing, not the full corridor delivery. It does not start a job or unlock anything."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to regional notes"

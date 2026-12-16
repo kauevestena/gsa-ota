@@ -6,6 +6,7 @@ const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
+const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
 const TRAINING := "res://training/training.tscn"
@@ -153,14 +154,55 @@ func _verify_regional_notes() -> bool:
 				return false
 		for child: Control in regional.get_children():
 			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name != "Back":
+					or child is BaseButton and child.name not in ["Back", "BusBriefing"]:
 				_fail("Regional item clipped or offers a progression action: " + str(child.name))
 				return false
+		if not await _verify_bus_briefing(close):
+			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 			_fail("Closing regional notes must return to Story Back")
 			return false
 	print("GSA_OTA_REGIONAL_LANDMARK_NOTES_PASS")
+	return true
+
+
+func _verify_bus_briefing(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	await _tap(KEY_TAB)
+	var next := root.gui_get_focus_owner()
+	if next == null or next.name != "BusBriefing":
+		_fail("Regional Back must have a keyboard route to the original briefing")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(BUS_BRIEFING):
+		_fail("The original Bus Corridor briefing did not open")
+		return false
+	var card := current_scene.get_node("Center/Content")
+	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable"):
+		_fail("The original Bus Corridor notice looked like a starting control")
+		return false
+	if not card.get_node("Objective").text.contains("six blue bus-stop signs") \
+			or not card.get_node("Acquisition").text.contains("10:00 until before 16:00") \
+			or not card.get_node("Acquisition").text.contains("six-face panoramas") \
+			or not card.get_node("Inventory").text.contains("90% usable stop-bearing photos") \
+			or not card.get_node("Limit").text.contains("not the full corridor delivery"):
+		_fail("The original City Hall assignment or intermediate scope was lost")
+		return false
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or node is BaseButton and node.name != "Back":
+			_fail("Clipped briefing or unexpected mission control: " + str(node.name))
+			return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Leaving the Bus Corridor briefing must return to regional Back")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("The reference briefing changed save files")
+		return false
+	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
 	return true
 
 
