@@ -6,6 +6,7 @@ extends RefCounted
 const Start := preload("res://campaign/hist_01_assignment_start.gd")
 const Lifecycle := preload("res://campaign/hist_01_lifecycle_proof.gd")
 const Codec := preload("res://campaign/hist_01_assigned_payload_codec.gd")
+const SealedSelection := preload("res://campaign/hist_01_sealed_selection.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const SCHEMA := Codec.OBSERVATION_SCHEMA
@@ -36,24 +37,6 @@ class Observation extends RefCounted:
 		return result
 
 
-class SealedSelection extends RefCounted:
-	var _header: Dictionary
-	var _observations: Array[Dictionary]
-
-	func snapshot() -> Dictionary:
-		var result := _header.duplicate(true)
-		var observations: Array[Dictionary] = []
-		for original in _observations:
-			var entry := original.duplicate()
-			entry["raw"] = {
-				"metadata": original.raw.metadata.duplicate(true),
-				"png": original.raw.png.duplicate(),
-			}
-			observations.append(entry)
-		result["observations"] = observations
-		return result
-
-
 class PendingBatch extends SealedSelection:
 	var _issuer: WeakRef
 	var _origin: RefCounted
@@ -64,17 +47,8 @@ class PendingBatch extends SealedSelection:
 			and _origin == issuer._pending_origin and issuer._assignment == active and issuer._same_active_assignment()
 
 
-class LifecycleSelection extends SealedSelection:
-	var _frontier: Lifecycle.ActiveGrant
-
-	func _authorized_at(grant: Lifecycle.ActiveGrant) -> bool:
-		if grant == null or grant != _frontier:
-			return false
-		var active: Dictionary = grant._current_identity()
-		return not active.is_empty() and _header.get("assignment_id") == active.assignment_id \
-			and _header.get("variant") == active.variant and _header.get("mission") == active.mission \
-			and _header.get("contract") == active.contract
-
+class LifecycleSelection extends Lifecycle.FrontierSelection:
+	pass
 
 static func open(slot: Start) -> RefCounted:
 	if slot == null:
@@ -188,6 +162,7 @@ func prepare_pending_batch(selection: Array) -> RefCounted:
 	else:
 		var lifecycle_only := LifecycleSelection.new()
 		lifecycle_only._frontier = _frontier
+		lifecycle_only._origin = _frontier._seal_stamp
 		pending = lifecycle_only
 	pending._header = {
 		"schema": PENDING_SCHEMA, "state": "pending_unprotected",

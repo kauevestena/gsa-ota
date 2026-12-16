@@ -217,6 +217,9 @@ grep -Fxq GSA_OTA_HIST01_LIFECYCLE_CAPTURE_PASS "$evidence/hist-01-lifecycle-cap
 run hist-01-assigned-codec.log timeout 20s "$godot" --headless --path "$root/game" \
   --script res://tests/hist_01_assigned_codec_smoke.gd
 grep -Fxq GSA_OTA_HIST01_ASSIGNED_CODEC_PASS "$evidence/hist-01-assigned-codec.log"
+run hist-01-lifecycle-two-batch.log timeout 20s "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_01_lifecycle_two_batch_smoke.gd
+grep -Fxq GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS "$evidence/hist-01-lifecycle-two-batch.log"
 export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
 touch "$GSA_OTA_TEST_DATA/.ota-depot-test-marker"
 run depot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd
