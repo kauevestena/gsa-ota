@@ -8,6 +8,7 @@ const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
+const UNIVERSITY_PRACTICE := "res://campaign/university_control_practice.tscn"
 const UNIVERSITY := "res://campaign/university_offer_board.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
@@ -173,9 +174,23 @@ func _verify_university_board() -> bool:
 		return false
 	await _tap(KEY_TAB)
 	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
 	await _tap(KEY_ENTER)
 	if not _offers_match(8, "A", "01, 02, 03, 04", false):
 		_fail("Handcart should not fit original seed 8")
+		return false
+	for i in 3:
+		await _tap(KEY_TAB)
+	if root.gui_get_focus_owner().name != "Practice":
+		_fail("University practice missing from keyboard tab order")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(UNIVERSITY_PRACTICE) or not await _verify_university_control_practice():
+		_fail("University camera practice did not preserve the control/check boundary")
+		return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(UNIVERSITY):
+		_fail("Esc did not return from practice to the offer board")
 		return false
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -183,6 +198,63 @@ func _verify_university_board() -> bool:
 		return false
 	print("GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 4")
 	return true
+
+
+func _verify_university_control_practice() -> bool:
+	var practice := current_scene
+	var page := practice.get_node("Center/Content")
+	var selection := page.get_node("Selection")
+	var result: Label = page.get_node("Result")
+	await process_frame
+	for item: Control in page.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(item.get_global_rect()):
+			return false
+	if not selection.get_child(0).has_focus() or selection.get_child_count() != 3:
+		return false
+	for i in 3:
+		if i < 2:
+			await _tap(KEY_SPACE)
+		await _tap(KEY_TAB)
+	if not page.get_node("Actions/Adjust").has_focus():
+		return false
+	await _tap(KEY_ENTER)
+	if not result.text.contains("Need all three") or is_finite(practice._after_px):
+		return false
+	# A second attempt with all three marks. Restore C through reverse tab.
+	await _reverse_tab()
+	if not selection.get_child(2).has_focus():
+		return false
+	await _tap(KEY_SPACE)
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not result.text.contains("Independent curb check") or not is_finite(practice._before_px) or not is_finite(practice._after_px) \
+			or practice._before_px < 20.0 or practice._after_px > 1e-6:
+		return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var home := OS.get_environment("GSA_OTA_UNIVERSITY_REVIEW")
+		if not home.is_empty():
+			root.get_texture().get_image().save_png(home.path_join("university-control.png"))
+	await _reverse_tab()
+	await _tap(KEY_SPACE)
+	if is_finite(practice._after_px) or result.text.contains("Independent curb check"):
+		return false
+	print("GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS")
+	return true
+
+
+func _reverse_tab() -> void:
+	var press := InputEventKey.new()
+	press.keycode = KEY_TAB
+	press.physical_keycode = KEY_TAB
+	press.shift_pressed = true
+	press.pressed = true
+	Input.parse_input_event(press)
+	await process_frame
+	var release := press.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	await process_frame
 
 
 func _offers_match(seed: int, loop: String, ids: String, eligible: bool) -> bool:

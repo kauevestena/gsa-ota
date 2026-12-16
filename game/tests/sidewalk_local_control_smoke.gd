@@ -6,7 +6,7 @@ const K := {"width":640,"height":480,"fx":440.0,"fy":440.0,"cx":320.0,"cy":240.0
 const AXES := [[1.0,0.0,0.0],[0.0,0.0,-1.0],[0.0,1.0,0.0]]
 
 func _initialize() -> void:
-	var file := FileAccess.open("res://tests/fixtures/sidewalk_runtime_segments.json", FileAccess.READ)
+	var file := FileAccess.open("res://campaign/sidewalk_runtime_segments.json", FileAccess.READ)
 	if file == null:
 		push_error("Pinned sidewalk fixture unavailable")
 		quit(1)
