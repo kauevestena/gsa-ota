@@ -51,7 +51,7 @@ var _review_geometry_digest := ""
 var _review_geometry_by_id: Dictionary = {}
 var _viewing := -1
 var _pair_reference := -1
-var _photo_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
+var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
@@ -60,11 +60,13 @@ var _office_approach := Route.local_position(OFFICE_APPROACH)
 
 
 func _ready() -> void:
-	get_viewport().size_changed.connect(_sync_photo_draw)
-	_photo_pair.item_rect_changed.connect(_sync_photo_draw)
-	_photo_pair.visibility_changed.connect(_sync_photo_draw)
-	_photo_preview.item_rect_changed.connect(_sync_photo_draw)
-	_photo_preview.visibility_changed.connect(_sync_photo_draw)
+	get_viewport().size_changed.connect(_sync_recon_overlay_draw)
+	_photo_pair.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_photo_pair.visibility_changed.connect(_sync_recon_overlay_draw)
+	_photo_preview.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_photo_preview.visibility_changed.connect(_sync_recon_overlay_draw)
+	_roll_summary.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_roll_summary.visibility_changed.connect(_sync_recon_overlay_draw)
 	for frontage: Array in Route.FRONTAGES:
 		_sites.append(Route.local_position(frontage))
 	_build_route()
@@ -511,27 +513,30 @@ func _close_photo_pair() -> void:
 	$HUD/PhotoPair/CompareImage.texture = null
 
 
-func _sync_photo_draw() -> void:
+func _sync_recon_overlay_draw() -> void:
 	if not is_inside_tree():
-		_photo_draw_lease.release()
+		_recon_overlay_draw_lease.release()
 		return
 	var viewport := get_viewport()
-	# Only the currently visible topmost photo panel may suppress the world.
-	# The live optical viewport has completed before either panel is shown.
-	var panel := _photo_pair if _photo_pair.is_visible_in_tree() else _photo_preview
-	if viewport == get_tree().root and not _shot_pending and _photo_preview.is_visible_in_tree() \
+	# Only mutually exclusive overviews and photo panels may suppress the world.
+	# A visible photo pair is eligible only while its parent preview is open.
+	var panel := _roll_summary
+	if _photo_preview.is_visible_in_tree():
+		panel = _photo_pair if _photo_pair.is_visible_in_tree() else _photo_preview
+	if viewport == get_tree().root and not _shot_pending and not _scout_map.is_visible_in_tree() \
+			and not _commission.is_visible_in_tree() and not _custody_view.is_visible_in_tree() \
 			and panel.is_visible_in_tree() and panel.color.a == 1.0 \
 			and panel.modulate.a == 1.0 and panel.self_modulate.a == 1.0 \
 			and panel.material == null and not panel.use_parent_material \
 			and panel.get_global_transform_with_canvas().is_equal_approx(Transform2D.IDENTITY) \
 			and panel.get_global_rect().encloses(viewport.get_visible_rect()):
-		_photo_draw_lease.acquire(viewport)
+		_recon_overlay_draw_lease.acquire(viewport)
 	else:
-		_photo_draw_lease.release()
+		_recon_overlay_draw_lease.release()
 
 
 func _exit_tree() -> void:
-	_photo_draw_lease.release()
+	_recon_overlay_draw_lease.release()
 
 
 func _update_photo_footer() -> void:
