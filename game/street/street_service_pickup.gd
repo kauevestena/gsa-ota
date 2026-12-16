@@ -318,7 +318,13 @@ func _pickup_ends() -> void:
 	_flat_panel(-0.315, 0.315, 0.045, 0.064, -2.050, Color("#74776a"), Vector3.FORWARD)
 	_flat_panel(-0.141, 0.141, -0.046, 0.023, 2.049, Color("#a6a391"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
-		_flat_panel(side * 0.414, side * 0.635, 0.014, 0.124, -2.048, Color("#ccc0a0"), Vector3.FORWARD)
+		# A small value gradient reads as patterned, unlit glass instead of
+		# a flat cream marker. Keep the original lens rectangle and finish.
+		var lens_shade := Color("#969386")
+		var lens_crest := Color("#c8bea4")
+		_tinted_quad([Vector3(side * 0.414, 0.014, -2.048), Vector3(side * 0.635, 0.014, -2.048),
+			Vector3(side * 0.635, 0.124, -2.048), Vector3(side * 0.414, 0.124, -2.048)],
+			PackedColorArray([lens_shade, lens_shade, lens_crest, lens_crest]), Vector3.FORWARD)
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
 		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
