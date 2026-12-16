@@ -19,6 +19,7 @@ const SUPPORT_RELEASE_PHASE := 0.73
 const SUPPORT_DIP_BUDGET := 0.056
 const JOG_CUT_ARM_RATE := 9.0
 const FIELD_VEST_DWELL := 7.5
+const FIELD_CAP_DWELL := 13.0
 const FIELD_VEST_SECONDS := 1.07
 const FIELD_VEST_RELEASE := 0.18
 const FIELD_VEST_PERSONAL_SPACE := 1.40
@@ -43,6 +44,8 @@ var _stride := 0.0
 var _rest_clock := 0.0
 var _field_seen_walk := false
 var _field_checked := false
+var _field_cap_checked := false
+var _field_is_cap := false
 var _field_people: Node3D
 var _field_still_for := 0.0
 var _field_age := -1.0
@@ -391,6 +394,8 @@ func _clear_field_idle() -> void:
 	_field_release_from = 0.0
 	_field_seen_walk = false
 	_field_checked = false
+	_field_cap_checked = false
+	_field_is_cap = false
 
 
 func _update_field_idle(delta: float, moved: bool) -> void:
@@ -401,21 +406,28 @@ func _update_field_idle(delta: float, moved: bool) -> void:
 		activity = activity or Input.is_physical_key_pressed(key)
 	if activity:
 		_field_checked = false
+		_field_cap_checked = false
 	# A door or another person at conversational distance is not a free idle.
 	# Neither can re-arm a check already performed in this release window.
-	var quiet := _field_seen_walk and (not _field_checked or _field_age >= 0.0)
+	var quiet := _field_seen_walk and (not _field_cap_checked or _field_age >= 0.0)
 	if activity or (quiet and not _field_idle_has_space()):
 		if _field_age >= 0.0 and _field_weight > 0.0:
 			_field_release_left = FIELD_VEST_RELEASE
 			_field_release_from = _field_weight
 		_field_age = -1.0
 		_field_still_for = 0.0
-	elif quiet and not _field_checked:
+	elif quiet:
 		var before := _field_still_for
 		_field_still_for += delta
-		if before < FIELD_VEST_DWELL and _field_still_for >= FIELD_VEST_DWELL:
+		if not _field_checked and before < FIELD_VEST_DWELL and _field_still_for >= FIELD_VEST_DWELL:
 			_field_age = 0.0
+			_field_is_cap = false
 			_field_checked = true
+		elif not _field_cap_checked and before < FIELD_CAP_DWELL and _field_still_for >= FIELD_CAP_DWELL:
+			_field_cap_checked = true
+			if _field_cap_has_space():
+				_field_age = 0.0
+				_field_is_cap = true
 	if _field_age >= 0.0:
 		_field_age += delta
 		_field_weight = smoothstep(0.0, 0.35, _field_age) * (1.0 - smoothstep(0.58, FIELD_VEST_SECONDS, _field_age))
@@ -426,7 +438,19 @@ func _update_field_idle(delta: float, moved: bool) -> void:
 		_field_weight = _field_release_from * smoothstep(0.0, FIELD_VEST_RELEASE, _field_release_left)
 	else:
 		_field_weight = 0.0
-	_avatar.show_field_vest_check(_field_weight)
+	_avatar.show_field_vest_check(_field_weight, _field_is_cap)
+
+
+func _field_cap_has_space() -> bool:
+	# The higher gesture needs room around the head. Check only once when
+	# arming it; an elbow should not lift into a nearby facade or parked car.
+	var reach := SphereShape3D.new()
+	reach.radius = 0.40
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = reach
+	query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.65)
+	query.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _field_idle_has_space() -> bool:
