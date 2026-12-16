@@ -224,10 +224,36 @@ func current_roll_framing() -> Dictionary:
 	return _photo_support.summarize_receipts(receipts)
 
 
+## This live, simulated visibility list is not a list of accepted photos.
+func current_roll_visible_facades() -> Array:
+	var visible: Dictionary = {}
+	for index in _roll.capture_count():
+		var receipt := photo_support_at(index)
+		if receipt.get("facade_visibility_profile") != PhotoSupport.FACADE_VISIBILITY_PROFILE:
+			continue
+		for face: Dictionary in receipt.get("simulated_visible_facades", []):
+			visible[face.id] = true
+	var ids := visible.keys()
+	ids.sort()
+	return ids
+
+
 func _show_roll_summary() -> void:
 	var summary := current_roll_framing()
 	var groups: Array = summary.frontages_with_candidates
 	$HUD/RollSummary/Count.text = "Unique candidate cells: %d" % summary.candidate_cell_ids.size()
+	var seen := current_roll_visible_facades()
+	var without_cells := PackedStringArray()
+	for id: String in seen:
+		if id not in groups:
+			without_cells.append(id.right(2))
+	var readout := "Simulated visible facades: %d" % seen.size()
+	if not without_cells.is_empty():
+		var sample := ", ".join(without_cells.slice(0, 4))
+		readout += " · No complete cells: " + sample
+		if without_cells.size() > 4:
+			readout += " (+%d more)" % (without_cells.size() - 4)
+	$HUD/RollSummary/Visibility.text = readout
 	var rows := PackedStringArray()
 	var row := PackedStringArray()
 	for id: String in groups:

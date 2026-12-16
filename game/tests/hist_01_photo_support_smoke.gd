@@ -346,7 +346,8 @@ func _paired_pixels_and_coverage(pair: ColorRect) -> bool:
 func _native_pair_teardown() -> bool:
 	# Use the live route to open a pair, then exercise an externally requested
 	# scene change while the modal still owns the root lease.
-	await _drive(54)
+	await _drive(75)
+	await _tap(KEY_T)
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")
 	for i in range(2):
 		await _tap(KEY_C)
@@ -357,7 +358,17 @@ func _native_pair_teardown() -> bool:
 		if not preview.visible or current_scene.camera_observation_at(i).is_empty():
 			return false
 		if i == 0:
+			var tilted: Dictionary = current_scene.camera_observation_at(0)
 			await _tap(KEY_ESCAPE)
+			await _tap(KEY_F)
+			var summary := current_scene.get_node("HUD/RollSummary") as Control
+			if not summary.visible or summary.get_node("Count").text != "Unique candidate cells: 0" \
+					or summary.get_node("Visibility").text != "Simulated visible facades: 1 · No complete cells: 01" \
+					or current_scene.camera_observation_at(0) != tilted:
+				return false
+			print("GSA_OTA_HIST01_VISIBLE_WITHOUT_CELLS_PASS")
+			await _tap(KEY_ESCAPE)
+			await _tap(KEY_T)
 			await _tap(KEY_E)
 	await _tap(KEY_LEFT)
 	await _tap(KEY_P)
@@ -508,7 +519,9 @@ func _summary_is(count: int, groups: Array) -> bool:
 	var parked := cart.position
 	await _tap(KEY_F)
 	if not summary.visible or summary.get_node("Count").text != "Unique candidate cells: %d" % count \
-			or data.frontages_with_candidates != groups or data.candidate_cell_ids.size() != count:
+			or data.frontages_with_candidates != groups or data.candidate_cell_ids.size() != count \
+			or current_scene.current_roll_visible_facades() != groups \
+			or summary.get_node("Visibility").text != "Simulated visible facades: %d" % groups.size():
 		return false
 	var group_label: String = summary.get_node("FrontageIds").text
 	if (groups.is_empty() and group_label.contains("facade_")) \
