@@ -436,7 +436,12 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	position = leg.start.lerp(leg.finish, walked / leg.length)
 	rotation.y = leg.heading
 	_avatar.walk(walked, speed_ratio, leg.length)
-	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
+	# The dock worker inclines his head slightly toward the visitor when
+	# making room. The same acknowledgment eases back out with his nod.
+	var ack_roll := 0.0
+	if _avatar.outfit_id == "dock worker" and _ack_smile > 0.0:
+		ack_roll = deg_to_rad(9.0) * clampf(_glance_yaw / 0.38, -1.0, 1.0) * _ack_smile
+	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch, ack_roll)
 	_avatar.balance_walking_head(speed_ratio)
 	if _wait_shift > 0.0001:
 		_avatar.settle_wait(_wait_shift, _wait_side)
