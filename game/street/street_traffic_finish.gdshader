@@ -5,6 +5,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D front_cabin : source_color, filter_linear_mipmap, repeat_disable;
 instance uniform bool traffic_front_cabin = false;
+instance uniform bool parked_estate_rear = false;
 instance uniform vec4 survey_lens_light : source_color = vec4(0.0);
 instance uniform float survey_lens_energy = 0.0;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
@@ -108,6 +109,19 @@ void fragment() {
 		surface_color = texture(albedo_atlas, vec2((73.0 + 50.0 * compressed) / 128.0, UV.y)).rgb;
 	} else {
 		surface_color = texture(albedo_atlas, UV).rgb;
+	}
+	// The parked estate carries a low cargo shade inside the hatch.
+	// Keep the same upper glass, reflections, material, and vehicle mesh.
+	if (parked_estate_rear && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float side_fade = 1.0 - smoothstep(0.39, 0.49, abs(pane.x - 0.5));
+		float shelf_edge = 0.72 + 0.08 * pow(2.0 * (pane.x - 0.5), 2.0);
+		float shelf = smoothstep(shelf_edge - 0.025, shelf_edge + 0.025, pane.y) * side_fade;
+		float ridge = (1.0 - smoothstep(0.015, 0.046, abs(pane.y - shelf_edge))) * side_fade;
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.29, 0.29, 0.245) : vec3(0.068, 0.068, 0.049);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.39, 0.38, 0.326) : vec3(0.126, 0.119, 0.087);
+		surface_color = mix(surface_color, textile, 0.88 * shelf);
+		surface_color = mix(surface_color, binding, 0.71 * ridge);
 	}
 	ALBEDO = COLOR.rgb * surface_color;
 	if (sedan_roof_press.z > 0.5) {
