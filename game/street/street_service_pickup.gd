@@ -302,6 +302,20 @@ func _pickup_chest() -> void:
 		PackedColorArray([graphite, graphite, pressed_edge, pressed_edge]), Vector3.BACK)
 	_quad(foot_b, foot_c, c, b, graphite, Vector3.RIGHT)
 	_quad(foot_d, foot_a, a, d, graphite, Vector3.LEFT)
+	# Two dull spring catches sit on the shut face of this service chest,
+	# inside the bed and below the lid. Nothing new protrudes from the load.
+	for x: float in [-0.46, -0.03]:
+		_chest_catch(x, 0.126, 0.224, 0.128, 0.002, bottom, Color("#303632"))
+		_chest_catch(x, 0.149, 0.210, 0.076, 0.004, bottom, Color("#838e81"))
+
+
+func _chest_catch(x: float, lower: float, upper: float, width: float,
+		proud: float, floor_y: float, tint: Color) -> void:
+	var low_z := lerpf(0.736, 0.712, inverse_lerp(floor_y, 0.251, lower)) + proud
+	var high_z := lerpf(0.736, 0.712, inverse_lerp(floor_y, 0.251, upper)) + proud
+	_quad(Vector3(x - width * 0.5, lower, low_z), Vector3(x + width * 0.5, lower, low_z),
+		Vector3(x + width * 0.5, upper, high_z), Vector3(x - width * 0.5, upper, high_z),
+		tint, Vector3.BACK)
 
 
 func _pickup_ends() -> void:
