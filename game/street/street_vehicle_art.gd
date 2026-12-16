@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44770
-const FLEET_BANK_SHA256 := "598d847b05e46d3d36069ac2e6ebc8cdf6493bbf438d078c00060da84405a6e3"
+const FLEET_BANK_PACKED_SIZE := 44791
+const FLEET_BANK_SHA256 := "3361fcf41d7c56a6f6ee3c9caffff1e01a5ff0511e1694786670ea8a88fc8f27"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -923,6 +923,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			# Broad low lights and outboard amber corners frame the short hood.
 			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
 			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
+			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
 			_tinted_quad([Vector3(side * 0.700, 0.017, front - 0.009),
 				Vector3(side * 0.815, 0.025, front + 0.153),
@@ -930,6 +931,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 				Vector3(side * 0.700, 0.099, front - 0.009)],
 				PackedColorArray([Color("#b47640"), Color("#8b552c"),
 					Color("#a36d37"), Color("#b47640")]), Vector3(side, 0.0, -1.0))
+			_surface.set_uv2(SHELL_TAG)
 		elif not wagon:
 			# Two original sealed beam modules per side in the old
 			# light area, reusing the lens and highlight quad budget.
@@ -1181,12 +1183,20 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	red.a = 0.0
 	var amber := Color("#c7834e")
 	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
+	if hatch:
+		_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	_flat_panel(inside, corner, split, top, z, amber, Vector3.BACK)
+	if hatch:
+		_surface.set_uv2(SHELL_TAG)
 	var outward := Vector3.RIGHT * side
 	_quad(Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
 		Vector3(tip, split, side_z), Vector3(corner, split, z), red, outward)
+	if hatch:
+		_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	_quad(Vector3(corner, split, z), Vector3(tip, split, side_z),
 		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z), amber, outward)
+	if hatch:
+		_surface.set_uv2(SHELL_TAG)
 
 
 func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Color, outward: Vector3) -> void:

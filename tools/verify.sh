@@ -168,6 +168,7 @@ run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run delivery-indicator.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/delivery_indicator_smoke.gd
 grep -Fq GSA_OTA_DELIVERY_INDICATOR_PASS "$evidence/delivery-indicator.log"
+grep -Fq GSA_OTA_COMPACT_INDICATOR_PASS "$evidence/delivery-indicator.log"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 grep -Fxq GSA_OTA_DOCK_STUBBLE_PATCH_EXACT "$evidence/face-skin-probe.log"
