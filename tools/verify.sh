@@ -366,6 +366,8 @@ run player-turn-look.log "$godot" --headless --fixed-fps 60 --path "$root/game" 
 grep -Fxq 'GSA_OTA_PLAYER_TURN_LOOK_PASS' "$evidence/player-turn-look.log"
 run player-cap-idle.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/player_cap_idle_smoke.gd
 grep -Fxq 'GSA_OTA_PLAYER_CAP_IDLE_PASS' "$evidence/player-cap-idle.log"
+run player-easy-arm.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/player_easy_arm_smoke.gd
+grep -Fxq 'GSA_OTA_PLAYER_EASY_ARM_PASS' "$evidence/player-easy-arm.log"
 run walk-wall-gait.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_wall_gait_smoke.gd
 grep -Fxq 'GSA_OTA_WALL_JOG_PASS' "$evidence/walk-wall-gait.log"
 grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' "$evidence/walk-wall-gait.log"
