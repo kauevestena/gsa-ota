@@ -83,6 +83,8 @@ func _cargo_shell() -> void:
 				_cargo_press(a, b, c, d, side)
 				if side > 0.0:
 					_cargo_slider(a, b, c, d, side)
+				else:
+					_side_depot_mark(a, b, c, d, side)
 			else:
 				_quad(_side_point(a, side), _side_point(b, side), _side_point(c, side), _side_point(d, side),
 					COACH_PAINT, out)
@@ -139,16 +141,38 @@ func _cargo_slider(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) 
 	_slider_stamp(Rect2(0.183, 0.598, 0.076, 0.015), a, b, c, d, side, Color("#8c9788"), 0.004)
 
 
+# Match the original DEPOT 07 cargo-door mark on the body side a
+# pedestrian sees from the road. This is opaque paint on the stock steel.
+func _side_depot_mark(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -> void:
+	var ink := Color("#bec3aa")
+	var dim := Color("#aeb9a0")
+	for stroke: Rect2 in [
+			Rect2(0.320, 0.230, 0.190, 0.062),
+			Rect2(0.320, 0.570, 0.190, 0.062),
+			Rect2(0.320, 0.292, 0.037, 0.278),
+			Rect2(0.473, 0.292, 0.037, 0.278),
+			Rect2(0.558, 0.230, 0.202, 0.062)]:
+		_slider_stamp(stroke, a, b, c, d, side, ink)
+	# A continuous diagonal, clipped like the existing cargo door outlines.
+	var strokes: Array[Vector2] = [Vector2(0.721, 0.292), Vector2(0.760, 0.292),
+		Vector2(0.635, 0.632), Vector2(0.596, 0.632)]
+	_stamp_polygon(strokes, a, b, c, d, side, dim, 0.003)
+
+
 func _slider_stamp(box: Rect2, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		side: float, color: Color, proud := 0.003) -> void:
-	# Clip each fine strip at the steel panel's original diagonal.
+	_stamp_polygon([box.position, Vector2(box.end.x, box.position.y), box.end,
+		Vector2(box.position.x, box.end.y)], a, b, c, d, side, color, proud)
+
+
+func _stamp_polygon(corners: Array[Vector2], a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		side: float, color: Color, proud: float) -> void:
+	# Clip each mark at the steel panel's original diagonal.
 	for lower in [true, false]:
-		var corners := [box.position, Vector2(box.end.x, box.position.y), box.end,
-			Vector2(box.position.x, box.end.y)]
 		var polygon: Array[Vector3] = []
-		for i in 4:
+		for i in corners.size():
 			var point: Vector2 = corners[i]
-			var after: Vector2 = corners[(i + 1) % 4]
+			var after: Vector2 = corners[(i + 1) % corners.size()]
 			var sign_a := (point.x - point.y) * (1.0 if lower else -1.0)
 			var sign_b := (after.x - after.y) * (1.0 if lower else -1.0)
 			if sign_a >= 0.0:
