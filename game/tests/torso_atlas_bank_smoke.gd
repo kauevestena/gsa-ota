@@ -35,8 +35,8 @@ func _initialize() -> void:
 			# near-side fold, but the exposed center should not read as a bib.
 			var center := authored.get_pixel(72, 16).get_luminance()
 			var neck := authored.get_pixel(72, 11).get_luminance()
-			var seam := authored.get_pixel(79, 16).get_luminance()
-			var facing := authored.get_pixel(81, 16).get_luminance()
+			var seam := authored.get_pixel(80, 16).get_luminance()
+			var facing := authored.get_pixel(82, 16).get_luminance()
 			if center < 0.51 or center > 0.61 or center - neck < 0.09 \
 					or center - seam < 0.055 or seam - facing < 0.12:
 				_fail("The work jacket lost its recessed crewneck and separate facing")
