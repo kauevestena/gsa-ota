@@ -33,10 +33,18 @@ func _check_turn(turn: Key, walk: bool) -> bool:
 	_key(turn,true)
 	var leading := 0
 	var peak := 0.0
+	var chest_peak := 0.0
+	var gaze_before_shoulders := false
 	var direction := -1.0 if turn == KEY_D else 1.0
 	for i in range(34):
 		await physics_frame
-		var angle: float = avatar._head_pivot.rotation.y
+		var twist: float = avatar.applied_glance_chest
+		var angle: float = avatar._head_pivot.rotation.y + twist
+		chest_peak = maxf(chest_peak, absf(twist))
+		if absf(angle) > 0.04 and absf(twist) < absf(angle) * 0.22:
+			gaze_before_shoulders = true
+		if absf(twist) > 0.09 or (absf(angle) > 0.08 and twist * angle < 0.0):
+			return _fail("The upper body exceeded the small follow-through or turned away")
 		peak = maxf(peak,absf(angle))
 		if absf(angle) > 0.015:
 			var body_error := absf(angle_difference(avatar.rotation.y, goal))
@@ -47,11 +55,11 @@ func _check_turn(turn: Key, walk: bool) -> bool:
 	if walk:
 		_key(KEY_SHIFT,false)
 	if turn == KEY_S:
-		if peak > 0.001:
+		if peak > 0.001 or chest_peak > 0.001:
 			return _fail("The head must not add a late turn to a reversal")
-	elif leading < 4 or peak < 0.13 or peak > 0.281:
+	elif leading < 4 or peak < 0.13 or peak > 0.281 or chest_peak < 0.04 or not gaze_before_shoulders:
 		return _fail("A walking corner should lead, then settle, without overtwisting the neck")
-	if absf(avatar._head_pivot.rotation.y) > 0.001 or not walker.is_on_floor():
+	if absf(avatar._head_pivot.rotation.y) > 0.001 or absf(avatar.applied_glance_chest) > 0.001 or not walker.is_on_floor():
 		return _fail("The corner did not return to neutral gaze on the original ground")
 	print("Surveyor turn gaze %s pace=%s frames=%d max=%.3f" % [OS.get_keycode_string(turn),walk,leading,peak])
 	return true
