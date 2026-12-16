@@ -231,15 +231,21 @@ text = "Frontage groups with at least one candidate cell"
 
 [node name="FrontageIds" type="Label" parent="HUD/RollSummary"]
 offset_left = 160.0
-offset_top = 204.0
+offset_top = 194.0
 offset_right = 800.0
-theme_override_constants/line_spacing = 8
+theme_override_constants/line_spacing = 5
+
+[node name="Visibility" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 329.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 
 [node name="Limits" type="Label" parent="HUD/RollSummary"]
 offset_left = 160.0
 offset_top = 361.0
 offset_right = 800.0
-text = "Live cart roll only; retakes don't add the same cell twice.\nNot feature detection, image quality, or credited coverage.\nUpper windows and protected copies are not included."
+text = "Live cart roll only; retakes don't add the same cell twice.\nScene visibility is not feature detection, QC, or credited coverage.\nUpper windows add no strip cells. Protected copies are not included."
 
 [node name="Close" type="Label" parent="HUD/RollSummary"]
 offset_left = 160.0
