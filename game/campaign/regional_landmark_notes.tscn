@@ -74,6 +74,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Read the original Bus Corridor briefing"
 
+[node name="TunnelBriefing" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read the original Harbor Tunnel briefing"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
