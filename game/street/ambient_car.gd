@@ -42,6 +42,8 @@ func _build_visual() -> void:
 		_shell.name = "TrafficDelivery"
 		_shell.set_instance_shader_parameter(&"cargo_live_role", true)
 		_shell.set_instance_shader_parameter(&"delivery_turn", 0.0)
+	elif body_style == VehicleArt.Style.HATCHBACK:
+		_shell.set_instance_shader_parameter(&"delivery_turn", 0.0)
 	_shell.set_instance_shader_parameter(&"traffic_front_cabin", true)
 	_shell.set_instance_shader_parameter(&"brake_level", 0.0)
 	_shell.set_instance_shader_parameter(&"chassis_pitch_basis", Vector2.RIGHT)
@@ -81,7 +83,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _sample_corner_signal(delta: float, next_point: Vector3) -> void:
-	if body_style != VehicleArt.Style.DELIVERY:
+	if body_style != VehicleArt.Style.DELIVERY and body_style != VehicleArt.Style.HATCHBACK:
 		return
 	# Anticipate a turn into a perpendicular street; not the shallow merge
 	# where the western route pulls around the survey wagon.
