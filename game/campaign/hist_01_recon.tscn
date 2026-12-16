@@ -32,7 +32,7 @@ text = "HIST-01 · Commerce Street reconnaissance"
 [node name="Controls" type="Label" parent="HUD"]
 offset_left = 16.0
 offset_top = 44.0
-text = "A/D or arrows: cart   Space: inspect   C: photo   R: review   F: roll framing   Esc: briefing"
+text = "A/D, ←/→: cart   Space: inspect   C: photo   R: review   F: framing   Esc: briefing"
 
 [node name="Status" type="Label" parent="HUD"]
 offset_left = 16.0

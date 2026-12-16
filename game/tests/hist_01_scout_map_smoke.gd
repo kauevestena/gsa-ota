@@ -41,6 +41,13 @@ func _run() -> void:
 	_key(KEY_D, false)
 	await physics_frame
 	assert(absf(cart.position.x - ROUTE.local_position(ROUTE.FRONTAGES[0]).x) < 0.25)
+	var controls: Label = current_scene.get_node("HUD/Controls")
+	var waypoint: Label = current_scene.get_node("HUD/Waypoint")
+	assert(waypoint.text.contains("frontage 01") and waypoint.text.contains("in inspection range"))
+	var legend_width := controls.get_theme_font("font").get_string_size(controls.text,
+		HORIZONTAL_ALIGNMENT_LEFT, -1, controls.get_theme_font_size("font_size")).x
+	assert(controls.position.x + legend_width + 16.0 <= waypoint.position.x)
+	print("GSA_OTA_HIST01_SCOUT_LEGEND_GAP_PASS")
 	var hen: MeshInstance3D = cart.get_node("GimbalinaPerch")
 	var bounds := _perch_bounds(hen)
 	assert(is_equal_approx(bounds.position.y, 0.4) and bounds.end.y < 0.82)
