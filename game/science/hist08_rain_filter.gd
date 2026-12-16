@@ -1,0 +1,102 @@
+extends RefCounted
+## Original HIST-08 Office recipe on an already georeferenced raw snapshot.
+## No capture, custody, road acceptance or settlement is performed here.
+
+const RADIUS_SQUARED := 0.45 * 0.45 + 1e-12
+const MIN_INTENSITY_F32 := 0.23999999463558197
+const GRID_LIMIT := 1099511627776.0
+
+
+static func review(raw: Array, low: Array, high: Array, filtered: bool) -> Dictionary:
+	if not _enu(low) or not _enu(high):
+		return {}
+	for axis in 3:
+		if low[axis] > high[axis]:
+			return {}
+	var seen := {}
+	var intensities := PackedFloat32Array()
+	intensities.resize(raw.size())
+	for index in raw.size():
+		var item: Variant = raw[index]
+		if not item is Dictionary:
+			return {}
+		var id: Variant = item.get("id")
+		var intensity: Variant = item.get("intensity")
+		if not (id is String and not id.is_empty()) or seen.has(id) \
+				or not _enu(item.get("position_enu_m")) or not _finite(intensity):
+			return {}
+		seen[id] = true
+		intensities[index] = intensity
+		if not is_finite(intensities[index]):
+			return {}
+
+	var keys: Array[Array] = []
+	var grid := {}
+	if filtered:
+		var width := sqrt(RADIUS_SQUARED) * 1.001
+		for index in raw.size():
+			var p: Array = raw[index]["position_enu_m"]
+			if absf(p[0] / width) >= GRID_LIMIT or absf(p[1] / width) >= GRID_LIMIT \
+					or absf(p[2] / width) >= GRID_LIMIT:
+				# Same exact-distance fallback as the original for huge coordinates.
+				keys.clear()
+				grid.clear()
+				break
+			var key := [floori(p[0] / width), floori(p[1] / width), floori(p[2] / width)]
+			keys.append(key)
+			if not grid.has(key):
+				grid[key] = []
+			grid[key].append(index)
+
+	var retained: Array[String] = []
+	var derived: Array[String] = []
+	for index in raw.size():
+		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(raw, index, keys, grid)):
+			continue
+		var id: String = raw[index]["id"]
+		retained.append(id)
+		var p: Array = raw[index]["position_enu_m"]
+		if p[0] >= low[0] and p[0] <= high[0] and p[1] >= low[1] and p[1] <= high[1] \
+				and p[2] >= low[2] and p[2] <= high[2]:
+			derived.append(id)
+	return {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size(),
+		"retained_ids": retained, "derived_ids": derived}
+
+
+static func _supported(raw: Array, index: int, keys: Array[Array], grid: Dictionary) -> bool:
+	var p: Array = raw[index]["position_enu_m"]
+	var count := 0
+	if keys.is_empty():
+		for other in raw.size():
+			if other != index and _within(p, raw[other]["position_enu_m"]):
+				count += 1
+				if count == 2:
+					return true
+		return false
+	var cell := keys[index]
+	for east in range(cell[0] - 1, cell[0] + 2):
+		for north in range(cell[1] - 1, cell[1] + 2):
+			for up in range(cell[2] - 1, cell[2] + 2):
+				for other: int in grid.get([east, north, up], []):
+					# Brightness and crop do not restrict raw neighbors.
+					if other != index and _within(p, raw[other]["position_enu_m"]):
+						count += 1
+						if count == 2:
+							return true
+	return false
+
+
+static func _within(a: Array, b: Array) -> bool:
+	# Godot Vector3 stores float32 in this build; ENU coordinates need scalar doubles.
+	var x: float = float(a[0]) - float(b[0])
+	var y: float = float(a[1]) - float(b[1])
+	var z: float = float(a[2]) - float(b[2])
+	return x * x + y * y + z * z <= RADIUS_SQUARED
+
+
+static func _enu(value: Variant) -> bool:
+	return value is Array and value.size() == 3 and _finite(value[0]) and _finite(value[1]) and _finite(value[2])
+
+
+static func _finite(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
