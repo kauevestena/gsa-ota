@@ -20,7 +20,8 @@ func _run() -> void:
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
-			not _coat_wait_hand() or not _offer_does_not_repose_other_residents() or not _quilted_turn_lead() or not _dock_head_incline():
+			not _coat_wait_hand() or not _quilted_wait_hand() or not _offer_does_not_repose_other_residents() or \
+			not _quilted_turn_lead() or not _dock_head_incline():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
@@ -159,6 +160,52 @@ func _coat_wait_hand() -> bool:
 		return false
 	print("Coat hand: %.2f rad of one-sided elbow rest, clean release." % added[5])
 	print("GSA_OTA_WORK_COAT_WAIT_HAND_PASS")
+	return true
+
+
+func _quilted_wait_hand() -> bool:
+	# Repeatedly sample the real resident so any carried yaw or roll
+	# accumulates and fails instead of being hidden by fresh test models.
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(4)
+	var avatar: StreetHuman = resident._avatar
+	if avatar.outfit_id != "quilted vest":
+		push_error("Quilted-vest wait fixture changed")
+		return false
+	resident.set_process(false)
+	resident.set_physics_process(false)
+	for leg in resident._legs:
+		var time := leg.starts_at + leg.travel_time * 0.47
+		for rear: float in [-1.0, 1.0]:
+			resident._wait_side = rear
+			resident._rest_clock = 0.65
+			resident._wait_shift = 0.0
+			resident._sample_pose(time, 0.0)
+			var lower := _quilted_lower_pose(resident)
+			var free_arm := avatar._shoulders[1].transform
+			var free_elbow := avatar._arm_rigs[1].get_bone_pose_rotation(1)
+			var neutral := avatar._shoulders[0].transform
+			var neutral_elbow := avatar._arm_rigs[0].get_bone_pose_rotation(1)
+			var previous := avatar._body.to_local(avatar.wheel_palm_position(0))
+			for frame in 76:
+				resident._wait_shift = clampf(minf(frame, 75.0 - frame) / 25.0, 0.0, 1.0)
+				resident._sample_pose(time, 0.0)
+				var palm := avatar._body.to_local(avatar.wheel_palm_position(0))
+				if palm.distance_to(previous) > 0.027 or not _quilted_pose_matches(lower, _quilted_lower_pose(resident)) or \
+						not avatar._shoulders[1].transform.is_equal_approx(free_arm) or \
+						not avatar._arm_rigs[1].get_bone_pose_rotation(1).is_equal_approx(free_elbow):
+					push_error("Wait hand validation at %s/%s/%s: delta %s, feet %s; free shoulder %s, elbow %s" % [leg.heading, rear, frame,palm.distance_to(previous),_quilted_pose_matches(lower,_quilted_lower_pose(resident)),avatar._shoulders[1].transform.is_equal_approx(free_arm),avatar._arm_rigs[1].get_bone_pose_rotation(1).is_equal_approx(free_elbow)])
+					return false
+				previous = palm
+				if resident._wait_shift == 1.0 and (palm.x < -0.31 or palm.x > -0.235 or \
+						palm.y < 0.94 or palm.y > 1.04 or palm.z < -0.18 or palm.z > -0.065):
+					push_error("Hand did not rest beside the waist across the held wait: %s" % palm)
+					return false
+			if not avatar._shoulders[0].transform.is_equal_approx(neutral) or \
+					not avatar._arm_rigs[0].get_bone_pose_rotation(1).is_equal_approx(neutral_elbow):
+				push_error("Wait hand did not return to the unchanged neutral shoulder and elbow")
+				return false
+	resident._wait_shift = 0.0
+	print("GSA_OTA_QUILTED_WAIT_HAND_PASS")
 	return true
 
 

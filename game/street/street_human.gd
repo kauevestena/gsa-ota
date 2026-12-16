@@ -1757,7 +1757,10 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
 		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
-		if not surveyor and outfit_id == "work jacket" and side == 1:
+		if not surveyor and ((outfit_id == "work jacket" and side == 1) or
+				(outfit_id == "quilted vest" and side == 0)):
+			# These waiting poses turn the shoulder outside the swing plane.
+			# Remove the last frame’s turn before applying the next overlay.
 			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
 			_shoulders[side].rotation.y = home.y
 			_shoulders[side].rotation.z = home.z
@@ -1914,6 +1917,15 @@ func settle_wait(load: float, rear: float) -> void:
 		_shoulders[1].rotation.y += 0.50 * smoothstep(0.56, 0.97, load)
 		var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
+	elif not surveyor and outfit_id == "quilted vest":
+		# A relaxed hand on the outside of the waist. Set the elbow out
+		# before drawing the hand inward, and unwind in the opposite order.
+		var weight := smoothstep(0.24, 0.98, load)
+		var prior_shoulder := _shoulders[0].rotation
+		_shoulders[0].rotation = prior_shoulder + Vector3(-0.611 * weight,
+			-0.262 * smoothstep(0.40, 0.98, load), -0.349 * weight)
+		var elbow := _arm_rigs[0].get_bone_pose_rotation(1).get_euler().x
+		_bend_elbow(0, elbow + 1.309 * weight)
 
 
 # Bank the track jacket into a moving curb arc without turning the route
