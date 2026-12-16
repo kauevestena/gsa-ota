@@ -278,21 +278,22 @@ autowrap_mode = 3
 
 [node name="Limits" type="Label" parent="HUD/Commission"]
 offset_left = 160.0
-offset_top = 310.0
+offset_top = 284.0
 offset_right = 800.0
-text = "This is the proposal, not an accepted contract. Return to the cart to scout the street."
+theme_override_font_sizes/font_size = 18
+text = "In the story, accept at Dispatch, then offload photos to protect them. Return to the Office for review. Offloading is not approval or payment.\n\nScout preview only. Reading this does not accept the job."
 autowrap_mode = 3
 
 [node name="Back" type="Button" parent="HUD/Commission"]
 offset_left = 160.0
-offset_top = 405.0
+offset_top = 454.0
 offset_right = 340.0
-offset_bottom = 439.0
+offset_bottom = 488.0
 text = "Back to the cart"
 
 [node name="Hint" type="Label" parent="HUD/Commission"]
 offset_left = 362.0
-offset_top = 409.0
+offset_top = 458.0
 text = "Enter or Esc to return"
 
 [node name="CustodyView" parent="HUD" instance=ExtResource("2")]

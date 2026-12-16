@@ -61,6 +61,16 @@ func _run() -> void:
 			or not Store.slots().is_empty() or DirAccess.get_directories_at("user://") != user_dirs:
 		_fail("Fresh Office did not present the original commission or unexpectedly wrote")
 		return
+	var handoff: String = commission.get_node("Limits").text
+	var dispatch := handoff.find("accept at Dispatch")
+	var field := handoff.find("offload photos to protect them")
+	var review := handoff.find("Office for review")
+	if dispatch < 0 or dispatch >= field or field >= review \
+			or not handoff.contains("Offloading is not approval or payment") \
+			or not handoff.contains("Reading this does not accept the job"):
+		_fail("The read-only commission must distinguish Dispatch, offload, and Office review")
+		return
+	print("GSA_OTA_HIST01_COMMISSION_HANDOFF_PASS")
 	await _drive(KEY_A, 5)
 	await _tap(KEY_C)
 	if cart.position != parked or not current_scene.camera_observation_at(0).is_empty():
