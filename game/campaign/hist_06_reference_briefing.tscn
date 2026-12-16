@@ -1,0 +1,73 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/regional_landmark_notes.gd" id="1"]
+
+[node name="HarborTunnelReference" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+back_path = "res://campaign/regional_landmark_notes.tscn"
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 32
+text = "HIST-06 · The Harbor Tunnel"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+text = "Original Port survey briefing · Not playable in GSA OTA"
+
+[node name="Objective" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Scan the 200 m tunnel in the Port (Porto) with Kombi LiDAR. There are no GNSS fixes under the roof."
+
+[node name="Acquisition" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Stop on both orange portal platforms for a zero-velocity update at each. Follow the marked lane at about 3 m/s. Offload at a portal or the blue central platform."
+
+[node name="Coverage" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "The Office uses protected LiDAR from the calibrated rack. At least 90% of useful 2 m grid cells must have 5 or more distinct returns per m². Mean density must also reach 5 returns per m²."
+
+[node name="Vertical" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Use at least five valid returns on each of three independent check plates. Each plate must meet 0.20 m vertical RMSE. Compare the two adjacent height differences with their references: RMSE of those errors must be 0.10 m or less."
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+text = "This is a reference only. It does not start a job, grant a Kombi, or unlock the tunnel."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to regional notes"
