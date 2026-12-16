@@ -102,12 +102,12 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 768 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 786 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van changed its bounded 768-triangle envelope")
+		return _reject("Parked van must keep its envelope and add exactly 18 opaque stencil triangles")
 	if not _verify_upright_lenses(arrays):
 		return false
-	if not _verify_door_number(arrays):
+	if not _verify_door_number(arrays) or not _verify_side_depot_mark(arrays):
 		return false
 	if not _verify_cargo_press(body, arrays) or not _verify_slider(arrays):
 		return false
@@ -145,6 +145,31 @@ func _verify_slider(arrays: Array) -> bool:
 	if counts != Vector3i(14, 2, 2):
 		return _reject("The cargo door needs a folded outline and two separate grip tones.")
 	print("GSA_OTA_PARKED_CARGO_SLIDER_PASS")
+	return true
+
+
+func _verify_side_depot_mark(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var tones := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var ink := colors[indices[i]].to_html(false)
+		if ink not in ["bec3aa", "aeb9a0"]:
+			continue
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			if colors[k].to_html(false) != ink or normals[k].x > -0.99 or \
+					p.x < -0.773 or p.x > -0.752 or p.y < 0.442 or p.y > 0.748 or \
+					p.z < 0.388 or p.z > 1.089 or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _reject("The 07 mark must stay on the solid road-side flank")
+		tones[0 if ink == "bec3aa" else 1] += 1
+	if tones != Vector2i(14, 4):
+		return _reject("Expected a bounded 07 stencil with two aged paint tones")
+	print("GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS")
 	return true
 
 
