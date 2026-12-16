@@ -5,10 +5,10 @@ extends SceneTree
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
-# Four additional triangles belong to the two front amber returns,
-# checked independently below; no changes to the rear apron or sedan.
+# Four extra triangles belong to the hatchback amber returns; separate
+# checks pin the sedan roof crown and the original glass joins.
 const HATCH_CORNER_TRIANGLES := 4
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES, 766]
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES, 788]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -510,7 +510,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if not _verify_pressed_shoulders(body):
 		return false
 	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
-			not _verify_sedan_hood(body) or \
+			not _verify_sedan_hood(body) or not _verify_sedan_roof_crown(body) or \
 			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_sedan_hubs(body)):
 		return false
 	var vertices := body.mesh.get_faces()
@@ -528,6 +528,35 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_sedan_roof_crown(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var roof_corner_count := 0
+	var crown := 0.0
+	var corners := {}
+	for at in indices:
+		if tags[at] != VehicleArt.SEDAN_ROOF_TAG:
+			continue
+		var v := vertices[at]
+		if absf(v.x) > 0.61001 or v.z < -0.58001 or v.z > 0.74001 or normals[at].y < 0.95:
+			return _fail("Sedan crown must stay over the original cabin with smooth upward normals")
+		var at_outer_side := absf(absf(v.x) - 0.61) < 0.00001
+		var at_outer_end := absf(v.z + 0.58) < 0.00001 or absf(v.z - 0.74) < 0.00001
+		if (at_outer_side or at_outer_end) and absf(v.y - 0.665) > 0.00001:
+			return _fail("Sedan crown moved a roof-to-glass seam")
+		if at_outer_side and at_outer_end:
+			corners[Vector2(v.x, v.z)] = true
+		roof_corner_count += 1
+		crown = maxf(crown, v.y - 0.665)
+	if roof_corner_count != 72 or corners.size() != 4 or absf(crown - 0.061) > 0.00001:
+		return _fail("Sedan crown must blend through 24 faces from all four original glass corners")
+	print("GSA_OTA_SEDAN_CROWN_PASS")
 	return true
 
 

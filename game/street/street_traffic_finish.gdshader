@@ -125,7 +125,7 @@ void fragment() {
 	}
 	ALBEDO = COLOR.rgb * surface_color;
 	if (sedan_roof_press.z > 0.5) {
-		// Shade only the two tagged original sedan roof faces. The car still
+		// Shade only the tagged sedan roof panel. The car still
 		// casts the same silhouette and uses the same neutral atlas sample.
 		vec2 panel = sedan_roof_press.xy - vec2(0.0, 0.08);
 		vec2 breadth = abs(panel);
