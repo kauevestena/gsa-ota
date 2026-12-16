@@ -157,7 +157,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 4 526136 44791' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 4 526136 44817' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 4' "$evidence/fleet-source-bank-smoke.log"
@@ -169,6 +169,7 @@ grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.
 run delivery-indicator.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/delivery_indicator_smoke.gd
 grep -Fq GSA_OTA_DELIVERY_INDICATOR_PASS "$evidence/delivery-indicator.log"
 grep -Fq GSA_OTA_COMPACT_INDICATOR_PASS "$evidence/delivery-indicator.log"
+grep -Fq GSA_OTA_SEDAN_INDICATOR_PASS "$evidence/delivery-indicator.log"
 run face-skin-probe.log "$godot" --headless --path "$root/game" --script res://tests/face_skin_probe_smoke.gd
 grep -Fxq GSA_OTA_FACE_SKIN_PROBE_PASS "$evidence/face-skin-probe.log"
 grep -Fxq GSA_OTA_DOCK_STUBBLE_PATCH_EXACT "$evidence/face-skin-probe.log"
