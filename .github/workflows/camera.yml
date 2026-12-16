@@ -89,6 +89,7 @@ jobs:
           fi
           grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 4' evidence/hist-01-control-lesson.log
       - name: Verify the Commerce Street Scout map
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

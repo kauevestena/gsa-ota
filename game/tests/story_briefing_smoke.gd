@@ -8,6 +8,7 @@ const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
+const UNIVERSITY := "res://campaign/university_offer_board.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
 const TRAINING := "res://training/training.tscn"
@@ -51,7 +52,11 @@ func _run() -> void:
 		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
 			_fail("Briefing item outside the viewport: %s" % child.name)
 			return
-		if child is BaseButton and child.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes"]:
+	for button: BaseButton in page.find_children("*", "BaseButton"):
+		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
+			_fail("Briefing button outside the viewport: %s" % button.name)
+			return
+		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_TAB)
@@ -92,6 +97,8 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_CONTROL_LESSON_PASS")
 	if not await _verify_regional_notes():
 		return
+	if not await _verify_university_board():
+		return
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(TITLE) or not current_scene.get_node("Center/Content/Street").has_focus():
 		_fail("Escape did not return to the default title focus")
@@ -123,6 +130,66 @@ func _run() -> void:
 			return
 	print("GSA_OTA_STORY_BRIEFING_PASS")
 	quit()
+
+
+func _verify_university_board() -> bool:
+	for control: String in ["Recon", "ControlLesson", "RegionalNotes", "UniversityOffers"]:
+		await _tap(KEY_TAB)
+		var selected := root.gui_get_focus_owner()
+		if selected == null or selected.name != control:
+			_fail("University planning displaced an existing keyboard shortcut")
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(UNIVERSITY):
+		_fail("The optional University reference did not open")
+		return false
+	var panel := current_scene.get_node("Center/Content")
+	if not panel.get_node("Back").has_focus() or not panel.get_node("Scope").text.contains("separate from HIST-03") \
+			or not panel.get_node("Note").text.contains("does not start") or not _offers_match(2, "A", "01, 02, 04", false):
+		_fail("Wrong default University offer or campaign boundary")
+		return false
+	for item: Control in panel.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(item.get_global_rect()):
+			_fail("University measure or control is clipped")
+			return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not _offers_match(2, "A", "01, 02, 04", true):
+		_fail("Bicycle should fit original seed 2")
+		return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not _offers_match(3, "B", "05, 07, 08", true):
+		_fail("Seed 3 changed its starter targets")
+		return false
+	await _tap(KEY_ENTER)
+	if not _offers_match(7, "B", "05, 06, 07, 08", true):
+		_fail("Seed 7 changed its four targets")
+		return false
+	await _tap(KEY_ENTER)
+	if not _offers_match(8, "A", "01, 02, 03, 04", true):
+		_fail("Seed 8 changed its four targets")
+		return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not _offers_match(8, "A", "01, 02, 03, 04", false):
+		_fail("Handcart should not fit original seed 8")
+		return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("University planning did not return to the Story briefing")
+		return false
+	print("GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 4")
+	return true
+
+
+func _offers_match(seed: int, loop: String, ids: String, eligible: bool) -> bool:
+	var panel := current_scene.get_node("Center/Content")
+	return panel.get_node("Offer").text.begins_with("Example seed %d · Loop %s" % [seed, loop]) \
+		and panel.get_node("Targets").text == "Survey segments: " + ids \
+		and panel.get_node("Eligibility").text.contains("fits this platform's level") == eligible
 
 
 func _verify_regional_notes() -> bool:
