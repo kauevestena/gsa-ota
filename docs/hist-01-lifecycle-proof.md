@@ -68,3 +68,41 @@ godot --headless --path game --script res://tests/hist_01_lifecycle_capture_smok
 The checked-in test uses synthetic image fixtures and disposable journal
 transitions. Local process-timing interventions and the prior real
 native shutter/custody witness are separate evidence.
+
+## Two assigned batches on one frontier (isolated proof)
+
+A typed lifecycle selection may publish only under the same still-current
+grant that issued and sealed it. The assigning journal remains its only
+authority. The older start-slot PendingBatch and the lifecycle selection
+remain separate types; this proof never invokes the fixed #435 custody writer
+or reads old Scout data.
+
+A real-payload revision has one exclusively reserved directory and a
+single binary terminal. Its canonical checksum-chained header binds the
+exact codec-approved payload, assignment and ordered observation IDs,
+and the same-directory rename publishes the record. The owning writer
+verifies its predecessor prefix and staged bytes before rename. Other
+readers never recognize a reserved stage. The registration is derived from
+the verified event, not from an index or separate write. Abandon and
+publication contend for the same frontier. A previous generation's bytes
+are preserved but its receipts are no longer current after abandonment.
+Exact-byte lookup is read-only and never reauthorizes a prior grant.
+
+The portable test uses two disjoint issued batches of synthetic frames
+with the real assigned envelope, across suspend/reopen/resume. It checks
+one terminal per real revision, exact stored bodies, identity and ordered
+receipts, no repeated/overlapping IDs, preserved archived bytes and
+fail-closed malformed/interrupted revisions. At most two real events in
+the entire disposable journal, with at most 2 MiB of encoded payload each,
+keeps replay bounded to one decoded payload at a time. These are
+engineering bounds for the proof, not a player capacity or live save plan.
+There is no live user path, recovery, Office, QC, privacy, delivery or
+payout. Cooperating local process atomicity is not an fsync/power-loss or
+hostile-writer guarantee.
+
+```sh
+godot --headless --path game --script res://tests/hist_01_lifecycle_two_batch_smoke.gd
+```
+
+Actual native readbacks and operating-system writer/kill/denial
+interventions are separate local evidence, not part of this headless test.

@@ -2,7 +2,16 @@ extends RefCounted
 ## Disposable ordered lifecycle proof. Not a live save or evidence store.
 ## Each revision has exactly one exclusive creator and one terminal record.
 
+const Codec := preload("res://campaign/hist_01_assigned_payload_codec.gd")
+const SealedSelection := preload("res://campaign/hist_01_sealed_selection.gd")
 const SCHEMA := "ota-hist01-lifecycle-proof/1"
+const MISSION := "HIST-01"
+const CONTRACT := "contract_hist_01"
+const ASSIGNED_TERMINAL := "event.bin"
+const ASSIGNED_MAGIC := "ota-hist01-lifecycle-assigned/1\n"
+# Scratch proof ceilings only. Replay decodes at most two 2 MiB bodies.
+const MAX_ASSIGNED_EVENTS := 2
+const MAX_ASSIGNED_BODY_BYTES := 2 * 1024 * 1024
 const TERMINAL := "event.json"
 const STAGE := ".unpublished"
 const MAX_REVISIONS := 32
@@ -16,6 +25,7 @@ var _grant_stamp := RefCounted.new()
 
 
 class ActiveGrant extends RefCounted:
+	var _seal_stamp := RefCounted.new()
 	var _owner: WeakRef
 	var _stamp: RefCounted
 	var _root: String
@@ -27,6 +37,19 @@ class ActiveGrant extends RefCounted:
 	func _current_identity() -> Dictionary:
 		var authority: Variant = _owner.get_ref() if _owner != null else null
 		return authority._identity_for_grant(self) if authority != null else {}
+
+
+class FrontierSelection extends SealedSelection:
+	var _frontier: ActiveGrant
+	var _origin: RefCounted
+
+	func _authorized_at(grant: ActiveGrant) -> bool:
+		if grant == null or grant != _frontier or _origin != grant._seal_stamp:
+			return false
+		var active: Dictionary = grant._current_identity()
+		return not active.is_empty() and _header.get("assignment_id") == active.assignment_id \
+			and _header.get("variant") == active.variant and _header.get("mission") == active.mission \
+			and _header.get("contract") == active.contract
 
 
 class ProofLease extends RefCounted:
@@ -105,8 +128,8 @@ func _identity_for_grant(grant: ActiveGrant) -> Dictionary:
 			or state.head != grant._head or state.assignment_id != grant._id:
 		return {}
 	return {
-		"schema": "ota-hist01-active-frontier/1", "mission": "HIST-01",
-		"contract": "contract_hist_01", "state": "active", "assignment_id": grant._id, "variant": _variant,
+		"schema": "ota-hist01-active-frontier/1", "mission": MISSION,
+		"contract": CONTRACT, "state": "active", "assignment_id": grant._id, "variant": _variant,
 	}
 
 
@@ -130,11 +153,32 @@ func publish_fixture(lease: ProofLease, fixture: String) -> Dictionary:
 	return _append(lease._revision, "protect_fixture", lease._id, fixture)
 
 
-func _append(revision: int, operation: String, id: String, fixture := "") -> Dictionary:
+func publish_assigned(grant: ActiveGrant, selection: FrontierSelection) -> Dictionary:
+	var active := _identity_for_grant(grant)
+	if active.is_empty() or selection == null or not selection._authorized_at(grant):
+		return {"outcome": "not_eligible"}
+	var body := Codec.encode(selection.snapshot(), active, MAX_ASSIGNED_BODY_BYTES)
+	var validated := Codec.decode(body, Codec.digest(body), active, MAX_ASSIGNED_BODY_BYTES)
+	if validated.is_empty():
+		return {"outcome": "invalid_pending"}
+	validated["body"] = body
+	return _append(grant._revision, "protect_assigned", grant._id, "", validated, grant._head)
+
+
+func lookup_assigned(body: PackedByteArray) -> Dictionary:
+	if body.is_empty() or body.size() > MAX_ASSIGNED_BODY_BYTES:
+		return {"outcome": "missing"}
+	var state := _replay("", body)
+	if state.outcome != "ok":
+		return state
+	return {"outcome": "missing"} if state.matched.is_empty() else {"outcome": "found", "registration": state.matched}
+
+
+func _append(revision: int, operation: String, id: String, fixture := "", assigned := {}, expected_head := "") -> Dictionary:
 	var current := _replay()
 	if current.outcome != "ok":
 		return current
-	if current.revision != revision:
+	if current.revision != revision or (not assigned.is_empty() and current.head != expected_head):
 		return {"outcome": "stale"}
 	if current.revision >= MAX_REVISIONS:
 		return {"outcome": "capacity"}
@@ -142,9 +186,15 @@ func _append(revision: int, operation: String, id: String, fixture := "") -> Dic
 		"schema": SCHEMA, "revision": str(revision + 1), "variant": _variant,
 		"operation": operation, "assignment_id": id, "fixture": fixture, "previous_sha256": current.head,
 	}
+	var real_batch := operation == "protect_assigned"
+	if real_batch:
+		event["payload_sha256"] = assigned.digest
+		event["payload_size"] = str(assigned.body.size())
+		if current.assigned_count >= MAX_ASSIGNED_EVENTS:
+			return {"outcome": "capacity"}
 	# Validate and compute the outcome in a disposable projection, not game state.
-	if not _apply(current, event):
-		return {"outcome": "invalid_transition"}
+	if not _apply(current, event, assigned):
+		return {"outcome": "conflict" if real_batch else "invalid_transition"}
 	var folder := _root.path_join(_name(revision + 1))
 	if DirAccess.make_dir_absolute(folder) != OK:
 		var newer := _replay()
@@ -157,16 +207,34 @@ func _append(revision: int, operation: String, id: String, fixture := "") -> Dic
 		return {"outcome": "write_failed"}
 	var canonical := JSON.stringify(event)
 	var encoded: String = current.head + "\n" + canonical
-	var wrote := file.store_string(encoded)
+	var wrote := file.store_string(ASSIGNED_MAGIC + encoded + "\n") and file.store_buffer(assigned.body) \
+		if real_batch else file.store_string(encoded)
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if not wrote or error != OK or _bounded_text(staging) != encoded:
+	if not wrote or error != OK:
 		return {"outcome": "write_failed"}
-	# Once mkdir is owned no other cooperating event can overtake this frontier.
-	# The verified rename is the only point that publishes the transition.
-	if DirAccess.rename_absolute(staging, folder.path_join(TERMINAL)) != OK:
+	if real_batch:
+		# Public replay refuses the reserved frontier. Only this exclusive mkdir
+		# winner may check the exact predecessor prefix excluding its own tail.
+		var prefix := _replay(_name(revision + 1))
+		if prefix.outcome != "ok" or prefix.head != expected_head or prefix.revision != revision \
+				or prefix.assignment_id != id or prefix.state != "active":
+			return {"outcome": "stale"}
+		var verified := _read_assigned(staging, prefix)
+		if verified.get("event") != event or verified.get("body") != assigned.body:
+			return {"outcome": "write_failed"}
+	elif _bounded_text(staging) != encoded:
 		return {"outcome": "write_failed"}
+	# Publication and registration share this one winning terminal rename.
+	var terminal := folder.path_join(ASSIGNED_TERMINAL if real_batch else TERMINAL)
+	if DirAccess.rename_absolute(staging, terminal) != OK:
+		return {"outcome": "write_failed"}
+	if real_batch:
+		# Read the committed frontier with the same validator before exposing its receipt.
+		var registered := _replay("", assigned.body)
+		return {"outcome": "protect_assigned", "registration": registered.matched} \
+			if registered.outcome == "ok" and not registered.matched.is_empty() else {"outcome": "not_current"}
 	var result := _snapshot(current)
 	result["outcome"] = operation
 	if operation == "start":
@@ -174,7 +242,7 @@ func _append(revision: int, operation: String, id: String, fixture := "") -> Dic
 	return result
 
 
-func _replay() -> Dictionary:
+func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
 	var parent := DirAccess.open(_root.get_base_dir())
 	if parent == null or parent.is_link(_root.get_file()):
 		return {"outcome": "invalid"}
@@ -186,9 +254,14 @@ func _replay() -> Dictionary:
 	if not directory.get_files().is_empty() or names.size() > MAX_REVISIONS:
 		return {"outcome": "invalid"}
 	names.sort()
+	if not owned_tail.is_empty():
+		if names.is_empty() or names[-1] != owned_tail or directory.is_link(owned_tail):
+			return {"outcome": "invalid"}
+		names.resize(names.size() - 1)
 	var state := {
 		"outcome": "ok", "revision": 0, "state": "available", "variant": _variant,
 		"assignment_id": "", "receipt": {}, "used": {}, "head": "",
+		"assigned_count": 0, "seen_assigned": {}, "matched": {},
 	}
 	for i in names.size():
 		var name := names[i]
@@ -196,7 +269,7 @@ func _replay() -> Dictionary:
 			return {"outcome": "invalid"}
 		var path := _root.path_join(name)
 		var child := DirAccess.open(path)
-		if child == null or child.is_link(TERMINAL) or child.is_link(STAGE):
+		if child == null or child.is_link(TERMINAL) or child.is_link(ASSIGNED_TERMINAL) or child.is_link(STAGE):
 			return {"outcome": "invalid"}
 		child.include_hidden = true
 		var files := child.get_files()
@@ -204,6 +277,15 @@ func _replay() -> Dictionary:
 			return {"outcome": "invalid"}
 		if files.is_empty() or files == PackedStringArray([STAGE]):
 			return {"outcome": "reserved" if i == names.size() - 1 else "invalid"}
+		if files == PackedStringArray([ASSIGNED_TERMINAL]):
+			if state.assigned_count >= MAX_ASSIGNED_EVENTS:
+				return {"outcome": "invalid"}
+			var record := _read_assigned(path.path_join(ASSIGNED_TERMINAL), state)
+			if record.is_empty() or not _apply(state, record.event, record):
+				return {"outcome": "invalid"}
+			if record.body == lookup:
+				state.matched = _registration(record, state)
+			continue
 		if files != PackedStringArray([TERMINAL]):
 			return {"outcome": "invalid"}
 		var encoded := _bounded_text(path.path_join(TERMINAL))
@@ -216,8 +298,9 @@ func _replay() -> Dictionary:
 	return state
 
 
-func _apply(state: Dictionary, event: Dictionary) -> bool:
-	if event.size() != 7 or event.get("schema") != SCHEMA or event.get("variant") != _variant \
+func _apply(state: Dictionary, event: Dictionary, assigned := {}) -> bool:
+	var real_batch: bool = event.get("operation") == "protect_assigned"
+	if event.size() != (9 if real_batch else 7) or event.get("schema") != SCHEMA or event.get("variant") != _variant \
 			or event.get("previous_sha256") != state.head \
 			or event.get("revision") != str(state.revision + 1) or not event.get("fixture") is String \
 			or not _opaque_id(event.get("assignment_id")):
@@ -250,6 +333,18 @@ func _apply(state: Dictionary, event: Dictionary) -> bool:
 			state.state = "inactive"
 			state.assignment_id = ""
 			state.receipt = {}
+			state.seen_assigned = {}
+			state.matched = {}
+		"protect_assigned":
+			if state.state != "active" or state.assigned_count >= MAX_ASSIGNED_EVENTS or assigned.is_empty() \
+					or event.get("payload_sha256") != assigned.digest or event.get("payload_size") != str(assigned.body.size()):
+				return false
+			for observation_id: String in assigned.ids:
+				if state.seen_assigned.has(observation_id):
+					return false
+			for observation_id: String in assigned.ids:
+				state.seen_assigned[observation_id] = true
+			state.assigned_count += 1
 		"protect_fixture":
 			if state.state != "active" or not state.receipt.is_empty() \
 					or not fixture.begins_with("fixture:") or fixture.to_utf8_buffer().size() > MAX_FIXTURE_BYTES:
@@ -262,10 +357,57 @@ func _apply(state: Dictionary, event: Dictionary) -> bool:
 	return true
 
 
+static func _read_assigned(path: String, state: Dictionary) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	var prefix_size := ASSIGNED_MAGIC.length() + 65
+	if file == null or file.get_length() <= prefix_size \
+			or file.get_length() > prefix_size + _MAX_EVENT_BYTES + 1 + MAX_ASSIGNED_BODY_BYTES:
+		return {}
+	var prefix := file.get_buffer(prefix_size).get_string_from_ascii()
+	if not prefix.begins_with(ASSIGNED_MAGIC) or not prefix.ends_with("\n"):
+		return {}
+	var start := file.get_position()
+	var available := file.get_length() - start
+	var view := file.get_buffer(mini(available, _MAX_EVENT_BYTES + 1))
+	var end := view.find(10)
+	if end <= 0 or end > _MAX_EVENT_BYTES:
+		return {}
+	var canonical := view.slice(0, end).get_string_from_utf8()
+	if canonical.sha256_text() != prefix.substr(ASSIGNED_MAGIC.length(), 64):
+		return {}
+	var parser := JSON.new()
+	if parser.parse(canonical) != OK or not parser.data is Dictionary or JSON.stringify(parser.data) != canonical:
+		return {}
+	var event: Dictionary = parser.data
+	var length := available - end - 1
+	if event.get("operation") != "protect_assigned" or event.get("payload_size") != str(length) \
+			or not event.get("payload_sha256") is String or length <= 0 or length > MAX_ASSIGNED_BODY_BYTES:
+		return {}
+	file.seek(start + end + 1)
+	var body := file.get_buffer(length)
+	if body.size() != length:
+		return {}
+	var decoded := Codec.decode(body, event.payload_sha256, {
+		"mission": MISSION, "contract": CONTRACT,
+		"variant": state.variant, "assignment_id": state.assignment_id,
+	}, MAX_ASSIGNED_BODY_BYTES)
+	if decoded.is_empty():
+		return {}
+	return {"event": event, "body": body, "digest": decoded.digest, "ids": decoded.ids}
+
+
+static func _registration(record: Dictionary, state: Dictionary) -> Dictionary:
+	return {"assignment_id": state.assignment_id, "variant": state.variant, "mission": MISSION, "contract": CONTRACT,
+		"batch_id": record.digest, "observation_ids": record.ids, "revision": state.revision}
+
+
 static func _snapshot(state: Dictionary) -> Dictionary:
 	var result := state.duplicate(true)
 	result.erase("used")
 	result.erase("head")
+	result.erase("assigned_count")
+	result.erase("seen_assigned")
+	result.erase("matched")
 	return result
 
 
