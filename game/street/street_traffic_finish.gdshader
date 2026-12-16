@@ -20,8 +20,13 @@ varying vec3 sedan_roof_press;
 
 instance uniform bool cargo_live_role = false;
 varying vec4 cargo_original;
+instance uniform float delivery_turn = 0.0;
+varying float delivery_lens_side;
 
 void vertex() {
+	// Dedicated tags for the original amber lenses; wheel steering tags
+	// are ±1 and must never enter the independent light mask.
+	delivery_lens_side = abs(UV2.y) == 0.25 ? UV2.y * 4.0 : 0.0;
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
@@ -142,6 +147,9 @@ void fragment() {
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
 	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a)
 		+ survey_lens_light.rgb * survey_lens_energy;
+	if (delivery_lens_side * delivery_turn > 0.75) {
+		EMISSION += OUTPUT_IS_SRGB ? vec3(0.84, 0.32, 0.042) : vec3(0.74, 0.17, 0.009);
+	}
 	// Authored 1980s/90s freight mark painted only on this opaque side stamping.
 	// The mark needs no transforms, simulation state or extra material draw.
 	if (cargo_live_role && abs(cargo_original.w)>0.98 && abs(cargo_original.x)>0.62 &&

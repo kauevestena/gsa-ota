@@ -21,6 +21,9 @@ var _chassis_pitch := 0.0
 var _suspension_speed := SPEED
 var _front_steer := Vector2.ZERO
 var _shell: MeshInstance3D
+var _turn_side := 0.0
+var _turn_clock := 0.0
+var _turn_lit := 0.0
 
 
 func _ready() -> void:
@@ -38,6 +41,7 @@ func _build_visual() -> void:
 	if body_style == VehicleArt.Style.DELIVERY:
 		_shell.name = "TrafficDelivery"
 		_shell.set_instance_shader_parameter(&"cargo_live_role", true)
+		_shell.set_instance_shader_parameter(&"delivery_turn", 0.0)
 	_shell.set_instance_shader_parameter(&"traffic_front_cabin", true)
 	_shell.set_instance_shader_parameter(&"brake_level", 0.0)
 	_shell.set_instance_shader_parameter(&"chassis_pitch_basis", Vector2.RIGHT)
@@ -47,6 +51,7 @@ func _build_visual() -> void:
 func _physics_process(delta: float) -> void:
 	var next := fposmod(_distance + SPEED * delta, _route_length)
 	var point := _sample(next)
+	_sample_corner_signal(delta,point)
 	var tangent := (_sample(_distance + 1.5) - position).normalized()
 	var blocked := test_move(global_transform, point - position + tangent)
 	_set_chassis_pitch(0.0 if blocked else SPEED, delta)
@@ -73,6 +78,26 @@ func _physics_process(delta: float) -> void:
 	_set_chassis_lean(clampf(-lateral * CHASSIS_LEAN_PER_ACCEL,
 		-CHASSIS_LEAN_LIMIT, CHASSIS_LEAN_LIMIT), delta)
 	_set_front_steer(clampf(heading_change / traveled, -0.30, 0.30) if traveled > 0.001 else 0.0, delta)
+
+
+func _sample_corner_signal(delta: float, next_point: Vector3) -> void:
+	if body_style != VehicleArt.Style.DELIVERY:
+		return
+	# Anticipate a turn into a perpendicular street; not the shallow merge
+	# where the western route pulls around the survey wagon.
+	var side := 0.0
+	if absf(next_point.x) > 15.0 and absf(next_point.z) > 20.0:
+		var ahead := _sample(_distance + 5.25) - _sample(_distance + 4.25)
+		var turn := angle_difference(rotation.y, atan2(-ahead.x, -ahead.z))
+		side = -signf(turn) if absf(turn) > 0.41 else 0.0
+	if side != _turn_side:
+		_turn_side = side
+		_turn_clock = 0.0
+	var lit := side if fposmod(_turn_clock, 0.72) < 0.40 else 0.0
+	_turn_clock += delta
+	if lit != _turn_lit:
+		_turn_lit = lit
+		_shell.set_instance_shader_parameter(&"delivery_turn", lit)
 
 
 func _set_chassis_lean(target: float, delta: float) -> void:
