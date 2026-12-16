@@ -252,6 +252,8 @@ func _refresh_review_status() -> void:
 	var digest: Label = $ReviewStatus/Digest
 	var geometry: Label = $ReviewStatus/Geometry
 	geometry.text = ""
+	$ReviewStatus/Unseen.text = ""
+	$ReviewStatus/Unframed.text = ""
 	if _digest.is_empty() or $Image.texture == null:
 		source.text = "Copy %02d · Unreadable" % _slots[_batch]
 		digest.text = ""
@@ -274,6 +276,8 @@ func _refresh_review_status() -> void:
 		else:
 			geometry.text = "Geometry only: visible facades %d · candidate cells %d" % [
 				preview.facades, preview.cells]
+			$ReviewStatus/Unseen.text = "Not visible in this selection: " + preview.unseen
+			$ReviewStatus/Unframed.text = "Visible but no complete cells: " + preview.visible_without_cells
 
 
 func _select_batch(index: int) -> void:

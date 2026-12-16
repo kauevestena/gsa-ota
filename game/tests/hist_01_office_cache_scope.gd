@@ -56,6 +56,9 @@ func _run() -> void:
 	var p1: Dictionary = sources[1].records[0].metadata
 	if sources[0].digest == sources[1].digest or p0.capture_id != p1.capture_id or p0.pose == p1.pose:
 		return _fail("Witness must include equal IDs across different verified poses")
+	var unavailable := ProjectSettings.globalize_path(Store.VAULT).path_join("batch-03")
+	if DirAccess.make_dir_absolute(unavailable) != OK:
+		return _fail("Could not prepare a disposable unreadable packet")
 	await _drive(KEY_D, 290)
 	await _tap(KEY_SPACE)
 	await _tap(KEY_J)
@@ -63,10 +66,16 @@ func _run() -> void:
 	if not report.visible or not report.get_node("Digest").text.contains(sources[1].digest):
 		return _fail("Missing Office review of the latest packet")
 	var tilted: String = report.get_node("Geometry").text
+	if report.get_node("Unseen").text != "Not visible in this selection: 01–19" \
+			or report.get_node("Unframed").text != "Visible but no complete cells: 20":
+		return _fail("A visible but unframed facade must not appear in the unseen list")
 	await _tap(KEY_UP)
 	if not report.get_node("Digest").text.contains(sources[0].digest):
 		return _fail("Office did not open the older verified packet")
 	var level: String = report.get_node("Geometry").text
+	if report.get_node("Unseen").text != "Not visible in this selection: 01–19" \
+			or report.get_node("Unframed").text != "Visible but no complete cells: none":
+		return _fail("A photo with four cells should remove the framing hint, not unseen neighbors")
 	if tilted == level or not tilted.contains("candidate cells 0") or not level.contains("candidate cells 4"):
 		return _fail("Batch scope did not separate pitched and level images: %s vs %s" % [tilted,level])
 	await _tap(KEY_DOWN)
@@ -77,6 +86,9 @@ func _run() -> void:
 	await _tap(KEY_J)
 	if report.get_node("Geometry").text != "Geometry only: visible facades 0 · candidate cells 0":
 		return _fail("Excluded photo retained cached coverage")
+	if report.get_node("Unseen").text != "Not visible in this selection: 01–20" \
+			or report.get_node("Unframed").text != "Visible but no complete cells: none":
+		return _fail("An empty selection should mark all twenty facades unseen")
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_S)
 	await _tap(KEY_J)
@@ -85,5 +97,17 @@ func _run() -> void:
 	for i in range(2):
 		if Store.load_slot(i+1) != sources[i]:
 			return _fail("Geometry caching altered protected bytes")
+	var shot_path := OS.get_environment("GSA_OFFICE_GAPS")
+	if not shot_path.is_empty():
+		await RenderingServer.frame_post_draw
+		assert(root.get_texture().get_image().save_png(shot_path) == OK)
+	await _tap(KEY_DOWN)
+	if not report.get_node("Source").text.contains("Unreadable") or not report.get_node("Geometry").text.is_empty() \
+			or not report.get_node("Unseen").text.is_empty() or not report.get_node("Unframed").text.is_empty():
+		return _fail("An unavailable copy retained the previous framing hints")
+	await _tap(KEY_UP)
+	if report.get_node("Geometry").text != tilted or not report.get_node("Unframed").text.ends_with("20"):
+		return _fail("A return to verified data did not restore that copy’s suggestions")
 	print("GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS")
+	print("GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS")
 	quit()

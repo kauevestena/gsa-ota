@@ -264,7 +264,33 @@ func _project_review_selection(verified_digest: String, metadata: Array[Dictiona
 		for face: Dictionary in geometry.visible:
 			visible[face.id] = true
 	var summary := _photo_support.summarize_receipts(receipts)
-	return {"facades": visible.size(), "cells": summary.candidate_cell_ids.size()}
+	var unseen := PackedInt32Array()
+	var visible_without_cells := PackedInt32Array()
+	for index in Route.FRONTAGES.size():
+		var id: String = Route.FRONTAGES[index][0]
+		if not visible.has(id):
+			unseen.append(index + 1)
+		elif id not in summary.frontages_with_candidates:
+			visible_without_cells.append(index + 1)
+	return {"facades": visible.size(), "cells": summary.candidate_cell_ids.size(),
+		"unseen": _format_frontage_ranges(unseen),
+		"visible_without_cells": _format_frontage_ranges(visible_without_cells)}
+
+
+static func _format_frontage_ranges(indices: PackedInt32Array) -> String:
+	var ranges := PackedStringArray()
+	var first := -1
+	var last := -1
+	for number: int in indices:
+		if first < 0:
+			first = number
+		elif number != last + 1:
+			ranges.append("%02d" % first if first == last else "%02d–%02d" % [first, last])
+			first = number
+		last = number
+	if first >= 0:
+		ranges.append("%02d" % first if first == last else "%02d–%02d" % [first, last])
+	return "none" if ranges.is_empty() else ", ".join(ranges)
 
 
 func _project_review_photo(item: Dictionary) -> Dictionary:

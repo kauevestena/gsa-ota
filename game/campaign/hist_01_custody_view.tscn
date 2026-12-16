@@ -152,24 +152,36 @@ offset_top = 158.0
 
 [node name="Checks" type="Label" parent="ReviewStatus"]
 offset_left = 160.0
-offset_top = 210.0
+offset_top = 193.0
 theme_override_constants/line_spacing = 7
 text = "Valid images: not assessed\nRequired facades: not assessed\nUseful area coverage: not assessed\nPrivacy: not assessed\nBundle format: not assessed"
 
 [node name="Geometry" type="Label" parent="ReviewStatus"]
 offset_left = 160.0
-offset_top = 365.0
+offset_top = 342.0
 offset_right = 800.0
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 
-[node name="Limits" type="Label" parent="ReviewStatus"]
+[node name="Unseen" type="Label" parent="ReviewStatus"]
+offset_left = 160.0
+offset_top = 370.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Unframed" type="Label" parent="ReviewStatus"]
 offset_left = 160.0
 offset_top = 393.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 14
+
+[node name="Limits" type="Label" parent="ReviewStatus"]
+offset_left = 160.0
+offset_top = 420.0
 text = "This is the current copy and selection, not a product or quality report.\nRaw bytes, temporary masks and framing candidates do not clear these checks."
 
 [node name="Footer" type="Label" parent="ReviewStatus"]
 offset_left = 160.0
-offset_top = 466.0
+offset_top = 494.0
 text = "Up/Down: copies   J/Esc: back to photos   O: cart"
 
 [node name="InputTray" type="ColorRect" parent="."]
