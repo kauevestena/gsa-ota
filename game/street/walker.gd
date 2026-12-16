@@ -56,6 +56,8 @@ var _cut_shoe_filter: Array[bool] = [false, false]
 var _cut_shoe_ready := false
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
+var _turn_look := 0.0
+var _turn_look_suppressed := false
 var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
 var _pace_pose_strength := 0.0
@@ -109,6 +111,8 @@ func set_riding(riding: bool) -> void:
 		_clear_contacts()
 		_cut_dip = 0.0
 		_blocked_yaw = 0.0
+		_turn_look = 0.0
+		_turn_look_suppressed = false
 		_avatar.look_sideways(0.0)
 		_gait = 0.0
 		_rest_clock = 0.0
@@ -233,6 +237,7 @@ func _physics_process(delta: float) -> void:
 	var displacement := global_position - previous
 	var ground_step := Vector2(displacement.x, displacement.z).length()
 	var moving := ground_step > 0.003
+	var before_facing: float = _avatar.rotation.y
 	var blocked := movement != Vector3.ZERO and not moving and is_on_floor() and is_on_wall()
 	if movement != Vector3.ZERO and not blocked:
 		# When a wall redirects a grounded jog, face the path we actually
@@ -241,10 +246,11 @@ func _physics_process(delta: float) -> void:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
+	var travel_heading := 0.0
 	if moving:
 		_stride += ground_step
-		var heading := atan2(-displacement.x, -displacement.z)
-		var error := absf(angle_difference(_avatar.rotation.y, heading))
+		travel_heading = atan2(-displacement.x, -displacement.z)
+		var error := absf(angle_difference(_avatar.rotation.y, travel_heading))
 		alignment = 1.0 - smoothstep(0.12, 0.85, error)
 	if movement != Vector3.ZERO or not is_on_floor():
 		_stop_seconds = -1.0
@@ -290,6 +296,10 @@ func _physics_process(delta: float) -> void:
 		var look := clampf(offset * 0.60, -BLOCKED_HEAD_LIMIT, BLOCKED_HEAD_LIMIT) if blocked else 0.0
 		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
 		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
+		_turn_look = 0.0
+		_turn_look_suppressed = false
+	else:
+		_show_turn_look(travel_heading, before_facing, moving and is_on_floor() and not is_on_wall(), delta)
 	_tuck_wall_side_arm(moving, delta)
 	_update_camera(delta)
 	if moving and is_on_floor():
@@ -313,6 +323,25 @@ func _physics_process(delta: float) -> void:
 		_presented_pace_cut = false
 	_update_field_idle(delta, moving)
 
+
+func _show_turn_look(heading: float, before_facing: float, turning_on_clear_ground: bool, delta: float) -> void:
+	# The eyes and head begin facing an accepted turn while the feet and
+	# shoulders follow their normal movement. Reversals keep the stock pose.
+	var lead := 0.0
+	if turning_on_clear_ground:
+		var turn := angle_difference(_avatar.rotation.y, heading)
+		if absf(angle_difference(before_facing, heading)) > 2.2:
+			_turn_look_suppressed = true
+		if absf(turn) < 0.08:
+			_turn_look_suppressed = false
+		if not _turn_look_suppressed and absf(turn) < 1.38:
+			lead = clampf(turn * 0.72, -0.28, 0.28) * smoothstep(0.1, 0.35, absf(turn))
+	elif _gait < 0.12:
+		_turn_look_suppressed = false
+	var had_turn := not is_zero_approx(_turn_look)
+	_turn_look = move_toward(_turn_look, lead, delta * (4.2 if lead != 0.0 else 2.8))
+	if _turn_look != 0.0 or had_turn:
+		_avatar.look_sideways(_turn_look, _turn_look * 0.22)
 
 func _clear_wall_arm() -> void:
 	_wall_arm = Vector2.ZERO
