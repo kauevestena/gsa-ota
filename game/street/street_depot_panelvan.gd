@@ -20,7 +20,7 @@ func make_van() -> StaticBody3D:
 		for side: float in [-1.0, 1.0]:
 			_side_mirror(side, false, true)
 			for axle in AXLES:
-				_wheel(side, axle, false)
+				_wheel(side, axle, false, true)
 		_surface.index()
 		_van_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()

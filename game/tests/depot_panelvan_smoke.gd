@@ -105,6 +105,8 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if triangles != 786 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
 		return _reject("Parked van must keep its envelope and add exactly 18 opaque stencil triangles")
+	if not _verify_utility_rims(arrays):
+		return false
 	if not _verify_upright_lenses(arrays):
 		return false
 	if not _verify_loading_bumper(arrays):
@@ -152,6 +154,51 @@ func _verify_loading_bumper(arrays: Array) -> bool:
 	if old_plane != 2 or lower != 3 or upper != 3:
 		return _reject("Expected one shaded loading bumper without extra geometry")
 	print("GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS")
+	return true
+
+
+func _verify_utility_rims(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := {}
+	for start in range(0, indices.size(), 3):
+		var hits := 0
+		var centers := 0
+		var wheel := Vector2i.ZERO
+		for i in 3:
+			var index := indices[start + i]
+			var tone := colors[index].to_html(false)
+			if tone not in ["606660", "b1b3a7"]:
+				continue
+			var point := vertices[index]
+			var side := -1 if point.x < 0.0 else 1
+			var axle := -1 if point.z < 0.0 else 1
+			var centered := uv[index].is_equal_approx(Glass.RIM_ORIGIN)
+			var key := Vector2i(side, axle)
+			if (hits != 0 and key != wheel) or absf(point.x) < 0.9409 \
+					or absf(point.x) > 0.950 or normals[index].x * side < 0.98:
+				return _reject("Wheel finish escaped a steel outer rim")
+			if centered:
+				if tone != "b1b3a7" or absf(point.y + 0.33) > 0.001 or absf(point.z - 1.2 * axle) > 0.001:
+					return _reject("Wheel cap moved away from the original axle")
+			elif tone != "606660" or not is_equal_approx(uv[index].distance_to(Glass.RIM_ORIGIN), Glass.RIM_UV_RADIUS):
+				return _reject("Rim should retain the stamped wheel texture and dark steel outer dish")
+			centers += int(centered)
+			hits += 1
+			wheel = key
+		if hits != 0:
+			if hits != 3 or centers != 1:
+				return _reject("The pressed wheel should use its original rim triangles")
+			faces[wheel] = faces.get(wheel, 0) + 1
+	if faces.size() != 4:
+		return _reject("All four fixed depot wheels need the utility finish")
+	for count: int in faces.values():
+		if count != 10:
+			return _reject("A steel rim must use its original ten triangles")
+	print("GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS")
 	return true
 
 
