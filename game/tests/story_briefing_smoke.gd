@@ -5,6 +5,7 @@ extends SceneTree
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
+const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
 const TRAINING := "res://training/training.tscn"
@@ -41,14 +42,14 @@ func _run() -> void:
 			page.get_node("Greeting").text != "Dona Clara: “Fresh coffee is brewed and contracts are posted.”" or \
 			not page.get_node("Status").text.contains("not yet playable") or \
 			not page.get_node("Back").has_focus():
-		_fail("Briefing must describe canonical content and focus its only action")
+		_fail("Briefing must describe canonical content and focus Back")
 		return
 	await process_frame
 	for child: Control in page.get_children():
-		if not root.get_visible_rect().encloses(child.get_global_rect()):
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
 			_fail("Briefing item outside the viewport: %s" % child.name)
 			return
-		if child is BaseButton and child.name not in ["Back", "Recon", "ControlLesson"]:
+		if child is BaseButton and child.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_TAB)
@@ -87,6 +88,8 @@ func _run() -> void:
 		_fail("Scout didn't return to briefing")
 		return
 	print("GSA_OTA_HIST01_CONTROL_LESSON_PASS")
+	if not await _verify_regional_notes():
+		return
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(TITLE) or not current_scene.get_node("Center/Content/Street").has_focus():
 		_fail("Escape did not return to the default title focus")
@@ -118,6 +121,47 @@ func _run() -> void:
 			return
 	print("GSA_OTA_STORY_BRIEFING_PASS")
 	quit()
+
+
+func _verify_regional_notes() -> bool:
+	var names := {
+		"Port": ["Customs Wharf Pillar · Pilar da Alfândega do Porto",
+			"Harbor Breakwater Mark · Marco do Quebra-Mar Portuário"],
+		"Waterfront": ["Waterfront Tide Gauge Reference · Referência do Marégrafo da Orla",
+			"Promenade Geodetic Obelisk · Obelisco Geodésico do Calçadão"],
+		"Serra": ["Serra Triangulation Beacon · Farol de Triangulação da Serra",
+			"Viaduct Control Monolith · Monólito de Controle do Viaduto"],
+	}
+	for close: Key in [KEY_ESCAPE, KEY_ENTER]:
+		for stop in 3:
+			await _tap(KEY_TAB)
+		var focused := root.gui_get_focus_owner()
+		if focused == null or focused.name != "RegionalNotes":
+			_fail("The regional notes must be the third Tab stop from Story Back")
+			return false
+		await _tap(KEY_ENTER)
+		if not await _wait_for(REGIONAL):
+			_fail("Could not open the optional regional notes")
+			return false
+		var regional := current_scene.get_node("Center/Content")
+		if not regional.get_node("Back").has_focus() or not regional.get_node("Intro").text.contains("do not mark"):
+			_fail("Regional names are only a catalog and must offer a focused Back")
+			return false
+		for region: String in names:
+			if regional.get_node(region).text != "\n".join(names[region]):
+				_fail("Missing original bilingual names for " + region)
+				return false
+		for child: Control in regional.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
+					or child is BaseButton and child.name != "Back":
+				_fail("Regional item clipped or offers a progression action: " + str(child.name))
+				return false
+		await _tap(close)
+		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+			_fail("Closing regional notes must return to Story Back")
+			return false
+	print("GSA_OTA_REGIONAL_LANDMARK_NOTES_PASS")
+	return true
 
 
 func _unrevealed_lesson(content: Control) -> bool:
