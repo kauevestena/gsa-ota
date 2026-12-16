@@ -328,8 +328,7 @@ func _pickup_ends() -> void:
 		PackedColorArray([Color("#343732"), Color("#343732"), Color("#78766a"), Color("#78766a")]),
 		Vector3.FORWARD)
 	_flat_panel(-0.80, 0.80, -0.159, -0.082, 2.058, TRIM, Vector3.BACK)
-	_flat_panel(-0.345, 0.345, -0.006, 0.114, -2.048, TRIM, Vector3.FORWARD)
-	_flat_panel(-0.315, 0.315, 0.045, 0.064, -2.050, Color("#74776a"), Vector3.FORWARD)
+	_pickup_grille()
 	_flat_panel(-0.141, 0.141, -0.046, 0.023, 2.049, Color("#a6a391"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		# A small value gradient reads as patterned, unlit glass instead of
@@ -342,6 +341,21 @@ func _pickup_ends() -> void:
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
 		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
+
+
+func _pickup_grille() -> void:
+	# A broad slatted steel insert, separate from both lamp clusters and
+	# the pressed bumper. The strips meet edge to edge on the same skin.
+	var rows := PackedFloat32Array([-0.013, 0.012, 0.037, 0.058, 0.082, 0.105, 0.131, 0.151])
+	var half_widths := PackedFloat32Array([0.340, 0.374, 0.389, 0.389, 0.389, 0.389, 0.374, 0.340])
+	var depths := PackedFloat32Array([-2.048, -2.049, -2.052, -2.052, -2.049, -2.052, -2.049, -2.048])
+	var tones := PackedColorArray([Color("#303630"), Color("#777c6e"), Color("#2b312c"),
+		Color("#a0a190"), Color("#2d322c"), Color("#858a7c"), Color("#343931")])
+	for row in tones.size():
+		_quad(Vector3(-half_widths[row], rows[row], depths[row]),
+			Vector3(half_widths[row], rows[row], depths[row]),
+			Vector3(half_widths[row + 1], rows[row + 1], depths[row + 1]),
+			Vector3(-half_widths[row + 1], rows[row + 1], depths[row + 1]), tones[row], Vector3.FORWARD)
 
 
 func _pickup_tailgate() -> void:
