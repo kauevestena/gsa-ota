@@ -107,6 +107,9 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_FRAME (960, 540)' evidence/hist-01-scout-map.log
           grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_PASS native=true' evidence/hist-01-scout-map.log
           cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-map-witness.png" evidence/hist-01-scout-map.png
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_DISPLAY_PASS' evidence/hist-01-scout-map.log
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_RAW_UNCHANGED' evidence/hist-01-scout-map.log
+          cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-gimbalina-witness.png" evidence/hist-01-scout-gimbalina.png
       - name: Verify fresh assignment shutter frames on the Commerce Street route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
