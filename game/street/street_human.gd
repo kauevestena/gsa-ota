@@ -1802,7 +1802,7 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 
 # Late, reversible presentation of checking the hem of the survey vest.
 # The normal pose remains authoritative for feet, reaching and boarding.
-func show_field_vest_check(weight: float) -> void:
+func show_field_vest_check(weight: float, adjust_cap := false) -> void:
 	if not surveyor or weight <= 0.0001:
 		return
 	var shoulder := _shoulders[1]
@@ -1815,12 +1815,14 @@ func show_field_vest_check(weight: float) -> void:
 	_field_display_head = _head_pivot.rotation
 	# Keep the hand on the near side of the khaki canvas. No new prop and
 	# no reaching from the opposite shoulder across the body.
-	_reach_arm(1, _body.to_global(Vector3(0.108, 1.012, -0.148)))
+	var target := _head_pivot.to_global(Vector3(0.122, 0.125, -0.116)) if adjust_cap \
+		else _body.to_global(Vector3(0.108, 1.012, -0.148))
+	_reach_arm(1, target)
 	shoulder.transform = _field_display_shoulder.interpolate_with(shoulder.transform, weight)
 	rig.set_bone_pose_rotation(1, _field_display_elbow.slerp(rig.get_bone_pose_rotation(1), weight))
 	_fit_shoulder(1)
-	_head_pivot.rotation.x -= 0.15 * weight
-	_head_pivot.rotation.y -= 0.10 * weight
+	_head_pivot.rotation.x -= (0.035 if adjust_cap else 0.15) * weight
+	_head_pivot.rotation.y -= (0.025 if adjust_cap else 0.10) * weight
 	_fit_neck()
 
 
