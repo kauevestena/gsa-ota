@@ -268,7 +268,7 @@ func _refresh_review_status() -> void:
 		for entry: Dictionary in _records:
 			if entry.metadata.capture_id in selected:
 				metadata.append(entry.metadata.duplicate(true))
-		var preview: Dictionary = geometry_preview.call(metadata)
+		var preview: Dictionary = geometry_preview.call(_digest, metadata)
 		if preview.is_empty():
 			geometry.text = "Geometry preview unavailable for this selection."
 		else:
