@@ -9,6 +9,7 @@ const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
 const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
 const PhotoSupport := preload("res://campaign/hist_01_photo_support.gd")
 const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
+const ScoutGimbalina := preload("res://campaign/hist_01_scout_gimbalina.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 # Keep both cart wheels inside the authored asphalt (south edge at 8.7 m).
@@ -726,6 +727,7 @@ func _build_cart() -> void:
 	_box(_cart, Vector3(-0.55, 0.48, 0), Vector3(0.08, 0.24, 0.74), wood)
 	_box(_cart, Vector3(0, 0.95, 0), Vector3(0.055, 0.9, 0.055), Color("#535858"))
 	_box(_cart, Vector3(0, RawImage.MOUNT_HEIGHT_M, 0), Vector3(0.20, 0.11, 0.14), Color("#282829"))
+	_cart.add_child(ScoutGimbalina.perched(RECON_DISPLAY_LAYER))
 
 
 func _box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:

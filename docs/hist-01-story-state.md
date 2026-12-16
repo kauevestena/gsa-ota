@@ -25,7 +25,11 @@ focal length or capture rules. It uses all twenty
 facade centres and identifiers from the pinned [original Old Center region](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/content/regions/old-center.json),
 translated from ENU into the local scene. The cart path, frontage visuals and
 along-lane inspection window are OTA presentation, not scientific acceptance
-criteria. Recon visits are separate from images. This route does not save,
+criteria. Gimbalina perches on the early Scout cart, following the [original
+cart presentation](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/Visuals/GsaMeshBuilder.cs#L446-L471).
+This is a visual companion only. Scout does not simulate her camera
+stabilization, stress or recovery, and she is not in the survey images.
+Recon visits are separate from images. This route does not save,
 start a campaign, apply rewards or count practice toward story. The briefing follows the
 [shared campaign premise](https://github.com/kauevestena/gsa-spec/blob/1e21a5f57071b81d783f5174d6fd3a98f7902bc6/specs/gameplay.md#campaign-premise).
 
