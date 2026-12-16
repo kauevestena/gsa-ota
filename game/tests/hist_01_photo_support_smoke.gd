@@ -10,6 +10,7 @@ const ReferenceProjection := preload("res://science/camera_kernel.gd")
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
+var _summary_render_checked := false
 
 
 func _initialize() -> void:
@@ -359,10 +360,10 @@ func _photo_pixels_and_coverage(preview: ColorRect) -> bool:
 	if not root.disable_3d:
 		return false
 	var covered := await _rendered_pixels()
-	current_scene.get("_photo_draw_lease").release()
+	current_scene.get("_recon_overlay_draw_lease").release()
 	if root.disable_3d or covered.is_empty() or await _rendered_pixels() != covered:
 		return false
-	current_scene._sync_photo_draw()
+	current_scene._sync_recon_overlay_draw()
 	var full_size := preview.size
 	preview.size.x -= 48.0
 	if root.disable_3d:
@@ -378,10 +379,10 @@ func _paired_pixels_and_coverage(pair: ColorRect) -> bool:
 	var suppressed := await _rendered_pixels()
 	# Test-only stock control on the same camera and samples. Do not change
 	# panel pixels while comparing the two render policies.
-	current_scene.get("_photo_draw_lease").release()
+	current_scene.get("_recon_overlay_draw_lease").release()
 	if root.disable_3d or await _rendered_pixels() != suppressed:
 		return false
-	current_scene._sync_photo_draw()
+	current_scene._sync_recon_overlay_draw()
 	if not root.disable_3d:
 		return false
 	# Test-only partial coverage, followed by a real item-rect resize signal.
@@ -573,6 +574,12 @@ func _summary_is(count: int, groups: Array) -> bool:
 			or current_scene.current_roll_visible_facades() != groups \
 			or summary.get_node("Visibility").text != "Simulated visible facades: %d" % groups.size():
 		return false
+	if not root.disable_3d:
+		return false
+	if DisplayServer.get_name() != "headless" and not _summary_render_checked:
+		if not await _roll_summary_render_scope(summary):
+			return false
+		_summary_render_checked = true
 	var group_label: String = summary.get_node("FrontageIds").text
 	if (groups.is_empty() and group_label.contains("facade_")) \
 			or (not groups.is_empty() and group_label != "     ".join(groups)):
@@ -584,7 +591,27 @@ func _summary_is(count: int, groups: Array) -> bool:
 	await physics_frame
 	_key(KEY_S, false)
 	await physics_frame
-	return not summary.visible and cart.position == parked and current_scene.current_roll_framing() == data
+	return not summary.visible and not root.disable_3d \
+		and cart.position == parked and current_scene.current_roll_framing() == data
+
+
+func _roll_summary_render_scope(summary: Control) -> bool:
+	var covered := await _rendered_pixels()
+	current_scene.get("_recon_overlay_draw_lease").release()
+	if root.disable_3d or covered.is_empty() or await _rendered_pixels() != covered:
+		return false
+	current_scene._sync_recon_overlay_draw()
+	if not root.disable_3d:
+		return false
+	var full_size := summary.size
+	summary.size.x -= 48.0
+	if root.disable_3d:
+		return false
+	summary.size = full_size
+	if not root.disable_3d or await _rendered_pixels() != covered:
+		return false
+	print("GSA_OTA_HIST01_ROLL_SUMMARY_RENDER_SCOPE_PASS")
+	return true
 
 
 func _paved_bounds() -> bool:
