@@ -217,6 +217,9 @@ var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
 var _arms_reaching := false
+var _easy_arm_displayed := false
+var _easy_arm_shoulder := Vector3.ZERO
+var _easy_arm_elbow := Quaternion.IDENTITY
 var _field_display_active := false
 var _field_display_shoulder := Transform3D.IDENTITY
 var _field_display_angles := Vector3.ZERO
@@ -1798,6 +1801,32 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0, roll_overlay :=
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
 		_fit_shoulder(side)
+
+
+# A quiet one-sided release over the freshly sampled walking pose.
+# Do not change feet, hips, interaction targets or the right arm.
+func show_surveyor_easy_arm(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	clear_surveyor_easy_arm()
+	_easy_arm_displayed = true
+	_easy_arm_shoulder = _shoulders[0].rotation
+	_easy_arm_elbow = _arm_rigs[0].get_bone_pose_rotation(1)
+	_shoulders[0].rotation.z -= 0.065 * weight
+	# A slightly rearward upper arm balances elbow flex; the wrist
+	# stays beside the jacket instead of reaching out into space.
+	_shoulders[0].rotation.x -= 0.055 * weight
+	_bend_elbow(0, _easy_arm_elbow.get_euler().x + 0.30 * weight)
+	_fit_shoulder(0)
+
+
+func clear_surveyor_easy_arm() -> void:
+	if not _easy_arm_displayed:
+		return
+	_shoulders[0].rotation = _easy_arm_shoulder
+	_arm_rigs[0].set_bone_pose_rotation(1, _easy_arm_elbow)
+	_fit_shoulder(0)
+	_easy_arm_displayed = false
 
 
 # Late, reversible presentation of checking the hem of the survey vest.
