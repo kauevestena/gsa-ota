@@ -165,3 +165,5 @@ Give the surveyor’s trouser fabric a soft knee break and lightly worn shins in
 Give the moving compact a pressed lip above the dark front intake, with the lower edge turned toward the slot. Preserve the existing intake opening, lamps, bumper, tire envelope and traffic motion. Review the front from the ordinary walking view in sun and shade.
 
 During jog-to-walk, keep an airborne heel clear on a fast shortening step. Let it lift slightly without dragging the foot backward or forcing a catch-up hop on the next step. Keep the supporting shoe, movement and camera unchanged. Check ordinary forward and sideways keyboard approaches.
+
+The field surveyor’s rear notebook pouch reads as rounded, folded canvas, not a dark rectangular patch. Keep it on the original skinned pocket outline and atlas.

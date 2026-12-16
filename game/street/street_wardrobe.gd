@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 53191
-const TORSO_BANK_SHA256 := "e3e5078806a694c87442bc9c34d60bddaaeea7dc5b2f667380b5d1a455c93b92"
+const TORSO_BANK_PACKED_SIZE := 53924
+const TORSO_BANK_SHA256 := "3c5ffab1bb70b4b502a7234e6f03c2ed13797de131b52932e0bfea2f98ac5f5f"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -614,10 +614,35 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 	_block(img, 71, 35, 2, 50, binding)
 	_block(img, 72, 36, 1, 8, stitch)
 	for pocket: Vector4 in FIELD_POCKETS:
+		if pocket.x == 24.0:
+			_field_notebook_pouch(img, pocket, canvas, binding, stitch)
+			continue
 		_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
 			roundi(pocket.w - pocket.z + 1.0), binding, stitch)
 	_block(img, 18, 27, 12, 4, Color("#b9b48f"))
 	_block(img, 75, 29, 6, 4, Color("#b9b48f"))
+
+
+static func _field_notebook_pouch(img: Image, pocket: Vector4, canvas: Color, seam: Color, stitch: Color) -> void:
+	# Soft rounded canvas, not a flat rectangular patch. Stay over the
+	# same sewn-in relief and keep the bottom corners clear of the tape.
+	for y in range(35, 53):
+		for x in range(14, 34):
+			var side := absf(float(x) + 0.5 - pocket.x)
+			var down := float(y) + 0.5 - pocket.z
+			var corner := Vector2(maxf(0.0, side - 6.4), maxf(0.0, absf(down - 8.6) - 5.2))
+			var edge := 1.0 - smoothstep(2.6, 3.7, corner.length())
+			if edge <= 0.0:
+				continue
+			var curved_fold := 3.5 + 1.6 * pow(side / pocket.y, 2)
+			var groove := 1.0 - smoothstep(0.5, 1.7, absf(down - curved_fold))
+			var lip := 1.0 - smoothstep(0.6, 2.6, absf(down - curved_fold + 1.8))
+			var welt := smoothstep(1.4, 3.2, corner.length()) * 0.46
+			var fall := smoothstep(7.0, 17.5, down)
+			var fleck := float((x * 11 + y * 7 + x * y) % 11 - 5) / 340.0
+			var panel := canvas.lerp(seam, 0.37 + 0.23 * groove + 0.12 * fall + welt * 0.24)
+			panel = panel.lerp(stitch, lip * 0.46).lightened(maxf(0.0, fleck)).darkened(maxf(0.0, -fleck))
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(panel, edge))
 
 
 static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, thread: Color) -> void:
