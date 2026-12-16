@@ -2596,6 +2596,13 @@ func _verify_dock_yoke(model: StreetHuman, sleeve: MeshInstance3D) -> bool:
 			return _fail("The front and back of the dock tee should separate from its slate yoke")
 	if swatch.get_pixel(24, 39).get_luminance() - swatch.get_pixel(24, 46).get_luminance() < 0.04:
 		return _fail("The dock tee should have a dark folded cuff above the bare elbow")
+	# One woven tie passes over the second; the light strand switches
+	# sides across the back while the clay tee stays visible above them.
+	var upper_tie := atlas.get_pixel(18, 23).get_luminance() - atlas.get_pixel(31, 23).get_luminance()
+	var lower_tie := atlas.get_pixel(30, 47).get_luminance() - atlas.get_pixel(19, 47).get_luminance()
+	if upper_tie < 0.09 or lower_tie < 0.09 or atlas.get_pixel(24, 23).r - atlas.get_pixel(24, 23).b < 0.12:
+		return _fail("Dock apron needs two readable woven ties over the clay tee")
+	print("GSA_OTA_DOCK_APRON_WEBBING_PASS")
 	print("GSA_OTA_DOCK_YOKE_PASS")
 	return true
 
