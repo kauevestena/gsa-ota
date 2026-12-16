@@ -46,6 +46,8 @@ grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log
 run hist-09-boundary-pair.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist09_boundary_pair_smoke.gd -- "$spec/fixtures/hist-09-boundary-pair/0.1.0"
 grep -Fxq 'GSA_OTA_HIST09_BOUNDARY_PAIR_PASS 6' "$evidence/hist-09-boundary-pair.log"
+run sidewalk-local-control.log timeout 30s "$godot" --headless --path "$root/game" --script res://tests/sidewalk_local_control_smoke.gd
+grep -Fxq 'GSA_OTA_SIDEWALK_LOCAL_CONTROL_PASS 8' "$evidence/sidewalk-local-control.log"
 grep -Fxq 'GSA_OTA_HIST09_SERRA_PRACTICE_PASS' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS "$evidence/story-briefing.log"
 run hist-01-recon.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/hist_01_recon_smoke.gd
