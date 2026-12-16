@@ -7,6 +7,7 @@ const BRIEFING := "res://campaign/story_briefing.tscn"
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
+const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Lesson := preload("res://campaign/hist_01_control_lesson.gd")
 const TRAINING := "res://training/training.tscn"
@@ -154,10 +155,10 @@ func _verify_regional_notes() -> bool:
 				return false
 		for child: Control in regional.get_children():
 			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name not in ["Back", "BusBriefing"]:
+					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing"]:
 				_fail("Regional item clipped or offers a progression action: " + str(child.name))
 				return false
-		if not await _verify_bus_briefing(close):
+		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -203,6 +204,51 @@ func _verify_bus_briefing(close: Key) -> bool:
 		_fail("The reference briefing changed save files")
 		return false
 	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
+	return true
+
+
+func _verify_tunnel_briefing(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	var next := root.gui_get_focus_owner()
+	if next == null or next.name != "TunnelBriefing":
+		_fail("Regional Back must offer a keyboard route to the original tunnel briefing")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(TUNNEL_BRIEFING):
+		_fail("The original Harbor Tunnel briefing did not open")
+		return false
+	var card := current_scene.get_node("Center/Content")
+	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable"):
+		_fail("The tunnel reference must not look like a mission start")
+		return false
+	var expected := {
+		"Objective": ["200 m", "Kombi LiDAR", "no GNSS fixes"],
+		"Acquisition": ["both orange portal platforms", "zero-velocity update at each", "blue central platform"],
+		"Coverage": ["protected LiDAR", "90% of useful 2 m grid cells", "Mean density must also reach 5 returns per m²"],
+		"Vertical": ["five valid returns on each of three", "0.20 m vertical RMSE", "with their references", "0.10 m or less"],
+		"Limit": ["does not start a job, grant a Kombi, or unlock the tunnel"],
+	}
+	for name: String in expected:
+		for phrase: String in expected[name]:
+			if not card.get_node(name).text.contains(phrase):
+				_fail("Missing original tunnel requirement: " + phrase)
+				return false
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or node is BaseButton and node.name != "Back":
+			_fail("Clipped tunnel briefing or unexpected mission control: " + str(node.name))
+			return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Leaving the tunnel briefing must return to regional Back")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("The tunnel reference changed save files")
+		return false
+	print("GSA_OTA_HIST06_REFERENCE_BRIEF_PASS")
 	return true
 
 
