@@ -57,6 +57,7 @@ var _cut_shoe_ready := false
 var _cut_dip := 0.0
 var _blocked_yaw := 0.0
 var _turn_look := 0.0
+var _turn_chest := 0.0
 var _turn_look_suppressed := false
 var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
@@ -112,7 +113,9 @@ func set_riding(riding: bool) -> void:
 		_cut_dip = 0.0
 		_blocked_yaw = 0.0
 		_turn_look = 0.0
+		_turn_chest = 0.0
 		_turn_look_suppressed = false
+		_avatar.turn_chest_for_glance(0.0, 0.0)
 		_avatar.look_sideways(0.0)
 		_gait = 0.0
 		_rest_clock = 0.0
@@ -295,8 +298,10 @@ func _physics_process(delta: float) -> void:
 		var offset := angle_difference(_avatar.rotation.y, desired)
 		var look := clampf(offset * 0.60, -BLOCKED_HEAD_LIMIT, BLOCKED_HEAD_LIMIT) if blocked else 0.0
 		_blocked_yaw = move_toward(_blocked_yaw, look, delta * 3.0)
+		_avatar.turn_chest_for_glance(0.0, _blocked_yaw)
 		_avatar.look_sideways(_blocked_yaw, _blocked_yaw * 0.35)
 		_turn_look = 0.0
+		_turn_chest = 0.0
 		_turn_look_suppressed = false
 	else:
 		_show_turn_look(travel_heading, before_facing, moving and is_on_floor() and not is_on_wall(), delta)
@@ -340,8 +345,15 @@ func _show_turn_look(heading: float, before_facing: float, turning_on_clear_grou
 		_turn_look_suppressed = false
 	var had_turn := not is_zero_approx(_turn_look)
 	_turn_look = move_toward(_turn_look, lead, delta * (4.2 if lead != 0.0 else 2.8))
-	if _turn_look != 0.0 or had_turn:
-		_avatar.look_sideways(_turn_look, _turn_look * 0.22)
+	var had_chest := not is_zero_approx(_turn_chest)
+	# Let the shoulders follow a beat behind the gaze, rotating only
+	# the upper body about its waist, not the feet or the movement root.
+	_turn_chest = lerpf(_turn_chest, _turn_look * 0.30, minf(1.0, delta * 13.0))
+	if _turn_look_suppressed or absf(_turn_chest) < 0.001:
+		_turn_chest = 0.0
+	if _turn_look != 0.0 or had_turn or _turn_chest != 0.0 or had_chest:
+		_avatar.turn_chest_for_glance(_turn_chest, _turn_look)
+		_avatar.look_sideways(_turn_look - _turn_chest, _turn_look * 0.22)
 
 func _clear_wall_arm() -> void:
 	_wall_arm = Vector2.ZERO
