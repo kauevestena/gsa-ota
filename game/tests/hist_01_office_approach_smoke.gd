@@ -71,20 +71,37 @@ func _run() -> void:
 		_fail("The read-only commission must distinguish Dispatch, offload, and Office review")
 		return
 	print("GSA_OTA_HIST01_COMMISSION_HANDOFF_PASS")
+	var full_cover := commission.get_global_rect().encloses(root.get_visible_rect())
+	if root.disable_3d != full_cover:
+		_fail("Fresh commission did not respect the viewport coverage gate")
+		return
+	var full_size := commission.size
+	commission.size.x = minf(full_size.x, root.get_visible_rect().size.x * 0.5)
+	await process_frame
+	if root.disable_3d:
+		_fail("A partial Office commission must leave the street rendered")
+		return
+	commission.size = full_size
+	await process_frame
+	if root.disable_3d != full_cover:
+		_fail("Restoring full coverage did not resume the commission render mode")
+		return
 	await _drive(KEY_A, 5)
 	await _tap(KEY_C)
 	if cart.position != parked or not current_scene.camera_observation_at(0).is_empty():
 		_fail("Commission let the cart move or take a raw photo")
 		return
 	await _tap(KEY_ENTER)
-	if commission.visible or cart.position != parked:
+	if commission.visible or root.disable_3d or cart.position != parked:
 		_fail("Back did not return to the exact curb")
 		return
 	await _tap(KEY_SPACE)
 	await _tap(KEY_ESCAPE)
-	if commission.visible or cart.position != parked or not Store.slots().is_empty():
+	if commission.visible or root.disable_3d or cart.position != parked or not Store.slots().is_empty():
 		_fail("Escape did not return to the curb without changes")
 		return
+
+	print("GSA_OTA_HIST01_COMMISSION_RENDER_SCOPE_PASS")
 
 	# A corrupt-only vault is existing custody even with no live shutter.
 	var vault := ProjectSettings.globalize_path(Store.VAULT)

@@ -67,6 +67,8 @@ func _ready() -> void:
 	_photo_preview.visibility_changed.connect(_sync_recon_overlay_draw)
 	_roll_summary.item_rect_changed.connect(_sync_recon_overlay_draw)
 	_roll_summary.visibility_changed.connect(_sync_recon_overlay_draw)
+	_commission.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_commission.visibility_changed.connect(_sync_recon_overlay_draw)
 	for frontage: Array in Route.FRONTAGES:
 		_sites.append(Route.local_position(frontage))
 	_build_route()
@@ -518,13 +520,15 @@ func _sync_recon_overlay_draw() -> void:
 		_recon_overlay_draw_lease.release()
 		return
 	var viewport := get_viewport()
-	# Only mutually exclusive overviews and photo panels may suppress the world.
+	# Only mutually exclusive, opaque read-only overlays may suppress the world.
 	# A visible photo pair is eligible only while its parent preview is open.
-	var panel := _roll_summary
+	var commission_visible := _commission.is_visible_in_tree()
+	var panel := _commission if commission_visible else _roll_summary
 	if _photo_preview.is_visible_in_tree():
 		panel = _photo_pair if _photo_pair.is_visible_in_tree() else _photo_preview
 	if viewport == get_tree().root and not _shot_pending and not _scout_map.is_visible_in_tree() \
-			and not _commission.is_visible_in_tree() and not _custody_view.is_visible_in_tree() \
+			and not _custody_view.is_visible_in_tree() \
+			and (not commission_visible or (panel == _commission and not _roll_summary.is_visible_in_tree())) \
 			and panel.is_visible_in_tree() and panel.color.a == 1.0 \
 			and panel.modulate.a == 1.0 and panel.self_modulate.a == 1.0 \
 			and panel.material == null and not panel.use_parent_material \
