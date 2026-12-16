@@ -9,6 +9,15 @@ the façades. Stop alongside a numbered frontage and press Space to inspect
 it. Esc
 returns to the briefing. Re-entering restarts the visit counter.
 
+While stopped in Scout, press `M` for a north-up route map. The circles show
+the twenty authored frontages; the strip shows where the cart can stop.
+The arrow indicates the actual lens heading, not a heading for the cart.
+Use the left/right arrows to choose a frontage, Enter to pin its stop along
+the lane and Delete to clear the pin. Press `M` or Esc to close the map.
+A Scout pin lasts only for the current visit to Scout. It is separate from
+a protected-photo revisit and does not inspect, photograph or credit a
+frontage. The original [Tablet map](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Engine/World/SaoDatumTablet.cs#L1018-L1059) is the north-up reference, not a dependency.
+
 Recon stays inside the existing paved strip. The cart is constrained between
 its original line and 6 m south of it; the asphalt continues to 8.7 m south.
 Backing off changes the optical centre's actual northing, not the camera's

@@ -8,6 +8,7 @@ const RawImage := preload("res://campaign/hist_01_raw_image.gd")
 const CaptureRoll := preload("res://campaign/hist_01_capture_roll.gd")
 const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
 const PhotoSupport := preload("res://campaign/hist_01_photo_support.gd")
+const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 # Keep both cart wheels inside the authored asphalt (south edge at 8.7 m).
@@ -36,6 +37,9 @@ var _signs: Array[Label3D] = []
 var _visits: Dictionary = {}
 var _materials: Dictionary = {}
 var _box_shapes: Dictionary[Vector3, BoxMesh] = {}
+var _scout_map := ScoutMap.new()
+var _scout_pin := Label.new()
+var _map_drive_release := false
 var _shot_pending := false
 var _release_s_before_driving := false
 var _roll := CaptureRoll.new()
@@ -61,6 +65,18 @@ func _ready() -> void:
 	_build_office_marker()
 	_configure_photo_geometry()
 	_build_cart()
+	_scout_pin.name = "ScoutPin"
+	_scout_pin.position = Vector2(16, $HUD/Revisit.offset_bottom + 2)
+	_scout_pin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scout_pin.add_theme_color_override("font_color", ScoutMap.MINT)
+	_scout_pin.add_theme_constant_override("outline_size", 5)
+	_scout_pin.hide()
+	$HUD.add_child(_scout_pin)
+	_scout_map.name = "ScoutMap"
+	_scout_map.hide()
+	$HUD.add_child(_scout_map)
+	_scout_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	$HUD/CustodyControls.text = "M: map   " + $HUD/CustodyControls.text
 	_custody_view.revisit_requested.connect(_pin_revisit)
 	$HUD/Commission/Back.pressed.connect(_close_commission)
 	_follow_cart()
@@ -69,18 +85,35 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _release_s_before_driving and not Input.is_physical_key_pressed(KEY_S):
 		_release_s_before_driving = false
-	if _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
+	if _map_drive_release and not _map_drive_key_held():
+		_map_drive_release = false
+	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
 		return
 	var move := direction.normalized() * CART_SPEED * delta
-	var next_x := clampf(_cart.position.x + move.x,
-		_sites.front().x - 6.0, _office_approach.x)
+	var limits := _route_x_limits()
+	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
 	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
 	if next_x != _cart.position.x or next_z != _cart.position.z:
 		_cart.position = Vector3(next_x, _cart.position.y, next_z)
 		_follow_cart()
+
+
+func _input(event: InputEvent) -> void:
+	if not _scout_map.visible or not event is InputEventKey:
+		return
+	get_viewport().set_input_as_handled()
+	if not event.pressed or event.echo:
+		return
+	var key: Key = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
+	if key in [KEY_M, KEY_ESCAPE]:
+		_map_drive_release = _map_drive_key_held()
+		_scout_map.end()
+		_sync_scout_pin()
+	else:
+		_scout_map.route_key(key)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -127,6 +160,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_open_photo(next)
 		return
 	match event.physical_keycode:
+		KEY_M:
+			get_viewport().set_input_as_handled()
+			if _drive_intent() == Vector2.ZERO:
+				var limits := _route_x_limits()
+				var lane := Rect2(limits.x, 0.0, limits.y - limits.x, MAX_SETBACK_M)
+				var cart := _cart.global_position
+				var aim := RawImage.pose_in_enu(RawImage.optical_pose(cart, _pitch_deg, _yaw_deg))
+				_scout_map.begin(_sites, lane, cart, aim.forward_enu, _closest_frontage())
 		KEY_ESCAPE:
 			get_viewport().set_input_as_handled()
 			get_tree().change_scene_to_file("res://campaign/story_briefing.tscn")
@@ -447,7 +488,24 @@ func _configure_photo_geometry() -> void:
 		_photo_support.add_rendered_box(bounds, frontage, obstacle, child.get_meta("photo_semantic_frontage", ""))
 
 
+func _route_x_limits() -> Vector2:
+	return Vector2(_sites.front().x - 6.0, _office_approach.x)
+
+
+func _map_drive_key_held() -> bool:
+	return Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_D) \
+		or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_S) \
+		or Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_RIGHT)
+
+
+func _sync_scout_pin() -> void:
+	_scout_pin.text = _scout_map.pin_hint(_cart.global_position, INSPECTION_WINDOW_M)
+	_scout_pin.visible = not _scout_pin.text.is_empty()
+
+
 func _drive_intent() -> Vector2:
+	if _map_drive_release:
+		return Vector2.ZERO
 	var west := Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
 	var east := Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var north := Input.is_physical_key_pressed(KEY_W)
@@ -488,6 +546,7 @@ func _update_revisit() -> void:
 
 func _follow_cart() -> void:
 	_update_revisit()
+	_sync_scout_pin()
 	$HUD/Setback.text = "W/S: near / back off · %.1f m south" % _cart.position.z
 	_camera.position = _cart.position + Vector3(-6.3, 3.8, 6.6)
 	_camera.look_at(_cart.position + Vector3(5.3, 1.5, -4.0))
