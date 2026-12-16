@@ -123,6 +123,13 @@ func _run() -> void:
 
 
 func _verify_art() -> bool:
+	var needs_srgb := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	for path in ["SurveyReceiverHousing", "LeftClothSeatback", "RightClothSeatback",
+			"SurveyWheelFenders", "LeftFrontDoor/DoorMirror", "RightFrontDoor/DoorMirror"]:
+		var panel := _car.get_node_or_null(path) as MeshInstance3D
+		var paint := panel.material_override as StandardMaterial3D if panel != null else null
+		if paint == null or not paint.vertex_color_use_as_albedo or paint.vertex_color_is_srgb != needs_srgb:
+			return _fail("Survey detail must reuse the existing Compatibility paint shader: " + path)
 	var stock := CylinderMesh.new()
 	stock.radial_segments = 10
 	var per_wheel := stock.get_faces().size() / 3
@@ -144,6 +151,8 @@ func _verify_art() -> bool:
 			if (finish == null or finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or
 					finish.albedo_texture == null or not finish.albedo_texture.get_image().has_mipmaps()):
 				return _fail("The original rim and sidewall need one opaque mipmapped atlas")
+			if not finish.vertex_color_use_as_albedo or finish.vertex_color_is_srgb:
+				return _fail("Keep the original survey wheel paint shader variant")
 			_wheels.append(wheel)
 	var colliders := _car.find_children("*", "CollisionShape3D", false, false)
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
