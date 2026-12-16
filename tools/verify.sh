@@ -161,6 +161,7 @@ grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 4 526136 44817' "$evidence/fleet-source-
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 4' "$evidence/fleet-source-bank-smoke.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_DISH_PASS' "$evidence/fleet-source-bank-smoke.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/fleet-source-bank.log" "$evidence/fleet-source-bank-smoke.log"; then
   exit 1
 fi

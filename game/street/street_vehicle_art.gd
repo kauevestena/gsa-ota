@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 526136
-const FLEET_BANK_PACKED_SIZE := 44817
-const FLEET_BANK_SHA256 := "79d334570b5b1cc1cc1d819ce25d94fc5bff0a1f9b212afcf7740788d2b5cbfd"
+const FLEET_BANK_PACKED_SIZE := 44853
+const FLEET_BANK_SHA256 := "113a7bed06e00ff78fddf9f117e256047c08fa19b3771d40a44f86b03b6b7957"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -121,7 +121,7 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
-			_wheel(side, axle, hatch, delivery, style == Style.SEDAN)
+			_wheel(side, axle, hatch, delivery, style == Style.SEDAN, engraved_wagon)
 		_surface.set_uv2(Vector2.RIGHT)
 	_surface.index()
 	return _surface.commit_to_arrays()
@@ -1201,7 +1201,7 @@ func _flat_panel(x0: float, x1: float, y0: float, y1: float, z: float, paint: Co
 	_quad(Vector3(x0, y0, z), Vector3(x1, y0, z), Vector3(x1, y1, z), Vector3(x0, y1, z), paint, outward)
 
 
-func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := false) -> void:
+func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := false, parked_wagon := false) -> void:
 	# Painted rings and inset steel hubs instead of an extra mesh per wheel.
 	# The rubber stays darker than the alloy/steel so the circle reads at distance.
 	var rim := Color("#89918a") if hatch else Color("#b5b7a6")
@@ -1216,6 +1216,11 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 		# Keep the same stamped atlas, wheel mesh and angle.
 		rim = Color("#606660")
 		cap = Color("#b1b3a7")
+	elif parked_wagon:
+		# An aged painted dish and lighter pressed centre distinguish the
+		# civilian estate from the work van without extra hub geometry.
+		rim = Color("#727972")
+		cap = Color("#c9cbb9")
 	var profiles := PackedVector2Array([Vector2(0.743, WHEEL_RADIUS),
 		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
 	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])

@@ -29,6 +29,11 @@ func _initialize() -> void:
 		if var_to_bytes(source) != var_to_bytes(rows[key]) or not _exact_fresh_car(key, source) or Art._fleet_bank.has(key):
 			_fail("Stock bodywork, mesh ownership or one-time consumption changed")
 			return
+	var depot := [Art.Style.WAGON, Color("#826f58"), true]
+	if not _depot_wagon_rim(rows[depot]):
+		_fail("The parked estate needs four inset, painted hub dishes on the existing rim triangles")
+		return
+	print("GSA_OTA_PARKED_WAGON_DISH_PASS")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -42,6 +47,39 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _depot_wagon_rim(arrays: Array) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var count := 0
+	for i in range(0, faces.size(), 3):
+		var matched := 0
+		var centres := 0
+		for j in 3:
+			var k := faces[i + j]
+			var ink := colors[k].to_html(false)
+			if ink not in ["727972", "c9cbb9"]:
+				continue
+			var position := positions[k]
+			var center := uv[k].is_equal_approx(Art.Glass.RIM_ORIGIN)
+			if roles[k].x != 0.0 or absf(position.x) < 0.94 or absf(position.x) > 0.950:
+				return false
+			if center:
+				if ink != "c9cbb9" or not is_equal_approx(position.y, Art.HUB_Y):
+					return false
+				centres += 1
+			elif ink != "727972" or not is_equal_approx(uv[k].distance_to(Art.Glass.RIM_ORIGIN), Art.Glass.RIM_UV_RADIUS):
+				return false
+			matched += 1
+		if matched != 0:
+			if matched != 3 or centres != 1:
+				return false
+			count += 1
+	return count == 40
 
 
 func _exact_fresh_car(key: Array, expected: Array) -> bool:
