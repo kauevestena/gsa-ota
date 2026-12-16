@@ -5,13 +5,14 @@ extends RefCounted
 
 const Start := preload("res://campaign/hist_01_assignment_start.gd")
 const Lifecycle := preload("res://campaign/hist_01_lifecycle_proof.gd")
+const Codec := preload("res://campaign/hist_01_assigned_payload_codec.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const RawImage := preload("res://campaign/hist_01_raw_image.gd")
-const SCHEMA := "gsa-ota-hist01-assignment-capture/1"
-const PENDING_SCHEMA := "gsa-ota-hist01-assignment-pending/1"
+const SCHEMA := Codec.OBSERVATION_SCHEMA
+const PENDING_SCHEMA := Codec.PENDING_SCHEMA
 # Conservative memory ceilings for this isolated seam, not mission criteria.
-const MAX_LIVE_OBSERVATIONS := 64
-const MAX_PENDING_PNG_BYTES := 24 * 1024 * 1024
+const MAX_LIVE_OBSERVATIONS := Codec.MAX_OBSERVATIONS
+const MAX_PENDING_PNG_BYTES := Codec.MAX_PNG_BYTES
 
 var _slot: Start
 var _frontier: Lifecycle.ActiveGrant

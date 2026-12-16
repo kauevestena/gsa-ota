@@ -4,13 +4,12 @@ extends RefCounted
 
 const Start := preload("res://campaign/hist_01_assignment_start.gd")
 const Captures := preload("res://campaign/hist_01_assignment_capture.gd")
-const Raw := preload("res://campaign/hist_01_raw_image.gd")
-const Route := preload("res://campaign/hist_01_frontages.gd")
+const Codec := preload("res://campaign/hist_01_assigned_payload_codec.gd")
 const TERMINAL := "registered.bin"
 const STAGE := ".unpublished"
 const MAGIC := "ota-hist01-assigned-commit/1\n"
 const DIGEST_BYTES := 64
-const MAX_FILE_BYTES := Captures.MAX_PENDING_PNG_BYTES + 512 * 1024
+const MAX_FILE_BYTES := Codec.MAX_ENCODED_BYTES
 
 
 static func commit(slot: Start, pending: Captures.PendingBatch, storage: DirAccess) -> Dictionary:
@@ -20,12 +19,9 @@ static func commit(slot: Start, pending: Captures.PendingBatch, storage: DirAcce
 	var root := _root(storage)
 	if root.is_empty():
 		return {"outcome": "invalid_root"}
-	var payload := pending.snapshot()
-	if _observation_ids(payload, active).is_empty():
-		return {"outcome": "invalid_pending"}
-	var body := var_to_bytes(payload)
+	var body := Codec.encode(pending.snapshot(), active, MAX_FILE_BYTES - MAGIC.length() - DIGEST_BYTES)
 	var digest := _digest(body)
-	if digest.is_empty() or body.size() + MAGIC.length() + DIGEST_BYTES > MAX_FILE_BYTES:
+	if body.is_empty() or digest.is_empty():
 		return {"outcome": "invalid_pending"}
 
 	var folder := root.path_join(active.assignment_id)
@@ -139,79 +135,13 @@ static func _read(path: String, active: Dictionary) -> Dictionary:
 	var length := file.get_length() - prefix_size
 	var header := file.get_buffer(prefix_size).get_string_from_ascii()
 	var body := file.get_buffer(length)
-	if not header.begins_with(MAGIC) or body.size() != length or _digest(body) != header.substr(MAGIC.length()):
+	if not header.begins_with(MAGIC) or body.size() != length:
 		return {}
-	# Only data variants, re-encoded to reject trailing bytes or duplicate mapping keys.
-	var payload: Variant = bytes_to_var(body)
-	var ids := _observation_ids(payload, active)
-	if ids.is_empty() or var_to_bytes(payload) != body:
-		return {}
-	return {"body": body, "digest": header.substr(MAGIC.length()), "payload": payload, "ids": ids}
-
-
-static func _observation_ids(payload: Variant, active: Dictionary) -> Array[String]:
-	var ids: Array[String] = []
-	if not payload is Dictionary or payload.size() != 7 \
-			or payload.get("schema") != Captures.PENDING_SCHEMA or payload.get("state") != "pending_unprotected" \
-			or not _matches_assignment(payload, active) or not payload.get("observations") is Array \
-			or payload.observations.is_empty() or payload.observations.size() > Captures.MAX_LIVE_OBSERVATIONS:
-		return []
-	var remaining := Captures.MAX_PENDING_PNG_BYTES
-	for row: Variant in payload.observations:
-		if not row is Dictionary or row.size() != 7 or row.get("schema") != Captures.SCHEMA \
-				or not _matches_assignment(row, active) or not Start._valid_id(row.get("observation_id")) \
-				or row.observation_id in ids or not row.get("raw") is Dictionary or row.raw.size() != 2 \
-				or not row.raw.get("png") is PackedByteArray or not row.raw.get("metadata") is Dictionary:
-			return []
-		var png: PackedByteArray = row.raw.png
-		if png.size() > remaining or not _valid_png(png, row.raw.metadata, row.observation_id, active.contract):
-			return []
-		remaining -= png.size()
-		ids.append(row.observation_id)
-	return ids
-
-
-static func _matches_assignment(value: Dictionary, active: Dictionary) -> bool:
-	for key: String in ["mission", "contract", "variant", "assignment_id"]:
-		if value.get(key) != active.get(key):
-			return false
-	return true
-
-
-static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract: String) -> bool:
-	# Bound decoded dimensions before asking the engine to decode an archive.
-	if png.size() < 33 or png.slice(0, 8).hex_encode() != "89504e470d0a1a0a" \
-			or png.slice(8, 16).hex_encode() != "0000000d49484452" \
-			or _png_size(png) != Raw.IMAGE_SIZE \
-			or png.slice(png.size() - 12).hex_encode() != "0000000049454e44ae426082" \
-			or m.size() != 15 or m.get("schema") != "gsa-ota-hist01-raw-image/2" \
-			or m.get("capture_id") != "hist01-assigned-" + id or m.get("contract_id") != contract \
-			or m.get("png_sha256") != _digest(png) or m.get("camera_profile") != Raw.PROFILE \
-			or m.get("source") != "simulation_scene_renderer" or m.get("weather") != "dry_day" \
-			or m.get("pose_provenance") != "ideal_simulation_mount_not_a_gnss_measurement" \
-			or m.get("privacy_status") != "not_evaluated" or m.get("qc_status") != "not_evaluated" \
-			or m.get("intrinsics_px") != Raw.optics() or not m.get("pose") is Dictionary or m.pose.size() != 4 \
-			or not m.get("session_started_monotonic_usec") is int or not m.get("trigger_monotonic_usec") is int \
-			or m.session_started_monotonic_usec < 0 or m.trigger_monotonic_usec < m.session_started_monotonic_usec:
-		return false
-	for axis: String in ["origin_enu_m", "right_enu", "down_enu", "forward_enu"]:
-		var values: Variant = m.pose.get(axis)
-		if not values is Array or values.size() != 3:
-			return false
-		for value: Variant in values:
-			if not (value is int or value is float) or not is_finite(float(value)):
-				return false
-	for frontage: Array in Route.FRONTAGES:
-		if frontage[0] == m.get("intended_frontage"):
-			return Image.new().load_png_from_buffer(png) == OK
-	return false
-
-
-static func _png_size(png: PackedByteArray) -> Vector2i:
-	return Vector2i(png[16] << 24 | png[17] << 16 | png[18] << 8 | png[19],
-		png[20] << 24 | png[21] << 16 | png[22] << 8 | png[23])
+	var decoded := Codec.decode(body, header.substr(MAGIC.length()), active, MAX_FILE_BYTES - prefix_size)
+	if not decoded.is_empty():
+		decoded["body"] = body
+	return decoded
 
 
 static func _digest(bytes: PackedByteArray) -> String:
-	var sha := HashingContext.new()
-	return sha.finish().hex_encode() if sha.start(HashingContext.HASH_SHA256) == OK and sha.update(bytes) == OK else ""
+	return Codec.digest(bytes)
