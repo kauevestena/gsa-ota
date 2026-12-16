@@ -20,12 +20,45 @@ func _run() -> void:
 	var capture := OS.get_environment("GSA_OTA_STREET_CAPTURE") if DisplayServer.get_name() != "headless" else ""
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
-			not _coat_wait_hand() or not _offer_does_not_repose_other_residents() or not _quilted_turn_lead():
+			not _coat_wait_hand() or not _offer_does_not_repose_other_residents() or not _quilted_turn_lead() or not _dock_head_incline():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
 	quit()
+
+
+func _dock_head_incline() -> bool:
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(2)
+	var avatar: StreetHuman = resident._avatar
+	if avatar.outfit_id != "dock worker":
+		push_error("Dock acknowledgment fixture changed")
+		return false
+	resident.set_process(false)
+	resident.set_physics_process(false)
+	resident._rest_clock = 0.74
+	var leg := resident._legs[0]
+	var time := leg.starts_at + leg.travel_time * 0.5
+	for direction: float in [-1.0, 1.0]:
+		resident._glance_yaw = direction * 0.31
+		resident._ack_pitch = -0.10
+		resident._ack_smile = 0.0
+		resident._sample_pose(time, 0.0)
+		var base_roll := avatar._head_pivot.rotation.z
+		var pitch := avatar._head_pivot.rotation.x
+		var lower := _quilted_lower_pose(resident)
+		for weight: float in [0.0, 0.25, 0.75, 1.0, 0.75, 0.25, 0.0]:
+			resident._ack_smile = weight
+			resident._sample_pose(time, 0.0)
+			var roll := angle_difference(base_roll, avatar._head_pivot.rotation.z) * direction
+			if roll < deg_to_rad(6.0) * weight - 0.0001 or \
+					roll > deg_to_rad(9.0) * weight + 0.0001 or \
+					not is_equal_approx(avatar._head_pivot.rotation.x, pitch) or \
+					not _quilted_pose_matches(lower, _quilted_lower_pose(resident)):
+				push_error("Dock acknowledgment must incline toward the visitor and release without altering stance")
+				return false
+	print("GSA_OTA_DOCK_HEAD_INCLINE_PASS")
+	return true
 
 
 func _quilted_turn_lead() -> bool:
