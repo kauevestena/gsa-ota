@@ -3,7 +3,7 @@ extends RefCounted
 
 const RECEIPT := "receipt.json"
 const MAX := 512
-const CANDIDATES := 4
+const Stage := preload("res://campaign/hist_01_scratch_directory_stage.gd")
 
 static func inspect(path: String) -> Dictionary:
 	var root := _open_scratch(path)
@@ -35,12 +35,7 @@ static func publish(parent: String, expected: String, previous: String, transiti
 	var data := {"revision": expected, "prior": previous, "transition": transition, "receipt": "fixture/" + transition}
 	var canonical := JSON.stringify(data)
 	var encoded := canonical.sha256_text() + "\n" + canonical
-	var candidate := ""
-	for i in CANDIDATES:
-		var path := parent.path_join(".candidate-%d" % i)
-		if DirAccess.make_dir_absolute(path) == OK:
-			candidate = path
-			break
+	var candidate := Stage.allocate(parent)
 	if candidate.is_empty():
 		return {"outcome": "scratch_full"}
 	var file := FileAccess.open(candidate.path_join(RECEIPT), FileAccess.WRITE)
@@ -57,7 +52,7 @@ static func publish(parent: String, expected: String, previous: String, transiti
 		return preflight
 	# Both paths have the same validated parent. Only validated nonempty
 	# candidates can publish. Never create canonical dirs before this call.
-	if DirAccess.rename_absolute(candidate, parent.path_join("revision-" + expected)) != OK:
+	if Stage.publish(candidate, parent.path_join("revision-" + expected), RECEIPT) != OK:
 		var winner := inspect(parent)
 		return winner if winner != view else {"outcome": "unsupported_or_failed"}
 	var committed := _read(parent.path_join("revision-" + expected), expected, previous)
@@ -91,22 +86,7 @@ static func _read(path: String, revision: String, prior: String) -> Dictionary:
 	return data
 
 static func _open_scratch(path: String) -> DirAccess:
-	if OS.get_name() != "Linux" or not path.is_absolute_path() or path.contains("://") \
-			or path != path.simplify_path().trim_suffix("/") or path.get_file().is_empty():
-		return null
-	for scope: String in ["user://", "res://"]:
-		var forbidden := ProjectSettings.globalize_path(scope).simplify_path().trim_suffix("/")
-		if path == forbidden or path.begins_with(forbidden + "/"):
-			return null
-	# The caller supplies a fresh trusted local filesystem root. Reject symlinks
-	# and paths not explicitly provisioned for this test; no liveness oracle.
-	var ancestor := path
-	while ancestor != "/":
-		var parent := DirAccess.open(ancestor.get_base_dir())
-		if parent == null or parent.is_link(ancestor.get_file()) or not parent.dir_exists(ancestor.get_file()):
-			return null
-		ancestor = ancestor.get_base_dir()
-	var root := DirAccess.open(path)
+	var root := Stage.trusted_folder(path)
 	if root == null or root.is_link(".ota-directory-publish-proof") or not root.file_exists(".ota-directory-publish-proof"):
 		return null
 	return root

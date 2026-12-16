@@ -225,6 +225,9 @@ touch "$runtime/directory-publication/.ota-directory-publish-proof"
 run hist-01-directory-publish.log timeout 20s "$godot" --headless --path "$root/game" \
   --script res://tests/hist_01_directory_publish_smoke.gd -- "$runtime/directory-publication"
 grep -Fxq GSA_OTA_HIST01_DIRECTORY_PUBLISH_PASS "$evidence/hist-01-directory-publish.log"
+run hist-01-lifecycle-staged.log timeout 20s "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_01_lifecycle_staged_smoke.gd
+grep -Fxq GSA_OTA_HIST01_LIFECYCLE_STAGED_PASS "$evidence/hist-01-lifecycle-staged.log"
 export GSA_OTA_TEST_DATA="$XDG_DATA_HOME"
 touch "$GSA_OTA_TEST_DATA/.ota-depot-test-marker"
 run depot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_smoke.gd

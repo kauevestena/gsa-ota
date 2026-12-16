@@ -106,3 +106,44 @@ godot --headless --path game --script res://tests/hist_01_lifecycle_two_batch_sm
 
 Actual native readbacks and operating-system writer/kill/denial
 interventions are separate local evidence, not part of this headless test.
+
+## Staged directory publication on a separate Linux scratch protocol
+
+The same lifecycle proof can open an explicitly marked disposable Linux root
+through `open_staged_scratch`. The test provisions the version marker in a
+fresh root; neither opener creates or converts it. The old reader refuses
+that marker and retains its original reserved-tail behavior. The staged
+reader refuses an unmarked or differently marked root, ignores only the
+four designated ordinary scratch directories, and fails on malformed or
+unexpected canonical entries. This is not a new player save format.
+
+The staged writer keeps the same event bytes, checksum chain, typed grant,
+payload codec, transition/overlap checks and single registration source.
+It verifies the exact predecessor and staged terminal under the existing
+ordered replay. Then it uses the physical helper from the separate
+[Linux directory proof](hist-01-directory-publication-proof.md) to rename the
+nonempty directory onto the next canonical revision. A competing winner is
+replayed; stale intent does not retry at the following revision. A staged
+directory cannot grant a receipt and cannot pin the canonical frontier.
+Orphans are not removed, reclaimed or consulted; exhausting four proof-only
+slots blocks further writes without hiding already committed receipts.
+
+```sh
+godot --headless --path game --script res://tests/hist_01_lifecycle_staged_smoke.gd
+```
+
+The checked-in Linux witness uses issued synthetic images, a modeled orphan,
+same-ID suspend/reopen/resume, two disjoint receipts, a verified prefix at
+scratch exhaustion, and malformed roots, files, links and terminals. Separate
+local evidence on Godot 4.7.2 includes six actual protect-vs-abandon process
+races at the kernel rename (one `ENOTEMPTY` loser per pair), before/after
+process kills and forced denial. Before rename, old receipts stayed readable
+and a deliberate resume and fresh shutter grant could continue; after rename,
+the exact terminal was already present and verified on reopen. A separate
+native test rendered two fresh viewport images and obtained both receipts
+through the staged protocol without changing the Scout roll or vault.
+
+Only cooperating processes on a trusted local Linux filesystem are in scope.
+There is no cleanup/reclaim, hostile-writer or fsync/power-loss guarantee,
+Windows runtime claim, live save, user path, Office settlement or QC/privacy
+approval. The existing two-batch engineering limits are unchanged.
