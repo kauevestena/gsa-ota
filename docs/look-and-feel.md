@@ -171,3 +171,5 @@ The field surveyor’s rear notebook pouch reads as rounded, folded canvas, not 
 Give the parked Depot service pickup a low steel load guard just behind the cab. Leave the open bed, toolbox, glass, parked footprint and walkable clearance intact. Use the existing opaque shell batch and check the guard from the ordinary drive-by camera.
 
 Rest two low graphite wipers on the parked panel van's original raked windscreen. Check that they read from the ordinary three-quarter walking view without tinting the glass, widening the van, or adding a surface. This is parked trim, not a wiper control or part of the survey optics.
+
+On a relaxed walk, let the surveyor's elbows continue slightly after the shoulders reverse and ease back into the straighter part of the swing. Keep the shoulder path, planted shoes, resting arm pose and driving reach unchanged. Check the normal walking camera from the shaded rear and sunlit front.

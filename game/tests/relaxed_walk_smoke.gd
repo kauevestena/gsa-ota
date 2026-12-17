@@ -82,8 +82,40 @@ func _run() -> void:
 	if not await _probe_pace_switches(walker) or not await _probe_steering(walker):
 		quit(1)
 		return
+	if not _check_surveyor_elbow_lag(walker):
+		quit(1)
+		return
 	print("GSA_OTA_RELAXED_WALK_PASS")
 	quit()
+
+
+func _check_surveyor_elbow_lag(walker: Walker) -> bool:
+	# Independently sample a full gait cycle after the live route. The
+	# centroids cover the whole swing, including the flattened peak.
+	var model: StreetHuman = walker._avatar
+	var span := 0.90 + float(model.variant % 5) * 0.025
+	for side in 2:
+		var shoulder_phase := Vector2.ZERO
+		var elbow_phase := Vector2.ZERO
+		var peak := 0.0
+		for frame in 96:
+			var phase := TAU * float(frame) / 96.0
+			var clock := Vector2(cos(phase), sin(phase))
+			model.walk(span * float(frame) / 96.0, 1.0)
+			shoulder_phase += clock * maxf(0.0, model._shoulders[side].rotation.x)
+			var elbow := model._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+			elbow_phase += clock * maxf(0.0, elbow - 0.10)
+			peak = maxf(peak, elbow)
+		var lag := angle_difference(shoulder_phase.angle(), elbow_phase.angle())
+		if lag < 0.29 or lag > 0.55 or peak < 0.28 or peak > 0.33:
+			push_error("Surveyor elbow lost its modest trailing swing: lag %.3f, peak %.3f." % [lag, peak])
+			return false
+		model.walk(0.0, 0.0)
+		if absf(model._arm_rigs[side].get_bone_pose_rotation(1).get_angle() - 0.10) > 0.001:
+			push_error("The walking-only elbow follow-through leaked into the resting pose")
+			return false
+	print("GSA_OTA_SURVEYOR_WALK_ELBOW_LAG_PASS")
+	return true
 
 
 func _probe_pace_switches(walker: Walker) -> bool:

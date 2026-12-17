@@ -1771,6 +1771,10 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 			var home_roll := _shoulder_rest[side].basis.orthonormalized().get_euler().z
 			_shoulders[side].rotation.z = home_roll + (-outside if side == 0 else outside)
 		var flex := maxf(0.0, -step)
+		if walking and surveyor:
+			# A free elbow continues forward just after its shoulder
+			# reverses, then eases open without changing the shoulder arc.
+			flex = smoothstep(0.02, 0.94, -sin(phase + PI * side - 0.42)) * 1.29
 		if walking and not surveyor:
 			var style := variant % WALK_STYLES.size()
 			if style == 2 or style == 3:
