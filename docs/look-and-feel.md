@@ -104,6 +104,8 @@ Let the survey car’s front tires follow accepted turning motion, with more ang
 
 Cut curved wheel openings into the survey car’s front and rear fenders and give each a dark recessed liner. Make the tire silhouette read as separate from the body from the sidewalk. Tie the graphite-green lower trim across the wheel arches, fixed sill and both moving doors below the existing beltline. Preserve the original upper paint, seam geometry, lenses and glass. Keep tire travel, ground clearance and vehicle collision unchanged.
 
+Carry the survey car’s body paint across the steel between the tail lamps, muted below the deck color. Keep the graphite bumper, plate recess, pull, and independently lit lenses. The painted panel should be readable from the chase camera in sun and shade without widening the rear.
+
 Give the survey car two matte cloth front seatbacks with shaped shoulders and separate rounded headrests on paired posts. Keep the surveyor’s original seat and steering grip. Review the upholstery through the rear glass and through an open door.
 
 Round the survey car’s outer front door panels with shallow stamped relief and a tapered rubber rub strip in the same opaque batch as the inner door and window frame. Keep the glass edge, sill, shut lines, handle and swing intact. Check the same street-camera view during an ordinary E entry from either side. On the inside, a muted cloth insert sits above the darker molded pocket panel; leave both on the same door surface, with the same exterior, handle and hinge.

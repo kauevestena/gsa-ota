@@ -296,7 +296,9 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	# cabin, steering and survey mount stay in their original coordinates.
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var panel := Color("#3b4238")
+	# Carry the painted steel across the tail, distinct from the graphite
+	# bumper and separate light assemblies. Use the existing panel polygon.
+	var panel := deck_paint.darkened(0.31)
 	var rubber := Color("#373a34")
 	var molding := Color("#696e61")
 	var crease := deck_paint.darkened(0.24)
