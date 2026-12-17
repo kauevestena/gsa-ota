@@ -1879,6 +1879,15 @@ func clear_field_vest_check() -> void:
 	_field_display_active = false
 
 
+func level_relaxed_head(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	# Keep a little natural sway instead of locking the head to world up.
+	# The current head yaw and eye lead stay with the player's gaze.
+	_head_pivot.rotation.z -= _body.rotation.z * 0.67 * weight
+	_fit_neck()
+
+
 func balance_walking_head(amount: float) -> void:
 	# Keep walking gaze readable over body sway. The commuter keeps
 	# looking ahead while one shoulder is carried into the strap.
