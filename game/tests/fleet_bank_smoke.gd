@@ -29,6 +29,12 @@ func _initialize() -> void:
 		if var_to_bytes(source) != var_to_bytes(rows[key]) or not _exact_fresh_car(key, source) or Art._fleet_bank.has(key):
 			_fail("Stock bodywork, mesh ownership or one-time consumption changed")
 			return
+	var hatch_paint := Color("#815c50")
+	var hatch := [Art.Style.HATCHBACK, hatch_paint, false]
+	if not _compact_center_post(rows[hatch], hatch_paint):
+		_fail("The hatch needs dark caps on both center pillars only")
+		return
+	print("GSA_OTA_COMPACT_CENTER_POST_PASS")
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
 	if not _sedan_backlight_seal(rows[sedan], sedan_paint):
@@ -53,6 +59,35 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _compact_center_post(arrays: Array, paint: Color) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var post := Color("#414641").lerp(paint, 0.17)
+	var panels := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var matched := 0
+		var flank := 0
+		for j in 3:
+			var index := indices[i + j]
+			if not colors[index].is_equal_approx(post):
+				continue
+			var point := positions[index]
+			var candidate := 1 if point.x > 0.0 else -1
+			if (flank != 0 and flank != candidate) or absf(point.x) < 0.62 or absf(point.x) > 0.74 \
+					or point.z < 0.40 or point.z > 0.68 or point.y < 0.267 or point.y > 0.742 \
+					or not uv[index].is_equal_approx(Art.Glass.SOLID_UV) or colors[index].a != 1.0:
+				return false
+			flank = candidate
+			matched += 1
+		if matched == 3:
+			panels[0 if flank < 0 else 1] += 1
+		elif matched != 0:
+			return false
+	return panels == Vector2i(4, 4)
 
 
 func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:
