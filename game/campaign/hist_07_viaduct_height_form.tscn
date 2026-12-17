@@ -1,0 +1,62 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_07_viaduct_height_form.gd" id="1"]
+
+[node name="ViaductHeightPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(740, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 30
+text = "HIST-07 · Viaduct height form"
+
+[node name="Context" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "The original job surveys 100 m below the Port viaduct with a Kombi or better. Practice only the independent Office form here; no mission or reward."
+
+[node name="Method" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Copy the ellipsoidal h and calculate orthometric H = h − N_g. N_g is the fictional geoid separation, not northing. Each field has a 0.02 m tolerance, including in Calm City."
+
+[node name="HeightFields" type="GridContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 4
+columns = 5
+
+[node name="Check" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Check height form"
+
+[node name="Result" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Check the form when all six values are ready."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to regional notes"
