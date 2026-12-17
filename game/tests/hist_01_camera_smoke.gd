@@ -375,6 +375,13 @@ func _input_tray_witness(desk: Control, first: Dictionary, second: Dictionary) -
 	if not _tray_matches(tray, first, 4, 0) or tiles.get_child(1).get_node("Image").texture != null \
 			or tray.get_node("Page").text != "Input 5 of 5 · Page 2 of 2":
 		return false
+	for _repeat in 6:
+		await _tap(KEY_LEFT)
+		if not _tray_matches(tray, first, 0, 0) or not _tray_matches(tray, first, 3, 3):
+			return false
+		await _tap(KEY_RIGHT)
+		if not _tray_matches(tray, first, 4, 0):
+			return false
 	await _tap(KEY_ENTER)
 	if tray.visible or not _desk_matches(desk, first.records[4]):
 		return false
