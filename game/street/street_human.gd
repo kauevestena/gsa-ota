@@ -1688,6 +1688,11 @@ func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: in
 	for side in 2:
 		var planted := side == support
 		_shoulders[side].rotation.x = (-0.19 if planted else 0.15) * load
+		if not surveyor and outfit_id == "dock worker" and not planted:
+			# Open the unloaded arm for balance at mid-pivot, then return
+			# it before the next sole takes the weight.
+			var balance := turn_weight * turn_weight * load
+			_shoulders[side].rotation.z += (-0.17 if side == 0 else 0.17) * balance
 		_bend_elbow(side, elbow_rest + (0.27 if planted else 0.085) * load)
 	_fit_waist()
 	hold_jog_shoe(0, left)

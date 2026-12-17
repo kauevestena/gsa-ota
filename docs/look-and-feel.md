@@ -175,3 +175,5 @@ Rest two low graphite wipers on the parked panel van's original raked windscreen
 On a relaxed walk, let the surveyor's elbows continue slightly after the shoulders reverse and ease back into the straighter part of the swing. Keep the shoulder path, planted shoes, resting arm pose and driving reach unchanged. Check the normal walking camera from the shaded rear and sunlit front.
 
 Turn the parked service pickup's low rear step into the corners, with a muted steel edge below the tailgate. Keep the plate, red and amber lenses, open bed, outer footprint and parked collider unchanged. Check the step from the ordinary driving camera, without adding a surface or an interaction.
+
+On the dock worker's planted sidewalk turn, let the unloaded arm open slightly for balance and settle before the next support step. Keep the other shoulder, ordinary arm swing, foot targets, turning route, and camera unchanged. Check from the ordinary sidewalk camera, not a posed close-up.
