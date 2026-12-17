@@ -81,6 +81,27 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var surface := trim.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var colors := surface[Mesh.ARRAY_COLOR] as PackedColorArray
+	var panel_faces := 0
+	var body_green := Color(car.body_paint).lightened(0.15).to_html(false)
+	var panel_color := Color(body_green).darkened(0.31)
+	for i in range(0, indices.size(), 3):
+		var on_panel := true
+		for corner in 3:
+			var point := points[indices[i + corner]]
+			var at_side := absf(absf(point.x) - 0.789) < 0.00001
+			var low := absf(point.y + 0.057) < 0.00001 and absf(point.z - 1.932) < 0.00001
+			var high := absf(point.y - 0.148) < 0.00001 and absf(point.z - 1.902) < 0.00001
+			on_panel = on_panel and at_side and (low or high)
+		if not on_panel:
+			continue
+		for corner in 3:
+			if colors[indices[i + corner]].to_html(false) != panel_color.to_html(false):
+				return _fail("Rear panel should match the darker paint between the deck and graphite bumper")
+		panel_faces += 1
+	if panel_faces != 2:
+		return _fail("Keep the original two rear panel triangles")
+	print("GSA_OTA_SURVEY_REAR_STEEL_PASS")
 	var grip := 0
 	var bevel := 0
 	for i in range(0, indices.size(), 3):
