@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45467
-const FLEET_BANK_SHA256 := "1c2e573ad21b90a8724b392ecdda4f24b35dd5609fdddb433c87297cd0f24cbd"
+const FLEET_BANK_PACKED_SIZE := 45502
+const FLEET_BANK_SHA256 := "5696524a33c215ebd10ed9a3888186934404007de9655b68bb6fc33ddc187370"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -851,8 +851,11 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_tinted_quad([a, b, lower_b, lower_a], PackedColorArray([apron, apron, joint, joint]), outward)
 	else:
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
-	_quad(a, lower_a, upper_a, d, rim_paint, outward)
-	_quad(lower_b, b, c, upper_b, rim_paint, outward)
+	# The compact's shared center pillar is satin black. Its outer
+	# pillars and glass opening keep their original paint and shape.
+	var post_tone := Color("#414641").lerp(rim_paint, 0.17)
+	_quad(a, lower_a, upper_a, d, post_tone if compact_post_end < 0 else rim_paint, outward)
+	_quad(lower_b, b, c, upper_b, post_tone if compact_post_end > 0 else rim_paint, outward)
 	_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
 	var ta := Glass.texcoord(pane, Vector2(0, 1), mirror)
 	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
