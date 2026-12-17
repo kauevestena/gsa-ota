@@ -321,6 +321,12 @@ func _physics_process(delta: float) -> void:
 		_turn_look_suppressed = false
 	else:
 		_show_turn_look(travel_heading, before_facing, moving and is_on_floor() and not is_on_wall(), delta)
+	# Let the neck compensate for relaxed side-to-side weight transfer.
+	# Leave sharp cuts, wall glances and the boarding pose authoritative.
+	if is_on_floor() and not is_on_wall():
+		var gaze_weight := _pace_weight() * _gait * alignment * \
+			(1.0 - smoothstep(0.05, 0.24, absf(_turn_look)))
+		_avatar.level_relaxed_head(gaze_weight)
 	_tuck_wall_side_arm(moving, delta)
 	_update_camera(delta)
 	if moving and is_on_floor():

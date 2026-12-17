@@ -31,11 +31,17 @@ func _run() -> void:
 	var lift := 0.0
 	var drift := 0.0
 	var contacts := 0
+	var head_roll_squared := 0.0
+	var chest_roll_squared := 0.0
 	var prior := _soles(walker)
 	var prior_held := [false, false]
 	for tick in 102:
 		await physics_frame
 		var samples := _soles(walker)
+		var head_roll := asin(clampf(walker._avatar._head_pivot.global_basis.x.normalized().y, -1.0, 1.0))
+		var chest_roll := asin(clampf(walker._avatar._body.global_basis.x.normalized().y, -1.0, 1.0))
+		head_roll_squared += head_roll * head_roll
+		chest_roll_squared += chest_roll * chest_roll
 		walked += previous.distance_to(walker.global_position)
 		var floor_y := walker.global_position.y + walker._avatar.position.y
 		for side in 2:
@@ -79,6 +85,14 @@ func _run() -> void:
 		push_error("Relaxed walking needs a steadier planted step without delaying direction changes")
 		quit(1)
 		return
+	var head_rms := sqrt(head_roll_squared / 102.0)
+	var chest_rms := sqrt(chest_roll_squared / 102.0)
+	if chest_rms < 0.02 or head_rms < 0.20 * chest_rms or head_rms > 0.55 * chest_rms:
+		push_error("Relaxed head should retain a little sway without rolling with the chest")
+		quit(1)
+		return
+	print("GSA_OTA_SURVEYOR_WALK_LEVEL_HEAD_PASS %.2f / %.2f degrees RMS" %
+		[rad_to_deg(head_rms), rad_to_deg(chest_rms)])
 	if not await _probe_pace_switches(walker) or not await _probe_steering(walker):
 		quit(1)
 		return
