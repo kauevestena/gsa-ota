@@ -53,6 +53,9 @@ func _run() -> void:
 	var dock_free_roll := 0.0
 	var dock_support_roll := 0.0
 	var dock_arm_samples := 0
+	var jacket_trailing_elbow := [0.0, 0.0]
+	var jacket_elbow_samples := [0, 0]
+	var jacket_last_swing := [0.0, 0.0]
 	for leg in _ROUTE:
 		var key: Key = leg[0]
 		if key != 0:
@@ -106,6 +109,17 @@ func _run() -> void:
 				longest_runs[index] = maxi(longest_runs[index], current_runs[index])
 				minimum_heights[index] = minf(minimum_heights[index], height)
 				maximum_heights[index] = maxf(maximum_heights[index], height)
+				if index == 0 and jacket._wait_shift < 0.001:
+					for side in 2:
+						var swing: float = jacket_model._shoulders[side].rotation.x
+						# Observe the forward shoulder crossing neutral and
+						# returning; the elbow should still carry its lag.
+						if absf(swing) <= 0.025 and jacket_last_swing[side] > swing + 0.004:
+							var rig: Skeleton3D = jacket_model._arm_rigs[side]
+							var flex := rig.get_bone_pose_rotation(1).get_angle()
+							jacket_trailing_elbow[side] = maxf(jacket_trailing_elbow[side], flex)
+							jacket_elbow_samples[side] += 1
+						jacket_last_swing[side] = swing
 				if index == 1:
 					var heading_change := absf(angle_difference(0.0, dock.rotation.y))
 					# In the side-on middle support step only the free arm
@@ -155,6 +169,14 @@ func _run() -> void:
 			rad_to_deg(dock_free_roll), rad_to_deg(dock_support_roll), dock_arm_samples])
 		return
 	print("GSA_OTA_DOCK_TURN_ARM_PASS %.2f degrees over %d ordinary views" % [rad_to_deg(dock_free_roll), dock_arm_samples])
+	if mini(jacket_elbow_samples[0], jacket_elbow_samples[1]) < 3 \
+			or minf(jacket_trailing_elbow[0], jacket_trailing_elbow[1]) < 0.11 \
+			or maxf(jacket_trailing_elbow[0], jacket_trailing_elbow[1]) > 0.25:
+		_fail("Work jacket elbows should ease through the forward swing: %s over %s" %
+			[str(jacket_trailing_elbow), str(jacket_elbow_samples)])
+		return
+	print("GSA_OTA_WORK_JACKET_ELBOW_FOLLOW_PASS %.3f/%.3f rad across %s views" %
+		[jacket_trailing_elbow[0], jacket_trailing_elbow[1], str(jacket_elbow_samples)])
 	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
 	quit()
 

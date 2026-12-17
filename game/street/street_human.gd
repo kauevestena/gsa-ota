@@ -1784,6 +1784,13 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 			flex = smoothstep(0.02, 0.94, -sin(phase + PI * side - 0.42)) * 1.29
 		if walking and not surveyor:
 			var style := variant % WALK_STYLES.size()
+			if style == 0:
+				# The work-jacket resident lets the forearm follow the
+				# shoulder through the reversal instead of snapping straight.
+				# Fade from the existing stop pose with the walking blend.
+				var lag := 0.35 if side == 0 else 0.53
+				var relaxed := 1.30 * smoothstep(-0.20, 0.91, -sin(phase + PI * side - lag))
+				flex = lerpf(flex, relaxed, smoothstep(0.40, 0.90, amount))
 			if style == 2 or style == 3:
 				# The hand follows the shoulder rather than hinging at
 				# exactly the same instant. Ease through the straight arm.
