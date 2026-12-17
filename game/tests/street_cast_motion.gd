@@ -50,6 +50,9 @@ func _run() -> void:
 	var dock_last_height: float = dock_model._body.global_position.y
 	var dock_last_step := 0.0
 	var dock_samples := 0
+	var dock_free_roll := 0.0
+	var dock_support_roll := 0.0
+	var dock_arm_samples := 0
 	for leg in _ROUTE:
 		var key: Key = leg[0]
 		if key != 0:
@@ -105,6 +108,14 @@ func _run() -> void:
 				maximum_heights[index] = maxf(maximum_heights[index], height)
 				if index == 1:
 					var heading_change := absf(angle_difference(0.0, dock.rotation.y))
+					# In the side-on middle support step only the free arm
+					# should separate from the body, not the planted side.
+					if heading_change > 1.30 and heading_change < 1.85:
+						var free_baseline: float = dock_model._shoulder_rest[1].basis.orthonormalized().get_euler().z
+						var support_baseline: float = dock_model._shoulder_rest[0].basis.orthonormalized().get_euler().z
+						dock_free_roll = maxf(dock_free_roll, dock_model._shoulders[1].rotation.z - free_baseline)
+						dock_support_roll = maxf(dock_support_roll, absf(dock_model._shoulders[0].rotation.z - support_baseline))
+						dock_arm_samples += 1
 					if heading_change > 0.12 and heading_change < 2.98 and dock_turn_start == -1:
 						dock_turn_start = ticks
 					if dock_turn_start >= 0 and heading_change >= 3.0 and dock_turn_finish == -1:
@@ -139,6 +150,11 @@ func _run() -> void:
 			[1000.0 * dock_peak_step, 1000.0 * dock_peak_accel])
 		return
 	print("GSA_OTA_DOCK_ENDPOINT_SUPPORT_PASS")
+	if dock_arm_samples < 4 or dock_free_roll < 0.15 or dock_free_roll > 0.171 or dock_support_roll > 0.0001:
+		_fail("Dock turn should open only the unloaded arm: %.2f / %.2f degrees across %d views" % [
+			rad_to_deg(dock_free_roll), rad_to_deg(dock_support_roll), dock_arm_samples])
+		return
+	print("GSA_OTA_DOCK_TURN_ARM_PASS %.2f degrees over %d ordinary views" % [rad_to_deg(dock_free_roll), dock_arm_samples])
 	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
 	quit()
 
