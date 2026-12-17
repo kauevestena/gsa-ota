@@ -50,6 +50,18 @@ func _initialize() -> void:
 				_fail("The faded canvas shoulder must still read as cloth above the closed back")
 				return
 			print("GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS")
+		if key[1] == 1:
+			# The lining remains readable but is divided into a ribbed
+			# neckline, a deeper opening, then the original metal pull.
+			var knit := authored.get_pixel(72, 13).get_luminance()
+			var rib := authored.get_pixel(72, 8).get_luminance()
+			var deep_fold := authored.get_pixel(72, 25).get_luminance()
+			var facing := authored.get_pixel(82, 10).get_luminance()
+			var seam := authored.get_pixel(79, 9).get_luminance()
+			if knit > 0.57 or knit - rib < 0.10 or knit - deep_fold < 0.13 or facing - seam < 0.18:
+				_fail("The commuter needs a rounded knit opening and a distinct storm-collar facing")
+				return
+			print("GSA_OTA_COMMUTER_STORM_COLLAR_PASS")
 		if key[1] == 2:
 			var bib := authored.get_pixel(72, 42).get_luminance()
 			var pocket := authored.get_pixel(72, 53).get_luminance()

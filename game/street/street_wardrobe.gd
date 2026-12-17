@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 55210
-const TORSO_BANK_SHA256 := "829e7acd5bb80afe3d6361bf8bae84c1a8ea988826c03a699c1bee6e0c9a3671"
+const TORSO_BANK_PACKED_SIZE := 55635
+const TORSO_BANK_SHA256 := "b8cab98ee753c469fb2746bb3458cc004d94d1195b9d4d7067aa805e630ce858"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -698,16 +698,27 @@ static func _track_jacket(img: Image, base: Color) -> void:
 static func _commuter_shell(img: Image, base: Color) -> void:
 	# A half-zipped nylon shell, different from the open work jacket and
 	# track top. Its seams and pocket welts are painted on the same cloth.
-	var inside := Color("#969587")
+	var inside := Color("#909184")
 	var fold := base.lightened(0.18)
+	var facing_fold := base.lightened(0.14)
 	var trim := base.darkened(0.38)
 	var seam := base.darkened(0.18)
-	for y in range(2, 34):
-		var opening := maxi(1, roundi(9.0 * (1.0 - smoothstep(5.0, 35.0, float(y)))))
-		_block(img, 72 - opening, y, opening * 2, 1, inside.darkened(0.025 * float(y % 3)))
-		var facing := 4 if y < 16 else 2
-		_block(img, 72 - opening - facing, y, facing, 1, fold)
-		_block(img, 72 + opening, y, facing, 1, fold)
+	# Show an actual turned storm collar instead of a uniformly pale bib.
+	# The exposed knit narrows quickly into the slider; both folded nylon
+	# facings carry a shadow beside the raised seam.
+	for y in range(2, 33):
+		var opening := maxi(1, roundi(8.0 * (1.0 - smoothstep(4.0, 27.0, float(y)))))
+		for x in range(72 - opening, 72 + opening):
+			var edge := smoothstep(0.44, 1.0, absf(float(x) + 0.5 - 72.0) / float(opening))
+			var rib := 8.5 - 3.7 * pow(absf(float(x - 72)) / 8.0, 1.7)
+			var collar := smoothstep(rib - 1.8, rib, float(y)) * (1.0 - smoothstep(rib + 1.2, rib + 3.2, float(y)))
+			var knit := inside.lerp(Color("#4f5a53"), maxf(edge * 0.68, maxf(collar * 0.67, smoothstep(13.0, 25.0, float(y)) * 0.71)))
+			img.set_pixel(x, y, knit.darkened(0.026 * float(y % 3)))
+		var facing := 4 if y < 13 else 2
+		_block(img, 72 - opening - facing, y, facing, 1, facing_fold)
+		_block(img, 72 + opening, y, facing, 1, facing_fold)
+		_block(img, 72 - opening - 1, y, 1, 1, trim)
+		_block(img, 72 + opening, y, 1, 1, trim)
 	_block(img, 70, 32, 4, 57, trim)
 	_block(img, 72, 36, 1, 50, base.lightened(0.24))
 	_block(img, 71, 32, 2, 5, Color("#b6ad86"))
