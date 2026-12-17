@@ -379,3 +379,5 @@ unchanged source and the manually retained rectangle. There is no detector,
 approval of privacy, approved product, submission, export or storage write.
 This adapts the [original Office derivative boundary](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/specs/features/F07-escritorio/spec.md#L8-L32)
 without creating its processing job or product.
+
+The regional notes also provide a read-only Great Survey (HIST-11) reference, following the [shared finale progression](https://github.com/kauevestena/gsa-spec/blob/d40ce1cabfc43023ac027b055df7441b6410831f/specs/progression.md#hist-11--the-great-survey--finale-handoff), [sector delivery](https://github.com/kauevestena/gsa-spec/blob/d40ce1cabfc43023ac027b055df7441b6410831f/specs/hist-11-sector-delivery-conformance.md) and [composed cloud review](https://github.com/kauevestena/gsa-spec/blob/d40ce1cabfc43023ac027b055df7441b6410831f/specs/hist-11-sector-cloud-replay.md). Reading it does not change the save, world, rewards or unlock state.

@@ -6,6 +6,7 @@ const BRIEFINGS := {
 	"TunnelBriefing": "res://campaign/hist_06_reference_briefing.tscn",
 	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
 	"WorksPractice": "res://campaign/hist_10_works_practice.tscn",
+	"FinaleBriefing": "res://campaign/hist_11_reference_briefing.tscn",
 }
 @export_file("*.tscn") var back_path := "res://campaign/story_briefing.tscn"
 
@@ -15,7 +16,7 @@ func _ready() -> void:
 	back.pressed.connect(_leave)
 	back.grab_focus()
 	for button_name: String in BRIEFINGS:
-		var briefing: Button = get_node_or_null("Center/Content/" + button_name)
+		var briefing: Button = $Center/Content.find_child(button_name, true, false) as Button
 		if briefing != null:
 			briefing.pressed.connect(_open_briefing.bind(BRIEFINGS[button_name]))
 

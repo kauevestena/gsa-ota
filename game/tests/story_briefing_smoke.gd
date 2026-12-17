@@ -8,6 +8,7 @@ const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
+const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
 const UNIVERSITY_PRACTICE := "res://campaign/university_control_practice.tscn"
@@ -295,12 +296,17 @@ func _verify_regional_notes() -> bool:
 				_fail("Missing original bilingual names for " + region)
 				return false
 		for child: Control in regional.get_children():
-			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice"]:
-				_fail("Regional item clipped or offers a progression action: " + str(child.name))
+			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+				_fail("Regional item clipped: " + str(child.name))
+				return false
+		for button: BaseButton in regional.find_children("*", "BaseButton"):
+			if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
+					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
+				_fail("Regional button clipped or offers a progression action: " + str(button.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
-				or not await _verify_serra_practice(close) or not await _verify_works_practice(close):
+				or not await _verify_serra_practice(close) or not await _verify_works_practice(close) \
+				or not await _verify_finale_briefing(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -506,6 +512,52 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 		_fail("The tunnel reference changed save files")
 		return false
 	print("GSA_OTA_HIST06_REFERENCE_BRIEF_PASS")
+	return true
+
+
+func _verify_finale_briefing(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for name: String in ["BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
+		await _tap(KEY_TAB)
+		var focused := root.gui_get_focus_owner()
+		if focused == null or focused.name != name:
+			_fail("Unexpected regional reference tab stop: " + name)
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(FINALE_BRIEFING):
+		_fail("The Great Survey briefing did not open")
+		return false
+	var card := current_scene.get_node("Center/Content")
+	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable"):
+		_fail("The Great Survey must appear as read-only, with Back focused")
+		return false
+	var requirements := {
+		"Objective": ["City Hall", "Elias", "Arnaldo", "contracted roads"],
+		"Acquisition": ["Old Center, Port, Waterfront and Serra", "sector-tagged upload", "both cloud and pavement-profile approval"],
+		"Coverage": ["90% of useful 2 m grid cells", "20 distinct returns per m²", "also average 20 returns per m²"],
+		"Vertical": ["two independent road patches", "0.050 m plane RMSE"],
+		"Limit": ["approved Office delivery", "does not start or complete the finale or grant rewards"],
+	}
+	for name: String in requirements:
+		for phrase: String in requirements[name]:
+			if not card.get_node(name).text.contains(phrase):
+				_fail("Missing original finale requirement: " + phrase)
+				return false
+	await process_frame
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or (node is BaseButton and node.name != "Back"):
+			_fail("Clipped finale reference or unexpected mission control: " + str(node.name))
+			return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("The Great Survey reference did not restore regional Back focus")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("The Great Survey reference changed save files")
+		return false
+	print("GSA_OTA_HIST11_REFERENCE_BRIEF_PASS")
 	return true
 
 
