@@ -1,0 +1,93 @@
+{
+  "suite": "hist-07-underside-panels/0.1.0",
+  "cases": {
+    "level": {
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "passed",
+      "relative_pair_count": 2,
+      "relative_rmse_m": 0
+    },
+    "shared-bias": {
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "passed",
+      "relative_pair_count": 2,
+      "relative_rmse_m": 0
+    },
+    "relative-only-fail": {
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "failed",
+      "relative_pair_count": 2,
+      "relative_rmse_m": 0.24
+    },
+    "absolute-only-fail": {
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute": "failed",
+      "relative": "passed",
+      "relative_pair_count": 2,
+      "relative_rmse_m": 0
+    },
+    "middle-four": {
+      "plane_counts": [
+        5,
+        4,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "insufficient_data",
+      "relative_pair_count": 0,
+      "relative_rmse_m": null
+    },
+    "east-four": {
+      "plane_counts": [
+        5,
+        5,
+        4
+      ],
+      "absolute": "passed",
+      "relative": "insufficient_data",
+      "relative_pair_count": 1,
+      "relative_rmse_m": null
+    },
+    "middle-duplicate-id": {
+      "plane_counts": [
+        5,
+        4,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "insufficient_data",
+      "relative_pair_count": 0,
+      "relative_rmse_m": null
+    },
+    "middle-shared-scientific-key": {
+      "plane_counts": [
+        5,
+        4,
+        5
+      ],
+      "absolute": "passed",
+      "relative": "passed",
+      "relative_pair_count": 2,
+      "relative_rmse_m": 0
+    }
+  }
+}

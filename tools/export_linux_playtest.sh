@@ -61,8 +61,9 @@ mkdir "$work/review"
 tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
 (
     cd "$work/review/gsa-ota-linux-x86_64"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-smoke 2>&1 | tee "$work/title.log"
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-smoke --verify-viaduct-lesson 2>&1 | tee "$work/title.log"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
+    grep -Fxq 'GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3' "$work/title.log"
     timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"

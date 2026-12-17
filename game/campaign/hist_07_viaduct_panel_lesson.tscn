@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_07_viaduct_panel_lesson.gd" id="1"]
+
+[node name="ViaductPanelLesson" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(660, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 29
+text = "HIST-07 · Viaduct underside panels"
+
+[node name="Intro" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "These are underside cloud checks, not the V01–V03 height form. Predict which checks pass, then compare the three prepared cases."
+
+[node name="Examples" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Bias" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "All 0.15 m high"
+
+[node name="Opposite" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Offsets in opposite directions"
+
+[node name="Missing" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Four middle returns"
+
+[node name="Absolute" type="Label" parent="Center/Content"]
+layout_mode = 2
+text = "Absolute panel heights: —"
+
+[node name="Relative" type="Label" parent="Center/Content"]
+layout_mode = 2
+text = "Adjacent height differences: —"
+
+[node name="Counts" type="Label" parent="Center/Content"]
+layout_mode = 2
+text = "Returns per panel: —"
+
+[node name="Result" type="Label" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+autowrap_mode = 3
+text = "Choose a prepared example. This lesson does not grade coverage or start the mission."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to regional notes"
