@@ -69,17 +69,30 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 17
 text = "Serra Triangulation Beacon · Farol de Triangulação da Serra\nViaduct Control Monolith · Monólito de Controle do Viaduto"
 
-[node name="BusBriefing" type="Button" parent="Center/Content"]
+[node name="EarlyReferences" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BusBriefing" type="Button" parent="Center/Content/EarlyReferences"]
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Read the original Bus Corridor briefing"
 
-[node name="TunnelBriefing" type="Button" parent="Center/Content"]
+[node name="TunnelBriefing" type="Button" parent="Center/Content/EarlyReferences"]
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Read the original Harbor Tunnel briefing"
 
-[node name="SerraPractice" type="Button" parent="Center/Content"]
+[node name="MiddleReferences" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RainBriefing" type="Button" parent="Center/Content/MiddleReferences"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read the original Night of Rain briefing"
+
+[node name="SerraPractice" type="Button" parent="Center/Content/MiddleReferences"]
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Practice the original Serra boundary review"

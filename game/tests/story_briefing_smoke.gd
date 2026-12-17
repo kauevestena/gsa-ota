@@ -8,6 +8,7 @@ const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
+const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
@@ -301,11 +302,12 @@ func _verify_regional_notes() -> bool:
 				return false
 		for button: BaseButton in regional.find_children("*", "BaseButton"):
 			if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
+					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
 				_fail("Regional button clipped or offers a progression action: " + str(button.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
-				or not await _verify_serra_practice(close) or not await _verify_works_practice(close) \
+				or not await _verify_rain_briefing(close) or not await _verify_serra_practice(close) \
+				or not await _verify_works_practice(close) \
 				or not await _verify_finale_briefing(close):
 			return false
 		await _tap(close)
@@ -332,7 +334,7 @@ func _verify_works_practice(close: Key) -> bool:
 		return false
 	var files := DirAccess.get_files_at("user://")
 	var directories := DirAccess.get_directories_at("user://")
-	for i in 4:
+	for i in 5:
 		await _tap(KEY_TAB)
 	var focused := root.gui_get_focus_owner()
 	if focused == null or focused.name != "WorksPractice":
@@ -515,10 +517,56 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 	return true
 
 
+func _verify_rain_briefing(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for name: String in ["BusBriefing", "TunnelBriefing", "RainBriefing"]:
+		await _tap(KEY_TAB)
+		var focused := root.gui_get_focus_owner()
+		if focused == null or focused.name != name:
+			_fail("Unexpected rainy-night reference tab stop: " + name)
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(RAIN_BRIEFING):
+		_fail("The Night of Rain briefing did not open")
+		return false
+	var card := current_scene.get_node("Center/Content")
+	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable"):
+		_fail("Night of Rain must appear as read-only, with Back focused")
+		return false
+	var requirements := {
+		"Objective": ["City Hall", "Inspector Bia", "pickup", "21:00 in rain"],
+		"Acquisition": ["Calm City removes hostile interruptions", "not the rain"],
+		"Filter": ["Offload in the field", "protected observations", "intensity and nearby returns", "not hidden weather labels"],
+		"Rework": ["reprocess the same protected upload", "recollect them and upload again"],
+		"Limit": ["does not start Night of Rain", "change the weather", "grant a reward"],
+	}
+	for name: String in requirements:
+		for phrase: String in requirements[name]:
+			if not card.get_node(name).text.contains(phrase):
+				_fail("Missing original Night of Rain requirement: " + phrase)
+				return false
+	await process_frame
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or (node is BaseButton and node.name != "Back"):
+			_fail("Clipped rain reference or unexpected mission control: " + str(node.name))
+			return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Night of Rain reference did not restore regional Back focus")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("Night of Rain reference changed save files")
+		return false
+	print("GSA_OTA_HIST08_REFERENCE_BRIEF_PASS")
+	return true
+
+
 func _verify_finale_briefing(close: Key) -> bool:
 	var files := DirAccess.get_files_at("user://")
 	var directories := DirAccess.get_directories_at("user://")
-	for name: String in ["BusBriefing", "TunnelBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
+	for name: String in ["BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
 		await _tap(KEY_TAB)
 		var focused := root.gui_get_focus_owner()
 		if focused == null or focused.name != name:
@@ -564,10 +612,10 @@ func _verify_finale_briefing(close: Key) -> bool:
 func _verify_serra_practice(close: Key) -> bool:
 	var before_files := DirAccess.get_files_at("user://")
 	var before_dirs := DirAccess.get_directories_at("user://")
-	for stop in 3:
+	for stop in 4:
 		await _tap(KEY_TAB)
 	if root.gui_get_focus_owner() == null or root.gui_get_focus_owner().name != "SerraPractice":
-		_fail("Optional Serra practice must follow the two original briefings")
+		_fail("Optional Serra practice must follow the original rainy-night briefing")
 		return false
 	await _tap(KEY_ENTER)
 	if not await _wait_for("res://campaign/hist_09_serra_practice.tscn"):
