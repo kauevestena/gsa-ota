@@ -46,5 +46,36 @@ func _initialize() -> void:
 		printerr("Literal RGB8 counter failed its exact/unsupported-input fixture")
 		quit(1)
 		return
+	# Odd-sized ranges ensure neither side duplicates or drops the split pixel.
+	# Put the distinct extrema and refusal at different ends of the image.
+	var count := 319 * 255
+	var raw := PackedByteArray()
+	raw.resize(count * 4)
+	for i in count:
+		raw[i * 4] = 9
+		raw[i * 4 + 1] = 7
+		raw[i * 4 + 2] = 5
+		raw[i * 4 + 3] = 255
+	raw[0] = 255
+	raw[(count >> 1) * 4] = 0
+	raw[(count >> 1) * 4 + 1] = 0
+	raw[(count >> 1) * 4 + 2] = 0
+	raw[-4] = 255
+	raw[-3] = 255
+	raw[-2] = 255
+	var large := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, raw)
+	var expected_large := {"pixels": count, "minimum_rgb8": [0, 0, 0],
+		"maximum_rgb8": [255, 255, 255], "all_channels_zero": 1,
+		"all_channels_255": 1, "any_channel_255": 2, "uniform_codes": false}
+	if RGB.measure(large) != expected_large or large.get_data() != raw:
+		printerr("RGB split missed or duplicated a pixel.")
+		quit(1)
+		return
+	raw[-1] = 254
+	var invalid := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, raw)
+	if not RGB.measure(invalid).is_empty():
+		printerr("RGB split accepted a nonopaque final pixel.")
+		quit(1)
+		return
 	print("GSA_OTA_HIST01_RGB_CODES_PASS")
 	quit()
