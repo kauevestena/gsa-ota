@@ -593,6 +593,10 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 	return true
 
 
+func _near_paint(a: Color, b: Color, tolerance: float) -> bool:
+	return maxf(absf(a.r - b.r), maxf(absf(a.g - b.g), absf(a.b - b.b))) <= tolerance
+
+
 func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -> bool:
 	var arrays := mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -602,6 +606,8 @@ func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -
 	var roof_points: Dictionary[Vector3, bool] = {}
 	var roof_triangles := 0
 	var seal_triangles := 0
+	var cream_frames := 0
+	var cream_roof := 0
 	const SEAL := Color("#3c392d")
 	for i in range(0, indices.size(), 3):
 		var a := indices[i]
@@ -609,7 +615,26 @@ func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -
 		var c := indices[i + 2]
 		if colors[a].is_equal_approx(SEAL) and colors[b].is_equal_approx(SEAL) and colors[c].is_equal_approx(SEAL):
 			seal_triangles += 1
-		if minf(points[a].y, minf(points[b].y, points[c].y)) < 0.80 or normals[a].y < 0.95:
+		var roof := minf(points[a].y, minf(points[b].y, points[c].y)) >= 0.80 and normals[a].y >= 0.95
+		for vertex in [a, b, c]:
+			var color := colors[vertex]
+			# Surface arrays store vertex colours at 8-bit precision.
+			var lift := inverse_lerp(Pickup.CAB_ENAMEL.r, 1.0, color.r)
+			var roof_paint := roof and lift >= 0.012 and lift <= 0.167 and \
+					_near_paint(color, Pickup.CAB_ENAMEL.lightened(lift), 2.0 / 255.0)
+			var frame_paint := not roof and \
+					(_near_paint(color, Pickup.CAB_ENAMEL.darkened(0.055), 1.01 / 255.0) or \
+					_near_paint(color, Pickup.CAB_ENAMEL.lightened(0.055), 1.01 / 255.0))
+			if roof_paint:
+				cream_roof += 1
+			elif frame_paint:
+				var pt := points[vertex]
+				if absf(pt.x) > 0.7651 or pt.y < 0.2519 or pt.z < -0.8701 or pt.z > 0.361 or \
+						not arrays[Mesh.ARRAY_TEX_UV][vertex].is_equal_approx(Pickup.Glass.SOLID_UV):
+					_fail("Cream finish escaped the painted window surrounds")
+					return false
+				cream_frames += 1
+		if not roof:
 			continue
 		roof_triangles += 1
 		for index in [a, b, c]:
@@ -617,6 +642,10 @@ func _verify_pressed_pickup_roof(mesh: ArrayMesh, collision: CollisionShape3D) -
 	if roof_triangles != 32 or roof_points.size() != 25:
 		_fail("Pickup needs a shaped cab crown on its existing draw surface")
 		return false
+	if cream_roof != 32 * 3 or cream_frames != 24 * 3:
+		_fail("The cab finish should cover the existing roof and the 24 painted surround triangles")
+		return false
+	print("GSA_OTA_DEPOT_PICKUP_CAB_ENAMEL_PASS 32 roof and 24 surrounds")
 	if seal_triangles != 32:
 		_fail("The pickup's four rubber window surrounds must remain in the original cab batch")
 		return false

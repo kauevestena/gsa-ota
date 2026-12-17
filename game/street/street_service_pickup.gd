@@ -4,6 +4,7 @@ extends "res://street/street_vehicle_art.gd"
 
 const FOOTPRINT := Vector3(1.88, 1.54, 4.12)
 const OCHRE := Color("#a58b56")
+const CAB_ENAMEL := Color("#d5c59d")
 const SILL := Color("#776343")
 # Replaceable dark anti-chip coating along the lower service body.
 const LOWER_COAT := Color("#4d534d")
@@ -207,7 +208,7 @@ func _pickup_window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		outward: Vector3, pane: Glass.Pane, mirror: bool) -> void:
 	# Keep the original pane and its atlas mapping. In the surrounding
 	# steel, split off a separate rubber seal instead of painting one
-	# thick ochre frame from the glass all the way to the cab edge.
+	# thick painted frame from the glass all the way to the cab edge.
 	const SIDE_INSET := 0.119
 	var lo_a := a.lerp(b, SIDE_INSET).lerp(d.lerp(c, SIDE_INSET), 0.12)
 	var lo_b := b.lerp(a, SIDE_INSET).lerp(c.lerp(d, SIDE_INSET), 0.12)
@@ -218,9 +219,9 @@ func _pickup_window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	var seal_hi_a := hi_a.lerp(d, 0.32)
 	var seal_hi_b := hi_b.lerp(c, 0.32)
 	_quad(a, b, seal_lo_b, seal_lo_a, TRIM, outward)
-	_quad(a, seal_lo_a, seal_hi_a, d, OCHRE, outward)
-	_quad(seal_lo_b, b, c, seal_hi_b, OCHRE, outward)
-	_quad(seal_hi_a, seal_hi_b, c, d, OCHRE.lightened(0.10), outward)
+	_quad(a, seal_lo_a, seal_hi_a, d, CAB_ENAMEL.darkened(0.055), outward)
+	_quad(seal_lo_b, b, c, seal_hi_b, CAB_ENAMEL.darkened(0.055), outward)
+	_quad(seal_hi_a, seal_hi_b, c, d, CAB_ENAMEL.lightened(0.055), outward)
 	_quad(seal_lo_a, seal_lo_b, lo_b, lo_a, WINDOW_SEAL, outward)
 	_quad(seal_lo_a, lo_a, hi_a, seal_hi_a, WINDOW_SEAL, outward)
 	_quad(lo_b, seal_lo_b, seal_hi_b, hi_b, WINDOW_SEAL, outward)
@@ -255,7 +256,7 @@ func _pickup_wiper_strip(a: Vector2, b: Vector2, width: float, proud: float, ton
 
 
 func _pickup_pressed_roof(eaves: PackedVector3Array) -> void:
-	# A shallow rounded pressing with an ochre return into the rain gutters.
+	# A shallow rounded pressing with a lighter enamel return into the window frame.
 	# The old glass attachment edges stay put; the press rises within the
 	# parked collision parcel, without moving any window or bed geometry.
 	var rows := PackedFloat32Array([0.0, 0.14, 0.53, 0.87, 1.0])
@@ -270,7 +271,7 @@ func _pickup_pressed_roof(eaves: PackedVector3Array) -> void:
 		for lane in across.size():
 			var height := crown[row] * shoulder[lane]
 			points.append(left.lerp(right, across[lane]) + Vector3.UP * height)
-			tones.append(OCHRE.lightened(0.035 + 0.193 * height / 0.026))
+			tones.append(CAB_ENAMEL.lightened(0.038 + 0.110 * height / 0.026))
 	for row in rows.size() - 1:
 		for lane in across.size() - 1:
 			var start := row * across.size() + lane
