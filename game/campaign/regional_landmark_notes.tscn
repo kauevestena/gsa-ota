@@ -111,6 +111,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Read the original Great Survey briefing"
 
+[node name="ViaductForm" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Practice the original Viaduct height form"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

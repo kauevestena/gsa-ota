@@ -9,6 +9,7 @@ const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
+const VIADUCT_FORM := "res://campaign/hist_07_viaduct_height_form.tscn"
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
@@ -302,19 +303,89 @@ func _verify_regional_notes() -> bool:
 				return false
 		for button: BaseButton in regional.find_children("*", "BaseButton"):
 			if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing"]:
+					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing", "ViaductForm"]:
 				_fail("Regional button clipped or offers a progression action: " + str(button.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
 				or not await _verify_rain_briefing(close) or not await _verify_serra_practice(close) \
 				or not await _verify_works_practice(close) \
-				or not await _verify_finale_briefing(close):
+				or not await _verify_finale_briefing(close) or not await _verify_viaduct_form(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 			_fail("Closing regional notes must return to Story Back")
 			return false
 	print("GSA_OTA_REGIONAL_LANDMARK_NOTES_PASS")
+	return true
+
+
+func _verify_viaduct_form(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for stop in 7:
+		await _tap(KEY_TAB)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.name != "ViaductForm":
+		_fail("The viaduct exercise should follow the existing six regional choices.")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(VIADUCT_FORM):
+		_fail("The optional viaduct form did not open.")
+		return false
+	var page := current_scene.get_node("Center/Content")
+	await process_frame
+	for child: Control in page.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+			_fail("Viaduct form item clipped: " + str(child.name))
+			return false
+	if not page.get_node("Back").has_focus():
+		_fail("The viaduct form must initially focus Back.")
+		return false
+	var grid := page.get_node("HeightFields")
+	var correct := ["100,8", "89.5765", "101", "89.7185", "101.2", "89.8605"]
+	for i in correct.size():
+		await _tap(KEY_TAB)
+		focused = root.gui_get_focus_owner()
+		if not focused is LineEdit or focused.get_parent() != grid or not focused.text.is_empty():
+			_fail("Viaduct form is not keyboard reachable or reveals answers.")
+			return false
+		focused.text = correct[i]
+	grid.get_node("V02h").text = "89.7185"
+	grid.get_node("V02Orthometric").text = "101"
+	await _tap(KEY_TAB)
+	if not page.get_node("Check").has_focus():
+		_fail("Viaduct form's check button is not after all six inputs.")
+		return false
+	await _tap(KEY_ENTER)
+	if not page.get_node("Result").text.contains("same upload"):
+		_fail("Swapped heights should instruct form-only rework.")
+		return false
+	grid.get_node("V02h").text = "101"
+	grid.get_node("V02Orthometric").text = "89.7185"
+	await _tap(KEY_ENTER)
+	if not page.get_node("Result").text.contains("Height form passes"):
+		_fail("The same form should pass after correcting h and H.")
+		return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var output := OS.get_environment("GSA_OTA_VIADUCT_FORM_REVIEW")
+		if not output.is_empty():
+			root.get_texture().get_image().save_png(output.path_join("viaduct-form.png"))
+	if close == KEY_ENTER:
+		await _tap(KEY_TAB)
+		if not page.get_node("Back").has_focus():
+			_fail("Viaduct form back button not keyboard reachable.")
+			return false
+	else:
+		grid.get_node("V01h").grab_focus()
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Viaduct form did not return to the regional notes.")
+		return false
+	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+		_fail("Viaduct form should not create or replace campaign files.")
+		return false
+	print("GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves")
 	return true
 
 

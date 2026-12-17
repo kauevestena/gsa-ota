@@ -8,6 +8,7 @@ const BRIEFINGS := {
 	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
 	"WorksPractice": "res://campaign/hist_10_works_practice.tscn",
 	"FinaleBriefing": "res://campaign/hist_11_reference_briefing.tscn",
+	"ViaductForm": "res://campaign/hist_07_viaduct_height_form.tscn",
 }
 @export_file("*.tscn") var back_path := "res://campaign/story_briefing.tscn"
 

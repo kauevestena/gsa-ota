@@ -99,6 +99,12 @@ jobs:
           grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 4' evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves' evidence/hist-01-control-lesson.log
+          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_height_form_probe.gd 2>&1 | tee evidence/hist-07-height-form.log
+          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_FORM_FIXTURES_PASS 9 shared cases, published controls and non-finite guard' evidence/hist-07-height-form.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-07-height-form.log; then
+            exit 1
+          fi
       - name: Verify the Commerce Street Scout map
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
