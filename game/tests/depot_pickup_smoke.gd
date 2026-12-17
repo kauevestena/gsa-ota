@@ -13,7 +13,8 @@ const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
 const PICKUP_BODY_TRIANGLES := 724
 const PICKUP_WHEEL_TUB_TRIANGLES := 44
 const PICKUP_MIRROR_TRIANGLES := 32
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES
+const PICKUP_CAB_GUARD_TRIANGLES := 36
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -184,12 +185,12 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 			low = maxf(low, point.y)
 		if point.z > 0.75 and absf(point.x) > 0.7:
 			rail = maxf(rail, point.y)
-		if point.y > 0.65:
+		if point.y > 0.65 and not _inside_cab_guard(point):
 			roof_extent = maxf(roof_extent, point.z)
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
-	if not _verify_wheel_tubs(faces):
+	if not _verify_cab_guard(faces) or not _verify_wheel_tubs(faces):
 		return false
 	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_chest_catches(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
 		return false
@@ -208,6 +209,37 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
 	return true
+
+
+func _verify_cab_guard(faces: PackedVector3Array) -> bool:
+	var count := 0
+	var supports := [0, 0]
+	var crossbar_top := 0.0
+	var crossbar_bottom := INF
+	for i in range(0, faces.size(), 3):
+		var a := faces[i]
+		var b := faces[i + 1]
+		var c := faces[i + 2]
+		if not (_inside_cab_guard(a) and _inside_cab_guard(b) and _inside_cab_guard(c)):
+			continue
+		count += 1
+		var low := minf(a.y, minf(b.y, c.y))
+		var high := maxf(a.y, maxf(b.y, c.y))
+		if low < Pickup.RAIL_HEIGHT and high > 0.6:
+			supports[0 if a.x < 0.0 else 1] += 1
+		if minf(a.x, minf(b.x, c.x)) < -0.55 and maxf(a.x, maxf(b.x, c.x)) > 0.55:
+			crossbar_top = maxf(crossbar_top, high)
+			crossbar_bottom = minf(crossbar_bottom, low)
+	if count != PICKUP_CAB_GUARD_TRIANGLES or supports[0] < 4 or supports[1] < 4 \
+			or crossbar_bottom < 0.59 or crossbar_top < 0.66 or crossbar_top > 0.70:
+		_fail("Depot pickup guard needs two rail anchors and a low enclosed crossbar: %s" % [[count, supports, crossbar_bottom, crossbar_top]])
+		return false
+	print("GSA_OTA_PICKUP_CAB_GUARD_PASS ", count)
+	return true
+
+
+func _inside_cab_guard(v: Vector3) -> bool:
+	return absf(v.x) < .710 and v.y > .23 and v.y < .70 and v.z > .38 and v.z < .487
 
 
 func _inside_tub(v: Vector3) -> bool:
