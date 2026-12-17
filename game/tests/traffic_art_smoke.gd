@@ -710,7 +710,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
 			not _verify_sedan_hood(body) or not _verify_sedan_roof_crown(body) or \
-			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_sedan_hubs(body)):
+			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_sedan_hubs(body) \
+			or not _verify_sedan_sill_finish()):
 		return false
 	var vertices := body.mesh.get_faces()
 	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
@@ -1602,7 +1603,8 @@ func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) 
 	if parked_texture == null or parked_texture == Glass.atlas():
 		return _fail("The parked wagon still uses the shared driver silhouette")
 	var empty := parked_texture.get_image()
-	var original := Glass.atlas().get_image()
+	# The moving sedan has its own sill; preserve the original parked door.
+	var original := Glass._legacy_moving_image()
 	if empty.get_size() != original.get_size() or not empty.has_mipmaps() or \
 			empty.get_mipmap_count() != original.get_mipmap_count():
 		return _fail("The parked finish must keep the existing atlas layout and mip chain")
@@ -1739,6 +1741,43 @@ func _verify_door_panels(body: MeshInstance3D, hatch: bool) -> bool:
 			(not hatch and (center_line > 0.79 or second_latch > 0.72)):
 		return _fail("The hatch needs one long door and the sedan two shorter doors")
 	print("GSA_OTA_TRAFFIC_DOOR_PRESSINGS_PASS")
+	return true
+
+
+func _verify_sedan_sill_finish() -> bool:
+	var legacy := Glass._legacy_moving_image()
+	var finish := Glass.atlas().get_image()
+	var parked := Glass.empty_cabin_atlas().get_image()
+	var origin := Vector2i(Glass.PANEL_START + Vector2(0, Glass.PANEL_ROW))
+	var lower := Rect2i(origin + Vector2i(4, 16), Vector2i(44, 8))
+	var step := [1, 2, 4]
+	var meaningful_darkening := 0
+	for level in range(legacy.get_mipmap_count() + 1):
+		var start := legacy.get_mipmap_offset(level)
+		var size := Glass.ATLAS_SIZE >> level
+		var l := legacy.get_data()
+		var f := finish.get_data()
+		if level >= step.size():
+			if l.slice(start, start + size * size * 3) != f.slice(start, start + size * size * 3):
+				return _fail("Sedan sill changed the coarse shared atlas mip")
+			continue
+		var divisor: int = step[level]
+		for y in size:
+			for x in size:
+				var at := start + (y * size + x) * 3
+				var local := Vector2i(x, y) * divisor
+				if not lower.has_point(local):
+					for c in 3:
+						if l[at+c] != f[at+c]:
+							return _fail("Sedan sill escaped its lower door tile")
+				elif level == 0:
+					if parked.get_pixelv(local) != legacy.get_pixelv(local):
+						return _fail("Moving sedan sill changed the parked estate's door finish")
+					if l[at]-f[at] >= 22:
+						meaningful_darkening += 1
+	if meaningful_darkening < 110 or meaningful_darkening > 280:
+		return _fail("The sedan needs a tapered sill behind the original door seams")
+	print("GSA_OTA_SEDAN_SILL_FINISH_PASS")
 	return true
 
 
