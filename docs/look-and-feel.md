@@ -173,3 +173,5 @@ Give the parked Depot service pickup a low steel load guard just behind the cab.
 Rest two low graphite wipers on the parked panel van's original raked windscreen. Check that they read from the ordinary three-quarter walking view without tinting the glass, widening the van, or adding a surface. This is parked trim, not a wiper control or part of the survey optics.
 
 On a relaxed walk, let the surveyor's elbows continue slightly after the shoulders reverse and ease back into the straighter part of the swing. Keep the shoulder path, planted shoes, resting arm pose and driving reach unchanged. Check the normal walking camera from the shaded rear and sunlit front.
+
+Turn the parked service pickup's low rear step into the corners, with a muted steel edge below the tailgate. Keep the plate, red and amber lenses, open bed, outer footprint and parked collider unchanged. Check the step from the ordinary driving camera, without adding a surface or an interaction.

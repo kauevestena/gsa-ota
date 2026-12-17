@@ -14,7 +14,8 @@ const PICKUP_BODY_TRIANGLES := 724
 const PICKUP_WHEEL_TUB_TRIANGLES := 44
 const PICKUP_MIRROR_TRIANGLES := 32
 const PICKUP_CAB_GUARD_TRIANGLES := 36
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES
+const PICKUP_REAR_STEP_EXTRA_TRIANGLES := 6
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -197,6 +198,8 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if not _verify_pressed_pickup_roof(meshes[0].mesh as ArrayMesh, colliders[0] as CollisionShape3D):
 		return false
 	if not _verify_pickup_bonnet(meshes[0].mesh as ArrayMesh):
+		return false
+	if not _verify_pickup_rear_step(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_pickup_front_apron(meshes[0].mesh as ArrayMesh):
 		return false
@@ -402,6 +405,47 @@ func _verify_tool_chest(mesh: ArrayMesh) -> bool:
 		_fail("The cab-side toolbox must keep four opaque faces and the open bed")
 		return false
 	print("GSA_OTA_PICKUP_TOOL_CHEST_PASS")
+	return true
+
+
+func _verify_pickup_rear_step(mesh: ArrayMesh) -> bool:
+	var bank := mesh.surface_get_arrays(0)
+	var pts: PackedVector3Array = bank[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = bank[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = bank[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = bank[Mesh.ARRAY_INDEX]
+	var count := Vector4i.ZERO
+	var tones := [Color("#3d443c"), Color("#787d6e"), Color("#666e61"),
+		Color("#373e37"), Color("#626c5f")]
+	for i in range(0, indices.size(), 3):
+		var painted := 0
+		for j in 3:
+			var corner := indices[i+j]
+			if not tones.any(func(t: Color) -> bool: return t.is_equal_approx(colors[corner])):
+				continue
+			var v := pts[corner]
+			if absf(v.x) > 0.80001 or v.y < -0.15901 or v.y > -0.08199 or v.z < 1.97499 or v.z > 2.05801:
+				_fail("Rear step escaped its original pickup bumper envelope")
+				return false
+			painted += 1
+		if painted == 0:
+			continue
+		if painted != 3:
+			_fail("Rear step paint touched a stock pickup triangle")
+			return false
+		var normal := normals[indices[i]]
+		if normal.y > 0.99:
+			count.y += 1
+		elif normal.z > 0.99:
+			count.x += 1
+		elif normal.x < -0.20 and normal.z > 0.65:
+			count.z += 1
+		elif normal.x > 0.20 and normal.z > 0.65:
+			count.w += 1
+	if count != Vector4i(2, 2, 2, 2):
+		_fail("The rear step needs a front face, tread and two rolled corners: %s" % [count])
+		return false
+	print("GSA_OTA_PICKUP_REAR_STEP_PASS 8")
 	return true
 
 
