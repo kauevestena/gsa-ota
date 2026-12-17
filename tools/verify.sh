@@ -458,6 +458,7 @@ run survey-door-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" -
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-art.log"
 run survey-front-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_front_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
+grep -Fxq 'GSA_OTA_SURVEY_GRILLE_RAILS_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_BONNET_PASS' "$evidence/survey-front-art.log"
 run depot-pickup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_pickup_smoke.gd
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/depot-pickup.log"
