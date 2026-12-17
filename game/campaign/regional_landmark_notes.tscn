@@ -84,10 +84,19 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Practice the original Serra boundary review"
 
-[node name="WorksPractice" type="Button" parent="Center/Content"]
+[node name="LaterReferences" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="WorksPractice" type="Button" parent="Center/Content/LaterReferences"]
 layout_mode = 2
 size_flags_horizontal = 0
-text = "Practise the Ghost Construction Office review"
+text = "Practise the Ghost Construction review"
+
+[node name="FinaleBriefing" type="Button" parent="Center/Content/LaterReferences"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read the original Great Survey briefing"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
