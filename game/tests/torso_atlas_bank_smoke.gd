@@ -42,6 +42,14 @@ func _initialize() -> void:
 				_fail("The work jacket lost its recessed crewneck and separate facing")
 				return
 			print("GSA_OTA_WORK_JACKET_CREWNECK_PASS")
+			var worn_yoke := authored.get_pixel(24, 18).get_luminance()
+			var closed_back := authored.get_pixel(24, 38).get_luminance()
+			var edge_tone := authored.get_pixel(6, 20).get_luminance()
+			if worn_yoke < 0.40 or worn_yoke > 0.45 or worn_yoke - closed_back < 0.09 \
+					or worn_yoke - edge_tone < 0.045:
+				_fail("The faded canvas shoulder must still read as cloth above the closed back")
+				return
+			print("GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS")
 		if key[1] == 2:
 			var bib := authored.get_pixel(72, 42).get_luminance()
 			var pocket := authored.get_pixel(72, 53).get_luminance()
