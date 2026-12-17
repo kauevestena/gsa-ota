@@ -68,6 +68,11 @@ static func atlas() -> ImageTexture:
 	_shared_atlas = _baked_atlas(0, ATLAS_SIZE)
 	if _shared_atlas != null:
 		return _shared_atlas
+	_shared_atlas = ImageTexture.create_from_image(_with_sedan_sill(_legacy_moving_image()))
+	return _shared_atlas
+
+
+static func _legacy_moving_image() -> Image:
 	var paint := Image.create_empty(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGB8)
 	paint.fill(Color.WHITE)
 	for pane in 4:
@@ -98,8 +103,39 @@ static func atlas() -> ImageTexture:
 			paint.set_pixel(int(HOOD_START.x) + x, int(HOOD_START.y) + y, Color(shade, shade, shade))
 	paint.fill_rect(NEUTRAL_SWATCH, Color.WHITE)
 	paint.generate_mipmaps()
-	_shared_atlas = ImageTexture.create_from_image(_with_delivery_gasket(paint))
-	return _shared_atlas
+	return _with_delivery_gasket(paint)
+
+
+static func _with_sedan_sill(legacy: Image) -> Image:
+	var painted := legacy.duplicate() as Image
+	painted.clear_mipmaps()
+	var start := Vector2i(PANEL_START + Vector2(0, PANEL_ROW))
+	for y in range(16, 24):
+		for x in range(4, 48):
+			var u := (float(x)+.5)/PANEL_SIZE.x
+			var v := (float(y)+.5)/PANEL_SIZE.y
+			var end_fade := smoothstep(.07,.17,u)*(1.0-smoothstep(.84,.94,u))
+			var fold := smoothstep(.685,.73,v)*(1.0-smoothstep(.745,.81,v))
+			var tint := end_fade * (-.36*smoothstep(.725,.854,v)+.078*fold)
+			var point := start+Vector2i(x,y)
+			var stock := painted.get_pixelv(point)
+			painted.set_pixelv(point, stock.lightened(tint) if tint>=0.0 else stock.darkened(-tint))
+	painted.generate_mipmaps()
+	# Transfer only the local low sill and two fine mips. The coarsest
+	# mixed atlas samples, adjacent tiles and wheels remain the same.
+	var pixels := legacy.get_data()
+	var detail := painted.get_data()
+	for level in 3:
+		var step := 1 << level
+		var row_stride := (ATLAS_SIZE >> level) * 3
+		var first := (start + Vector2i(4,16)) / step
+		var after := (start + Vector2i(48,24) + Vector2i.ONE*(step-1)) / step
+		var base := legacy.get_mipmap_offset(level)
+		for y in range(first.y,after.y):
+			var offset := base + y*row_stride + first.x*3
+			for n in range((after.x-first.x)*3):
+				pixels[offset+n] = detail[offset+n]
+	return Image.create_from_data(ATLAS_SIZE,ATLAS_SIZE,true,Image.FORMAT_RGB8,pixels)
 
 
 # Paint into the unused lower cabin band after mip generation. Preserve every
@@ -138,7 +174,7 @@ static func empty_cabin_atlas() -> ImageTexture:
 		# Parked traffic cabins show low headrests instead of a driver in
 		# the windscreen and forward side panes. Keep the original wheel art,
 		# paint grooves, rear glass and baked sky in this shared copy.
-		var paint := atlas().get_image().duplicate() as Image
+		var paint := _legacy_moving_image()
 		paint.clear_mipmaps()
 		# Restore the legacy scanline before rebuilding parked mipmaps.
 		# Reapply the same isolated art tile after the parked glass pass.
