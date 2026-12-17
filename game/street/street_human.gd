@@ -1096,7 +1096,7 @@ func route_gait(distance: float, route_length: float) -> Vector3:
 	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
 
 
-func walk(distance: float, amount: float, route_length := 0.0) -> void:
+func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0) -> void:
 	# Two footfalls per cycle. During stance, the foot moves back in local
 	# coordinates by exactly the distance the person moves forward in world space.
 	var stride_length := 0.90 + float(variant % 5) * 0.025
@@ -1143,7 +1143,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	if not surveyor and variant % Wardrobe.LOOKS.size() == 1:
 		# Keep the strap hand near the chest while the other arm swings.
 		# Aim in chest space so the grip follows the torso, not the camera.
-		var grip_weight := smoothstep(0.38, 0.91, amount)
+		var walk_grip := smoothstep(0.38, 0.91, amount)
+		var grip_weight := lerpf(walk_grip, maxf(walk_grip, 0.92), strap_pause)
 		if grip_weight > 0.001:
 			var palm := _body.to_local(wheel_palm_position(0))
 			var target := palm.lerp(COMMUTER_STRAP_REACH, grip_weight)
@@ -1153,7 +1154,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 			# into the full strap grip; no extra pose is carried over.
 			var rig := _arm_rigs[0]
 			var swing_elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
-			_reach_arm(0, _body.to_global(target), swing_elbow, smoothstep(0.38, 0.71, amount))
+			var elbow_room := maxf(smoothstep(0.38, 0.71, amount), strap_pause * 0.79)
+			_reach_arm(0, _body.to_global(target), swing_elbow, elbow_room)
 			_arms_reaching = true
 
 

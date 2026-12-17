@@ -419,6 +419,8 @@ grep -Fxq 'GSA_OTA_PACE_TRANSITION_PASS' "$evidence/pace-transition.log"
 grep -Fxq 'GSA_OTA_PACE_SWING_RELEASE_PASS' "$evidence/pace-transition.log"
 run pedestrian-yield.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_yield_smoke.gd
 grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' "$evidence/pedestrian-yield.log"
+run commuter-strap-wait.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/commuter_strap_wait_smoke.gd
+grep -Fq GSA_OTA_COMMUTER_STRAP_WAIT_PASS "$evidence/commuter-strap-wait.log"
 grep -Fxq 'GSA_OTA_QUILTED_TURN_LEAD_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_WAIT_SMILE_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_DOCK_SIDEWALK_OFFER_PASS' "$evidence/pedestrian-yield.log"

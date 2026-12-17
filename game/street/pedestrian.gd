@@ -440,7 +440,10 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	var walked := _distance_at_time(leg, leg_time)
 	position = leg.start.lerp(leg.finish, walked / leg.length)
 	rotation.y = leg.heading
-	_avatar.walk(walked, speed_ratio, leg.length)
+	# A commuter can steady the strap while yielding. Ordinary endpoint
+	# stops have travel rate 1 and keep their own pose and handoff.
+	var strap_pause := 1.0 - smoothstep(0.12, 0.94, travel_rate) if variant == 1 else 0.0
+	_avatar.walk(walked, speed_ratio, leg.length, strap_pause)
 	# The dock worker inclines his head slightly toward the visitor when
 	# making room. The same acknowledgment eases back out with his nod.
 	var ack_roll := 0.0
