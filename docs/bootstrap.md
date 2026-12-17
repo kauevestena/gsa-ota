@@ -104,6 +104,8 @@ uses the original per-panel residuals and signed adjacent height differences.
 The absolute review uses fully deduplicated points; the relative review needs
 at least five distinct IDs in each panel before spatial deduplication. All six
 shared numerical cases are exercised through the Godot test runner. The
-calculator uses already eligible synthetic Office inputs and is not wired to
-the practice screen, live capture, acceptance, or progress. MTA comparison:
+calculator uses already eligible synthetic Office inputs. From the Office
+practice choose **Compare height checks** to see why a common vertical shift
+fails the absolute check, and why a panel with four returns leaves the
+relative check unverified. This is not wired to live capture, acceptance, or progress. MTA comparison:
 `7d21c8cf74e8b1591ecbb3019ef0e9fd83ddcb59` (Lua CI, not a client playtest).

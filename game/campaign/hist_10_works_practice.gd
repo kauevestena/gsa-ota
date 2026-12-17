@@ -2,6 +2,7 @@ extends Control
 ## The original, prepared Office reference. This scene does not start a job.
 
 const DATA := "res://campaign/hist_10_works_inputs.json"
+const HEIGHTS := "res://campaign/hist_10_works_height_practice.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const SIDE_IDS := ["south", "east", "north", "west"]
 const EXAMPLES := {
@@ -18,6 +19,7 @@ var _cases := {}
 
 func _ready() -> void:
 	_page.get_node("Back").pressed.connect(_leave)
+	_page.get_node("HeightChecks").pressed.connect(_open_heights)
 	_page.get_node("Back").grab_focus()
 	var file := FileAccess.open(DATA, FileAccess.READ)
 	var data: Variant = null if file == null else JSON.parse_string(file.get_as_text())
@@ -88,3 +90,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _leave() -> void:
 	get_tree().change_scene_to_file(REGIONAL)
+
+
+func _open_heights() -> void:
+	get_tree().change_scene_to_file(HEIGHTS)

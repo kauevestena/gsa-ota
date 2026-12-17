@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var inputs: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA + "inputs.json"))
+	var inputs: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://campaign/hist_10_works_height_inputs.json"))
 	var expected: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA + "expected.json"))
 	if not inputs is Dictionary or not expected is Dictionary or inputs.suite != expected.suite \
 			or inputs.cases.size() != 6:
