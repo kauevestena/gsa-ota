@@ -105,6 +105,8 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if triangles != 798 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
 		return _reject("Parked van must keep its envelope and keep its 786 stock triangles plus 12 for the windshield wipers")
+	if not _verify_utility_mirrors(arrays):
+		return false
 	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
 		return false
 	if not _verify_utility_rims(arrays):
@@ -121,6 +123,33 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_utility_mirrors(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counted := Vector2i.ZERO
+	var tall := Vector2.ZERO
+	for start in range(0, indices.size(), 3):
+		var side := 0
+		var top := 0.0
+		for offset in 3:
+			var point := points[indices[start + offset]]
+			var sign_x := int(signf(point.x))
+			if absf(point.x) < 0.743 or absf(point.x) > 0.931 or point.y < 0.295 or \
+					point.y > 0.508 or point.z < -0.978 or point.z > -0.851 or (side != 0 and sign_x != side):
+				side = 0
+				break
+			side = sign_x
+			top = maxf(top, point.y)
+		if side != 0:
+			var i := 0 if side < 0 else 1
+			counted[i] += 1
+			tall[i] = maxf(tall[i], top)
+	if counted != Vector2i(16, 16) or absf(tall.x - 0.507) > 0.00001 or absf(tall.y - 0.507) > 0.00001:
+		return _reject("Both parked van mirrors must be the 16-face tall utility housings inside the wheel envelope")
+	print("GSA_OTA_PANELVAN_UTILITY_MIRRORS_PASS 32")
 	return true
 
 

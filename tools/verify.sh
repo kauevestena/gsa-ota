@@ -469,6 +469,7 @@ grep -Fxq 'GSA_OTA_PARKED_WAGON_TAIL_STACKS_PASS' "$evidence/depot-pickup.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_ROOF_SKIN_PASS' "$evidence/depot-pickup.log"
 run depot-panelvan.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_panelvan_smoke.gd
 grep -Fxq 'GSA_OTA_DEPOT_PANELVAN_PASS' "$evidence/depot-panelvan.log"
+grep -Fxq 'GSA_OTA_PANELVAN_UTILITY_MIRRORS_PASS 32' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS' "$evidence/depot-panelvan.log"
