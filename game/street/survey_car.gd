@@ -427,8 +427,10 @@ func _build_cabin() -> void:
 	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in 4:
 		var next := (i + 1) % 4
-		if i % 2 == 0:
+		if i == 0:
 			_window_pane(lower[i], lower[next], upper[next], upper[i], glass, i)
+		elif i == 2:
+			_build_hatch_backlight(glass)
 		_cabin_pillar(lower[i], upper[i], 0.050 if i < 2 else 0.074)
 	for side in [-1.0, 1.0]:
 		var index := 0 if side < 0.0 else 1
@@ -503,6 +505,37 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose()
 	_driver.visible = occupied
+
+
+func _build_hatch_backlight(glass: StandardMaterial3D) -> void:
+	# A continuous molded seal rounds off the backlight inside the old
+	# hatch stamping. Keep the outer corners, rake and wiper plane fixed.
+	var outside := PackedVector2Array([
+		Vector2(0.760, 0.278), Vector2(0.28, 0.278), Vector2(-0.28, 0.278), Vector2(-0.760, 0.278),
+		Vector2(-0.62, 0.726), Vector2(-0.28, 0.726), Vector2(0.28, 0.726), Vector2(0.62, 0.726)])
+	var inside := PackedVector2Array([
+		Vector2(0.700, 0.354), Vector2(0.624, 0.313), Vector2(-0.624, 0.313), Vector2(-0.700, 0.354),
+		Vector2(-0.592, 0.646), Vector2(-0.509, 0.694), Vector2(0.509, 0.694), Vector2(0.592, 0.646)])
+	var normal := Vector3(0.0, 0.24, 0.448)
+	var seal := Color("#363d36")
+	for i in outside.size():
+		var next := (i + 1) % outside.size()
+		_rear_quad(_body_surface, _hatch_wiper_point(outside[i], 0.0),
+			_hatch_wiper_point(outside[next], 0.0), _hatch_wiper_point(inside[next], 0.003),
+			_hatch_wiper_point(inside[i], 0.003), seal.lightened(0.085) if i >= 4 else seal, normal)
+	var pane := SurfaceTool.new()
+	pane.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(1, inside.size() - 1):
+		for point in [inside[0], inside[i], inside[i + 1]]:
+			pane.set_color(_glass_tone(point.y))
+			pane.add_vertex(_hatch_wiper_point(point, 0.003))
+	pane.generate_normals()
+	var backlight := MeshInstance3D.new()
+	backlight.name = "CabinPane2"
+	backlight.mesh = pane.commit()
+	backlight.material_override = glass
+	backlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(backlight)
 
 
 func _build_windscreen_wipers(mesh: SurfaceTool) -> void:
@@ -682,13 +715,8 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 		index: int, hinge: Node3D = null) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sky := Color(0.65, 0.76, 0.73, 0.82)
-	var lower := Color(0.30, 0.42, 0.40, 0.43)
 	for point in [a, b, c, a, c, d]:
-		# Color by vehicle-local height so doors and fixed panes meet
-		# at the same gradient, including while a door is open.
-		var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
-		surface.set_color(lower.lerp(sky, height))
+		surface.set_color(_glass_tone(point.y))
 		surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
 	surface.generate_normals()
 	var pane := MeshInstance3D.new()
@@ -700,6 +728,13 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 		add_child(pane)
 	else:
 		hinge.add_child(pane)
+
+
+func _glass_tone(height: float) -> Color:
+	# Match the factory tint across fixed and opening panes.
+	var sky := Color(0.65, 0.76, 0.73, 0.82)
+	var lower := Color(0.30, 0.42, 0.40, 0.43)
+	return lower.lerp(sky, clampf(inverse_lerp(0.278, 0.726, height), 0.0, 1.0))
 
 
 func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:

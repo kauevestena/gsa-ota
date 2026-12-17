@@ -287,6 +287,8 @@ run street.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script r
 grep -Fxq 'GSA_OTA_SURVEY_HEAD_HOUSING_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_CARGO_TRAY_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_SURVEY_HATCH_WIPER_PASS' "$evidence/street.log"
+run survey-backlight.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_backlight_smoke.gd
+grep -Fxq 'GSA_OTA_SURVEY_BACKLIGHT_SEAL_PASS' "$evidence/survey-backlight.log"
 grep -Fxq 'GSA_OTA_SURVEY_ROOF_SKIN_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_DOCK_TEE_DRAPE_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_RUSSET_WORK_JACKET_PASS' "$evidence/street.log"
