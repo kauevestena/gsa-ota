@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 535376
-const FLEET_BANK_PACKED_SIZE := 46961
-const FLEET_BANK_SHA256 := "7ee2e49ce9b3486cee1b40ea45719ca5793a5f0cdd491e494563bac86126d7d4"
+const FLEET_BANK_RAW_SIZE := 535600
+const FLEET_BANK_PACKED_SIZE := 48572
+const FLEET_BANK_SHA256 := "ec34a667e393141dac14787eee66bdf6c05220c0075c2e5e98ecb0d47e7a06ba"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -248,6 +248,15 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 					var base := lower_color if i >= 2 else _rocker_dust(lower[i], lower_color)
 					var sand := Color("#9d8b73") if i >= 2 else _rocker_dust(lower[i], Color("#9d8b73"))
 					tones[i] = _compact_lower_paint(lower[i].z, base, sand)
+					# Return the pressed wheel opening into shadow, rather
+					# than adding an extra plastic strip or changing the tire.
+					if i < 2:
+						var arch := absf(absf(lower[i].z) - 1.2) / ARCH_RADIUS
+						var recess := 1.0 - smoothstep(.47, 1.0, arch)
+						tones[i] = tones[i].lerp(Color("#393b33"), .78 * recess)
+						lower[i].x -= side * .029 * recess
+				low_a = lower[0]
+				low_b = lower[1]
 			if engraved_wagon:
 				# The parked touring wagon has a molded stone guard below its
 				# passenger belt. Taper it into the original end caps and
