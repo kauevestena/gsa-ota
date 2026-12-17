@@ -43,7 +43,8 @@ func _run() -> void:
 		if not _verify_delivery_window_gaskets():
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
-				not _verify_delivery_cargo_latch() or not _verify_delivery_steel_rims():
+				not _verify_delivery_cargo_latch() or not _verify_delivery_front_wipers() \
+				or not _verify_delivery_steel_rims():
 			return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -310,7 +311,7 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
@@ -363,7 +364,7 @@ func _verify_delivery_front_bumper() -> bool:
 		return _fail("The delivery van needs a folded loading tread in its original four rear bumper triangles.")
 	if triangle_count != 4 or corners != Vector2i.ONE:
 		return _fail("Expected four front bumper triangles with a tapered return at each fender.")
-	print("Delivery bumper: left and right returns, single surface, including four cargo latch triangles.")
+	print("Delivery bumper: left and right returns, single surface, including rear latch and paired wipers.")
 	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
 	print("GSA_OTA_DELIVERY_REAR_TREAD_PASS")
 	print("GSA_OTA_DELIVERY_GRILLE_RETURN_PASS")
@@ -520,6 +521,44 @@ func _verify_delivery_rear_panels() -> bool:
 	return true
 
 
+func _verify_delivery_front_wipers() -> bool:
+	var van := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var arrays := van.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var uv2 := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	van.free()
+	var counts := Vector4i.ZERO
+	for i in range(0, indices.size(), 3):
+		var hits := Vector2i.ZERO
+		var center_x := 0.0
+		for j in 3:
+			var k := indices[i + j]
+			var tone := colors[k].to_html(false)
+			if tone != "454c44" and tone != "2e3531":
+				continue
+			var p := vertices[k]
+			if p.y < 0.385 or p.y > 0.540 or absf(p.x) > 0.61 or p.z > -1.02 or p.z < -1.19 or \
+					normals[k].dot(Vector3(0, 0.605, -0.610).normalized()) < 0.999 or colors[k].a != 1.0 or \
+					not uv[k].is_equal_approx(Glass.SOLID_UV) or uv2[k] != Vector2.RIGHT:
+				return _fail("Wiper escaped the low windshield or its opaque sprung shell.")
+			hits[0 if tone == "454c44" else 1] += 1
+			center_x += p.x / 3.0
+		if hits == Vector2i(3, 0):
+			counts[0 if center_x < 0.0 else 2] += 1
+		elif hits == Vector2i(0, 3):
+			counts[1 if center_x < 0.0 else 3] += 1
+		elif hits != Vector2i.ZERO:
+			return _fail("A windshield wiper material leaked beyond a full triangle.")
+	if counts != Vector4i(2, 2, 2, 2):
+		return _fail("Expected one arm and blade on each side of the windshield.")
+	print("GSA_OTA_DELIVERY_FRONT_WIPERS_PASS paired arms and blades")
+	return true
+
+
 func _verify_delivery_cargo_latch() -> bool:
 	var van := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var arrays := van.mesh.surface_get_arrays(0)
@@ -561,9 +600,9 @@ func _verify_delivery_cargo_panels() -> bool:
 	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8) * 3:
 		body.free()
-		return _fail("Delivery panels left the single surface budget with four cargo latch triangles.")
+		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var vertex := data[Mesh.ARRAY_VERTEX] as PackedVector3Array

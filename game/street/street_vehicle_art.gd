@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527680
-const FLEET_BANK_PACKED_SIZE := 45633
-const FLEET_BANK_SHA256 := "56b04c4b3ffc46aaf8e78906d6c673cbbb39b82130ea4e961ac37913f19a8b4b"
+const FLEET_BANK_RAW_SIZE := 529120
+const FLEET_BANK_PACKED_SIZE := 45888
+const FLEET_BANK_SHA256 := "b4e298570ed342241aae225da5ba98b60fd998f2c93d9ac4eb2033dedf3f5298"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -473,6 +473,12 @@ func _delivery_cabin(cap_paint: Color) -> void:
 		var d := eave[edge]
 		if edge == 0:
 			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT, false, Vector2(-1.0, -1.0), 0, cap_paint, 0, true)
+			# Paired parked wipers near the cowl, not over the driver's sightline.
+			for pivot_x: float in [-0.225, 0.330]:
+				_delivery_front_wiper_strip(Vector2(pivot_x, 0.402), Vector2(pivot_x - 0.105, 0.505),
+					0.028, Vector2(a.y, a.z), Vector2(d.y, d.z), 0.011, Color("#454c44"))
+				_delivery_front_wiper_strip(Vector2(pivot_x - 0.355, 0.523), Vector2(pivot_x + 0.036, 0.492),
+					0.023, Vector2(a.y, a.z), Vector2(d.y, d.z), 0.014, Color("#2e3531"))
 		elif edge % 2 == 1:
 			# A single framed door window, then fully opaque cargo panels.
 			var low_front := a if edge == 1 else b
@@ -511,6 +517,16 @@ func _delivery_cabin(cap_paint: Color) -> void:
 			_quad(lever_low + right * 0.137 + bevel, lever_low + right * 0.284 + bevel,
 				lever_high + right * 0.284 + bevel, lever_high + right * 0.137 + bevel,
 				Color("#989386"), outward)
+
+
+func _delivery_front_wiper_strip(from: Vector2, to: Vector2, width: float,
+		rail: Vector2, eave: Vector2, proud: float, tone: Color) -> void:
+	var edge := (to - from).normalized().orthogonal() * width * 0.5
+	var points: Array[Vector3] = []
+	for point: Vector2 in [from - edge, to - edge, to + edge, from + edge]:
+		var depth := lerpf(rail.y, eave.y, inverse_lerp(rail.x, eave.x, point.y))
+		points.append(Vector3(point.x, point.y, depth - proud))
+	_quad(points[0], points[1], points[2], points[3], tone, Vector3.FORWARD)
 
 
 func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outward: Vector3) -> void:
