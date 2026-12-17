@@ -35,6 +35,11 @@ func _initialize() -> void:
 		_fail("The hatch needs dark caps on both center pillars only")
 		return
 	print("GSA_OTA_COMPACT_CENTER_POST_PASS")
+	if not _compact_wheel_arch_returns(rows[hatch]):
+		_fail("The compact's wheel returns lost their four inset painted crowns")
+		return
+	print("GSA_OTA_COMPACT_ARCH_RETURNS_PASS")
+
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
 	if not _sedan_backlight_seal(rows[sedan], sedan_paint):
@@ -92,6 +97,23 @@ func _compact_center_post(arrays: Array, paint: Color) -> bool:
 		elif matched != 0:
 			return false
 	return panels == Vector2i(4, 4)
+
+
+func _compact_wheel_arch_returns(arrays: Array) -> bool:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var seen := [false, false, false, false]
+	for i in points.size():
+		var p := points[i]
+		if roles[i] != Art.SHELL_TAG or absf(p.y - (Art.HUB_Y + Art.ARCH_RADIUS)) > .00001 \
+				or absf(absf(p.z) - Art.AXLES[1]) > .00001:
+			continue
+		var c := tones[i]
+		if absf(p.x) >= .787 and absf(p.x) <= .796 and c.r < .34 and c.g < .30 and c.b < .27:
+			seen[(0 if p.z < 0.0 else 2) + (0 if p.x < 0.0 else 1)] = true
+	return seen == [true, true, true, true] and faces.size() == 822 * 3
 
 
 func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:
