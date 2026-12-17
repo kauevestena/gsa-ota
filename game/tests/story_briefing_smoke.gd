@@ -10,6 +10,8 @@ const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
 const VIADUCT_FORM := "res://campaign/hist_07_viaduct_height_form.tscn"
+const VIADUCT_PANELS := "res://campaign/hist_07_viaduct_panel_lesson.tscn"
+const ViaductPanels := preload("res://science/viaduct_underside_panels.gd")
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
@@ -303,13 +305,14 @@ func _verify_regional_notes() -> bool:
 				return false
 		for button: BaseButton in regional.find_children("*", "BaseButton"):
 			if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing", "ViaductForm"]:
+					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing", "ViaductForm", "ViaductPanels"]:
 				_fail("Regional button clipped or offers a progression action: " + str(button.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
 				or not await _verify_rain_briefing(close) or not await _verify_serra_practice(close) \
 				or not await _verify_works_practice(close) \
-				or not await _verify_finale_briefing(close) or not await _verify_viaduct_form(close):
+				or not await _verify_finale_briefing(close) or not await _verify_viaduct_form(close) \
+				or not await _verify_viaduct_panel_lesson(close):
 			return false
 		await _tap(close)
 		if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -386,6 +389,73 @@ func _verify_viaduct_form(close: Key) -> bool:
 		_fail("Viaduct form should not create or replace campaign files.")
 		return false
 	print("GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves")
+	return true
+
+
+func _verify_viaduct_panel_lesson(close: Key) -> bool:
+	var suite: Variant = JSON.parse_string(FileAccess.get_file_as_string(ViaductPanels.DATA))
+	var truth: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/hist_07_viaduct_panel_expected.json"))
+	if not suite is Dictionary or not truth is Dictionary or suite.suite != ViaductPanels.SUITE \
+			or suite.suite != truth.suite or suite.cases.size() != 8:
+		_fail("Missing the original viaduct prepared panel cases.")
+		return false
+	for row: Dictionary in suite.cases:
+		var got := ViaductPanels.review(ViaductPanels.prepared_rows(row))
+		var want: Dictionary = truth.cases[row.id]
+		var difference: Variant = got.get("relative_rmse_m")
+		var reference: Variant = want.relative_rmse_m
+		var counts_match: bool = got.plane_counts.size() == want.plane_counts.size()
+		for i in got.plane_counts.size():
+			counts_match = counts_match and got.plane_counts[i] == int(want.plane_counts[i])
+		if not counts_match or got.absolute != want.absolute or got.relative != want.relative \
+				or got.relative_pair_count != want.relative_pair_count or ((difference == null) != (reference == null)) \
+				or (difference != null and absf(difference - reference) > 1e-12):
+			_fail("Viaduct panel case drifted: %s %s" % [row.id, str(got)])
+			return false
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for tick in 8:
+		await _tap(KEY_TAB)
+	var focus := root.gui_get_focus_owner()
+	if focus == null or focus.name != "ViaductPanels":
+		_fail("The underside lesson should follow the separate form.")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(VIADUCT_PANELS):
+		_fail("The underside panel lesson did not open.")
+		return false
+	var panel := current_scene.get_node("Center/Content")
+	var cases := [["Bias", "Pass", "0.000 m"], ["Opposite", "Pass", "Fail · 0.240 m"], ["Missing", "Pass", "Not enough evidence"]]
+	for case: Array in cases:
+		await _tap(KEY_TAB)
+		if not panel.get_node("Examples/" + case[0]).has_focus():
+			_fail("Unexpected viaduct lesson keyboard order.")
+			return false
+		await _tap(KEY_ENTER)
+		if not panel.get_node("Absolute").text.ends_with(case[1]) or not panel.get_node("Relative").text.contains(case[2]):
+			_fail("The absolute and relative results should be independent.")
+			return false
+		await process_frame
+		for child: Control in panel.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+				_fail("Clipped underside lesson: " + str(child.name))
+				return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var output := OS.get_environment("GSA_OTA_VIADUCT_PANEL_REVIEW")
+		if not output.is_empty():
+			root.get_texture().get_image().save_png(output.path_join("viaduct-panels.png"))
+	if close == KEY_ENTER:
+		await _tap(KEY_TAB)
+		if not panel.get_node("Back").has_focus():
+			_fail("Viaduct panel lesson Back must be reachable.")
+			return false
+	await _tap(close)
+	if not await _wait_for(REGIONAL) or files != DirAccess.get_files_at("user://") \
+			or directories != DirAccess.get_directories_at("user://"):
+		_fail("Prepared panel lesson should return without campaign writes.")
+		return false
+	print("GSA_OTA_VIADUCT_UNDERSIDE_LESSON_PASS 8 prepared cases, no delivery")
 	return true
 
 

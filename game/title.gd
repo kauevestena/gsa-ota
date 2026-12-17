@@ -27,7 +27,10 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		print("GSA_OTA_TITLE_READY")
-		get_tree().quit()
+		if OS.get_cmdline_user_args().has("--verify-viaduct-lesson"):
+			_verify_packaged_viaduct.call_deferred()
+		else:
+			get_tree().quit()
 	elif OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
 			load("res://street/street_torso_bank.gd").begin_boot_probe()
@@ -36,6 +39,33 @@ func _ready() -> void:
 		_open_street.call_deferred()
 	else:
 		_begin_title_idle()
+
+
+# Run only in the explicit package smoke. Exercise the shipped scene and data
+# together because loose source-tree JSON can hide a missing export include.
+func _verify_packaged_viaduct() -> void:
+	var lesson: PackedScene = load("res://campaign/hist_07_viaduct_panel_lesson.tscn")
+	if lesson == null:
+		push_error("Viaduct panel lesson is missing from the package")
+		get_tree().quit(1)
+		return
+	var probe := lesson.instantiate()
+	add_child(probe)
+	var content := probe.get_node("Center/Content")
+	for pair in [["Bias", "Pass · 0.000 m RMSE"], ["Opposite", "Fail · 0.240 m RMSE"],
+			["Missing", "Not enough evidence"]]:
+		var button: Button = content.get_node("Examples/" + pair[0])
+		if button.disabled:
+			push_error("Packaged viaduct panel example is unavailable: " + pair[0])
+			get_tree().quit(1)
+			return
+		button.pressed.emit()
+		if not content.get_node("Relative").text.ends_with(pair[1]):
+			push_error("Packaged viaduct panel example failed: " + pair[0])
+			get_tree().quit(1)
+			return
+	print("GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3")
+	get_tree().quit()
 
 
 func _begin_title_idle() -> void:

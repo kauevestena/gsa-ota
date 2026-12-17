@@ -1,5 +1,5 @@
 extends RefCounted
-## Original HIST-10 height metrics. Inputs are ordered, eligible Office returns.
+## Original prepared corridor height metrics. Inputs are ordered, eligible Office returns.
 ## Keep ENU and timestamps in scalar binary64, not Godot's Vector3.
 
 const ROAD_UP := 99.575
@@ -16,6 +16,10 @@ const EPS := 1e-12
 
 
 static func review(samples: Array) -> Dictionary:
+	return review_panels(samples, PANELS, ROAD_UP)
+
+
+static func review_panels(samples: Array, panels: Array, nominal_up: float) -> Dictionary:
 	var ids := {}
 	var keys := {}
 	var unique: Array[Dictionary] = []
@@ -34,11 +38,11 @@ static func review(samples: Array) -> Dictionary:
 	var plane_counts: Array[int] = []
 	var estimates: Array = []
 	var absolute := "passed"
-	for ref: Array in PANELS:
+	for ref: Array in panels:
 		var hits: int = 0
 		var square_sum := 0.0
 		for p in unique:
-			if _inside(p, ref):
+			if _inside(p, ref, nominal_up):
 				var residual: float = p.up - ref[2]
 				square_sum += residual * residual
 				hits += 1
@@ -49,17 +53,17 @@ static func review(samples: Array) -> Dictionary:
 		var panel_ids := {}
 		var up_sum := 0.0
 		for p: Dictionary in samples:
-			if _inside(p, ref) and not panel_ids.has(int(p.id)):
+			if _inside(p, ref, nominal_up) and not panel_ids.has(int(p.id)):
 				panel_ids[int(p.id)] = true
 				up_sum += p.up
 		estimates.append(up_sum / panel_ids.size() if panel_ids.size() >= 5 else null)
 	var out := {"plane_counts":plane_counts, "absolute":absolute, "relative":"insufficient_data",
 		"relative_pair_count":0, "relative_rmse_m":null}
 	var square_sum := 0.0
-	for i in range(PANELS.size() - 1):
+	for i in range(panels.size() - 1):
 		if estimates[i] == null or estimates[i + 1] == null:
 			return out
-		var residual: float = (estimates[i + 1] - estimates[i]) - (PANELS[i + 1][2] - PANELS[i][2])
+		var residual: float = (estimates[i + 1] - estimates[i]) - (panels[i + 1][2] - panels[i][2])
 		square_sum += residual * residual
 		out.relative_pair_count += 1
 	out.relative_rmse_m = sqrt(square_sum / out.relative_pair_count)
@@ -67,10 +71,10 @@ static func review(samples: Array) -> Dictionary:
 	return out
 
 
-static func _inside(p: Dictionary, ref: Array) -> bool:
+static func _inside(p: Dictionary, ref: Array, nominal_up: float) -> bool:
 	return p.east >= ref[0] - .8 and p.east <= ref[0] + .8 \
 		and p.north >= ref[1] - .8 and p.north <= ref[1] + .8 \
-		and p.up >= ROAD_UP - .4 and p.up <= ROAD_UP + .4
+		and p.up >= nominal_up - .4 and p.up <= nominal_up + .4
 
 
 static func _valid(p: Variant) -> bool:
