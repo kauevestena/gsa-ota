@@ -518,22 +518,28 @@ func _build_hatch_backlight(glass: StandardMaterial3D) -> void:
 		Vector2(-0.592, 0.646), Vector2(-0.509, 0.694), Vector2(0.509, 0.694), Vector2(0.592, 0.646)])
 	var normal := Vector3(0.0, 0.24, 0.448)
 	var seal := Color("#363d36")
-	for i in outside.size():
-		var next := (i + 1) % outside.size()
-		_rear_quad(_body_surface, _hatch_wiper_point(outside[i], 0.0),
-			_hatch_wiper_point(outside[next], 0.0), _hatch_wiper_point(inside[next], 0.003),
-			_hatch_wiper_point(inside[i], 0.003), seal.lightened(0.085) if i >= 4 else seal, normal)
 	var pane := SurfaceTool.new()
 	pane.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in outside.size():
+		var next := (i + 1) % outside.size()
+		_rear_quad(pane, _hatch_wiper_point(outside[i], 0.0),
+			_hatch_wiper_point(outside[next], 0.0), _hatch_wiper_point(inside[next], 0.0),
+			_hatch_wiper_point(inside[i], 0.0), seal.lightened(0.085) if i >= 4 else seal, normal)
 	for i in range(1, inside.size() - 1):
 		for point in [inside[0], inside[i], inside[i + 1]]:
-			pane.set_color(_glass_tone(point.y))
-			pane.add_vertex(_hatch_wiper_point(point, 0.003))
-	pane.generate_normals()
+			var tone := _glass_tone(point.y)
+			tone.a *= glass.albedo_color.a
+			pane.set_color(tone)
+			pane.set_normal(normal.normalized())
+			pane.add_vertex(_hatch_wiper_point(point, 0.0))
 	var backlight := MeshInstance3D.new()
 	backlight.name = "CabinPane2"
 	backlight.mesh = pane.commit()
-	backlight.material_override = glass
+	# Fully covered gasket faces and tinted glass share the old
+	# shadowless pane draw, leaving the opaque shell budget intact.
+	var finish := glass.duplicate() as StandardMaterial3D
+	finish.albedo_color.a = 1.0
+	backlight.material_override = finish
 	backlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(backlight)
 

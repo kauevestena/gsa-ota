@@ -26,36 +26,34 @@ func _reject(message: String) -> bool:
 
 func _verify_hatch_backlight(car: CharacterBody3D) -> bool:
 	var glass := car.get_node_or_null("CabinPane2") as MeshInstance3D
-	var shell := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
-	if glass == null or glass.mesh.get_surface_count() != 1 or shell.mesh.get_surface_count() != 1 \
-			or glass.material_override != car.get_node("CabinPane0").material_override:
-		return _reject("Rear glass must keep the existing opaque shell and transparent pane")
-	var pane := glass.mesh.get_faces()
-	if pane.size() != 18 or glass.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-		return _reject("The inset backlight needs six triangles in the original shadowless pass")
-	var perimeter: Dictionary[Vector3, bool] = {}
-	for p: Vector3 in pane:
+	if glass == null or glass.mesh.get_surface_count() != 1 \
+			or glass.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return _reject("Rear glass must retain its single shadowless pane draw")
+	var mat := glass.material_override as StandardMaterial3D
+	if mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or mat.albedo_color.a != 1.0:
+		return _reject("Rear glass uses vertex alpha for its original tint and an opaque gasket")
+	var arrays := glass.mesh.surface_get_arrays(0)
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	if vertices.size() != 66 or colors.size() != 66:
+		return _reject("Rear window must use sixteen gasket and six glass triangles in the same pass")
+	var gasket: Dictionary[Vector3, bool] = {}
+	var pane: Dictionary[Vector3, bool] = {}
+	for i in vertices.size():
+		var p := vertices[i]
 		var plane := lerpf(1.36, 1.12, inverse_lerp(0.278, 0.726, p.y))
-		if absf(p.z - plane - 0.003) > 0.0001 or absf(p.x) > 0.701 or p.y < 0.312 or p.y > 0.695:
-			return _reject("The inset pane must stay on the original hatch rake")
-		perimeter[p] = true
-	var sealed: Dictionary[Vector3, bool] = {}
-	var opaque := shell.mesh.get_faces()
-	var seal_faces := 0
-	for i in range(0, opaque.size(), 3):
-		var on_plane := true
-		var touching := false
-		for corner in 3:
-			var p := opaque[i + corner]
-			on_plane = on_plane and p.z > 1.11 and p.y >= 0.277 and p.y <= 0.727 and \
-				absf(p.z - lerpf(1.36, 1.12, inverse_lerp(0.278, 0.726, p.y))) < 0.0031
-			touching = touching or perimeter.has(p)
-		if on_plane and touching:
-			seal_faces += 1
-			for corner in 3:
-				if perimeter.has(opaque[i + corner]):
-					sealed[opaque[i + corner]] = true
-	if perimeter.size() != 8 or sealed.size() != 8 or seal_faces != 16:
-		return _reject("The opaque seal must join all eight glass corners without a new surface")
+		if absf(p.z - plane) > 0.0001 or absf(p.x) > 0.761 or p.y < 0.277 or p.y > 0.727:
+			return _reject("Rear window must stay on the original hatch rake and stamping")
+		if i < 48 and colors[i].a > 0.99:
+			gasket[p] = true
+		elif i >= 48 and colors[i].a > 0.22 and colors[i].a < 0.43:
+			pane[p] = true
+		else:
+			return _reject("Backlight alpha must separate solid rubber and original tinted glass")
+	for p in pane:
+		if not gasket.has(p):
+			return _reject("Seal must join every corner of the inset glass")
+	if pane.size() != 8 or gasket.size() != 16:
+		return _reject("Rear window requires a closed eight-corner glazing gasket")
 	print("GSA_OTA_SURVEY_BACKLIGHT_SEAL_PASS")
 	return true
