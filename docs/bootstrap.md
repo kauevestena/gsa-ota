@@ -85,3 +85,10 @@ The standalone windowed X11 Compatibility path can keep the last displayed Scout
 ## Ghost Construction Office practice
 
 From **Story briefing → Regional landmarks**, open **Practise the Ghost Construction Office review**. Compare two surveys with the same aggregate coverage, then an Office-only batch with a protected field upload. The [original prepared-evidence reference](https://github.com/kauevestena/gsa-spec/blob/85da9f5dedb9186f243b72b9f3bd77125508299a/specs/hist-10-works-delivery-conformance.md) supplies the cases. The interface cannot start HIST-10, write campaign saves, issue payments or affect fleet eligibility.
+
+The Ghost Construction numerical geometry in `game/science/port_works_geometry.gd`
+uses the [original GSA worksite](https://github.com/kauevestena/gsa/blob/bb4b6fc15fde66c893e6b1059a47b3425388e0f4/src/Gsa.Core/World/PortWorksSurvey.cs)
+and the [shared geometry fixtures](https://github.com/kauevestena/gsa-spec/tree/1c7573cab350d82a91e25497c2aaf70538a2f0d9/fixtures/hist-10-works-geometry/0.1.0)
+without updating the main survey suite pin. Its tests cover directed station order,
+first-wins ties, three-dimensional pad membership and lane limits. This reference
+does not place a route, estimate a pose from ranges, or unlock a mission.
