@@ -1,0 +1,159 @@
+{
+  "suite": "hist-10-works-range/0.1.0",
+  "cases": {
+    "south-eastbound": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 3,
+        "front": {
+          "origin": 5.813207781501536,
+          "east": 2.0528787874866445,
+          "north": 10.4060424801737,
+          "up": 7.241015215808567
+        },
+        "rear": {
+          "origin": 4.2592501138752175,
+          "east": 1.1522948156600106,
+          "north": 9.622452718726901,
+          "up": 6.0652350503879084
+        }
+      },
+      "solve": {
+        "position_enu_m": [
+          500254.8995313491,
+          7401361.099431585,
+          99.94970116696443
+        ],
+        "heading_rad": 0.001729582546574976,
+        "time_s": 4.0
+      }
+    },
+    "east-northbound": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 13,
+        "front": {
+          "origin": 3.3282026392308484,
+          "east": 5.853196181379653,
+          "north": 4.495263323047736,
+          "up": 5.324858465879872
+        },
+        "rear": {
+          "origin": 4.885111634159986,
+          "east": 6.862607886639949,
+          "north": 2.94496567037564,
+          "up": 6.414353058960319
+        }
+      },
+      "solve": {
+        "position_enu_m": [
+          500319.0991222464,
+          7401386.000623903,
+          100.1202003524589
+        ],
+        "heading_rad": 1.567038943213455,
+        "time_s": 12.5
+      }
+    },
+    "north-westbound": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 22,
+        "front": {
+          "origin": 4.904156153712451,
+          "east": 8.859185232386046,
+          "north": 8.152558685823278,
+          "up": 6.347608207249361
+        },
+        "rear": {
+          "origin": 3.35150291836789,
+          "east": 7.266852709364715,
+          "north": 7.343064790530885,
+          "up": 5.241841232687499
+        }
+      },
+      "solve": {
+        "position_enu_m": [
+          500295.9994380069,
+          7401458.999391258,
+          100.24964312064887
+        ],
+        "heading_rad": -3.1303560554567564,
+        "time_s": 24.25
+      }
+    },
+    "west-southbound": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 33,
+        "front": {
+          "origin": 3.3536487116469833,
+          "east": 4.384897289328287,
+          "north": 10.84691931356791,
+          "up": 5.204580516691394
+        },
+        "rear": {
+          "origin": 4.90161108476696,
+          "east": 5.661407307938256,
+          "north": 12.440654155118404,
+          "up": 6.313680152557569
+        }
+      },
+      "solve": {
+        "position_enu_m": [
+          500220.99961837265,
+          7401434.0010784045,
+          100.30015846774492
+        ],
+        "heading_rad": -1.5672535107934846,
+        "time_s": 40.75
+      }
+    },
+    "station-tie": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 0,
+        "front": {
+          "origin": 5.7965431937553245,
+          "east": 1.8032480995397187,
+          "north": 9.651286522616232,
+          "up": 7.144490050496148
+        },
+        "rear": {
+          "origin": 4.213497573505847,
+          "east": 0.30028846007772414,
+          "north": 8.586556493072129,
+          "up": 5.931899020906051
+        }
+      },
+      "solve": {
+        "position_enu_m": [
+          500225.0007248707,
+          7401360.000092406,
+          100.10014442019664
+        ],
+        "heading_rad": 0.14713868102645153,
+        "time_s": 5.0
+      }
+    },
+    "geometry-consistency-outside-lane": {
+      "observation": {
+        "corridor": "port_clandestine_perimeter",
+        "station": 3,
+        "front": {
+          "origin": 6.993173745832487,
+          "east": 4.39407822742962,
+          "north": 12.965922036478663,
+          "up": 8.21817568975601
+        },
+        "rear": {
+          "origin": 5.709657132354322,
+          "east": 3.976522473426329,
+          "north": 12.269402865299574,
+          "up": 7.158382333191337
+        }
+      },
+      "solve": null
+    }
+  }
+}

@@ -92,3 +92,9 @@ and the [shared geometry fixtures](https://github.com/kauevestena/gsa-spec/tree/
 without updating the main survey suite pin. Its tests cover directed station order,
 first-wins ties, three-dimensional pad membership and lane limits. This reference
 does not place a route, estimate a pose from ranges, or unlock a mission.
+
+The companion `game/science/port_works_ranges.gd` replays the [original
+range-only worksite positioning reference](https://github.com/kauevestena/gsa-spec/blob/1c7573cab350d82a91e25497c2aaf70538a2f0d9/specs/hist-10-works-range-reference.md).
+Its test generates deterministic front and rear ranges separately from the Office
+solve, which receives only the recorded station and ranges. This reference does
+not georeference a live capture or place the worksite in OTA.
