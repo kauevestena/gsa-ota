@@ -2563,7 +2563,7 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 					return false
 			elif sleeve.material_override != dock_surface:
 				return _fail("Both dock crew sleeves should share one sleeve texture")
-		var rolled := model.surveyor or model.outfit_id == "quilted vest"
+		var rolled := model.surveyor or model.outfit_id == "quilted vest" or (model.outfit_id == "work jacket" and side == 0)
 		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if rolled else -0.457)
 		var cuff_bone := 0 if short else 1
 		var fabric_ring := _cuff_edge(sleeve, cuff, cuff_bone)
@@ -2588,6 +2588,8 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
 		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
 			return false
+	if model.outfit_id == "work jacket":
+		print("GSA_OTA_WORK_COAT_ONE_CUFF_PASS")
 	return true
 
 
