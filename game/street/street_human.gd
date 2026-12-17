@@ -403,7 +403,8 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	rig.add_bone("ShoulderSeam")
 	var short := not surveyor and variant == 2
-	var rolled := surveyor or variant == 4
+	# A working coat has one sleeve pushed back away from the palm.
+	var rolled := surveyor or variant == 4 or (outfit_id == "work jacket" and side < 0.0)
 
 	var sleeve_key := Vector4i(int(short), int(rolled), int(track), int(track and side < 0.0))
 	if not _sleeve_samples.has(sleeve_key):
