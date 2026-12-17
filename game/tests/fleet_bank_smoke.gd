@@ -29,6 +29,12 @@ func _initialize() -> void:
 		if var_to_bytes(source) != var_to_bytes(rows[key]) or not _exact_fresh_car(key, source) or Art._fleet_bank.has(key):
 			_fail("Stock bodywork, mesh ownership or one-time consumption changed")
 			return
+	var sedan_paint := Color("#667782")
+	var sedan := [Art.Style.SEDAN, sedan_paint, false]
+	if not _sedan_backlight_seal(rows[sedan], sedan_paint):
+		_fail("The sedan needs opaque rubber on the two backlight sides and header only")
+		return
+	print("GSA_OTA_SEDAN_BACKLIGHT_SEAL_PASS")
 	var depot := [Art.Style.WAGON, Color("#826f58"), true]
 	if not _depot_wagon_rim(rows[depot]):
 		_fail("The parked estate needs four inset, painted hub dishes on the existing rim triangles")
@@ -47,6 +53,37 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var rubber := Color("#414748").lerp(paint, 0.15)
+	var counts := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var matched := Vector2i.ZERO
+		for j in 3:
+			var index := indices[i + j]
+			var color := colors[index]
+			if color.is_equal_approx(rubber):
+				matched.x += 1
+			elif color.is_equal_approx(rubber.lightened(0.047)):
+				matched.y += 1
+			else:
+				continue
+			var point := positions[index]
+			if not uv[index].is_equal_approx(Art.Glass.SOLID_UV) or color.a != 1.0 \
+					or point.z < 0.739 or point.z > 1.291 or point.y < 0.273 or point.y > 0.666:
+				return false
+		if matched == Vector2i(3, 0):
+			counts.x += 1
+		elif matched == Vector2i(0, 3):
+			counts.y += 1
+		elif matched != Vector2i.ZERO:
+			return false
+	return counts == Vector2i(4, 2)
 
 
 func _depot_wagon_rim(arrays: Array) -> bool:
