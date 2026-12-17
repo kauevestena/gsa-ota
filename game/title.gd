@@ -65,6 +65,22 @@ func _verify_packaged_viaduct() -> void:
 			get_tree().quit(1)
 			return
 	print("GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3")
+	var grid_lesson: PackedScene = load("res://campaign/hist_07_viaduct_grid_lesson.tscn")
+	if grid_lesson == null:
+		push_error("Viaduct coverage lesson is missing from the package")
+		get_tree().quit(1)
+		return
+	probe.hide()
+	var grid_probe := grid_lesson.instantiate()
+	add_child(grid_probe)
+	var grid_content := grid_probe.get_node("Center/Content")
+	grid_content.get_node("Examples/Sparse").pressed.emit()
+	if not grid_content.get_node("Coverage").text.contains("89/100") or \
+			not grid_content.get_node("Density").text.contains("5.0000"):
+		push_error("Packaged viaduct coverage lesson failed on the equal-count case")
+		get_tree().quit(1)
+		return
+	print("GSA_OTA_PACKAGED_VIADUCT_GRID_PASS")
 	get_tree().quit()
 
 

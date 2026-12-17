@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_07_viaduct_grid_lesson.gd" id="1"]
+
+[node name="ViaductGridLesson" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(660, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 29
+text = "HIST-07 · Viaduct underside coverage"
+
+[node name="Intro" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "At least 90 of 100 cells need 20 returns or more. The 400 m² strip must also average at least 5 returns/m²."
+
+[node name="Examples" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Exact" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "2,000 over 90 cells"
+
+[node name="Sparse" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "2,000 over 89 cells"
+
+[node name="LowMean" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "1,999 over 90 cells"
+
+[node name="GridLegend" type="Label" parent="Center/Content"]
+layout_mode = 2
+text = "West → East · North row on top · Striped = under 20 returns"
+
+[node name="Grid" type="VBoxContainer" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Coverage" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Density" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Result" type="Label" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to underside panels"

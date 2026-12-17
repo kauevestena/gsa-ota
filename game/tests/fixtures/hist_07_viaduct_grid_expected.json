@@ -1,0 +1,12 @@
+{
+  "suite": "hist-07-underside-grid/0.1.0",
+  "area_m2": 400,
+  "total_cells": 100,
+  "edge_cells": [[0,0], [1,1], [49,1], [49,0], null, null, null, null],
+  "cases": {
+    "both-exact": {"count": 2000, "covered": 90, "mean_density": 5, "coverage_passed": true, "density_passed": true, "first_gap": [40,1], "last_gap": [49,1]},
+    "coverage-short-same-count": {"count": 2000, "covered": 89, "mean_density": 5, "coverage_passed": false, "density_passed": true, "first_gap": [39,1], "last_gap": [49,1]},
+    "mean-short-exact-coverage": {"count": 1999, "covered": 90, "mean_density": 4.9975, "coverage_passed": true, "density_passed": false, "first_gap": [40,1], "last_gap": [49,1]},
+    "dense-end-does-not-fill-gap": {"count": 2000, "covered": 89, "mean_density": 5, "coverage_passed": false, "density_passed": true, "first_gap": [38,1], "last_gap": [48,1]}
+  }
+}
