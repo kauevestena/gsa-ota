@@ -2707,7 +2707,7 @@ func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: Pa
 		var inside_q := Vector3(0.88 * q.x, q.y - 0.003, q.z * 0.88)
 		_hair_triangle(shape, q, p, inside_p, Vector2(right, 0), Vector2(left, 0), Vector2(left, 0))
 		_hair_triangle(shape, q, inside_p, inside_q, Vector2(right, 0), Vector2(left, 0), Vector2(right, 0))
-	var tip := Vector3(-0.025 if style == 1 else 0.0, rings[last].x + 0.001, rings[last].w)
+	var tip := Vector3(-0.025 if style == 1 else 0.0, rings[last].x + (0.013 if style == 1 else 0.001), rings[last].w)
 	for side in sides:
 		var left := float(side) / sides
 		var right := float(side + 1) / sides
@@ -2802,6 +2802,17 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
+		# A soft, one-sided wave around the part, distinct from the
+		# shorn and knit silhouettes. Leave the fitted hairline alone.
+		var side_sweep := pow(maxf(0.0, -cos(theta + 0.20)), 2.2)
+		if row == 2:
+			point.x -= 0.012 * side_sweep
+			point.y += 0.027 * side_sweep
+		elif row == 3:
+			point.x -= 0.014 * side_sweep
+			point.y += 0.023 * side_sweep
+		elif row == 4:
+			point.y += 0.012
 	elif style == 2:
 		var front := maxf(0.0, -sin(theta))
 		var curl_angle := theta + 0.09 * sin(2.0 * theta + 0.4) + 0.045 * row

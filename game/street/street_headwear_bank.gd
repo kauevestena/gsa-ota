@@ -5,9 +5,9 @@ extends RefCounted
 const PATH := "res://street/headwear_samples.zst"
 const VERSION := "GSA_STREET_HEADWEAR_V1"
 const RAW_BYTES := 103956
-const BYTES := 41789
-const CHECKSUM := "7bf4f23661621d2ebbe4f2668fe34faf456d56f3926908f94aa72266912c0e56"
-const PRODUCER := "58ad67e1afc78e954f933970ebe835c21cf71174f706e33547afe2c59f4719aa"
+const BYTES := 41793
+const CHECKSUM := "680b5862bc25baac5c5522c5d751a67a5152f1d69b925203140695669941f696"
+const PRODUCER := "e685c62c8c5cae2b27518a5c01e1e19b1ccb9088140215579bfc6b2a6f8f1c92"
 const SHELLS := 4
 const CAPS := 2
 const MAPS := 4

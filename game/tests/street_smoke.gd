@@ -1139,8 +1139,18 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			for point: Vector3 in points:
 				if point.x > 0.044 and point.x < 0.067 and point.z < -0.047:
 					front_temple = minf(front_temple, point.y)
-			shaped = summit.x < -0.012 and high.y > 0.24 and high.y < 0.246 and \
-				silver.get_luminance() > 0.42 and front_temple > 0.141 and front_temple < 0.171
+			var swept_side := -INF
+			var opposite_side := -INF
+			for point: Vector3 in points:
+				if point.x < -0.050:
+					swept_side = maxf(swept_side, point.y)
+				elif point.x > 0.025:
+					opposite_side = maxf(opposite_side, point.y)
+			shaped = summit.x < -0.012 and high.y >= 0.254 and high.y < 0.265 and \
+				swept_side - opposite_side > 0.015 and silver.get_luminance() > 0.42 and \
+				front_temple > 0.141 and front_temple < 0.171
+			if shaped:
+				print("GSA_OTA_SILVER_SIDE_SWEEP_PASS %.1f mm" % (1000.0 * (swept_side - opposite_side)))
 			print("Older resident crown: %.1f mm temple, %.1f mm height, %.2f luminance" % \
 				[front_temple * 1000.0, high.y * 1000.0, silver.get_luminance()])
 		2:
