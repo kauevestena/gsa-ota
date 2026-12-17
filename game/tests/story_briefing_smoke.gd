@@ -368,6 +368,52 @@ func _verify_works_practice(close: Key) -> bool:
 		if not output.is_empty():
 			root.get_texture().get_image().save_png(output.path_join("works-practice.png"))
 	await _tap(KEY_TAB)
+	if not page.get_node("HeightChecks").has_focus():
+		_fail("Height checks must be reachable after the Office examples")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(Works.HEIGHTS):
+		_fail("The optional height-check comparison did not open")
+		return false
+	var heights := current_scene.get_node("Center/Content")
+	if not heights.get_node("Back").has_focus():
+		_fail("Height checks must start at Back")
+		return false
+	await _tap(KEY_TAB)
+	if not heights.get_node("Examples/Bias").has_focus():
+		_fail("Height bias example is not keyboard reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not heights.get_node("Absolute").text.ends_with("Fail") or \
+			not heights.get_node("Relative").text.contains("Pass · 0.000 m"):
+		_fail("A common height bias should fail only the absolute check")
+		return false
+	await _tap(KEY_TAB)
+	if not heights.get_node("Examples/Missing").has_focus():
+		_fail("Missing evidence example is not keyboard reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not heights.get_node("Absolute").text.ends_with("Pass") or \
+			not heights.get_node("Relative").text.ends_with("Not enough evidence") or \
+			not heights.get_node("Counts").text.contains("North 4"):
+		_fail("Four north returns should leave adjacent differences unverified")
+		return false
+	await process_frame
+	for child: Control in heights.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+			_fail("Height lesson item outside the viewport: " + str(child.name))
+			return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var output := OS.get_environment("GSA_OTA_WORKS_PRACTICE_REVIEW")
+		if not output.is_empty():
+			root.get_texture().get_image().save_png(output.path_join("works-height-practice.png"))
+	await _tap(KEY_TAB)
+	await _tap(close)
+	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Height checks did not return to Office Back")
+		return false
+	print("GSA_OTA_PORT_WORKS_HEIGHT_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Worksite practice did not restore regional Back focus")
