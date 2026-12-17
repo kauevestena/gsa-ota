@@ -18,7 +18,7 @@ func make_van() -> StaticBody3D:
 		_cargo_shell()
 		_van_ends()
 		for side: float in [-1.0, 1.0]:
-			_side_mirror(side, false, true)
+			_utility_mirror(side)
 			for axle in AXLES:
 				_wheel(side, axle, false, true)
 		_surface.index()
@@ -44,6 +44,31 @@ func make_van() -> StaticBody3D:
 	collider.position.y = FOOTPRINT.y * 0.5 - 0.67
 	van.add_child(collider)
 	return van
+
+
+func _utility_mirror(side: float) -> void:
+	# The work van uses tall rectangular mirrors, not the lower wagon
+	# pods. Keep the same opaque batch and narrower than the wheel envelope.
+	var out := Vector3.RIGHT * side
+	var near := 0.806 * side
+	var far := 0.930 * side
+	var housing := Color("#3f4540")
+	var face := Color("#747e75")
+	var fo := PackedVector3Array([Vector3(near, 0.336, -0.976), Vector3(far, 0.350, -0.965),
+		Vector3(far, 0.488, -0.957), Vector3(near, 0.502, -0.969)])
+	var aft := PackedVector3Array([Vector3(near, 0.327, -0.894), Vector3(far, 0.341, -0.881),
+		Vector3(far, 0.495, -0.884), Vector3(near, 0.507, -0.899)])
+	_quad(fo[0], fo[1], fo[2], fo[3], housing, Vector3.FORWARD)
+	_quad(aft[0], aft[1], aft[2], aft[3], face, Vector3.BACK)
+	_quad(fo[1], aft[1], aft[2], fo[2], housing, out)
+	_quad(fo[3], fo[2], aft[2], aft[3], housing.lightened(0.10), Vector3.UP)
+	_quad(aft[0], aft[1], fo[1], fo[0], TRIM, Vector3.DOWN)
+	_quad(fo[0], fo[3], aft[3], aft[0], housing.darkened(0.14), -out)
+	var stem := 0.744 * side
+	_quad(Vector3(stem, 0.304, -0.892), Vector3(near, 0.358, -0.944),
+		Vector3(near, 0.358, -0.904), Vector3(stem, 0.304, -0.852), TRIM, Vector3.UP)
+	_quad(Vector3(stem, 0.297, -0.891), Vector3(near, 0.349, -0.938),
+		Vector3(near, 0.349, -0.909), Vector3(stem, 0.297, -0.852), TRIM, Vector3.DOWN)
 
 
 func _cargo_shell() -> void:
