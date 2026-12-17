@@ -980,13 +980,13 @@ func _shape_quilt_panels(rings: Array[Vector4], weights: PackedFloat32Array) -> 
 # the back padding nests into the cloth, leaving the rounded lip readable.
 func _commuter_satchel() -> void:
 	var rings: Array[Vector4] = [
-		Vector4(0.941, 0.047, 0.012, -0.010),
-		Vector4(0.952, 0.066, 0.020, -0.018),
+		Vector4(0.914, 0.041, 0.011, -0.009),
+		Vector4(0.928, 0.064, 0.020, -0.018),
 		Vector4(0.982, 0.073, 0.025, -0.020),
 		Vector4(1.021, 0.073, 0.022, -0.016),
 		Vector4(1.027, 0.077, 0.026, -0.018),
-		Vector4(1.063, 0.065, 0.024, -0.011),
-		Vector4(1.073, 0.053, 0.015, -0.006),
+		Vector4(1.076, 0.065, 0.024, -0.011),
+		Vector4(1.088, 0.050, 0.015, -0.006),
 	]
 	# Let the filled canvas bow out under the turned edge.
 	rings[1].y += 0.008
@@ -997,7 +997,7 @@ func _commuter_satchel() -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Worn canvas has a lighter turned edge, not a glossy pouch.
-	var color := Color("#8b6d54")
+	var color := Color("#79614d")
 	var faces := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
 		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
 	for row in rings.size() - 1:
@@ -1009,9 +1009,9 @@ func _commuter_satchel() -> void:
 				var lift := 0.05 * maxf(-sin(angle), 0.0)
 				var tone := color.lightened(rim + lift)
 				var face := maxf(-sin(angle), 0.0)
-				var flap: float = [0.0, 0.0, 0.0, 0.06, 0.76, 0.72, 0.56][layer]
-				tone = tone.lerp(Color("#a28769"), flap * face)
-				surface.set_color(tone.darkened(0.16 if layer in [0, 3] else 0.0))
+				var flap: float = [0.0, 0.0, 0.0, 0.02, 1.0, 0.98, 0.64][layer]
+				tone = tone.lerp(Color("#c0a17a"), flap * face)
+				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
 				_limb_weights(surface, bone_blend[layer])
 				surface.add_vertex(_satchel_point(rings[layer], angle))
 	for row in [0, rings.size() - 1]:
