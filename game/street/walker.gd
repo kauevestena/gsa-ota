@@ -32,6 +32,8 @@ const AIR_SHOE_DEBT := 0.165
 const PACE_RELEASE_EDGE_TRAVEL := 0.154
 const PACE_RELEASE_HEEL := Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)
 const PACE_RELEASE_TOE := Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)
+# Finish a sharp walk's existing foot plant before dropping the display guard.
+var _turn_contact_window := 0.0
 var _presented_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _presented_pace_cut := false
 
@@ -101,6 +103,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_turn_contact_window = 0.0
 	_clear_wall_arm()
 	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
@@ -136,6 +139,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_turn_contact_window = 0.0
 	_clear_wall_arm()
 	_clear_field_idle()
 	_avatar.clear_cut_air_shoes()
@@ -331,7 +335,52 @@ func _physics_process(delta: float) -> void:
 		_presented_pace_cut = _show_quick_pace_release() or _presented_pace_cut
 	else:
 		_presented_pace_cut = false
+	if target_mix == 1.0 and _relaxed_mix >= 0.99 and is_on_floor() and not is_on_wall():
+		if moving and absf(angle_difference(before_facing, travel_heading)) > 2.2:
+			_turn_contact_window = 0.62
+		elif _turn_contact_window > 0.0:
+			_turn_contact_window = maxf(0.0, _turn_contact_window - delta)
+		if _turn_contact_window > 0.0:
+			_show_grounded_turn_sole()
+	else:
+		_turn_contact_window = 0.0
 	_update_field_idle(delta, moving)
+
+
+# Presentation only: leave collision, foot plants and travel untouched.
+# Check the road under both contact edges; ignore steep or discontinuous hits.
+func _show_grounded_turn_sole() -> void:
+	if get_floor_normal().dot(Vector3.UP) < 0.98:
+		return
+	var floor_y := _avatar.global_position.y
+	var state := get_world_3d().direct_space_state
+	for side in 2:
+		if _avatar._cut_display[side] or _avatar._display_heel_side == side:
+			continue
+		var pose := _avatar._shoes[side].global_transform
+		var heel := pose * PACE_RELEASE_HEEL
+		var toe := pose * PACE_RELEASE_TOE
+		var lowest := minf(heel.y, toe.y)
+		if lowest > floor_y + 0.006 or lowest < floor_y - 0.070:
+			continue
+		var heel_y := _sole_floor(state, heel, floor_y)
+		var toe_y := _sole_floor(state, toe, floor_y)
+		if not is_finite(heel_y) or not is_finite(toe_y) or absf(heel_y - toe_y) > 0.018:
+			continue
+		var lift := maxf(heel_y - heel.y, toe_y - toe.y)
+		if lift > 0.001 and lift <= 0.060:
+			pose.origin.y += lift
+			_avatar.show_cut_releasing_shoe(side, pose)
+
+
+func _sole_floor(state: PhysicsDirectSpaceState3D, edge: Vector3, ground: float) -> float:
+	var start := Vector3(edge.x, ground + 0.080, edge.z)
+	var end := Vector3(edge.x, ground - 0.080, edge.z)
+	var query := PhysicsRayQueryParameters3D.create(start, end, collision_mask, [get_rid()])
+	var hit := state.intersect_ray(query)
+	if hit.is_empty() or hit.normal.dot(Vector3.UP) < 0.98 or absf(hit.position.y - ground) > 0.018:
+		return INF
+	return hit.position.y
 
 
 func _show_turn_look(heading: float, before_facing: float, turning_on_clear_ground: bool, delta: float) -> void:
