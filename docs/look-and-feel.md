@@ -183,3 +183,5 @@ Carry a muted dark drip edge under the parked panel van's roof bevel, above its 
 During a relaxed on-foot walk, keep the surveyor's eyes steadier than the swaying shoulders without locking the head rigidly. The small opposite roll should fade with the walking blend or an active turn, without changing gaze intent, planted shoes, travel, camera, or boarding.
 
 Set the moving delivery van's sealed-beam lenses into a softly worn charcoal panel. Retain the unlit amber signal positions, the short cab, and the original light and bumper geometry. The brighter lip should read in the ordinary oncoming street view without adding another material or light.
+
+Set the moving delivery van’s windshield into a muted rubber edge. Use the original pressed cowl, pillars and header; preserve the glass, cabin silhouette, atlas and collision.

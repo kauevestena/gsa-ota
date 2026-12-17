@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45525
-const FLEET_BANK_SHA256 := "2a16dc398ab057b26dfb223e2a3225c0e40c8d644087810c41107d4439985f72"
+const FLEET_BANK_RAW_SIZE := 527184
+const FLEET_BANK_PACKED_SIZE := 45524
+const FLEET_BANK_SHA256 := "be4476292c3fb978091990570311aa205b143b397d943fbefe379a0589b3206c"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -846,17 +846,23 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	if delivery_cowl:
 		# Commercial cab: a body-coloured stamped cowl rises to the
 		# dark glass joint while leaving the van's outer shell untouched.
-		var joint := rim_paint.lerp(TRIM, 0.38)
+		# The folded steel meets a muted rubber edge around the glass.
+		# Keep the original eight frame triangles, opening, and glass UVs.
+		var joint := rim_paint.lerp(Color("#343a34"), 0.67)
 		var apron := rim_paint.darkened(0.09)
+		var header := rim_paint.lightened(0.047)
 		_tinted_quad([a, b, lower_b, lower_a], PackedColorArray([apron, apron, joint, joint]), outward)
+		_tinted_quad([a, lower_a, upper_a, d], PackedColorArray([rim_paint, joint, joint, header]), outward)
+		_tinted_quad([lower_b, b, c, upper_b], PackedColorArray([joint, rim_paint, header, joint]), outward)
+		_tinted_quad([upper_a, upper_b, c, d], PackedColorArray([joint, joint, header, header]), outward)
 	else:
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
-	# The compact's shared center pillar is satin black. Its outer
-	# pillars and glass opening keep their original paint and shape.
-	var post_tone := Color("#414641").lerp(rim_paint, 0.17)
-	_quad(a, lower_a, upper_a, d, post_tone if compact_post_end < 0 else rim_paint, outward)
-	_quad(lower_b, b, c, upper_b, post_tone if compact_post_end > 0 else rim_paint, outward)
-	_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
+		# The compact's shared center pillar is satin black. Its outer
+		# pillars and glass opening keep their original paint and shape.
+		var post_tone := Color("#414641").lerp(rim_paint, 0.17)
+		_quad(a, lower_a, upper_a, d, post_tone if compact_post_end < 0 else rim_paint, outward)
+		_quad(lower_b, b, c, upper_b, post_tone if compact_post_end > 0 else rim_paint, outward)
+		_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
 	var ta := Glass.texcoord(pane, Vector2(0, 1), mirror)
 	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
 	var tc := Glass.texcoord(pane, Vector2(1, 0), mirror)
