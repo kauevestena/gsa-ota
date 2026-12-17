@@ -8,7 +8,8 @@ const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
 # Four extra triangles belong to the hatchback amber returns; separate
 # checks pin the sedan roof crown and the original glass joins.
 const HATCH_CORNER_TRIANGLES := 4
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES, 788]
+const HATCH_RELEASE_TRIANGLES := 4
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES, 788]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -696,7 +697,8 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
 			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body) or
-			not _verify_compact_rear_wiper(body) or not _verify_hatch_rear_apron(body)):
+			not _verify_compact_rear_wiper(body) or not _verify_hatch_rear_apron(body)
+			or not _verify_hatch_release(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -1066,6 +1068,26 @@ func _verify_sedan_tail_panel(body: MeshInstance3D) -> bool:
 		return _fail("The notchback needs a shallow two-tone surround between the tail lamps.")
 	print("Sedan rear: four opaque inset triangles between the lamps.")
 	print("GSA_OTA_SEDAN_TAIL_PANEL_PASS")
+	return true
+
+
+func _verify_hatch_release(body: MeshInstance3D) -> bool:
+	var faces := body.mesh.get_faces()
+	var outside := 0
+	var inside := 0
+	for i in range(0, faces.size(), 3):
+		var on_release := true
+		for v in [faces[i], faces[i + 1], faces[i + 2]]:
+			on_release = on_release and absf(v.x) <= 0.164 and v.y >= 0.134 and v.y <= 0.187
+		if not on_release:
+			continue
+		if absf(faces[i].z - 1.831) < 0.0001:
+			outside += 1
+		if absf(faces[i].z - 1.833) < 0.0001:
+			inside += 1
+	if outside != 2 or inside != 2:
+		return _fail("The compact release needs two panels above the plate, away from the glass and lights.")
+	print("GSA_OTA_HATCH_RELEASE_PASS 4")
 	return true
 
 
