@@ -5,7 +5,7 @@ const EDGE_HEEL := Vector3(0.0, -Human.SOLE_HEIGHT, 0.069)
 const EDGE_TOE := Vector3(0.0, -Human.SOLE_HEIGHT, -0.183)
 
 func _run() -> void:
-	for scenario: String in ["ordinary", "diagonal", "reverse", "quarter", "stop", "steep"]:
+	for scenario: String in ["ordinary", "diagonal", "reverse", "quarter", "stop", "steep", "release_left", "release_right"]:
 		change_scene_to_file("res://Title.tscn")
 		await scene_changed
 		var start: Button = current_scene.get_node("Center/Content/Street")
@@ -35,7 +35,9 @@ func _run() -> void:
 				await physics_frame
 		_key(KEY_SHIFT, true)
 		_key(KEY_W, true)
-		for i in 55:
+		var release_side := 0 if scenario == "release_left" else (1 if scenario == "release_right" else -1)
+		var runup := 49 if release_side == 0 else (67 if release_side == 1 else 55)
+		for i in runup:
 			await physics_frame
 		_key(KEY_W, false)
 		var next := KEY_W if scenario == "ordinary" else KEY_S
@@ -47,6 +49,8 @@ func _run() -> void:
 		var minimum := INF
 		var used := 0
 		var steep_ground := 0
+		var release_peak := 0.0
+		var previous := PackedVector2Array()
 		for i in 40:
 			if i == 14 and scenario == "stop":
 				_key(KEY_S, false)
@@ -59,6 +63,11 @@ func _run() -> void:
 				var heel := shoe.global_transform * EDGE_HEEL
 				var toe := shoe.global_transform * EDGE_TOE
 				minimum = minf(minimum, minf(heel.y, toe.y) - avatar.global_position.y)
+				if side == release_side:
+					var now := PackedVector2Array([Vector2(heel.x, heel.z), Vector2(toe.x, toe.z)])
+					if not previous.is_empty():
+						release_peak = maxf(release_peak, maxf(now[0].distance_to(previous[0]), now[1].distance_to(previous[1])))
+					previous = now
 				if avatar._cut_display[side]:
 					used += 1
 		_key(next, false)
@@ -73,6 +82,13 @@ func _run() -> void:
 		if scenario == "steep" and (steep_ground < 30 or used != 0):
 			_fail("A steep slope should retain its existing shoe pose.")
 			return
+		if release_side >= 0:
+			# The stock sharp cuts move these edges >0.22 m in one tick,
+			# after the other foot is already taking the weight.
+			if release_peak > 0.175 or minimum < -0.002 or used == 0:
+				_fail("Unexpected release travel or pavement clearance: %s %.4f m" % [scenario, release_peak])
+				return
+			print("GSA_OTA_WALK_RELEASE_WITNESS ", scenario, " ", release_peak)
 	print("GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS")
 	print("GSA_OTA_GROUNDED_TURN_FLOOR_PASS")
 	quit()

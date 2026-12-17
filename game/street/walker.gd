@@ -68,6 +68,8 @@ var _turn_look_suppressed := false
 var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
 var _pace_pose_strength := 0.0
+# Render-only continuation of the authored stride on a sharp ground cut.
+var _display_walk_weight := 0.0
 var _pace_cut_smoothing := false
 var _pace_prior_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _in_stance := [false, false]
@@ -286,6 +288,11 @@ func _physics_process(delta: float) -> void:
 			jog_strength = move_toward(_pace_pose_strength, jog_strength, delta * PACE_CUT_WEIGHT_RATE)
 	else:
 		_pace_cut_smoothing = false
+	var release_walk := target_mix == 1.0 and _relaxed_mix == 1.0 and moving and is_on_floor() \
+		and not is_on_wall() and _gait > 0.98 and support_weight == 0.0 and _turn_contact_window > 0.52
+	# The early pivot window lets a released boot finish its swing briefly.
+	# Do not send this weight back into gait, support or audio.
+	_display_walk_weight = maxf(jog_strength, _display_walk_weight - 0.28) if release_walk else jog_strength
 	_pace_pose_strength = jog_strength
 	_step_jog_cut_arms(moving and is_on_floor() and _gait > 0.98 and _relaxed_mix == 0.0, alignment, jog_strength, delta)
 	_cut_dip = move_toward(_cut_dip, 0.0, delta * 0.42)
@@ -344,6 +351,8 @@ func _physics_process(delta: float) -> void:
 			_turn_contact_window = maxf(0.0, _turn_contact_window - delta)
 		if _turn_contact_window > 0.0:
 			_show_grounded_turn_sole()
+		if release_walk:
+			_show_released_walk_arc(_display_walk_weight - jog_strength)
 	else:
 		_turn_contact_window = 0.0
 	_update_field_idle(delta, moving)
@@ -528,6 +537,42 @@ func _field_idle_has_space() -> bool:
 		if offset.x * offset.x + offset.z * offset.z < FIELD_VEST_PERSONAL_SPACE * FIELD_VEST_PERSONAL_SPACE:
 			return false
 	return true
+
+
+func _show_released_walk_arc(strength: float) -> void:
+	# The existing contact solver remains authoritative. Bridge only a
+	# released swing on a clear, nearly level surface.
+	if strength < 0.001 or get_floor_normal().dot(Vector3.UP) < 0.98:
+		return
+	var state := get_world_3d().direct_space_state
+	var ground := _avatar.global_position.y
+	var cycle := _avatar.route_gait(_stride, 0.0).x
+	for side in 2:
+		if _in_stance[side] or _shoe_held[side] or _avatar._cut_display[side]:
+			continue
+		var phase := fposmod(cycle + 0.5 * side, 1.0)
+		var stance := StreetHuman.STANCE_FRACTION
+		if phase <= stance:
+			continue
+		var swing := inverse_lerp(stance, 1.0, phase)
+		# Same local stride curve as StreetHuman._walk_shoes. This adds
+		# only the difference between the authored and display weights.
+		var metres := 0.90 + float(_avatar.variant % 5) * 0.025
+		var offset := metres * (stance * 0.5 + (1.0 - stance) * swing - smoothstep(0.0, 1.0, swing))
+		var rise := 0.105 * pow(sin(PI * swing), 2.0) - 0.007
+		var target := _avatar._shoes[side].global_transform
+		target.origin += _avatar.global_basis * Vector3(0.0, rise * strength, offset * strength)
+		var heel := target * PACE_RELEASE_HEEL
+		var toe := target * PACE_RELEASE_TOE
+		var floor_heel := _sole_floor(state, heel, ground)
+		var floor_toe := _sole_floor(state, toe, ground)
+		if not is_finite(floor_heel) or not is_finite(floor_toe) or absf(floor_heel - floor_toe) > 0.018:
+			continue
+		target.origin.y += maxf(0.0, maxf(floor_heel - heel.y, floor_toe - toe.y) + 0.001)
+		var drop := _avatar.jog_support_drop(side, target)
+		if is_finite(drop) and drop < 0.035:
+			target.origin.y += drop + 0.002
+			_avatar.show_cut_releasing_shoe(side, target)
 
 
 func _update_air_shoe_cut(active: bool, alignment: float, step: float) -> void:
