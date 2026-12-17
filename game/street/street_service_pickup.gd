@@ -391,7 +391,7 @@ func _pickup_ends() -> void:
 		Vector3(0.713, -0.066, -2.058), Vector3(-0.713, -0.066, -2.058)],
 		PackedColorArray([Color("#343732"), Color("#343732"), Color("#78766a"), Color("#78766a")]),
 		Vector3.FORWARD)
-	_flat_panel(-0.80, 0.80, -0.159, -0.082, 2.058, TRIM, Vector3.BACK)
+	_pickup_rear_step()
 	_pickup_grille()
 	_flat_panel(-0.141, 0.141, -0.046, 0.023, 2.049, Color("#a6a391"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
@@ -405,6 +405,27 @@ func _pickup_ends() -> void:
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
 		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
+
+
+func _pickup_rear_step() -> void:
+	# Turn the old flat rear bar toward the wheel arches at both ends.
+	# The low steel face stays below the shut tailgate and its plate.
+	var face_lower := Color("#3d443c")
+	var face_upper := Color("#787d6e")
+	var top := Color("#666e61")
+	var z := 2.058
+	_tinted_quad([Vector3(-0.61, -0.159, z), Vector3(0.61, -0.159, z),
+		Vector3(0.64, -0.082, z), Vector3(-0.64, -0.082, z)],
+		PackedColorArray([face_lower, face_lower, face_upper, face_upper]), Vector3.BACK)
+	_quad(Vector3(-0.64, -0.082, z), Vector3(0.64, -0.082, z),
+		Vector3(0.64, -0.082, 2.036), Vector3(-0.64, -0.082, 2.036), top, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		var corner_lower := Color("#373e37")
+		var corner_upper := Color("#626c5f")
+		_tinted_quad([Vector3(0.61 * side, -0.159, z), Vector3(0.78 * side, -0.153, 1.975),
+			Vector3(0.80 * side, -0.087, 1.977), Vector3(0.64 * side, -0.082, z)],
+			PackedColorArray([face_lower, corner_lower, corner_upper, face_upper]),
+			Vector3.BACK + Vector3.RIGHT * (0.45 * side))
 
 
 func _pickup_grille() -> void:
