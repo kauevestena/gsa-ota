@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 55120
-const TORSO_BANK_SHA256 := "5e0cc11706dad168c41477c14ffe13ea83c57b9393c58924d68144744186a0fa"
+const TORSO_BANK_PACKED_SIZE := 55210
+const TORSO_BANK_SHA256 := "829e7acd5bb80afe3d6361bf8bae84c1a8ea988826c03a699c1bee6e0c9a3671"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -780,7 +780,10 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 		var strength := 0.19 * smoothstep(0.0, 6.0, float(mini(x - 5, 43 - x)))
 		for row in range(6, y - 1):
 			var grain := smoothstep(6.0, 15.0, float(row))
-			img.set_pixel(x, row, img.get_pixel(x, row).darkened(strength * grain))
+			var cloth := img.get_pixel(x, row).darkened(strength * grain)
+			var shoulder_wear := smoothstep(5.0, 12.0, float(row)) * smoothstep(0.0, 9.0, float(mini(x - 5, 43 - x)))
+			var canvas := cloth.lerp(Color("#ae8267"), 0.72)
+			img.set_pixel(x, row, cloth.lerp(canvas, shoulder_wear * 0.72 * (1.0 - smoothstep(19.0, 24.0, float(row)))))
 		_block(img, x, y - 1, 1, 1, thread)
 		_block(img, x, y, 1, 1, shade)
 
