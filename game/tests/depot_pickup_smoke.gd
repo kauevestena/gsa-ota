@@ -725,8 +725,8 @@ func _verify_wagon() -> bool:
 		if not found:
 			_fail("Wagon roof needs a pressed centre without moving its glass joins")
 			return false
-	if art.mesh.get_surface_count() != 1 or faces.size() != 2436:
-		_fail("The wagon must remain one mesh surface and 812 triangles")
+	if art.mesh.get_surface_count() != 1 or faces.size() != 844 * 3:
+		_fail("The wagon must remain one mesh surface and 844 triangles")
 		return false
 	var roof_rear := -INF
 	for v in faces:

@@ -1596,7 +1596,7 @@ func _verify_empty_parked_panel_van(van: MeshInstance3D, empty_atlas: Texture2D)
 func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) -> bool:
 	var finish := parked.material_override as ShaderMaterial
 	if finish == null or finish.shader != traffic_shader or finish.next_pass != null or \
-			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != 812 * 3:
+			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != 844 * 3:
 		return _fail("Vacant parked wagon must keep the same opaque shader and geometry")
 	var parked_texture := finish.get_shader_parameter(&"albedo_atlas") as ImageTexture
 	if parked_texture == null or parked_texture == Glass.atlas():

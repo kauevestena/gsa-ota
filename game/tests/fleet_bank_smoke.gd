@@ -46,6 +46,10 @@ func _initialize() -> void:
 		_fail("The parked estate needs four inset, painted hub dishes on the existing rim triangles")
 		return
 	print("GSA_OTA_PARKED_WAGON_DISH_PASS")
+	if not _depot_wagon_bonnet(rows[depot], depot[1]):
+		_fail("The parked estate needs its restrained bonnet crown and original painted edge")
+		return
+	print("GSA_OTA_PARKED_WAGON_BONNET_PASS 32 additional faces")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -119,6 +123,44 @@ func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:
 		elif matched != Vector2i.ZERO:
 			return false
 	return counts == Vector2i(4, 2)
+
+
+func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var hood := 0
+	var raised_middle := false
+	var near_front := false
+	var by_glass := false
+	for i in range(0, faces.size(), 3):
+		var matching := 0
+		for j in 3:
+			var k := faces[i + j]
+			var point := positions[k]
+			var color := colors[k]
+			if not (color.is_equal_approx(paint.darkened(0.10)) or \
+					color.is_equal_approx(paint.lightened(0.034)) or color.is_equal_approx(paint.lightened(0.095))):
+				continue
+			if roles[k] != Art.PAINT_TAG:
+				continue
+			if point.z < -1.931 or point.z > -0.879 or point.y < 0.140 or point.y > 0.327 or normals[k].y < 0.85:
+				return false
+			matching += 1
+			if absf(point.x) < 0.001:
+				if absf(point.z + 1.567) < 0.001 and point.y > 0.275:
+					raised_middle = true
+				if absf(point.z + 1.93) < 0.001 and absf(point.y - 0.157) < 0.001:
+					near_front = true
+				if absf(point.z + 0.88) < 0.001 and absf(point.y - 0.293) < 0.001:
+					by_glass = true
+		if matching == 3:
+			hood += 1
+		elif matching != 0:
+			return false
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == 844 * 3
 
 
 func _depot_wagon_rim(arrays: Array) -> bool:

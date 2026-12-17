@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 529616
-const FLEET_BANK_PACKED_SIZE := 45869
-const FLEET_BANK_SHA256 := "3c1705cf5d742e7bea29873b621968b3be43c14910380675848bb02a0f8e352d"
+const FLEET_BANK_RAW_SIZE := 535376
+const FLEET_BANK_PACKED_SIZE := 46961
+const FLEET_BANK_SHA256 := "7ee2e49ce9b3486cee1b40ea45719ca5793a5f0cdd491e494563bac86126d7d4"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -219,6 +219,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var shoulder_b := Vector3((b.x - press_width * press_b) * side, b.y, zb)
 			if sedan_hood and zb <= -0.879:
 				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
+			elif engraved_wagon and zb <= -0.879:
+				_estate_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
 			else:
 				_paint_quad(shoulder_a, shoulder_b, center_b, center_a, _paint.lightened(0.062), Vector3.UP)
 			var belt_a := Vector3(a.x * side, 0.11, za)
@@ -371,6 +373,24 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
 	_surface.set_uv2(SEDAN_BONNET_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
+	_surface.set_uv2(SHELL_TAG)
+
+
+# A broad pressed bonnet, not a flat panel or the sedan's stamped V.
+# The sculpted center dies into the original front edge and glass sill.
+func _estate_bonnet(a: Vector3, b: Vector3, ca: Vector3, cb: Vector3, nose: float) -> void:
+	var fa := _hood_crown(a.z, nose)
+	var fb := _hood_crown(b.z, nose)
+	var knee_a := a.lerp(ca, 0.25) + Vector3.UP * (0.038 * fa)
+	var knee_b := b.lerp(cb, 0.25) + Vector3.UP * (0.038 * fb)
+	ca.y += 0.049 * fa
+	cb.y += 0.049 * fb
+	var edge := _paint.darkened(0.10)
+	var shoulder := _paint.lightened(0.034)
+	var crown := _paint.lightened(0.095)
+	_surface.set_uv2(PAINT_TAG)
+	_tinted_quad([a, b, knee_b, knee_a], PackedColorArray([edge, edge, shoulder, shoulder]), Vector3.UP)
+	_tinted_quad([knee_a, knee_b, cb, ca], PackedColorArray([shoulder, shoulder, crown, crown]), Vector3.UP)
 	_surface.set_uv2(SHELL_TAG)
 
 
