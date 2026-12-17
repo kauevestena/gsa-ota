@@ -3,6 +3,7 @@ extends ColorRect
 signal revisit_requested(frontage: String, batch_digest: String, capture_id: String)
 
 const TRAY_PAGE_SIZE := 4
+const TRAY_CACHE_LIMIT := TRAY_PAGE_SIZE * 2
 const TRAY_THUMB_SIZE := Vector2i(320, 180)
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
@@ -23,6 +24,8 @@ var _tray_digest := ""
 var _tray_sources: Array[Dictionary] = []
 var _tray_index := 0
 var _tray_page := -1
+var _tray_thumbs: Dictionary = {}
+var _tray_recent: Array[String] = []
 # Only derived review membership, keyed by the verified batch digest, then
 # the immutable capture ID. Neither key is a gallery slot or page number.
 var _excluded_by_digest: Dictionary[String, Dictionary] = {}
@@ -159,6 +162,8 @@ func _close_input_tray() -> void:
 	_tray_digest = ""
 	_tray_index = 0
 	_tray_page = -1
+	_tray_thumbs.clear()
+	_tray_recent.clear()
 	for tile: Control in $InputTray/Tiles.get_children():
 		tile.get_node("Image").texture = null
 		tile.hide()
@@ -215,22 +220,51 @@ func _render_input_page() -> void:
 				continue
 			var pick := _tray_sources[index]
 			var caption: Label = tile.get_node("Caption")
-			var pixels := Image.new()
-			if not _tray_source_matches(pick) or _records[pick.index].png.is_empty() \
-					or pixels.load_png_from_buffer(_records[pick.index].png) != OK:
+			if not _tray_source_matches(pick):
 				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
 				continue
 			var entry: Dictionary = _records[pick.index]
 			var using_draft := _mask_applies(entry)
-			if using_draft:
-				pixels = Mask.masked_copy(pixels, _mask_draft.bounds)
-			pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
-			image.texture = ImageTexture.create_from_image(pixels)
+			image.texture = _tray_thumbnail(entry, using_draft)
+			if image.texture == null:
+				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
+				continue
 			caption.text = "#%s · %s intended%s" % [pick.capture_id.right(4),
 				entry.metadata.intended_frontage, " · MASK DRAFT" if using_draft else ""]
 	for slot in TRAY_PAGE_SIZE:
 		$InputTray/Tiles.get_child(slot).get_node("Focus").visible = slot == _tray_index % TRAY_PAGE_SIZE
 	page_label.text = "Input %d of %d · Page %d of %d" % [_tray_index + 1, _tray_sources.size(), page + 1, pages]
+
+
+func _tray_thumbnail(entry: Dictionary, using_draft: bool) -> Texture2D:
+	var png: PackedByteArray = entry.png
+	if png.is_empty():
+		return null
+	var capture_id: String = entry.metadata.capture_id
+	# Only unmodified thumbnails, inside one verified tray session.
+	# Match the raw bytes as well as capture ID; never reuse a draft.
+	var cacheable := _mask_draft.is_empty() and not using_draft
+	if cacheable and _tray_thumbs.has(capture_id):
+		var cached: Dictionary = _tray_thumbs[capture_id]
+		if cached.png == png:
+			_tray_recent.erase(capture_id)
+			_tray_recent.append(capture_id)
+			return cached.texture
+		_tray_thumbs.erase(capture_id)
+		_tray_recent.erase(capture_id)
+	var pixels := Image.new()
+	if pixels.load_png_from_buffer(png) != OK:
+		return null
+	if using_draft:
+		pixels = Mask.masked_copy(pixels, _mask_draft.bounds)
+	pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
+	var texture := ImageTexture.create_from_image(pixels)
+	if cacheable:
+		if _tray_recent.size() >= TRAY_CACHE_LIMIT:
+			_tray_thumbs.erase(_tray_recent.pop_front())
+		_tray_thumbs[capture_id] = {"png": png, "texture": texture}
+		_tray_recent.append(capture_id)
+	return texture
 
 
 func _route_review_status(event: InputEventKey) -> void:
