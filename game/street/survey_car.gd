@@ -527,19 +527,15 @@ func _build_hatch_backlight(glass: StandardMaterial3D) -> void:
 			_hatch_wiper_point(inside[i], 0.0), seal.lightened(0.085) if i >= 4 else seal, normal)
 	for i in range(1, inside.size() - 1):
 		for point in [inside[0], inside[i], inside[i + 1]]:
-			var tone := _glass_tone(point.y)
-			tone.a *= glass.albedo_color.a
-			pane.set_color(tone)
+			pane.set_color(_glass_tone(point.y))
 			pane.set_normal(normal.normalized())
 			pane.add_vertex(_hatch_wiper_point(point, 0.0))
 	var backlight := MeshInstance3D.new()
 	backlight.name = "CabinPane2"
 	backlight.mesh = pane.commit()
-	# Fully covered gasket faces and tinted glass share the old
-	# shadowless pane draw, leaving the opaque shell budget intact.
-	var finish := glass.duplicate() as StandardMaterial3D
-	finish.albedo_color.a = 1.0
-	backlight.material_override = finish
+	# Keep the original glass pass and opacity cap so the driver still
+	# reads through the cabin. The dense edge tint models the rubber.
+	backlight.material_override = glass
 	backlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(backlight)
 

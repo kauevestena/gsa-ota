@@ -30,8 +30,9 @@ func _verify_hatch_backlight(car: CharacterBody3D) -> bool:
 			or glass.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 		return _reject("Rear glass must retain its single shadowless pane draw")
 	var mat := glass.material_override as StandardMaterial3D
-	if mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or mat.albedo_color.a != 1.0:
-		return _reject("Rear glass uses vertex alpha for its original tint and an opaque gasket")
+	if mat != car.get_node("CabinPane0").material_override or \
+			mat.transparency != BaseMaterial3D.TRANSPARENCY_ALPHA or not is_equal_approx(mat.albedo_color.a, 0.52):
+		return _reject("Rear glass must retain the original shared tint pass and driver visibility")
 	var arrays := glass.mesh.surface_get_arrays(0)
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
@@ -46,10 +47,10 @@ func _verify_hatch_backlight(car: CharacterBody3D) -> bool:
 			return _reject("Rear window must stay on the original hatch rake and stamping")
 		if i < 48 and colors[i].a > 0.99:
 			gasket[p] = true
-		elif i >= 48 and colors[i].a > 0.22 and colors[i].a < 0.43:
+		elif i >= 48 and colors[i].a > 0.43 and colors[i].a < 0.82:
 			pane[p] = true
 		else:
-			return _reject("Backlight alpha must separate solid rubber and original tinted glass")
+			return _reject("Backlight alpha must separate the darker seal and original tinted glass")
 	for p in pane:
 		if not gasket.has(p):
 			return _reject("Seal must join every corner of the inset glass")
