@@ -102,9 +102,11 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 786 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 798 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van must keep its envelope and add exactly 18 opaque stencil triangles")
+		return _reject("Parked van must keep its envelope and keep its 786 stock triangles plus 12 for the windshield wipers")
+	if not _verify_wipers(arrays):
+		return false
 	if not _verify_utility_rims(arrays):
 		return false
 	if not _verify_upright_lenses(arrays):
@@ -119,6 +121,40 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_wipers(arrays: Array) -> bool:
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var by_pivot := [0, 0]
+	for start in range(0, indices.size(), 3):
+		var count := 0
+		var left := false
+		for corner in 3:
+			var i := indices[start + corner]
+			var tone := colors[i]
+			if not (tone.is_equal_approx(Color("#586859")) \
+					or tone.is_equal_approx(Color("#60685b")) or tone.is_equal_approx(Color("#4e5d4f"))):
+				continue
+			var p := pts[i]
+			var pane_z := lerpf(-1.12, -0.73, inverse_lerp(0.272, 0.984, p.y))
+			if p.y < 0.32 or p.y > 0.46 or absf(p.x) > 0.56 \
+					or pane_z - p.z < 0.005 or pane_z - p.z > 0.011:
+				return _reject("Parked wiper escaped its windscreen envelope")
+			if count == 0:
+				left = p.x < 0
+			elif left != (p.x < 0):
+				return _reject("A parked wiper spans both pivots")
+			count += 1
+		if count == 3:
+			by_pivot[0 if left else 1] += 1
+		elif count != 0:
+			return _reject("A parked wiper changed an existing van triangle")
+	if by_pivot != [6, 6]:
+		return _reject("Expected two independent six-triangle parked wipers")
+	print("GSA_OTA_PANELVAN_WIPERS_PASS 12")
 	return true
 
 

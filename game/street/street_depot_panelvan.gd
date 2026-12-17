@@ -62,6 +62,7 @@ func _cargo_shell() -> void:
 	_window(_side_point(bases[0], -1), _side_point(bases[0], 1),
 		_side_point(shoulders[0], 1), _side_point(shoulders[0], -1),
 		Vector3.FORWARD, 0.08, Glass.Pane.FRONT)
+	_parked_wipers(bases[0], shoulders[0])
 	for index in range(bases.size() - 1):
 		var a := bases[index]
 		var b := bases[index + 1]
@@ -110,6 +111,30 @@ func _cargo_shell() -> void:
 	_rear_door_strip(0.065, 0.234, 0.541, 0.586, TRIM)
 	_depot_number()
 	_flat_panel(-0.09, 0.09, -0.051, 0.048, 1.937, Color("#c9c2a4"), Vector3.BACK)
+
+
+func _parked_wipers(sill: Vector3, top: Vector3) -> void:
+	# Subdued parked arms ride above the lower gasket of the original
+	# raked windscreen. They share the van's opaque shell and paint atlas.
+	for x: float in [-0.52, 0.04]:
+		var heel := Vector2(x, sill.y + 0.072)
+		var joint := heel + Vector2(0.187, 0.076)
+		_wiper_strip(heel, joint, 0.027, 0.006, Color("#586859"), sill, top)
+		_wiper_strip(joint - Vector2(0.149, 0.018), joint + Vector2(0.262, 0.016),
+			0.031, 0.010, Color("#60685b"), sill, top)
+		_wiper_strip(heel - Vector2(0.022, 0), heel + Vector2(0.022, 0),
+			0.040, 0.010, Color("#4e5d4f"), sill, top)
+
+
+func _wiper_strip(a: Vector2, b: Vector2, width: float, proud: float,
+		tone: Color, sill: Vector3, top: Vector3) -> void:
+	var edge := (b - a).orthogonal().normalized() * width * 0.5
+	var points := PackedVector3Array()
+	for p: Vector2 in [a - edge, b - edge, b + edge, a + edge]:
+		var z := lerpf(sill.z, top.z, inverse_lerp(sill.y, top.y, p.y))
+		points.append(Vector3(p.x, p.y, z - proud))
+	var outward := Vector3(0, top.z - sill.z, sill.y - top.y).normalized()
+	_quad(points[0], points[1], points[2], points[3], tone, outward)
 
 
 func _cargo_press(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -> void:
