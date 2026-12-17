@@ -69,3 +69,18 @@ static func review_counts(counts: PackedInt32Array) -> Dictionary:
 	var density := count / AREA
 	return {"count":count, "covered":covered, "mean_density":density, "gaps":gaps,
 		"coverage_passed":covered >= MIN_COVERED, "density_passed":density >= MIN_DENSITY}
+
+
+# Keep first-seen south-to-north raster order in the original 20 m guidance.
+# A passing cloud (including a form-only failure outside this helper) does
+# not request recollection. Advice does not alter the coverage threshold.
+static func recollection_sections(gaps: Array[Vector2i], cloud_passed: bool) -> Array[Vector2i]:
+	var sections: Array[Vector2i] = []
+	if cloud_passed:
+		return sections
+	for gap: Vector2i in gaps:
+		var start := floori(gap.x * CELL / 20.0) * 20
+		var span := Vector2i(start, start + 20)
+		if not sections.has(span):
+			sections.append(span)
+	return sections

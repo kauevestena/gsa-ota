@@ -1,0 +1,40 @@
+{
+  "suite": "hist-07-viaduct-recollection/0.1.0",
+  "cases": [
+    {
+      "id": "west-gap",
+      "sparse_cell_indices": [[0,0],[1,0],[2,0],[3,0],[4,0],[5,0],[0,1],[1,1],[2,1],[3,1],[4,1]],
+      "eligible_distinct_returns": 2000,
+      "panel_checks_passed": true,
+      "height_form_passed": true
+    },
+    {
+      "id": "east-gap-same-total",
+      "sparse_cell_indices": [[44,0],[45,0],[46,0],[47,0],[48,0],[49,0],[45,1],[46,1],[47,1],[48,1],[49,1]],
+      "eligible_distinct_returns": 2000,
+      "panel_checks_passed": true,
+      "height_form_passed": true
+    },
+    {
+      "id": "panel-fails-with-grid-pass",
+      "sparse_cell_indices": [[10,0],[11,0],[12,0],[13,0],[14,0],[8,1],[9,1],[10,1],[11,1],[12,1]],
+      "eligible_distinct_returns": 2000,
+      "panel_checks_passed": false,
+      "height_form_passed": true
+    },
+    {
+      "id": "only-height-form-fails",
+      "sparse_cell_indices": [[10,0],[11,0],[12,0],[13,0],[14,0],[8,1],[9,1],[10,1],[11,1],[12,1]],
+      "eligible_distinct_returns": 2000,
+      "panel_checks_passed": true,
+      "height_form_passed": false
+    },
+    {
+      "id": "panel-fails-no-sparse-cells",
+      "sparse_cell_indices": [],
+      "eligible_distinct_returns": 2000,
+      "panel_checks_passed": false,
+      "height_form_passed": true
+    }
+  ]
+}
