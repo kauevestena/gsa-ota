@@ -105,7 +105,7 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if triangles != 798 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
 		return _reject("Parked van must keep its envelope and keep its 786 stock triangles plus 12 for the windshield wipers")
-	if not _verify_wipers(arrays):
+	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
 		return false
 	if not _verify_utility_rims(arrays):
 		return false
@@ -121,6 +121,41 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_eaves(arrays: Array) -> bool:
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counts := Vector2i.ZERO
+	var corners := 0
+	var lip := "99a28b"
+	for i in range(0, indices.size(), 3):
+		var side := 0
+		var dark := 0
+		for v in 3:
+			var j := indices[i+v]
+			if colors[j].is_equal_approx(Color("#555f51")):
+				dark += 1
+				side = -1 if vertices[j].x < 0.0 else 1
+		if dark == 0:
+			continue
+		corners += dark
+		for v in 3:
+			var j := indices[i+v]
+			var p := vertices[j]
+			if p.x * side < 0.58 or p.x * side > 0.741 or p.y < 0.95 or p.y > 1.080 \
+					or p.z < -0.731 or p.z > 1.831 or normals[j].x * side <= 0.2 or normals[j].y <= 0.2 \
+					or not uv[j].is_equal_approx(Glass.SOLID_UV) \
+					or not (colors[j].to_html(false) == lip or colors[j].is_equal_approx(Color("#555f51"))):
+				return _reject("Parked van eave paint escaped the original opaque roof bevel")
+		counts[0 if side < 0 else 1] += 1
+	if counts != Vector2i(6, 6) or corners != 18:
+		return _reject("The parked van needs both continuous six-triangle roof gutters")
+	print("GSA_OTA_PARKED_VAN_EAVES_PASS")
 	return true
 
 

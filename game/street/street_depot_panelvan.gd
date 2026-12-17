@@ -89,8 +89,12 @@ func _cargo_shell() -> void:
 			else:
 				_quad(_side_point(a, side), _side_point(b, side), _side_point(c, side), _side_point(d, side),
 					COACH_PAINT, out)
-			_quad(_side_point(d, side), _side_point(c, side), _side_point(q, side), _side_point(p, side),
-				COACH_PAINT.lightened(0.07), out + Vector3.UP)
+			# Darken the eave from below without changing the original bevel.
+			# The bright roof edge remains at the existing body seam.
+			var gutter := Color("#555f51")
+			var lip := COACH_PAINT.lightened(0.07)
+			_tinted_quad([_side_point(d, side), _side_point(c, side), _side_point(q, side), _side_point(p, side)],
+				PackedColorArray([gutter, gutter, lip, lip]), out + Vector3.UP)
 	_quad(_side_point(shoulders[0], -1), _side_point(shoulders[0], 1),
 		_side_point(skin[0], 1), _side_point(skin[0], -1), COACH_PAINT.lightened(0.09), Vector3.FORWARD)
 	# Sample the existing soft folded-door groove below its stamped
