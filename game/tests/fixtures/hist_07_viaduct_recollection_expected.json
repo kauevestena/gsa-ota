@@ -1,0 +1,10 @@
+{
+  "suite": "hist-07-viaduct-recollection/0.1.0",
+  "cases": {
+    "west-gap": {"covered_cells": 89, "mean_density": 5, "cloud_passed": false, "sections_m": [[0,20]]},
+    "east-gap-same-total": {"covered_cells": 89, "mean_density": 5, "cloud_passed": false, "sections_m": [[80,100]]},
+    "panel-fails-with-grid-pass": {"covered_cells": 90, "mean_density": 5, "cloud_passed": false, "sections_m": [[20,40],[0,20]]},
+    "only-height-form-fails": {"covered_cells": 90, "mean_density": 5, "cloud_passed": true, "sections_m": []},
+    "panel-fails-no-sparse-cells": {"covered_cells": 100, "mean_density": 5, "cloud_passed": false, "sections_m": []}
+  }
+}

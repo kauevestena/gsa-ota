@@ -41,7 +41,11 @@ text = "2,000 over 90 cells"
 
 [node name="Sparse" type="Button" parent="Center/Content/Examples"]
 layout_mode = 2
-text = "2,000 over 89 cells"
+text = "2,000 · East gap"
+
+[node name="WestGap" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "2,000 · West gap"
 
 [node name="LowMean" type="Button" parent="Center/Content/Examples"]
 layout_mode = 2
