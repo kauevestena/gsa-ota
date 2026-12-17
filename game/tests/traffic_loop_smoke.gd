@@ -40,8 +40,8 @@ func _run() -> void:
 			absf(outline.position.z) > 1.985 or outline.end.z > 1.985:
 		_fail("Depot van escaped the original horizontal traffic envelope or single-shell budget")
 		return
-	if triangles != 782:
-		_fail("The delivery fascia must keep the van’s original one-surface triangle budget")
+	if triangles != 782 + 4:
+		_fail("The delivery fascia must keep its original shell and four rear latch triangles")
 		return
 	if not _verify_delivery_fascia(shell):
 		_fail("The delivery van needs upright lamps, stacked indicators and a wide front grille")

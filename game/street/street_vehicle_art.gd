@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527184
-const FLEET_BANK_PACKED_SIZE := 45524
-const FLEET_BANK_SHA256 := "be4476292c3fb978091990570311aa205b143b397d943fbefe379a0589b3206c"
+const FLEET_BANK_RAW_SIZE := 527680
+const FLEET_BANK_PACKED_SIZE := 45633
+const FLEET_BANK_SHA256 := "56b04c4b3ffc46aaf8e78906d6c673cbbb39b82130ea4e961ac37913f19a8b4b"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -494,6 +494,23 @@ func _delivery_cabin(cap_paint: Color) -> void:
 			_cargo_leaf(a, low0, high0, d, outward, cap_paint)
 			_cargo_leaf(low1, b, c, high1, outward, cap_paint)
 			_quad(low0, low1, high1, high0, TRIM, outward)
+			# The right cargo leaf gets a single horizontal stamped-steel
+			# latch with a raised lever. It is fixed to the sprung shell.
+			var latch_low := low0.lerp(high0, 0.26)
+			var latch_high := low0.lerp(high0, 0.365)
+			var right := (a - b).normalized()
+			var latch_in := right * 0.105
+			var latch_out := right * 0.311
+			var mount := outward * 0.013
+			_quad(latch_low + latch_in + mount, latch_low + latch_out + mount,
+				latch_high + latch_out + mount, latch_high + latch_in + mount,
+				Color("#4c4a43"), outward)
+			var bevel := outward * 0.031
+			var lever_low := latch_low.lerp(latch_high, 0.44)
+			var lever_high := latch_low.lerp(latch_high, 0.82)
+			_quad(lever_low + right * 0.137 + bevel, lever_low + right * 0.284 + bevel,
+				lever_high + right * 0.284 + bevel, lever_high + right * 0.137 + bevel,
+				Color("#989386"), outward)
 
 
 func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outward: Vector3) -> void:
