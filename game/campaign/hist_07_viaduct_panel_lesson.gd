@@ -22,6 +22,8 @@ func _ready() -> void:
 		var button: Button = _panel.get_node("Examples/" + name_key)
 		button.disabled = not _cases.has(CASES[name_key])
 		button.pressed.connect(_show_case.bind(CASES[name_key]))
+	_panel.get_node("Grid").pressed.connect(func() -> void:
+		get_tree().change_scene_to_file("res://campaign/hist_07_viaduct_grid_lesson.tscn"))
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Back").grab_focus()
 

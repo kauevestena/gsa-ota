@@ -445,10 +445,23 @@ func _verify_viaduct_panel_lesson(close: Key) -> bool:
 		var output := OS.get_environment("GSA_OTA_VIADUCT_PANEL_REVIEW")
 		if not output.is_empty():
 			root.get_texture().get_image().save_png(output.path_join("viaduct-panels.png"))
+	await _tap(KEY_TAB)
+	if not panel.get_node("Grid").has_focus():
+		_fail("Viaduct coverage must be reachable after the panel examples.")
+		return false
 	if close == KEY_ENTER:
 		await _tap(KEY_TAB)
 		if not panel.get_node("Back").has_focus():
 			_fail("Viaduct panel lesson Back must be reachable.")
+			return false
+	else:
+		await _tap(KEY_ENTER)
+		if not await _wait_for("res://campaign/hist_07_viaduct_grid_lesson.tscn"):
+			_fail("The coverage lesson must open with Enter.")
+			return false
+		await _tap(KEY_ESCAPE)
+		if not await _wait_for(VIADUCT_PANELS) or not current_scene.get_node("Center/Content/Back").has_focus():
+			_fail("Escaping coverage must return to the underside panel lesson.")
 			return false
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or files != DirAccess.get_files_at("user://") \
