@@ -1,7 +1,7 @@
 extends SceneTree
 ## Review the moving hatchback at an existing road bend from the ordinary camera.
 
-const HATCH_SPRUNG_TRIANGLES := 506 # Includes four front indicator triangles.
+const HATCH_SPRUNG_TRIANGLES := 510 # Includes four front indicators and four hatch release faces.
 const HATCH_FIXED_TRIANGLES := 312
 const Ambient = preload("res://street/ambient_car.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")

@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 529120
-const FLEET_BANK_PACKED_SIZE := 45888
-const FLEET_BANK_SHA256 := "b4e298570ed342241aae225da5ba98b60fd998f2c93d9ac4eb2033dedf3f5298"
+const FLEET_BANK_RAW_SIZE := 529616
+const FLEET_BANK_PACKED_SIZE := 45869
+const FLEET_BANK_SHA256 := "3c1705cf5d742e7bea29873b621968b3be43c14910380675848bb02a0f8e352d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -984,6 +984,13 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		_flat_panel(-0.365, 0.365, 0.111, 0.133, rear + 0.001, Color("#6b7268"), Vector3.BACK)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
+	if hatch and not delivery:
+		# Small molded finger recess above the plate on the compact.
+		# Dark underside and a subdued crown, not an extra lens or light.
+		_flat_panel(-0.163, 0.163, 0.135, 0.186, rear + 0.005, Color("#41453d"), Vector3.BACK)
+		_tinted_quad([Vector3(-0.117, 0.142, rear + 0.007), Vector3(0.117, 0.142, rear + 0.007),
+			Vector3(0.143, 0.179, rear + 0.007), Vector3(-0.143, 0.179, rear + 0.007)],
+			PackedColorArray([Color("#2a2e29"), Color("#2a2e29"), Color("#686459"), Color("#686459")]), Vector3.BACK)
 	if wagon:
 		# A small horizontal liftgate release above the number plate.
 		_flat_panel(-0.136, 0.136, 0.146, 0.185, rear + 0.004, TRIM, Vector3.BACK)
