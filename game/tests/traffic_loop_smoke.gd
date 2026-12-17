@@ -111,10 +111,10 @@ func _verify_delivery_fascia(shell: MeshInstance3D) -> bool:
 		if p.z < -1.878 or p.z > -1.864:
 			continue
 		var side := int(p.x > 0)
-		if colors[i].is_equal_approx(Color("#343a37")):
+		if colors[i].to_html(false) in ["29312d", "535b53"]:
 			grille = AABB(p, Vector3.ZERO) if counts[0] == 0 else grille.expand(p)
 			counts[0] += 1
-		elif colors[i].is_equal_approx(Color("#ddd8be")):
+		elif colors[i].to_html(false) in ["a8aea0", "e4e2d1"]:
 			lamp[side] = AABB(p, Vector3.ZERO) if counts[side + 1] == 0 else lamp[side].expand(p)
 			counts[side + 1] += 1
 		elif colors[i].is_equal_approx(Color("#be8145")):
