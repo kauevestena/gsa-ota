@@ -35,6 +35,11 @@ layout_mode = 2
 autowrap_mode = 3
 text = "The original job surveys 100 m below the Port viaduct with a Kombi or better. Practice only the independent Office form here; no mission or reward."
 
+[node name="Handoff" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Field offload: get within 8 m in 3D of either viaduct pad. The Office only reviews protected scans. Offloading does not approve the survey."
+
 [node name="Method" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3
