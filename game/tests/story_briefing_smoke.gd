@@ -341,6 +341,13 @@ func _verify_viaduct_form(close: Key) -> bool:
 		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
 			_fail("Viaduct form item clipped: " + str(child.name))
 			return false
+	var handoff: Label = page.get_node("Handoff")
+	if not handoff.text.contains("within 8 m in 3D of either viaduct pad") \
+			or not handoff.text.contains("only reviews protected scans") \
+			or not handoff.text.contains("does not approve"):
+		_fail("Viaduct briefing confused field offload with Office approval.")
+		return false
+	print("GSA_OTA_HIST07_OFFLOAD_HANDOFF_PASS")
 	if not page.get_node("Back").has_focus():
 		_fail("The viaduct form must initially focus Back.")
 		return false
