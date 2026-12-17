@@ -62,6 +62,10 @@ func _restore_phase() -> bool:
 			or FileAccess.get_file_as_bytes(path) != truncated:
 		return false
 
+	if not _verify_staged_read_source():
+		return false
+	print("GSA_OTA_HIST01_STAGED_PNG_VALIDATION_PASS")
+
 	# The forged container filename has its correct checksum, and the PNG's
 	# checksum is also updated: truncated image structure must still fail.
 	var shortened := _fixture(4)
@@ -84,6 +88,40 @@ func _restore_phase() -> bool:
 		and Store.slots(VAULT).size() == Store.MAX_BATCHES \
 		and Store.load_slot(2, VAULT).records == _fixture(2) \
 		and FileAccess.get_file_as_string(SENTINEL) == "unchanged original bytes"
+
+
+func _verify_staged_read_source() -> bool:
+	# This scratch folder is not a visible slot. First validate the source
+	# through the same full check run before production creates a stage.
+	var folder := FIXTURE + "/stage-source-check"
+	if DirAccess.make_dir_absolute(ProjectSettings.globalize_path(folder)) != OK:
+		return false
+	var source := _fixture(3)
+	var alternative := _fixture(4)
+	if not Store._valid_records(source) or not Store._valid_records(alternative):
+		return false
+	for kind in ["unchanged", "different_valid_png", "changed_metadata"]:
+		var candidate: Array = source.duplicate(true)
+		if kind == "different_valid_png":
+			candidate[0].png = alternative[0].png
+			candidate[0].metadata.png_sha256 = _digest(candidate[0].png)
+		elif kind == "changed_metadata":
+			candidate[0].metadata.qc_status = "approved"
+		var bytes := var_to_bytes({"schema": Store.SCHEMA, "records": candidate})
+		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
+		if not _put_bytes(path, bytes):
+			return false
+		var normal: Dictionary = Store._read(ProjectSettings.globalize_path(folder))
+		var staged: Dictionary = Store._read(ProjectSettings.globalize_path(folder), source)
+		var normal_status := "corrupt" if kind == "changed_metadata" else "verified"
+		var staged_status := "verified" if kind == "unchanged" else "corrupt"
+		if normal.status != normal_status or staged.status != staged_status:
+			return false
+		if kind == "unchanged" and (normal.records != source or staged.records != source):
+			return false
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
+			return false
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(folder)) == OK
 
 
 func _fixture(seed: int) -> Array:
