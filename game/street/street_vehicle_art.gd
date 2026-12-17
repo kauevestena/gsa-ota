@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45439
-const FLEET_BANK_SHA256 := "8b6a4c2d6948ff4cff19babc1d240105086f96934df233303c6d0161f88f5987"
+const FLEET_BANK_PACKED_SIZE := 45467
+const FLEET_BANK_SHA256 := "1c2e573ad21b90a8724b392ecdda4f24b35dd5609fdddb433c87297cd0f24cbd"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -640,8 +640,11 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			_window(mid, b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second,
 				1 if hatch and edge == 1 else 0, Color.TRANSPARENT, -1 if hatch else 0)
 		else:
+			# Seat the sedan's raked backlight in a charcoal rubber seal.
+			# Keep the deck outline, glass shape and its baked pane treatment.
+			var seal := Color("#414748").lerp(_paint, 0.15) if edge == 2 and not hatch and not wagon else Color.TRANSPARENT
 			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
-				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0)
+				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
 
