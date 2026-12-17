@@ -1814,6 +1814,12 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0, roll_overlay :=
 	for side in 2:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
+		if surveyor and side == 1:
+			# Let the unloaded wrist settle naturally rather than mirroring
+			# the other hand. Leave the legs, head, and gait arc untouched.
+			_shoulders[side].rotation.x -= 0.065 * weight
+			var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+			_bend_elbow(side, elbow + (0.19 + 0.027 * breath) * weight)
 		_fit_shoulder(side)
 
 

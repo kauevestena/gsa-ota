@@ -99,8 +99,55 @@ func _run() -> void:
 	if not _check_surveyor_elbow_lag(walker):
 		quit(1)
 		return
+	if not await _check_surveyor_standing_arm(walker, camera):
+		quit(1)
+		return
 	print("GSA_OTA_RELAXED_WALK_PASS")
 	quit()
+
+
+func _check_surveyor_standing_arm(walker: Walker, camera: Camera3D) -> bool:
+	# Ordinary walk/release/restart on a clear patch. Sample before the
+	# optional longer-idle gestures and keep the production camera active.
+	walker.global_position = Vector3(-24.0, 0.90, 14.0)
+	for tick in 24:
+		await physics_frame
+	_key(KEY_W, true)
+	for tick in 40:
+		await physics_frame
+	_key(KEY_W, false)
+	for tick in 55:
+		await physics_frame
+	var rig := walker._avatar
+	var left := rig._arm_rigs[0].get_bone_pose_rotation(1).get_angle()
+	var relaxed := rig._arm_rigs[1].get_bone_pose_rotation(1).get_angle()
+	var start := walker.global_position
+	var feet := _soles(walker)
+	for tick in 10:
+		await physics_frame
+	if not walker.is_on_floor() or camera != root.get_camera_3d() or \
+			left < 0.09 or left > 0.12 or relaxed < 0.25 or relaxed > 0.33 or \
+			start.distance_to(walker.global_position) > 0.001 or feet[0].distance_to(_soles(walker)[0]) > 0.002 or \
+			feet[1].distance_to(_soles(walker)[1]) > 0.002:
+		push_error("The idle right arm needs a relaxed bend with a fixed stance; got %.3f / %.3f rad." % [left, relaxed])
+		return false
+	_key(KEY_W, true)
+	await physics_frame
+	var first_move := walker.global_position.distance_to(start)
+	await physics_frame
+	first_move = maxf(first_move, walker.global_position.distance_to(start))
+	for tick in 18:
+		await physics_frame
+	var resumed := rig._arm_rigs[1].get_bone_pose_rotation(1)
+	_key(KEY_W, false)
+	walker._sample_player_gait(1.0)
+	var intended := rig._arm_rigs[1].get_bone_pose_rotation(1)
+	if first_move < 0.07 or not walker.is_on_floor() or camera != root.get_camera_3d() or \
+			walker._gait < 0.99 or not resumed.is_equal_approx(intended):
+		push_error("The standing arm must yield to the authored jog without an input delay or camera change.")
+		return false
+	print("GSA_OTA_SURVEYOR_STANDING_ARM_PASS %.3f rad; ordinary restart" % relaxed)
+	return true
 
 
 func _check_surveyor_elbow_lag(walker: Walker) -> bool:
