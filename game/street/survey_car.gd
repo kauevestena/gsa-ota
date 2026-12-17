@@ -248,8 +248,8 @@ func _build_front_fascia(hood_paint: Color) -> void:
 		_front_panel(mesh, side * 0.426, side * 0.667, 0.105, 0.143, -1.915, -1.899, Color("#dad8ba"))
 		_front_panel(mesh, side * 0.688, side * 0.766, 0.014, 0.125, -1.945, -1.905, Color("#b3864f"))
 	_front_panel(mesh, -0.382, 0.382, 0.006, 0.153, -1.934, -1.888, Color("#292f2a"))
-	_front_panel(mesh, -0.361, 0.361, 0.047, 0.062, -1.924, -1.920, Color("#616558"))
-	_front_panel(mesh, -0.361, 0.361, 0.100, 0.116, -1.909, -1.902, Color("#55594e"))
+	_front_grille_rail(mesh, 0.038, 0.067, -1.928, -1.916)
+	_front_grille_rail(mesh, 0.093, 0.122, -1.912, -1.898)
 	# The three runs form a soft upper bevel, rubber band and lower tuck.
 	var widths := [-0.836, -0.686, 0.686, 0.836]
 	var depths := [-1.876, -1.985, -1.985, -1.876]
@@ -274,6 +274,15 @@ func _build_front_fascia(hood_paint: Color) -> void:
 	trim.mesh = mesh.commit()
 	trim.material_override = paint
 	add_child(trim)
+
+
+func _front_grille_rail(mesh: SurfaceTool, bottom: float, top: float, low_z: float, high_z: float) -> void:
+	# Two simple presses inside the same bumper opening. The shoulder
+	# catches light and the return stays dark against the air slot.
+	var lip := lerpf(bottom, top, 0.54)
+	var proud := low_z - 0.005
+	_front_panel(mesh, -0.361, 0.361, bottom, lip, low_z, proud, Color("#494e44"))
+	_front_panel(mesh, -0.361, 0.361, lip, top, proud, high_z, Color("#888e7c"))
 
 
 func _front_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,

@@ -97,11 +97,37 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var triangles := trim.mesh.get_faces().size() / 3
 	if triangles > 48:
 		return _fail("Front styling exceeded the stock four-box triangle budget")
+	if triangles != 46 or not _verify_grille_rails(trim.mesh):
+		return _fail("Two folded grille rails must sit in the original opaque nose")
 	var colliders := car.find_children("*", "CollisionShape3D", false, false)
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)) or \
 			not colliders[0].transform.is_equal_approx(Transform3D.IDENTITY):
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey front: %d/48 triangles; single surface, stock collider." % triangles)
+	return true
+
+
+func _verify_grille_rails(surface: Mesh) -> bool:
+	var faces := surface.get_faces()
+	var rail_faces := [0, 0]
+	var outermost := [INF, INF]
+	for i in range(0, faces.size(), 3):
+		for rail in 2:
+			var bottom := 0.038 if rail == 0 else 0.093
+			var top := 0.067 if rail == 0 else 0.122
+			var in_rail := true
+			for j in 3:
+				var v := faces[i + j]
+				in_rail = in_rail and absf(absf(v.x) - 0.361) < 0.00001 and \
+					v.y >= bottom - 0.00001 and v.y <= top + 0.00001
+			if in_rail:
+				rail_faces[rail] += 1
+				for j in 3:
+					outermost[rail] = minf(outermost[rail], faces[i + j].z)
+	if rail_faces != [4, 4] or absf(outermost[0] + 1.933) > 0.00001 or \
+			absf(outermost[1] + 1.917) > 0.00001:
+		return false
+	print("GSA_OTA_SURVEY_GRILLE_RAILS_PASS")
 	return true
 
 
