@@ -336,7 +336,9 @@ func _physics_process(delta: float) -> void:
 	else:
 		_presented_pace_cut = false
 	if target_mix == 1.0 and _relaxed_mix >= 0.99 and is_on_floor() and not is_on_wall():
-		if moving and absf(angle_difference(before_facing, travel_heading)) > 2.2:
+		# A grounded quarter-turn can dip the outer boot as it re-plants.
+		# Keep the same display window: a 45-degree cut does not start it.
+		if moving and absf(angle_difference(before_facing, travel_heading)) > 1.30:
 			_turn_contact_window = 0.62
 		elif _turn_contact_window > 0.0:
 			_turn_contact_window = maxf(0.0, _turn_contact_window - delta)

@@ -5,7 +5,7 @@ const EDGE_HEEL := Vector3(0.0, -Human.SOLE_HEIGHT, 0.069)
 const EDGE_TOE := Vector3(0.0, -Human.SOLE_HEIGHT, -0.183)
 
 func _run() -> void:
-	for scenario: String in ["ordinary", "reverse", "stop", "steep"]:
+	for scenario: String in ["ordinary", "diagonal", "reverse", "quarter", "stop", "steep"]:
 		change_scene_to_file("res://Title.tscn")
 		await scene_changed
 		var start: Button = current_scene.get_node("Center/Content/Street")
@@ -39,6 +39,10 @@ func _run() -> void:
 			await physics_frame
 		_key(KEY_W, false)
 		var next := KEY_W if scenario == "ordinary" else KEY_S
+		if scenario in ["quarter", "diagonal"]:
+			next = KEY_D
+		if scenario == "diagonal":
+			_key(KEY_W, true)
 		_key(next, true)
 		var minimum := INF
 		var used := 0
@@ -58,16 +62,18 @@ func _run() -> void:
 				if avatar._cut_display[side]:
 					used += 1
 		_key(next, false)
+		_key(KEY_W, false)
 		_key(KEY_SHIFT, false)
-		if scenario in ["reverse", "stop"] and (minimum < -0.002 or used == 0):
+		if scenario in ["reverse", "quarter", "stop"] and (minimum < -0.002 or used == 0):
 			_fail("A grounded walking pivot must not leave the sole below the road: " + scenario)
 			return
-		if scenario == "ordinary" and used != 0:
-			_fail("A straight walk should not receive the pivot guard.")
+		if scenario in ["ordinary", "diagonal"] and used != 0:
+			_fail("A straight or diagonal walk should not receive the pivot guard.")
 			return
 		if scenario == "steep" and (steep_ground < 30 or used != 0):
 			_fail("A steep slope should retain its existing shoe pose.")
 			return
+	print("GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS")
 	print("GSA_OTA_GROUNDED_TURN_FLOOR_PASS")
 	quit()
 
