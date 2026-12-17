@@ -283,6 +283,31 @@ func _pickup_bed() -> void:
 		_pickup_wheel_tub(side)
 
 	_pickup_chest()
+	_pickup_cab_guard()
+
+
+func _pickup_cab_guard() -> void:
+	# Low, bolted commercial load guard inside the stock bed and cab height.
+	var tint := Color("#4a5049")
+	for side in [-1.0, 1.0]:
+		_guard_tube(Vector3(0.67 * side, RAIL_HEIGHT + .002, .447),
+			Vector3(0.584 * side, .647, .426), .039, tint)
+	_guard_tube(Vector3(-.61, .647, .426), Vector3(.61, .647, .426), .043, tint)
+
+
+func _guard_tube(from: Vector3, to: Vector3, half: float, tint: Color) -> void:
+	var axis := (to - from).normalized()
+	var across := axis.cross(Vector3.BACK).normalized()
+	var depth := across.cross(axis).normalized()
+	var corners := [across + depth, -across + depth, -across - depth, across - depth]
+	for i in 4:
+		var next := (i+1) % 4
+		var a: Vector3 = corners[i] * half
+		var b: Vector3 = corners[next] * half
+		var outward := (a+b).normalized()
+		_quad(from+a, from+b, to+b, to+a, tint.lightened(0.13 * maxf(0.0, outward.y)), outward)
+	_quad(from + corners[0]*half, from + corners[1]*half, from + corners[2]*half, from + corners[3]*half, tint, -axis)
+	_quad(to + corners[0]*half, to + corners[1]*half, to + corners[2]*half, to + corners[3]*half, tint, axis)
 
 
 func _pickup_wheel_tub(side: float) -> void:

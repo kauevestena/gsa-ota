@@ -167,3 +167,5 @@ Give the moving compact a pressed lip above the dark front intake, with the lowe
 During jog-to-walk, keep an airborne heel clear on a fast shortening step. Let it lift slightly without dragging the foot backward or forcing a catch-up hop on the next step. Keep the supporting shoe, movement and camera unchanged. Check ordinary forward and sideways keyboard approaches.
 
 The field surveyor’s rear notebook pouch reads as rounded, folded canvas, not a dark rectangular patch. Keep it on the original skinned pocket outline and atlas.
+
+Give the parked Depot service pickup a low steel load guard just behind the cab. Leave the open bed, toolbox, glass, parked footprint and walkable clearance intact. Use the existing opaque shell batch and check the guard from the ordinary drive-by camera.
