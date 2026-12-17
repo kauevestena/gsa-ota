@@ -47,6 +47,7 @@ run hist-10-works-range.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq "GSA_OTA_HIST10_WORKS_RANGE_PASS 6" "$evidence/hist-10-works-range.log"
 run grounded-turn-floor.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/grounded_turn_floor_smoke.gd
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
+grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
