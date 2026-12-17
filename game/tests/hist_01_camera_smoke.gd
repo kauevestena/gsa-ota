@@ -46,6 +46,10 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_PITCH_PROJECTION_PASS")
 	if DisplayServer.get_name() == "headless":
+		if not _encoding_witness():
+			_fail("Retakes must retain exact PNG bytes, shot metadata and the full byte charge")
+			return
+		print("GSA_OTA_HIST01_EXACT_RETAKE_ENCODING_PASS")
 		if not _capacity_witness():
 			_fail("A full camera roll modified/evicted an observation")
 			return
@@ -794,6 +798,46 @@ func _tilted_projection_witness() -> bool:
 		and pose.origin_enu_m == Sensor.pose_in_enu(Sensor.optical_pose(Vector3(30, 0, 0))).origin_enu_m \
 		and absf(pose.forward_enu[1] - cosine) < 0.000001 \
 		and absf(pose.forward_enu[2] - sine) < 0.000001
+
+
+func _encoding_witness() -> bool:
+	var roll := Roll.new()
+	var picture := Image.create(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGBA8)
+	picture.fill(Color("#37505e"))
+	var pose := Sensor.optical_pose(Vector3(20.0, 0.0, 0.0))
+	var different := Sensor.optical_pose(Vector3(30.0, 0.0, 0.0), 1.0, 5.0)
+	var byte_charge := 0
+	var first_png := PackedByteArray()
+	for i in range(6):
+		if i == 2:
+			picture.set_pixel(17, 4, Color("#37515e"))
+		if i == 3:
+			picture.convert(Image.FORMAT_RGB8)
+		if i == 4:
+			picture.generate_mipmaps()
+		if i == 5:
+			picture.clear_mipmaps()
+		var png := picture.save_png_to_buffer()
+		var trigger := Time.get_ticks_usec()
+		var actual_pose := pose if i == 0 else different
+		if roll.append_render(picture, actual_pose, "facade_01", trigger) != "captured":
+			return false
+		var shot := roll.snapshot_at(i)
+		var digest := HashingContext.new()
+		if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(png) != OK:
+			return false
+		byte_charge += png.size()
+		if shot.png != png or shot.metadata.png_sha256 != digest.finish().hex_encode() \
+				or shot.metadata.trigger_monotonic_usec != trigger \
+				or shot.metadata.pose != Sensor.pose_in_enu(actual_pose) \
+				or shot.metadata.capture_id != "hist01-capture-%04d" % (i + 1) \
+				or roll._png_bytes != byte_charge:
+			return false
+		if i == 0:
+			first_png = png
+		if i == 1 and (shot.png != first_png or roll._png_bytes != 2 * png.size()):
+			return false
+	return roll.snapshot_at(0).png == first_png and roll.capture_count() == 6
 
 
 func _capacity_witness() -> bool:

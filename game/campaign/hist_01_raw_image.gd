@@ -9,6 +9,15 @@ const FOV_Y_DEG := 57.0
 const MOUNT_HEIGHT_M := 1.45
 const PROFILE := "ota-hist01-pinhole-v1"
 
+# One bounded, session-owned encoding. The next capture still supplies
+# its live rendered image, metadata, and full logical byte charge.
+class RecentEncoding:
+	var _pixels := PackedByteArray()
+	var _format := -1
+	var _bytes := PackedByteArray()
+	var _digest := ""
+
+
 var _png := PackedByteArray()
 var _metadata: Dictionary = {}
 
@@ -45,21 +54,39 @@ static func pose_in_enu(transform: Transform3D) -> Dictionary:
 
 
 static func from_render(image: Image, captured_pose: Transform3D,
-		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int) -> RefCounted:
+		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int, recent: RecentEncoding = null) -> RefCounted:
 	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE:
 		return null
-	var bytes := image.save_png_to_buffer()
-	var digest := HashingContext.new()
-	if bytes.is_empty() or digest.start(HashingContext.HASH_SHA256) != OK \
-			or digest.update(bytes) != OK:
-		return null
+	var pixels := PackedByteArray()
+	var format := -1
+	if recent != null and not image.has_mipmaps():
+		pixels = image.get_data()
+		format = image.get_format()
+	var bytes: PackedByteArray
+	var hex: String
+	if recent != null and format >= 0 and format == recent._format \
+			and not pixels.is_empty() and pixels == recent._pixels:
+		bytes = recent._bytes
+		hex = recent._digest
+	else:
+		bytes = image.save_png_to_buffer()
+		var digest := HashingContext.new()
+		if bytes.is_empty() or digest.start(HashingContext.HASH_SHA256) != OK \
+				or digest.update(bytes) != OK:
+			return null
+		hex = digest.finish().hex_encode()
+		if recent != null:
+			recent._format = format
+			recent._pixels = pixels
+			recent._bytes = bytes
+			recent._digest = hex
 	var record := new()
 	record._png = bytes
 	record._metadata = {
 		"schema": "gsa-ota-hist01-raw-image/2",
 		"capture_id": capture_id,
 		"session_started_monotonic_usec": session_usec,
-		"png_sha256": digest.finish().hex_encode(),
+		"png_sha256": hex,
 		"contract_id": "contract_hist_01",
 		"camera_profile": PROFILE,
 		"weather": "dry_day",

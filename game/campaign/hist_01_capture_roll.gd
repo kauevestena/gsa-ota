@@ -6,6 +6,7 @@ const MAX_CAPTURES := 64
 const MAX_PNG_BYTES := 24 * 1024 * 1024
 
 var _records: Array[RefCounted] = []
+var _recent_encoding := RawImage.RecentEncoding.new()
 var _png_bytes := 0
 var _started_usec := Time.get_ticks_usec()
 
@@ -27,7 +28,7 @@ func append_render(image: Image, pose: Transform3D, frontage: String, trigger: i
 	if not can_begin_capture():
 		return "full"
 	var id := "hist01-capture-%04d" % (_records.size() + 1)
-	var observation := RawImage.from_render(image, pose, frontage, trigger, id, _started_usec)
+	var observation := RawImage.from_render(image, pose, frontage, trigger, id, _started_usec, _recent_encoding)
 	if observation == null:
 		return "unavailable"
 	var added: int = observation.png_size()
