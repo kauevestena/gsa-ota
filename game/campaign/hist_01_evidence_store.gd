@@ -33,7 +33,7 @@ static func offload(records: Array, root: String = VAULT) -> Dictionary:
 	# Its presence does not make a batch visible to the office.
 	if DirAccess.make_dir_absolute(stage) != OK:
 		return {"status": "interrupted_or_busy"}
-	var result := _commit(folder, stage, bytes, digest)
+	var result := _commit(folder, stage, bytes, digest, records)
 	var staged_file := stage.path_join(_payload_name(digest))
 	if FileAccess.file_exists(staged_file):
 		DirAccess.remove_absolute(staged_file)
@@ -60,7 +60,7 @@ static func load_slot(slot: int, root: String = VAULT) -> Dictionary:
 	return _read(folder)
 
 
-static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String) -> Dictionary:
+static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String, validated: Array) -> Dictionary:
 	var free := 0
 	for slot in range(1, MAX_BATCHES + 1):
 		var dest := _slot_path(folder, slot)
@@ -81,7 +81,7 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	writer.flush()
 	var error := writer.get_error()
 	writer.close()
-	var written := _read(stage)
+	var written := _read(stage, validated)
 	if error != OK or written.status != "verified" or written.digest != digest:
 		return {"status": "write_failed"}
 	var target := _slot_path(folder, free)
@@ -91,7 +91,7 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	return {"status": "protected", "slot": free}
 
 
-static func _read(folder: String) -> Dictionary:
+static func _read(folder: String, validated: Array = []) -> Dictionary:
 	var names := DirAccess.get_files_at(folder)
 	if names.size() != 1:
 		return {"status": "corrupt"}
@@ -117,13 +117,14 @@ static func _read(folder: String) -> Dictionary:
 	var body: Variant = bytes_to_var(bytes)
 	if not body is Dictionary or body.get("schema") != SCHEMA or not body.get("records") is Array:
 		return {"status": "corrupt"}
-	if not _valid_records(body.records):
+	if not _valid_records(body.records, validated):
 		return {"status": "corrupt"}
 	return {"status": "verified", "digest": expected, "records": body.records}
 
 
-static func _valid_records(records: Array) -> bool:
-	if records.is_empty() or records.size() > Roll.MAX_CAPTURES:
+static func _valid_records(records: Array, validated: Array = []) -> bool:
+	if records.is_empty() or records.size() > Roll.MAX_CAPTURES \
+			or (not validated.is_empty() and records.size() != validated.size()):
 		return false
 	var payload_bytes := 0
 	var session: Variant = null
@@ -136,11 +137,22 @@ static func _valid_records(records: Array) -> bool:
 		var m: Dictionary = entry.metadata
 		var png: PackedByteArray = entry.png
 		payload_bytes += png.size()
-		if payload_bytes > Roll.MAX_PNG_BYTES or not _valid_png(png):
+		if payload_bytes > Roll.MAX_PNG_BYTES:
 			return false
+		var image_digest: String
+		if validated.is_empty():
+			if not _valid_png(png):
+				return false
+			image_digest = _sha256(png)
+		else:
+			# Only the immediate staged read receives the already verified
+			# source. Require exact PNG bytes, not just a matching hash.
+			if png != validated[i].png:
+				return false
+			image_digest = validated[i].metadata.png_sha256
 		if m.get("schema") != "gsa-ota-hist01-raw-image/2" or m.get("contract_id") != "contract_hist_01" \
 				or m.get("camera_profile") != Sensor.PROFILE or m.get("intrinsics_px") != Sensor.optics() \
-				or not _valid_pose(m.get("pose")) or m.get("png_sha256") != _sha256(png) \
+				or not _valid_pose(m.get("pose")) or m.get("png_sha256") != image_digest \
 				or m.get("capture_id") != ("hist01-capture-%04d" % (i + 1)) \
 				or not _known_frontage(m.get("intended_frontage")) or m.get("qc_status") != "not_evaluated" \
 				or m.get("privacy_status") != "not_evaluated" \
