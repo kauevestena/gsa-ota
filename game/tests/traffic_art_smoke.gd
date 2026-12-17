@@ -186,7 +186,10 @@ func _verify_delivery_short_cab() -> bool:
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var front := 0
 	var cowl := 0
+	var gasket_refs := 0
+	var frame_faces := 0
 	var cowl_band := Color("#8a9986").lerp(Color("#c9b69a"), 0.78)
+	var gasket_tone := cowl_band.lerp(Color("#343a34"), 0.67)
 	var lip_z := INF
 	var eave_z := -INF
 	for i in range(0, indices.size(), 3):
@@ -195,15 +198,29 @@ func _verify_delivery_short_cab() -> bool:
 			var at := indices[i + j]
 			pane = pane and uv[at].x < 0.25 and uv[at].y < 0.25
 		var painted := true
+		var frame := true
+		var inside := 0
 		for j in 3:
 			var at := indices[i + j]
 			var point := vertices[at]
 			var sill := is_equal_approx(point.z, -1.305) and is_equal_approx(point.y, 0.250)
 			var glass_edge := is_equal_approx(point.z, -1.156775) and is_equal_approx(point.y, 0.39945)
 			painted = painted and (sill or glass_edge) and normals[at].z < -0.65
-			var expected := cowl_band.darkened(0.09) if sill else cowl_band.lerp(VehicleArt.TRIM, 0.38)
+			var crown := is_equal_approx(point.z, -0.700) and is_equal_approx(point.y, 0.860)
+			var upper_seal := is_equal_approx(point.z, -0.75445) and is_equal_approx(point.y, 0.8051)
+			var stock_frame := (sill or glass_edge or crown or upper_seal) and normals[at].z < -0.65 \
+				and uv[at].is_equal_approx(Glass.SOLID_UV)
+			frame = frame and stock_frame
+			if glass_edge or upper_seal:
+				var rgb := Vector3(colors[at].r, colors[at].g, colors[at].b)
+				if rgb.distance_to(Vector3(gasket_tone.r, gasket_tone.g, gasket_tone.b)) < 0.009:
+					inside += 1
+			var expected := cowl_band.darkened(0.09) if sill else gasket_tone
 			painted = painted and Vector3(colors[at].r, colors[at].g, colors[at].b).distance_to(
 				Vector3(expected.r, expected.g, expected.b)) < 0.009
+		if frame:
+			frame_faces += 1
+			gasket_refs += inside
 		if painted:
 			cowl += 1
 		if pane:
@@ -212,6 +229,9 @@ func _verify_delivery_short_cab() -> bool:
 				var z := vertices[indices[i + j]].z
 				lip_z = minf(lip_z, z)
 				eave_z = maxf(eave_z, z)
+	if frame_faces != 8 or gasket_refs != 12:
+		body.free()
+		return _fail("Keep all eight commercial cab frame faces and twelve muted glass-edge corners.")
 	if front != 2 or cowl != 2 or not is_equal_approx(lip_z, -1.156775) or not is_equal_approx(eave_z, -0.75445):
 		body.free()
 		return _fail("The delivery cab needs its two painted cowl triangles and exact windscreen bounds.")
@@ -244,6 +264,7 @@ func _verify_delivery_short_cab() -> bool:
 	print("Delivery short cab: front glass %.4f to %.5f m; seal overlap %.2f mm." % [lip_z, eave_z, seam * 1000.0])
 	print("GSA_OTA_DELIVERY_SHORT_CAB_PASS")
 	print("GSA_OTA_DELIVERY_COWL_PASS")
+	print("GSA_OTA_DELIVERY_FRONT_GASKET_PASS 8 faces 12 inside corners")
 	return true
 
 
