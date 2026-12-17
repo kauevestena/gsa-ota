@@ -8,8 +8,12 @@ static func verify(resident: Pedestrian) -> bool:
 	var model := resident._avatar
 	var bag := model._body.get_node_or_null("StreetSatchel") as MeshInstance3D
 	var torso := model._body.get_node("StreetTorso") as MeshInstance3D
-	if bag == null or bag.mesh.get_surface_count() != 1 or bag.mesh.get_faces().size() > 540:
+	if bag == null or bag.mesh.get_surface_count() != 1 or bag.mesh.get_faces().size() != 140 * 3:
 		push_error("The commuter needs a single low-poly satchel")
+		return false
+	var bounds := bag.mesh.get_aabb()
+	if not is_equal_approx(bounds.position.y, 0.914) or not is_equal_approx(bounds.end.y, 1.088):
+		push_error("Keep the commuter's canvas depth and folded flap on the original bag surface")
 		return false
 	var arms: Array[MeshInstance3D] = []
 	for shoulder in model._shoulders:
