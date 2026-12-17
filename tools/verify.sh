@@ -43,6 +43,8 @@ grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS "$evidence/story-briefing.log
 grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS "$evidence/story-briefing.log"
 run hist-10-works-geometry.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_geometry_smoke.gd
 grep -Fxq "GSA_OTA_HIST10_WORKS_GEOMETRY_PASS 14" "$evidence/hist-10-works-geometry.log"
+run hist-10-works-range.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_range_smoke.gd
+grep -Fxq "GSA_OTA_HIST10_WORKS_RANGE_PASS 6" "$evidence/hist-10-works-range.log"
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
