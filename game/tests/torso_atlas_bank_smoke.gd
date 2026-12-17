@@ -43,6 +43,13 @@ func _initialize() -> void:
 				return
 			print("GSA_OTA_WORK_JACKET_CREWNECK_PASS")
 		if key[1] == 2:
+			var bib := authored.get_pixel(72, 42).get_luminance()
+			var pocket := authored.get_pixel(72, 53).get_luminance()
+			var back := authored.get_pixel(24, 65).get_luminance()
+			if bib < 0.46 or bib > 0.55 or bib - pocket < 0.10 or back > 0.32:
+				_fail("Dock apron needs a readable doubled front panel without lightening the back")
+				return
+			print("GSA_OTA_DOCK_APRON_BIB_PASS")
 			var raised := 0.0
 			var tucked := 0.0
 			for x in range(68, 77):

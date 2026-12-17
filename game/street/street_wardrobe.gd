@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 53924
-const TORSO_BANK_SHA256 := "3c5ffab1bb70b4b502a7234e6f03c2ed13797de131b52932e0bfea2f98ac5f5f"
+const TORSO_BANK_PACKED_SIZE := 55120
+const TORSO_BANK_SHA256 := "5e0cc11706dad168c41477c14ffe13ea83c57b9393c58924d68144744186a0fa"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -417,6 +417,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 static func _dock_work_apron(img: Image) -> void:
 	var canvas := Color("#424950")
 	var thread := canvas.lightened(0.18)
+	var bib_canvas := Color("#7e8878")
 	var seam := canvas.darkened(0.24)
 	for y in range(9, 96):
 		# Two narrower woven ties cross between the shoulder blades and
@@ -435,6 +436,11 @@ static func _dock_work_apron(img: Image) -> void:
 			if y >= waist or face or rear or fore_strap:
 				var yarn := float((x * 13 + y * 29 + x * y) % 19 - 9) / 510.0
 				var tone := canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn))
+				# The front is sewn as a lighter doubled work panel.
+				# Fade at the side seams without changing the original ties or hem.
+				if face:
+					var edge := (1.0 - smoothstep(11.0, 23.0, front)) * (1.0 - smoothstep(70.0, 92.0, y))
+					tone = tone.lerp(bib_canvas, edge * 0.89)
 				# The tight ties pull the same canvas diagonally toward each hip.
 				# Keep the bib and pocket dark, and soften the troughs before the hem.
 				if y >= 62 and front < 24.0:
