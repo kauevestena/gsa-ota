@@ -31,6 +31,7 @@ func make_pickup() -> StaticBody3D:
 			_pickup_mirror(side)
 			for axle in AXLES:
 				_wheel(side, axle, true)
+		_pickup_wipers()
 		_surface.index()
 		_pickup_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()
@@ -230,6 +231,27 @@ func _pickup_window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	var td := Glass.texcoord(pane, Vector2(0, 0), mirror)
 	_triangle(lo_a, lo_b, hi_b, Color.WHITE, outward, ta, tb, tc)
 	_triangle(lo_a, hi_b, hi_a, Color.WHITE, outward, ta, tc, td)
+
+
+func _pickup_wipers() -> void:
+	# Keep both parked arms inside the pickup's raked front glass. The
+	# append-only opaque faces do not touch any UV, material or collider.
+	for x: float in [-0.46, 0.01]:
+		var heel := Vector2(x, 0.353)
+		var joint := heel + Vector2(0.16, 0.076)
+		_pickup_wiper_strip(heel, joint, 0.023, 0.006, Color("#586052"))
+		_pickup_wiper_strip(joint + Vector2(-0.126, -0.012), joint + Vector2(0.24, 0.015),
+			0.029, 0.009, Color("#656960"))
+
+
+func _pickup_wiper_strip(a: Vector2, b: Vector2, width: float, proud: float, tone: Color) -> void:
+	var edge := (b - a).orthogonal().normalized() * width * 0.5
+	var points := PackedVector3Array()
+	for p: Vector2 in [a - edge, b - edge, b + edge, a + edge]:
+		var z := lerpf(-0.87, -0.465, inverse_lerp(0.263, 0.866, p.y))
+		points.append(Vector3(p.x, p.y, z - proud))
+	var outward := Vector3(0, 0.405, -0.603).normalized()
+	_quad(points[0], points[1], points[2], points[3], tone, outward)
 
 
 func _pickup_pressed_roof(eaves: PackedVector3Array) -> void:

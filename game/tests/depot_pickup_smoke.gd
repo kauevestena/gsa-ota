@@ -15,7 +15,8 @@ const PICKUP_WHEEL_TUB_TRIANGLES := 44
 const PICKUP_MIRROR_TRIANGLES := 32
 const PICKUP_CAB_GUARD_TRIANGLES := 36
 const PICKUP_REAR_STEP_EXTRA_TRIANGLES := 6
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES
+const PICKUP_WIPER_TRIANGLES := 8
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES + PICKUP_WIPER_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -31,6 +32,8 @@ func _run() -> void:
 	await _street()
 	var pickup := current_scene.get_node_or_null("DepotServicePickup") as StaticBody3D
 	if not _stock and not _verify_pickup(pickup):
+		return
+	if not _stock and not _verify_pickup_wipers(pickup):
 		return
 	if not _stock and not _verify_rebuilt_body(pickup):
 		return
@@ -136,6 +139,26 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 	print("GSA_OTA_DEPOT_PICKUP_PASS")
 	quit()
+
+
+func _verify_pickup_wipers(pickup: StaticBody3D) -> bool:
+	var shell := pickup.get_node("ServicePickupBody") as MeshInstance3D
+	var faces := shell.mesh.get_faces()
+	var first := faces.size() - PICKUP_WIPER_TRIANGLES * 3
+	var means := [0.0, 0.0]
+	for i in PICKUP_WIPER_TRIANGLES * 3:
+		var p := faces[first + i]
+		var glass_z := lerpf(-0.87, -0.465, inverse_lerp(0.263, 0.866, p.y))
+		if absf(p.x) > 0.50 or p.y < 0.33 or p.y > 0.49 or glass_z - p.z < 0.005 or glass_z - p.z > 0.010:
+			_fail("Each parked wiper must stay on the original lower windscreen.")
+			return false
+		var arm := int(i / 12.0)
+		means[arm] += p.x / 12.0
+	if means[0] >= -0.15 or means[1] <= 0.10:
+		_fail("The parked wiper pair must occupy different halves of the windscreen.")
+		return false
+	print("GSA_OTA_PICKUP_WIPERS_PASS 8")
+	return true
 
 
 func _verify_rebuilt_body(original: StaticBody3D) -> bool:
