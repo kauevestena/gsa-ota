@@ -3,6 +3,7 @@ extends SceneTree
 
 const Desk = preload("res://campaign/hist_01_custody_view.tscn")
 const SRC_SIZE := Vector2i(640, 360)
+const MASK := preload("res://campaign/hist_01_mask_preview.gd")
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -24,8 +25,8 @@ func _run() -> void:
 	var pixel := Image.create_empty(2, 2, false, Image.FORMAT_RGB8)
 	desk.get_node("Image").texture = ImageTexture.create_from_image(pixel)
 	desk._open_input_tray()
-	if desk._tray_thumbs.size() != 4:
-		_fail("Expected four thumbnails in the first tray page.")
+	if desk._tray_thumbs.size() != 4 or not _exact_page(desk, rows, Rect2i()):
+		_fail("Expected four ordered thumbnails matching serial raw decode.")
 		return
 	for i in 8:
 		_send(desk, KEY_RIGHT)
@@ -51,12 +52,32 @@ func _run() -> void:
 		"raw_sha": rows[0].metadata.png_sha256, "selected_ids": desk.selected_photo_ids(),
 		"bounds": Rect2i(25, 20, 34, 30)}
 	desk._open_input_tray()
-	if not desk._tray_thumbs.is_empty() or not desk._tray_recent.is_empty():
-		_fail("No thumbnail, even another source's, is reusable during a mask draft.")
+	if not desk._tray_thumbs.is_empty() or not desk._tray_recent.is_empty() \
+			or not _exact_page(desk, rows, desk._mask_draft.bounds):
+		_fail("Draft page must match serial masking without permitting thumbnail reuse.")
 		return
 	_send(desk, KEY_K)
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")
 	quit()
+
+
+func _exact_page(desk: Node, rows: Array, draft: Rect2i) -> bool:
+	var tiles: Control = desk.get_node("InputTray/Tiles")
+	for slot in 4:
+		var expected := Image.new()
+		if expected.load_png_from_buffer(rows[slot].png) != OK:
+			return false
+		if slot == 0 and draft.has_area():
+			expected = MASK.masked_copy(expected, draft)
+		expected.resize(320, 180, Image.INTERPOLATE_BILINEAR)
+		var texture: Texture2D = tiles.get_child(slot).get_node("Image").texture
+		if texture == null:
+			return false
+		var actual := texture.get_image()
+		if actual.get_size() != expected.get_size() or actual.get_format() != expected.get_format() \
+				or actual.get_data() != expected.get_data():
+			return false
+	return true
 
 
 func _send(desk: Node, key: Key) -> void:
