@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45502
-const FLEET_BANK_SHA256 := "5696524a33c215ebd10ed9a3888186934404007de9655b68bb6fc33ddc187370"
+const FLEET_BANK_PACKED_SIZE := 45525
+const FLEET_BANK_SHA256 := "2a16dc398ab057b26dfb223e2a3225c0e40c8d644087810c41107d4439985f72"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -900,7 +900,13 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 	if delivery:
 		# A single molded mask contains the van's upright lamps. Reuse
 		# the two grille quads and the same lens quads as the hatchback.
-		_flat_panel(-0.687, 0.687, -0.028, 0.134, front, Color("#343a37"), Vector3.FORWARD)
+		# Keep the lamp carrier charcoal, with a softly worn top edge
+		# under the blue paint. Set the original lenses into this band.
+		var mask_bottom := Color("#29312d")
+		var mask_top := Color("#535b53")
+		_tinted_quad([Vector3(-0.687, -0.028, front), Vector3(0.687, -0.028, front),
+			Vector3(0.687, 0.134, front), Vector3(-0.687, 0.134, front)],
+			PackedColorArray([mask_bottom, mask_bottom, mask_top, mask_top]), Vector3.FORWARD)
 		# Tilt the original shallow upper bar into the dark grille rather
 		# than floating it as a flat bright stripe across the square cab.
 		var upper := Color("#6b756e")
@@ -948,7 +954,14 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		var head_out := 0.655 if hatch else 0.676
 		var top := 0.106 if hatch else 0.124
 		if delivery:
-			_flat_panel(side * 0.495, side * 0.647, 0.011, 0.128, front - 0.006, Color("#ddd8be"), Vector3.FORWARD)
+			# The pressed lens has a darker rib below its neutral glass.
+			# Keep its four corners and independent amber signal.
+			var glass_top := Color("#e4e2d1")
+			var rib := Color("#a8aea0")
+			var lens_z := front - 0.006
+			_tinted_quad([Vector3(side * 0.495, 0.011, lens_z), Vector3(side * 0.647, 0.011, lens_z),
+				Vector3(side * 0.647, 0.128, lens_z), Vector3(side * 0.495, 0.128, lens_z)],
+				PackedColorArray([rib, rib, glass_top, glass_top]), Vector3.FORWARD)
 			_flat_panel(side * 0.506, side * 0.636, 0.082, 0.120, front - 0.008, Color("#efebd7"), Vector3.FORWARD)
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.495, side * 0.647, -0.027, 0.006, front - 0.009, Color("#be8145"), Vector3.FORWARD)

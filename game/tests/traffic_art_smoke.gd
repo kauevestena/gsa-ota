@@ -36,6 +36,8 @@ func _run() -> void:
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
 				not _verify_delivery_roof_shoulder():
 			return
+		if not _verify_delivery_front_lens_tones():
+			return
 		if not _verify_delivery_utility_tail():
 			return
 		if not _verify_delivery_window_gaskets():
@@ -121,6 +123,57 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_delivery_front_lens_tones() -> bool:
+	var body := VehicleArt.make_fleet_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var uv2 := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var lamps := Vector2i.ZERO
+	var carrier := 0
+	for i in range(0, indices.size(), 3):
+		var dark := 0
+		var edges := 0
+		var side := 0
+		for j in 3:
+			var v := indices[i+j]
+			var tone := colors[v].to_html(false)
+			if tone not in ["a8aea0", "e4e2d1", "29312d", "535b53"]:
+				continue
+			var p := vertices[v]
+			if normals[v].z > -0.999 or not uv[v].is_equal_approx(Glass.SOLID_UV) \
+					or not uv2[v].is_equal_approx(Vector2.RIGHT):
+				body.free()
+				return _fail("Van front carrier paint changed the light or atlas assignment")
+			if tone in ["a8aea0", "e4e2d1"]:
+				if absf(p.z + 1.872) > 0.0001 or absf(p.x) < 0.494 or absf(p.x) > 0.648 \
+						or (tone == "a8aea0" and absf(p.y - 0.011) > 0.0001) \
+						or (tone == "e4e2d1" and absf(p.y - 0.128) > 0.0001):
+					body.free()
+					return _fail("Van lens tones escaped the original glass")
+				side = 0 if p.x < 0 else 1
+				dark += 1
+			else:
+				if absf(p.z + 1.866) > 0.0001 or absf(absf(p.x) - 0.687) > 0.0001 \
+						or (tone == "29312d" and absf(p.y + 0.028) > 0.0001) \
+						or (tone == "535b53" and absf(p.y - 0.134) > 0.0001):
+					body.free()
+					return _fail("Van carrier tones escaped the original panel")
+				edges += 1
+		if dark == 3:
+			lamps[side] += 1
+		if edges == 3:
+			carrier += 1
+	body.free()
+	if lamps != Vector2i(2, 2) or carrier != 2:
+		return _fail("Both delivery lamps should sit in the original shaded carrier")
+	print("GSA_OTA_DELIVERY_LENS_CARRIER_PASS")
+	return true
 
 
 func _verify_delivery_short_cab() -> bool:
