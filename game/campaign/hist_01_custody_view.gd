@@ -210,6 +210,7 @@ func _render_input_page() -> void:
 	var pages := ceili(float(_tray_sources.size()) / TRAY_PAGE_SIZE)
 	if page != _tray_page:
 		_tray_page = page
+		var prepared := _prepare_tray_page(page)
 		for slot in TRAY_PAGE_SIZE:
 			var tile: Control = $InputTray/Tiles.get_child(slot)
 			var image: TextureRect = tile.get_node("Image")
@@ -225,7 +226,7 @@ func _render_input_page() -> void:
 				continue
 			var entry: Dictionary = _records[pick.index]
 			var using_draft := _mask_applies(entry)
-			image.texture = _tray_thumbnail(entry, using_draft)
+			image.texture = _tray_thumbnail(entry, using_draft, prepared.get(slot), prepared.has(slot))
 			if image.texture == null:
 				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
 				continue
@@ -236,7 +237,58 @@ func _render_input_page() -> void:
 	page_label.text = "Input %d of %d · Page %d of %d" % [_tray_index + 1, _tray_sources.size(), page + 1, pages]
 
 
-func _tray_thumbnail(entry: Dictionary, using_draft: bool) -> Texture2D:
+# Workers build only private CPU-side Images from immutable byte snapshots.
+# Keep ordered LRU and texture uploads on the main thread.
+func _prepare_tray_page(page: int) -> Dictionary:
+	if _tray_sources.size() - page * TRAY_PAGE_SIZE < 2 or OS.has_feature("web") \
+			or OS.get_processor_count() < 2 or not Thread.is_main_thread():
+		return {}
+	var slots: Array[int] = []
+	var sources: Array[PackedByteArray] = []
+	var masks: Array[Rect2i] = []
+	for slot in TRAY_PAGE_SIZE:
+		var index := page * TRAY_PAGE_SIZE + slot
+		if index >= _tray_sources.size():
+			break
+		var pick := _tray_sources[index]
+		if not _tray_source_matches(pick):
+			continue
+		var entry: Dictionary = _records[pick.index]
+		var png: PackedByteArray = entry.png
+		if png.is_empty():
+			continue
+		var cached: Dictionary = _tray_thumbs.get(pick.capture_id, {})
+		if _mask_draft.is_empty() and cached.get("png") == png:
+			continue
+		slots.append(slot)
+		sources.append(png)
+		masks.append(_mask_draft.bounds if _mask_applies(entry) else Rect2i())
+	if slots.size() < 2:
+		return {}
+	var decoded: Array[Image] = []
+	decoded.resize(slots.size())
+	var task := func(index: int) -> void:
+		decoded[index] = _decode_thumbnail(sources[index], masks[index])
+	var job := WorkerThreadPool.add_group_task(task, slots.size(), 2)
+	WorkerThreadPool.wait_for_group_task_completion(job)
+	var prepared := {}
+	for i in slots.size():
+		prepared[slots[i]] = decoded[i]
+	return prepared
+
+
+static func _decode_thumbnail(png: PackedByteArray, mask: Rect2i) -> Image:
+	var pixels := Image.new()
+	if pixels.load_png_from_buffer(png) != OK:
+		return null
+	if mask.has_area():
+		pixels = Mask.masked_copy(pixels, mask)
+	pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
+	return pixels
+
+
+func _tray_thumbnail(entry: Dictionary, using_draft: bool, prepared: Image,
+		prepared_here: bool) -> Texture2D:
 	var png: PackedByteArray = entry.png
 	if png.is_empty():
 		return null
@@ -252,12 +304,10 @@ func _tray_thumbnail(entry: Dictionary, using_draft: bool) -> Texture2D:
 			return cached.texture
 		_tray_thumbs.erase(capture_id)
 		_tray_recent.erase(capture_id)
-	var pixels := Image.new()
-	if pixels.load_png_from_buffer(png) != OK:
+	var pixels := prepared if prepared_here else _decode_thumbnail(png,
+		_mask_draft.bounds if using_draft else Rect2i())
+	if pixels == null:
 		return null
-	if using_draft:
-		pixels = Mask.masked_copy(pixels, _mask_draft.bounds)
-	pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
 	var texture := ImageTexture.create_from_image(pixels)
 	if cacheable:
 		if _tray_recent.size() >= TRAY_CACHE_LIMIT:
