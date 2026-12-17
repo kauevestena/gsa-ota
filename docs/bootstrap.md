@@ -98,3 +98,12 @@ range-only worksite positioning reference](https://github.com/kauevestena/gsa-sp
 Its test generates deterministic front and rear ranges separately from the Office
 solve, which receives only the recorded station and ranges. This reference does
 not georeference a live capture or place the worksite in OTA.
+
+The isolated [Ghost Construction height panel reference](https://github.com/kauevestena/gsa-spec/blob/91223a37bd8d5b343373c1428c867d31c38420c1/specs/hist-10-works-office-panels-reference.md)
+uses the original per-panel residuals and signed adjacent height differences.
+The absolute review uses fully deduplicated points; the relative review needs
+at least five distinct IDs in each panel before spatial deduplication. All six
+shared numerical cases are exercised through the Godot test runner. The
+calculator uses already eligible synthetic Office inputs and is not wired to
+the practice screen, live capture, acceptance, or progress. MTA comparison:
+`7d21c8cf74e8b1591ecbb3019ef0e9fd83ddcb59` (Lua CI, not a client playtest).
