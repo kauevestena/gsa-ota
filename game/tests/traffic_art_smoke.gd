@@ -38,6 +38,8 @@ func _run() -> void:
 			return
 		if not _verify_delivery_utility_tail():
 			return
+		if not _verify_delivery_window_gaskets():
+			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or not _verify_delivery_steel_rims():
 			return
 	for side in 2:
@@ -367,6 +369,43 @@ func _verify_delivery_steel_rims() -> bool:
 		return _fail("Delivery wheels changed their rotating fan count.")
 	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
 	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_delivery_window_gaskets() -> bool:
+	var tile: Rect2i = Glass.DELIVERY_GASKET
+	var atlas: Image = Glass.atlas().get_image()
+	var center := atlas.get_pixelv(tile.get_center())
+	var corner := atlas.get_pixelv(tile.position + Vector2i(2, 2))
+	if center.r < 0.98 or corner.r > 0.55:
+		return _fail("Moving van gaskets need a soft dark corner and neutral center.")
+	for style: int in [VehicleArt.Style.SEDAN, VehicleArt.Style.HATCHBACK,
+			VehicleArt.Style.WAGON, VehicleArt.Style.DELIVERY]:
+		var body := VehicleArt.new().make_car(style, Color("#8a9986"))
+		var data := body.mesh.surface_get_arrays(0)
+		var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+		var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+		var hits := 0
+		for k in range(0, indices.size(), 3):
+			var marked := 0
+			var rear := 0
+			for axis in 3:
+				var v := indices[k + axis]
+				if tile.has_point(Vector2i(uv[v] * Glass.ATLAS_SIZE)):
+					marked += 1
+				if points[v].z > 1.70 and points[v].y > 0.45:
+					rear += 1
+			if marked == 0:
+				continue
+			if marked != 3 or rear != 3:
+				body.free()
+				return _fail("A moving van gasket UV left the rear window pair.")
+			hits += 1
+		body.free()
+		if hits != (4 if style == VehicleArt.Style.DELIVERY else 0):
+			return _fail("Only the four original rear-window triangles may sample the gasket.")
+	print("GSA_OTA_DELIVERY_WINDOW_GASKETS_PASS")
 	return true
 
 

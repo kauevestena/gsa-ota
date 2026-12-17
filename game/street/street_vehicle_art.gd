@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527296
-const FLEET_BANK_PACKED_SIZE := 45422
-const FLEET_BANK_SHA256 := "4557c48eb644797cb48efffe42a1544353e4301e2bc43c2f63a955bb2bb2e4bf"
+const FLEET_BANK_PACKED_SIZE := 45439
+const FLEET_BANK_SHA256 := "8b6a4c2d6948ff4cff19babc1d240105086f96934df233303c6d0161f88f5987"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -532,9 +532,12 @@ func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector
 	_quad(c, d, top_a, top_b, cap_paint.darkened(0.10), outward)
 	_quad(d, step_a, low_a, top_a, cap_paint, outward)
 	_quad(low_a, low_b, split_b, split_a, _paint.lerp(Color("#bab29c"), 0.69), outward)
+	var pane_uv := PackedVector2Array()
+	for corner in [Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0)]:
+		pane_uv.append(Glass.delivery_gasket_texcoord(corner))
 	_tinted_quad([split_a, split_b, top_b, top_a],
 		PackedColorArray([Glass.DARK_GLASS, Glass.DARK_GLASS, Glass.SKY_GLASS.darkened(0.15),
-			Glass.SKY_GLASS.darkened(0.15)]), outward)
+			Glass.SKY_GLASS.darkened(0.15)]), outward, pane_uv)
 
 
 func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector3, cap_paint: Color) -> void:

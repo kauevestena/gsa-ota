@@ -23,6 +23,7 @@ const DOOR_SPAN := Vector2(-0.88, 0.833)
 # Center of the protected white gutter between both door tiles. Keep
 # room on either side of the coordinate for a bilinear/mipmap footprint.
 const SOLID_UV := Vector2(0.75, 0.75)
+const DELIVERY_GASKET := Rect2i(96, 44, 28, 16)
 const NEUTRAL_SWATCH := Rect2i(92, 92, 8, 8)
 const RIM_ORIGIN := Vector2(0.25, 0.75)
 const RIM_UV_RADIUS := 24.0 / ATLAS_SIZE
@@ -97,8 +98,36 @@ static func atlas() -> ImageTexture:
 			paint.set_pixel(int(HOOD_START.x) + x, int(HOOD_START.y) + y, Color(shade, shade, shade))
 	paint.fill_rect(NEUTRAL_SWATCH, Color.WHITE)
 	paint.generate_mipmaps()
-	_shared_atlas = ImageTexture.create_from_image(paint)
+	_shared_atlas = ImageTexture.create_from_image(_with_delivery_gasket(paint))
 	return _shared_atlas
+
+
+# Paint into the unused lower cabin band after mip generation. Preserve every
+# byte of legacy glass, rim, door and coarse mixed mips.
+static func _with_delivery_gasket(image: Image) -> Image:
+	var bytes := image.get_data()
+	for level in 3:
+		var step := 1 << level
+		var start := DELIVERY_GASKET.position / step
+		var end := DELIVERY_GASKET.end / step
+		var side := ATLAS_SIZE >> level
+		var offset := image.get_mipmap_offset(level)
+		for y in range(start.y, end.y):
+			for x in range(start.x, end.x):
+				var p := (Vector2(x, y) + Vector2.ONE * 0.5) * step
+				p = (p - Vector2(DELIVERY_GASKET.get_center())) / Vector2(12.0, 6.0)
+				var rounded := (p.abs() - Vector2(0.70, 0.54)).max(Vector2.ZERO)
+				var fade := smoothstep(0.16, 0.26 + level * 0.10, rounded.length())
+				var tone := roundi(lerpf(255.0, 90.0, fade))
+				var at := offset + (y * side + x) * 3
+				for channel in 3:
+					bytes[at + channel] = tone
+	return Image.create_from_data(ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, bytes)
+
+
+static func delivery_gasket_texcoord(corner: Vector2) -> Vector2:
+	var inner := Vector2(DELIVERY_GASKET.size) - Vector2.ONE * 4.0
+	return (Vector2(DELIVERY_GASKET.position) + Vector2.ONE * 2.0 + corner * inner) / ATLAS_SIZE
 
 
 static func empty_cabin_atlas() -> ImageTexture:
@@ -111,6 +140,11 @@ static func empty_cabin_atlas() -> ImageTexture:
 		# paint grooves, rear glass and baked sky in this shared copy.
 		var paint := atlas().get_image().duplicate() as Image
 		paint.clear_mipmaps()
+		# Restore the legacy scanline before rebuilding parked mipmaps.
+		# Reapply the same isolated art tile after the parked glass pass.
+		for y in range(DELIVERY_GASKET.position.y, DELIVERY_GASKET.end.y):
+			paint.blit_rect(paint, Rect2i(DELIVERY_GASKET.position.x, CELL_SIZE - 1,
+				DELIVERY_GASKET.size.x, 1), Vector2i(DELIVERY_GASKET.position.x, y))
 		for pane: Pane in [Pane.FRONT, Pane.SIDE_FRONT]:
 			var left := pane * CELL_SIZE
 			for y in CELL_SIZE:
@@ -120,7 +154,8 @@ static func empty_cabin_atlas() -> ImageTexture:
 			for y in range(CELL_SIZE, CELL_SIZE * 2):
 				paint.blit_rect(paint, Rect2i(left, CELL_SIZE - 1, CELL_SIZE, 1), Vector2i(left, y))
 		paint.generate_mipmaps()
-		_empty_cabin_atlas = _parked_front_detail(paint)
+		var parked := _parked_front_detail(paint).get_image()
+		_empty_cabin_atlas = ImageTexture.create_from_image(_with_delivery_gasket(parked))
 	return _empty_cabin_atlas
 
 
