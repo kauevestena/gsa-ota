@@ -55,6 +55,10 @@ func _initialize() -> void:
 		_fail("The parked estate needs one smoothly shaded bonnet with its original crown and painted edge")
 		return
 	print("GSA_OTA_PARKED_WAGON_BONNET_PASS 32 additional faces")
+	if not _parked_wagon_lamp_gaskets(rows[depot]):
+		_fail("The parked wagon must have a dark lip around both unlit glass lenses")
+		return
+	print("GSA_OTA_PARKED_WAGON_LAMP_GASKET_PASS")
 	print("GSA_OTA_PARKED_WAGON_BONNET_NORMALS_PASS")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
@@ -196,6 +200,29 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			return false
 	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == 844 * 3 \
 		and positive_shoulder and negative_shoulder
+
+
+func _parked_wagon_lamp_gaskets(arrays: Array) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var counts := [Vector3i.ZERO, Vector3i.ZERO]
+	for k in faces:
+		var pt := positions[k]
+		if absf(pt.x) < 0.36 or absf(pt.x) > 0.68 or pt.y < -0.008 or pt.y > 0.125:
+			continue
+		var side := 0 if pt.x < 0.0 else 1
+		if absf(pt.z + 1.942) < 0.0005 and colors[k].is_equal_approx(Color("#3e443c")):
+			if roles[k] != Art.SHELL_TAG:
+				return false
+			counts[side].x += 1
+		elif absf(pt.z + 1.944) < 0.0005:
+			if absf(pt.x) < 0.378 or absf(pt.x) > 0.665 or roles[k] != Art.SHELL_TAG:
+				return false
+			counts[side].y += int(colors[k].is_equal_approx(Color("#dddfcc")))
+			counts[side].z += int(colors[k].is_equal_approx(Color("#9fa99d")))
+	return counts == [Vector3i(6,3,3),Vector3i(6,3,3)]
 
 
 func _depot_wagon_rim(arrays: Array) -> bool:
