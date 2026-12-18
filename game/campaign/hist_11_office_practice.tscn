@@ -75,3 +75,8 @@ text = "This practice does not upload data, complete the finale, or award Coords
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Compare cloud coverage and mean density"
+
+[node name="PlanePractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare the two road checks"
