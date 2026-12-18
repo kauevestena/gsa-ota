@@ -1787,6 +1787,14 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
 			_shoulders[side].rotation.y = home.y
 			_shoulders[side].rotation.z = home.z
+		if walking and not surveyor and outfit_id == "work jacket" and side == 1:
+			# The coat settles as the trailing elbow falls closer to the
+			# hip, then opens again as the hand returns. This is carriage,
+			# not a change to the gait, stride length or stance.
+			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			var trail := smoothstep(0.02, 0.89, step) * smoothstep(0.44, 0.94, amount)
+			_shoulders[side].rotation.z = home.z - 0.073 * trail
+			_shoulders[side].rotation.y = home.y + 0.062 * trail
 		if not surveyor and variant % WALK_STYLES.size() == 2:
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
