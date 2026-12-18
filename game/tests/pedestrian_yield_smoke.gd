@@ -22,12 +22,66 @@ func _run() -> void:
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
 			not _coat_wait_hand() or not _quilted_wait_hand() or not _offer_does_not_repose_other_residents() or \
 			not _quilted_turn_lead() or not _dock_head_incline() or not _track_wait_forearms() or \
-			not _dock_turn_follow():
+			not _dock_turn_follow() or not _dock_free_wait_hand():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
 	print("GSA_OTA_PEDESTRIAN_YIELD_PASS")
 	quit()
+
+
+func _dock_free_wait_hand() -> bool:
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(2)
+	var avatar: StreetHuman = resident._avatar
+	var outfit := avatar.outfit_id
+	var waist := avatar._leg_rig.get_node("StreetWaist") as MeshInstance3D
+	if outfit != "dock worker":
+		return false
+	resident._ack_smile = 0.0
+	resident._ack_pitch = 0.0
+	resident._glance_chest = 0.11
+	resident._glance_yaw = 0.32
+	for leg in resident._legs:
+		var t := leg.starts_at + 0.47 * leg.travel_time
+		for rear: float in [-1.0, 1.0]:
+			resident._wait_side = rear
+			var previous := Vector3.ZERO
+			for tick in 61:
+				var load_amount := minf(tick, 60 - tick) / 30.0
+				resident._wait_shift = load_amount
+				# Suppress only the optional style layer for this otherwise
+				# identical body/same weight-shift control sample.
+				avatar.outfit_id = ""
+				resident._sample_pose(t, 0.0)
+				var lower := _quilted_lower_pose(resident)
+				var head := avatar._head_pivot.global_transform
+				var right := avatar.wheel_palm_position(1)
+				var left_world := avatar.wheel_palm_position(0)
+				var left := avatar._body.to_local(left_world)
+				avatar.outfit_id = outfit
+				resident._sample_pose(t, 0.0)
+				var world_hand := avatar.wheel_palm_position(0)
+				var hand := avatar._body.to_local(world_hand)
+				var waist_hand := waist.to_local(world_hand)
+				var waist_box := waist.mesh.get_aabb()
+				var waist_gap := waist_hand.distance_to(waist_hand.clamp(waist_box.position, waist_box.end))
+				var waist_stock := waist.to_local(left_world)
+				var stock_gap := waist_stock.distance_to(waist_stock.clamp(waist_box.position, waist_box.end))
+				if not _quilted_pose_matches(lower, _quilted_lower_pose(resident)) \
+						or not head.is_equal_approx(avatar._head_pivot.global_transform) \
+						or not right.is_equal_approx(avatar.wheel_palm_position(1)) or waist_gap < minf(0.018, stock_gap - 0.001):
+					push_error("Dock free hand changed support, gaze, other arm, or waist clearance: %.4f vs %.4f m at %s/%d" % [waist_gap,stock_gap,rear,tick])
+					return false
+				var offset := hand - left
+				if ((tick == 0 or tick == 60) and offset.length() > 0.0001) \
+						or (tick == 30 and (offset.z > -0.06 or offset.length() < 0.09 or offset.length() > 0.15)) \
+						or (tick > 0 and offset.distance_to(previous) > 0.013):
+					push_error("Dock free hand did not gather and release continuously: %s" % offset)
+					return false
+				previous = offset
+	resident._wait_shift = 0.0
+	print("GSA_OTA_DOCK_WAIT_FREE_HAND_PASS")
+	return true
 
 
 func _dock_head_incline() -> bool:

@@ -2027,6 +2027,17 @@ func settle_wait(load: float, rear: float) -> void:
 		_shoulders[1].rotation.y += 0.50 * smoothstep(0.56, 0.97, load)
 		var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
+	elif not surveyor and outfit_id == "dock worker":
+		# A lower loose hand gathers under its own elbow during a pause;
+		# the other hand can still acknowledge the visitor independently.
+		var weight := smoothstep(0.22, 0.92, load)
+		if weight > 0.0001:
+			var palm := _body.to_local(wheel_palm_position(0))
+			var rig := _arm_rigs[0]
+			var elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+			var free_goal := palm + Vector3(-0.032, 0.031, -0.096) * weight
+			_reach_arm(0, _body.to_global(free_goal), elbow, 0.22 * weight)
+			_fit_shoulder(0)
 	elif not surveyor and outfit_id == "quilted vest":
 		# A relaxed hand on the outside of the waist. Set the elbow out
 		# before drawing the hand inward, and unwind in the opposite order.
