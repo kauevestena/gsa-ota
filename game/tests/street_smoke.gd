@@ -2249,6 +2249,18 @@ func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:
 	if upper_vest.r - shoulder_knit.r < 0.09 or upper_vest.r - neck_knit.r < 0.09 or \
 			zip_teeth.get_luminance() - zip_rim.get_luminance() < 0.11:
 		return _fail("Quilted vest lost the cutaway knit and contrasting front zip")
+	var sleeves := sample[5].find_children("Sleeve", "MeshInstance3D", true, false)
+	if sleeves.size() != 2:
+		return _fail("Quilted vest should retain both rolled sleeves")
+	var knit: Color = sleeves[0].material_override.albedo_color
+	var skin: Color = sample[5].skin
+	if knit != sleeves[1].material_override.albedo_color or knit.b-knit.r < 0.06 or \
+			Vector3(knit.r, knit.g, knit.b).distance_to(Vector3(skin.r, skin.g, skin.b)) < 0.20:
+		return _fail("Slate knit needs to read separately from bare forearms")
+	for swatch in [shoulder_knit, neck_knit]:
+		if Vector3(swatch.r, swatch.g, swatch.b).distance_to(Vector3(knit.r, knit.g, knit.b)) > 0.08:
+			return _fail("The exposed underlayer must match the rolled sleeves")
+	print("GSA_OTA_QUILT_SLATE_KNIT_PASS")
 	print("GSA_OTA_BOUND_QUILT_VEST_PASS")
 	print("GSA_OTA_SCULPTED_QUILT_BAFFLES_PASS")
 	return true

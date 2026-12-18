@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 55635
-const TORSO_BANK_SHA256 := "b8cab98ee753c469fb2746bb3458cc004d94d1195b9d4d7067aa805e630ce858"
+const TORSO_BANK_PACKED_SIZE := 55682
+const TORSO_BANK_SHA256 := "795bca6af0de1e9a201f5bc208239f46559143a2609121d42542dc93dd5d2d44"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -252,8 +252,9 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if look == 3:
 		return color.lerp(Color("#204846"), 0.65)
 	if look == 4:
-		# A worn wool knit should still separate from the padded shell in shade.
-		return color.lerp(Color("#a29881"), 0.74)
+		# Slate knit distinguishes the rolled sleeves from bare skin while
+		# keeping the tobacco canvas and sand trousers visually separate.
+		return color.lerp(Color("#667780"), 0.79)
 	return color
 
 
