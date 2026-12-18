@@ -174,6 +174,8 @@ During jog-to-walk, keep an airborne heel clear on a fast shortening step. Let i
 
 The field surveyor’s rear notebook pouch reads as rounded, folded canvas, not a dark rectangular patch. Keep it on the original skinned pocket outline and atlas.
 
+Give the parked Depot service pickup a shallow pressed crease over each wheel opening, tapering into the door and cargo flank. Keep the original tire openings, upper shoulder, silhouette at the belt, and parked collider. Read the folded surface from ordinary walking and chase cameras without another material or triangle.
+
 Give the parked Depot service pickup a low steel load guard just behind the cab. Leave the open bed, toolbox, glass, parked footprint and walkable clearance intact. Use the existing opaque shell batch and check the guard from the ordinary drive-by camera.
 
 Rest two low graphite wipers on the parked panel van's original raked windscreen. Check that they read from the ordinary three-quarter walking view without tinting the glass, widening the van, or adding a surface. This is parked trim, not a wiper control or part of the survey optics.
