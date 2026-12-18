@@ -581,6 +581,15 @@ func _native_adjacent_facade(preview: Control) -> bool:
 func _summary_is(count: int, groups: Array) -> bool:
 	var summary := current_scene.get_node("HUD/RollSummary") as Control
 	var data: Dictionary = current_scene.current_roll_framing()
+	# Returned summaries must not let a caller alter the live F screen's
+	# coverage or visibility list, even when the roll is still empty.
+	var outside: Dictionary = current_scene.current_roll_framing()
+	outside.candidate_cell_ids.append("not-a-survey-cell")
+	outside.frontages_with_candidates.append("not-a-frontage")
+	var visible: Array = current_scene.current_roll_visible_facades()
+	visible.append("not-a-visible-facade")
+	if current_scene.current_roll_framing() != data or current_scene.current_roll_visible_facades() != groups:
+		return false
 	var cart: Node3D = current_scene.get_node("Cart")
 	var parked := cart.position
 	await _tap(KEY_F)

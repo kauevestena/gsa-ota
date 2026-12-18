@@ -245,7 +245,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func current_roll_framing() -> Dictionary:
 	var receipts: Array[Dictionary] = []
 	for index in _roll.capture_count():
-		var receipt := photo_support_at(index)
+		var receipt := _read_support_receipt(index)
 		if not receipt.is_empty():
 			receipts.append(receipt)
 	return _photo_support.summarize_receipts(receipts)
@@ -255,7 +255,7 @@ func current_roll_framing() -> Dictionary:
 func current_roll_visible_facades() -> Array:
 	var visible: Dictionary = {}
 	for index in _roll.capture_count():
-		var receipt := photo_support_at(index)
+		var receipt := _read_support_receipt(index)
 		if receipt.get("facade_visibility_profile") != PhotoSupport.FACADE_VISIBILITY_PROFILE:
 			continue
 		for face: Dictionary in receipt.get("simulated_visible_facades", []):
@@ -640,9 +640,13 @@ func camera_observation_at(index: int) -> Dictionary:
 
 
 func photo_support_at(index: int) -> Dictionary:
-	var meta := _roll.metadata_at(index)
-	var receipt: Dictionary = _support_receipts.get(meta.get("capture_id", ""), {})
-	return receipt.duplicate(true)
+	return _read_support_receipt(index).duplicate(true)
+
+
+# Live summaries only read existing evidence. Outside callers still get
+# detached receipts; the private lookup never copies full capture metadata.
+func _read_support_receipt(index: int) -> Dictionary:
+	return _support_receipts.get(_roll.capture_id_at(index), {})
 
 
 func _configure_photo_geometry() -> void:

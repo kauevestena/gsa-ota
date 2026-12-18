@@ -47,6 +47,10 @@ func metadata_at(index: int) -> Dictionary:
 	return {} if not _valid_index(index) else _records[index].metadata()
 
 
+func capture_id_at(index: int) -> String:
+	return _records[index].capture_id() if _valid_index(index) else ""
+
+
 func image_at(index: int) -> Image:
 	return null if not _valid_index(index) else _records[index].decoded_image()
 
