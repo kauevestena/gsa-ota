@@ -137,9 +137,14 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 	var payload_bytes := 0
 	var session: Variant = null
 	var previous := -1
-	# References to fully checked bytes from this one read. Never keep an
-	# approval across batch reads, or trust a metadata digest on its own.
-	var verified_pngs: Dictionary[String, PackedByteArray] = {}
+	# Exact bytes already hashed in this read. In the worker path, every
+	# distinct byte sequence still has to pass native image decoding.
+	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
+	# Only the gallery shortcut has a main-thread display read to save.
+	# Smaller/duplicate-heavy batches fall back without waking the pool.
+	var parallel := validated.is_empty() and not first.is_empty() and records.size() >= 8 \
+		and Thread.is_main_thread() and _can_split_gallery_decode()
+	var candidates: Array[PackedByteArray] = []
 	for i in records.size():
 		var entry: Variant = records[i]
 		if not entry is Dictionary or not entry.get("metadata") is Dictionary \
@@ -153,17 +158,20 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 		var image_digest: String
 		if validated.is_empty():
 			var claimed: Variant = m.get("png_sha256")
-			if claimed is String and verified_pngs.has(claimed) and png == verified_pngs[claimed]:
+			if claimed is String and hashed_pngs.has(claimed) and png == hashed_pngs[claimed]:
 				image_digest = claimed
 			else:
-				var pixels := _verified_png_image(png)
-				if pixels == null:
-					return false
-				if i == 0 and not first.is_empty():
-					first[0] = pixels
+				if parallel:
+					candidates.append(png)
+				else:
+					var pixels := _verified_png_image(png)
+					if pixels == null:
+						return false
+					if i == 0 and not first.is_empty():
+						first[0] = pixels
 				image_digest = _sha256(png)
 				if not image_digest.is_empty() and claimed == image_digest:
-					verified_pngs[image_digest] = png
+					hashed_pngs[image_digest] = png
 		else:
 			# Only the immediate staged read receives the already verified
 			# source. Require exact PNG bytes, not just a matching hash.
@@ -186,7 +194,69 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 		if m.session_started_monotonic_usec != session or m.trigger_monotonic_usec < maxi(session, previous):
 			return false
 		previous = m.trigger_monotonic_usec
-	return true
+	return not parallel or _check_display_images(candidates, first)
+
+
+static func _can_split_gallery_decode() -> bool:
+	if OS.has_feature("web") or OS.get_processor_count() < 2:
+		return false
+	if not OS.has_feature("linux"):
+		return true
+	# Godot reports system CPUs, which can exceed this Linux thread's
+	# allowed CPUs. In that case two decoder tasks add work without overlap.
+	var status := FileAccess.open("/proc/thread-self/status", FileAccess.READ)
+	if status == null:
+		return false
+	return _has_multiple_allowed_cpus(status.get_buffer(4096).get_string_from_ascii())
+
+
+static func _has_multiple_allowed_cpus(status: String) -> bool:
+	var label := "Cpus_allowed_list:"
+	for line in status.split("\n"):
+		if not line.begins_with(label):
+			continue
+		var count := 0
+		var previous := -1
+		for span in line.trim_prefix(label).strip_edges().split(","):
+			var ends := span.split("-")
+			if ends.size() > 2 or not ends[0].is_valid_int() or not ends[-1].is_valid_int():
+				return false
+			var lo := int(ends[0])
+			var hi := int(ends[-1])
+			if lo <= previous or hi < lo:
+				return false
+			previous = hi
+			count += mini(hi - lo, 1) + 1
+		return count >= 2
+	return false
+
+
+static func _check_display_images(candidates: Array[PackedByteArray], first: Array[Image]) -> bool:
+	# Validate every distinct candidate exactly once. Workers hold only
+	# two transient decoded images; publish only the first with a verified
+	# archive, never change the original PNGs or promote unvalidated data.
+	if candidates.size() < 4:
+		for i in candidates.size():
+			var pixels := _verified_png_image(candidates[i])
+			if pixels == null:
+				return false
+			if i == 0:
+				first[0] = pixels
+		return first[0] != null
+	var accepted: Array[bool] = []
+	accepted.resize(candidates.size())
+	var first_pixels: Array[Image] = [null]
+	var verify := func(i: int) -> void:
+		var pixels := _verified_png_image(candidates[i])
+		accepted[i] = pixels != null
+		if i == 0:
+			first_pixels[0] = pixels
+	var job := WorkerThreadPool.add_group_task(verify, candidates.size(), 2)
+	WorkerThreadPool.wait_for_group_task_completion(job)
+	if false in accepted:
+		return false
+	first[0] = first_pixels[0]
+	return first[0] != null
 
 
 static func _known_frontage(candidate: Variant) -> bool:
