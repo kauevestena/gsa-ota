@@ -40,7 +40,7 @@ func _run() -> void:
 			or not _verify_torso_grain_strip():
 		quit(1)
 		return
-	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
+	if not _verify_survey_receiver(car) or not _verify_roof_crossbar_finish(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
 			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not _verify_equipment_tray(car) or not _verify_hatch_wiper(car) or \
 			not await _capture("on-foot"):
 		quit(1)
@@ -259,6 +259,44 @@ func _verify_survey_receiver(car: SurveyCar) -> bool:
 			push_error("Receiver surface has a degenerate triangle")
 			return false
 	print("GSA_OTA_SURVEY_HEAD_HOUSING_PASS")
+	return true
+
+
+func _verify_roof_crossbar_finish(car: SurveyCar) -> bool:
+	var shell := car.get_node("SurveyBodyShell") as MeshInstance3D
+	var finish := shell.material_override as StandardMaterial3D
+	if shell.mesh.get_surface_count() != 1 or finish == null or not finish.vertex_color_use_as_albedo \
+			or not SurveyCar.SURVEY_MOUNT.is_equal_approx(Vector3(0, 0.858, 0.42)):
+		return _fail("The rack remains part of the original shell and outside the calibration code.")
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var p := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var c := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var n := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var stops := AABB(Vector3(-0.645, 0.7375, 0.360), Vector3(1.29, 0.065, 0.120)).grow(0.0001)
+	var tones := PackedStringArray(["657069", "565e54", "414741", "323b39"])
+	var counts := Vector4i.ZERO
+	var proof := AABB()
+	for i in range(0, indices.size(), 3):
+		var mark := tones.find(c[indices[i]].to_html(false))
+		if mark < 0 or not stops.has_point(p[indices[i]]):
+			continue
+		var face := (p[indices[i + 2]] - p[indices[i]]).cross(p[indices[i + 1]] - p[indices[i]]).normalized()
+		var center := (p[indices[i]] + p[indices[i + 1]] + p[indices[i + 2]]) / 3.0
+		if face.dot(center - Vector3(0.0, 0.770, 0.416)) <= 0.008:
+			return _fail("A rack face must point away from the center of its extrusion.")
+		for j in range(i, i + 3):
+			var k := indices[j]
+			if not stops.has_point(p[k]) or c[k].to_html(false) != tones[mark] or c[k].a != 1.0 \
+					or (mark == 0 and (n[k].y < 0.999 or not is_equal_approx(p[k].y, 0.8025))) \
+					or (mark == 1 and n[k].z < 0.999):
+				return _fail("Crossbar finish escaped the original rack faces: %s n=%s mark=%s" % [p[k], n[k], mark])
+			proof = AABB(p[k], Vector3.ZERO) if counts == Vector4i.ZERO and j == i else proof.expand(p[k])
+		counts[mark] += 1
+	if counts != Vector4i(2, 2, 4, 8) or not proof.position.is_equal_approx(Vector3(-0.645,0.7375,0.360)) \
+			or not proof.end.is_equal_approx(Vector3(0.645,0.8025,0.480)):
+		return _fail("The satin rail change must preserve all sixteen rack faces and their bounds.")
+	print("GSA_OTA_SURVEY_CROSSBAR_FINISH_PASS")
 	return true
 
 
