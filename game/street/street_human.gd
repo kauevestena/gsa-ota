@@ -1524,6 +1524,10 @@ func jog(distance: float, amount: float, turn_dip := 0.0, cut_arms := -1.0) -> v
 	var spine := Vector3(0, 0.95, 0)
 	var before := _body.basis * spine
 	_body.rotation.x = -0.11 * amount
+	if surveyor:
+		# Positive roll takes the chest over the left shoe in mid-support;
+		# the next half-cycle mirrors it. Keep the same waist pivot and feet.
+		_body.rotation.z -= cos(arm_phase - 0.50) * 0.058 * smoothstep(0.42, 0.96, amount)
 	_body.position += before - _body.basis * spine
 	_fit_waist()
 	var edge := JOG_CYCLE_METRES * JOG_STANCE * 0.5

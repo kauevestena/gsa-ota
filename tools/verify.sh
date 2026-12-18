@@ -448,6 +448,8 @@ run walk-wall-gait.log "$godot" --headless --fixed-fps 60 --path "$root/game" --
 grep -Fxq 'GSA_OTA_WALL_JOG_PASS' "$evidence/walk-wall-gait.log"
 grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' "$evidence/walk-wall-gait.log"
 run jog-stop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_stop_smoke.gd
+run player-jog-load.log "$godot" --headless --path "$root/game" --script res://tests/player_jog_load_smoke.gd
+grep -Fxq 'GSA_OTA_SURVEYOR_JOG_LOAD_PASS' "$evidence/player-jog-load.log"
 grep -Fxq 'GSA_OTA_PLANTED_JOG_STOP_PASS' "$evidence/jog-stop.log"
 run relaxed-walk.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_walk_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_WALK_PASS' "$evidence/relaxed-walk.log"
