@@ -197,3 +197,6 @@ During a relaxed on-foot walk, keep the surveyor's eyes steadier than the swayin
 Set the moving delivery van's sealed-beam lenses into a softly worn charcoal panel. Retain the unlit amber signal positions, the short cab, and the original light and bumper geometry. The brighter lip should read in the ordinary oncoming street view without adding another material or light.
 
 Set the moving delivery van’s windshield into a muted rubber edge. Use the original pressed cowl, pillars and header; preserve the glass, cabin silhouette, atlas and collision.
+
+
+Seat the parked service pickup’s sealed-beam lights in a graphite gasket so the plain unlit lenses read separately from the ochre fascia and amber markers. Keep the original lenses, one opaque body surface, footprint and survey route unchanged.

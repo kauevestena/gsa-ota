@@ -527,6 +527,7 @@ grep -Fxq 'GSA_OTA_SURVEY_GRILLE_RAILS_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_BONNET_PASS' "$evidence/survey-front-art.log"
 run depot-pickup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_pickup_smoke.gd
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/depot-pickup.log"
+grep -Fxq 'GSA_OTA_PICKUP_LAMP_SEALS_PASS' "$evidence/depot-pickup.log"
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_FENDER_PRESS_PASS' "$evidence/depot-pickup.log"
 grep -Fxq 'GSA_OTA_PICKUP_CHEST_CATCHES_PASS' "$evidence/depot-pickup.log"
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_BONNET_PRESS_PASS' "$evidence/depot-pickup.log"
