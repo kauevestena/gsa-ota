@@ -88,6 +88,10 @@ func _restore_phase() -> bool:
 		return false
 	print("GSA_OTA_HIST01_BOUNDED_PNG_VALIDATION_PASS")
 
+	if not _verify_repeat_file_equality():
+		return false
+	print("GSA_OTA_HIST01_REPEAT_OFFLOAD_BYTES_PASS")
+
 	# The forged container filename has its correct checksum, and the PNG's
 	# checksum is also updated: truncated image structure must still fail.
 	var shortened := _fixture(4)
@@ -260,3 +264,27 @@ func _cpu_affinity_gate() -> bool:
 		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t3-2\n") \
 		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t2,\n") \
 		and not Store._has_multiple_allowed_cpus("Cpus_allowed:\t004\n")
+
+
+func _verify_repeat_file_equality() -> bool:
+	var before := Store.load_slot(2, VAULT)
+	var directory := VAULT + "/batch-02"
+	var original := directory.path_join("raw-%s.bin" % before.digest)
+	var stray := directory.path_join("foreign.bin")
+	var clean := FileAccess.get_file_as_bytes(original)
+	if clean.is_empty() or not _put_bytes(stray, PackedByteArray([21])):
+		return false
+	if Store.offload(_fixture(2), VAULT).status != "protected_copy_unreadable" \
+			or FileAccess.get_file_as_bytes(original) != clean \
+			or FileAccess.get_file_as_bytes(stray) != PackedByteArray([21]) \
+			or DirAccess.remove_absolute(ProjectSettings.globalize_path(stray)) != OK:
+		return false
+	var same_size := clean.duplicate()
+	same_size[same_size.size() >> 1] ^= 1
+	if not _put_bytes(original, same_size) \
+			or Store.offload(_fixture(2), VAULT).status != "protected_copy_unreadable" \
+			or FileAccess.get_file_as_bytes(original) != same_size \
+			or not _put_bytes(original, clean):
+		return false
+	return Store.offload(_fixture(2), VAULT) == {"status": "already_protected", "slot": 2} \
+		and FileAccess.get_file_as_bytes(original) == clean

@@ -66,8 +66,7 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 		var dest := _slot_path(folder, slot)
 		if DirAccess.dir_exists_absolute(dest):
 			if FileAccess.file_exists(dest.path_join(_payload_name(digest))):
-				var present := _read(dest)
-				if present.status == "verified" and present.digest == digest:
+				if _same_protected_payload(dest, _payload_name(digest), bytes):
 					return {"status": "already_protected", "slot": slot}
 				return {"status": "protected_copy_unreadable"}
 		elif free == 0 and not FileAccess.file_exists(dest):
@@ -89,6 +88,19 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 			or DirAccess.rename_absolute(stage, target) != OK:
 		return {"status": "write_failed"}
 	return {"status": "protected", "slot": free}
+
+
+# Called only with the exact serialized bytes just validated and hashed
+# by this offload attempt. Verify the single published file without
+# deserializing or decoding the very same PNGs again.
+static func _same_protected_payload(folder: String, name: String, verified: PackedByteArray) -> bool:
+	var names := DirAccess.get_files_at(folder)
+	if names.size() != 1 or names[0] != name:
+		return false
+	var stream := FileAccess.open(folder.path_join(name), FileAccess.READ)
+	if stream == null or stream.get_length() != verified.size():
+		return false
+	return stream.get_buffer(verified.size()) == verified
 
 
 static func _read(folder: String, validated: Array = [], keep_first_image: bool = false) -> Dictionary:
