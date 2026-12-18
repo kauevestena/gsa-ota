@@ -761,7 +761,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Only the eastbound sedan should carry the taxi finish")
 	var vertices := body.mesh.get_faces()
 	# Five sign casing quads and eight glyph strokes on each end face.
-	var taxi_triangles := 42 if taxi else 0
+	var taxi_triangles := (42 + 40) if taxi else 0
 	if vertices.size() / 3 != SHELL_TRIANGLES[side] + taxi_triangles:
 		return _fail("Traffic trim changed the silhouette triangle count")
 	var bbox := body.mesh.get_aabb()

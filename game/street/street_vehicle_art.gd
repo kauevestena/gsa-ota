@@ -23,15 +23,16 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 664112
-const FLEET_BANK_PACKED_SIZE := 51480
-const FLEET_BANK_SHA256 := "cf082f65bccbbca01ac8726a646fdc29faaa0201261c1d50c75c30b624dd145d"
+const FLEET_BANK_RAW_SIZE := 671312
+const FLEET_BANK_PACKED_SIZE := 52620
+const FLEET_BANK_SHA256 := "d14adec35b76632a5d802167134a6f89449e17805e8bbd35066bef78ce4104fd"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
 
 var _surface := SurfaceTool.new()
 var _paint: Color
+var _taxi_mark_panels: Array[Array] = []
 
 
 func make_car(style: Style, paint: Color) -> MeshInstance3D:
@@ -109,7 +110,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	# and cargo cap. Keep the stock pressed parcel panels as their own tone.
 	if delivery:
 		_paint = paint.lerp(Color("#3a5e62"), 0.69)
-	_body(hatch, not wagon, style == Style.HATCHBACK, delivery, engraved_wagon)
+	_body(hatch, not wagon, style == Style.HATCHBACK, delivery, engraved_wagon, taxi)
 	_paint = paint
 	if delivery:
 		_delivery_cabin(paint.lerp(Color("#c9b69a"), 0.78))
@@ -127,6 +128,10 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_surface.set_uv2(Vector2.RIGHT)
 	if taxi:
 		_taxi_lamp()
+		# Keep the stock sedan and roof-sign vertices intact as a prefix.
+		for panel in _taxi_mark_panels:
+			_taxi_flank_marks(panel[0], panel[1])
+		_taxi_mark_panels.clear()
 	_surface.index()
 	return _surface.commit_to_arrays()
 
@@ -178,7 +183,7 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 
 
 func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
-		delivery := false, engraved_wagon := false) -> void:
+		delivery := false, engraved_wagon := false, taxi := false) -> void:
 	# Cross-sections describe half-width at the belt and hood/deck height.
 	# Both bodies fit the old traffic envelope and share its axle locations.
 	var nose := -1.86 if hatch else -1.93
@@ -274,6 +279,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			if has_wagon_door:
 				door_uv = _wagon_door_uvs(lower)
 			_tinted_quad(lower, tones, sideways, door_uv)
+			if taxi and za < 0.68 and zb > -0.62:
+				_taxi_mark_panels.append([lower, sideways])
 			if low_a.y > -0.25 or low_b.y > -0.25:
 				var inner_a := low_a - sideways * 0.045 - Vector3.UP * 0.028
 				var inner_b := low_b - sideways * 0.045 - Vector3.UP * 0.028
@@ -902,6 +909,34 @@ func _wagon_roof_bars() -> void:
 			Vector3(outer, high, z0 + 0.04), TRIM, front)
 		_quad(Vector3(outer, low, z1), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
 			Vector3(outer, high, z1 - 0.04), TRIM, rear)
+
+
+func _taxi_flank_marks(panel: Array[Vector3], outward: Vector3) -> void:
+	# An original short black/brown taxi checker below the beltline.
+	# Glue each clipped mark to the same sprung passenger shell; leave
+	# the far ends, seals, door handles and road contact alone.
+	var near := panel[0].z
+	var far := panel[1].z
+	if far <= -0.62 or near >= 0.68:
+		return
+	for block in 10:
+		var start := -0.62 + float(block) * 0.13
+		var finish := start + 0.124
+		var a := maxf(start, near)
+		var b := minf(finish, far)
+		if b-a < 0.0005:
+			continue
+		var row := 0.012 if block % 2 == 0 else 0.057
+		var lo_left := panel[0].lerp(panel[1], inverse_lerp(near, far, a))
+		var lo_right := panel[0].lerp(panel[1], inverse_lerp(near, far, b))
+		var hi_left := panel[3].lerp(panel[2], inverse_lerp(near, far, a))
+		var hi_right := panel[3].lerp(panel[2], inverse_lerp(near, far, b))
+		var offset := outward * 0.002
+		_quad(lo_left.lerp(hi_left, inverse_lerp(lo_left.y,hi_left.y,row)) + offset,
+			lo_right.lerp(hi_right, inverse_lerp(lo_right.y,hi_right.y,row)) + offset,
+			lo_right.lerp(hi_right, inverse_lerp(lo_right.y,hi_right.y,row + 0.041)) + offset,
+			lo_left.lerp(hi_left, inverse_lerp(lo_left.y,hi_left.y,row + 0.041)) + offset,
+			Color("#564838"), outward)
 
 
 func _taxi_lamp() -> void:
