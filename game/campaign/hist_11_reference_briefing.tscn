@@ -71,3 +71,8 @@ text = "Only an approved Office delivery completes the original campaign. This r
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to regional notes"
+
+[node name="FinalePad" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Try the upload radius"
