@@ -189,8 +189,21 @@ func _verify_university_board() -> bool:
 	if not _offers_match(8, "A", "01, 02, 03, 04", false):
 		_fail("Handcart should not fit original seed 8")
 		return false
-	for i in 3:
+	for i in 2:
 		await _tap(KEY_TAB)
+	var added := [[1, "B", "06, 07, 08", true], [5, "B", "05, 06, 08", true],
+		[17, "B", "05, 06, 07", true], [14, "A", "01, 03, 04", false],
+		[32, "A", "02, 03, 04", false], [62, "A", "01, 02, 03", false]]
+	for row in added:
+		await _tap(KEY_ENTER)
+		if not _offers_match(row[0], row[1], row[2], row[3]):
+			_fail("Original University selection changed for seed %d" % row[0])
+			return false
+	await _tap(KEY_ENTER)
+	if not _offers_match(2, "A", "01, 02, 04", false):
+		_fail("Ten examples did not wrap back to the unchanged opener")
+		return false
+	await _tap(KEY_TAB)
 	if root.gui_get_focus_owner().name != "Practice":
 		_fail("University practice missing from keyboard tab order")
 		return false
@@ -206,7 +219,7 @@ func _verify_university_board() -> bool:
 	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("University planning did not return to the Story briefing")
 		return false
-	print("GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 4")
+	print("GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10")
 	return true
 
 

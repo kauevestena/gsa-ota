@@ -40,6 +40,7 @@ grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS "$evidence/story-briefing.log"
+grep -Fxq "GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10" "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS "$evidence/story-briefing.log"

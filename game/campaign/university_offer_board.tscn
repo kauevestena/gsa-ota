@@ -35,7 +35,7 @@ text = "Rede de calçadas acessíveis · Old Center"
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 autowrap_mode = 3
-text = "Compare two survey platforms and the segment lists from four original examples. The University commission is optional and separate from HIST-03."
+text = "Compare two survey platforms and the all ten original segment selections. The University commission is optional and separate from HIST-03."
 
 [node name="Offer" type="Label" parent="Center/Content"]
 layout_mode = 2

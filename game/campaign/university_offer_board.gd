@@ -2,13 +2,19 @@ extends Control
 ## Pinned original examples, for planning only. No campaign services or saves.
 const PRACTICE := "res://campaign/university_control_practice.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
-# Original GSA bb4b6fc (MVP generator); gsa-spec 3cd0d2c fixture
-# proc-calcadas-offers/0.1.0. Explicit rows, not a substitute seed generator.
+# Original GSA bb4b6fc (MVP generator); gsa-spec c364616 fixture
+# proc-calcadas-offers/0.2.0. One row per distinct target set, not a seed generator.
 const OFFERS := [
 	[2, "A", 1, "01, 02, 04"],
 	[3, "B", 0, "05, 07, 08"],
 	[7, "B", 0, "05, 06, 07, 08"],
 	[8, "A", 1, "01, 02, 03, 04"],
+	[1, "B", 0, "06, 07, 08"],
+	[5, "B", 0, "05, 06, 08"],
+	[17, "B", 0, "05, 06, 07"],
+	[14, "A", 1, "01, 03, 04"],
+	[32, "A", 1, "02, 03, 04"],
+	[62, "A", 1, "01, 02, 03"],
 ]
 
 var _platform := 0
@@ -38,6 +44,7 @@ func _next_example() -> void:
 
 func _show_offer() -> void:
 	var row: Array = OFFERS[_index]
+	_card.get_node("Options/NextOffer").text = "Next example (%d/%d)" % [_index + 1, OFFERS.size()]
 	var required := "handcart" if int(row[2]) == 0 else "bicycle"
 	var platform := "Handcart" if _platform == 0 else "Bicycle"
 	_card.get_node("Offer").text = "Example seed %d · Loop %s · Minimum: %s" % [row[0], row[1], required]
