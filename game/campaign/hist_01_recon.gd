@@ -495,10 +495,15 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	# This texture and index belong only to the append-only live roll.
 	# The protected viewer owns a separate texture and selection.
 	if direct_pixels != null or index != _viewing or image_control.texture == null:
-		var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
-		if pixels == null:
-			return
-		image_control.texture = ImageTexture.create_from_image(pixels)
+		if direct_pixels == null and index == _pair_reference and _pair_reference_texture != null:
+			# The pinned image is immutable and belongs to this live roll.
+			# Returning to it does not need another PNG decode or texture.
+			image_control.texture = _pair_reference_texture
+		else:
+			var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
+			if pixels == null:
+				return
+			image_control.texture = ImageTexture.create_from_image(pixels)
 	_viewing = index
 	$HUD/PhotoPreview/Heading.text = "Simulated raw image · intended frontage " + metadata.intended_frontage.right(2)
 	# A stored photo keeps its own orientation even after the cart is re-aimed.
