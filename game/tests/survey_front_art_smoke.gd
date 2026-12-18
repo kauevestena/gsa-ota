@@ -21,7 +21,8 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var car := current_scene.get_node("SurveyCar") as SurveyCar
-	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car) or not _verify_glass_gradient(car)):
+	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car) or \
+			not _verify_glass_gradient(car) or not _verify_dash_finish(car)):
 		return
 	_key(KEY_E, true)
 	await _wait(2)
@@ -43,6 +44,46 @@ func _run() -> void:
 	_key(KEY_S, false)
 	print("GSA_OTA_SURVEY_FRONT_ART_PASS")
 	quit()
+
+
+func _verify_dash_finish(car: SurveyCar) -> bool:
+	var body := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
+		return _fail("The cabin finish must stay on the original opaque shell")
+	var arrays := body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var sizes := SurveyCar.DASH_SIZE * 0.5
+	var low := SurveyCar.DASH_CENTER - sizes
+	var high := SurveyCar.DASH_CENTER + sizes
+	var faces := Vector3i.ZERO
+	for i in points.size():
+		var at := points[i]
+		if not is_equal_approx(absf(at.x), sizes.x):
+			continue
+		var inward := is_equal_approx(at.z, high.z)
+		var windshield := is_equal_approx(at.z, low.z)
+		var cap := is_equal_approx(at.y, high.y)
+		var foot := is_equal_approx(at.y, low.y)
+		var shade := tones[i].to_html(false)
+		if norm[i].z > 0.995 and inward and (cap or foot):
+			if shade != ("4b4f43" if cap else "716f5e"):
+				return _fail("Dashboard fascia lost the muted lower insert")
+			faces.x += 1
+		elif norm[i].y > 0.995 and cap and (inward or windshield):
+			if shade != ("51584d" if inward else "34423d"):
+				return _fail("Dashboard crash pad lost its original broad slope of tone")
+			faces.y += 1
+		elif norm[i].z < -0.995 and windshield and at.y >= low.y - 0.00001 and at.y <= high.y + 0.00001:
+			if shade != "333a36":
+				return _fail("Interior paint spilled onto the retained windshield-side dash caster")
+			faces.z += 1
+	var split := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if faces != Vector3i(4, 4, 6 if split else 4):
+		return _fail("The original cabin and windshield-side dash faces were changed")
+	print("GSA_OTA_SURVEY_DASH_FINISH_PASS")
+	return true
 
 
 func _verify_glass_gradient(car: SurveyCar) -> bool:
