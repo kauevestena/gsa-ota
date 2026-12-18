@@ -738,6 +738,8 @@ func _verify_sedan_roof_crown(body: MeshInstance3D) -> bool:
 	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var roof_value := Vector2(INF, -INF)
 	var roof_corner_count := 0
 	var crown := 0.0
 	var corners := {}
@@ -745,6 +747,8 @@ func _verify_sedan_roof_crown(body: MeshInstance3D) -> bool:
 		if tags[at] != VehicleArt.SEDAN_ROOF_TAG:
 			continue
 		var v := vertices[at]
+		var value := colors[at].get_luminance()
+		roof_value = Vector2(minf(roof_value.x, value), maxf(roof_value.y, value))
 		if absf(v.x) > 0.61001 or v.z < -0.58001 or v.z > 0.74001 or normals[at].y < 0.95:
 			return _fail("Sedan crown must stay over the original cabin with smooth upward normals")
 		var at_outer_side := absf(absf(v.x) - 0.61) < 0.00001
@@ -757,6 +761,9 @@ func _verify_sedan_roof_crown(body: MeshInstance3D) -> bool:
 		crown = maxf(crown, v.y - 0.665)
 	if roof_corner_count != 72 or corners.size() != 4 or absf(crown - 0.061) > 0.00001:
 		return _fail("Sedan crown must blend through 24 faces from all four original glass corners")
+	if roof_value.y > 0.43 or roof_value.y - roof_value.x < 0.025:
+		return _fail("The sedan's charcoal hardtop must remain darker than the body and retain a shaded crown")
+	print("GSA_OTA_SEDAN_CHARCOAL_HARDTOP_PASS")
 	print("GSA_OTA_SEDAN_CROWN_PASS")
 	return true
 
