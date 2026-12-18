@@ -1096,7 +1096,9 @@ func _verify_serra_practice(close: Key) -> bool:
 		_fail("Serra practice did not open")
 		return false
 	var fields := current_scene.get_node("Center/Content")
-	if not fields.get_node("Actions/Agree").has_focus() or not fields.get_node("Status").text.contains("Mestre Bastos") \
+	if fields.get_node("Heading").text != "Grilleiros in the Rearview" \
+			or fields.get_node("Subtitle").text != "HIST-09 · Serra Boundary Survey" \
+			or not fields.get_node("Actions/Agree").has_focus() or not fields.get_node("Status").text.contains("Mestre Bastos") \
 			or not fields.get_node("Briefing").text.contains("City Hall"):
 		_fail("Missing Serra briefing or the initial practice button")
 		return false
@@ -1131,6 +1133,7 @@ func _verify_serra_practice(close: Key) -> bool:
 			or before_files != DirAccess.get_files_at("user://") or before_dirs != DirAccess.get_directories_at("user://"):
 		_fail("Serra practice must return to regional notes without writing save files")
 		return false
+	print("GSA_OTA_HIST09_STORY_TITLE_PASS")
 	print("GSA_OTA_HIST09_SERRA_PRACTICE_PASS")
 	return true
 
