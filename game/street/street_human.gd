@@ -1716,6 +1716,20 @@ func display_quilted_turn_lead(phase: float, direction: float) -> void:
 	_fit_waist()
 
 
+# The dock worker's shoulders trail the initial step then catch up.
+# Counter the chest rotation at the neck to keep the chosen gaze; the
+# route, pelvis, soles and optional visitor acknowledgment stay put.
+func display_dock_turn_weight(phase: float, direction: float, gaze: float) -> void:
+	var roll_in := -0.25 * sin(TAU * phase) * sin(PI * phase) * direction
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	_body.rotation.y += roll_in
+	_body.position += before - _body.basis * waist
+	_head_pivot.rotation.y = gaze - applied_glance_chest - roll_in
+	_fit_waist()
+	_fit_neck()
+
+
 func jog_support_drop(side: int, pose: Transform3D) -> float:
 	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
 	var budget := THIGH + SHIN - 0.004

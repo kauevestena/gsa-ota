@@ -21,7 +21,8 @@ func _run() -> void:
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
 			not _coat_wait_hand() or not _quilted_wait_hand() or not _offer_does_not_repose_other_residents() or \
-			not _quilted_turn_lead() or not _dock_head_incline() or not _track_wait_forearms():
+			not _quilted_turn_lead() or not _dock_head_incline() or not _track_wait_forearms() or \
+			not _dock_turn_follow():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
@@ -59,6 +60,49 @@ func _dock_head_incline() -> bool:
 				push_error("Dock acknowledgment must incline toward the visitor and release without altering stance")
 				return false
 	print("GSA_OTA_DOCK_HEAD_INCLINE_PASS")
+	return true
+
+
+func _dock_turn_follow() -> bool:
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(2)
+	var model: StreetHuman = resident._avatar
+	if model.outfit_id != "dock worker" or resident._legs.size() != 2:
+		return false
+	resident._glance_chest = 0.0
+	resident._glance_yaw = 0.18
+	for leg in resident._legs:
+		if leg.corner_radius > 0.0 or absf(leg.turn_angle) < deg_to_rad(165.0):
+			return false
+		var start := leg.starts_at + leg.travel_time
+		resident._elapsed = start + leg.turn_time * 0.02
+		if not resident._corner_look().is_zero_approx():
+			return false
+		resident._elapsed = start + leg.turn_time * 0.22
+		var ahead := resident._corner_look() * signf(leg.turn_angle)
+		if ahead.x <= 0.0 or ahead.y <= ahead.x or ahead.y > deg_to_rad(34.0):
+			push_error("Dock U-turn must let the eyes lead without looking behind the body.")
+			return false
+		resident._elapsed = start + leg.turn_time * 0.88
+		if not resident._corner_look().is_zero_approx():
+			return false
+		for phase: float in [0.0, 0.24, 0.5, 0.76, 1.0]:
+			for direction: float in [-1.0, 1.0]:
+				resident._sample_pose(start + minf(phase, 0.999) * leg.turn_time)
+				var lower := _quilted_lower_pose(resident)
+				var waist := model._body.to_global(Vector3.UP * StreetHuman.HIP_HEIGHT)
+				var yaw := model._body.rotation.y
+				model.display_dock_turn_weight(phase, direction, 0.18)
+				var lag := angle_difference(yaw, model._body.rotation.y) * direction
+				var good := (lag < -0.14 and lag > -0.19) if phase == 0.24 else \
+					((lag > 0.14 and lag < 0.19) if phase == 0.76 else absf(lag) < 0.001)
+				if not good or not _quilted_pose_matches(lower, _quilted_lower_pose(resident)) or \
+						not model._body.to_global(Vector3.UP * StreetHuman.HIP_HEIGHT).is_equal_approx(waist):
+					push_error("Shoulders must trail then catch up without moving their planted support.")
+					return false
+				if absf(model._head_pivot.rotation.y - (0.18 + yaw - model._body.rotation.y)) > 0.0001:
+					push_error("The dock turn chest overlay pulled the authored gaze.")
+					return false
+	print("GSA_OTA_DOCK_TURN_FOLLOW_PASS")
 	return true
 
 
