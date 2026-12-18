@@ -292,6 +292,13 @@ func _native_pair_compare(preview: Control) -> bool:
 		return false
 	await _tap(KEY_RIGHT)
 	var expected_preview := await _rendered_pixels()
+	await _tap(KEY_LEFT)
+	if preview.get_node("Image").texture != ref_texture:
+		return false
+	await _tap(KEY_RIGHT)
+	if await _rendered_pixels() != expected_preview:
+		return false
+	print("GSA_OTA_HIST01_PINNED_BROWSE_REUSE_PASS")
 	await _tap(KEY_P)
 	if not root.disable_3d or not await _paired_pixels_and_coverage(pair) \
 			or pair.get_node("ReferenceImage").texture != ref_texture \
