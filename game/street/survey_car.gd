@@ -476,10 +476,7 @@ func _build_cabin() -> void:
 		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
 		_build_front_seat(side)
-	if _use_dashboard_shadow():
-		_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
-	else:
-		_emit_or_part(DASH_CENTER, DASH_SIZE, "#333a36")
+	_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -1317,7 +1314,7 @@ func _emit_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 		surface.add_vertex(point)
 
 
-func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color, dash_split := false) -> void:
+func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color, dashboard := false) -> void:
 	var h := size * 0.5
 	var faces := [
 		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
@@ -1329,8 +1326,10 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 	]
 	surface.set_color(color)
 	for face in faces:
+		if dashboard:
+			surface.set_color(color)
 		surface.set_normal(xform.basis * (face[4] as Vector3))
-		if dash_split and face[4] == Vector3.FORWARD:
+		if dashboard and _use_dashboard_shadow() and face[4] == Vector3.FORWARD:
 			# Split this same plane only in height. The upper caster
 			# remains in place, including when seen from outside.
 			for row in 2:
@@ -1344,7 +1343,19 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 					surface.add_vertex(xform * point)
 			continue
 		for idx in [0, 1, 2, 0, 2, 3]:
-			surface.add_vertex(xform * (face[idx] as Vector3))
+			var point: Vector3 = face[idx]
+			if dashboard:
+				# Matte crash pad above a faded cabin-facing fascia.
+				# Keep every dash face, caster and surrounding glass in place.
+				var tone := color
+				if face[4] == Vector3.UP:
+					tone = Color("#34423d").lerp(Color("#51584d"), inverse_lerp(-h.z, h.z, point.z))
+				elif face[4] == Vector3.BACK:
+					tone = Color("#716f5e").lerp(Color("#4b4f43"), inverse_lerp(-h.y, h.y, point.y))
+				elif face[4] == Vector3.LEFT or face[4] == Vector3.RIGHT:
+					tone = color.lerp(Color("#4d5145"), inverse_lerp(-h.z, h.z, point.z) * 0.60)
+				surface.set_color(tone)
+			surface.add_vertex(xform * point)
 
 
 func _build_rack_extrusion(surface: SurfaceTool) -> void:
