@@ -113,6 +113,8 @@ func _build_visual() -> void:
 		_build_windscreen_wipers(_body_surface)
 		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
+	if show_survey_mount:
+		_build_center_stop_lens()
 	_build_front_fascia(Color(belt_paint))
 	for side in [-1, 1]:
 		if not show_survey_mount:
@@ -388,6 +390,41 @@ func _rear_light(lens_name: String, side: float, lo: float, hi: float,
 	else:
 		_reverse_lenses.append(lens)
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lens)
+
+
+func _build_center_stop_lens() -> void:
+	# Seat a narrow, solid capsule at the top of the fixed backlight.
+	# This shares the existing service-brake signal, not reverse or tail.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_uv(DepotVehicleArt.Glass.SOLID_UV)
+	var lo := Vector2(-0.153, 0.660)
+	var hi := Vector2(0.153, 0.700)
+	var lower_left := Vector2(lo.x + 0.011, lo.y + 0.009)
+	var lower_right := Vector2(hi.x - 0.011, lo.y + 0.009)
+	var upper_left := Vector2(lo.x + 0.011, hi.y - 0.009)
+	var upper_right := Vector2(hi.x - 0.011, hi.y - 0.009)
+	_rear_quad(surface, _hatch_wiper_point(lower_left, 0.014), _hatch_wiper_point(lower_right, 0.014),
+		_hatch_wiper_point(upper_right, 0.014), _hatch_wiper_point(upper_left, 0.014),
+		Color("#973d30"), Vector3(0, 0.24, 0.448))
+	var outer_left := Vector2(lo.x, lo.y)
+	var outer_right := Vector2(hi.x, lo.y)
+	var up_left := Vector2(lo.x, hi.y)
+	var up_right := Vector2(hi.x, hi.y)
+	var molded_lens_edge := Color("#642b28")
+	for outer: Array in [[outer_left, outer_right, lower_right, lower_left],
+		[outer_right, up_right, upper_right, lower_right],
+		[up_right, up_left, upper_left, upper_right],
+		[up_left, outer_left, lower_left, upper_left]]:
+		_rear_quad(surface, _hatch_wiper_point(outer[0], 0.010), _hatch_wiper_point(outer[1], 0.010),
+			_hatch_wiper_point(outer[2], 0.014), _hatch_wiper_point(outer[3], 0.014),
+			molded_lens_edge, Vector3(0, 0.24, 0.448))
+	var lens := MeshInstance3D.new()
+	lens.name = "CenterStopLens"
+	lens.mesh = surface.commit()
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_brake_lenses.append(lens)
 	add_child(lens)
 
 
