@@ -491,9 +491,13 @@ func _show_rgb() -> void:
 			_rgb_recent.append(key)
 			_cached_rgb = _rgb_by_capture[key]
 		else:
-			var pixels := Image.new()
-			if pixels.load_png_from_buffer(stored.png) != OK:
-				return
+			# The Office already holds the current verified raw image for
+			# previews. Reading its bytes does not alter it or use a mask draft.
+			var pixels := _visible_pixels
+			if pixels == null:
+				pixels = Image.new()
+				if pixels.load_png_from_buffer(stored.png) != OK:
+					return
 			_cached_rgb = Readout.measure(pixels)
 			if not _digest.is_empty() and not _cached_rgb.is_empty():
 				if _rgb_recent.size() >= RGB_REVISIT_LIMIT:

@@ -5,6 +5,7 @@ const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
+const RGB := preload("res://campaign/hist_01_rgb_readout.gd")
 const MASK := Rect2i(288, 148, 33, 33)
 
 
@@ -46,8 +47,9 @@ func _run() -> void:
 		return
 
 	await _tap(KEY_SPACE)
-	if not desk.visible or not await _keep(desk, true, raw) or not await _tray(desk, raw, true):
-		_fail("Explicit Office retention did not render exactly the draft pixels")
+	if not desk.visible or not await _keep(desk, true, raw) or not await _check_raw_rgb(desk, raw, true) \
+			or not await _tray(desk, raw, true):
+		_fail("Office draft changed protected raw RGB or did not render the expected mask")
 		return
 	await _tap(KEY_ENTER)
 	if desk.get_node("InputTray").visible or not _texture_matches(desk.get_node("Image"), raw):
@@ -76,8 +78,9 @@ func _run() -> void:
 	await _tap(KEY_UP)
 	var other := Image.new()
 	if other.load_png_from_buffer(first.records[0].png) != OK \
-			or not desk.get("_mask_draft").is_empty() or not await _tray(desk, other, false):
-		_fail("Draft crossed verified copy boundary at repeated ID")
+			or not desk.get("_mask_draft").is_empty() or not await _check_raw_rgb(desk, other, true) \
+			or not await _tray(desk, other, false):
+		_fail("Draft or raw RGB crossed a verified copy boundary at a repeated ID")
 		return
 	await _tap(KEY_K)
 	await _tap(KEY_DOWN)
@@ -90,8 +93,9 @@ func _run() -> void:
 		return
 	await _tap(KEY_O)
 	await _tap(KEY_O)
-	if not desk.visible or not desk.get("_mask_draft").is_empty() or not await _keep(desk, false, raw):
-		_fail("Standard O gallery acquired an Office-only draft")
+	if not desk.visible or not desk.get("_mask_draft").is_empty() or not await _keep(desk, false, raw) \
+			or not await _check_raw_rgb(desk, raw, false):
+		_fail("Standard gallery acquired Office-only state or changed its RGB fallback")
 		return
 	await _tap(KEY_ESCAPE)
 	await _tap(KEY_SPACE)
@@ -111,7 +115,23 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS")
+	print("GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS")
 	quit()
+
+
+func _check_raw_rgb(desk: Control, raw: Image, office: bool) -> bool:
+	var held := desk.get("_visible_pixels") as Image
+	var expected := RGB.measure(raw)
+	if (held != null) != office or expected.is_empty():
+		return false
+	await _tap(KEY_I)
+	var visible: bool = desk.get_node("RGBPanel").visible
+	var rgb: Dictionary = desk.get("_measurement")
+	var valid := visible and rgb == expected and is_same(desk.get("_visible_pixels"), held)
+	if held != null:
+		valid = valid and held.get_data() == raw.get_data()
+	await _tap(KEY_I)
+	return valid and not desk.get_node("RGBPanel").visible
 
 
 func _keep(desk: Control, should_keep: bool, raw: Image) -> bool:
