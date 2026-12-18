@@ -82,6 +82,8 @@ Give the quilted vest bound armholes and a neckline that reveal slate knit under
 
 Fit the dock worker’s knit cap closer to the head. Let the low crown settle toward the nape while the unchanged folded cuff rises at the brow. Keep one closed shell, the scalp covered, and the facial features and ears in place.
 
+When the track-jacket resident yields on a straight sidewalk, let both forearms settle loosely in front, with the arm opposite the trailing support foot a little farther forward. Release naturally as the resident starts walking. Keep the original gaze, shoe placement, and route.
+
 When a pedestrian has actually stopped for the surveyor, give their acknowledgment one brief closed-mouth smile and let it settle back to neutral. Do not turn a casual passing glance into a grin or replay the smile during the same wait.
 
 When a nearby passerby is visible, let the eyes and head lead a small shoulder turn. Keep the gaze aimed at the same person and the same shoe placements; relax the shoulders when the glance ends.
