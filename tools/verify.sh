@@ -266,6 +266,8 @@ rm -f "$evidence/camera-results.json"
 run camera.log "$godot" --headless --path "$root/game" --script res://science/camera_conformance.gd -- \
   "$spec/fixtures/mms-camera/0.2.0/inputs.json" "$evidence/camera-results.json" "$revision"
 "$python" "$spec/tools/check_camera.py" --results "$evidence/camera-results.json"
+run camera-acute-parallax.log "$godot" --headless --path "$root/game" --script res://tests/camera_acute_parallax_smoke.gd
+grep -Fxq 'GSA_OTA_CAMERA_ACUTE_PARALLAX_PASS 4' "$evidence/camera-acute-parallax.log"
 "$python" "$spec/tools/check_facade.py"
 facade="$spec/fixtures/mms-facade/0.3.0"
 rm -f "$evidence/facade-results.json"
