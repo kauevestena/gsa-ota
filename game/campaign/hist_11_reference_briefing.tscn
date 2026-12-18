@@ -65,7 +65,7 @@ text = "Each of the two independent road patches has its own 0.050 m plane RMSE 
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
-text = "Only an approved Office delivery completes the original campaign. This reference does not start or complete the finale or grant rewards."
+text = "Upload any pending returns before asking for Office delivery. Only an approved Office delivery completes the original campaign. This reference does not start or complete the finale or grant rewards."
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

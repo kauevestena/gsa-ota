@@ -107,6 +107,7 @@ jobs:
           grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_PENDING_DELIVERY_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves' evidence/hist-01-control-lesson.log
