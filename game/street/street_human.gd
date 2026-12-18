@@ -1555,8 +1555,23 @@ func jog(distance: float, amount: float, turn_dip := 0.0, cut_arms := -1.0) -> v
 		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, visible_arms))
 
 
-# After the contact solver, only the airborne trailing shoe gets the earlier
-# tuck. The smooth phase warp preserves toe-off and rejoins the original apex.
+# Rotate the upper body about the original waist anchor. The draw pose
+# does not move the stitched pelvis rig, ankle targets or player camera.
+func display_jog_stop_load(weight: float, braking_axis: Vector3) -> void:
+	if not surveyor or weight <= 0.0:
+		return
+	var anchor := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * anchor
+	var pitch := 0.102 * weight
+	var local_axis := global_basis.inverse() * braking_axis
+	_body.basis = _body.basis.rotated(local_axis.normalized(), -pitch)
+	_body.position += before - _body.basis * anchor
+	_head_pivot.rotation.x += 0.61 * pitch
+	_fit_waist()
+	_fit_neck()
+
+
+# Give only the airborne shoe an earlier tuck, with the same toe-off and apex.
 func show_jog_heel(cycle: float, stance: float, amount: float) -> void:
 	if not surveyor or amount <= 0.001:
 		return
