@@ -395,6 +395,14 @@ func _corner_look() -> Vector2:
 		var eye_fade := 1.0 - smoothstep(0.60, 0.65, pivot)
 		var head_arc := sin(PI * smoothstep(0.13, 0.71, pivot))
 		return Vector2(deg_to_rad(23.0) * head_arc, deg_to_rad(33.0) * eye_arc * eye_fade) * signf(leg.turn_angle)
+	# The quilted-vest resident checks the return while shifting weight.
+	# Unlike the early work-coat check, the head follows the first step.
+	if variant == 4 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var fade := 1.0 - smoothstep(0.24, 0.62, pivot)
+		var eyes := (1.0 - smoothstep(0.0, 0.15, until)) * fade
+		var head := smoothstep(0.04, 0.24, pivot) * fade
+		return Vector2(deg_to_rad(20.0) * head, deg_to_rad(26.0) * eyes) * signf(leg.turn_angle)
 	# Other ordinary dead-end turns don't look over a shoulder.
 	if angle < deg_to_rad(30.0) or angle > deg_to_rad(125.0):
 		return Vector2.ZERO
