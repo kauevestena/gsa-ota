@@ -1998,6 +1998,14 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		return _fail("The broad field canvas must separate from the shirt without washing out the tape")
 	print("Field canvas contrast: shirt %.3f, tape %.3f." % [canvas_contrast, tape_contrast])
 	print("GSA_OTA_FIELD_CANVAS_VALUE_PASS")
+	# Keep the warmer trim, but the large canvas should read as matte
+	# twill with one dominant hip pull rather than two opposing bands.
+	var main_canvas := image.get_pixel(24, 54)
+	var left_pull := absf(image.get_pixel(12, 68).get_luminance() - image.get_pixel(12, 64).get_luminance())
+	var right_pull := image.get_pixel(35, 74).get_luminance() - image.get_pixel(35, 70).get_luminance()
+	if main_canvas.g - main_canvas.b > 0.10 or left_pull > 0.045 or right_pull < 0.075:
+		return _fail("The muted canvas lost its deeper one-sided drape crease")
+	print("GSA_OTA_FIELD_CANVAS_DRAPE_PASS")
 	var binding := image.get_pixel(24, 23).get_luminance()
 	var yoke_tape := image.get_pixel(24, 25).get_luminance()
 	if yoke_tape - binding < 0.22:

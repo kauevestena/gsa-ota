@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 55682
-const TORSO_BANK_SHA256 := "795bca6af0de1e9a201f5bc208239f46559143a2609121d42542dc93dd5d2d44"
+const TORSO_BANK_PACKED_SIZE := 54764
+const TORSO_BANK_SHA256 := "a76f52f7aac8fdfe7de204a296ad27c6a7b5730bac879c6b771d5b11f4359681"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -555,9 +555,9 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 	# tall. Paint the hem, side cutouts and open neck into the existing map.
 	# A dusty sand outer layer stays lighter than the sage work shirt
 	# in shade; the contrast is carried by the whole vest, not the tape.
-	var canvas := Color("#a89a71")
+	var canvas := Color("#9b947d")
 	var binding := Color("#514e3d")
-	var tape := Color("#b9aa78")
+	var tape := Color("#b7ab84")
 	var stitch := canvas.lightened(0.16)
 	var recessed_shirt := shirt.darkened(0.13)
 	var sides := PackedFloat64Array()
@@ -574,7 +574,7 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 		var neck := maxf(0.0, 11.0 * (1.0 - smoothstep(7.0, 35.0, y)))
 		var fade := 0.025 * sin(PI * y / 96.0)
 		var hem_wear := smoothstep(59.0, 88.0, y) * 0.085
-		var cloth := canvas.lerp(Color("#78674f"), hem_wear)
+		var cloth := canvas.lerp(Color("#756b57"), hem_wear)
 		for x in 96:
 			var seam := sides[x] - armhole
 			if x >= 56 and x < 88 and y < 35:
@@ -588,21 +588,23 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 			else:
 				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
 				img.set_pixel(x, y, cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
-	# Canvas gathers down and outward where it meets the hips. These
-	# feathered folds sit below the notebook and stay inside the vest.
+	# Thin, asymmetrical pull creases instead of two padded-looking
+	# horizontal bands. The fabric is pulled down at the left seam and
+	# gathers up at the right waist; the tape and pockets are separate.
 	for x in range(6, 43):
-		var spread := absf(x - 24.0)
-		var reach := smoothstep(2.0, 9.0, spread) * (1.0 - smoothstep(14.0, 18.0, spread))
-		var fall := spread - 7.0
-		var high := 59.2 + 0.50 * fall + (0.8 if x > 24 else 0.0)
-		var low := 73.2 - 0.38 * fall - (0.7 if x > 24 else 0.0)
-		for y in range(54, 83):
-			var upper_fold := 1.0 - smoothstep(1.1, 4.1, absf(y - high))
-			var lower_fold := 1.0 - smoothstep(0.8, 3.6, absf(y - low))
-			var lit_edge := 1.0 - smoothstep(0.3, 2.7, absf(y - (high - 4.1)))
-			var fabric := img.get_pixel(x, y)
-			img.set_pixel(x, y, fabric.lightened(0.090 * reach * lit_edge)
-				.darkened(reach * (0.225 * upper_fold + 0.110 * lower_fold)))
+		var left := (1.0 - smoothstep(7.0, 23.0, x)) * smoothstep(5.0, 10.0, x)
+		var right := smoothstep(24.0, 38.0, x) * (1.0 - smoothstep(38.0, 43.0, x))
+		var left_pull := 63.0 + 0.72 * (x - 8.0)
+		var right_pull := 77.0 - 0.64 * (x - 24.0)
+		for y in range(55, 86):
+			var left_dark := 1.0 - smoothstep(0.5, 2.2, absf(y - left_pull))
+			var right_dark := 1.0 - smoothstep(0.8, 3.1, absf(y - right_pull))
+			var right_echo := 1.0 - smoothstep(0.5, 2.6, absf(y - right_pull - 7.0))
+			var lit_edge := 1.0 - smoothstep(0.4, 2.4, absf(y - right_pull + 2.7))
+			var fade := (left + right) * smoothstep(58.0, 76.0, y) * (1.0 - smoothstep(79.0, 86.0, y))
+			var fabric := img.get_pixel(x, y).lerp(Color("#a39b85"), 0.28 * fade)
+			img.set_pixel(x, y, fabric.lightened(0.058 * right * lit_edge)
+				.darkened(0.180 * left * left_dark + right * (0.195 * right_dark + 0.072 * right_echo)))
 	# A narrow grey shoulder yoke and a warm binding arc give the crew
 	# vest a recognisable rear collar without a large painted rectangle.
 	for x in range(13, 36):
