@@ -374,6 +374,15 @@ func _corner_look() -> Vector2:
 	var leg := _legs[_active_leg(_elapsed)]
 	var angle := absf(leg.turn_angle)
 	var until := leg.starts_at + leg.travel_time - _elapsed
+	if variant == 0 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# The older resident locates the return path just before stepping,
+		# then lets their torso and feet finish the turn. Visitor gaze
+		# and path yielding remain authoritative.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var release := 1.0 - smoothstep(0.12, 0.57, pivot)
+		var head := (1.0 - smoothstep(0.0, 0.29, until)) * release
+		var focus := (1.0 - smoothstep(0.06, 0.40, until)) * release
+		return Vector2(deg_to_rad(22.0) * head, deg_to_rad(32.0) * focus) * signf(leg.turn_angle)
 	if variant == 2 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
 		# The dock worker briefly looks into the first part of a
 		# planted U-turn, without trying to look over the far shoulder

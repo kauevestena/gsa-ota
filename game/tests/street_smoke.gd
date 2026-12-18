@@ -58,7 +58,7 @@ func _run() -> void:
 		return
 	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
 		not _verify_resident_cadence() or not _verify_resident_head_balance() or not _verify_ramp_footfalls() or \
-		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
+		not _verify_planted_endpoint_turns() or not _verify_turn_balance() or not _verify_work_jacket_return_gaze():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -3721,6 +3721,28 @@ func _verify_planted_endpoint_turns() -> bool:
 	print("Pedestrian endpoint turns: %.5f m supporting foot drift, at least %.3f m swing lift over %d checks" %
 		[maximum_slide, smallest_lift, measured])
 	print("GSA_OTA_PLANTED_ENDPOINT_TURNS_PASS")
+	return true
+
+
+func _verify_work_jacket_return_gaze() -> bool:
+	var actor := current_scene.get_node("Pedestrians").get_child(0) as Pedestrian
+	if actor._avatar.outfit_id != "work jacket":
+		return _fail("The work-jacket turnaround lost its authored resident")
+	var prior := actor._elapsed
+	for leg in actor._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		actor._elapsed = begins - 0.35
+		var eyes := actor._corner_look() * direction
+		actor._elapsed = begins - 0.12
+		var head := actor._corner_look() * direction
+		actor._elapsed = begins + 0.60 * leg.turn_time
+		var retired := actor._corner_look()
+		actor._elapsed = prior
+		if not is_zero_approx(eyes.x) or eyes.y < 0.02 or head.x < 0.18 or head.y <= head.x \
+				or not retired.is_zero_approx():
+			return _fail("The resident did not look into the returning path before turning, then settle")
+	print("GSA_OTA_WORK_JACKET_RETURN_GAZE_PASS")
 	return true
 
 
