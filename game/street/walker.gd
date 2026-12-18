@@ -80,6 +80,8 @@ var _footsteps: FootstepAudio
 var _door_walk_start := Vector3.ZERO
 var _door_walk_distance := 0.0
 var _stop_seconds := -1.0
+var _display_stop_load := 0.0
+var _braking_world_axis := Vector3.RIGHT
 var _stop_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _stop_first := 0
 var _stopping_heel_side := -1
@@ -105,6 +107,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
 	_clear_wall_arm()
 	_clear_field_idle()
@@ -141,6 +144,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
 	_clear_wall_arm()
 	_clear_field_idle()
@@ -327,6 +331,19 @@ func _physics_process(delta: float) -> void:
 		var gaze_weight := _pace_weight() * _gait * alignment * \
 			(1.0 - smoothstep(0.05, 0.24, absf(_turn_look)))
 		_avatar.level_relaxed_head(gaze_weight)
+	var catch_load := 0.0
+	if _stop_seconds > 0.0 and _relaxed_mix == 0.0 and is_on_floor() and not is_on_wall():
+		# The first recovery step catches the torso's forward weight.
+		# This is presentation only, after the unmodified sole solver.
+		var catch_time := _stop_seconds / STOP_STEP
+		catch_load = smoothstep(0.06, 0.56, catch_time) * (1.0 - smoothstep(0.78, 1.68, catch_time))
+	if catch_load > 0.0 and _display_stop_load == 0.0:
+		_braking_world_axis = _avatar.global_basis.x.normalized()
+	# Keep residual forward load along the old approach as the avatar
+	# turns; turning the lean with the hips causes a head sweep on reentry.
+	var unload_rate := 3.0 if moving else 6.0
+	_display_stop_load = maxf(catch_load, _display_stop_load - delta * unload_rate)
+	_avatar.display_jog_stop_load(_display_stop_load, _braking_world_axis)
 	_tuck_wall_side_arm(moving, delta)
 	_update_camera(delta)
 	if moving and is_on_floor():

@@ -468,6 +468,7 @@ run jog-stop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script
 run player-jog-load.log "$godot" --headless --path "$root/game" --script res://tests/player_jog_load_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEYOR_JOG_LOAD_PASS' "$evidence/player-jog-load.log"
 grep -Fxq 'GSA_OTA_PLANTED_JOG_STOP_PASS' "$evidence/jog-stop.log"
+grep -Fxq 'GSA_OTA_JOG_BRAKE_POSE_PASS' "$evidence/jog-stop.log"
 run relaxed-walk.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_walk_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_WALK_PASS' "$evidence/relaxed-walk.log"
 for view in straight left right; do
