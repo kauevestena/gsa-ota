@@ -598,6 +598,18 @@ func _rgb_review_witness(desk: Control, stored: Array, first_image: Image) -> bo
 	var second: Dictionary = desk.get("_measurement")
 	if not panel.visible or second.is_empty() or second != RGB.measure(second_image) or second == first:
 		return false
+	for repeat in 4:
+		await _tap(KEY_LEFT)
+		await _tap(KEY_I)
+		if not panel.visible or desk.get("_measurement") != first:
+			return false
+		await _tap(KEY_RIGHT)
+		await _tap(KEY_I)
+		if not panel.visible or desk.get("_measurement") != second:
+			return false
+	if desk.get("_rgb_by_capture").size() != 2:
+		return false
+	print("GSA_OTA_HIST01_RGB_REVISIT_PASS")
 	await _tap(KEY_I)
 	return not panel.visible and desk.get("_measurement").is_empty()
 
@@ -715,6 +727,7 @@ func _unavailable_rgb_witness(desk: Control) -> bool:
 	await _tap(KEY_I)
 	var panel: Control = desk.get_node("RGBPanel")
 	var failed_closed: bool = desk.visible and panel.visible and desk.get("_measurement").is_empty() \
+		and desk.get("_rgb_by_capture").is_empty() and desk.get("_rgb_recent").is_empty() \
 		and panel.get_node("Readout").text.begins_with("RGB readout unavailable")
 	await _tap(KEY_UP)
 	var reset: bool = not panel.visible and desk.get("_measurement").is_empty() \

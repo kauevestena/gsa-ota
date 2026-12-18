@@ -4,6 +4,7 @@ signal revisit_requested(frontage: String, batch_digest: String, capture_id: Str
 
 const TRAY_PAGE_SIZE := 4
 const TRAY_CACHE_LIMIT := TRAY_PAGE_SIZE * 2
+const RGB_REVISIT_LIMIT := 4
 const TRAY_THUMB_SIZE := Vector2i(320, 180)
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
@@ -18,6 +19,9 @@ var _records: Array = []
 var _digest := ""
 var _measurement: Dictionary = {}
 var _cached_rgb: Dictionary = {}
+# Derived raw readouts only, scoped to the currently verified copy.
+var _rgb_by_capture: Dictionary[String, Dictionary] = {}
+var _rgb_recent: Array[String] = []
 var _from_office := false
 var _mask_draft: Dictionary = {}
 var _tray_digest := ""
@@ -36,6 +40,7 @@ func _ready() -> void:
 
 
 func open_local(require_verified: bool = false, from_office: bool = false) -> bool:
+	_clear_rgb_revisits()
 	_clear_mask_draft()
 	_from_office = from_office
 	_excluded_by_digest.clear()
@@ -68,6 +73,7 @@ func route_key(event: InputEventKey) -> void:
 		$MaskPreview.discard()
 		_reset_rgb()
 		_records.clear()
+		_clear_rgb_revisits()
 		_excluded_by_digest.clear()
 		_digest = ""
 		$Image.texture = null
@@ -365,6 +371,7 @@ func _refresh_review_status() -> void:
 
 
 func _select_batch(index: int) -> void:
+	_clear_rgb_revisits()
 	_clear_mask_draft()
 	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
@@ -443,6 +450,11 @@ func _update_selection() -> void:
 	$Selection.text = "Review list %d / %d · %s" % [selected.size(), _records.size(), status]
 
 
+func _clear_rgb_revisits() -> void:
+	_rgb_by_capture.clear()
+	_rgb_recent.clear()
+
+
 func _reset_rgb() -> void:
 	_cached_rgb = {}
 	_hide_rgb()
@@ -464,10 +476,22 @@ func _show_rgb() -> void:
 		return
 	if _cached_rgb.is_empty():
 		var stored: Dictionary = _records[_photo]
-		var pixels := Image.new()
-		if pixels.load_png_from_buffer(stored.png) != OK:
-			return
-		_cached_rgb = Readout.measure(pixels)
+		var metadata: Dictionary = stored.metadata
+		var key: String = metadata.capture_id + "|" + metadata.png_sha256
+		if not _digest.is_empty() and _rgb_by_capture.has(key):
+			_rgb_recent.erase(key)
+			_rgb_recent.append(key)
+			_cached_rgb = _rgb_by_capture[key]
+		else:
+			var pixels := Image.new()
+			if pixels.load_png_from_buffer(stored.png) != OK:
+				return
+			_cached_rgb = Readout.measure(pixels)
+			if not _digest.is_empty() and not _cached_rgb.is_empty():
+				if _rgb_recent.size() >= RGB_REVISIT_LIMIT:
+					_rgb_by_capture.erase(_rgb_recent.pop_front())
+				_rgb_by_capture[key] = _cached_rgb
+				_rgb_recent.append(key)
 	if _cached_rgb.is_empty():
 		return
 	_measurement = _cached_rgb
