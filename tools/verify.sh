@@ -57,6 +57,9 @@ grep -Fxq 'GSA_OTA_HIST11_CLOUD_PLANES_PASS 4 original-rule shared fixtures' "$e
 run hist-11-pavement-qc.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_pavement_qc_smoke.gd -- "$spec/fixtures/hist-11-sector-pavement-qc/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_QC_PASS 9 original-rule shared fixtures' "$evidence/hist-11-pavement-qc.log"
+run hist-11-strip-support.log "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_11_strip_support_smoke.gd -- "$spec/fixtures/hist-11-sector-strip-support/0.1.0"
+grep -Fxq 'GSA_OTA_HIST11_STRIP_SUPPORT_PASS 9 original-rule shared stations' "$evidence/hist-11-strip-support.log"
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"
