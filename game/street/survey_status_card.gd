@@ -88,8 +88,10 @@ class CoverageLine extends Label:
 		var width := 0.0
 		for part in parts:
 			if not _pieces.has(part):
-				var line := _shape(part, font)
-				var shaped := _read_shaped(server, line.get_rid())
+				var shaped := _shared_box_run(part, font, server)
+				if shaped.is_empty():
+					var line := _shape(part, font)
+					shaped = _read_shaped(server, line.get_rid())
 				if shaped[0].is_empty():
 					return Vector2.ZERO
 				_pieces[part] = shaped
@@ -107,6 +109,40 @@ class CoverageLine extends Label:
 		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
 		queue_redraw()
 		return _measured
+
+	# A and B use the same fixed suffix: one space, four boxes, two spaces.
+	# Reuse a run only when shaping returned individual glyphs in that order.
+	# C has a different trailing width, and all other text uses normal shaping.
+	func _shared_box_run(part: String, font: Font, server: TextServer) -> Array:
+		if part.length() != 8 or part[0] not in "AB":
+			return []
+		var sibling := ("B" if part[0] == "A" else "A") + part.substr(1)
+		var seed := part.substr(0, 2) + "□□□□  "
+		var prior: Array = _pieces.get(sibling, [])
+		var target: Array = _pieces.get(seed, [])
+		if prior.is_empty() or target.is_empty():
+			return []
+		var suffix: Array = prior[0]
+		var prefix: Array = target[0]
+		if suffix.size() != 8 or prefix.size() != 8:
+			return []
+		var font_ids := font.get_rids()
+		var width := 0.0
+		var glyphs: Array = []
+		var suffix_start: int = suffix[0].start
+		var prefix_start: int = prefix[0].start
+		for i in 8:
+			var glyph: Dictionary = prefix[i] if i < 2 else suffix[i]
+			var first := prefix_start if i < 2 else suffix_start
+			if glyph.repeat != 1 or glyph.start != first + i or glyph.end != first + i + 1 \
+					or not glyph.font_rid.is_valid() or not server.has(glyph.font_rid):
+				return []
+			if i < 2 and (glyph.font_rid not in font_ids or suffix[i].font_rid != glyph.font_rid \
+					or suffix[i].end != suffix_start + i + 1 or suffix[i].start != suffix_start + i):
+				return []
+			width += glyph.advance
+			glyphs.append(glyph)
+		return [glyphs, prior[1], prior[2], width]
 
 	static func _invalidate_seed() -> void:
 		_resume_seed_row = ""
