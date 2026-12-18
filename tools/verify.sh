@@ -177,6 +177,7 @@ grep -Fxq 'GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS' "$evidence/torso-atlas-bank-smoke
 grep -Fxq 'GSA_OTA_COMMUTER_STORM_COLLAR_PASS' "$evidence/torso-atlas-bank-smoke.log"
 run walkwear-swatches.log "$godot" --headless --path "$root/game" --script res://tests/walkwear_swatches_smoke.gd
 grep -Fxq 'GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 8' "$evidence/walkwear-swatches.log"
+grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
 run head-detail-samples.log "$godot" --headless --path "$root/game" --script res://tests/head_detail_samples_smoke.gd
 grep -Fxq 'GSA_OTA_HEAD_DETAIL_EXACT_PASS 7' "$evidence/head-detail-samples.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/torso-atlas-bank.log" "$evidence/torso-atlas-bank-smoke.log"; then

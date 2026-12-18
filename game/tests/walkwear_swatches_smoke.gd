@@ -25,6 +25,11 @@ func _initialize() -> void:
 		return
 	for key in rows:
 		var expected := _paint(key)
+		if key[0] == "trousers" and key[2] == 3 and key[4].a > 0.0:
+			if not _track_crew_sock(expected,key[4]):
+				_fail("Track sock lost its ribbed cuff, two-tone bands or exposed calf")
+				return
+			print("GSA_OTA_TRACK_CREW_SOCK_PASS")
 		if expected.get_data() != rows[key] or not _exact(key, expected) or Wardrobe._walkwear.has(key):
 			_fail("Walkwear image, mip chain, cache identity or consumption differed")
 			return
@@ -47,6 +52,26 @@ func _initialize() -> void:
 			return
 	print("GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 8")
 	quit()
+
+
+func _track_crew_sock(image: Image, skin: Color) -> bool:
+	# Around the whole leg, the original short hem and a bare calf
+	# precede a two-band knit cuff, not full trousers or bright shoes.
+	for x in range(0,64,4):
+		var calf := image.get_pixel(x,57)
+		var dark_upper := image.get_pixel(x,66)
+		var light := image.get_pixel(x,67)
+		var dark_lower := image.get_pixel(x,70)
+		var knit := image.get_pixel(x,73)
+		if absf(calf.r-skin.r) > 0.055 or absf(calf.g-skin.g) > 0.055:
+			return false
+		if light.get_luminance() < dark_upper.get_luminance() + 0.14:
+			return false
+		if knit.get_luminance() < dark_lower.get_luminance() + 0.14:
+			return false
+		if absf(knit.get_luminance()-image.get_pixel(x+2,73).get_luminance()) < 0.006:
+			return false
+	return true
 
 
 func _paint(key: Array) -> Image:
