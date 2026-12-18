@@ -12,6 +12,7 @@ const HATCH_CORNER_TRIANGLES := 4
 const HATCH_RELEASE_TRIANGLES := 4
 const HATCH_LIFTGATE_TRIANGLES := 2
 const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES, 788]
+const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -47,7 +48,7 @@ func _run() -> void:
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
 				not _verify_delivery_cargo_latch() or not _verify_delivery_slider_handles() or not _verify_delivery_front_wipers() \
-				or not _verify_delivery_steel_rims():
+				or not _verify_delivery_steel_rims() or not _verify_delivery_rubber_guards():
 			return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -314,7 +315,7 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
@@ -371,6 +372,36 @@ func _verify_delivery_front_bumper() -> bool:
 	print("GSA_OTA_DELIVERY_MOLDED_BUMPER_PASS")
 	print("GSA_OTA_DELIVERY_REAR_TREAD_PASS")
 	print("GSA_OTA_DELIVERY_GRILLE_RETURN_PASS")
+	return true
+
+
+func _verify_delivery_rubber_guards() -> bool:
+	for style in [VehicleArt.Style.DELIVERY, VehicleArt.Style.SEDAN,
+			VehicleArt.Style.HATCHBACK, VehicleArt.Style.WAGON]:
+		var body := VehicleArt.new().make_car(style, Color("#8a9986"))
+		var data := body.mesh.surface_get_arrays(0)
+		var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+		var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+		var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+		var sides := Vector2i.ZERO
+		var faces := Vector2i.ZERO
+		for i in range(0, indices.size(), 3):
+			var sampled := true
+			for j in 3:
+				var k := indices[i+j]
+				var point := vertices[k]
+				sampled = sampled and absf(point.x) > 0.665 and absf(point.x) < 0.90 \
+					and point.y > -0.515 and point.y < -0.135 and point.z > 1.54 and point.z < 1.59 \
+					and tags[k] == Vector2.RIGHT and absf(normals[k].z) > 0.97
+			if sampled:
+				sides[int(vertices[indices[i]].x > 0.0)] += 1
+				faces[int(normals[indices[i]].z > 0.0)] += 1
+		body.free()
+		var expected := Vector2i(8,8) if style == VehicleArt.Style.DELIVERY else Vector2i.ZERO
+		if sides != expected or faces != expected:
+			return _fail("Only the delivery van gets the two sprung, doubled rubber flaps")
+	print("GSA_OTA_DELIVERY_REAR_GUARDS_PASS")
 	return true
 
 
@@ -644,7 +675,7 @@ func _verify_delivery_cargo_panels() -> bool:
 	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES) * 3:
 		body.free()
 		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)

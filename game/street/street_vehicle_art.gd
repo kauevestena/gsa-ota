@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 671312
-const FLEET_BANK_PACKED_SIZE := 52620
-const FLEET_BANK_SHA256 := "d14adec35b76632a5d802167134a6f89449e17805e8bbd35066bef78ce4104fd"
+const FLEET_BANK_RAW_SIZE := 674192
+const FLEET_BANK_PACKED_SIZE := 53067
+const FLEET_BANK_SHA256 := "9a12eabf4230c0b35aabb98ad2516a93d1bc8664f1d4bf47447a05519b5ca08d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -126,6 +126,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
 			_wheel(side, axle, hatch, delivery, style == Style.SEDAN, engraved_wagon)
 		_surface.set_uv2(Vector2.RIGHT)
+		if delivery:
+			_delivery_rubber_guard(side)
 	if taxi:
 		_taxi_lamp()
 		# Keep the stock sedan and roof-sign vertices intact as a prefix.
@@ -1415,6 +1417,23 @@ func _wagon_tail_stack(side: float, rear: float) -> void:
 	_quad(Vector3(side * 0.543, 0.090, lens_z), Vector3(side * 0.728, 0.090, lens_z),
 		Vector3(side * 0.724, 0.193, lens_z), Vector3(side * 0.550, 0.193, lens_z),
 		Color("#ad4238"), Vector3.BACK)
+
+
+func _delivery_rubber_guard(side: float) -> void:
+	# A tapered hanging rubber flap behind the rear tire. It shares the
+	# sprung shell, sits within tire width, and has no collision or lights.
+	var top_inner := Vector3(side * 0.673, -0.138, 1.545)
+	var top_outer := Vector3(side * 0.885, -0.138, 1.545)
+	var fold_inner := Vector3(side * 0.681, -0.276, 1.547)
+	var fold_outer := Vector3(side * 0.891, -0.272, 1.547)
+	var low_inner := Vector3(side * 0.687, -0.511, 1.587)
+	var low_outer := Vector3(side * 0.879, -0.494, 1.587)
+	_quad(top_inner, top_outer, fold_outer, fold_inner, Color("#4c5049"), Vector3.BACK)
+	_tinted_quad([fold_inner, fold_outer, low_outer, low_inner],
+		PackedColorArray([Color("#363a35"), Color("#3a3f39"), Color("#5a5d53"), Color("#474b43")]),
+		Vector3.BACK)
+	_quad(top_outer, top_inner, fold_inner, fold_outer, Color("#343734"), Vector3.FORWARD)
+	_quad(fold_outer, fold_inner, low_inner, low_outer, Color("#343734"), Vector3.FORWARD)
 
 
 func _delivery_tail_stack(side: float) -> void:
