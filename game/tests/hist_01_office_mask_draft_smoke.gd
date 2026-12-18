@@ -99,6 +99,9 @@ func _run() -> void:
 		_fail("Office entry resurrected a closed draft")
 		return
 	await _tap(KEY_O)
+	if desk.get("_visible_pixels") != null:
+		_fail("Closing the Office gallery must release its source image")
+		return
 	if Store.slots() != [1, 2] or Store.load_slot(1).records != first.records \
 			or Store.load_slot(2).records != second.records \
 			or FileAccess.get_file_as_bytes(first_path) != original_files[0] \
@@ -107,12 +110,20 @@ func _run() -> void:
 		_fail("Gallery rewrote the live or protected source")
 		return
 	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
+	print("GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS")
 	quit()
 
 
 func _keep(desk: Control, should_keep: bool, raw: Image) -> bool:
+	var from_office: bool = desk.get("_from_office")
+	var visible_pixels := desk.get("_visible_pixels") as Image
+	if (visible_pixels != null) != from_office:
+		return false
 	await _tap(KEY_M)
 	var mask: Control = desk.get_node("MaskPreview")
+	var source := mask.get("_source") as Image
+	if source == null or source.get_data() != raw.get_data() or (from_office and not is_same(source, visible_pixels)):
+		return false
 	await _tap(KEY_V) # Before a rectangle exists, nothing happens.
 	if not mask.visible or not desk.get("_mask_draft").is_empty():
 		return false
@@ -126,7 +137,8 @@ func _keep(desk: Control, should_keep: bool, raw: Image) -> bool:
 	await _tap(KEY_V)
 	var kept: bool = not desk.get("_mask_draft").is_empty()
 	await _tap(KEY_ESCAPE)
-	return not mask.visible and kept == should_keep
+	return not mask.visible and kept == should_keep and mask.get("_source") == null \
+		and is_same(desk.get("_visible_pixels"), visible_pixels) and source.get_data() == raw.get_data()
 
 
 func _filled(raw: Image) -> Image:
