@@ -215,6 +215,7 @@ var _wall_body_rotation := Vector3.ZERO
 var _wall_body_active := false
 var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
+var _curve_elbow_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
 var _arms_reaching := false
 var _easy_arm_displayed := false
@@ -1982,6 +1983,7 @@ func clear_curved_walk_arm() -> void:
 		return
 	var side := _curve_arm_side
 	_arm_rigs[side].set_bone_pose_rotation(0, _curve_arm_neutral)
+	_arm_rigs[side].set_bone_pose_rotation(1, _curve_elbow_neutral)
 	_curve_arm_side = -1
 
 
@@ -1991,10 +1993,13 @@ func show_curved_walk_arm(amount: float, outside: int) -> void:
 	_curve_arm_side = outside
 	var rig := _arm_rigs[outside]
 	_curve_arm_neutral = rig.get_bone_pose_rotation(0)
-	# Change the posed upper-arm bone, not the scene shoulder target or
-	# intended elbow bend. The separately fitted shoulder seam stays put.
-	var swing := Quaternion(Vector3.BACK, (-0.29 if outside == 0 else 0.29) * amount)
+	_curve_elbow_neutral = rig.get_bone_pose_rotation(1)
+	# Balance with a closer upper arm and a slightly flexed elbow.
+	# The separate fitted shoulder cap and planted gait stay in place.
+	var swing := Quaternion(Vector3.BACK, (-0.215 if outside == 0 else 0.215) * amount)
 	rig.set_bone_pose_rotation(0, swing * _curve_arm_neutral)
+	var bend := _curve_elbow_neutral.get_euler().x + 0.15 * amount
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, bend))
 
 
 func offer_sidewalk_space(amount: float) -> void:

@@ -198,6 +198,13 @@ func _verify_corner_bank(walker: CharacterBody3D, resident: Pedestrian) -> bool:
 				var right := avatar._ankles[1].global_transform
 				var pitch: float = -avatar._head_pivot.global_basis.z.normalized().y
 				var roll: float = avatar._body.rotation.z
+				var outside := 1 if leg.turn_angle > 0.0 else 0
+				var outside_rig := avatar._arm_rigs[outside]
+				var inside_rig := avatar._arm_rigs[1 - outside]
+				var upper := outside_rig.get_bone_pose_rotation(0)
+				var elbow := outside_rig.get_bone_pose_rotation(1)
+				var inner_elbow := inside_rig.get_bone_pose_rotation(1)
+				var cap := outside_rig.get_bone_pose_rotation(2)
 				resident._display_curved_walk_arm()
 				var bank: float = (avatar._body.rotation.z - roll) * signf(leg.turn_angle)
 				var expected := 0.0 if nearby else 0.16 * pow(sin(PI * phase), 2.0)
@@ -207,10 +214,24 @@ func _verify_corner_bank(walker: CharacterBody3D, resident: Pedestrian) -> bool:
 						or absf(pitch + avatar._head_pivot.global_basis.z.normalized().y) > 0.01:
 					_fail("Track jacket bank did not follow a clear moving arc with fixed planted targets")
 					return false
+				var elbow_delta := outside_rig.get_bone_pose_rotation(1).get_euler().x - elbow.get_euler().x
+				var weight := 0.0 if nearby else 0.55 + 0.45 * pow(sin(PI * phase), 2.0)
+				if absf(elbow_delta - weight * 0.15) > 0.001 \
+						or absf(upper.angle_to(outside_rig.get_bone_pose_rotation(0)) - weight * 0.215) > 0.003 \
+						or inner_elbow != inside_rig.get_bone_pose_rotation(1) \
+						or cap != outside_rig.get_bone_pose_rotation(2):
+					_fail("Only the outer upper arm and elbow should flex on a clear moving corner")
+					return false
+				avatar.clear_curved_walk_arm()
+				if upper != outside_rig.get_bone_pose_rotation(0) \
+						or elbow != outside_rig.get_bone_pose_rotation(1):
+					_fail("The corner layer must restore both swing rotations on release")
+					return false
 	if arcs != 2:
 		_fail("Expected both directions of the production corner")
 		return false
 	print("GSA_OTA_TRACK_CORNER_BANK_PASS")
+	print("GSA_OTA_TRACK_CORNER_ELBOW_PASS")
 	return true
 
 
