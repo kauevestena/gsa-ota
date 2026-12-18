@@ -58,7 +58,8 @@ func _run() -> void:
 		return
 	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
 		not _verify_resident_cadence() or not _verify_resident_head_balance() or not _verify_ramp_footfalls() or \
-		not _verify_planted_endpoint_turns() or not _verify_turn_balance() or not _verify_work_jacket_return_gaze():
+		not _verify_planted_endpoint_turns() or not _verify_turn_balance() or not _verify_work_jacket_return_gaze() \
+		or not _verify_quilted_turn_gaze():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -3743,6 +3744,30 @@ func _verify_work_jacket_return_gaze() -> bool:
 				or not retired.is_zero_approx():
 			return _fail("The resident did not look into the returning path before turning, then settle")
 	print("GSA_OTA_WORK_JACKET_RETURN_GAZE_PASS")
+	return true
+
+
+func _verify_quilted_turn_gaze() -> bool:
+	var resident := current_scene.get_node("Pedestrians").get_child(4) as Pedestrian
+	if resident._avatar.outfit_id != "quilted vest":
+		return _fail("The quilted turnaround lost its authored resident")
+	var prior := resident._elapsed
+	for leg in resident._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		resident._elapsed = begins - 0.22
+		var approach := resident._corner_look()
+		resident._elapsed = begins - 0.08
+		var early := resident._corner_look() * direction
+		resident._elapsed = begins + 0.24 * leg.turn_time
+		var step := resident._corner_look() * direction
+		resident._elapsed = begins + 0.66 * leg.turn_time
+		var release := resident._corner_look()
+		resident._elapsed = prior
+		if not approach.is_zero_approx() or not is_zero_approx(early.x) or early.y < 0.10 \
+				or step.x < 0.25 or step.y <= step.x or not release.is_zero_approx():
+			return _fail("The quilted resident did not check the returning path between the approach and late turn")
+	print("GSA_OTA_QUILTED_ENDPOINT_GAZE_PASS")
 	return true
 
 
