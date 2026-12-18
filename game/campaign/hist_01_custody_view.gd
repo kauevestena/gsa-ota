@@ -5,6 +5,7 @@ signal revisit_requested(frontage: String, batch_digest: String, capture_id: Str
 const TRAY_PAGE_SIZE := 4
 const TRAY_CACHE_LIMIT := TRAY_PAGE_SIZE * 2
 const RGB_REVISIT_LIMIT := 4
+const RAW_REVISIT_LIMIT := 2
 const TRAY_THUMB_SIZE := Vector2i(320, 180)
 const Store := preload("res://campaign/hist_01_evidence_store.gd")
 const Sensor := preload("res://campaign/hist_01_raw_image.gd")
@@ -16,8 +17,11 @@ var geometry_preview: Callable
 var _batch := 0
 var _photo := 0
 var _records: Array = []
-# Only the displayed verified raw record is held; the preview copies before masking.
+# The visible image and at most two already viewed originals share one
+# verified Office copy; the draft preview always masks a duplicate.
 var _visible_pixels: Image
+var _raw_revisits: Dictionary[String, Dictionary] = {}
+var _raw_recent: Array[String] = []
 var _digest := ""
 var _measurement: Dictionary = {}
 var _cached_rgb: Dictionary = {}
@@ -43,6 +47,7 @@ func _ready() -> void:
 
 func open_local(require_verified: bool = false, from_office: bool = false) -> bool:
 	_visible_pixels = null
+	_clear_raw_revisits()
 	_clear_rgb_revisits()
 	_clear_mask_draft()
 	_from_office = from_office
@@ -76,6 +81,7 @@ func route_key(event: InputEventKey) -> void:
 		$MaskPreview.discard()
 		_reset_rgb()
 		_records.clear()
+		_clear_raw_revisits()
 		_clear_rgb_revisits()
 		_excluded_by_digest.clear()
 		_digest = ""
@@ -375,6 +381,7 @@ func _refresh_review_status() -> void:
 
 
 func _select_batch(index: int) -> void:
+	_clear_raw_revisits()
 	_clear_rgb_revisits()
 	_clear_mask_draft()
 	$Title.text = "Protected raw photos · Local evidence"
@@ -402,15 +409,15 @@ func _show_photo(index: int) -> void:
 	_reset_rgb()
 	_photo = index
 	var entry: Dictionary = _records[index]
-	var pixels := Image.new()
-	if pixels.load_png_from_buffer(entry.png) != OK:
+	var image := _raw_image(entry)
+	if image.is_empty():
 		$Image.texture = null
 		$Caption.text = "The protected photo could not be read."
 		_update_selection()
 		return
-	$Image.texture = ImageTexture.create_from_image(pixels)
+	$Image.texture = image.texture
 	if _from_office:
-		_visible_pixels = pixels
+		_visible_pixels = image.pixels
 	var metadata: Dictionary = entry.metadata
 	$Batch.text = "Copy %02d · %s · photo %d / %d" % [_slots[_batch], _digest.left(10), index + 1, _records.size()]
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))
@@ -419,6 +426,35 @@ func _show_photo(index: int) -> void:
 	$Caption.text = "Capture %s · %s · %s%s" % [metadata.capture_id.right(4),
 		metadata.intended_frontage, bearing, "level" if pitch == 0 else "%+d° up" % pitch]
 	_update_selection()
+
+
+func _raw_image(entry: Dictionary) -> Dictionary:
+	var id: String = entry.metadata.capture_id
+	if _from_office and _raw_revisits.has(id):
+		var cached: Dictionary = _raw_revisits[id]
+		if cached.png == entry.png:
+			_raw_recent.erase(id)
+			_raw_recent.append(id)
+			return cached
+		_raw_revisits.erase(id)
+		_raw_recent.erase(id)
+	var pixels := Image.new()
+	if pixels.load_png_from_buffer(entry.png) != OK:
+		return {}
+	var texture := ImageTexture.create_from_image(pixels)
+	var result := {"texture":texture,"pixels":pixels}
+	if _from_office:
+		if _raw_recent.size() >= RAW_REVISIT_LIMIT:
+			_raw_revisits.erase(_raw_recent.pop_front())
+		result.png = entry.png
+		_raw_revisits[id] = result
+		_raw_recent.append(id)
+	return result
+
+
+func _clear_raw_revisits() -> void:
+	_raw_revisits.clear()
+	_raw_recent.clear()
 
 
 func selected_photo_ids() -> Array[String]:
