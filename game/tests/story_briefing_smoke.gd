@@ -961,6 +961,48 @@ func _verify_finale_briefing(close: Key) -> bool:
 			not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Cloud-grid practice did not restore Office focus")
 		return false
+	office = current_scene.get_node("Center/Content")
+	for target: String in ["Duplicate", "Pavement", "AllPass", "GridPractice", "PlanePractice"]:
+		await _tap(KEY_TAB)
+		var focused := root.gui_get_focus_owner()
+		if focused == null or focused.name != target:
+			_fail("The independent road-check drill is not on the Office keyboard route")
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_11_plane_practice.tscn"):
+		_fail("Independent road-check practice did not open")
+		return false
+	var planes := current_scene.get_node("Center/Content")
+	if not planes.get_node("Back").has_focus():
+		_fail("Road-check practice did not focus Back")
+		return false
+	for example: Array in [["Missing", "0.04999 m · pass", "RMSE unavailable", "outside the box"],
+			["Limit", "0.05000 m · pass", "0.05002 m · fail", "exceeds the limit"]]:
+		await _tap(KEY_TAB)
+		if not planes.get_node("Examples/" + example[0]).has_focus():
+			_fail("Road-check cases are not keyboard accessible")
+			return false
+		await _tap(KEY_ENTER)
+		if not planes.get_node("West").text.contains(example[1]) or not planes.get_node("East").text.contains(example[2]) \
+				or not planes.get_node("Outcome").text.contains(example[3]):
+			_fail("Independent road checks did not distinguish the two recollection reasons")
+			return false
+		for node: Control in planes.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped road-check practice")
+				return false
+		if DisplayServer.get_name() != "headless":
+			var capture := OS.get_environment("GSA_OTA_FINALE_PLANE_REVIEW")
+			if not capture.is_empty():
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(capture.path_join("%s.png" % example[0])) != OK:
+					_fail("Road-check practice screenshot failed")
+					return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for("res://campaign/hist_11_office_practice.tscn") or \
+			not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Road-check practice did not restore Office focus")
+		return false
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Office practice did not restore the briefing")
@@ -977,6 +1019,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 	print("GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_OFFICE_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS")
+	print("GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS")
 	return true
 
 

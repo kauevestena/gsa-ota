@@ -11,6 +11,7 @@ func _ready() -> void:
 	_page.get_node("Examples/AllPass").pressed.connect(_show_example.bind(2))
 	_page.get_node("Back").pressed.connect(_leave)
 	_page.get_node("GridPractice").pressed.connect(_open_grid)
+	_page.get_node("PlanePractice").pressed.connect(_open_planes)
 	_page.get_node("Back").grab_focus()
 	_show_example(0)
 
@@ -51,3 +52,7 @@ func _leave() -> void:
 
 func _open_grid() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_11_grid_practice.tscn")
+
+
+func _open_planes() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_11_plane_practice.tscn")
