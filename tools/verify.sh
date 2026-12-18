@@ -94,6 +94,8 @@ grep -Fxq 'GSA_OTA_HIST09_STORY_TITLE_PASS' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS "$evidence/story-briefing.log"
 run hist-01-recon.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/hist_01_recon_smoke.gd
 grep -Fxq "GSA_OTA_HIST01_RECON_PASS 20" "$evidence/hist-01-recon.log"
+run hist-01-scout-scope.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_scout_map_smoke.gd
+grep -Fxq GSA_OTA_HIST01_SCOUT_DRAW_SCOPE_PASS "$evidence/hist-01-scout-scope.log"
 run hist-01-optics.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_camera_smoke.gd
 grep -Fxq GSA_OTA_HIST01_OPTICAL_POSE_PASS "$evidence/hist-01-optics.log"
 grep -Fxq GSA_OTA_HIST01_PITCH_PROJECTION_PASS "$evidence/hist-01-optics.log"

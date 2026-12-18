@@ -85,6 +85,16 @@ func _run() -> void:
 	await _tap(KEY_E)
 	await _tap(KEY_M)
 	assert(map.visible and map.has_focus() and not pin.visible)
+	assert(root.disable_3d)
+	# A reduced card is no longer opaque over the entire window.
+	var saved_right := map.offset_right
+	map.offset_right -= 36.0
+	await process_frame
+	assert(not root.disable_3d)
+	map.offset_right = saved_right
+	await process_frame
+	assert(root.disable_3d)
+
 	assert(map.get("_sites").size() == 20 and map.get("_heading").x > 0.1 and map.get("_heading").y < -0.8)
 	for i in 20:
 		assert(map.get("_sites")[i] == ROUTE.local_position(ROUTE.FRONTAGES[i]))
@@ -109,6 +119,8 @@ func _run() -> void:
 	await process_frame
 	await _tap(KEY_ESCAPE)
 	assert(not map.visible and pin.visible and pin.text.contains(str(ROUTE.FRONTAGES[1][0])))
+	assert(not root.disable_3d)
+
 	for i in 4:
 		await physics_frame
 	assert(cart.position == stopped)
@@ -118,6 +130,15 @@ func _run() -> void:
 	await _tap(KEY_DELETE)
 	await _tap(KEY_M)
 	assert(not map.visible and not pin.visible)
+	assert(not root.disable_3d)
+	# Existing outer viewport ownership survives both menu close and exit.
+	root.disable_3d = true
+	await _tap(KEY_M)
+	assert(map.visible and root.disable_3d)
+	await _tap(KEY_M)
+	assert(not map.visible and root.disable_3d)
+	root.disable_3d = false
+
 	await _tap(KEY_Q)
 	if native:
 		await _tap(KEY_C)
@@ -141,6 +162,11 @@ func _run() -> void:
 	await _tap(KEY_TAB)
 	await _tap(KEY_ENTER)
 	assert(await _wait_for(RECON) and not current_scene.get_node("HUD/ScoutPin").visible)
+	await _tap(KEY_M)
+	assert(root.disable_3d)
+	assert(change_scene_to_file(BRIEF) == OK and await _wait_for(BRIEF))
+	assert(not root.disable_3d)
+	print("GSA_OTA_HIST01_SCOUT_DRAW_SCOPE_PASS")
 	print("GSA_OTA_HIST01_SCOUT_MAP_PASS native=", native)
 	quit()
 
