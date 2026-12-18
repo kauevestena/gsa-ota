@@ -92,7 +92,7 @@ func _verify_glass_gradient(car: SurveyCar) -> bool:
 	var crown_alpha := 0.0
 	for i in 8:
 		var pane := car.find_child("CabinPane%d" % i, true, false) as MeshInstance3D
-		if pane == null or pane.mesh.get_surface_count() != 1 or pane.mesh.get_faces().size() != 6:
+		if pane == null or pane.mesh.get_surface_count() != 1 or pane.mesh.get_faces().size() != (54 if i == 2 else 6):
 			return _fail("Survey glazing added a surface or lost its articulated pane")
 		var glass := pane.material_override as StandardMaterial3D
 		if glass == null or (shared != null and glass != shared) or not glass.vertex_color_use_as_albedo or \
@@ -118,7 +118,7 @@ func _verify_glass_gradient(car: SurveyCar) -> bool:
 			return _fail("The brighter roof tint must leave the lower cabin and driver readable")
 		floor_alpha = minf(floor_alpha, low)
 		crown_alpha = maxf(crown_alpha, high)
-	print("Survey glass gradient: eight two-triangle panes; %.3f lower / %.3f upper opacity." %
+	print("Survey glass gradient: eight single-surface panes; %.3f lower / %.3f upper opacity." %
 		[floor_alpha, crown_alpha])
 	print("GSA_OTA_SURVEY_GLASS_GRADIENT_PASS")
 	return true

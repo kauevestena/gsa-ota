@@ -28,6 +28,8 @@ func _run() -> void:
 		return
 	if not _stock_control and not _verify_hard_case_lid(car):
 		return
+	if not _stock_control and not _verify_hatch_glass(car):
+		return
 	if not _center_stop_matches(car, 0.0):
 		_fail("The center lens must be inside the rear glass, on the shared unlit brake finish")
 		return
@@ -66,6 +68,38 @@ func _run() -> void:
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
 	quit()
 
+
+
+func _verify_hatch_glass(car: SurveyCar) -> bool:
+	var pane := car.get_node_or_null("CabinPane2") as MeshInstance3D
+	var front := car.get_node_or_null("CabinPane0") as MeshInstance3D
+	if pane == null or front == null or pane.mesh.get_surface_count() != 1 \
+			or pane.material_override != front.material_override \
+			or pane.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		return _fail("Heater lines must stay in the single original transparent glass pass")
+	var bounds := pane.mesh.get_aabb()
+	if not bounds.position.is_equal_approx(Vector3(-0.76, 0.278, 1.12)) \
+			or not bounds.end.is_equal_approx(Vector3(0.76, 0.726, 1.36)):
+		return _fail("Heater lines changed the original cabin envelope")
+	var data := pane.mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	if vertices.size() != 54 or colors.size() != 54:
+		return _fail("Expected four traces, nine strips and no extra surface")
+	var trace_total := 0
+	for i in vertices.size():
+		var point := vertices[i]
+		var t := inverse_lerp(0.278, 0.726, point.y)
+		if not is_equal_approx(point.z, lerpf(1.36, 1.12, t)) \
+				or not is_equal_approx(absf(point.x), lerpf(0.76, 0.62, t)) \
+				or absf(colors[i].a - lerpf(0.43, 0.82, t)) > 0.005:
+			return _fail("Heater lines must stay planar without changing glass opacity")
+		if colors[i].r > lerpf(0.30, 0.65, t) + 0.02:
+			trace_total += 1
+	if trace_total != 24:
+		return _fail("Expected four six-vertex warm color traces")
+	print("GSA_OTA_SURVEY_HATCH_GLASS_TRACE_PASS")
+	return true
 
 
 func _center_stop_matches(car: SurveyCar, energy: float) -> bool:
