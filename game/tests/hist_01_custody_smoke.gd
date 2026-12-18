@@ -52,6 +52,17 @@ func _restore_phase() -> bool:
 		if loaded.status != "verified" or loaded.records != _fixture(slot):
 			return false
 	var first := Store.load_slot(1, VAULT)
+	var gallery := Store.load_slot(1, VAULT, true)
+	var decoded := Image.new()
+	if first.has("first_image") or gallery.status != "verified" or gallery.digest != first.digest \
+			or gallery.records != first.records or gallery.first_image == null \
+			or decoded.load_png_from_buffer(first.records[0].png) != OK \
+			or gallery.first_image.get_data() != decoded.get_data():
+		return false
+	# The returned working image must not enter another read or custody.
+	gallery.first_image.fill(Color.RED)
+	if Store.load_slot(1, VAULT, true).first_image.get_data() != decoded.get_data():
+		return false
 	var path := VAULT + ("/batch-01/raw-%s.bin" % first.digest)
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty() or not _put_bytes(path, bytes.slice(0, bytes.size() - 1)):
@@ -69,6 +80,7 @@ func _restore_phase() -> bool:
 	if not _verify_repeat_digest_boundary():
 		return false
 	print("GSA_OTA_HIST01_REPEAT_PNG_VALIDATION_PASS")
+	print("GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS")
 
 	# The forged container filename has its correct checksum, and the PNG's
 	# checksum is also updated: truncated image structure must still fail.
@@ -159,14 +171,18 @@ func _verify_repeat_digest_boundary() -> bool:
 		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
 		if not _put_bytes(path, bytes):
 			return false
-		var read := Store._read(global)
+		var read := Store._read(global, [], true)
 		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
 			return false
 		if outcome == "corrupt":
-			if Store._valid_records(records) or read.status != "corrupt":
+			if Store._valid_records(records) or read.status != "corrupt" or read.has("first_image"):
 				return false
-		elif read.status != "verified" or read.records != records:
-			return false
+		else:
+			var decoded := Image.new()
+			if read.status != "verified" or read.records != records or read.first_image == null \
+					or decoded.load_png_from_buffer(records[0].png) != OK \
+					or read.first_image.get_data() != decoded.get_data():
+				return false
 	return true
 
 

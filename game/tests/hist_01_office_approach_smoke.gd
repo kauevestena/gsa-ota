@@ -164,6 +164,12 @@ func _run() -> void:
 	if not desk.visible or not desk.get_node("Batch").text.contains(one.digest.left(10)):
 		_fail("Office did not open the verified copy ahead of an unreadable one")
 		return
+	var original := Image.new()
+	if original.load_png_from_buffer(observation.png) != OK or desk._visible_pixels == null \
+			or desk._visible_pixels.get_data() != original.get_data():
+		_fail("First frame did not show the fully verified capture after falling back past bad custody")
+		return
+	print("GSA_OTA_HIST01_OFFICE_FIRST_IMAGE_PASS")
 	var raw_receipt: Dictionary = current_scene.photo_support_at(0)
 	var expected := "Geometry only: visible facades %d · candidate cells %d" % [
 		raw_receipt.simulated_visible_facades.size(), raw_receipt.candidate_cell_ids.size()]
@@ -186,7 +192,7 @@ func _run() -> void:
 		_fail("Restoring selection did not restore the same framing data")
 		return
 	await _tap(KEY_DOWN)
-	if not report.visible or not report.get_node("Geometry").text.is_empty():
+	if not report.visible or not report.get_node("Geometry").text.is_empty() or desk._visible_pixels != null:
 		_fail("Unavailable source retained the previous framing preview")
 		return
 	await _tap(KEY_UP)
