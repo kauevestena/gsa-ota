@@ -52,9 +52,10 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_PARKED_WAGON_DISH_PASS")
 	if not _depot_wagon_bonnet(rows[depot], depot[1]):
-		_fail("The parked estate needs its restrained bonnet crown and original painted edge")
+		_fail("The parked estate needs one smoothly shaded bonnet with its original crown and painted edge")
 		return
 	print("GSA_OTA_PARKED_WAGON_BONNET_PASS 32 additional faces")
+	print("GSA_OTA_PARKED_WAGON_BONNET_NORMALS_PASS")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -157,6 +158,9 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 	var raised_middle := false
 	var near_front := false
 	var by_glass := false
+	var shared_normals: Dictionary[Vector3, Vector3] = {}
+	var positive_shoulder := false
+	var negative_shoulder := false
 	for i in range(0, faces.size(), 3):
 		var matching := 0
 		for j in 3:
@@ -170,8 +174,16 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 				continue
 			if point.z < -1.931 or point.z > -0.879 or point.y < 0.140 or point.y > 0.327 or normals[k].y < 0.85:
 				return false
+			if shared_normals.has(point) and not normals[k].is_equal_approx(shared_normals[point]):
+				return false
+			shared_normals[point] = normals[k]
+			if absf(point.z + 1.567) < 0.001 and absf(point.x) > 0.55:
+				positive_shoulder = positive_shoulder or normals[k].x > 0.14
+				negative_shoulder = negative_shoulder or normals[k].x < -0.14
 			matching += 1
 			if absf(point.x) < 0.001:
+				if absf(normals[k].x) > 0.0001:
+					return false
 				if absf(point.z + 1.567) < 0.001 and point.y > 0.275:
 					raised_middle = true
 				if absf(point.z + 1.93) < 0.001 and absf(point.y - 0.157) < 0.001:
@@ -182,7 +194,8 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == 844 * 3
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == 844 * 3 \
+		and positive_shoulder and negative_shoulder
 
 
 func _depot_wagon_rim(arrays: Array) -> bool:

@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 535600
-const FLEET_BANK_PACKED_SIZE := 48572
-const FLEET_BANK_SHA256 := "ec34a667e393141dac14787eee66bdf6c05220c0075c2e5e98ecb0d47e7a06ba"
+const FLEET_BANK_RAW_SIZE := 527368
+const FLEET_BANK_PACKED_SIZE := 47852
+const FLEET_BANK_SHA256 := "eeb11d0902d6b8acdab94e65f4edacff931cf4e7fd07716efb3d9dd47db5f499"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -397,10 +397,27 @@ func _estate_bonnet(a: Vector3, b: Vector3, ca: Vector3, cb: Vector3, nose: floa
 	var edge := _paint.darkened(0.10)
 	var shoulder := _paint.lightened(0.034)
 	var crown := _paint.lightened(0.095)
+	var side := signf(a.x)
+	var na := _estate_bonnet_normal(a.z, nose, side * 0.22, fa)
+	var nb := _estate_bonnet_normal(b.z, nose, side * 0.22, fb)
+	var nka := _estate_bonnet_normal(a.z, nose, side * 0.095, fa)
+	var nkb := _estate_bonnet_normal(b.z, nose, side * 0.095, fb)
+	var nca := _estate_bonnet_normal(a.z, nose, 0.0, fa)
+	var ncb := _estate_bonnet_normal(b.z, nose, 0.0, fb)
 	_surface.set_uv2(PAINT_TAG)
-	_tinted_quad([a, b, knee_b, knee_a], PackedColorArray([edge, edge, shoulder, shoulder]), Vector3.UP)
-	_tinted_quad([knee_a, knee_b, cb, ca], PackedColorArray([shoulder, shoulder, crown, crown]), Vector3.UP)
+	_tinted_quad([a, b, knee_b, knee_a], PackedColorArray([edge, edge, shoulder, shoulder]), Vector3.UP,
+		PackedVector2Array(), PackedVector3Array([na, nb, nkb, nka]))
+	_tinted_quad([knee_a, knee_b, cb, ca], PackedColorArray([shoulder, shoulder, crown, crown]), Vector3.UP,
+		PackedVector2Array(), PackedVector3Array([nka, nkb, ncb, nca]))
 	_surface.set_uv2(SHELL_TAG)
+
+
+func _estate_bonnet_normal(z: float, nose: float, outward: float, crown: float) -> Vector3:
+	# Keep the stock pressing and seams in place; turn the light over one
+	# continuous sheet rather than across the mesh's individual triangles.
+	var rise := (_hood_crown(z + 0.01, nose) - _hood_crown(z - 0.01, nose)) / 0.02
+	var slope := lerpf(0.066, 0.29, 1.0 - smoothstep(nose + 0.07, nose + 0.32, z))
+	return Vector3(outward * (0.12 + 0.88 * crown), 1.0, -slope - 0.040 * rise).normalized()
 
 
 func _hood_crown(z: float, nose: float) -> float:
@@ -441,14 +458,14 @@ func _wagon_door_uvs(vertices: Array[Vector3]) -> PackedVector2Array:
 
 
 func _tinted_quad(vertices: Array[Vector3], tone: PackedColorArray, outward: Vector3,
-		coords := PackedVector2Array()) -> void:
+		coords := PackedVector2Array(), normals := PackedVector3Array()) -> void:
 	for indices in [[0, 1, 2], [0, 2, 3]]:
 		var normal: Vector3 = (vertices[indices[2]] - vertices[indices[0]]).cross(vertices[indices[1]] - vertices[indices[0]])
 		var facing := normal.dot(outward) >= 0.0
 		normal = normal.normalized() * (1.0 if facing else -1.0)
 		for i in (indices if facing else [indices[0], indices[2], indices[1]]):
 			_surface.set_color(tone[i])
-			_surface.set_normal(normal)
+			_surface.set_normal(normals[i] if not normals.is_empty() else normal)
 			_surface.set_uv(coords[i] if not coords.is_empty() else Glass.SOLID_UV)
 			_surface.add_vertex(vertices[i])
 
