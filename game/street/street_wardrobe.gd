@@ -135,17 +135,20 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 static func _track_short_fill(img: Image, base: Color, skin: Color) -> void:
 	var hem := base.darkened(0.26)
 	var turned := base.lightened(0.10)
-	var sock := base.lerp(Color("#747d70"), 0.28)
+	var sock := Color("#b2ad96")
+	var binding := Color("#4b6263")
 	for y in range(38, 80):
 		for x in 64:
 			var field := float((x * 19 + y * 31 + x * y * 7) % 15) / 620.0
 			var tone := skin.darkened(field)
 			if y < 41:
 				tone = turned if y == 38 else hem
-			elif y >= 68:
+			elif y >= 65:
 				tone = sock.lightened(0.035 if (x % 4) < 2 else 0.0)
-				if y < 71:
-					tone = tone.lightened(0.13)
+				if y <= 66 or (y >= 69 and y <= 70):
+					tone = binding.lightened(0.04 if (x % 4) < 2 else 0.0)
+				elif y >= 76:
+					tone = tone.darkened(0.12)
 			img.set_pixel(x, y, tone)
 
 
@@ -273,8 +276,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573)}
 const WALKWEAR_RAW_SIZE := 157280
-const WALKWEAR_PACKED_SIZE := 27172
-const WALKWEAR_SHA256 := "b2b644f044ee70ddc2e3177dba022d2daad5721095672a7ad97c6251c89ba3cc"
+const WALKWEAR_PACKED_SIZE := 27198
+const WALKWEAR_SHA256 := "2d8e95ca3d5c61f6d17be07bb1cb1d22e3c1902269bd2c86db8a2e46bb7bbfe8"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 
