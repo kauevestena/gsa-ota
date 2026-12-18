@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 663032
-const FLEET_BANK_PACKED_SIZE := 51464
-const FLEET_BANK_SHA256 := "e4399664c0ed6f6a2314da0edaa81556d8ce18cc2fd239c61de9149830c24814"
+const FLEET_BANK_RAW_SIZE := 664112
+const FLEET_BANK_PACKED_SIZE := 51480
+const FLEET_BANK_SHA256 := "cf082f65bccbbca01ac8726a646fdc29faaa0201261c1d50c75c30b624dd145d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -655,6 +655,30 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		# Use the same faded cargo finish, with the door split intact.
 		panel = _paint.lerp(Color("#bab29c"), 0.69)
 	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
+	if absf(outward.x) > 0.9:
+		# A recessed latch at the forward end of the sliding cargo door
+		# sits below the freight mark, on the same opaque sprung shell.
+		var left := 0.115
+		var right := 0.315
+		var low_a := strip_top_a.lerp(strip_top_b, left)
+		var low_b := strip_top_a.lerp(strip_top_b, right)
+		var high_a := (rim_a + inset).lerp(rim_b + inset, left)
+		var high_b := (rim_a + inset).lerp(rim_b + inset, right)
+		var base := outward * 0.004
+		var bottom_left := low_a.lerp(high_a, 0.14)
+		var bottom_right := low_b.lerp(high_b, 0.14)
+		var top_right := low_b.lerp(high_b, 0.79)
+		var top_left := low_a.lerp(high_a, 0.79)
+		_quad(bottom_left + base, bottom_right + base, top_right + base, top_left + base,
+			Color("#494a40"), outward)
+		var lever := outward * 0.009
+		var lb := bottom_left.lerp(bottom_right, 0.12)
+		var rb := bottom_right.lerp(bottom_left, 0.23)
+		var lt := top_left.lerp(top_right, 0.12)
+		var rt := top_right.lerp(top_left, 0.23)
+		_triangle(lb.lerp(lt, 0.43) + lever, rb.lerp(rt, 0.43) + lever,
+			lb.lerp(lt, 0.80).lerp(rb.lerp(rt, 0.80), 0.43) + lever,
+			Color("#878477"), outward)
 
 
 func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
