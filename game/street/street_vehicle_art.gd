@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527368
-const FLEET_BANK_PACKED_SIZE := 47862
-const FLEET_BANK_SHA256 := "ef0f78df3464971eb2658ea8990b621184a629429772ce3a5ca6ea57c8278c60"
+const FLEET_BANK_RAW_SIZE := 527616
+const FLEET_BANK_PACKED_SIZE := 48050
+const FLEET_BANK_SHA256 := "fcf093848a10c10a1ac37021f339942c5e568a6a7ece793768eb022bda867f37"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1028,6 +1028,13 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		# together without turning the inset into another lamp.
 		_flat_panel(-0.365, 0.365, -0.026, 0.111, rear + 0.001, Color("#414744"), Vector3.BACK)
 		_flat_panel(-0.365, 0.365, 0.111, 0.133, rear + 0.001, Color("#6b7268"), Vector3.BACK)
+	if hatch and not delivery:
+		# A satin molded liftgate panel bridges the original tail lamps.
+		# It stays within the old rear edge and behind the plate and pull.
+		var skin := rear + 0.001
+		_tinted_quad([Vector3(-0.510, 0.007, skin), Vector3(0.510, 0.007, skin),
+			Vector3(0.507, 0.180, skin), Vector3(-0.507, 0.180, skin)],
+			PackedColorArray([Color("#343b37"), Color("#343b37"), Color("#555a50"), Color("#555a50")]), Vector3.BACK)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
 	if hatch and not delivery:

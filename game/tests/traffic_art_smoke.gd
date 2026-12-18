@@ -9,7 +9,8 @@ const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
 # checks pin the sedan roof crown and the original glass joins.
 const HATCH_CORNER_TRIANGLES := 4
 const HATCH_RELEASE_TRIANGLES := 4
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES, 788]
+const HATCH_LIFTGATE_TRIANGLES := 2
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES, 788]
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -698,7 +699,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
 			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body) or
 			not _verify_compact_rear_wiper(body) or not _verify_hatch_rear_apron(body)
-			or not _verify_hatch_release(body)):
+			or not _verify_hatch_release(body) or not _verify_hatch_liftgate(body)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -1089,6 +1090,40 @@ func _verify_hatch_release(body: MeshInstance3D) -> bool:
 	if outside != 2 or inside != 2:
 		return _fail("The compact release needs two panels above the plate, away from the glass and lights.")
 	print("GSA_OTA_HATCH_RELEASE_PASS 4")
+	return true
+
+
+func _verify_hatch_liftgate(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var triangles := 0
+	var bounds := AABB()
+	for i in range(0, indices.size(), 3):
+		var count := 0
+		for j in 3:
+			var k := indices[i + j]
+			var v := positions[k]
+			if absf(v.z - 1.827) > 0.0001 or absf(v.x) > 0.511 or v.y < 0.006 or v.y > 0.181:
+				continue
+			var expected := Color("#343b37") if v.y < 0.09 else Color("#555a50")
+			var c := colors[k]
+			if Vector3(c.r, c.g, c.b).distance_to(Vector3(expected.r, expected.g, expected.b)) > 0.006:
+				continue
+			if normals[k].z < 0.99 or c.a != 1.0 or tags[k] != Vector2(1, 0):
+				return _fail("Compact liftgate trim must be opaque and separate from the brake lenses.")
+			bounds = AABB(v, Vector3.ZERO) if triangles == 0 and count == 0 else bounds.expand(v)
+			count += 1
+		if count == 3:
+			triangles += 1
+		elif count != 0:
+			return _fail("Compact liftgate trim escaped the central panel.")
+	if triangles != HATCH_LIFTGATE_TRIANGLES or not bounds.size.is_equal_approx(Vector3(1.020, 0.173, 0.0)):
+		return _fail("Compact liftgate needs two shallow faces between the tail lamps.")
+	print("GSA_OTA_HATCH_LIFTGATE_PASS 2")
 	return true
 
 
