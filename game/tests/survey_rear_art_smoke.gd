@@ -28,6 +28,9 @@ func _run() -> void:
 		return
 	if not _stock_control and not _verify_hard_case_lid(car):
 		return
+	if not _center_stop_matches(car, 0.0):
+		_fail("The center lens must be inside the rear glass, on the shared unlit brake finish")
+		return
 	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		_fail("Both rear lamp pairs must start unlit on the existing fleet program")
 		return
@@ -43,13 +46,13 @@ func _run() -> void:
 		return
 	_key(KEY_SPACE, true)
 	await _wait(4)
-	if not SurveyLamps.pair_matches(car, "Brake", 1.35) or not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not await _capture("braking"):
+	if not _center_stop_matches(car, 1.35) or not SurveyLamps.pair_matches(car, "Brake", 1.35) or not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not await _capture("braking"):
 		_fail("Brake input did not highlight only the painted red rear lenses")
 		return
 	_key(KEY_SPACE, false)
 	_key(KEY_S, true)
 	await _wait(16)
-	if car.speed >= -0.8 or not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 1.12) or \
+	if car.speed >= -0.8 or not _center_stop_matches(car, 0.0) or not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 1.12) or \
 			not await _capture("reverse"):
 		_fail("Reverse input did not highlight only the reverse lenses")
 		return
@@ -58,9 +61,30 @@ func _run() -> void:
 	if not is_zero_approx(car.speed) or not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		_fail("The reverse lenses stayed lit after coasting to a stop")
 		return
+	if not _stock_control:
+		print("GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS")
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
 	quit()
 
+
+
+func _center_stop_matches(car: SurveyCar, energy: float) -> bool:
+	if _stock_control:
+		return true
+	var lens := car.get_node_or_null("CenterStopLens") as MeshInstance3D
+	if lens == null or lens.mesh.get_surface_count() != 1 or lens.mesh.get_faces().size() != 30:
+		return false
+	if lens.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or lens.material_override != SurveyLamps.Art.opaque_finish():
+		return false
+	var bounds := lens.mesh.get_aabb()
+	if bounds.position.x < -0.154 or bounds.end.x > 0.154 or bounds.position.y < 0.659 or bounds.end.y > 0.701:
+		return false
+	for point in lens.mesh.get_faces():
+		var glass := lerpf(1.36, 1.12, inverse_lerp(0.278, 0.726, point.y))
+		if point.z - glass < 0.0099 or point.z - glass > 0.0141:
+			return false
+	var level: Variant = lens.get_instance_shader_parameter(&"survey_lens_energy")
+	return level is float and is_equal_approx(level, energy)
 
 
 func _verify_mesh(car: SurveyCar) -> bool:
