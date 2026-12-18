@@ -129,6 +129,9 @@ static func _valid_records(records: Array, validated: Array = []) -> bool:
 	var payload_bytes := 0
 	var session: Variant = null
 	var previous := -1
+	# References to fully checked bytes from this one read. Never keep an
+	# approval across batch reads, or trust a metadata digest on its own.
+	var verified_pngs: Dictionary[String, PackedByteArray] = {}
 	for i in records.size():
 		var entry: Variant = records[i]
 		if not entry is Dictionary or not entry.get("metadata") is Dictionary \
@@ -141,9 +144,15 @@ static func _valid_records(records: Array, validated: Array = []) -> bool:
 			return false
 		var image_digest: String
 		if validated.is_empty():
-			if not _valid_png(png):
-				return false
-			image_digest = _sha256(png)
+			var claimed: Variant = m.get("png_sha256")
+			if claimed is String and verified_pngs.has(claimed) and png == verified_pngs[claimed]:
+				image_digest = claimed
+			else:
+				if not _valid_png(png):
+					return false
+				image_digest = _sha256(png)
+				if not image_digest.is_empty() and claimed == image_digest:
+					verified_pngs[image_digest] = png
 		else:
 			# Only the immediate staged read receives the already verified
 			# source. Require exact PNG bytes, not just a matching hash.

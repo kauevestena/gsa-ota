@@ -66,6 +66,10 @@ func _restore_phase() -> bool:
 		return false
 	print("GSA_OTA_HIST01_STAGED_PNG_VALIDATION_PASS")
 
+	if not _verify_repeat_digest_boundary():
+		return false
+	print("GSA_OTA_HIST01_REPEAT_PNG_VALIDATION_PASS")
+
 	# The forged container filename has its correct checksum, and the PNG's
 	# checksum is also updated: truncated image structure must still fail.
 	var shortened := _fixture(4)
@@ -133,6 +137,37 @@ func _fixture(seed: int) -> Array:
 		records.append(Sensor.from_render(image, pose, "facade_01", 200 + seed * 2 + i,
 			"hist01-capture-%04d" % (i + 1), 100).snapshot())
 	return records
+
+
+func _verify_repeat_digest_boundary() -> bool:
+	var seed := _fixture(3)
+	var other := _fixture(4)
+	if seed[0].png != seed[1].png or seed[0].png == other[0].png:
+		return false
+	var folder := FIXTURE + "/repeat-digest-check"
+	var global := ProjectSettings.globalize_path(folder)
+	if DirAccess.make_dir_recursive_absolute(global) != OK:
+		return false
+	for outcome in ["verified", "distinct", "corrupt"]:
+		var records := seed.duplicate(true)
+		if outcome != "verified":
+			records[1].png = other[0].png
+		if outcome == "distinct":
+			records[1].metadata.png_sha256 = _digest(records[1].png)
+		# Every file has a valid outer checksum, even the misleading digest.
+		var bytes := var_to_bytes({"schema": Store.SCHEMA, "records": records})
+		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
+		if not _put_bytes(path, bytes):
+			return false
+		var read := Store._read(global)
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
+			return false
+		if outcome == "corrupt":
+			if Store._valid_records(records) or read.status != "corrupt":
+				return false
+		elif read.status != "verified" or read.records != records:
+			return false
+	return true
 
 
 func _put_bytes(path: String, bytes: PackedByteArray) -> bool:
