@@ -297,12 +297,23 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Carry the painted steel across the tail, distinct from the graphite
-	# bumper and separate light assemblies. Use the existing panel polygon.
-	var panel := deck_paint.darkened(0.31)
+	# bumper and separate light assemblies. The lower return is shaded
+	# within the exact original panel polygon and opaque surface.
 	var rubber := Color("#373a34")
 	var molding := Color("#696e61")
 	var crease := deck_paint.darkened(0.24)
-	_rear_panel(mesh, -0.789, 0.789, -0.057, 0.148, 1.932, 1.902, panel)
+	var low := deck_paint.darkened(0.44)
+	var high := deck_paint.darkened(0.19)
+	var lower_left := Vector3(-0.789, -0.057, 1.932)
+	var lower_right := Vector3(0.789, -0.057, 1.932)
+	var upper_right := Vector3(0.789, 0.148, 1.902)
+	var upper_left := Vector3(-0.789, 0.148, 1.902)
+	var normal := (upper_right - lower_left).cross(lower_right - lower_left).normalized()
+	var front := normal.dot(Vector3.BACK) >= 0.0
+	mesh.set_normal(normal if front else -normal)
+	for vertex: Vector3 in ([lower_left, lower_right, upper_right, lower_left, upper_right, upper_left] if front else [lower_left, upper_right, lower_right, lower_left, upper_left, upper_right]):
+		mesh.set_color(low if vertex == lower_left or vertex == lower_right else high)
+		mesh.add_vertex(vertex)
 	for side: float in [-1.0, 1.0]:
 		# A chamfered end cap leads back into the existing rear quarter.
 		_rear_quad(mesh, Vector3(side * 0.789, -0.057, 1.932), Vector3(side * 0.873, -0.046, 1.817),
