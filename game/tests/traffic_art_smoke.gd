@@ -699,7 +699,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
 			not _verify_compact_center_posts(body) or not _verify_compact_backlight_rake(body) or
 			not _verify_compact_rear_wiper(body) or not _verify_hatch_rear_apron(body)
-			or not _verify_hatch_release(body) or not _verify_hatch_liftgate(body)):
+			or not _verify_hatch_release(body) or not _verify_hatch_liftgate(body) or not _verify_steel_hubs(body, true)):
 		return false
 	if not _verify_rocker_weathering(body, side == 0):
 		return false
@@ -711,7 +711,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return false
 	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
 			not _verify_sedan_hood(body) or not _verify_sedan_roof_crown(body) or \
-			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_sedan_hubs(body) \
+			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_steel_hubs(body, false) \
 			or not _verify_sedan_sill_finish()):
 		return false
 	var vertices := body.mesh.get_faces()
@@ -768,7 +768,7 @@ func _verify_sedan_roof_crown(body: MeshInstance3D) -> bool:
 	return true
 
 
-func _verify_sedan_hubs(body: MeshInstance3D) -> bool:
+func _verify_steel_hubs(body: MeshInstance3D, hatch: bool) -> bool:
 	var arrays := body.mesh.surface_get_arrays(0)
 	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
@@ -782,17 +782,19 @@ func _verify_sedan_hubs(body: MeshInstance3D) -> bool:
 				or roles[index].x != 0.0 or absf(point.x) < 0.940):
 			continue
 		var centered := uv[index].is_equal_approx(RIM_ORIGIN)
-		var expected := Color("#a8a796") if centered else Color("#7b8278")
+		var center := Color("#a7a89a") if hatch else Color("#a8a796")
+		var rim := Color("#626962") if hatch else Color("#7b8278")
+		var expected := center if centered else rim
 		if not tints[index].is_equal_approx(expected):
-			return _fail("The notchback needs a muted steel dish and lighter center on each hub.")
+			return _fail("Traffic hubs need the authored steel dishes and lighter centers.")
 		var wheel := Vector2i(1 if point.x > 0.0 else -1, 1 if point.z > 0.0 else -1)
 		sectors[wheel] = sectors.get(wheel, 0) + 1
 	if sectors.size() != 4:
-		return _fail("The notchback needs all four hub faces on the original mesh.")
+		return _fail("All four hub faces must stay on the original mesh.")
 	for count in sectors.values():
 		if count != 30:
-			return _fail("Each notchback hub must keep ten original fan triangles.")
-	print("GSA_OTA_SEDAN_STEEL_HUBS_PASS")
+			return _fail("Each hub must keep ten original fan triangles.")
+	print("GSA_OTA_COMPACT_STEEL_HUBS_PASS" if hatch else "GSA_OTA_SEDAN_STEEL_HUBS_PASS")
 	return true
 
 
