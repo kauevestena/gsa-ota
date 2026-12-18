@@ -59,6 +59,7 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_HIST01_CAMERA_RENDER_PASS 2' evidence/hist-01-camera.log
           grep -Fxq 'GSA_OTA_HIST01_CAMERA_ROLL_PASS 3' evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_RGB_REVISIT_PASS evidence/hist-01-camera.log
           grep -Fxq GSA_OTA_HIST01_TILT_RENDER_PASS evidence/hist-01-camera.log
           grep -Fxq GSA_OTA_HIST01_CUSTODY_NATIVE_PASS evidence/hist-01-camera.log
           grep -Fxq GSA_OTA_HIST01_RGB_NATIVE_PASS evidence/hist-01-camera.log
