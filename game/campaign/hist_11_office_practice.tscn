@@ -1,0 +1,71 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_11_office_practice.gd" id="1"]
+
+[node name="GreatSurveyOfficePractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(680, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+text = "The Great Survey · Office practice"
+
+[node name="Rule" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Arnaldo reviews four prepared uploads. Each sector needs a protected scan and separate approval for its point cloud and pavement profile."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Great Survey briefing"
+
+[node name="Examples" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Duplicate" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Duplicate Old Center"
+
+[node name="Pavement" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Fail Serra’s pavement profile"
+
+[node name="AllPass" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Approve all four sectors"
+
+[node name="Counts" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Rows" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Outcome" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+autowrap_mode = 3
+
+[node name="NoCredit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "This practice does not upload data, complete the finale, or award Coords."

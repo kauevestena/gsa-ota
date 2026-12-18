@@ -829,7 +829,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 			_fail("Clipped finale reference or unexpected mission control: " + str(node.name))
 			return false
 	await _tap(KEY_TAB)
-	if not card.get_node("FinalePad").has_focus():
+	if not card.get_node("Practice/FinalePad").has_focus():
 		_fail("The upload radius practice is not keyboard accessible")
 		return false
 	await _tap(KEY_ENTER)
@@ -887,6 +887,42 @@ func _verify_finale_briefing(close: Key) -> bool:
 	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Upload pad practice did not restore the original briefing")
 		return false
+	for button: String in ["FinalePad", "FinaleOffice"]:
+		await _tap(KEY_TAB)
+		var focus := root.gui_get_focus_owner()
+		if focus == null or focus.name != button:
+			_fail("Unexpected Great Survey practice focus")
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_11_office_practice.tscn"):
+		_fail("Great Survey Office practice did not open")
+		return false
+	var office := current_scene.get_node("Center/Content")
+	if not office.get_node("Back").has_focus():
+		_fail("Office practice did not focus Back")
+		return false
+	for expected: Array in [["Duplicate", "3/4 sectors uploaded", "3/4 passed", "Serra: no protected upload"],
+			["Pavement", "4/4 sectors uploaded", "3/4 passed", "Serra: cloud passed, pavement profile did not"],
+			["AllPass", "4/4 sectors uploaded", "4/4 passed", "Serra: both passed"]]:
+		await _tap(KEY_TAB)
+		var focus := root.gui_get_focus_owner()
+		if focus == null or focus.name != expected[0]:
+			_fail("Unexpected Office example focus")
+			return false
+		await _tap(KEY_ENTER)
+		var counts: String = office.get_node("Counts").text
+		if not counts.contains(expected[1]) or not counts.contains(expected[2]) \
+				or not office.get_node("Rows").text.contains(expected[3]):
+			_fail("Prepared Office evidence gave the wrong verdict")
+			return false
+		for node: Control in office.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped finale Office practice")
+				return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Office practice did not restore the briefing")
+		return false
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("The Great Survey reference did not restore regional Back focus")
@@ -897,6 +933,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 	print("GSA_OTA_HIST11_REFERENCE_BRIEF_PASS")
 	print("GSA_OTA_HIST11_PAD_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS")
+	print("GSA_OTA_HIST11_OFFICE_PRACTICE_PASS")
 	return true
 
 
