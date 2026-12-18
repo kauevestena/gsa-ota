@@ -9,6 +9,7 @@ const BRIEFINGS := {
 	"WorksPractice": "res://campaign/hist_10_works_practice.tscn",
 	"FinaleBriefing": "res://campaign/hist_11_reference_briefing.tscn",
 	"FinalePad": "res://campaign/hist_11_pad_practice.tscn",
+	"FinaleOffice": "res://campaign/hist_11_office_practice.tscn",
 	"ViaductForm": "res://campaign/hist_07_viaduct_height_form.tscn",
 	"ViaductPanels": "res://campaign/hist_07_viaduct_panel_lesson.tscn",
 }
