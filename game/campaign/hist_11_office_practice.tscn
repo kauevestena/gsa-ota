@@ -80,3 +80,9 @@ text = "Compare cloud coverage and mean density"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Compare the two road checks"
+
+
+[node name="PavementPractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare pavement centre-strip support"
