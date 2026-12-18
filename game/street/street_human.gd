@@ -980,7 +980,27 @@ func _shape_quilt_panels(rings: Array[Vector4], weights: PackedFloat32Array) -> 
 
 # A soft canvas bag follows the same waist rig as the jacket. Only
 # the back padding nests into the cloth, leaving the rounded lip readable.
+# The commuter bag has fixed bind-space geometry and vertex colors.
+# Keep just its CPU arrays. Each scene still owns its mesh, skin and material.
+static var _satchel_surface: Array = []
+
+
 func _commuter_satchel() -> void:
+	if _satchel_surface.is_empty():
+		_satchel_surface = _commuter_satchel_arrays()
+	var canvas := _material(Color.WHITE)
+	canvas.vertex_color_use_as_albedo = true
+	canvas.vertex_color_is_srgb = true
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _satchel_surface)
+	var bag := MeshInstance3D.new()
+	bag.mesh = mesh
+	bag.material_override = canvas
+	_body.add_child(bag)
+	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.03, 0.84, -0.22), Vector3(0.25, 0.31, 0.18)))
+
+
+func _commuter_satchel_arrays() -> Array:
 	var rings: Array[Vector4] = [
 		Vector4(0.914, 0.041, 0.011, -0.009),
 		Vector4(0.928, 0.064, 0.020, -0.018),
@@ -1030,11 +1050,8 @@ func _commuter_satchel() -> void:
 				_limb_weights(surface, bone_blend[row])
 				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0))
 	surface.generate_normals()
-	var canvas := _material(Color.WHITE)
-	canvas.vertex_color_use_as_albedo = true
-	canvas.vertex_color_is_srgb = true
-	var bag := _finish_form(surface, _body, Vector3.ZERO, canvas)
-	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.03, 0.84, -0.22), Vector3(0.25, 0.31, 0.18)))
+	surface.index()
+	return surface.commit_to_arrays()
 
 
 func _satchel_point(ring: Vector4, theta: float) -> Vector3:

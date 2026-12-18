@@ -82,6 +82,22 @@ func _run() -> void:
 		_fail("The strap hand dropped or jumped through the yield: %.1f mm hold, %.1f mm peak radial step." %
 			[held_reach * 1000.0, greatest_step * 1000.0])
 		return
+	var before := model.find_child("StreetSatchel", true, false) as MeshInstance3D
+	if before == null:
+		_fail("The ordinary commuter has no satchel surface.")
+		return
+	var expected := var_to_bytes(before.mesh.surface_get_arrays(0))
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var fresh := (current_scene.get_node("Pedestrians").get_child(1) as Resident)._avatar
+	var bag := fresh.find_child("StreetSatchel", true, false) as MeshInstance3D
+	if bag == null or var_to_bytes(bag.mesh.surface_get_arrays(0)) != expected or bag.skin == null \
+			or bag.get_node_or_null(bag.skeleton) != fresh._waist_rig:
+		_fail("Satchel reuse changed its mesh or fresh skin binding.")
+		return
+	print("GSA_OTA_COMMUTER_SATCHEL_REENTRY_PASS")
 	print("GSA_OTA_COMMUTER_STRAP_WAIT_PASS %.1f mm hold, %.1f mm peak radial step." %
 		[held_reach * 1000.0, greatest_step * 1000.0])
 	quit()
