@@ -52,6 +52,10 @@ text = "Fail Serra’s pavement profile"
 layout_mode = 2
 text = "Approve all four sectors"
 
+[node name="Pending" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Returns still in van"
+
 [node name="Counts" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3

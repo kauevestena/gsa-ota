@@ -815,7 +815,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 		"Acquisition": ["Old Center, Port, Waterfront and Serra", "sector-tagged upload", "both cloud and pavement-profile approval"],
 		"Coverage": ["90% of useful 2 m grid cells", "20 distinct returns per m²", "also average 20 returns per m²"],
 		"Vertical": ["two independent road patches", "0.050 m plane RMSE"],
-		"Limit": ["approved Office delivery", "does not start or complete the finale or grant rewards"],
+		"Limit": ["Upload any pending returns", "approved Office delivery", "does not start or complete the finale or grant rewards"],
 	}
 	for name: String in requirements:
 		for phrase: String in requirements[name]:
@@ -920,6 +920,29 @@ func _verify_finale_briefing(close: Key) -> bool:
 				_fail("Clipped finale Office practice")
 				return false
 	await _tap(KEY_TAB)
+	if not office.get_node("Examples/Pending").has_focus():
+		_fail("The pending-returns example is not reachable from the Office keyboard route")
+		return false
+	await _tap(KEY_ENTER)
+	if not office.get_node("Counts").text.contains("Four protected sector uploads") \
+			or not office.get_node("Counts").text.contains("12 new Old Center returns") \
+			or not office.get_node("Rows").text.contains("review have not started") \
+			or not office.get_node("Outcome").text.contains("matching Old Center pad"):
+		_fail("A pending van buffer incorrectly entered the prepared review")
+		return false
+	for node: Control in office.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Clipped pending-returns example")
+			return false
+	if DisplayServer.get_name() != "headless":
+		var capture := OS.get_environment("GSA_OTA_FINALE_PENDING_REVIEW")
+		if not capture.is_empty():
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("finale-pending-office.png")) != OK:
+				_fail("Missing pending-returns review capture")
+				return false
+	print("GSA_OTA_HIST11_PENDING_DELIVERY_PRACTICE_PASS")
+	await _tap(KEY_TAB)
 	if not office.get_node("GridPractice").has_focus():
 		_fail("Cloud grid drill is not reachable from the Office keyboard route")
 		return false
@@ -962,7 +985,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 		_fail("Cloud-grid practice did not restore Office focus")
 		return false
 	office = current_scene.get_node("Center/Content")
-	for target: String in ["Duplicate", "Pavement", "AllPass", "GridPractice", "PlanePractice"]:
+	for target: String in ["Duplicate", "Pavement", "AllPass", "Pending", "GridPractice", "PlanePractice"]:
 		await _tap(KEY_TAB)
 		var focused := root.gui_get_focus_owner()
 		if focused == null or focused.name != target:
@@ -1003,7 +1026,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 			not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Road-check practice did not restore Office focus")
 		return false
-	for target: String in ["Duplicate", "Pavement", "AllPass", "GridPractice", "PlanePractice", "PavementPractice"]:
+	for target: String in ["Duplicate", "Pavement", "AllPass", "Pending", "GridPractice", "PlanePractice", "PavementPractice"]:
 		await _tap(KEY_TAB)
 		if root.gui_get_focus_owner() == null or root.gui_get_focus_owner().name != target:
 			_fail("Pavement strip practice is not keyboard accessible")

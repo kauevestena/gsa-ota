@@ -9,6 +9,7 @@ func _ready() -> void:
 	_page.get_node("Examples/Duplicate").pressed.connect(_show_example.bind(0))
 	_page.get_node("Examples/Pavement").pressed.connect(_show_example.bind(1))
 	_page.get_node("Examples/AllPass").pressed.connect(_show_example.bind(2))
+	_page.get_node("Examples/Pending").pressed.connect(_show_example.bind(3))
 	_page.get_node("Back").pressed.connect(_leave)
 	_page.get_node("GridPractice").pressed.connect(_open_grid)
 	_page.get_node("PlanePractice").pressed.connect(_open_planes)
@@ -18,6 +19,11 @@ func _ready() -> void:
 
 
 func _show_example(example: int) -> void:
+	if example == 3:
+		_page.get_node("Counts").text = "Four protected sector uploads · 12 new Old Center returns still in the van"
+		_page.get_node("Rows").text = "Point cloud and pavement review have not started.\nThe earlier uploads are unchanged."
+		_page.get_node("Outcome").text = "Arnaldo: Upload the new returns at the matching Old Center pad before requesting Office delivery."
+		return
 	var batches: Array = []
 	var quality: Array = []
 	for i in Review.SECTORS.size():
