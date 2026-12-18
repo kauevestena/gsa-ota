@@ -89,6 +89,7 @@ grep -Fxq 'GSA_OTA_HIST09_BOUNDARY_PAIR_PASS 6' "$evidence/hist-09-boundary-pair
 run sidewalk-local-control.log timeout 30s "$godot" --headless --path "$root/game" --script res://tests/sidewalk_local_control_smoke.gd
 grep -Fxq 'GSA_OTA_SIDEWALK_LOCAL_CONTROL_PASS 8' "$evidence/sidewalk-local-control.log"
 grep -Fxq 'GSA_OTA_HIST09_SERRA_PRACTICE_PASS' "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST09_STORY_TITLE_PASS' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS "$evidence/story-briefing.log"
 run hist-01-recon.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/hist_01_recon_smoke.gd
 grep -Fxq "GSA_OTA_HIST01_RECON_PASS 20" "$evidence/hist-01-recon.log"
