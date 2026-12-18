@@ -96,6 +96,8 @@ func _ready() -> void:
 	_scout_map.hide()
 	$HUD.add_child(_scout_map)
 	_scout_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scout_map.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_scout_map.visibility_changed.connect(_sync_recon_overlay_draw)
 	$HUD/CustodyControls.text = "M: map   " + $HUD/CustodyControls.text
 	_custody_view.revisit_requested.connect(_pin_revisit)
 	_custody_view.geometry_preview = _project_review_selection
@@ -590,11 +592,23 @@ func _sync_recon_overlay_draw() -> void:
 	var viewport := get_viewport()
 	# Only mutually exclusive, opaque read-only overlays may suppress the world.
 	# A visible photo pair is eligible only while its parent preview is open.
+	if _scout_map.is_visible_in_tree():
+		# Scout owns the entire opaque canvas, but only when no other view
+		# or shutter could still need a world draw.
+		if viewport == get_tree().root and not _shot_pending \
+				and not _commission.is_visible_in_tree() and not _roll_summary.is_visible_in_tree() \
+				and not _photo_preview.is_visible_in_tree() and not _photo_pair.is_visible_in_tree() \
+				and not _custody_view.is_visible_in_tree() and _scout_map.covers_world(viewport.get_visible_rect()):
+			_recon_overlay_draw_lease.acquire(viewport)
+		else:
+			_recon_overlay_draw_lease.release()
+		return
+
 	var commission_visible := _commission.is_visible_in_tree()
 	var panel := _commission if commission_visible else _roll_summary
 	if _photo_preview.is_visible_in_tree():
 		panel = _photo_pair if _photo_pair.is_visible_in_tree() else _photo_preview
-	if viewport == get_tree().root and not _shot_pending and not _scout_map.is_visible_in_tree() \
+	if viewport == get_tree().root and not _shot_pending \
 			and not _custody_view.is_visible_in_tree() \
 			and (not commission_visible or (panel == _commission and not _roll_summary.is_visible_in_tree())) \
 			and panel.is_visible_in_tree() and panel.color.a == 1.0 \

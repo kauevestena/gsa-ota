@@ -31,6 +31,20 @@ func begin(sites: Array[Vector3], lane: Rect2, cart: Vector3, aim_enu: Array, ne
 	queue_redraw()
 
 
+# The paper is painted by _draw only after begin has supplied sites.
+func covers_world(viewport_rect: Rect2) -> bool:
+	if _sites.is_empty() or PAPER.a != 1.0 or self_modulate.a != 1.0 or material != null \
+			or use_parent_material or not get_global_transform_with_canvas().is_equal_approx(Transform2D.IDENTITY) \
+			or not get_global_rect().encloses(viewport_rect):
+		return false
+	var part: Node = self
+	while part is CanvasItem:
+		if part.modulate.a != 1.0:
+			return false
+		part = part.get_parent()
+	return true
+
+
 func route_key(key: Key) -> void:
 	match key:
 		KEY_LEFT: _cursor = maxi(_cursor - 1, 0)
