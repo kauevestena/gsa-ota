@@ -3744,6 +3744,33 @@ func _verify_work_jacket_return_gaze() -> bool:
 				or not retired.is_zero_approx():
 			return _fail("The resident did not look into the returning path before turning, then settle")
 	print("GSA_OTA_WORK_JACKET_RETURN_GAZE_PASS")
+	var avatar := actor._avatar
+	for leg in actor._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		actor._sample_pose(begins)
+		var left := avatar._ankles[0].global_transform
+		var right := avatar._ankles[1].global_transform
+		var neck := avatar._head_pivot.global_transform
+		var chest := avatar._body.global_transform
+		var left_hand := avatar.wheel_palm_position(0)
+		var right_hand := avatar.wheel_palm_position(1)
+		avatar.display_work_jacket_turn_release(0.5, direction, 1.0)
+		var motion := right_hand.distance_to(avatar.wheel_palm_position(1))
+		if motion < 0.035 or motion > 0.22 \
+				or not left.is_equal_approx(avatar._ankles[0].global_transform) \
+				or not right.is_equal_approx(avatar._ankles[1].global_transform) \
+				or not neck.is_equal_approx(avatar._head_pivot.global_transform) \
+				or not chest.is_equal_approx(avatar._body.global_transform) \
+				or not left_hand.is_equal_approx(avatar.wheel_palm_position(0)):
+			actor._sample_pose(prior)
+			return _fail("Turn release should move only the right sleeve and wrist")
+		actor._sample_pose(begins)
+		if not right_hand.is_equal_approx(avatar.wheel_palm_position(1)):
+			actor._sample_pose(prior)
+			return _fail("The work sleeve did not settle at the next stance")
+	actor._sample_pose(prior)
+	print("GSA_OTA_WORK_JACKET_TURN_RELEASE_PASS")
 	return true
 
 

@@ -1766,6 +1766,23 @@ func display_dock_turn_weight(phase: float, direction: float, gaze: float) -> vo
 	_fit_neck()
 
 
+# The older work-jacket resident briefly catches the turn with a bent
+# right elbow instead of swinging a straight sleeve around the shoulders.
+# The walking rig resets that shoulder's yaw and roll on each fresh sample.
+func display_work_jacket_turn_release(phase: float, direction: float, freedom: float) -> void:
+	var ease := smoothstep(0.12, 0.38, phase) * (1.0 - smoothstep(0.62, 0.92, phase)) * freedom
+	if ease <= 0.0001:
+		return
+	var side := 1
+	var shoulder: Node3D = _shoulders[side]
+	var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+	shoulder.rotation.x -= 0.11 * ease
+	shoulder.rotation.y += 0.18 * ease * direction
+	shoulder.rotation.z = lerpf(shoulder.rotation.z, 0.07, ease)
+	_bend_elbow(side, elbow + 0.44 * ease)
+	_fit_shoulder(side)
+
+
 func jog_support_drop(side: int, pose: Transform3D) -> float:
 	var offset := _leg_rig.to_local(pose.origin) - _hips[side].position
 	var budget := THIGH + SHIN - 0.004
