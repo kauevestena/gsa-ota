@@ -21,7 +21,7 @@ func _run() -> void:
 	if not await _case(walker, resident, camera, false, capture) or \
 			not await _case(walker, resident, camera, true, capture) or not _blocked_view(resident) or \
 			not _coat_wait_hand() or not _quilted_wait_hand() or not _offer_does_not_repose_other_residents() or \
-			not _quilted_turn_lead() or not _dock_head_incline():
+			not _quilted_turn_lead() or not _dock_head_incline() or not _track_wait_forearms():
 		quit(1)
 		return
 	print("GSA_OTA_DOCK_SIDEWALK_OFFER_PASS")
@@ -206,6 +206,61 @@ func _quilted_wait_hand() -> bool:
 				return false
 	resident._wait_shift = 0.0
 	print("GSA_OTA_QUILTED_WAIT_HAND_PASS")
+	return true
+
+
+func _track_wait_forearms() -> bool:
+	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(3)
+	var avatar: StreetHuman = resident._avatar
+	if avatar.outfit_id != "track jacket":
+		return false
+	resident.set_process(false)
+	resident.set_physics_process(false)
+	resident._rest_clock = 0.57
+	for leg in resident._legs:
+		var time := leg.starts_at + leg.travel_time * 0.44
+		for rear: float in [-1.0, 1.0]:
+			resident._wait_side = rear
+			resident._wait_shift = 0.0
+			resident._sample_pose(time, 0.0)
+			var lower := _quilted_lower_pose(resident)
+			var hands := PackedVector3Array()
+			for side in 2:
+				hands.append(avatar._body.to_local(avatar.wheel_palm_position(side)))
+			var prior := hands.duplicate()
+			var held := PackedVector3Array()
+			for frame in 112:
+				resident._wait_shift = clampf(minf(frame, 111.0 - frame) / 28.0, 0.0, 1.0)
+				resident._sample_pose(time, 0.0)
+				if not _quilted_pose_matches(lower, _quilted_lower_pose(resident)):
+					push_error("Runner's wait forearms moved the planted legs or route.")
+					return false
+				var current := PackedVector3Array()
+				for side in 2:
+					var palm := avatar._body.to_local(avatar.wheel_palm_position(side))
+					current.append(palm)
+					if palm.distance_to(prior[side]) > 0.022 or absf(palm.x - hands[side].x) > 0.022:
+						push_error("Runner's wait forearms jumped or spread to the side.")
+						return false
+				if frame == 28:
+					held = current.duplicate()
+					var lead := 1 if rear < 0.0 else 0
+					if hands[lead].z - held[lead].z < 0.16 or hands[1 - lead].z - held[1 - lead].z < 0.08 \
+							or held[lead].z > held[1 - lead].z - 0.06:
+						push_error("Runner's hands did not settle naturally in front: %s -> %s" % [hands,held])
+						return false
+				if frame > 28 and resident._wait_shift == 1.0:
+					for side in 2:
+						if current[side].distance_to(held[side]) > 0.0002:
+							push_error("Held runner's arm pose accumulated across frames.")
+							return false
+				prior = current
+			for side in 2:
+				if prior[side].distance_to(hands[side]) > 0.0001:
+					push_error("Runner's waiting arms did not release back to stock.")
+					return false
+	resident._wait_shift = 0.0
+	print("GSA_OTA_TRACK_WAIT_FOREARMS_PASS")
 	return true
 
 

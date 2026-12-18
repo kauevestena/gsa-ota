@@ -1961,6 +1961,17 @@ func settle_wait(load: float, rear: float) -> void:
 			-0.262 * smoothstep(0.40, 0.98, load), -0.349 * weight)
 		var elbow := _arm_rigs[0].get_bone_pose_rotation(1).get_euler().x
 		_bend_elbow(0, elbow + 1.309 * weight)
+	elif not surveyor and outfit_id == "track jacket":
+		# The runner gathers both arms loosely in front while planted.
+		# Let the free hip's arm lead the counterbalance, not both hands
+		# snapping to the same pose. The original soles and body stay put.
+		var weight := smoothstep(0.22, 0.97, load)
+		for side in 2:
+			var sign_side := -1.0 if side == 0 else 1.0
+			var leading := 1.0 if not is_equal_approx(sign_side, rear) else 0.0
+			_shoulders[side].rotation.x += lerpf(0.08, 0.15, leading) * weight
+			var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+			_bend_elbow(side, elbow + lerpf(0.25, 0.52, leading) * weight)
 
 
 # Bank the track jacket into a moving curb arc without turning the route
