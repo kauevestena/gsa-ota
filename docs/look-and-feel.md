@@ -160,7 +160,7 @@ After releasing the car handle, let the surveyor carry a small rearward counterb
 
 When the surveyor has stood up outside the car, let their chest and hands settle away from the closing door. Do not make either hand reach back. Keep both shoe contacts, the door sweep, and the walking-camera handoff unchanged.
 
-As the commuter slows for a sidewalk turn or resumes walking, blend the strap arm's bend plane into the swing before switching to the full grip solve. Keep the established palm-on-strap position at normal walking speed, the free arm swing, and all foot contacts and route behavior unchanged. Check the outgoing and returning transitions from the normal walking camera rather than inferring continuity from the two full-speed poses.
+As the commuter slows for a sidewalk turn or resumes walking, blend the strap arm's bend plane into the swing before switching to the full grip solve. Keep the established palm-on-strap position at normal walking speed, the free arm swing, and all foot contacts and route behavior unchanged. Check the outgoing and returning transitions from the normal walking camera rather than inferring continuity from the two full-speed poses. A commuter who has fully stopped to make room may briefly raise the free hand in acknowledgment. Keep the other hand on the strap, the same planted feet and the existing yield timing. The gesture ends before ordinary walking resumes.
 
 Break up the flat rear canvas below the surveyor’s notebook pocket with soft, asymmetric folds where the vest gathers at the hips. Read them from the normal walking camera in both sun and shade. Keep the yoke, pocket, binding, reflective tape and silhouette unchanged, with no extra surface or change to the seated fit.
 

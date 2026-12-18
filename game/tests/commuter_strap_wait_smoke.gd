@@ -45,6 +45,10 @@ func _run() -> void:
 	var held_reach := 0.0
 	var last_reach := -1.0
 	var greatest_step := 0.0
+	var peak_free_hand := 0.0
+	var max_free_step := 0.0
+	var last_free := Vector3.INF
+	var relaxed := false
 	for _tick in 445:
 		await physics_frame
 		if root.get_camera_3d() != camera or not walker.is_on_floor():
@@ -66,6 +70,16 @@ func _run() -> void:
 				_fail("The strap gesture disturbed a planted shoe.")
 				return
 			held += 1
+			var free := model.to_local(model.wheel_palm_position(1))
+			if last_free.is_finite():
+				max_free_step = maxf(max_free_step, last_free.distance_to(free))
+			last_free = free
+			peak_free_hand = maxf(peak_free_hand, free.y)
+			if free.y > 1.13 and (free.x < 0.19 or free.x > 0.38):
+				_fail("The raised hand crossed the jacket or extended outside its normal reach.")
+				return
+			if held > 46 and free.y < 1.03:
+				relaxed = true
 			held_reach = maxf(held_reach, reach)
 			if held == 54:
 				_key(KEY_A, true)
@@ -82,6 +96,11 @@ func _run() -> void:
 		_fail("The strap hand dropped or jumped through the yield: %.1f mm hold, %.1f mm peak radial step." %
 			[held_reach * 1000.0, greatest_step * 1000.0])
 		return
+	if peak_free_hand < 1.22 or peak_free_hand > 1.31 or max_free_step > 0.072 or not relaxed:
+		_fail("The commuter did not lift and relax the free hand smoothly: %.1f mm peak, %.1f mm/tick." % [
+			peak_free_hand * 1000.0, max_free_step * 1000.0])
+		return
+	print("GSA_OTA_COMMUTER_FREE_HAND_ACK_PASS")
 	var before := model.find_child("StreetSatchel", true, false) as MeshInstance3D
 	if before == null:
 		_fail("The ordinary commuter has no satchel surface.")

@@ -479,6 +479,9 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	if _ack_smile > 0.0:
 		_avatar.offer_sidewalk_space(_ack_smile)
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	if variant == 1 and _ack_smile > 0.04:
+		var steady := (1.0 - smoothstep(0.12, 0.62, travel_rate))
+		_avatar.acknowledge_commuter_space(_ack_smile * steady)
 
 
 func _turn_progress(leg: WalkLeg, time: float) -> float:

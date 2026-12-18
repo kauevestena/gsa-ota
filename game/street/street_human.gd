@@ -2056,6 +2056,23 @@ func show_curved_walk_arm(amount: float, outside: int) -> void:
 	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, bend))
 
 
+# A brief chest-height signal from the commuter's free hand. The
+# crossbody hand, hips, feet and sight target keep their existing pose.
+func acknowledge_commuter_space(amount: float) -> void:
+	if surveyor or outfit_id != "crossbody commuter" or amount <= 0.04:
+		return
+	var lift := inverse_lerp(0.04, 1.0, amount)
+	var ease := lerpf(lift, smoothstep(0.0, 1.0, lift), 0.45)
+	var palm := _body.to_local(wheel_palm_position(1))
+	var finish := Vector3(0.300, 1.280, -0.215)
+	var target := palm.lerp(finish, ease)
+	target.x += 0.028 * sin(PI * ease)
+	var rig := _arm_rigs[1]
+	var elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+	_reach_arm(1, _body.to_global(target), elbow, smoothstep(0.14, 0.80, ease))
+	_arms_reaching = true
+
+
 func offer_sidewalk_space(amount: float) -> void:
 	if surveyor or outfit_id != "dock worker" or amount <= 0.04:
 		return
