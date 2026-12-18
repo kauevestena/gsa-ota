@@ -119,6 +119,10 @@ func metadata() -> Dictionary:
 	return _metadata.duplicate(true)
 
 
+func capture_id() -> String:
+	return _metadata.capture_id
+
+
 func png_size() -> int:
 	return _png.size()
 

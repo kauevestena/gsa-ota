@@ -14,6 +14,7 @@ const VIEW_BAND_PADDING_M := 9.0
 const MAX_VIEW_BANDS := 32
 
 var _faces: Array[Dictionary] = []
+var _cell_owners: Dictionary[String, String] = {}
 var _boxes: Array[Dictionary] = []
 var _bands: Dictionary[int, Array] = {}
 
@@ -22,6 +23,8 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 	var base_y := maxf(wall.position.y, sidewalk_top_y)
 	if wall.size.x < CELL_M * COLS or wall.end.y - base_y < CELL_M or wall.size.z <= 0.0:
 		return
+	for column in range(COLS):
+		_cell_owners["%s/%s/%d" % [PROFILE, frontage, column]] = frontage
 	_faces.append({
 		"id": frontage, "west": wall.get_center().x - CELL_M * COLS * 0.5,
 		"base_y": base_y, "south_z": wall.end.z, "wall": wall,
@@ -86,19 +89,15 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 ## Only already-captured, current-profile receipts are supplied by the live roll.
 ## Derive frontage groups from known cell IDs, not from intended target metadata.
 func summarize_receipts(receipts: Array[Dictionary]) -> Dictionary:
-	var authored: Dictionary = {}
-	for face: Dictionary in _faces:
-		for column in range(COLS):
-			authored["%s/%s/%d" % [PROFILE, face.id, column]] = face.id
 	var cells: Dictionary = {}
 	var frontages: Dictionary = {}
 	for receipt: Dictionary in receipts:
 		if receipt.get("support_profile") != PROFILE:
 			continue
 		for id: String in receipt.candidate_cell_ids:
-			if authored.has(id):
+			if _cell_owners.has(id):
 				cells[id] = true
-				frontages[authored[id]] = true
+				frontages[_cell_owners[id]] = true
 	var cell_ids := cells.keys()
 	var frontage_ids := frontages.keys()
 	cell_ids.sort()
