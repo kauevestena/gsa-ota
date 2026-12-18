@@ -237,6 +237,7 @@ jobs:
           grep -Fxq 'GSA_OTA_FIELD_CANVAS_DRAPE_PASS' evidence/street-render.log
           grep -Fxq 'GSA_OTA_STREET_DROVE' evidence/street-render.log
           grep -Fxq 'GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS' evidence/street-render.log
+          grep -Fxq GSA_OTA_WORK_JACKET_TURN_RELEASE_PASS evidence/street-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-pedestrian-turn.png"
           grep -Fxq 'GSA_OTA_RENDERED_FACE_SHELL_PASS' evidence/street-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-sculpted-faces.png"

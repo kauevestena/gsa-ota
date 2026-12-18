@@ -552,6 +552,9 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	if variant == 0 and support == 1 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
+		var free := 1.0 - smoothstep(0.03, 0.20, absf(_glance_chest))
+		_avatar.display_work_jacket_turn_release(pivot, signf(angle), free * load)
 	if variant == 2 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
 		var free := 1.0 - smoothstep(0.008, 0.10, absf(_glance_chest))
 		_avatar.display_dock_turn_weight(pivot, signf(angle) * free, _glance_yaw)
