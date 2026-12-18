@@ -174,10 +174,20 @@ void fragment() {
 			float parcel = freight_icon(p-vec2(-1.26,0.012));
 			float dash_long = box_ink(p,vec2(0.40,0.15),vec2(0.80,0.09));
 			float dash_short = box_ink(p,vec2(0.13,-0.15),vec2(0.53,0.071));
-			vec3 ink=OUTPUT_IS_SRGB ? vec3(0.205,0.280,0.294) : vec3(0.034,0.064,0.070);
-			vec3 cream=OUTPUT_IS_SRGB ? vec3(0.69,0.665,0.533) : vec3(0.434,0.399,0.246);
-			float icon=max(parcel,max(dash_long,dash_short));
-			ALBEDO=mix(ALBEDO,mix(ink,cream,icon),0.89*panel);
+			// Make the courier's original crate readable even when the
+			// lower body falls into shade. The border is the old petrol
+			// paint; the inner enamel is a warm, slightly aged ivory.
+			vec3 ink=OUTPUT_IS_SRGB ? vec3(0.205,0.290,0.299) : vec3(0.034,0.069,0.073);
+			vec3 enamel=OUTPUT_IS_SRGB ? vec3(0.76,0.735,0.632) : vec3(0.538,0.499,0.357);
+			vec3 line=OUTPUT_IS_SRGB ? vec3(0.55,0.313,0.198) : vec3(0.265,0.080,0.033);
+			float face=box_ink(p,vec2(0.0),vec2(1.81,0.36));
+			float restrained_stripe=box_ink(p,vec2(0.18,-0.278),vec2(1.46,0.038));
+			float sign_body=box_ink(p,vec2(0.53,0.0),vec2(1.28,0.36));
+			vec3 mark=mix(ink,enamel,face * sign_body);
+			mark=mix(mark,line,restrained_stripe * face);
+			mark=mix(mark,ink,max(dash_long,dash_short));
+			mark=mix(mark,enamel,parcel);
+			ALBEDO=mix(ALBEDO,mark,0.94*panel);
 		}
 	}
 
