@@ -1016,6 +1016,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 	if not strip.get_node("Back").has_focus():
 		_fail("Pavement strip practice did not focus Back")
 		return false
+	var results := {}
 	for example: Array in [["Centre", "61/64", "Pavement passes", false], ["Wide", "60/64", "Pavement fails", true]]:
 		await _tap(KEY_TAB)
 		if not strip.get_node("Examples/" + example[0]).has_focus():
@@ -1027,6 +1028,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 				or strip.get_node("Recollect").text.contains("55–56 m") != example[3]:
 			_fail("Pavement exercise conflated total returns with centre-strip support")
 			return false
+		results[example[0]] = [verdict, strip.get_node("Recollect").text, strip.get_node("Outcome").text]
 		for node: Control in strip.get_children():
 			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
 				_fail("Clipped pavement strip practice")
@@ -1037,6 +1039,23 @@ func _verify_finale_briefing(close: Key) -> bool:
 				await RenderingServer.frame_post_draw
 				if root.get_texture().get_image().save_png(capture.path_join("%s.png" % example[0])) != OK:
 					_fail("Pavement strip screenshot failed")
+					return false
+	for example: String in ["Centre", "Wide"]:
+		await _tap(KEY_TAB, example == "Centre")
+		if not strip.get_node("Examples/" + example).has_focus():
+			_fail("Unable to revisit the pavement examples by keyboard")
+			return false
+		await _tap(KEY_ENTER)
+		var lines := [strip.get_node("Verdict").text, strip.get_node("Recollect").text, strip.get_node("Outcome").text]
+		if lines != results[example]:
+			_fail("Revisiting a prepared example changed its result")
+			return false
+		if DisplayServer.get_name() != "headless":
+			var revisit := OS.get_environment("GSA_OTA_FINALE_PAVEMENT_REVIEW")
+			if not revisit.is_empty():
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(revisit.path_join("%s-repeat.png" % example)) != OK:
+					_fail("Pavement practice revisit screenshot failed")
 					return false
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for("res://campaign/hist_11_office_practice.tscn") or \
@@ -1184,10 +1203,11 @@ func _wait_for(path: String) -> bool:
 	return false
 
 
-func _tap(key: Key) -> void:
+func _tap(key: Key, shift := false) -> void:
 	var event := InputEventKey.new()
 	event.keycode = key
 	event.physical_keycode = key
+	event.shift_pressed = shift
 	event.pressed = true
 	Input.parse_input_event(event)
 	await process_frame
