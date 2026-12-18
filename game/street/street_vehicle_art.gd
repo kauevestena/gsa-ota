@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527368
-const FLEET_BANK_PACKED_SIZE := 47852
-const FLEET_BANK_SHA256 := "eeb11d0902d6b8acdab94e65f4edacff931cf4e7fd07716efb3d9dd47db5f499"
+const FLEET_BANK_PACKED_SIZE := 47862
+const FLEET_BANK_SHA256 := "ef0f78df3464971eb2658ea8990b621184a629429772ce3a5ca6ea57c8278c60"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1079,6 +1079,20 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.557, side * 0.698, -0.030, 0.010, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
 			_surface.set_uv2(SHELL_TAG)
+		elif engraved_wagon:
+			# Keep the original lamp envelope; replace the broad painted
+			# highlight strip with glass seated inside a dark rubber lip.
+			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#3e443c"), Vector3.FORWARD)
+			var depth := front - 0.008
+			var inner := side * (head_in + 0.013)
+			var outer := side * (head_out - 0.012)
+			var cool := Color("#dddfcc")
+			var ribs := Color("#9fa99d")
+			_tinted_quad([Vector3(inner,0.009,depth),Vector3(outer,0.009,depth),
+				Vector3(outer,top-0.010,depth),Vector3(inner,top-0.010,depth)],
+				PackedColorArray([ribs,ribs,cool,cool]),Vector3.FORWARD)
+			_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
+				Color("#b2814e"), Vector3.FORWARD)
 		else:
 			_flat_panel(side * head_in, side * head_out, -0.007, top, front - 0.006, Color("#ded4aa"), Vector3.FORWARD)
 			_flat_panel(side * head_in, side * head_out, 0.064, top - 0.008, front - 0.008, Color("#eee6c6"), Vector3.FORWARD)
