@@ -46,7 +46,7 @@ func _run() -> void:
 		if not _verify_delivery_window_gaskets():
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
-				not _verify_delivery_cargo_latch() or not _verify_delivery_front_wipers() \
+				not _verify_delivery_cargo_latch() or not _verify_delivery_slider_handles() or not _verify_delivery_front_wipers() \
 				or not _verify_delivery_steel_rims():
 			return
 	for side in 2:
@@ -314,7 +314,7 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
@@ -598,12 +598,53 @@ func _verify_delivery_cargo_latch() -> bool:
 	return true
 
 
+func _verify_delivery_slider_handles() -> bool:
+	var van := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var arrays := van.mesh.surface_get_arrays(0)
+	van.free()
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var count := Vector4i.ZERO
+	for i in range(0, indices.size(), 3):
+		var window := -1
+		var hits := 0
+		for c in 3:
+			var k := indices[i+c]
+			var ink := colors[k].to_html(false)
+			if ink not in ["494a40", "878477"]:
+				continue
+			var v := vertices[k]
+			var side := signf(v.x)
+			if absf(v.x) < 0.67 or absf(v.x) > 0.76 or v.y <= 0.405 or v.y >= 0.474 \
+					or v.z < 0.40 or v.z > 0.77 or normals[k].x * side < 0.887 or normals[k].x * side > 0.896 \
+					or normals[k].y < 0.447 or normals[k].y > 0.461 \
+					or tags[k] != Vector2.RIGHT or not uv[k].is_equal_approx(Glass.SOLID_UV) or colors[k].a != 1.0:
+				return _fail("Cargo slider handle overlapped the freight badge or left the fixed side panel")
+			var slot := (0 if side < 0.0 else 2) + (0 if ink == "494a40" else 1)
+			if hits > 0 and window != slot:
+				return _fail("Cargo handle face mixed its backing and lever")
+			window = slot
+			hits += 1
+		if hits != 0 and hits != 3:
+			return _fail("Cargo handle color escaped the full face")
+		if window >= 0:
+			count[window] += 1
+	if count != Vector4i(2, 1, 2, 1):
+		return _fail("Each side needs two handle backing triangles and one lever")
+	print("GSA_OTA_DELIVERY_SLIDER_HANDLES_PASS paired latch inserts below freight marks")
+	return true
+
+
 func _verify_delivery_cargo_panels() -> bool:
 	var paint := Color("#8a9986")
 	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6) * 3:
 		body.free()
 		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)
