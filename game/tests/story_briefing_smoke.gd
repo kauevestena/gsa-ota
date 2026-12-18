@@ -1003,6 +1003,46 @@ func _verify_finale_briefing(close: Key) -> bool:
 			not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Road-check practice did not restore Office focus")
 		return false
+	for target: String in ["Duplicate", "Pavement", "AllPass", "GridPractice", "PlanePractice", "PavementPractice"]:
+		await _tap(KEY_TAB)
+		if root.gui_get_focus_owner() == null or root.gui_get_focus_owner().name != target:
+			_fail("Pavement strip practice is not keyboard accessible")
+			return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_11_pavement_practice.tscn"):
+		_fail("Pavement strip practice did not open")
+		return false
+	var strip := current_scene.get_node("Center/Content")
+	if not strip.get_node("Back").has_focus():
+		_fail("Pavement strip practice did not focus Back")
+		return false
+	for example: Array in [["Centre", "61/64", "Pavement passes", false], ["Wide", "60/64", "Pavement fails", true]]:
+		await _tap(KEY_TAB)
+		if not strip.get_node("Examples/" + example[0]).has_focus():
+			_fail("Pavement cases are not keyboard accessible")
+			return false
+		await _tap(KEY_ENTER)
+		var verdict: String = strip.get_node("Verdict").text
+		if not verdict.contains("1024 returns") or not verdict.contains(example[1]) or not verdict.contains(example[2]) \
+				or strip.get_node("Recollect").text.contains("55–56 m") != example[3]:
+			_fail("Pavement exercise conflated total returns with centre-strip support")
+			return false
+		for node: Control in strip.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped pavement strip practice")
+				return false
+		if DisplayServer.get_name() != "headless":
+			var capture := OS.get_environment("GSA_OTA_FINALE_PAVEMENT_REVIEW")
+			if not capture.is_empty():
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(capture.path_join("%s.png" % example[0])) != OK:
+					_fail("Pavement strip screenshot failed")
+					return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for("res://campaign/hist_11_office_practice.tscn") or \
+			not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Pavement strip practice did not restore Office focus")
+		return false
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Office practice did not restore the briefing")
@@ -1020,6 +1060,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 	print("GSA_OTA_HIST11_OFFICE_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS")
+	print("GSA_OTA_HIST11_PAVEMENT_PRACTICE_PASS")
 	return true
 
 

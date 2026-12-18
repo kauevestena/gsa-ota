@@ -47,6 +47,7 @@ grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS "$evidence/story-briefing.lo
 grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS "$evidence/story-briefing.log"
+grep -Fxq GSA_OTA_HIST11_PAVEMENT_PRACTICE_PASS "$evidence/story-briefing.log"
 run hist-11-cloud-grid.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_cloud_grid_smoke.gd -- "$spec/fixtures/hist-11-sector-cloud-grid/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_CLOUD_GRID_PASS 8 boundaries, 4 coverage and density cases' "$evidence/hist-11-cloud-grid.log"
@@ -60,6 +61,13 @@ grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_QC_PASS 9 original-rule shared fixtures' "$ev
 run hist-11-strip-support.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_strip_support_smoke.gd -- "$spec/fixtures/hist-11-sector-strip-support/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_STRIP_SUPPORT_PASS 9 original-rule shared stations' "$evidence/hist-11-strip-support.log"
+run hist-11-pavement-fit.log "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_11_pavement_fit_smoke.gd -- "$spec/fixtures/hist-11-sector-pavement-fit/0.1.0"
+grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_FIT_PASS 9 original-rule shared stations' "$evidence/hist-11-pavement-fit.log"
+cmp "$root/game/campaign/hist_11_pavement_practice_inputs.json" "$spec/fixtures/hist-11-sector-pavement-replay/0.1.0/inputs.json"
+run hist-11-pavement-replay.log "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_11_pavement_replay_smoke.gd -- "$spec/fixtures/hist-11-sector-pavement-replay/0.1.0"
+grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_REPLAY_PASS 61/64 and 60/64 original-rule stations' "$evidence/hist-11-pavement-replay.log"
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"

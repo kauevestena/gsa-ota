@@ -1,0 +1,65 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_11_pavement_practice.gd" id="1"]
+
+[node name="GreatSurveyPavementPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(710, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+text = "The Great Survey · Pavement centre-strip support"
+
+[node name="Rule" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Old Center needs valid camera and LiDAR evidence in the narrow centre strip before the Office fits the full-width profile. Missing stations still need recollection."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Office practice"
+
+[node name="Examples" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Centre" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Returns in the centre"
+
+[node name="Wide" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Move returns sideways"
+
+[node name="Verdict" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Recollect" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Outcome" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+autowrap_mode = 3
+
+[node name="NoCredit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "The coverage minimum is 95%. This exercise does not submit a survey, check the point cloud, or affect the campaign."
