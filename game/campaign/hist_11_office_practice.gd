@@ -10,6 +10,7 @@ func _ready() -> void:
 	_page.get_node("Examples/Pavement").pressed.connect(_show_example.bind(1))
 	_page.get_node("Examples/AllPass").pressed.connect(_show_example.bind(2))
 	_page.get_node("Back").pressed.connect(_leave)
+	_page.get_node("GridPractice").pressed.connect(_open_grid)
 	_page.get_node("Back").grab_focus()
 	_show_example(0)
 
@@ -46,3 +47,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _leave() -> void:
 	get_tree().change_scene_to_file(BRIEF)
+
+
+func _open_grid() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_11_grid_practice.tscn")

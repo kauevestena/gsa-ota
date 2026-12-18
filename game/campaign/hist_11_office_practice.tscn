@@ -69,3 +69,9 @@ autowrap_mode = 3
 layout_mode = 2
 autowrap_mode = 3
 text = "This practice does not upload data, complete the finale, or award Coords."
+
+
+[node name="GridPractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare cloud coverage and mean density"

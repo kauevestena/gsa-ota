@@ -45,6 +45,10 @@ grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' "$evidence/story-brief
 grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS "$evidence/story-briefing.log"
+grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS "$evidence/story-briefing.log"
+run hist-11-cloud-grid.log "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_11_cloud_grid_smoke.gd -- "$spec/fixtures/hist-11-sector-cloud-grid/0.1.0"
+grep -Fxq 'GSA_OTA_HIST11_CLOUD_GRID_PASS 8 boundaries, 4 coverage and density cases' "$evidence/hist-11-cloud-grid.log"
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"

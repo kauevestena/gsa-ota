@@ -1,0 +1,69 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_11_grid_practice.gd" id="1"]
+
+[node name="GreatSurveyGridPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(710, 0)
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+text = "The Great Survey · Cloud coverage and density"
+
+[node name="Direction" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "The last row is clipped: its cells are 1 m², not 4 m². Each cell needs 20 returns per useful square metre. Coverage counts cells; mean density counts returns per square metre."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Office practice"
+
+[node name="Examples" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Missing" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Enough returns, too many gaps"
+
+[node name="Thin" type="Button" parent="Center/Content/Examples"]
+layout_mode = 2
+text = "Enough cells, too few returns"
+
+[node name="GridPreview" type="Control" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 65)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Legend" type="Label" parent="Center/Content"]
+layout_mode = 2
+text = "Orange: below target. Green: meets target. North is the narrow top row."
+
+[node name="Coverage" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Density" type="Label" parent="Center/Content"]
+layout_mode = 2
+
+[node name="NoCredit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "These prepared cases do not submit a survey or affect the campaign."
