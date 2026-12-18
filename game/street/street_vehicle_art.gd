@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527616
-const FLEET_BANK_PACKED_SIZE := 48077
-const FLEET_BANK_SHA256 := "0efcb86da54758567e17ea475ef2f911280545aaf9b9d6fee13e7b25eff65b65"
+const FLEET_BANK_RAW_SIZE := 527728
+const FLEET_BANK_PACKED_SIZE := 48296
+const FLEET_BANK_SHA256 := "7bf9146561913b161dcfb57ec92bed3173b10eb1a19cffc4e19da49e98d9a291"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1157,20 +1157,22 @@ func _estate_apron(front: float) -> void:
 
 func _hatch_rear_apron(rear: float) -> void:
 	# Turn the little bumper into the rear quarters using the original
-	# four triangles. Keep the liftgate and light clusters separate.
-	var low_left := Vector3(-0.618, -0.157, rear + 0.020)
-	var low_right := Vector3(0.618, -0.157, rear + 0.020)
-	var top_left := Vector3(-0.664, -0.038, rear + 0.022)
-	var top_right := Vector3(0.664, -0.038, rear + 0.022)
-	var crest := Color("#62635a")
-	var lower := TRIM.darkened(0.075)
+	# four triangles. Lean the upper edge down into the existing
+	# bumper so it catches light separately from the liftgate and lamps.
+	var low_left := Vector3(-0.606, -0.157, rear + 0.020)
+	var low_right := Vector3(0.606, -0.157, rear + 0.020)
+	var top_left := Vector3(-0.664, -0.038, rear + 0.005)
+	var top_right := Vector3(0.664, -0.038, rear + 0.005)
+	var crest := Color("#8f8d81")
+	var lower := Color("#2a302c")
+	var outer := Color("#3e4039")
 	_tinted_quad([low_left, low_right, top_right, top_left],
 		PackedColorArray([lower, lower, crest, crest]), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		var low := low_left if side < 0.0 else low_right
 		var high := top_left if side < 0.0 else top_right
 		var tip := Vector3(side * 0.756, -0.104, rear - 0.104)
-		_triangle(low, tip, high, lower, Vector3(side, 0.0, 1.0),
+		_triangle(low, tip, high, outer, Vector3(side, 0.0, 1.0),
 			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, crest)
 
 
