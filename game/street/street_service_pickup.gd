@@ -434,6 +434,7 @@ func _pickup_ends() -> void:
 	_pickup_grille()
 	_flat_panel(-0.141, 0.141, -0.046, 0.023, 2.049, Color("#a6a391"), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
+		_pickup_lamp_seal(side)
 		# A small value gradient reads as patterned, unlit glass instead of
 		# a flat cream marker. Keep the original lens rectangle and finish.
 		var lens_shade := Color("#969386")
@@ -444,6 +445,19 @@ func _pickup_ends() -> void:
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
 		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
+
+
+# Dark rubber seats the unlit sealed beam in its metal fascia. The
+# lens and amber marker stay distinct and in their original planes.
+func _pickup_lamp_seal(side: float) -> void:
+	var strips := [
+		Rect2(0.382, -0.013, 0.268, 0.027), Rect2(0.382, 0.124, 0.268, 0.028),
+		Rect2(0.382, 0.014, 0.032, 0.110), Rect2(0.635, 0.014, 0.015, 0.110),
+	]
+	var tones := [Color("#50534c"), Color("#383b35"), Color("#3f423b"), Color("#3f423b")]
+	for i in strips.size():
+		var r: Rect2 = strips[i]
+		_flat_panel(side*r.position.x, side*r.end.x, r.position.y, r.end.y, -2.046, tones[i], Vector3.FORWARD)
 
 
 func _pickup_rear_step() -> void:

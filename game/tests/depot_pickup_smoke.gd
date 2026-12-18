@@ -16,7 +16,8 @@ const PICKUP_MIRROR_TRIANGLES := 32
 const PICKUP_CAB_GUARD_TRIANGLES := 36
 const PICKUP_REAR_STEP_EXTRA_TRIANGLES := 6
 const PICKUP_WIPER_TRIANGLES := 8
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES + PICKUP_WIPER_TRIANGLES
+const PICKUP_LAMP_SEAL_TRIANGLES := 16
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES + PICKUP_WIPER_TRIANGLES + PICKUP_LAMP_SEAL_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -254,7 +255,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_worn_door_pulls(meshes[0].mesh as ArrayMesh):
 		return false
-	if not _verify_unlit_pickup_lenses(meshes[0].mesh as ArrayMesh):
+	if not _verify_unlit_pickup_lenses(meshes[0].mesh as ArrayMesh) or not _verify_pickup_lamp_seals(meshes[0].mesh as ArrayMesh):
 		return false
 	print("Depot pickup: %d triangles/one surface; open bed depth %.3f m, cab ends z %.3f m." %
 		[faces.size() / 3, rail - low, roof_extent])
@@ -895,4 +896,44 @@ func _verify_unlit_pickup_lenses(mesh: ArrayMesh) -> bool:
 		_fail("Both pickup lenses need the original two faces and a distinct lower shade")
 		return false
 	print("GSA_OTA_PICKUP_UNLIT_LENSES_PASS")
+	return true
+
+
+func _verify_pickup_lamp_seals(mesh: ArrayMesh) -> bool:
+	var arrays := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var counts := [Vector4i.ZERO, Vector4i.ZERO]
+	for i in range(0, indices.size(), 3):
+		var a := vertices[indices[i]]
+		var b := vertices[indices[i + 1]]
+		var c := vertices[indices[i + 2]]
+		if not is_equal_approx(a.z, -2.046) or not is_equal_approx(b.z, a.z) or not is_equal_approx(c.z, a.z):
+			continue
+		var extent_x := Vector2(minf(absf(a.x), minf(absf(b.x), absf(c.x))),
+			maxf(absf(a.x), maxf(absf(b.x), absf(c.x))))
+		var extent_y := Vector2(minf(a.y, minf(b.y, c.y)), maxf(a.y, maxf(b.y, c.y)))
+		if extent_x.x < 0.3819 or extent_x.y > 0.6501 or extent_y.x < -0.0131 or extent_y.y > 0.1521:
+			continue
+		var strip := -1
+		if extent_y.y <= 0.0141:
+			strip = 0
+		elif extent_y.x >= 0.1239:
+			strip = 1
+		elif extent_x.y <= 0.4141:
+			strip = 2
+		elif extent_x.x >= 0.6349:
+			strip = 3
+		if strip < 0 or normals[indices[i]].dot(Vector3.FORWARD) < 0.99:
+			_fail("Pickup seal must frame, not cover, either unlit lens")
+			return false
+		var side := 0 if a.x < 0.0 else 1
+		var found: Vector4i = counts[side]
+		found[strip] += 1
+		counts[side] = found
+	if counts != [Vector4i(2, 2, 2, 2), Vector4i(2, 2, 2, 2)]:
+		_fail("Both pickup sealed beams need four matched gasket strips")
+		return false
+	print("GSA_OTA_PICKUP_LAMP_SEALS_PASS")
 	return true
