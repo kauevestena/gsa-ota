@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527728
-const FLEET_BANK_PACKED_SIZE := 48296
-const FLEET_BANK_SHA256 := "7bf9146561913b161dcfb57ec92bed3173b10eb1a19cffc4e19da49e98d9a291"
+const FLEET_BANK_PACKED_SIZE := 48418
+const FLEET_BANK_SHA256 := "f86e5595bad5d6b4c95e3b1b7b19f94736276043bb944adf4d4668ca56a55b00"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1372,6 +1372,11 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 	# The rubber stays darker than the alloy/steel so the circle reads at distance.
 	var rim := Color("#89918a") if hatch else Color("#b5b7a6")
 	var cap := Color.TRANSPARENT
+	if hatch and not delivery:
+		# Smaller dull aluminum centre against the compact's steel rim;
+		# retain the rotating atlas and original tire envelope.
+		rim = Color("#626962")
+		cap = Color("#a7a89a")
 	if sedan:
 		# The stock notchback has a pressed steel dish, not a white disc.
 		# Leave the stamped atlas, tires and rotating UVs unchanged.

@@ -166,6 +166,8 @@ Break up the flat rear canvas below the surveyor’s notebook pocket with soft, 
 
 Give the surveyor’s trouser fabric a soft knee break and lightly worn shins instead of unbroken blocks of color. Paint the front and rear shading in the existing mipmapped atlas without changing the silhouette, cuffs, cargo pockets, or how the cloth fits inside the car.
 
+Give the compact hatch small, pale hub centers in dull steel dishes. At normal walking distance the center should stay readable in shade without the whole wheel reading as a white disc in direct light. Keep the existing tire, rim atlas, four ten-face fans, rolling motion, and one opaque surface.
+
 Give the moving compact a satin charcoal liftgate panel between the tall corner lenses, inset behind its original plate and pull. Keep it opaque in the existing car batch and leave the lights, outline, collision and traffic route unchanged.
 
 Give the moving compact a pressed lip above the dark front intake, with the lower edge turned toward the slot. Preserve the existing intake opening, lamps, bumper, tire envelope and traffic motion. Review the front from the ordinary walking view in sun and shade.
