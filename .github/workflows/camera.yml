@@ -105,6 +105,7 @@ jobs:
           grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves' evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_VIADUCT_UNDERSIDE_LESSON_PASS 8 prepared cases, no delivery' evidence/hist-01-control-lesson.log
           timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_underside_grid_probe.gd 2>&1 | tee evidence/hist-07-grid.log
