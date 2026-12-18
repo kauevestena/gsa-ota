@@ -81,6 +81,12 @@ func _restore_phase() -> bool:
 		return false
 	print("GSA_OTA_HIST01_REPEAT_PNG_VALIDATION_PASS")
 	print("GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS")
+	if not _verify_display_worker_boundary():
+		return false
+	if not _cpu_affinity_gate():
+		push_error("Linux CPU affinity would start duplicate work on a single core")
+		return false
+	print("GSA_OTA_HIST01_BOUNDED_PNG_VALIDATION_PASS")
 
 	# The forged container filename has its correct checksum, and the PNG's
 	# checksum is also updated: truncated image structure must still fail.
@@ -186,6 +192,47 @@ func _verify_repeat_digest_boundary() -> bool:
 	return true
 
 
+func _verify_display_worker_boundary() -> bool:
+	var folder := FIXTURE + "/multiple-validations"
+	var global := ProjectSettings.globalize_path(folder)
+	if DirAccess.make_dir_recursive_absolute(global) != OK:
+		return false
+	var records := []
+	var photo := Image.create(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGB8)
+	var pose := Sensor.optical_pose(Vector3(20.125, 0, 0), 0.0)
+	for i in 10:
+		# Last capture duplicates the first byte stream exactly.
+		photo.fill(Color(0.2, float(i % 9) / 16.0, 0.35))
+		records.append(Sensor.from_render(photo, pose, "facade_01", 300 + i,
+			"hist01-capture-%04d" % (i + 1), 100).snapshot())
+	if records[9].png != records[0].png or records[8].png == records[0].png:
+		return false
+	var first := Image.new()
+	if first.load_png_from_buffer(records[0].png) != OK:
+		return false
+	for corrupt in [false, true]:
+		var witness: Array = records.duplicate(true)
+		if corrupt:
+			# The individual PNG checksum and enclosing file hash agree.
+			# Missing PNG end must still prevent first-image publication.
+			witness[9].png = witness[9].png.slice(0, witness[9].png.size() - 12)
+			witness[9].metadata.png_sha256 = _digest(witness[9].png)
+		var bytes := var_to_bytes({"schema": Store.SCHEMA, "records": witness})
+		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
+		if not _put_bytes(path, bytes):
+			return false
+		var review := Store._read(global, [], true)
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
+			return false
+		if corrupt:
+			if review.status != "corrupt" or review.has("first_image"):
+				return false
+		elif review.status != "verified" or review.records != records or review.first_image == null \
+				or review.first_image.get_data() != first.get_data():
+			return false
+	return DirAccess.remove_absolute(global) == OK
+
+
 func _put_bytes(path: String, bytes: PackedByteArray) -> bool:
 	var writer := FileAccess.open(path, FileAccess.WRITE)
 	if writer == null:
@@ -202,3 +249,14 @@ func _digest(bytes: PackedByteArray) -> String:
 	digest.start(HashingContext.HASH_SHA256)
 	digest.update(bytes)
 	return digest.finish().hex_encode()
+
+
+func _cpu_affinity_gate() -> bool:
+	return Store._has_multiple_allowed_cpus("Name:\tgodot\nCpus_allowed_list:\t2-3\n") \
+		and Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t0,8,12-15\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t2\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t2-2\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t2,2\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t3-2\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed_list:\t2,\n") \
+		and not Store._has_multiple_allowed_cpus("Cpus_allowed:\t004\n")
