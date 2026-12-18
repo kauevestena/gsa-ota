@@ -24,6 +24,23 @@ func _run() -> void:
 	desk._from_office = true
 	var pixel := Image.create_empty(2, 2, false, Image.FORMAT_RGB8)
 	desk.get_node("Image").texture = ImageTexture.create_from_image(pixel)
+	# Opening the protected tray after viewing two inputs must reuse
+	# detached originals only for those exact PNG bytes.
+	var original: Dictionary = desk._raw_image(rows[0])
+	desk._raw_image(rows[1])
+	var copy0: Image = desk._thumbnail_original(rows[0])
+	if copy0 == null or copy0 == original.pixels or copy0.get_data() != original.pixels.get_data():
+		_fail("A thumbnail must own its copy of the decoded raw image.")
+		return
+	copy0.resize(16, 9)
+	if original.pixels.get_size() != SRC_SIZE or desk._thumbnail_original(rows[2]) != null:
+		_fail("Thumbnail resizing mutated the original, or an unread image became cached.")
+		return
+	var mismatch: Dictionary = rows[0].duplicate()
+	mismatch.png = rows[2].png
+	if desk._thumbnail_original(mismatch) != null:
+		_fail("A repeated ID with new bytes must not reuse a decoded original.")
+		return
 	desk._open_input_tray()
 	if desk._tray_thumbs.size() != 4 or not _exact_page(desk, rows, Rect2i()):
 		_fail("Expected four ordered thumbnails matching serial raw decode.")
@@ -57,6 +74,7 @@ func _run() -> void:
 		_fail("Draft page must match serial masking without permitting thumbnail reuse.")
 		return
 	_send(desk, KEY_K)
+	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")
 	quit()
 

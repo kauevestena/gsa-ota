@@ -262,6 +262,7 @@ func _prepare_tray_page(page: int) -> Dictionary:
 	var slots: Array[int] = []
 	var sources: Array[PackedByteArray] = []
 	var masks: Array[Rect2i] = []
+	var entries: Array[Dictionary] = []
 	for slot in TRAY_PAGE_SIZE:
 		var index := page * TRAY_PAGE_SIZE + slot
 		if index >= _tray_sources.size():
@@ -278,13 +279,17 @@ func _prepare_tray_page(page: int) -> Dictionary:
 			continue
 		slots.append(slot)
 		sources.append(png)
+		entries.append(entry)
 		masks.append(_mask_draft.bounds if _mask_applies(entry) else Rect2i())
 	if slots.size() < 2:
 		return {}
+	var originals: Array[Image] = []
+	for entry in entries:
+		originals.append(_thumbnail_original(entry))
 	var decoded: Array[Image] = []
 	decoded.resize(slots.size())
 	var task := func(index: int) -> void:
-		decoded[index] = _decode_thumbnail(sources[index], masks[index])
+		decoded[index] = _decode_thumbnail(sources[index], masks[index], originals[index])
 	var job := WorkerThreadPool.add_group_task(task, slots.size(), 2)
 	WorkerThreadPool.wait_for_group_task_completion(job)
 	var prepared := {}
@@ -293,10 +298,21 @@ func _prepare_tray_page(page: int) -> Dictionary:
 	return prepared
 
 
-static func _decode_thumbnail(png: PackedByteArray, mask: Rect2i) -> Image:
-	var pixels := Image.new()
-	if pixels.load_png_from_buffer(png) != OK:
+func _thumbnail_original(entry: Dictionary) -> Image:
+	if not _from_office:
 		return null
+	var cached := _raw_revisits.get(entry.metadata.capture_id, {}) as Dictionary
+	if cached.is_empty() or cached.png != entry.png:
+		return null
+	# Never resize, mask or hand a cache-owned Image to a worker.
+	return cached.pixels.duplicate() as Image
+
+
+static func _decode_thumbnail(png: PackedByteArray, mask: Rect2i, pixels: Image = null) -> Image:
+	if pixels == null:
+		pixels = Image.new()
+		if pixels.load_png_from_buffer(png) != OK:
+			return null
 	if mask.has_area():
 		pixels = Mask.masked_copy(pixels, mask)
 	pixels.resize(TRAY_THUMB_SIZE.x, TRAY_THUMB_SIZE.y, Image.INTERPOLATE_BILINEAR)
@@ -321,7 +337,7 @@ func _tray_thumbnail(entry: Dictionary, using_draft: bool, prepared: Image,
 		_tray_thumbs.erase(capture_id)
 		_tray_recent.erase(capture_id)
 	var pixels := prepared if prepared_here else _decode_thumbnail(png,
-		_mask_draft.bounds if using_draft else Rect2i())
+		_mask_draft.bounds if using_draft else Rect2i(), _thumbnail_original(entry))
 	if pixels == null:
 		return null
 	var texture := ImageTexture.create_from_image(pixels)
