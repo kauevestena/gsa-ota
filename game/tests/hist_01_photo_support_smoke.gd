@@ -514,6 +514,10 @@ func _native_reaim(preview: Control) -> bool:
 		if current_scene.get("_yaw_deg") != aim:
 			return false
 		await _tap(KEY_ESCAPE)
+	var encoding = current_scene.get("_roll")._recent_encoding
+	if encoding._bytes != shots[0].png or encoding._prior_bytes != shots[1].png:
+		return false
+	print("GSA_OTA_HIST01_ALTERNATING_RETAKE_PASS")
 	var aimed: Dictionary = shots[1]
 	var original: Dictionary = shots[0]
 	if shots[2].png != original.png or shots[2].metadata.pose != original.metadata.pose \

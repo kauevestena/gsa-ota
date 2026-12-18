@@ -9,13 +9,17 @@ const FOV_Y_DEG := 57.0
 const MOUNT_HEIGHT_M := 1.45
 const PROFILE := "ota-hist01-pinhole-v1"
 
-# One bounded, session-owned encoding. The next capture still supplies
-# its live rendered image, metadata, and full logical byte charge.
+# At most two RGB8/RGBA8 encodings per live roll. Every capture still
+# supplies its rendered pixels, own metadata and full logical byte charge.
 class RecentEncoding:
 	var _pixels := PackedByteArray()
 	var _format := -1
 	var _bytes := PackedByteArray()
 	var _digest := ""
+	var _prior_pixels := PackedByteArray()
+	var _prior_format := -1
+	var _prior_bytes := PackedByteArray()
+	var _prior_digest := ""
 
 
 var _png := PackedByteArray()
@@ -57,17 +61,18 @@ static func from_render(image: Image, captured_pose: Transform3D,
 		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int, recent: RecentEncoding = null) -> RefCounted:
 	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE:
 		return null
-	var pixels := PackedByteArray()
-	var format := -1
-	if recent != null and not image.has_mipmaps():
-		pixels = image.get_data()
-		format = image.get_format()
+	var format := image.get_format()
+	var can_reuse := recent != null and not image.has_mipmaps() and format in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]
+	var pixels := image.get_data() if can_reuse else PackedByteArray()
 	var bytes: PackedByteArray
 	var hex: String
-	if recent != null and format >= 0 and format == recent._format \
-			and not pixels.is_empty() and pixels == recent._pixels:
+	var current_match := can_reuse and format == recent._format and pixels == recent._pixels
+	if current_match:
 		bytes = recent._bytes
 		hex = recent._digest
+	elif can_reuse and format == recent._prior_format and pixels == recent._prior_pixels:
+		bytes = recent._prior_bytes
+		hex = recent._prior_digest
 	else:
 		bytes = image.save_png_to_buffer()
 		var digest := HashingContext.new()
@@ -75,11 +80,15 @@ static func from_render(image: Image, captured_pose: Transform3D,
 				or digest.update(bytes) != OK:
 			return null
 		hex = digest.finish().hex_encode()
-		if recent != null:
-			recent._format = format
-			recent._pixels = pixels
-			recent._bytes = bytes
-			recent._digest = hex
+	if can_reuse and not current_match:
+		recent._prior_pixels = recent._pixels
+		recent._prior_format = recent._format
+		recent._prior_bytes = recent._bytes
+		recent._prior_digest = recent._digest
+		recent._format = format
+		recent._pixels = pixels
+		recent._bytes = bytes
+		recent._digest = hex
 	var record := new()
 	record._png = bytes
 	record._metadata = {

@@ -50,6 +50,10 @@ func _run() -> void:
 			_fail("Retakes must retain exact PNG bytes, shot metadata and the full byte charge")
 			return
 		print("GSA_OTA_HIST01_EXACT_RETAKE_ENCODING_PASS")
+		if not _alternating_encoding_witness():
+			_fail("Alternating retakes must keep two exact inputs and logical PNG charges")
+			return
+		print("GSA_OTA_HIST01_ALTERNATING_ENCODING_PASS 2")
 		if not _capacity_witness():
 			_fail("A full camera roll modified/evicted an observation")
 			return
@@ -851,6 +855,51 @@ func _encoding_witness() -> bool:
 		if i == 1 and (shot.png != first_png or roll._png_bytes != 2 * png.size()):
 			return false
 	return roll.snapshot_at(0).png == first_png and roll.capture_count() == 6
+
+
+func _alternating_encoding_witness() -> bool:
+	var roll := Roll.new()
+	var cache := roll._recent_encoding
+	var a := Image.create(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGBA8)
+	a.fill(Color("#784939"))
+	var b := a.duplicate() as Image
+	b.set_pixel(320, 180, Color("#784a39"))
+	var c := a.duplicate() as Image
+	c.convert(Image.FORMAT_RGB8)
+	var d := b.duplicate() as Image
+	d.generate_mipmaps()
+	var sequence: Array[Image] = [a, b, a, b, c, d, a]
+	var charged := 0
+	var png_a := a.save_png_to_buffer()
+	var png_b := b.save_png_to_buffer()
+	var counter := 0
+	for image in sequence:
+		var pose := Sensor.optical_pose(Vector3(30.0, 0.0, counter * 0.12), 0.0, counter * 2.0)
+		var expected := image.save_png_to_buffer()
+		var trigger := Time.get_ticks_usec()
+		if roll.append_render(image, pose, "facade_01", trigger) != "captured":
+			return false
+		var record := roll.snapshot_at(counter)
+		var hasher := HashingContext.new()
+		if hasher.start(HashingContext.HASH_SHA256) != OK or hasher.update(expected) != OK:
+			return false
+		var digest := hasher.finish().hex_encode()
+		charged += expected.size()
+		if record.png != expected or record.metadata.png_sha256 != digest or roll._png_bytes != charged \
+				or record.metadata.pose != Sensor.pose_in_enu(pose) or record.metadata.trigger_monotonic_usec != trigger \
+				or record.metadata.capture_id != "hist01-capture-%04d" % (counter + 1):
+			return false
+		if counter == 2 and (cache._bytes != png_a or cache._prior_bytes != png_b):
+			return false
+		if counter == 3 and (cache._bytes != png_b or cache._prior_bytes != png_a):
+			return false
+		if counter in [4, 5] and (cache._format != Image.FORMAT_RGB8 or cache._prior_bytes != png_b):
+			return false
+		if counter == 6 and (cache._bytes != png_a or cache._prior_format != Image.FORMAT_RGB8):
+			return false
+		counter += 1
+	return roll.capture_count() == sequence.size() and roll.snapshot_at(0).png == png_a \
+		and roll.snapshot_at(1).png == png_b and Roll.new()._recent_encoding._pixels.is_empty()
 
 
 func _capacity_witness() -> bool:
