@@ -41,6 +41,7 @@ run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/ga
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' "$evidence/story-briefing.log"
 run hist-10-works-geometry.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_geometry_smoke.gd
 run hist-10-works-office-panels.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_office_panels_smoke.gd
 grep -Fxq "GSA_OTA_HIST10_WORKS_GEOMETRY_PASS 14" "$evidence/hist-10-works-geometry.log"
