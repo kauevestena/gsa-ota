@@ -856,6 +856,26 @@ func _verify_finale_briefing(close: Key) -> bool:
 			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
 				_fail("Clipped Great Survey pad practice")
 				return false
+	for item: Array in [["OtherPad", "Port pad center", "Wrong sector"], ["MatchingPad", "Old Center pad center", "Matching pad"]]:
+		await _tap(KEY_TAB)
+		if not practice.get_node("Sectors/" + item[0]).has_focus():
+			_fail("The matching-pad practice is not keyboard accessible")
+			return false
+		await _tap(KEY_ENTER)
+		await process_frame
+		var same_input: bool = practice.get_node("Distance").text.begins_with("12 pending Old Center returns.")
+		if not same_input or not practice.get_node("Distance").text.contains(item[1]) \
+				or not practice.get_node("Result").text.begins_with(item[2]):
+			_fail("Changing only the pad must not relabel the prepared scan batch")
+			return false
+		for node: Control in practice.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped matching-pad practice")
+				return false
+	if FinalePad.pad_matches_pending(&"", FinalePad.OLD_CENTER) \
+			or FinalePad.pad_matches_pending(FinalePad.OLD_CENTER, &""):
+		_fail("An empty pending sector or absent pad cannot qualify")
+		return false
 	if DisplayServer.get_name() != "headless":
 		var capture := OS.get_environment("GSA_OTA_FINALE_PAD_REVIEW")
 		if not capture.is_empty():
@@ -876,6 +896,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 		return false
 	print("GSA_OTA_HIST11_REFERENCE_BRIEF_PASS")
 	print("GSA_OTA_HIST11_PAD_PRACTICE_PASS")
+	print("GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS")
 	return true
 
 

@@ -24,12 +24,12 @@ theme_override_constants/separation = 14
 layout_mode = 2
 theme_override_font_sizes/font_size = 29
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
-text = "The Great Survey · Upload radius"
+text = "The Great Survey · Upload pad"
 
 [node name="Rule" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Arnaldo checks how far you are from the Old Center upload pad in three dimensions, not just how close you look on the map. The limit is 5 m."
+text = "Arnaldo checks how far you are from the Old Center upload pad in three dimensions, not just how close you look on the map. The limit is 5 m. Each pad accepts its own survey sector."
 
 [node name="Examples" type="HBoxContainer" parent="Center/Content"]
 layout_mode = 2
@@ -42,6 +42,18 @@ text = "3 m across, 4 m up"
 [node name="Beyond" type="Button" parent="Center/Content/Examples"]
 layout_mode = 2
 text = "3 m across, 4.001 m up"
+
+[node name="Sectors" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="OtherPad" type="Button" parent="Center/Content/Sectors"]
+layout_mode = 2
+text = "Bring Old Center scans to Port"
+
+[node name="MatchingPad" type="Button" parent="Center/Content/Sectors"]
+layout_mode = 2
+text = "Bring them to Old Center"
 
 [node name="Distance" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -57,7 +69,7 @@ text = "Try each position to check the original boundary."
 [node name="NoCredit" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3
-text = "This checks position only. The practice does not upload evidence or award credit."
+text = "This checks position and sector only. The practice does not upload evidence or award credit."
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
