@@ -84,7 +84,8 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var colors := surface[Mesh.ARRAY_COLOR] as PackedColorArray
 	var panel_faces := 0
 	var body_green := Color(car.body_paint).lightened(0.15).to_html(false)
-	var panel_color := Color(body_green).darkened(0.31)
+	var lower_steel := Color(body_green).darkened(0.44)
+	var upper_steel := Color(body_green).darkened(0.19)
 	for i in range(0, indices.size(), 3):
 		var on_panel := true
 		for corner in 3:
@@ -96,8 +97,14 @@ func _verify_mesh(car: SurveyCar) -> bool:
 		if not on_panel:
 			continue
 		for corner in 3:
-			if colors[indices[i + corner]].to_html(false) != panel_color.to_html(false):
-				return _fail("Rear panel should match the darker paint between the deck and graphite bumper")
+			var index := indices[i + corner]
+			var expected := lower_steel if points[index].y < 0.0 else upper_steel
+			# ArrayMesh stores the surface's vertex colors as truncated UNORM8.
+			var expected_rgb := Vector3i(floori(expected.r * 255.0), floori(expected.g * 255.0), floori(expected.b * 255.0))
+			var actual := colors[index]
+			var actual_rgb := Vector3i(roundi(actual.r * 255.0), roundi(actual.g * 255.0), roundi(actual.b * 255.0))
+			if actual_rgb != expected_rgb or not is_equal_approx(actual.a, 1.0):
+				return _fail("Rear steel should shade from the deck to the bumper within the original opaque panel")
 		panel_faces += 1
 	if panel_faces != 2:
 		return _fail("Keep the original two rear panel triangles")
