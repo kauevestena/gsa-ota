@@ -350,7 +350,7 @@ func _start_traffic() -> void:
 	route.add_point(Vector3(-22, 0, 2.0), Vector3.BACK * 2.75, Vector3.FORWARD * 3.0)
 	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
 	_spawn_traffic("TrafficWest", route, 0.91, "#815c50", AmbientCar.VehicleArt.Style.HATCHBACK)
-	_spawn_traffic("TrafficEast", route, 0.47, "#667782", AmbientCar.VehicleArt.Style.SEDAN)
+	_spawn_traffic("TrafficEast", route, 0.47, "#a58a4d", AmbientCar.VehicleArt.Style.SEDAN, true)
 	_spawn_traffic("TrafficDockVan", route, 0.19, "#8a9986", AmbientCar.VehicleArt.Style.DELIVERY)
 
 
@@ -358,13 +358,14 @@ func _traffic_corner(route: Curve3D, where: Vector3, direction: Vector3) -> void
 	route.add_point(where, -direction * 2.6, direction * 2.6)
 
 
-func _spawn_traffic(id: String, route: Curve3D, phase: float, paint: String, style: int) -> void:
+func _spawn_traffic(id: String, route: Curve3D, phase: float, paint: String, style: int, taxi := false) -> void:
 	var car := AmbientCar.new()
 	car.name = id
 	car.route = route
 	car.start_fraction = phase
 	car.body_paint = paint
 	car.body_style = style as AmbientCar.VehicleArt.Style
+	car.taxi_finish = taxi
 	car.show_survey_mount = false
 	add_child(car)
 

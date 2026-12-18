@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 527728
-const FLEET_BANK_PACKED_SIZE := 48418
-const FLEET_BANK_SHA256 := "f86e5595bad5d6b4c95e3b1b7b19f94736276043bb944adf4d4668ca56a55b00"
+const FLEET_BANK_RAW_SIZE := 663032
+const FLEET_BANK_PACKED_SIZE := 51464
+const FLEET_BANK_SHA256 := "e4399664c0ed6f6a2314da0edaa81556d8ce18cc2fd239c61de9149830c24814"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -38,9 +38,9 @@ func make_car(style: Style, paint: Color) -> MeshInstance3D:
 	return _make_mesh_instance(_surface_arrays(style, paint))
 
 
-static func make_fleet_car(style: Style, paint: Color, vacant_wagon := false) -> MeshInstance3D:
-	var engraved_wagon := style == Style.WAGON and vacant_wagon
-	var key := [style, paint, engraved_wagon]
+static func make_fleet_car(style: Style, paint: Color, styled_body := false) -> MeshInstance3D:
+	var variant := styled_body and (style == Style.WAGON or style == Style.SEDAN)
+	var key := [style, paint, variant]
 	if not _fleet_surfaces.has(key):
 		if _fleet_surfaces.size() >= FLEET_SURFACE_LIMIT:
 			_fleet_surfaces.erase(_fleet_surfaces.keys()[0])
@@ -52,7 +52,7 @@ static func make_fleet_car(style: Style, paint: Color, vacant_wagon := false) ->
 			# The normal bounded surface cache takes ownership of consumed samples.
 			_fleet_bank.erase(key)
 		else:
-			_fleet_surfaces[key] = new()._surface_arrays(style, paint, engraved_wagon)
+			_fleet_surfaces[key] = new()._surface_arrays(style, paint, variant)
 	return _make_mesh_instance(_fleet_surfaces[key])
 
 
@@ -70,12 +70,12 @@ static func _read_fleet_bank(path: String) -> Dictionary:
 	if raw.size() != FLEET_BANK_RAW_SIZE:
 		return {}
 	var data: Variant = bytes_to_var(raw) # Data only.
-	if not (data is Dictionary and data.size() == 4):
+	if not (data is Dictionary and data.size() == 5):
 		return {}
 	for key in data:
 		if not (key is Array and key.size() == 3 and key[0] is int
 				and key[0] >= Style.SEDAN and key[0] <= Style.DELIVERY
-				and key[1] is Color and key[2] is bool and (not key[2] or key[0] == Style.WAGON)):
+				and key[1] is Color and key[2] is bool and (not key[2] or key[0] == Style.WAGON or key[0] == Style.SEDAN)):
 			return {}
 		var arrays: Variant = data[key]
 		if not (arrays is Array and arrays.size() == Mesh.ARRAY_MAX
@@ -96,7 +96,9 @@ static func _read_fleet_bank(path: String) -> Dictionary:
 	return data
 
 
-func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Array:
+func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
+	var engraved_wagon := style == Style.WAGON and styled_body
+	var taxi := style == Style.SEDAN and styled_body
 	_paint = paint
 	_surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_surface.set_uv2(Vector2.RIGHT)
@@ -123,6 +125,8 @@ func _surface_arrays(style: Style, paint: Color, engraved_wagon := false) -> Arr
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
 			_wheel(side, axle, hatch, delivery, style == Style.SEDAN, engraved_wagon)
 		_surface.set_uv2(Vector2.RIGHT)
+	if taxi:
+		_taxi_lamp()
 	_surface.index()
 	return _surface.commit_to_arrays()
 
@@ -874,6 +878,50 @@ func _wagon_roof_bars() -> void:
 			Vector3(outer, high, z0 + 0.04), TRIM, front)
 		_quad(Vector3(outer, low, z1), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
 			Vector3(outer, high, z1 - 0.04), TRIM, rear)
+
+
+func _taxi_lamp() -> void:
+	# A low, removable sign on the sedan's original crown. It rides with
+	# the existing sprung-shell vertex transform and adds no draw surface.
+	var lo := 0.684
+	var hi := 0.830
+	var front := -0.232
+	var rear := -0.040
+	var half := 0.315
+	var cap := 0.259
+	var cream := Color("#ddd1ae")
+	var rim := Color("#565242")
+	_quad(Vector3(-half, lo, front), Vector3(half, lo, front), Vector3(cap, hi, front + 0.026),
+		Vector3(-cap, hi, front + 0.026), cream, Vector3.FORWARD)
+	_quad(Vector3(-half, lo, rear), Vector3(half, lo, rear), Vector3(cap, hi, rear - 0.026),
+		Vector3(-cap, hi, rear - 0.026), cream.darkened(0.05), Vector3.BACK)
+	_quad(Vector3(-cap, hi, front + 0.026), Vector3(cap, hi, front + 0.026),
+		Vector3(cap, hi, rear - 0.026), Vector3(-cap, hi, rear - 0.026), cream, Vector3.UP)
+	for side: float in [-1.0, 1.0]:
+		_quad(Vector3(side * half, lo, front), Vector3(side * half, lo, rear),
+			Vector3(side * cap, hi, rear - 0.026), Vector3(side * cap, hi, front + 0.026), rim, Vector3.RIGHT * side)
+	for end: float in [-1.0, 1.0]:
+		var z := front if end < 0.0 else rear
+		var top := z - end * 0.026
+		_taxi_glyph(z, top, end)
+
+
+func _taxi_glyph(bottom_z: float, top_z: float, end: float) -> void:
+	var strokes := [
+		[Vector2(-.214, .784), Vector2(-.120, .784)], [Vector2(-.167, .784), Vector2(-.167, .722)],
+		[Vector2(-.101, .723), Vector2(-.060, .784)], [Vector2(-.060, .784), Vector2(-.020, .723)],
+		[Vector2(-.081, .749), Vector2(-.039, .749)],
+		[Vector2(.012, .784), Vector2(.092, .723)], [Vector2(.092, .784), Vector2(.012, .723)],
+		[Vector2(.142, .784), Vector2(.142, .723)]]
+	for stroke: Array in strokes:
+		var a: Vector2 = stroke[0]
+		var b: Vector2 = stroke[1]
+		var offset := (b - a).orthogonal().normalized() * 0.010
+		var corners := [a + offset, b + offset, b - offset, a - offset]
+		var vertices: Array[Vector3] = []
+		for p: Vector2 in corners:
+			vertices.append(Vector3(p.x * end, p.y, lerpf(bottom_z, top_z, (p.y - 0.684) / 0.146) + end * 0.0018))
+		_quad(vertices[0], vertices[1], vertices[2], vertices[3], Color("#393931"), Vector3.BACK * end)
 
 
 func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
