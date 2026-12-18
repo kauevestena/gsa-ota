@@ -112,6 +112,7 @@ run hist-01-custody-restore.log "$godot" --headless --path "$root/game" --script
 grep -Fxq GSA_OTA_HIST01_CUSTODY_RESTORE_PASS "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_STAGED_PNG_VALIDATION_PASS "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_REPEAT_PNG_VALIDATION_PASS "$evidence/hist-01-custody-restore.log"
+grep -Fxq GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS "$evidence/hist-01-custody-restore.log"
 run hist-01-rgb.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_rgb_smoke.gd
 grep -Fxq GSA_OTA_HIST01_RGB_CODES_PASS "$evidence/hist-01-rgb.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd

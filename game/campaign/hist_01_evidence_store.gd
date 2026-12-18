@@ -51,13 +51,13 @@ static func slots(root: String = VAULT) -> Array[int]:
 	return known
 
 
-static func load_slot(slot: int, root: String = VAULT) -> Dictionary:
+static func load_slot(slot: int, root: String = VAULT, keep_first_image: bool = false) -> Dictionary:
 	if slot < 1 or slot > MAX_BATCHES:
 		return {"status": "missing"}
 	var folder := _slot_path(ProjectSettings.globalize_path(root), slot)
 	if not DirAccess.dir_exists_absolute(folder):
 		return {"status": "missing"}
-	return _read(folder)
+	return _read(folder, [], keep_first_image)
 
 
 static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String, validated: Array) -> Dictionary:
@@ -91,7 +91,7 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	return {"status": "protected", "slot": free}
 
 
-static func _read(folder: String, validated: Array = []) -> Dictionary:
+static func _read(folder: String, validated: Array = [], keep_first_image: bool = false) -> Dictionary:
 	var names := DirAccess.get_files_at(folder)
 	if names.size() != 1:
 		return {"status": "corrupt"}
@@ -117,12 +117,20 @@ static func _read(folder: String, validated: Array = []) -> Dictionary:
 	var body: Variant = bytes_to_var(bytes)
 	if not body is Dictionary or body.get("schema") != SCHEMA or not body.get("records") is Array:
 		return {"status": "corrupt"}
-	if not _valid_records(body.records, validated):
+	# Requested first-photo pixels belong to this one read and never leave
+	# it unless the full archive and every record passed validation.
+	var first: Array[Image] = []
+	if keep_first_image:
+		first.resize(1)
+	if not _valid_records(body.records, validated, first):
 		return {"status": "corrupt"}
-	return {"status": "verified", "digest": expected, "records": body.records}
+	var result := {"status": "verified", "digest": expected, "records": body.records}
+	if keep_first_image:
+		result.first_image = first[0]
+	return result
 
 
-static func _valid_records(records: Array, validated: Array = []) -> bool:
+static func _valid_records(records: Array, validated: Array = [], first: Array[Image] = []) -> bool:
 	if records.is_empty() or records.size() > Roll.MAX_CAPTURES \
 			or (not validated.is_empty() and records.size() != validated.size()):
 		return false
@@ -148,8 +156,11 @@ static func _valid_records(records: Array, validated: Array = []) -> bool:
 			if claimed is String and verified_pngs.has(claimed) and png == verified_pngs[claimed]:
 				image_digest = claimed
 			else:
-				if not _valid_png(png):
+				var pixels := _verified_png_image(png)
+				if pixels == null:
 					return false
+				if i == 0 and not first.is_empty():
+					first[0] = pixels
 				image_digest = _sha256(png)
 				if not image_digest.is_empty() and claimed == image_digest:
 					verified_pngs[image_digest] = png
@@ -198,16 +209,16 @@ static func _valid_pose(pose: Variant) -> bool:
 	return true
 
 
-static func _valid_png(png: PackedByteArray) -> bool:
+static func _verified_png_image(png: PackedByteArray) -> Image:
 	if png.size() < 45 or png.size() > MAX_PHOTO_BYTES or Array(png.slice(0, 8)) != PNG_HEADER \
 			or Array(png.slice(png.size() - 12)) != PNG_END:
-		return false
+		return null
 	var dimensions := Vector2i((png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19],
 		(png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23])
 	if dimensions != Sensor.IMAGE_SIZE:
-		return false
+		return null
 	var image := Image.new()
-	return image.load_png_from_buffer(png) == OK and image.get_size() == Sensor.IMAGE_SIZE
+	return image if image.load_png_from_buffer(png) == OK and image.get_size() == Sensor.IMAGE_SIZE else null
 
 
 static func _sha256(bytes: PackedByteArray) -> String:

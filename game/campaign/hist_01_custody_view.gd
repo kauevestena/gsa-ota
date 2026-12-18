@@ -404,7 +404,7 @@ func _select_batch(index: int) -> void:
 	_reset_rgb()
 	_batch = index
 	_photo = 0
-	var stored := Store.load_slot(_slots[index])
+	var stored := Store.load_slot(_slots[index], Store.VAULT, true)
 	if stored.status != "verified":
 		_records.clear()
 		_digest = ""
@@ -416,16 +416,16 @@ func _select_batch(index: int) -> void:
 		return
 	_records = stored.records
 	_digest = stored.digest
-	_show_photo(0)
+	_show_photo(0, stored.first_image)
 
 
-func _show_photo(index: int) -> void:
+func _show_photo(index: int, verified_pixels: Image = null) -> void:
 	_visible_pixels = null
 	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
 	_photo = index
 	var entry: Dictionary = _records[index]
-	var image := _raw_image(entry)
+	var image := _raw_image(entry, verified_pixels)
 	if image.is_empty():
 		$Image.texture = null
 		$Caption.text = "The protected photo could not be read."
@@ -444,7 +444,7 @@ func _show_photo(index: int) -> void:
 	_update_selection()
 
 
-func _raw_image(entry: Dictionary) -> Dictionary:
+func _raw_image(entry: Dictionary, verified_pixels: Image = null) -> Dictionary:
 	var id: String = entry.metadata.capture_id
 	if _from_office and _raw_revisits.has(id):
 		var cached: Dictionary = _raw_revisits[id]
@@ -454,9 +454,11 @@ func _raw_image(entry: Dictionary) -> Dictionary:
 			return cached
 		_raw_revisits.erase(id)
 		_raw_recent.erase(id)
-	var pixels := Image.new()
-	if pixels.load_png_from_buffer(entry.png) != OK:
-		return {}
+	var pixels := verified_pixels
+	if pixels == null:
+		pixels = Image.new()
+		if pixels.load_png_from_buffer(entry.png) != OK:
+			return {}
 	var texture := ImageTexture.create_from_image(pixels)
 	var result := {"texture":texture,"pixels":pixels}
 	if _from_office:
