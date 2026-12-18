@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 54764
-const TORSO_BANK_SHA256 := "a76f52f7aac8fdfe7de204a296ad27c6a7b5730bac879c6b771d5b11f4359681"
+const TORSO_BANK_PACKED_SIZE := 56084
+const TORSO_BANK_SHA256 := "a37675f6702b6385ab838793a6dd6fe4d70948364fba67fc64735de80a96e4d7"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -734,10 +734,20 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 		_block(img, 82 + rise, y, 2, 1, trim)
 		_block(img, 62 - rise, y, 1, 1, fold)
 		_block(img, 81 + rise, y, 1, 1, fold)
-	for x in range(5, 43):
-		var y := 24 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
-		_block(img, x, y, 1, 2, seam)
-		_block(img, x, y - 1, 1, 1, fold)
+	# A darker waxed storm panel sits above the curved rear seam.
+	# The grain stays in the cloth; the existing hood and strap overlay it.
+	for x in range(3, 46):
+		var distance := absf(float(x - 24))
+		var seam_y := 24 + roundi(4.0 * (1.0 - distance / 19.0))
+		var spread := 1.0 - smoothstep(16.0, 23.0, distance)
+		for y in range(3, seam_y + 8):
+			var grain := img.get_pixel(x, y)
+			var wax := grain.lerp(base.darkened(0.44).lerp(Color("#31515a"), 0.28), 0.82)
+			var edge := 1.0 - smoothstep(float(seam_y), float(seam_y + 7), float(y))
+			img.set_pixel(x, y, grain.lerp(wax, edge * spread * smoothstep(2.0, 8.0, float(y))))
+		if x >= 5 and x < 43:
+			_block(img, x, seam_y, 1, 2, seam)
+			_block(img, x, seam_y - 1, 1, 1, fold)
 
 	# Broad soft hood cloth under the neck; leave the lower yoke seam intact.
 	for y in range(3, 24):

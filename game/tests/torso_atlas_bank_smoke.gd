@@ -62,6 +62,16 @@ func _initialize() -> void:
 				_fail("The commuter needs a rounded knit opening and a distinct storm-collar facing")
 				return
 			print("GSA_OTA_COMMUTER_STORM_COLLAR_PASS")
+			var above_left := authored.get_pixel(12, 18).get_luminance()
+			var below_left := authored.get_pixel(12, 43).get_luminance()
+			var above_right := authored.get_pixel(39, 20).get_luminance()
+			var below_right := authored.get_pixel(39, 43).get_luminance()
+			var below_hood := authored.get_pixel(24, 25).get_luminance()
+			var plain_back := authored.get_pixel(24, 43).get_luminance()
+			if minf(below_left - above_left, minf(below_right - above_right, plain_back - below_hood)) < 0.065:
+				_fail("The waxed rear yoke must read around and beneath the original hood")
+				return
+			print("GSA_OTA_COMMUTER_STORM_YOKE_PASS")
 		if key[1] == 2:
 			var bib := authored.get_pixel(72, 42).get_luminance()
 			var pocket := authored.get_pixel(72, 53).get_luminance()
