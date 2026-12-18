@@ -1,0 +1,18 @@
+{
+  "suite": "hist-10-field-transfer/0.1.0",
+  "events": {
+    "same-pad-four-seconds": ["started", "running", "running", "request_commit:0", "idle"],
+    "second-pad-exact-speed-and-expiry": ["started", "request_commit:1"],
+    "speed-limit-is-absolute": ["stop_required", "idle"],
+    "rolling-at-last-tick-does-not-protect": ["started", "running", "interrupted"],
+    "repeat-start-does-not-reset-countdown": ["started", "running", "already_running", "request_commit:0"],
+    "switching-pads-interrupts-and-restart-needs-full-time": ["started", "running", "interrupted", "started", "running", "request_commit:1"],
+    "leave-pad-in-final-tick": ["started", "interrupted"],
+    "wrong-mode-at-start-or-finish": ["stop_required", "started", "interrupted"],
+    "empty-buffer-at-start-or-finish": ["nothing_pending", "started", "interrupted"],
+    "start-requires-authorized-state": ["invalid_state", "expired", "idle"],
+    "active-job-snapshot-required-while-transferring": ["started", "interrupted"],
+    "expiry-wins-over-completion-after-deadline": ["started", "running", "interrupted"],
+    "original-one-microsecond-tolerance": ["started", "running", "request_commit:0"]
+  }
+}

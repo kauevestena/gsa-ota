@@ -15,6 +15,7 @@ const ViaductPanels := preload("res://science/viaduct_underside_panels.gd")
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
+const FieldPad = preload("res://campaign/hist_10_works_transfer.gd")
 const UNIVERSITY_PRACTICE := "res://campaign/university_control_practice.tscn"
 const UNIVERSITY := "res://campaign/university_offer_board.tscn"
 const RECON := "res://campaign/hist_01_recon.tscn"
@@ -583,6 +584,21 @@ func _verify_works_practice(close: Key) -> bool:
 		_fail("Height checks did not return to Office Back")
 		return false
 	print("GSA_OTA_PORT_WORKS_HEIGHT_PRACTICE_PASS")
+	var office := current_scene.get_node("Center/Content")
+	office.get_node("HeightChecks").grab_focus()
+	await _tap(KEY_TAB)
+	if not office.get_node("FieldPad").has_focus():
+		_fail("Field-pad practice is not keyboard reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(Works.FIELD_PAD) or not await _verify_field_pad_controls():
+		_fail("Field-pad countdown, layout, or evidence is incorrect")
+		return false
+	await _tap(close)
+	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Field-pad practice did not return to Office Back")
+		return false
+	print("GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Worksite practice did not restore regional Back focus")
@@ -592,6 +608,50 @@ func _verify_works_practice(close: Key) -> bool:
 		return false
 	print("GSA_OTA_PORT_WORKS_PRACTICE_PASS")
 	return true
+
+
+func _verify_field_pad_controls() -> bool:
+	# Byte-for-byte fixtures from gsa-spec@37290f938c5739dbeb6516455595b16559c3914b,
+	# fixtures/hist-10-field-transfer/0.1.0. No staged re-pin of the full specification.
+	var suite: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/hist_10_field_transfer_inputs.json"))
+	var truth: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/hist_10_field_transfer_expected.json"))
+	if not suite is Dictionary or not truth is Dictionary or suite.cases.size() != 13:
+		return false
+	for lesson: Dictionary in suite.cases:
+		var state := {}
+		var events := []
+		for action: Dictionary in lesson.actions:
+			var result := FieldPad.advance(state, suite.defaults.merged(action, true))
+			state = result.state
+			events.append(result.event)
+		if events != truth.events.get(lesson.id):
+			return false
+	var page := current_scene.get_node("Center/Content")
+	if not page.get_node("Back").has_focus():
+		return false
+	await _tap(KEY_TAB)
+	if not page.get_node("Examples/Transfer").has_focus():
+		return false
+	await _tap(KEY_ENTER)
+	if not page.get_node("Elapsed").text.contains("2 seconds remain") or not page.get_node("Result").text.contains("does not protect"):
+		return false
+	await _tap(KEY_TAB)
+	if not page.get_node("Examples/Moved").has_focus():
+		return false
+	await _tap(KEY_ENTER)
+	if not page.get_node("Result").text.contains("returns stay pending") or not page.get_node("NoCredit").text.contains("Nothing is uploaded"):
+		return false
+	await process_frame
+	for child: Control in page.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+			return false
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var path := OS.get_environment("GSA_OTA_WORKS_PRACTICE_REVIEW")
+		if not path.is_empty():
+			root.get_texture().get_image().save_png(path.path_join("works-transfer-practice.png"))
+	await _tap(KEY_TAB)
+	return page.get_node("Back").has_focus()
 
 
 func _verify_bus_briefing(close: Key) -> bool:
