@@ -48,10 +48,11 @@ func _initialize() -> void:
 	print("GSA_OTA_SEDAN_BACKLIGHT_SEAL_PASS")
 	var taxi := [Art.Style.SEDAN, Color("#a58a4d"), true]
 	var ordinary := Art.new()._surface_arrays(taxi[0], taxi[1])
-	if not _taxi_lamp_only(ordinary, rows[taxi]):
-		_fail("The taxi sign must be an opaque, roof-only addition to the normal sedan mesh")
+	if not _taxi_additions_only(ordinary, rows[taxi]):
+		_fail("The taxi must retain the whole sedan mesh, with only its sign and side markings added")
 		return
 	print("GSA_OTA_DEPOT_PERIOD_TAXI_PASS")
+	print("GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS")
 
 	var depot := [Art.Style.WAGON, Color("#826f58"), true]
 	if not _depot_wagon_rim(rows[depot]):
@@ -82,21 +83,39 @@ func _initialize() -> void:
 	quit()
 
 
-func _taxi_lamp_only(ordinary: Array, taxi: Array) -> bool:
-	var fixed: int = ordinary[Mesh.ARRAY_VERTEX].size()
+func _taxi_additions_only(ordinary: Array, taxi: Array) -> bool:
 	var coordinates: PackedVector3Array = taxi[Mesh.ARRAY_VERTEX]
-	if coordinates.size() <= fixed:
+	var normals: PackedVector3Array = taxi[Mesh.ARRAY_NORMAL]
+	var paint: PackedColorArray = taxi[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = taxi[Mesh.ARRAY_TEX_UV]
+	var tags: PackedVector2Array = taxi[Mesh.ARRAY_TEX_UV2]
+	var indices: PackedInt32Array = taxi[Mesh.ARRAY_INDEX]
+	var start: int = ordinary[Mesh.ARRAY_INDEX].size()
+	if indices.size() != start + (42 + 40) * 3:
 		return false
 	for attr: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR,
 			Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
 		for index in ordinary[attr].size():
 			if ordinary[attr][index] != taxi[attr][index]:
 				return false
-	for i in range(fixed, coordinates.size()):
-		var p := coordinates[i]
+	# The original roof sign remains the first addition, all 42 faces.
+	for i in range(start, start + 42 * 3):
+		var p := coordinates[indices[i]]
 		if absf(p.x) > 0.316 or p.y < 0.683 or p.y > 0.831 or p.z < -0.235 or p.z > -0.037:
 			return false
-	return true
+	var sides := Vector2i.ZERO
+	for i in range(start + 42 * 3, indices.size(), 3):
+		var side := 0 if coordinates[indices[i]].x < 0.0 else 1
+		for j in 3:
+			var k := indices[i+j]
+			var p := coordinates[k]
+			if (0 if p.x < 0.0 else 1) != side or absf(p.x) < 0.860 or absf(p.x) > 0.882 \
+					or p.y < 0.011 or p.y > 0.099 or p.z < -0.621 or p.z > 0.676 \
+					or normals[k].x * (-1.0 if side == 0 else 1.0) < 0.985 or paint[k].to_html(false) != "564838" \
+					or paint[k].a != 1.0 or tags[k] != Vector2.RIGHT or uv[k] != Art.Glass.SOLID_UV:
+				return false
+		sides[side] += 1
+	return sides == Vector2i(20,20)
 
 
 func _compact_center_post(arrays: Array, paint: Color) -> bool:
