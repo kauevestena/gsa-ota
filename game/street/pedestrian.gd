@@ -373,10 +373,22 @@ func _corner_look() -> Vector2:
 		return Vector2.ZERO
 	var leg := _legs[_active_leg(_elapsed)]
 	var angle := absf(leg.turn_angle)
-	# Don't stare behind the shoulder during an ordinary dead-end turnaround.
+	var until := leg.starts_at + leg.travel_time - _elapsed
+	if variant == 2 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# The dock worker briefly looks into the first part of a
+		# planted U-turn, without trying to look over the far shoulder
+		# before the body moves. Let the eyes lead the head and return
+		# both by the final step. A nearby person still takes priority.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		if pivot <= 0.05 or pivot >= 0.71:
+			return Vector2.ZERO
+		var eye_arc := sin(PI * smoothstep(0.05, 0.63, pivot))
+		var eye_fade := 1.0 - smoothstep(0.60, 0.65, pivot)
+		var head_arc := sin(PI * smoothstep(0.13, 0.71, pivot))
+		return Vector2(deg_to_rad(23.0) * head_arc, deg_to_rad(33.0) * eye_arc * eye_fade) * signf(leg.turn_angle)
+	# Other ordinary dead-end turns don't look over a shoulder.
 	if angle < deg_to_rad(30.0) or angle > deg_to_rad(125.0):
 		return Vector2.ZERO
-	var until := leg.starts_at + leg.travel_time - _elapsed
 	if until >= CORNER_EYE_LEAD:
 		return Vector2.ZERO
 	var turn := _turn_progress(leg, clampf(-until / leg.turn_time, 0.0, 1.0))
@@ -520,6 +532,9 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	if variant == 2 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
+		var free := 1.0 - smoothstep(0.008, 0.10, absf(_glance_chest))
+		_avatar.display_dock_turn_weight(pivot, signf(angle) * free, _glance_yaw)
 	if variant == 4 and leg.corner_radius <= 0.0:
 		# Make room for the ordinary eye-led glance without snapping the
 		# shoulders back on the first frame a passerby comes into range.

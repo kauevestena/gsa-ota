@@ -184,6 +184,8 @@ On a relaxed walk, let the surveyor's elbows continue slightly after the shoulde
 
 Turn the parked service pickup's low rear step into the corners, with a muted steel edge below the tailgate. Keep the plate, red and amber lenses, open bed, outer footprint and parked collider unchanged. Check the step from the ordinary driving camera, without adding a surface or an interaction.
 
+On the dock worker's planted turnaround, let the eyes look into the first part of the turn while the shoulders trail the hips, then catch up before the new stride. Keep the existing glance priority for a visible passerby, foot targets, and route.
+
 On the dock worker's planted sidewalk turn, let the unloaded arm open slightly for balance and settle before the next support step. Keep the other shoulder, ordinary arm swing, foot targets, turning route, and camera unchanged. Check from the ordinary sidewalk camera, not a posed close-up.
 
 Carry a muted dark drip edge under the parked panel van's roof bevel, above its side glass and cargo shoulders. The high roof skin stays light; the painted side detail should read at the ordinary walking camera in shade without changing the van's 798 triangles, opaque surface, glass, or clearance.

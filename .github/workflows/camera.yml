@@ -456,6 +456,7 @@ jobs:
             2>&1 | tee evidence/pedestrian-yield-render.log
           grep -Fxq 'GSA_OTA_PEDESTRIAN_YIELD_PASS' evidence/pedestrian-yield-render.log
           grep -Fxq 'GSA_OTA_TRACK_WAIT_FOREARMS_PASS' evidence/pedestrian-yield-render.log
+          grep -Fxq 'GSA_OTA_DOCK_TURN_FOLLOW_PASS' evidence/pedestrian-yield-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/pedestrian-yield-render.log; then
             exit 1
           fi
