@@ -13,6 +13,8 @@ const VIADUCT_FORM := "res://campaign/hist_07_viaduct_height_form.tscn"
 const VIADUCT_PANELS := "res://campaign/hist_07_viaduct_panel_lesson.tscn"
 const ViaductPanels := preload("res://science/viaduct_underside_panels.gd")
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
+const FINALE_PAD := "res://campaign/hist_11_pad_practice.tscn"
+const FinalePad = preload("res://campaign/hist_11_pad_practice.gd")
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
 const FieldPad = preload("res://campaign/hist_10_works_transfer.gd")
@@ -823,9 +825,48 @@ func _verify_finale_briefing(close: Key) -> bool:
 	await process_frame
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or (node is BaseButton and node.name != "Back"):
+				or (node is BaseButton and node.name not in ["Back", "FinalePad"]):
 			_fail("Clipped finale reference or unexpected mission control: " + str(node.name))
 			return false
+	await _tap(KEY_TAB)
+	if not card.get_node("FinalePad").has_focus():
+		_fail("The upload radius practice is not keyboard accessible")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(FINALE_PAD):
+		_fail("The original upload radius practice did not open")
+		return false
+	var practice := current_scene.get_node("Center/Content")
+	if not practice.get_node("Back").has_focus() or not FinalePad.within_pad(3.0, 0.0, 4.0) \
+			or not FinalePad.within_pad(0.0, 0.0, 5.0) or FinalePad.within_pad(3.0, 0.0, 4.001) \
+			or FinalePad.within_pad(-9.0, 0.0, 0.0) or FinalePad.within_pad(INF, 0.0, 0.0):
+		_fail("Shared original upload geometry changed")
+		return false
+	for item: Array in [["AtLimit", "5.00000", "Within"], ["Beyond", "5.00080", "Outside"]]:
+		await _tap(KEY_TAB)
+		if not practice.get_node("Examples/" + item[0]).has_focus():
+			_fail("Unexpected field pad tab stop")
+			return false
+		await _tap(KEY_ENTER)
+		await process_frame
+		if not practice.get_node("Distance").text.contains(item[1]) or not practice.get_node("Result").text.begins_with(item[2]):
+			_fail("The horizontal and vertical offsets did not produce the original verdict")
+			return false
+		for node: Control in practice.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped Great Survey pad practice")
+				return false
+	if DisplayServer.get_name() != "headless":
+		var capture := OS.get_environment("GSA_OTA_FINALE_PAD_REVIEW")
+		if not capture.is_empty():
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("finale-pad-practice.png")) != OK:
+				_fail("Missing Great Survey pad review image")
+				return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Upload pad practice did not restore the original briefing")
+		return false
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("The Great Survey reference did not restore regional Back focus")
@@ -834,6 +875,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 		_fail("The Great Survey reference changed save files")
 		return false
 	print("GSA_OTA_HIST11_REFERENCE_BRIEF_PASS")
+	print("GSA_OTA_HIST11_PAD_PRACTICE_PASS")
 	return true
 
 
