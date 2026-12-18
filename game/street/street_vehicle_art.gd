@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 527616
-const FLEET_BANK_PACKED_SIZE := 48050
-const FLEET_BANK_SHA256 := "fcf093848a10c10a1ac37021f339942c5e568a6a7ece793768eb022bda867f37"
+const FLEET_BANK_PACKED_SIZE := 48077
+const FLEET_BANK_SHA256 := "0efcb86da54758567e17ea475ef2f911280545aaf9b9d6fee13e7b25eff65b65"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -789,7 +789,11 @@ func _sedan_roof_skin(upper: PackedVector3Array) -> void:
 		for lane in lanes.size():
 			var lift := heights[row] * shoulders[lane]
 			points.append(left.lerp(right, lanes[lane]) + Vector3.UP * lift)
-			tones.append(_paint.lightened(0.067 + 0.112 * lift / 0.061))
+			# Original charcoal hardtop finish over the unchanged pressed
+			# steel crown. Keep the slate pillars and bonnet body-coloured.
+			var roof_paint := _paint.lerp(Color("#424948"), 0.72)
+			var wear := 0.036 * sin(PI * rows[row])
+			tones.append(roof_paint.lightened(wear + 0.040 * lift / 0.061))
 	_smoothed_roof_panel(points, tones, rows.size(), lanes.size(), SEDAN_ROOF_TAG)
 
 
