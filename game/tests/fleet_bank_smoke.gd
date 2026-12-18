@@ -7,7 +7,7 @@ const CORRUPT := "user://fleet-source-bank-corrupt.zst"
 
 func _initialize() -> void:
 	var rows := Art._read_fleet_bank(Art.FLEET_BANK_PATH)
-	if rows.size() != 4 or not Art._read_fleet_bank(MISSING).is_empty():
+	if rows.size() != 5 or not Art._read_fleet_bank(MISSING).is_empty():
 		_fail("Stock fleet inventory or missing-file fallback changed")
 		return
 	var blob := FileAccess.get_file_as_bytes(Art.FLEET_BANK_PATH)
@@ -46,6 +46,13 @@ func _initialize() -> void:
 		_fail("The sedan needs opaque rubber on the two backlight sides and header only")
 		return
 	print("GSA_OTA_SEDAN_BACKLIGHT_SEAL_PASS")
+	var taxi := [Art.Style.SEDAN, Color("#a58a4d"), true]
+	var ordinary := Art.new()._surface_arrays(taxi[0], taxi[1])
+	if not _taxi_lamp_only(ordinary, rows[taxi]):
+		_fail("The taxi sign must be an opaque, roof-only addition to the normal sedan mesh")
+		return
+	print("GSA_OTA_DEPOT_PERIOD_TAXI_PASS")
+
 	var depot := [Art.Style.WAGON, Color("#826f58"), true]
 	if not _depot_wagon_rim(rows[depot]):
 		_fail("The parked estate needs four inset, painted hub dishes on the existing rim triangles")
@@ -73,6 +80,23 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _taxi_lamp_only(ordinary: Array, taxi: Array) -> bool:
+	var fixed: int = ordinary[Mesh.ARRAY_VERTEX].size()
+	var coordinates: PackedVector3Array = taxi[Mesh.ARRAY_VERTEX]
+	if coordinates.size() <= fixed:
+		return false
+	for attr: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR,
+			Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+		for index in ordinary[attr].size():
+			if ordinary[attr][index] != taxi[attr][index]:
+				return false
+	for i in range(fixed, coordinates.size()):
+		var p := coordinates[i]
+		if absf(p.x) > 0.316 or p.y < 0.683 or p.y > 0.831 or p.z < -0.235 or p.z > -0.037:
+			return false
+	return true
 
 
 func _compact_center_post(arrays: Array, paint: Color) -> bool:

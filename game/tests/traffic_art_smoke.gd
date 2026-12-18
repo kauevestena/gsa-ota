@@ -2,6 +2,7 @@ extends SceneTree
 ## The production route, lighting, and walking camera from two fixed player
 ## starting marks. The traffic is not staged or repositioned.
 
+const AmbientCar := preload("res://street/ambient_car.gd")
 const WALKER_MARKS := [Vector3(-17.8, 0.90, -1.0), Vector3(17.8, 0.90, 22.0)]
 const TRAFFIC_NAMES := ["TrafficWest", "TrafficEast"]
 const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
@@ -714,11 +715,16 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_steel_hubs(body, false) \
 			or not _verify_sedan_sill_finish()):
 		return false
+	var taxi := (car as AmbientCar).taxi_finish
+	if taxi != (side == 1):
+		return _fail("Only the eastbound sedan should carry the taxi finish")
 	var vertices := body.mesh.get_faces()
-	if vertices.size() / 3 != SHELL_TRIANGLES[side]:
+	# Five sign casing quads and eight glyph strokes on each end face.
+	var taxi_triangles := 42 if taxi else 0
+	if vertices.size() / 3 != SHELL_TRIANGLES[side] + taxi_triangles:
 		return _fail("Traffic trim changed the silhouette triangle count")
 	var bbox := body.mesh.get_aabb()
-	var roof_limit := 0.825 if side == 0 else 0.78
+	var roof_limit := 0.831 if taxi else (0.825 if side == 0 else 0.78)
 	if bbox.position.y < -0.672 or bbox.position.y > -0.668 or 			bbox.end.y > roof_limit or bbox.size.x > 1.92 or bbox.size.z > 3.97:
 		return _fail("Traffic art penetrates the road or exceeds the geometry budget")
 	var rear_roof_edge := -INF
