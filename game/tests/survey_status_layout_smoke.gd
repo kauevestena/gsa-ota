@@ -85,6 +85,7 @@ func _run() -> void:
 	leaf.queue_free()
 	await process_frame
 	await _review_coverage_reentry()
+	await _review_shared_panel_glyphs()
 	print("GSA_OTA_SURVEY_COVERAGE_GLYPH_LAYOUT_PASS")
 	print("GSA_OTA_SURVEY_STATUS_LAYOUT_PASS")
 	quit()
@@ -140,3 +141,46 @@ func _review_coverage_reentry() -> void:
 			third.queue_free()
 			await process_frame
 	print("GSA_OTA_SURVEY_COVERAGE_REENTRY_PASS")
+
+func _review_shared_panel_glyphs() -> void:
+	if DisplayServer.accessibility_screen_reader_active() > 0:
+		return
+	var card := Card.new()
+	root.add_child(card)
+	var message := "Survey status\n%s\nReady\nC  Capture" % EMPTY_CELLS
+	card.show_status(message)
+	var coverage := card._coverage
+	var font: Font = card._lines[1].get_theme_font("font")
+	var server := TextServerManager.get_primary_interface()
+	var seeded := coverage._pieces.duplicate()
+	var glyph_check := func(g: Dictionary) -> Array:
+		return [g.font_rid, g.index, g.advance, g.offset, g.repeat, g.font_size]
+	for from: String in ["A", "B"]:
+		var to := "B" if from == "A" else "A"
+		for mask in 16:
+			var squares := ""
+			for bit in 4:
+				squares += "□■"[(mask >> bit) & 1]
+			var peer := from + " " + squares + "  "
+			var requested := to + " " + squares + "  "
+			var peer_line: TextLine = coverage._shape(peer, font)
+			var stock_line: TextLine = coverage._shape(requested, font)
+			coverage._pieces = seeded.duplicate()
+			coverage._pieces[peer] = coverage._read_shaped(server, peer_line.get_rid())
+			var reused: Array = coverage._shared_box_run(requested, font, server)
+			if not reused.is_empty():
+				var stock: Array = coverage._read_shaped(server, stock_line.get_rid())
+				assert(reused.slice(1) == stock.slice(1))
+				assert(Array(reused[0]).map(glyph_check) == Array(stock[0]).map(glyph_check))
+			else:
+				# A fallback stack with no valid square glyph is allowed to
+				# keep the ordinary Label shaping path.
+				var renders_box := false
+				for glyph: Dictionary in coverage._pieces[peer][0].slice(2, 6):
+					renders_box = renders_box or glyph.font_rid.is_valid()
+				assert(not renders_box)
+	coverage._pieces.clear()
+	assert(coverage._shared_box_run("A □□□■  ", font, server).is_empty())
+	card.queue_free()
+	await process_frame
+	print("GSA_OTA_SURVEY_COVERAGE_SIBLING_RUN_PASS 32")
