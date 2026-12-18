@@ -526,6 +526,7 @@ run entry-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --sc
 grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' "$evidence/entry-motion.log"
 run survey-rear-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_rear_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_REAR_ART_PASS' "$evidence/survey-rear-art.log"
+grep -Fxq 'GSA_OTA_SURVEY_HATCH_GLASS_TRACE_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_REAR_STEEL_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HARD_CASE_LID_PASS' "$evidence/survey-rear-art.log"

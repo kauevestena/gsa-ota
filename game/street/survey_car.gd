@@ -740,12 +740,17 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sky := Color(0.65, 0.76, 0.73, 0.82)
 	var lower := Color(0.30, 0.42, 0.40, 0.43)
-	for point in [a, b, c, a, c, d]:
-		# Color by vehicle-local height so doors and fixed panes meet
-		# at the same gradient, including while a door is open.
-		var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
-		surface.set_color(lower.lerp(sky, height))
-		surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
+	if index == 2 and hinge == null:
+		# Fine heating traces on the fixed hatch glass. Split the existing
+		# pane, without adding a transparent draw or another depth layer.
+		_emit_hatch_glass(surface, a, b, c, d, lower, sky)
+	else:
+		for point in [a, b, c, a, c, d]:
+			# Color by vehicle-local height so doors and fixed panes meet
+			# at the same gradient, including while a door is open.
+			var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
+			surface.set_color(lower.lerp(sky, height))
+			surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
 	surface.generate_normals()
 	var pane := MeshInstance3D.new()
 	pane.name = "CabinPane%d" % index
@@ -756,6 +761,30 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 		add_child(pane)
 	else:
 		hinge.add_child(pane)
+
+
+func _emit_hatch_glass(surface: SurfaceTool, a: Vector3, b: Vector3,
+		c: Vector3, d: Vector3, lower: Color, sky: Color) -> void:
+	var rows := PackedFloat32Array([0.0, 0.354, 0.384, 0.503, 0.533,
+		0.651, 0.681, 0.799, 0.829, 1.0])
+	for row in range(rows.size() - 1):
+		var t := rows[row]
+		var u := rows[row + 1]
+		var e := a.lerp(d, t)
+		var f := b.lerp(c, t)
+		var g := b.lerp(c, u)
+		var h := a.lerp(d, u)
+		var is_trace := row % 2 == 1
+		var near := lower.lerp(sky, t)
+		var far := lower.lerp(sky, u)
+		if is_trace:
+			var metal := Color(0.66, 0.49, 0.35)
+			near = near.lerp(Color(metal, near.a), 0.48)
+			far = far.lerp(Color(metal, far.a), 0.48)
+		var points := [e, f, g, e, g, h]
+		for i in 6:
+			surface.set_color(near if i in [0, 1, 3] else far)
+			surface.add_vertex(points[i])
 
 
 func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
