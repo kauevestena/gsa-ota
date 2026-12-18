@@ -49,6 +49,10 @@ grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS "$evidence/story-briefing.log"
 run hist-11-cloud-grid.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_cloud_grid_smoke.gd -- "$spec/fixtures/hist-11-sector-cloud-grid/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_CLOUD_GRID_PASS 8 boundaries, 4 coverage and density cases' "$evidence/hist-11-cloud-grid.log"
+run hist-11-cloud-planes.log "$godot" --headless --path "$root/game" \
+  --script res://tests/hist_11_cloud_planes_smoke.gd -- \
+  "$spec/fixtures/hist-11-sector-cloud-planes/0.1.0" "$spec/fixtures/hist-11-sector-geometry/0.1.0"
+grep -Fxq 'GSA_OTA_HIST11_CLOUD_PLANES_PASS 4 original-rule shared fixtures' "$evidence/hist-11-cloud-planes.log"
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"
