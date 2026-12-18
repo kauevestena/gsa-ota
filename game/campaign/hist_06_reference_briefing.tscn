@@ -21,9 +21,9 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Content" type="VBoxContainer" parent="Center"]
-custom_minimum_size = Vector2(700, 0)
+custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 7
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -59,7 +59,13 @@ text = "The Office uses protected LiDAR from the calibrated rack. At least 90% o
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
-text = "Use at least five valid returns on each of three independent check plates. Each plate must meet 0.20 m vertical RMSE. Compare the two adjacent height differences with their references: RMSE of those errors must be 0.10 m or less."
+text = "Check all three independent plates separately. Each plate needs valid returns and vertical RMSE of 0.20 m or less."
+
+[node name="RelativeHeight" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Separate height-difference check: average at least five distinct valid returns per plate. Compare the two signed adjacent differences with their references: RMSE must be 0.10 m or less. Four good returns can pass a plate’s own check, but cannot supply a height."
 
 [node name="Limit" type="Label" parent="Center/Content"]
 layout_mode = 2

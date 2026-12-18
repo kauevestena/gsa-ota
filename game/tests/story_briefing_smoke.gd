@@ -654,7 +654,10 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 		"Objective": ["200 m", "Kombi LiDAR", "no GNSS fixes"],
 		"Acquisition": ["both orange portal platforms", "zero-velocity update at each", "blue central platform"],
 		"Coverage": ["protected LiDAR", "90% of useful 2 m grid cells", "Mean density must also reach 5 returns per m²"],
-		"Vertical": ["five valid returns on each of three", "0.20 m vertical RMSE", "with their references", "0.10 m or less"],
+		"Vertical": ["three independent plates separately", "needs valid returns", "vertical RMSE of 0.20 m or less"],
+		"RelativeHeight": ["Separate height-difference check", "at least five distinct valid returns",
+			"two signed adjacent differences", "with their references", "0.10 m or less",
+			"Four good returns can pass a plate’s own check", "cannot supply a height"],
 		"Limit": ["does not start a job, grant a Kombi, or unlock the tunnel"],
 	}
 	for name: String in expected:
@@ -662,6 +665,9 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 			if not card.get_node(name).text.contains(phrase):
 				_fail("Missing original tunnel requirement: " + phrase)
 				return false
+	if card.get_node("Vertical").text.contains("five"):
+		_fail("The five-return requirement belongs only to the relative height estimate")
+		return false
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
 				or node is BaseButton and node.name != "Back":
@@ -675,6 +681,7 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 		_fail("The tunnel reference changed save files")
 		return false
 	print("GSA_OTA_HIST06_REFERENCE_BRIEF_PASS")
+	print("GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS")
 	return true
 
 
