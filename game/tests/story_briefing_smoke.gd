@@ -919,6 +919,48 @@ func _verify_finale_briefing(close: Key) -> bool:
 			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
 				_fail("Clipped finale Office practice")
 				return false
+	await _tap(KEY_TAB)
+	if not office.get_node("GridPractice").has_focus():
+		_fail("Cloud grid drill is not reachable from the Office keyboard route")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_11_grid_practice.tscn"):
+		_fail("Office cloud grid did not open")
+		return false
+	var grid := current_scene.get_node("Center/Content")
+	if not grid.get_node("Back").has_focus():
+		_fail("Cloud grid did not focus Back")
+		return false
+	for witness: Array in [["Missing", "57/64", "fail", "20.00000", "pass"],
+			["Thin", "58/64", "pass", "19.99375", "fail"]]:
+		await _tap(KEY_TAB)
+		var focus := root.gui_get_focus_owner()
+		if focus == null or focus.name != witness[0]:
+			_fail("Unexpected cloud-grid example focus")
+			return false
+		await _tap(KEY_ENTER)
+		var coverage: String = grid.get_node("Coverage").text
+		var density: String = grid.get_node("Density").text
+		if not coverage.contains(witness[1]) or not coverage.contains("(" + witness[2]) \
+				or not density.contains(witness[3]) or not density.contains("(" + witness[4]):
+			_fail("Coverage and density were conflated in the cloud-grid drill")
+			return false
+		for node: Control in grid.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped cloud-grid practice")
+				return false
+		if DisplayServer.get_name() != "headless":
+			var capture := OS.get_environment("GSA_OTA_FINALE_GRID_REVIEW")
+			if not capture.is_empty():
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(capture.path_join("%s.png" % witness[0])) != OK:
+					_fail("Cloud-grid practice screenshot failed")
+					return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for("res://campaign/hist_11_office_practice.tscn") or \
+			not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Cloud-grid practice did not restore Office focus")
+		return false
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(FINALE_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Office practice did not restore the briefing")
@@ -934,6 +976,7 @@ func _verify_finale_briefing(close: Key) -> bool:
 	print("GSA_OTA_HIST11_PAD_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS")
 	print("GSA_OTA_HIST11_OFFICE_PRACTICE_PASS")
+	print("GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS")
 	return true
 
 
