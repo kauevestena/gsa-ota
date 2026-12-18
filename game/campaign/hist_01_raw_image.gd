@@ -9,7 +9,7 @@ const FOV_Y_DEG := 57.0
 const MOUNT_HEIGHT_M := 1.45
 const PROFILE := "ota-hist01-pinhole-v1"
 
-# At most two RGB8/RGBA8 encodings per live roll. Every capture still
+# At most three RGB8/RGBA8 encodings per live roll. Every capture still
 # supplies its rendered pixels, own metadata and full logical byte charge.
 class RecentEncoding:
 	var _pixels := PackedByteArray()
@@ -20,6 +20,10 @@ class RecentEncoding:
 	var _prior_format := -1
 	var _prior_bytes := PackedByteArray()
 	var _prior_digest := ""
+	var _older_pixels := PackedByteArray()
+	var _older_format := -1
+	var _older_bytes := PackedByteArray()
+	var _older_digest := ""
 
 
 var _png := PackedByteArray()
@@ -67,12 +71,17 @@ static func from_render(image: Image, captured_pose: Transform3D,
 	var bytes: PackedByteArray
 	var hex: String
 	var current_match := can_reuse and format == recent._format and pixels == recent._pixels
+	var prior_match := not current_match and can_reuse and format == recent._prior_format \
+		and pixels == recent._prior_pixels
 	if current_match:
 		bytes = recent._bytes
 		hex = recent._digest
-	elif can_reuse and format == recent._prior_format and pixels == recent._prior_pixels:
+	elif prior_match:
 		bytes = recent._prior_bytes
 		hex = recent._prior_digest
+	elif can_reuse and format == recent._older_format and pixels == recent._older_pixels:
+		bytes = recent._older_bytes
+		hex = recent._older_digest
 	else:
 		bytes = image.save_png_to_buffer()
 		var digest := HashingContext.new()
@@ -81,6 +90,12 @@ static func from_render(image: Image, captured_pose: Transform3D,
 			return null
 		hex = digest.finish().hex_encode()
 	if can_reuse and not current_match:
+		# Promote an older hit without duplicating it in the third slot.
+		if not prior_match:
+			recent._older_pixels = recent._prior_pixels
+			recent._older_format = recent._prior_format
+			recent._older_bytes = recent._prior_bytes
+			recent._older_digest = recent._prior_digest
 		recent._prior_pixels = recent._pixels
 		recent._prior_format = recent._format
 		recent._prior_bytes = recent._bytes

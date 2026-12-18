@@ -54,6 +54,10 @@ func _run() -> void:
 			_fail("Alternating retakes must keep two exact inputs and logical PNG charges")
 			return
 		print("GSA_OTA_HIST01_ALTERNATING_ENCODING_PASS 2")
+		if not _three_view_encoding_witness():
+			_fail("Three-view retakes must preserve bytes and charges without retaining a fourth image")
+			return
+		print("GSA_OTA_HIST01_THREE_VIEW_ENCODING_PASS 3")
 		if not _capacity_witness():
 			_fail("A full camera roll modified/evicted an observation")
 			return
@@ -900,6 +904,42 @@ func _alternating_encoding_witness() -> bool:
 		counter += 1
 	return roll.capture_count() == sequence.size() and roll.snapshot_at(0).png == png_a \
 		and roll.snapshot_at(1).png == png_b and Roll.new()._recent_encoding._pixels.is_empty()
+
+
+func _three_view_encoding_witness() -> bool:
+	var roll := Roll.new()
+	var cache := roll._recent_encoding
+	var pictures: Array[Image] = []
+	var pngs: Array[PackedByteArray] = []
+	for key in 4:
+		var image := Image.create(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGBA8)
+		image.fill(Color("#784939"))
+		image.set_pixel(320, 180, Color8(36 + key * 23, 72, 54))
+		pictures.append(image)
+		pngs.append(image.save_png_to_buffer())
+	var timeline := [0, 1, 2, 0, 1, 2, 1, 3]
+	var want := [[0], [1, 0], [2, 1, 0], [0, 2, 1], [1, 0, 2], [2, 1, 0], [1, 2, 0], [3, 1, 2]]
+	var bytes := 0
+	for i in timeline.size():
+		var key: int = timeline[i]
+		var pose := Sensor.optical_pose(Vector3(20.0, 0.0, 0.0), 0.0, (key - 1.0) * 15.0)
+		var trigger := Time.get_ticks_usec()
+		if roll.append_render(pictures[key], pose, "facade_01", trigger) != "captured":
+			return false
+		var record := roll.snapshot_at(i)
+		bytes += pngs[key].size()
+		if record.png != pngs[key] or record.metadata.capture_id != "hist01-capture-%04d" % (i + 1) \
+				or record.metadata.pose != Sensor.pose_in_enu(pose) or record.metadata.trigger_monotonic_usec != trigger \
+				or roll._png_bytes != bytes:
+			return false
+		var old := [cache._bytes, cache._prior_bytes, cache._older_bytes]
+		for lane in old.size():
+			if lane >= want[i].size():
+				if not old[lane].is_empty():
+					return false
+			elif old[lane] != pngs[want[i][lane]]:
+				return false
+	return roll.snapshot_at(0).png == pngs[0] and Roll.new()._recent_encoding._older_pixels.is_empty()
 
 
 func _capacity_witness() -> bool:
