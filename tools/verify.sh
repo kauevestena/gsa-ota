@@ -66,6 +66,7 @@ run hist-01-optics.log "$godot" --headless --path "$root/game" --script res://te
 grep -Fxq GSA_OTA_HIST01_OPTICAL_POSE_PASS "$evidence/hist-01-optics.log"
 grep -Fxq GSA_OTA_HIST01_PITCH_PROJECTION_PASS "$evidence/hist-01-optics.log"
 grep -Fxq GSA_OTA_HIST01_EXACT_RETAKE_ENCODING_PASS "$evidence/hist-01-optics.log"
+grep -Fxq 'GSA_OTA_HIST01_ALTERNATING_ENCODING_PASS 2' "$evidence/hist-01-optics.log"
 run hist-01-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_photo_support_smoke.gd
 grep -Fxq GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS "$evidence/hist-01-support.log"
 grep -Fxq GSA_OTA_HIST01_REVIEW_CALIBRATION_PASS "$evidence/hist-01-support.log"
