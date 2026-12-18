@@ -16,6 +16,8 @@ var geometry_preview: Callable
 var _batch := 0
 var _photo := 0
 var _records: Array = []
+# Only the displayed verified raw record is held; the preview copies before masking.
+var _visible_pixels: Image
 var _digest := ""
 var _measurement: Dictionary = {}
 var _cached_rgb: Dictionary = {}
@@ -40,6 +42,7 @@ func _ready() -> void:
 
 
 func open_local(require_verified: bool = false, from_office: bool = false) -> bool:
+	_visible_pixels = null
 	_clear_rgb_revisits()
 	_clear_mask_draft()
 	_from_office = from_office
@@ -76,6 +79,7 @@ func route_key(event: InputEventKey) -> void:
 		_clear_rgb_revisits()
 		_excluded_by_digest.clear()
 		_digest = ""
+		_visible_pixels = null
 		$Image.texture = null
 		hide()
 	elif event.physical_keycode == KEY_BACKSPACE and _from_office and not $RGBPanel.visible:
@@ -92,7 +96,7 @@ func route_key(event: InputEventKey) -> void:
 		$ReviewStatus.show()
 	elif event.physical_keycode == KEY_M and not $RGBPanel.visible:
 		if not _digest.is_empty() and _photo >= 0 and _photo < _records.size() and $Image.texture != null:
-			$MaskPreview.begin_preview(_records[_photo], $Image.texture, _from_office)
+			$MaskPreview.begin_preview(_records[_photo], $Image.texture, _from_office, _visible_pixels)
 	elif event.physical_keycode == KEY_I:
 		if $RGBPanel.visible:
 			_hide_rgb()
@@ -381,6 +385,7 @@ func _select_batch(index: int) -> void:
 	if stored.status != "verified":
 		_records.clear()
 		_digest = ""
+		_visible_pixels = null
 		$Image.texture = null
 		$Batch.text = "Copy %02d · unreadable" % _slots[index]
 		$Caption.text = "Copy unreadable. Files left unchanged."
@@ -392,6 +397,7 @@ func _select_batch(index: int) -> void:
 
 
 func _show_photo(index: int) -> void:
+	_visible_pixels = null
 	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
 	_photo = index
@@ -403,6 +409,8 @@ func _show_photo(index: int) -> void:
 		_update_selection()
 		return
 	$Image.texture = ImageTexture.create_from_image(pixels)
+	if _from_office:
+		_visible_pixels = pixels
 	var metadata: Dictionary = entry.metadata
 	$Batch.text = "Copy %02d · %s · photo %d / %d" % [_slots[_batch], _digest.left(10), index + 1, _records.size()]
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))

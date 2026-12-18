@@ -16,11 +16,16 @@ var _allow_keep := false
 var _applied_bounds := Rect2i()
 
 
-func begin_preview(entry: Dictionary, raw_texture: Texture2D, allow_keep: bool = false) -> bool:
-	var source := Image.new()
-	if entry.metadata.source != "simulation_scene_renderer" \
-			or source.load_png_from_buffer(entry.png) != OK or source.get_size() != Sensor.IMAGE_SIZE \
-			or source.get_format() not in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
+func begin_preview(entry: Dictionary, raw_texture: Texture2D, allow_keep: bool = false,
+		displayed_pixels: Image = null) -> bool:
+	if entry.metadata.source != "simulation_scene_renderer":
+		return false
+	var source := displayed_pixels
+	if source == null:
+		source = Image.new()
+		if source.load_png_from_buffer(entry.png) != OK:
+			return false
+	if source.get_size() != Sensor.IMAGE_SIZE or source.get_format() not in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]:
 		return false
 	_source = source
 	_cursor = Sensor.IMAGE_SIZE / 2
