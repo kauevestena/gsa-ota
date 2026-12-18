@@ -47,6 +47,14 @@ func _run() -> void:
 		return
 
 	await _tap(KEY_SPACE)
+	var opened_texture: Texture2D = desk.get_node("Image").texture
+	var opened_pixels: Image = desk.get("_visible_pixels")
+	desk._show_photo(0)
+	if opened_pixels == null or opened_texture == null \
+			or not is_same(desk.get_node("Image").texture, opened_texture) \
+			or not is_same(desk.get("_visible_pixels"), opened_pixels):
+		_fail("Revisited Office raw photo did not reuse its verified image")
+		return
 	if not desk.visible or not await _keep(desk, true, raw) or not await _check_raw_rgb(desk, raw, true) \
 			or not await _tray(desk, raw, true):
 		_fail("Office draft changed protected raw RGB or did not render the expected mask")
@@ -78,6 +86,7 @@ func _run() -> void:
 	await _tap(KEY_UP)
 	var other := Image.new()
 	if other.load_png_from_buffer(first.records[0].png) != OK \
+			or is_same(desk.get_node("Image").texture, opened_texture) \
 			or not desk.get("_mask_draft").is_empty() or not await _check_raw_rgb(desk, other, true) \
 			or not await _tray(desk, other, false):
 		_fail("Draft or raw RGB crossed a verified copy boundary at a repeated ID")
@@ -93,8 +102,8 @@ func _run() -> void:
 		return
 	await _tap(KEY_O)
 	await _tap(KEY_O)
-	if not desk.visible or not desk.get("_mask_draft").is_empty() or not await _keep(desk, false, raw) \
-			or not await _check_raw_rgb(desk, raw, false):
+	if not desk.visible or not desk.get("_mask_draft").is_empty() or not desk.get("_raw_revisits").is_empty() \
+			or not await _keep(desk, false, raw) or not await _check_raw_rgb(desk, raw, false):
 		_fail("Standard gallery acquired Office-only state or changed its RGB fallback")
 		return
 	await _tap(KEY_ESCAPE)
@@ -103,8 +112,9 @@ func _run() -> void:
 		_fail("Office entry resurrected a closed draft")
 		return
 	await _tap(KEY_O)
-	if desk.get("_visible_pixels") != null:
-		_fail("Closing the Office gallery must release its source image")
+	if desk.get("_visible_pixels") != null or not desk.get("_raw_revisits").is_empty() \
+			or not desk.get("_raw_recent").is_empty():
+		_fail("Closing the Office gallery must release its sources and revisit entries")
 		return
 	if Store.slots() != [1, 2] or Store.load_slot(1).records != first.records \
 			or Store.load_slot(2).records != second.records \
@@ -116,6 +126,7 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS")
+	print("GSA_OTA_HIST01_OFFICE_RAW_REVISIT_PASS")
 	quit()
 
 
