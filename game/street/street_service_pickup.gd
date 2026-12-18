@@ -118,10 +118,19 @@ func _pickup_body() -> void:
 			var b := _profile(sections, zb)
 			var top_a := Vector3(a.x * side, a.y, za)
 			var top_b := Vector3(b.x * side, b.y, zb)
-			var mid_a := Vector3(a.x * side, 0.08, za)
-			var mid_b := Vector3(b.x * side, 0.08, zb)
-			_quad(mid_a, mid_b, top_b, top_a, OCHRE, outward)
-			_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, LOWER_COAT, outward)
+			var flare_a := _fender_press(za)
+			var flare_b := _fender_press(zb)
+			var mid_a := Vector3((a.x + 0.016 * flare_a) * side, 0.08 + 0.052 * flare_a, za)
+			var mid_b := Vector3((b.x + 0.016 * flare_b) * side, 0.08 + 0.052 * flare_b, zb)
+			if maxf(flare_a, flare_b) > 0.0:
+				_tinted_quad([mid_a, mid_b, top_b, top_a], PackedColorArray([
+					OCHRE.lightened(0.30 * flare_a), OCHRE.lightened(0.30 * flare_b), OCHRE, OCHRE]), outward)
+				_tinted_quad([_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a],
+					PackedColorArray([LOWER_COAT, LOWER_COAT,
+						LOWER_COAT.darkened(0.27 * flare_b), LOWER_COAT.darkened(0.27 * flare_a)]), outward)
+			else:
+				_quad(mid_a, mid_b, top_b, top_a, OCHRE, outward)
+				_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, LOWER_COAT, outward)
 		_quad(Vector3(side * 0.869, 0.056, -0.68), Vector3(side * 0.869, 0.056, 0.24),
 			Vector3(side * 0.869, 0.087, 0.24), Vector3(side * 0.869, 0.087, -0.68), TRIM, outward)
 		_quad(Vector3(side * 0.869, 0.087, 0.203), Vector3(side * 0.869, 0.087, 0.227),
@@ -135,6 +144,13 @@ func _pickup_body() -> void:
 	_pickup_bonnet(sections)
 	_quad(Vector3(-0.72, -0.247, -1.86), Vector3(0.72, -0.247, -1.86),
 		Vector3(0.72, -0.247, 1.94), Vector3(-0.72, -0.247, 1.94), TRIM, Vector3.DOWN)
+
+
+# Lift and round the existing middle crease around the tires. The
+# outer belt, tire-cut edge and triangle count remain stock.
+func _fender_press(z: float) -> float:
+	var distance := minf(absf(z - AXLES[0]), absf(z - AXLES[1]))
+	return 1.0 - smoothstep(0.0, 0.52, distance)
 
 
 func _pickup_bonnet(sections: PackedVector3Array) -> void:

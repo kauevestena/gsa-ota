@@ -161,6 +161,30 @@ func _verify_pickup_wipers(pickup: StaticBody3D) -> bool:
 	return true
 
 
+func _verify_pickup_fender_press(mesh: ArrayMesh) -> bool:
+	var faces: PackedVector3Array = mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for side: float in [-1.0, 1.0]:
+		for axle: float in [-1.2, 1.2]:
+			var edge_x := lerpf(0.835, 0.864, 0.66 / 1.13) if axle < 0.0 else 0.866
+			var press := Vector3(side * (edge_x + 0.016), 0.132, axle)
+			var cut := Vector3(side * (edge_x - 0.028), 0.037, axle)
+			var shoulder := Vector3(side * edge_x,
+				lerpf(0.244, 0.272, 0.66 / 1.13) if axle < 0.0 else 0.247, axle)
+			var witnessed := [false, false, false]
+			for point in faces:
+				if point.distance_squared_to(press) < 1e-9:
+					witnessed[0] = true
+				if point.distance_squared_to(cut) < 1e-9:
+					witnessed[1] = true
+				if point.distance_squared_to(shoulder) < 1e-9:
+					witnessed[2] = true
+			if not witnessed.all(func(yes: bool) -> bool: return yes):
+				_fail("The raised fender section changed an original tire opening or belt: %s" % [witnessed])
+				return false
+	print("GSA_OTA_DEPOT_PICKUP_FENDER_PRESS_PASS")
+	return true
+
+
 func _verify_rebuilt_body(original: StaticBody3D) -> bool:
 	var rebuilt := Pickup.new().make_pickup()
 	var original_mesh := original.get_node("ServicePickupBody") as MeshInstance3D
@@ -214,7 +238,7 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 	if low > -0.02 or rail - low < 0.26 or roof_extent > 0.39:
 		_fail("The pickup must have an open depressed bed and independent short cab: %s" % [Vector3(low, rail, roof_extent)])
 		return false
-	if not _verify_cab_guard(faces) or not _verify_wheel_tubs(faces):
+	if not _verify_cab_guard(faces) or not _verify_wheel_tubs(faces) or not _verify_pickup_fender_press(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_tool_chest(meshes[0].mesh as ArrayMesh) or not _verify_chest_catches(meshes[0].mesh as ArrayMesh) or not _verify_stamped_tailgate(meshes[0].mesh as ArrayMesh):
 		return false
