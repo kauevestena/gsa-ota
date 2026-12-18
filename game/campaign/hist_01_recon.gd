@@ -54,6 +54,7 @@ var _review_geometry_digest := ""
 var _review_geometry_by_id: Dictionary = {}
 var _viewing := -1
 var _pair_reference := -1
+var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
@@ -179,7 +180,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif event.physical_keycode == KEY_P:
 				_compare_photo_key()
 			elif event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
-				_pair_reference = -1
+				_clear_pair_reference()
 				_photo_preview.hide()
 			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
 				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
@@ -528,16 +529,28 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	_photo_preview.show()
 
 
+func _clear_pair_reference() -> void:
+	_pair_reference = -1
+	_pair_reference_texture = null
+
+
 func _compare_photo_key() -> void:
-	if _pair_reference < 0 or _pair_reference == _viewing:
-		_pair_reference = _viewing if _pair_reference < 0 else -1
+	var current: Texture2D = $HUD/PhotoPreview/Image.texture
+	if _pair_reference == _viewing:
+		_clear_pair_reference()
+		_update_photo_footer()
+		return
+	if _pair_reference < 0:
+		# The live roll is append-only, so retain just this already
+		# rendered reference until it is unpinned or the preview closes.
+		if current != null:
+			_pair_reference = _viewing
+			_pair_reference_texture = current
 		_update_photo_footer()
 		return
 	var reference := _roll.metadata_at(_pair_reference)
 	var comparison := _roll.metadata_at(_viewing)
-	var ref_image := _roll.image_at(_pair_reference)
-	var current: Texture2D = $HUD/PhotoPreview/Image.texture
-	if reference.is_empty() or comparison.is_empty() or ref_image == null or current == null:
+	if reference.is_empty() or comparison.is_empty() or _pair_reference_texture == null or current == null:
 		return
 	var origin_a: Array = reference.pose.origin_enu_m
 	var origin_b: Array = comparison.pose.origin_enu_m
@@ -547,7 +560,7 @@ func _compare_photo_key() -> void:
 	var separation := sqrt(east * east + north * north + up * up)
 	$HUD/PhotoPair/ReferenceId.text = "Reference photo #%s" % reference.capture_id.right(4)
 	$HUD/PhotoPair/CompareId.text = "Compared photo #%s" % comparison.capture_id.right(4)
-	$HUD/PhotoPair/ReferenceImage.texture = ImageTexture.create_from_image(ref_image)
+	$HUD/PhotoPair/ReferenceImage.texture = _pair_reference_texture
 	$HUD/PhotoPair/CompareImage.texture = current
 	$HUD/PhotoPair/Separation.text = "Simulated optical-center separation: %.3f m" % separation
 	$HUD/PhotoPair/Displacement.text = "Compared minus reference:  E %+.3f m    N %+.3f m    U %+.3f m" % [

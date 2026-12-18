@@ -256,6 +256,7 @@ func _run() -> void:
 		_fail("A forced scene exit left the paired view's viewport lease active")
 		return
 	print("GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south")
+	print("GSA_OTA_HIST01_PAIR_REFERENCE_REUSE_PASS")
 	print("GSA_OTA_HIST01_PAIR_RENDER_SCOPE_PASS")
 	quit()
 
@@ -285,11 +286,15 @@ func _native_pair_compare(preview: Control) -> bool:
 	await _tap(KEY_P)
 	if pair.visible or not preview.get_node("Footer").text.contains("set pair reference"):
 		return false
+	var ref_texture: Texture2D = preview.get_node("Image").texture
 	await _tap(KEY_P)
+	if current_scene.get("_pair_reference_texture") != ref_texture:
+		return false
 	await _tap(KEY_RIGHT)
 	var expected_preview := await _rendered_pixels()
 	await _tap(KEY_P)
 	if not root.disable_3d or not await _paired_pixels_and_coverage(pair) \
+			or pair.get_node("ReferenceImage").texture != ref_texture \
 			or not _pair_images(pair, reference, aimed) or reference.png == aimed.png \
 			or reference.metadata.pose.origin_enu_m != aimed.metadata.pose.origin_enu_m \
 			or pair.get_node("Separation").text != "Simulated optical-center separation: 0.000 m" \
@@ -308,6 +313,7 @@ func _native_pair_compare(preview: Control) -> bool:
 	await _tap(KEY_P)
 	var signed := "E +0.000 m    N %+.3f m    U +0.000 m" % -displacement_m
 	if not _pair_images(pair, reference, translated) \
+			or pair.get_node("ReferenceImage").texture != ref_texture \
 			or not pair.get_node("Displacement").text.ends_with(signed) \
 			or pair.get_node("Separation").text != ("Simulated optical-center separation: %.3f m" % displacement_m) \
 			or not pair.get_node("Meaning").text.begins_with("Different optical centers"):
@@ -318,7 +324,12 @@ func _native_pair_compare(preview: Control) -> bool:
 	await _tap(KEY_ESCAPE)
 	var first_revealed := await _rendered_pixels()
 	await _tap(KEY_R)
-	if pair.visible or not root.disable_3d or not preview.get_node("Footer").text.contains("set pair reference"):
+	if pair.visible or not root.disable_3d or not preview.get_node("Footer").text.contains("set pair reference") \
+			or current_scene.get("_pair_reference_texture") != null:
+		return false
+	await _tap(KEY_P)
+	await _tap(KEY_P)
+	if current_scene.get("_pair_reference_texture") != null:
 		return false
 	await _tap(KEY_ESCAPE)
 	if root.disable_3d or await _rendered_pixels() != first_revealed:
