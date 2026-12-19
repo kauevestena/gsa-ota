@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 682976
-const FLEET_BANK_PACKED_SIZE := 54663
-const FLEET_BANK_SHA256 := "226e57de5b1144e3b3fafc3ac1c530c308c162c4aaf8d23e655afc8321fe9611"
+const FLEET_BANK_PACKED_SIZE := 54670
+const FLEET_BANK_SHA256 := "893ef83c525abd6aab7ae021f942c70256fc456c86c44265121c7cda4ea006ad"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1312,7 +1312,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
 				Color("#b2814e"), Vector3.FORWARD)
 		if wagon:
-			_wagon_tail_stack(side, rear)
+			_wagon_tail_stack(side, rear, engraved_wagon)
 		elif delivery:
 			_delivery_tail_stack(side)
 		else:
@@ -1497,7 +1497,7 @@ func _bumper_return(a: Vector3, b: Vector3, edge_a: Vector2, edge_b: Vector2,
 		b + Vector3.UP * edge_b.y, a + Vector3.UP * edge_a.y, tint, facing)
 
 
-func _wagon_tail_stack(side: float, rear: float) -> void:
+func _wagon_tail_stack(side: float, rear: float, shaded: bool) -> void:
 	# Upright framing at the sides of the liftgate distinguishes the wagon
 	# from the other cars' lower rear clusters. The lens backs are painted
 	# onto the same opaque surface; nothing glows on the parked prop.
@@ -1505,11 +1505,30 @@ func _wagon_tail_stack(side: float, rear: float) -> void:
 	_quad(Vector3(side * 0.521, -0.022, base), Vector3(side * 0.751, -0.022, base),
 		Vector3(side * 0.737, 0.207, base), Vector3(side * 0.538, 0.207, base), TRIM, Vector3.BACK)
 	var lens_z := rear + 0.006
+	if shaded:
+		# Tinted glass seats the three original lenses in the opaque
+		# housing. Keep the corners and all signals on the same planes.
+		_wagon_lens_gradient(side, 0.536, 0.736, 0.536, 0.736, -0.008, 0.030, lens_z, Color("#c7bd9f"))
+		_wagon_lens_gradient(side, 0.540, 0.732, 0.540, 0.732, 0.036, 0.084, lens_z, Color("#ce884c"))
+		_wagon_lens_gradient(side, 0.543, 0.728, 0.550, 0.724, 0.090, 0.193, lens_z, Color("#ad4238"))
+		return
 	_flat_panel(side * 0.536, side * 0.736, -0.008, 0.030, lens_z, Color("#c7bd9f"), Vector3.BACK)
 	_flat_panel(side * 0.540, side * 0.732, 0.036, 0.084, lens_z, Color("#ce884c"), Vector3.BACK)
 	_quad(Vector3(side * 0.543, 0.090, lens_z), Vector3(side * 0.728, 0.090, lens_z),
 		Vector3(side * 0.724, 0.193, lens_z), Vector3(side * 0.550, 0.193, lens_z),
 		Color("#ad4238"), Vector3.BACK)
+
+
+
+func _wagon_lens_gradient(side: float, low_in: float, low_out: float, high_in: float, high_out: float,
+		lower: float, upper: float, z: float, tone: Color) -> void:
+	# Emit the same corners and order as the flat lenses.
+	var a := Vector3(side * low_in, lower, z)
+	var b := Vector3(side * low_out, lower, z)
+	var c := Vector3(side * high_out, upper, z)
+	var d := Vector3(side * high_in, upper, z)
+	_tinted_quad([a, b, c, d], PackedColorArray([tone.darkened(0.16), tone.darkened(0.16),
+		tone.lightened(0.13), tone.lightened(0.13)]), Vector3.BACK)
 
 
 func _delivery_rubber_guard(side: float) -> void:
