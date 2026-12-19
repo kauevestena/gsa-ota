@@ -52,6 +52,7 @@ var _photo_support := PhotoSupport.new()
 var _support_receipts: Dictionary = {}
 var _review_geometry_digest := ""
 var _review_geometry_by_id: Dictionary = {}
+var _review_geometry_by_lens_pose: Dictionary = {}
 var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
 var _prior_preview_index := -1
@@ -282,15 +283,29 @@ func _project_review_selection(verified_digest: String, metadata: Array[Dictiona
 	if verified_digest != _review_geometry_digest:
 		_review_geometry_digest = verified_digest
 		_review_geometry_by_id.clear()
+		_review_geometry_by_lens_pose.clear()
 	var receipts: Array[Dictionary] = []
 	var visible: Dictionary = {}
 	for item: Dictionary in metadata:
 		var id: String = item.capture_id
 		var geometry: Dictionary = _review_geometry_by_id.get(id, {})
 		if geometry.is_empty():
-			geometry = _project_review_photo(item)
-			if geometry.is_empty():
+			if item.get("camera_profile") != RawImage.PROFILE:
 				return {}
+			# At a stationary retake, only the validated lens and pose drive
+			# the geometry. Keep their facts in this batch; a photo retains
+			# its own ID, custody, mask, and quality result.
+			var key := var_to_bytes([item.pose, item.intrinsics_px])
+			var matched: Dictionary = _review_geometry_by_lens_pose.get(key, {})
+			if matched.is_empty():
+				geometry = _project_review_photo(item)
+				if geometry.is_empty():
+					return {}
+				_review_geometry_by_lens_pose[key] = geometry
+			else:
+				var receipt: Dictionary = matched.receipt.duplicate()
+				receipt.capture_id = id
+				geometry = {"receipt": receipt, "visible": matched.visible}
 			_review_geometry_by_id[id] = geometry
 		receipts.append(geometry.receipt)
 		for face: Dictionary in geometry.visible:
