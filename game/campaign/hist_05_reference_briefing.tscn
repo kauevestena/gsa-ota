@@ -47,7 +47,7 @@ text = "Survey six blue bus-stop signs along the marked lanes in the Port (Porto
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
-text = "Initialize navigation before capture. Make six-face panoramas from separated positions from 10:00 until before 16:00 in game time. Offload the observations for Office review."
+text = "Initialize navigation, make six-face panoramas from separated positions (10:00 until before 16:00 in game time), and offload to Office. From acceptance: delivery is recommended within 30 game hours and expires after 36. The lane reopens daily; the deadline does not reset."
 
 [node name="Inventory" type="Label" parent="Center/Content"]
 layout_mode = 2

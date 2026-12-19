@@ -727,10 +727,21 @@ func _verify_bus_briefing(close: Key) -> bool:
 			or not card.get_node("Limit").text.contains("not the full corridor delivery"):
 		_fail("The original City Hall assignment or intermediate scope was lost")
 		return false
+	var clocks: String = card.get_node("Acquisition").text
+	if not clocks.contains("30 game hours") or not clocks.contains("expires after 36") \
+			or not clocks.contains("The lane reopens daily; the deadline does not reset"):
+		_fail("The original elapsed contract clock must be distinct from repeating lane hours")
+		return false
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
 				or node is BaseButton and node.name != "Back":
 			_fail("Clipped briefing or unexpected mission control: " + str(node.name))
+			return false
+	var capture := OS.get_environment("GSA_OTA_BUS_BRIEF_REVIEW")
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture) != OK:
+			_fail("Bus Corridor briefing screenshot failed")
 			return false
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
@@ -739,6 +750,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
 		_fail("The reference briefing changed save files")
 		return false
+	print("GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS")
 	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
 	return true
 
