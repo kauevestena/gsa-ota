@@ -18,8 +18,8 @@ static var _samples: Dictionary = {}
 const STREET_SOLE_HEIGHT := 0.068
 const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
 const SAMPLE_BANK_RAW_SIZE := 136664
-const SAMPLE_BANK_PACKED_SIZE := 27154
-const SAMPLE_BANK_SHA256 := "cb0a3216d2f8cddab4174257a082270accd92a50cc456c09d8aef103c5500996"
+const SAMPLE_BANK_PACKED_SIZE := 27273
+const SAMPLE_BANK_SHA256 := "c2dbc7c9c0ee5d7837ba3a16d3405cc4faabed29a3246b57350d4e0a65fe23b9"
 static var _sample_bank_checked := false
 static var _sample_bank: Array = []
 
@@ -115,6 +115,17 @@ static func _build_arrays(style: int, side: float, sole_height: float) -> Array:
 			var tint := colors[ring]
 			if ring == 4 or ring == 5:
 				tint = tint.lerp(sole, cut.w * maxf(0.0, -sin(angle)))
+			if style == 0:
+				# A dark rubber rand wraps the field boot's existing toe and
+				# heel. Keep the leather muted and the contact geometry intact.
+				var toe := smoothstep(0.10, 0.86, -sin(angle))
+				var heel := smoothstep(0.20, 0.89, sin(angle))
+				if ring == 4:
+					tint = tint.lerp(Color("#2e3028"), maxf(toe * 0.79, heel * 0.73))
+				elif ring == 5:
+					tint = tint.lerp(Color("#655347"), maxf(toe * 0.82, heel * 0.65))
+				elif ring == 6:
+					tint = tint.lerp(Color("#6a5847"), 0.66 + 0.10 * toe)
 			tint_row.append(tint)
 		positions.append(point_row)
 		tangents.append(tangent_row)
