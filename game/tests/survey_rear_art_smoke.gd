@@ -140,6 +140,14 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var points: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
 	var colors := surface[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := surface[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var paint := trim.material_override as StandardMaterial3D
+	if paint == null or paint.albedo_texture == null or uv.size() != points.size():
+		return _fail("The hatch garnish must stay in the existing opaque material")
+	var mask := paint.albedo_texture.get_image()
+	if mask == null or mask.get_pixel(4, 2) != Color.WHITE \
+			or mask.get_pixel(64, 29).r >= 0.80 or mask.get_pixel(10, 29) != Color.WHITE:
+		return _fail("Keep the charcoal hatch garnish inside a plain surround")
 	var panel_faces := 0
 	var body_green := Color(car.body_paint).lightened(0.15).to_html(false)
 	var lower_steel := Color(body_green).darkened(0.44)
@@ -153,9 +161,16 @@ func _verify_mesh(car: SurveyCar) -> bool:
 			var high := absf(point.y - 0.148) < 0.00001 and absf(point.z - 1.902) < 0.00001
 			on_panel = on_panel and at_side and (low or high)
 		if not on_panel:
+			for corner in 3:
+				if not uv[indices[i + corner]].is_equal_approx(SurveyCar.TAIL_PAINT_PLAIN):
+					return _fail("Apply the garnish only to the two hatch steel triangles")
 			continue
 		for corner in 3:
 			var index := indices[i + corner]
+			var expected_uv := Vector2(0.0 if points[index].x < 0.0 else 1.0,
+				1.0 if points[index].y < 0.0 else 0.0)
+			if not uv[index].is_equal_approx(expected_uv):
+				return _fail("The hatch garnish UVs must cover the original steel rectangle")
 			var expected := lower_steel if points[index].y < 0.0 else upper_steel
 			# ArrayMesh stores the surface's vertex colors as truncated UNORM8.
 			var expected_rgb := Vector3i(floori(expected.r * 255.0), floori(expected.g * 255.0), floori(expected.b * 255.0))
@@ -167,6 +182,7 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if panel_faces != 2:
 		return _fail("Keep the original two rear panel triangles")
 	print("GSA_OTA_SURVEY_REAR_STEEL_PASS")
+	print("GSA_OTA_SURVEY_TAIL_GARNISH_PASS")
 	var grip := 0
 	var bevel := 0
 	for i in range(0, indices.size(), 3):
