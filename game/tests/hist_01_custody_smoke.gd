@@ -83,6 +83,8 @@ func _restore_phase() -> bool:
 	print("GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS")
 	if not _verify_display_worker_boundary():
 		return false
+	if not _verify_gallery_decode_memo():
+		return false
 	if not _cpu_affinity_gate():
 		push_error("Linux CPU affinity would start duplicate work on a single core")
 		return false
@@ -244,6 +246,48 @@ func _verify_display_worker_boundary() -> bool:
 		return false
 	print("GSA_OTA_HIST01_BOUNDED_OFFLOAD_VALIDATION_PASS")
 	return DirAccess.remove_absolute(global) == OK
+
+
+func _verify_gallery_decode_memo() -> bool:
+	var root_path := FIXTURE + "/memo-vault"
+	var records := _fixture(91)
+	if Store.offload(records, root_path).status != "protected":
+		return false
+	var memo := Store.GalleryDecodeMemo.new()
+	var first := Store.load_slot(1, root_path, true, memo)
+	if first.status != "verified" or memo._pngs.size() != records.size():
+		return false
+	var path := root_path + ("/batch-01/raw-%s.bin" % first.digest)
+	var stored := FileAccess.get_file_as_bytes(path)
+	var image: PackedByteArray = first.first_image.get_data()
+	first.first_image.fill(Color.GREEN)
+	var again := Store.load_slot(1, root_path, true, memo)
+	if again.status != "verified" or again.records != records or again.first_image.get_data() != image:
+		return false
+	# Always re-read the file and its checksum, even with a warm memo.
+	var damaged := stored.slice(0, stored.size() - 1)
+	if not _put_bytes(path, damaged):
+		return false
+	var rejected := Store.load_slot(1, root_path, true, memo)
+	if rejected.status != "corrupt" or rejected.has("first_image") or FileAccess.get_file_as_bytes(path) != damaged:
+		return false
+	if not _put_bytes(path, stored):
+		return false
+	var restored := Store.load_slot(1, root_path, true, memo)
+	if restored.status != "verified" or restored.records != records or restored.first_image.get_data() != image:
+		return false
+	if Store.offload(_fixture(92), root_path).status != "protected":
+		return false
+	var different := Store.load_slot(2, root_path, true, memo)
+	if different.status != "verified" or different.digest == again.digest or memo._digest != different.digest:
+		return false
+	var too_large := PackedByteArray()
+	too_large.resize(Store.GalleryDecodeMemo.LIMIT + 1)
+	memo._remember("private-bound-check", [{"png": too_large}])
+	if not memo._pngs.is_empty() or not memo._digest.is_empty():
+		return false
+	print("GSA_OTA_HIST01_GALLERY_DECODE_MEMO_PASS")
+	return true
 
 
 func _put_bytes(path: String, bytes: PackedByteArray) -> bool:

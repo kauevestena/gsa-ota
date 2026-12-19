@@ -14,6 +14,30 @@ const PNG_HEADER := [137, 80, 78, 71, 13, 10, 26, 10]
 const PNG_END := [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
 
 
+# One scene-owned, bounded copy of the previously decoded input bytes.
+# Compare literal byte sequences before reusing a decoder verdict. Batch
+# and image SHA checks and metadata checks still run on every reopen.
+class GalleryDecodeMemo:
+	const LIMIT := 4 * 1024 * 1024
+	var _digest := ""
+	var _pngs: Array[PackedByteArray] = []
+
+	func clear() -> void:
+		_digest = ""
+		_pngs.clear()
+
+	func _remember(digest: String, records: Array) -> void:
+		var total := 0
+		for entry: Dictionary in records:
+			total += entry.png.size()
+		clear()
+		if total > LIMIT:
+			return
+		for entry: Dictionary in records:
+			_pngs.append(entry.png)
+		_digest = digest
+
+
 static func offload(records: Array, root: String = VAULT) -> Dictionary:
 	if records.is_empty():
 		return {"status": "empty"}
@@ -51,13 +75,13 @@ static func slots(root: String = VAULT) -> Array[int]:
 	return known
 
 
-static func load_slot(slot: int, root: String = VAULT, keep_first_image: bool = false) -> Dictionary:
+static func load_slot(slot: int, root: String = VAULT, keep_first_image: bool = false, memo: GalleryDecodeMemo = null) -> Dictionary:
 	if slot < 1 or slot > MAX_BATCHES:
 		return {"status": "missing"}
 	var folder := _slot_path(ProjectSettings.globalize_path(root), slot)
 	if not DirAccess.dir_exists_absolute(folder):
 		return {"status": "missing"}
-	return _read(folder, [], keep_first_image)
+	return _read(folder, [], keep_first_image, memo)
 
 
 static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String, validated: Array) -> Dictionary:
@@ -103,7 +127,7 @@ static func _same_protected_payload(folder: String, name: String, verified: Pack
 	return stream.get_buffer(verified.size()) == verified
 
 
-static func _read(folder: String, validated: Array = [], keep_first_image: bool = false) -> Dictionary:
+static func _read(folder: String, validated: Array = [], keep_first_image: bool = false, memo: GalleryDecodeMemo = null) -> Dictionary:
 	var names := DirAccess.get_files_at(folder)
 	if names.size() != 1:
 		return {"status": "corrupt"}
@@ -134,8 +158,13 @@ static func _read(folder: String, validated: Array = [], keep_first_image: bool 
 	var first: Array[Image] = []
 	if keep_first_image:
 		first.resize(1)
-	if not _valid_records(body.records, validated, first):
+	var prior: Array[PackedByteArray] = []
+	if keep_first_image and memo != null and expected == memo._digest and memo._pngs.size() == body.records.size():
+		prior = memo._pngs
+	if not _valid_records(body.records, validated, first, false, prior):
 		return {"status": "corrupt"}
+	if keep_first_image and memo != null:
+		memo._remember(expected, body.records)
 	var result := {"status": "verified", "digest": expected, "records": body.records}
 	if keep_first_image:
 		result.first_image = first[0]
@@ -143,7 +172,8 @@ static func _read(folder: String, validated: Array = [], keep_first_image: bool 
 
 
 static func _valid_records(records: Array, validated: Array = [], first: Array[Image] = [],
-		allow_offload_workers := false) -> bool:
+		allow_offload_workers := false,
+		prior_decoded: Array[PackedByteArray] = []) -> bool:
 	if records.is_empty() or records.size() > Roll.MAX_CAPTURES \
 			or (not validated.is_empty() and records.size() != validated.size()):
 		return false
@@ -174,9 +204,11 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 			if claimed is String and hashed_pngs.has(claimed) and png == hashed_pngs[claimed]:
 				image_digest = claimed
 			else:
-				if parallel:
+				var first_needed := i == 0 and not first.is_empty()
+				var already_decoded := not first_needed and not prior_decoded.is_empty() and png == prior_decoded[i]
+				if not already_decoded and parallel:
 					candidates.append(png)
-				else:
+				elif not already_decoded:
 					var pixels := _verified_png_image(png)
 					if pixels == null:
 						return false
