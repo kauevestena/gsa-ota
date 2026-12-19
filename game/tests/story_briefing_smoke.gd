@@ -828,6 +828,8 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 		_fail("The tunnel reference must not look like a mission start")
 		return false
 	var expected := {
+		"Status": ["Original University commission"],
+		"Cast": ["Dona Clara leads", "Arnaldo explains the technique", "Inspector Bia handles corrections"],
 		"Objective": ["200 m", "Kombi LiDAR", "no GNSS fixes"],
 		"Acquisition": ["both orange portal platforms", "zero-velocity update at each", "blue central platform"],
 		"Coverage": ["protected LiDAR", "90% of useful 2 m grid cells", "Mean density must also reach 5 returns per m²"],
@@ -857,6 +859,7 @@ func _verify_tunnel_briefing(close: Key) -> bool:
 	if files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
 		_fail("The tunnel reference changed save files")
 		return false
+	print("GSA_OTA_HIST06_ORIGINAL_SPEAKERS_PASS 3")
 	print("GSA_OTA_HIST06_REFERENCE_BRIEF_PASS")
 	print("GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS")
 	return true
