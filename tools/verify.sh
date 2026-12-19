@@ -79,6 +79,8 @@ grep -Fxq "GSA_OTA_HIST10_WORKS_GEOMETRY_PASS 14" "$evidence/hist-10-works-geome
 run hist-10-works-range.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_range_smoke.gd
 grep -Fxq "GSA_OTA_HIST10_WORKS_RANGE_PASS 6" "$evidence/hist-10-works-range.log"
 run grounded-turn-floor.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/grounded_turn_floor_smoke.gd
+run late-jog-pivot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/late_jog_pivot_smoke.gd
+grep -Fxq GSA_OTA_LATE_JOG_PIVOT_PASS "$evidence/late-jog-pivot.log"
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"

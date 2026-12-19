@@ -217,6 +217,9 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 	_last_jog_weight = wanted
 
 
+var _late_pivot_boot_mask := 0
+
+
 func _physics_process(delta: float) -> void:
 	for side in 2:
 		_presented_shoes[side] = _avatar._shoes[side].global_transform
@@ -378,7 +381,53 @@ func _physics_process(delta: float) -> void:
 			_show_released_walk_arc(_display_walk_weight - jog_strength)
 	else:
 		_turn_contact_window = 0.0
+	if _relaxed_mix == 0.0 and _pace_recovery == 0.0 and is_on_floor() and not is_on_wall() \
+			and moving and _gait > 0.98 and alignment < 0.48 and get_floor_normal().y >= 0.98:
+		_show_late_jog_pivot_boot(ground_step, absf(angle_difference(before_facing, travel_heading)) > 1.48)
+	else:
+		_late_pivot_boot_mask = 0
 	_update_field_idle(delta, moving)
+
+
+# Smooth a nearly landed but unplanted boot during a sharp cut. The
+# contact solver, other shoe and audio have already taken their normal paths.
+func _show_late_jog_pivot_boot(step: float, sharp_turn: bool) -> void:
+	var state := get_world_3d().direct_space_state
+	var floor_y := _avatar.global_position.y
+	for side in 2:
+		var bit := 1 << side
+		var carrying := (_late_pivot_boot_mask & bit) != 0
+		_late_pivot_boot_mask &= ~bit
+		if _shoe_held[side] or _avatar._cut_display[side] or _avatar._display_heel_side == side:
+			continue
+		var phase := fposmod(_stride / _player_cycle() + 0.5 * side, 1.0)
+		if not ((sharp_turn and phase > 0.95) or (carrying and (phase > 0.95 or phase < 0.07))):
+			continue
+		var prior := _presented_shoes[side]
+		var after := _avatar._shoes[side].global_transform
+		var old_heel := prior * PACE_RELEASE_HEEL
+		var old_toe := prior * PACE_RELEASE_TOE
+		var heel := after * PACE_RELEASE_HEEL
+		var toe := after * PACE_RELEASE_TOE
+		var shift := maxf(heel.distance_to(old_heel), toe.distance_to(old_toe))
+		if shift < maxf(0.18, step * 2.1) or minf(heel.y, toe.y) > floor_y + 0.065:
+			continue
+		for blend: float in [0.42, 0.56, 0.70, 0.83]:
+			var pose := prior.interpolate_with(after, blend)
+			var h := pose * PACE_RELEASE_HEEL
+			var t := pose * PACE_RELEASE_TOE
+			var h_floor := _sole_floor(state, h, floor_y)
+			var t_floor := _sole_floor(state, t, floor_y)
+			if not is_finite(h_floor) or not is_finite(t_floor) or absf(h_floor - t_floor) > 0.018:
+				continue
+			pose.origin.y += maxf(0.0, 0.009 + maxf(h_floor - h.y, t_floor - t.y))
+			var drop := _avatar.jog_support_drop(side, pose)
+			if drop > 0.033:
+				continue
+			pose.origin.y += drop + 0.002
+			if _avatar.show_cut_releasing_shoe(side, pose):
+				_late_pivot_boot_mask |= bit
+				break
 
 
 # Presentation only: leave collision, foot plants and travel untouched.
