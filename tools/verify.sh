@@ -262,6 +262,7 @@ run fleet-source-bank.log "$godot" --headless --path "$root/game" \
 grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 682976 54659' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
+grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"

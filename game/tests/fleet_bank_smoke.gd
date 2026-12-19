@@ -68,6 +68,10 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_PARKED_WAGON_LAMP_GASKET_PASS")
 	print("GSA_OTA_PARKED_WAGON_BONNET_NORMALS_PASS")
+	if not _parked_radiator_facets(rows[depot]):
+		_fail("Parked-only grille finish must match the two original radiator faces")
+		return
+	print("GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -81,6 +85,25 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _parked_radiator_facets(arrays: Array) -> bool:
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var matched_corners := 0
+	var matched_faces := 0
+	for t in range(0, indices.size(), 3):
+		var hits := 0
+		for offset in 3:
+			var v := positions[indices[t + offset]]
+			var mirrored := Vector3(absf(v.x), v.y, v.z)
+			if mirrored.is_equal_approx(Vector3(0.263, -0.025, -1.950)) 					or mirrored.is_equal_approx(Vector3(0.310, 0.076, -1.938)):
+				hits += 1
+		matched_corners += hits
+		matched_faces += int(hits == 3)
+	# The two top corners are also shared by the eyebrow above, but
+	# those triangles cannot have all three corners inside the mask.
+	return matched_faces == 2 and matched_corners >= 6
 
 
 func _taxi_additions_only(ordinary: Array, taxi: Array) -> bool:
