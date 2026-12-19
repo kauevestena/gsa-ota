@@ -18,6 +18,7 @@ func _ready() -> void:
 	$Center/Content/ReferenceOptions/UniversityOffers.pressed.connect(_open_university_offers)
 	$Center/Content/ReferenceOptions/ProjectionCards.pressed.connect(_open_projection_cards)
 	$Center/Content/ReferenceOptions/Geopedia.pressed.connect(_open_geopedia)
+	$Center/Content/SignsBriefing.pressed.connect(_open_signs_briefing)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -81,3 +82,7 @@ func _open_projection_cards() -> void:
 
 func _open_geopedia() -> void:
 	get_tree().change_scene_to_file("res://campaign/story_geopedia.tscn")
+
+
+func _open_signs_briefing() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_04_reference_briefing.tscn")
