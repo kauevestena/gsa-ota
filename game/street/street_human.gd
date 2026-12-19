@@ -1907,6 +1907,22 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0, roll_overlay :=
 		_fit_shoulder(side)
 
 
+# The player calls this only in the settled field idle, after recovery.
+# Keep the physical stance and fitted waist fixed; move the chest and
+# let the head compensate for the small change in carriage.
+func show_surveyor_settled_lean(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	var pivot := Vector3(0.0, 0.95, 0.0)
+	var before := _body.basis * pivot
+	var lean := 0.082 * weight
+	_body.rotation.z += lean
+	_body.position += before - _body.basis * pivot
+	_head_pivot.rotation.z -= 0.80 * lean
+	_fit_waist()
+	_fit_neck()
+
+
 # A quiet one-sided release over the freshly sampled walking pose.
 # Do not change feet, hips, interaction targets or the right arm.
 func show_surveyor_easy_arm(weight: float) -> void:
