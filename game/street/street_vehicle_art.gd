@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 677072
-const FLEET_BANK_PACKED_SIZE := 53405
-const FLEET_BANK_SHA256 := "8e7c84213f64f146060b9fae9fba842a24e9d806e23a19ac3eaa848a29cfb7e6"
+const FLEET_BANK_PACKED_SIZE := 53428
+const FLEET_BANK_SHA256 := "05281782e0df6e5f5c3cccdc8e5a3c3b55455d3ccb9322851374dc344d550fd2"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -524,8 +524,8 @@ func _delivery_cabin(cap_paint: Color) -> void:
 		var outward := [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT][edge] as Vector3
 		var return_normal := (outward + Vector3.UP).normalized()
 		var coat := cap_paint.lightened(0.086)
-		_delivery_roof_return(eave[edge], eave[next], roof[next], coat, return_normal)
-		_delivery_roof_return(eave[edge], roof[next], roof[edge], coat, return_normal)
+		_delivery_roof_return(eave[edge], eave[next], roof[next], coat, return_normal, edge % 2 == 1)
+		_delivery_roof_return(eave[edge], roof[next], roof[edge], coat, return_normal, edge % 2 == 1)
 		var a := sill[edge]
 		var b := sill[next]
 		var c := eave[next]
@@ -588,7 +588,7 @@ func _front_wiper_strip(from: Vector2, to: Vector2, width: float,
 	_quad(points[0], points[1], points[2], points[3], tone, Vector3.FORWARD)
 
 
-func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outward: Vector3) -> void:
+func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outward: Vector3, folded_eave: bool) -> void:
 	# Keep the original eave and shadow geometry. Only the pressed steel
 	# shoulder leans toward the roof normal along the upper edge.
 	var normal := (c - a).cross(b - a).normalized()
@@ -597,7 +597,9 @@ func _delivery_roof_return(a: Vector3, b: Vector3, c: Vector3, coat: Color, outw
 		normal = -normal
 	var upper := normal.lerp(Vector3.UP, 0.72).normalized()
 	for point: Vector3 in ([a, b, c] if forward else [a, c, b]):
-		_surface.set_color(coat)
+		# The downturned steel edge sits in its own shadow; the roof lip
+		# keeps the original dusty ivory. No trim mesh or silhouette changes.
+		_surface.set_color(coat.lerp(Color("#626b5b"), 0.63) if folded_eave and point.y < 0.9 else coat)
 		_surface.set_normal(upper if point.y > 0.9 else normal)
 		_surface.set_uv(Glass.SOLID_UV)
 		_surface.add_vertex(point)
