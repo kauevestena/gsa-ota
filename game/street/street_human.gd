@@ -1036,7 +1036,12 @@ func _commuter_satchel_arrays() -> Array:
 				var tone := color.lightened(rim + lift)
 				var face := maxf(-sin(angle), 0.0)
 				var flap: float = [0.0, 0.0, 0.0, 0.02, 1.0, 0.98, 0.64][layer]
-				tone = tone.lerp(Color("#c0a17a"), flap * face)
+				# Baked folded canvas: an umber gusset on the two side walls,
+				# a light turned edge on the flap, and a soft shadow below it.
+				var gusset := pow(absf(cos(angle)), 2.0) * (0.85 - 0.55 * flap)
+				tone = tone.lerp(Color("#4f4438"), gusset * 0.69)
+				var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
+				tone = tone.lerp(turned, flap * face)
 				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
 				_limb_weights(surface, bone_blend[layer])
 				surface.add_vertex(_satchel_point(rings[layer], angle))
