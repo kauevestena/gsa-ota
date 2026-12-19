@@ -102,6 +102,7 @@ jobs:
           grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10' evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_STATIC_READING_IDLE_SCOPE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' evidence/hist-01-control-lesson.log
