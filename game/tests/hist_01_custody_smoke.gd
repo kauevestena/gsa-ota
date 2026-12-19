@@ -214,6 +214,7 @@ func _verify_display_worker_boundary() -> bool:
 	var first := Image.new()
 	if first.load_png_from_buffer(records[0].png) != OK:
 		return false
+	var offload_root := FIXTURE + "/bounded-offload"
 	for corrupt in [false, true]:
 		var witness: Array = records.duplicate(true)
 		if corrupt:
@@ -228,12 +229,20 @@ func _verify_display_worker_boundary() -> bool:
 		var review := Store._read(global, [], true)
 		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
 			return false
+		var receipt := Store.offload(witness, offload_root)
 		if corrupt:
-			if review.status != "corrupt" or review.has("first_image"):
+			if review.status != "corrupt" or review.has("first_image") or receipt.status != "invalid" \
+					or Store.slots(offload_root) != [1] \
+					or DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(offload_root.path_join(".incoming"))):
 				return false
 		elif review.status != "verified" or review.records != records or review.first_image == null \
-				or review.first_image.get_data() != first.get_data():
+				or review.first_image.get_data() != first.get_data() or receipt.status != "protected":
 			return false
+	var readback := Store.load_slot(1, offload_root)
+	if readback.status != "verified" or readback.records != records \
+			or Store.offload(records, offload_root).status != "already_protected":
+		return false
+	print("GSA_OTA_HIST01_BOUNDED_OFFLOAD_VALIDATION_PASS")
 	return DirAccess.remove_absolute(global) == OK
 
 

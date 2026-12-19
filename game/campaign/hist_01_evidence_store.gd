@@ -17,7 +17,7 @@ const PNG_END := [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
 static func offload(records: Array, root: String = VAULT) -> Dictionary:
 	if records.is_empty():
 		return {"status": "empty"}
-	if not _valid_records(records):
+	if not _valid_records(records, [], [], true):
 		return {"status": "invalid"}
 	var bytes := var_to_bytes({"schema": SCHEMA, "records": records})
 	if bytes.size() > MAX_BATCH_BYTES:
@@ -142,7 +142,8 @@ static func _read(folder: String, validated: Array = [], keep_first_image: bool 
 	return result
 
 
-static func _valid_records(records: Array, validated: Array = [], first: Array[Image] = []) -> bool:
+static func _valid_records(records: Array, validated: Array = [], first: Array[Image] = [],
+		allow_offload_workers := false) -> bool:
 	if records.is_empty() or records.size() > Roll.MAX_CAPTURES \
 			or (not validated.is_empty() and records.size() != validated.size()):
 		return false
@@ -152,9 +153,9 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 	# Exact bytes already hashed in this read. In the worker path, every
 	# distinct byte sequence still has to pass native image decoding.
 	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
-	# Only the gallery shortcut has a main-thread display read to save.
-	# Smaller/duplicate-heavy batches fall back without waking the pool.
-	var parallel := validated.is_empty() and not first.is_empty() and records.size() >= 8 \
+	# Only the gallery and a fresh offload can request workers. Staged
+	# readback and unrequested reads retain their existing validation path.
+	var parallel := validated.is_empty() and (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
 	var candidates: Array[PackedByteArray] = []
 	for i in records.size():
@@ -206,7 +207,7 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 		if m.session_started_monotonic_usec != session or m.trigger_monotonic_usec < maxi(session, previous):
 			return false
 		previous = m.trigger_monotonic_usec
-	return not parallel or _check_display_images(candidates, first)
+	return not parallel or _check_distinct_images(candidates, first)
 
 
 static func _can_split_gallery_decode() -> bool:
@@ -243,32 +244,37 @@ static func _has_multiple_allowed_cpus(status: String) -> bool:
 	return false
 
 
-static func _check_display_images(candidates: Array[PackedByteArray], first: Array[Image]) -> bool:
+static func _check_distinct_images(candidates: Array[PackedByteArray], first: Array[Image]) -> bool:
 	# Validate every distinct candidate exactly once. Workers hold only
 	# two transient decoded images; publish only the first with a verified
 	# archive, never change the original PNGs or promote unvalidated data.
+	if candidates.is_empty():
+		return false
 	if candidates.size() < 4:
 		for i in candidates.size():
 			var pixels := _verified_png_image(candidates[i])
 			if pixels == null:
 				return false
-			if i == 0:
+			if i == 0 and not first.is_empty():
 				first[0] = pixels
-		return first[0] != null
+		return first.is_empty() or first[0] != null
 	var accepted: Array[bool] = []
 	accepted.resize(candidates.size())
+	var keep_first := not first.is_empty()
 	var first_pixels: Array[Image] = [null]
 	var verify := func(i: int) -> void:
 		var pixels := _verified_png_image(candidates[i])
 		accepted[i] = pixels != null
-		if i == 0:
+		if i == 0 and keep_first:
 			first_pixels[0] = pixels
 	var job := WorkerThreadPool.add_group_task(verify, candidates.size(), 2)
 	WorkerThreadPool.wait_for_group_task_completion(job)
 	if false in accepted:
 		return false
-	first[0] = first_pixels[0]
-	return first[0] != null
+	if keep_first:
+		first[0] = first_pixels[0]
+		return first[0] != null
+	return true
 
 
 static func _known_frontage(candidate: Variant) -> bool:
