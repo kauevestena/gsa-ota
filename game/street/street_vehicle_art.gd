@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 682976
-const FLEET_BANK_PACKED_SIZE := 54461
-const FLEET_BANK_SHA256 := "38121308e26332624cbae7b3538047908c5b0ee96e5c53ebfd268c3afc633567"
+const FLEET_BANK_PACKED_SIZE := 54663
+const FLEET_BANK_SHA256 := "226e57de5b1144e3b3fafc3ac1c530c308c162c4aaf8d23e655afc8321fe9611"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -273,6 +273,11 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				# to the body before the skirt and the unchanged beltline.
 				for i in 2:
 					tones[i] = _delivery_arch_return(lower[i], tones[i])
+			if sedan_hood:
+				# Roll the sedan's original stamped arch into shade. Keep
+				# the full wheel opening and the beltline in place.
+				for i in 2:
+					tones[i] = _sedan_arch_return(lower[i], tones[i])
 			if engraved_wagon:
 				# The parked touring wagon has a molded stone guard below its
 				# passenger belt. Taper it into the original end caps and
@@ -378,6 +383,14 @@ static func _delivery_arch_return(edge: Vector3, body: Color) -> Color:
 	var rubber := Color("#353a37")
 	rubber.a = body.a
 	return body.lerp(rubber, 0.83 * opening)
+
+
+static func _sedan_arch_return(edge: Vector3, body: Color) -> Color:
+	var span := absf(absf(edge.z) - 1.20) / ARCH_RADIUS
+	var returned := (1.0 - smoothstep(0.68, 1.0, span)) * smoothstep(-0.245, -0.085, edge.y)
+	var shadow := body.darkened(0.54).lerp(Color("#383930"), 0.18)
+	shadow.a = body.a
+	return body.lerp(shadow, 0.82 * returned)
 
 
 func _rocker_dust(point: Vector3, lower_color: Color) -> Color:
