@@ -759,12 +759,15 @@ func _verify_wagon() -> bool:
 			var vertices: Dictionary[Vector3, bool] = {}
 			for i in points.size():
 				var v := points[i]
-				if is_equal_approx(v.z, 1.942) and side * v.x > 0.52 and side * v.x < 0.74 \
-						and (is_equal_approx(v.y, lower[band]) or is_equal_approx(v.y, upper[band])) \
-						and colors[i].is_equal_approx(bands[band]):
+				if not is_equal_approx(v.z, 1.942) or side * v.x <= 0.52 or side * v.x >= 0.74:
+					continue
+				var expected := bands[band].darkened(0.16) if is_equal_approx(v.y, lower[band]) \
+					else bands[band].lightened(0.13)
+				if (is_equal_approx(v.y, lower[band]) or is_equal_approx(v.y, upper[band])) \
+						and Vector3(colors[i].r, colors[i].g, colors[i].b).distance_to(Vector3(expected.r, expected.g, expected.b)) < 0.007:
 					vertices[v] = true
 			if vertices.size() != 4:
-				_fail("Each upright wagon tail lamp needs three distinct lens tiers")
+				_fail("Each upright wagon tail lamp needs three distinct shaded lens tiers")
 				return false
 	var roof_marks := PackedVector3Array([
 		Vector3(0.0, 0.745, -0.33696), Vector3(0.0, 0.745, 1.33828),
