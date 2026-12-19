@@ -1,0 +1,113 @@
+extends SceneTree
+
+const STORY := "res://campaign/story_briefing.tscn"
+const SCREEN := "res://campaign/story_geopedia.tscn"
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var files := DirAccess.get_files_at("user://")
+	var dirs := DirAccess.get_directories_at("user://")
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	if not await _tabs_to("StoryBriefing", 3):
+		return
+	await _key(KEY_ENTER)
+	if not await _scene(STORY) or not await _tabs_to("Geopedia", 6):
+		return
+	await _key(KEY_ENTER)
+	if not await _scene(SCREEN):
+		return
+	var panel := current_scene.get_node("Center/Content")
+	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
+			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
+		_fail("Missing local teaching offsets or Back focus")
+		return
+	if not await _tabs_to("Next", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Ellipsoidal (h) vs Orthometric (H) Heights", "112.500", "102.500", "102.300", "0.200"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Control Targets vs Independent Checkpoints", "after fitting", "can no longer count"):
+		return
+	if not await _tabs_to("Language", 1):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Pontos de Controle vs Checkpoints Independentes", "após o ajuste", "não pode"):
+		return
+	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Altitudes Elipsoidal (h) e Ortométrica (H)", "102.500", "102.300", "0.200"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
+		return
+	await _key(KEY_ESCAPE)
+	if not await _scene(STORY) or not current_scene.get_node("Center/Content/Back").has_focus() \
+			or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+		_fail("Reference must return to Story without writing a save")
+		return
+	print("GSA_OTA_STORY_GEOPEDIA_PASS")
+	quit(0)
+
+
+func _check(panel: Node, title: String, one: String, two: String, three := "", four := "") -> bool:
+	var text: String = panel.get_node("Example").text + " " + panel.get_node("Explanation").text
+	if panel.get_node("Card").text != title or not text.contains(one) or not text.contains(two) \
+			or (not three.is_empty() and not text.contains(three)) \
+			or (not four.is_empty() and not text.contains(four)):
+		return _fail("Wrong Geopédia copy or calculated values: " + title + ": " + text)
+	for name: String in ["Heading", "Card", "Example", "Explanation", "Note", "Back",
+			"Navigation/Previous", "Navigation/Next", "Navigation/Language"]:
+		var item: Control = panel.get_node(name)
+		if not root.get_visible_rect().grow(-12).encloses(item.get_global_rect()):
+			return _fail("Geopédia panel text or control outside viewport: " + name)
+	var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture.path_join(title.validate_filename() + ".png")) != OK:
+			return _fail("Could not capture Geopédia panel")
+	return true
+
+
+func _tabs_to(name: String, count: int) -> bool:
+	for i in count:
+		await _key(KEY_TAB)
+	var focus := root.gui_get_focus_owner()
+	return (focus != null and String(focus.name) == name) or _fail("Unexpected tab stop: " + name)
+
+
+func _go_event(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _key(key: Key) -> void:
+	_go_event(key, true)
+	await process_frame
+	_go_event(key, false)
+	await process_frame
+	await process_frame
+
+
+func _scene(path: String) -> bool:
+	for i in 40:
+		if current_scene != null and current_scene.scene_file_path == path:
+			await process_frame
+			return true
+		await process_frame
+	return _fail("Expected scene: " + path)
+
+
+func _fail(message: String) -> bool:
+	printerr(message)
+	quit(1)
+	return false

@@ -101,6 +101,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Browse projection cards"
 
+[node name="Geopedia" type="Button" parent="Center/Content/ReferenceOptions"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read Geopédia"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
