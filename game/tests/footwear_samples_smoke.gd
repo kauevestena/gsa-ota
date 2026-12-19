@@ -1,12 +1,16 @@
 extends SceneTree
-## Fingerprint the original shoe surfaces from the pinned engine, including
+## Fingerprint the authored shoe surfaces from the pinned engine, including
 ## alternate sole heights and repeated warm instances after cache eviction.
 const F = preload("res://street/street_footwear.gd")
-const ORIGINAL := "8adc077e64906b7342a1e19bd7b906d6c22465454224224ce21ab64b01f57e54"
+const EXPECTED := "e12505cae3ff4bac59fd99d0aa7c27cda1986790b6e5f1f762c843f19eaccf6f"
+# Measured on the original pre-art commit. Only field-boot colors are excluded.
+const ORIGINAL_GEOMETRY_AND_RESIDENTS := "8f6d661e869f96759ef3749304933f10d8c7f35eac8401ae8dfb7d66b9d273b7"
 
 func _initialize() -> void:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA256)
+	var protected := HashingContext.new()
+	protected.start(HashingContext.HASH_SHA256)
 	var samples := 0
 	for pass_id in 3:
 		for style in F.LABELS.size():
@@ -19,8 +23,16 @@ func _initialize() -> void:
 					quit(1)
 					return
 				h.update(var_to_bytes([style, side, height, first.get_aabb(), first.surface_get_format(0), first.surface_get_arrays(0)]))
+				var exact := first.surface_get_arrays(0)
+				if style == 0:
+					exact[Mesh.ARRAY_COLOR] = null
+				protected.update(var_to_bytes([style, side, height, first.get_aabb(), first.surface_get_format(0), exact]))
 				samples += 1
 	var fingerprint := h.finish().hex_encode()
+	if protected.finish().hex_encode() != ORIGINAL_GEOMETRY_AND_RESIDENTS:
+		push_error("Field-boot finish must not change geometry or resident footwear")
+		quit(1)
+		return
 	if not F._sample_bank_checked or F._sample_bank.size() != F.CUTS.size() * 2:
 		push_error("The bundled footwear bank did not load")
 		quit(1)
@@ -30,8 +42,8 @@ func _initialize() -> void:
 			push_error("A canonical footwear style/side missed its bank sample")
 			quit(1)
 			return
-	if samples != 36 or fingerprint != ORIGINAL or F._samples.size() != F.SAMPLE_LIMIT:
-		push_error("The bounded footwear samples changed the exact stock build or eviction")
+	if samples != 36 or fingerprint != EXPECTED or F._samples.size() != F.SAMPLE_LIMIT:
+		push_error("The bounded footwear samples changed the exact authored build or eviction")
 		quit(1)
 		return
 	print("GSA_OTA_FOOTWEAR_SURFACES_EXACT_PASS 36")
