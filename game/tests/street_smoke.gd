@@ -1215,6 +1215,7 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 	var back := INF
 	var seam := INF
 	var knit := -INF
+	var cuff := -INF
 	for i in points.size():
 		var v := points[i]
 		if v.z < -0.084:
@@ -1223,6 +1224,8 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 			back = minf(back, v.y)
 		if v.y > 0.156 and v.y < 0.169:
 			seam = minf(seam, colors[i].get_luminance())
+		if v.y > 0.137 and v.y < 0.153:
+			cuff = maxf(cuff, colors[i].get_luminance())
 		if v.y > 0.212:
 			knit = maxf(knit, colors[i].get_luminance())
 	if front - back < 0.009 or front - back > 0.014 or knit - seam < 0.085:
@@ -1250,6 +1253,9 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 		sampled += 1
 	if sampled < 250 or clearance < 0.008:
 		return _fail("Dock watch cap must cover the upper scalp with 8 mm clearance.")
+	if cuff - knit < 0.125 or cuff - seam < 0.23:
+		return _fail("The lighter folded cuff must read above the dark yarn fold.")
+	print("GSA_OTA_DOCK_KNIT_CUFF_PASS")
 	print("GSA_OTA_DOCK_KNIT_CAP_PASS")
 	return true
 
