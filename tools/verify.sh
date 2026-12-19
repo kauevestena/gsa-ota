@@ -236,7 +236,7 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank
 fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
-grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 62342' "$evidence/torso-atlas-bank.log"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 62675' "$evidence/torso-atlas-bank.log"
 run field-notebook-pouch.log timeout 30s "$godot" --headless --path "$root/game" \
   --script res://tests/field_notebook_pouch_smoke.gd
 grep -Fxq 'GSA_OTA_FIELD_NOTEBOOK_POUCH_PASS' "$evidence/field-notebook-pouch.log"
@@ -247,6 +247,7 @@ grep -Fxq 'GSA_OTA_QUILTED_BAFFLE_LOFT_PASS' "$evidence/torso-atlas-bank-smoke.l
 grep -Fxq 'GSA_OTA_TRACK_NYLON_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_DOCK_APRON_FOLD_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_DOCK_APRON_BIB_PASS' "$evidence/torso-atlas-bank-smoke.log"
+grep -Fxq 'GSA_OTA_DOCK_CANVAS_BIB_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_WORK_JACKET_CREWNECK_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_COMMUTER_STORM_COLLAR_PASS' "$evidence/torso-atlas-bank-smoke.log"

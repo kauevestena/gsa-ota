@@ -90,6 +90,14 @@ func _initialize() -> void:
 				_fail("The dock apron's lower fold lost its raised edge and recessed trough")
 				return
 			print("GSA_OTA_DOCK_APRON_FOLD_PASS")
+			var bib_thread := authored.get_pixel(72, 42)
+			var lower_canvas := authored.get_pixel(72, 87)
+			var side_canvas := authored.get_pixel(94, 87)
+			if bib_thread.r - bib_thread.b < 0.090 or lower_canvas.r - lower_canvas.b < 0.040 \
+					or lower_canvas.get_luminance() - side_canvas.get_luminance() < 0.080:
+				_fail("The warm front canvas must continue below the pocket without tinting the slate sides")
+				return
+			print("GSA_OTA_DOCK_CANVAS_BIB_PASS")
 		if key[1] == 3:
 			var back_roll := authored.get_pixel(24, 17).get_luminance()
 			var back_side := authored.get_pixel(5, 17).get_luminance()
