@@ -2637,8 +2637,8 @@ func _dock_knit_arrays() -> Array:
 		Vector4(0.201, 0.073, 0.080, 0.021),
 		Vector4(0.224, 0.048, 0.056, 0.028),
 		Vector4(0.240, 0.007, 0.009, 0.030)]
-	var tones := PackedColorArray([Color("#42404c"), Color("#535260"), Color("#575665"),
-		Color("#51505f"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
+	var tones := PackedColorArray([Color("#454955"), Color("#707583"), Color("#8b8d96"),
+		Color("#686d7b"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
 		Color("#64636f"), Color("#615f6b")])
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
