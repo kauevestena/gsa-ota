@@ -1,0 +1,80 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/regional_landmark_notes.gd" id="1"]
+
+[node name="AvenueSignsReference" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 30
+autowrap_mode = 3
+text = "HIST-04 · Avenue Traffic Signs"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "City Hall · Original briefing only · Not playable in GSA OTA"
+
+[node name="Proposal" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Arnaldo: City Hall needs an inventory of all 12 signs along Commerce Avenue (Avenida do Comércio). Take the motor scooter."
+
+[node name="Preparation" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Dona Clara: Bring the first RGB camera and basic GNSS. Use the published corridor controls to align your survey."
+
+[node name="Discovery" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Arnaldo: If the reflective face washes out the lettering, move to an oblique view. Use two separated camera positions for each sign."
+
+[node name="Correction" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Inspector Bia: Check the sign spacing independently of the controls. Mask pedestrians and plates before sending the survey."
+
+[node name="Delivery" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+text = "Arnaldo: In the original campaign, accepted delivery closes Act 1, opens the Port and Waterfront, and unlocks car purchase, not ownership."
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+text = "This briefing does not start a job, add equipment, reveal check coordinates or award progress."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Story briefing"

@@ -6,6 +6,7 @@ const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
+const SIGNS_BRIEFING := "res://campaign/hist_04_reference_briefing.tscn"
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
@@ -70,7 +71,7 @@ func _run() -> void:
 		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
 			_fail("Briefing button outside the viewport: %s" % button.name)
 			return
-		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia"]:
+		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia", "SignsBriefing"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_TAB)
@@ -112,6 +113,8 @@ func _run() -> void:
 	if not await _verify_regional_notes():
 		return
 	if not await _verify_university_board():
+		return
+	if not await _verify_signs_briefing(KEY_ESCAPE) or not await _verify_signs_briefing(KEY_ENTER):
 		return
 	await _tap(KEY_ESCAPE)
 	if not await _wait_for(TITLE) or not current_scene.get_node("Center/Content/Street").has_focus():
@@ -752,6 +755,51 @@ func _verify_bus_briefing(close: Key) -> bool:
 		return false
 	print("GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS")
 	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
+	return true
+
+
+func _verify_signs_briefing(close: Key) -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var dirs := DirAccess.get_directories_at("user://")
+	for ignored in 7:
+		await _tap(KEY_TAB)
+	var focused := root.gui_get_focus_owner()
+	if focused == null or focused.name != "SignsBriefing":
+		_fail("Avenue Traffic Signs reference is not reachable from Story")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(SIGNS_BRIEFING):
+		_fail("Could not open the original signs briefing")
+		return false
+	await process_frame
+	var card := current_scene.get_node("Center/Content")
+	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable") \
+			or not card.get_node("Proposal").text.begins_with("Arnaldo: City Hall") \
+			or not card.get_node("Proposal").text.contains("Commerce Avenue (Avenida do Comércio)") \
+			or not card.get_node("Preparation").text.begins_with("Dona Clara:") \
+			or not card.get_node("Discovery").text.contains("oblique view") \
+			or not card.get_node("Correction").text.begins_with("Inspector Bia:") \
+			or not card.get_node("Delivery").text.contains("purchase, not ownership"):
+		_fail("Original signs speakers, street name or field and delivery facts changed")
+		return false
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or node is BaseButton and node.name != "Back":
+			_fail("Avenue Traffic Signs text is clipped or offers gameplay")
+			return false
+	var capture := OS.get_environment("GSA_OTA_SIGNS_BRIEF_REVIEW")
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture) != OK:
+			_fail("Could not capture the signs briefing")
+			return false
+	await _tap(close)
+	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus() \
+			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != dirs:
+		_fail("Signs reference did not restore Story focus or changed save state")
+		return false
+	if close == KEY_ENTER:
+		print("GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3")
 	return true
 
 
