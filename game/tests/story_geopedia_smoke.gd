@@ -50,12 +50,20 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
 		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
+			"Missing geometry is not zero overlap", "required strips only"):
+		return
 	if not await _tabs_to("Language", 1):
 		return
 	await _key(KEY_ENTER)
-	if not await _check(panel, "Cobertura de Campo vs CQ Oficial", cells, facades, "95%", "exigidas falha"):
+	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "70%, 60% e 50%", "maior retângulo",
+			"Geometria ausente não é sobreposição zero", "faixas exigidas"):
 		return
 	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Cobertura de Campo vs CQ Oficial", cells, facades, "95%", "exigidas falha"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Pontos de Controle vs Checkpoints Independentes", "após o ajuste", "não pode"):
@@ -66,6 +74,9 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "2 Hz", "10 m × 2 m"):
+		return
 	await _key(KEY_ESCAPE)
 	if not await _scene(STORY) or not current_scene.get_node("Center/Content/Back").has_focus() \
 			or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
@@ -73,6 +84,7 @@ func _run() -> void:
 		return
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
+	print("GSA_OTA_GEOPEDIA_OVERLAP_PASS")
 	quit(0)
 
 
