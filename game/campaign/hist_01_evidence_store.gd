@@ -41,7 +41,7 @@ class GalleryDecodeMemo:
 static func offload(records: Array, root: String = VAULT) -> Dictionary:
 	if records.is_empty():
 		return {"status": "empty"}
-	if not _valid_records(records, [], [], true):
+	if not _valid_records(records, [], true):
 		return {"status": "invalid"}
 	var bytes := var_to_bytes({"schema": SCHEMA, "records": records})
 	if bytes.size() > MAX_BATCH_BYTES:
@@ -57,7 +57,7 @@ static func offload(records: Array, root: String = VAULT) -> Dictionary:
 	# Its presence does not make a batch visible to the office.
 	if DirAccess.make_dir_absolute(stage) != OK:
 		return {"status": "interrupted_or_busy"}
-	var result := _commit(folder, stage, bytes, digest, records)
+	var result := _commit(folder, stage, bytes, digest)
 	var staged_file := stage.path_join(_payload_name(digest))
 	if FileAccess.file_exists(staged_file):
 		DirAccess.remove_absolute(staged_file)
@@ -81,10 +81,10 @@ static func load_slot(slot: int, root: String = VAULT, keep_first_image: bool = 
 	var folder := _slot_path(ProjectSettings.globalize_path(root), slot)
 	if not DirAccess.dir_exists_absolute(folder):
 		return {"status": "missing"}
-	return _read(folder, [], keep_first_image, memo)
+	return _read(folder, keep_first_image, memo)
 
 
-static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String, validated: Array) -> Dictionary:
+static func _commit(folder: String, stage: String, bytes: PackedByteArray, digest: String) -> Dictionary:
 	var free := 0
 	for slot in range(1, MAX_BATCHES + 1):
 		var dest := _slot_path(folder, slot)
@@ -104,8 +104,10 @@ static func _commit(folder: String, stage: String, bytes: PackedByteArray, diges
 	writer.flush()
 	var error := writer.get_error()
 	writer.close()
-	var written := _read(stage, validated)
-	if error != OK or written.status != "verified" or written.digest != digest:
+	# The source has passed full record validation and serialization. Do
+	# not publish unless every staged byte is identical. Gallery reads
+	# still check the digest and validate each record independently.
+	if error != OK or not _same_protected_payload(stage, _payload_name(digest), bytes):
 		return {"status": "write_failed"}
 	var target := _slot_path(folder, free)
 	if DirAccess.dir_exists_absolute(target) or FileAccess.file_exists(target) \
@@ -127,7 +129,7 @@ static func _same_protected_payload(folder: String, name: String, verified: Pack
 	return stream.get_buffer(verified.size()) == verified
 
 
-static func _read(folder: String, validated: Array = [], keep_first_image: bool = false, memo: GalleryDecodeMemo = null) -> Dictionary:
+static func _read(folder: String, keep_first_image: bool = false, memo: GalleryDecodeMemo = null) -> Dictionary:
 	var names := DirAccess.get_files_at(folder)
 	if names.size() != 1:
 		return {"status": "corrupt"}
@@ -161,7 +163,7 @@ static func _read(folder: String, validated: Array = [], keep_first_image: bool 
 	var prior: Array[PackedByteArray] = []
 	if keep_first_image and memo != null and expected == memo._digest and memo._pngs.size() == body.records.size():
 		prior = memo._pngs
-	if not _valid_records(body.records, validated, first, false, prior):
+	if not _valid_records(body.records, first, false, prior):
 		return {"status": "corrupt"}
 	if keep_first_image and memo != null:
 		memo._remember(expected, body.records)
@@ -171,11 +173,10 @@ static func _read(folder: String, validated: Array = [], keep_first_image: bool 
 	return result
 
 
-static func _valid_records(records: Array, validated: Array = [], first: Array[Image] = [],
+static func _valid_records(records: Array, first: Array[Image] = [],
 		allow_offload_workers := false,
 		prior_decoded: Array[PackedByteArray] = []) -> bool:
-	if records.is_empty() or records.size() > Roll.MAX_CAPTURES \
-			or (not validated.is_empty() and records.size() != validated.size()):
+	if records.is_empty() or records.size() > Roll.MAX_CAPTURES:
 		return false
 	var payload_bytes := 0
 	var session: Variant = null
@@ -183,9 +184,9 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 	# Exact bytes already hashed in this read. In the worker path, every
 	# distinct byte sequence still has to pass native image decoding.
 	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
-	# Only the gallery and a fresh offload can request workers. Staged
-	# readback and unrequested reads retain their existing validation path.
-	var parallel := validated.is_empty() and (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
+	# Only the gallery and a fresh offload can request workers.
+	# Other independent reads retain the single-decoder path.
+	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
 	var candidates: Array[PackedByteArray] = []
 	for i in records.size():
@@ -199,30 +200,23 @@ static func _valid_records(records: Array, validated: Array = [], first: Array[I
 		if payload_bytes > Roll.MAX_PNG_BYTES:
 			return false
 		var image_digest: String
-		if validated.is_empty():
-			var claimed: Variant = m.get("png_sha256")
-			if claimed is String and hashed_pngs.has(claimed) and png == hashed_pngs[claimed]:
-				image_digest = claimed
-			else:
-				var first_needed := i == 0 and not first.is_empty()
-				var already_decoded := not first_needed and not prior_decoded.is_empty() and png == prior_decoded[i]
-				if not already_decoded and parallel:
-					candidates.append(png)
-				elif not already_decoded:
-					var pixels := _verified_png_image(png)
-					if pixels == null:
-						return false
-					if i == 0 and not first.is_empty():
-						first[0] = pixels
-				image_digest = _sha256(png)
-				if not image_digest.is_empty() and claimed == image_digest:
-					hashed_pngs[image_digest] = png
+		var claimed: Variant = m.get("png_sha256")
+		if claimed is String and hashed_pngs.has(claimed) and png == hashed_pngs[claimed]:
+			image_digest = claimed
 		else:
-			# Only the immediate staged read receives the already verified
-			# source. Require exact PNG bytes, not just a matching hash.
-			if png != validated[i].png:
-				return false
-			image_digest = validated[i].metadata.png_sha256
+			var first_needed := i == 0 and not first.is_empty()
+			var already_decoded := not first_needed and not prior_decoded.is_empty() and png == prior_decoded[i]
+			if not already_decoded and parallel:
+				candidates.append(png)
+			elif not already_decoded:
+				var pixels := _verified_png_image(png)
+				if pixels == null:
+					return false
+				if i == 0 and not first.is_empty():
+					first[0] = pixels
+			image_digest = _sha256(png)
+			if not image_digest.is_empty() and claimed == image_digest:
+				hashed_pngs[image_digest] = png
 		if m.get("schema") != "gsa-ota-hist01-raw-image/2" or m.get("contract_id") != "contract_hist_01" \
 				or m.get("camera_profile") != Sensor.PROFILE or m.get("intrinsics_px") != Sensor.optics() \
 				or not _valid_pose(m.get("pose")) or m.get("png_sha256") != image_digest \

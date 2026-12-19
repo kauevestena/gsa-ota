@@ -76,6 +76,7 @@ func _restore_phase() -> bool:
 	if not _verify_staged_read_source():
 		return false
 	print("GSA_OTA_HIST01_STAGED_PNG_VALIDATION_PASS")
+	print("GSA_OTA_HIST01_STAGED_EXACT_READBACK_PASS 6")
 
 	if not _verify_repeat_digest_boundary():
 		return false
@@ -128,26 +129,41 @@ func _verify_staged_read_source() -> bool:
 	var alternative := _fixture(4)
 	if not Store._valid_records(source) or not Store._valid_records(alternative):
 		return false
-	for kind in ["unchanged", "different_valid_png", "changed_metadata"]:
+	var original := var_to_bytes({"schema": Store.SCHEMA, "records": source})
+	var wanted := "raw-%s.bin" % _digest(original)
+	var expected_path := folder.path_join(wanted)
+	for kind in ["unchanged", "different_valid_png", "different_valid_pose", "changed_metadata", "truncated", "stray_file"]:
 		var candidate: Array = source.duplicate(true)
 		if kind == "different_valid_png":
 			candidate[0].png = alternative[0].png
 			candidate[0].metadata.png_sha256 = _digest(candidate[0].png)
+		elif kind == "different_valid_pose":
+			candidate[0].metadata.pose.origin_enu_m[0] += 1.0
 		elif kind == "changed_metadata":
 			candidate[0].metadata.qc_status = "approved"
 		var bytes := var_to_bytes({"schema": Store.SCHEMA, "records": candidate})
-		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
+		if kind == "truncated":
+			bytes.resize(bytes.size() - 1)
+		var path := expected_path if kind == "truncated" else folder.path_join("raw-%s.bin" % _digest(bytes))
 		if not _put_bytes(path, bytes):
 			return false
+		var stray := folder.path_join("unexpected.bin")
+		if kind == "stray_file" and not _put_bytes(stray, PackedByteArray([1])):
+			return false
 		var normal: Dictionary = Store._read(ProjectSettings.globalize_path(folder))
-		var staged: Dictionary = Store._read(ProjectSettings.globalize_path(folder), source)
-		var normal_status := "corrupt" if kind == "changed_metadata" else "verified"
-		var staged_status := "verified" if kind == "unchanged" else "corrupt"
-		if normal.status != normal_status or staged.status != staged_status:
+		var normal_status := "corrupt" if kind in ["changed_metadata", "truncated", "stray_file"] else "verified"
+		if normal.status != normal_status or (kind == "unchanged" and normal.records != source):
 			return false
-		if kind == "unchanged" and (normal.records != source or staged.records != source):
+		# Test the same authoritative staged filename even when the data
+		# is a separately valid but different archive of the same size.
+		if path != expected_path and DirAccess.rename_absolute(ProjectSettings.globalize_path(path),
+				ProjectSettings.globalize_path(expected_path)) != OK:
 			return false
-		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
+		if Store._same_protected_payload(ProjectSettings.globalize_path(folder), wanted, original) != (kind == "unchanged"):
+			return false
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(expected_path)) != OK:
+			return false
+		if kind == "stray_file" and DirAccess.remove_absolute(ProjectSettings.globalize_path(stray)) != OK:
 			return false
 	return DirAccess.remove_absolute(ProjectSettings.globalize_path(folder)) == OK
 
@@ -183,7 +199,7 @@ func _verify_repeat_digest_boundary() -> bool:
 		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
 		if not _put_bytes(path, bytes):
 			return false
-		var read := Store._read(global, [], true)
+		var read := Store._read(global, true)
 		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
 			return false
 		if outcome == "corrupt":
@@ -228,7 +244,7 @@ func _verify_display_worker_boundary() -> bool:
 		var path := folder.path_join("raw-%s.bin" % _digest(bytes))
 		if not _put_bytes(path, bytes):
 			return false
-		var review := Store._read(global, [], true)
+		var review := Store._read(global, true)
 		if DirAccess.remove_absolute(ProjectSettings.globalize_path(path)) != OK:
 			return false
 		var receipt := Store.offload(witness, offload_root)
