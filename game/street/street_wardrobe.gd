@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 61812
-const TORSO_BANK_SHA256 := "cd6430c23cc7c363b4a9a22b0d6895dee86537ed730717d849c263825b2f2c95"
+const TORSO_BANK_PACKED_SIZE := 61756
+const TORSO_BANK_SHA256 := "1e3d9ee90e22eb15362e67a4649b4ee1eae96edaa29f251c8693e0bcf16ca525"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -832,21 +832,21 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
 	# Separate the old jacket from its faded undershirt with a wide collar
 	# opening that still reads when the whole resident is only 65 px tall.
-	var shirt := Color("#95988a")
+	var shirt := Color("#899083")
 	var facing := base.darkened(0.35)
 	var collar := base.lerp(Color("#c1b48c"), 0.44)
 	for y in range(3, 52):
 		var opening := roundi(lerpf(10.0, 0.0, smoothstep(13.0, 51.0, y)))
 		if opening > 0:
-			# Keep the pale collar opening, but give the exposed tee a
-			# round neck and a shadow inside the canvas instead of a bib.
+			# Leave the exposed tee lighter than the neckline, with a
+			# round neck and a separate shadow inside the canvas.
 			for x in range(72 - opening, 72 + opening):
 				var neck := 10.0 - 4.3 * pow(absf(float(x - 72)) / 10.0, 1.55)
 				var rib := smoothstep(neck - 1.5, neck + 1.5, float(y)) * (1.0 - smoothstep(neck + 2.4, neck + 5.0, float(y)))
 				var underneath := smoothstep(20.0, 46.0, float(y))
 				var edge := smoothstep(0.44, 1.0, absf(float(x) + 0.5 - 72.0) / float(opening))
-				var tone := shirt.lerp(Color("#646959"), underneath * 0.82)
-				tone = tone.lerp(Color("#66685d"), maxf(rib * 0.76, edge * 0.63))
+				var tone := shirt.lerp(Color("#5b6255"), underneath * 0.82)
+				tone = tone.lerp(Color("#5e6257"), maxf(rib * 0.76, edge * 0.63))
 				img.set_pixel(x, y, tone.darkened(0.024 * float(y % 3)))
 		var fold := roundi(lerpf(6.0, 1.0, smoothstep(24.0, 43.0, y)))
 		if y >= 11:
