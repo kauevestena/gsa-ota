@@ -58,7 +58,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/7":
+	if panel.get_node("Heading").text != "Geopédia · 6/8":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -116,6 +116,33 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
+	if not await _check(panel, "Largura da Calçada e Altura da Guia", "plano horizontal", "não aprova"):
+		return
+	if not await _tabs_to("Forecast", 4) or result.visible:
+		_fail("Other practice must not reveal sidewalk results")
+		return
+	for marks: Array in [["+0,15 m", "0,000 m", "Dentro"], ["−0,15 m", "0,212 m", "Acima"]]:
+		await _key(KEY_ENTER)
+		if not result.visible or not result.text.contains(marks[0]) or not result.text.contains(marks[1]) \
+				or not result.text.contains(marks[2]) or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
+			_fail("Incorrect sidewalk teaching result: " + result.text)
+			return
+	if not await _tabs_to("Language", 3):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Sidewalk Width and Curb Height", "horizontal plane", "does not approve") \
+			or not result.text.contains("0.212 m. Above"):
+		_fail("Language switch must preserve the sidewalk practice step")
+		return
+	if not render.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(render.path_join("sidewalk-step-en.png")) != OK:
+			_fail("Could not record sidewalk result")
+			return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+		return
+	await _key(KEY_ENTER)
 	if not await _check(panel, "Duas Vistas e Paralaxe", "mesma posição", "5°", "à frente"):
 		return
 	if not await _tabs_to("Forecast", 4):
@@ -155,6 +182,7 @@ func _run() -> void:
 		_fail("Reference must return to Story without writing a save")
 		return
 	print("GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3")
+	print("GSA_OTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
