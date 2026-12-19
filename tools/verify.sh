@@ -573,6 +573,7 @@ grep -Fxq 'GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_CARGO_PRESS_PASS' "$evidence/depot-panelvan.log"
 run survey-road-wheels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_road_wheel_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_ROAD_WHEELS_PASS' "$evidence/survey-road-wheels.log"
+grep -Fxq GSA_OTA_SURVEY_PRESSED_HUB_PASS "$evidence/survey-road-wheels.log"
 grep -Fxq 'GSA_OTA_FRONT_WHEEL_STEER_PASS' "$evidence/survey-road-wheels.log"
 run exit-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/exit_motion_smoke.gd
 grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' "$evidence/exit-motion.log"

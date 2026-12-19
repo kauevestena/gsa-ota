@@ -102,7 +102,7 @@ The character and survey review jobs run in parallel. Open `ota-character-eviden
 
 Shape the survey car’s hood as a stamped panel with a shallow lip and twin recessed creases, retaining the original outline and windshield joint. Compare the same normal look-back view while parked and reversing. Seat two low parked wipers along the front glass, on the existing opaque shell. Keep the original glass and driver visibility.
 
-Let the survey car’s front tires follow accepted turning motion, with more angle on the inside wheel, including in reverse. Keep the rear axles straight across the car and preserve the same ground-travel roll, tire size and handling.
+Let the survey car’s front tires follow accepted turning motion, with more angle on the inside wheel, including in reverse. Keep the rear axles straight across the car and preserve the same ground-travel roll, tire size and handling. Give the wheels a muted pressed-steel hub with four small fasteners, visible from a normal side view without changing the wheel geometry.
 
 Cut curved wheel openings into the survey car’s front and rear fenders and give each a dark recessed liner. Make the tire silhouette read as separate from the body from the sidewalk. Tie the graphite-green lower trim across the wheel arches, fixed sill and both moving doors below the existing beltline. Preserve the original upper paint, seam geometry, lenses and glass. Keep tire travel, ground clearance and vehicle collision unchanged.
 

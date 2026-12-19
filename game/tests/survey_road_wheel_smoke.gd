@@ -145,6 +145,16 @@ func _verify_art() -> bool:
 					finish.albedo_texture == null or not finish.albedo_texture.get_image().has_mipmaps()):
 				return _fail("The original rim and sidewall need one opaque mipmapped atlas")
 			_wheels.append(wheel)
+	var cover := (_wheels[0].material_override as StandardMaterial3D).albedo_texture.get_image()
+	# Read the four stud centers and adjoining recesses from the original
+	# atlas dimensions. They belong inside the existing steel dish.
+	for radius_y in [-1, 1]:
+		for radius_x in [-1, 1]:
+			var stud := cover.get_pixel(64 + radius_x * 9 - int(radius_x < 0), 64 + radius_y * 9 - int(radius_y < 0))
+			var recess := cover.get_pixel(64 + radius_x * 11 - int(radius_x < 0), 64 + radius_y * 11 - int(radius_y < 0))
+			if stud.get_luminance() < recess.get_luminance() + 0.12 or stud.get_luminance() > 0.78:
+				return _fail("The matte hub needs four distinct stud faces inside the pressed steel")
+	print("GSA_OTA_SURVEY_PRESSED_HUB_PASS")
 	var colliders := _car.find_children("*", "CollisionShape3D", false, false)
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)):
 		return _fail("Wheel art changed the original physics envelope")
