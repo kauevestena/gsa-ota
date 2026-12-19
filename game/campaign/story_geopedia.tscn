@@ -72,5 +72,17 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to Story"
 
+[node name="Forecast" type="Button" parent="Center/Content"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Step through the example clock"
+
+[node name="ForecastResult" type="Label" parent="Center/Content"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
 [node name="StaticReadingPanel" type="Node" parent="."]
 script = ExtResource("2")

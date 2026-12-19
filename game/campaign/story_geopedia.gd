@@ -2,6 +2,28 @@ extends Control
 ## Read-only shared Geopédia. The teaching geoid is fictional and not a solver input.
 
 const Frame = preload("res://science/map_frame.gd")
+const Rain = preload("res://science/drainage_rain_onset.gd")
+# Original HIST-02 teaching case only; no game clock, save, or live weather API.
+const RAIN_TOPIC := 5
+const LESSON_ACCEPTED := 22 * 3600
+const LESSON_ONSET := LESSON_ACCEPTED + int(Rain.DELAY_GAME_SECONDS)
+const LESSON_DUE := LESSON_ACCEPTED + 6 * 3600
+const LESSON_EXPIRY := LESSON_ACCEPTED + 7 * 3600 + 30 * 60
+const LESSON_SAMPLES := [LESSON_ONSET - 60, LESSON_ONSET, LESSON_DUE, LESSON_EXPIRY, LESSON_EXPIRY + 1]
+const LESSON_TEXT := [
+	["Step through the example clock",
+		"%s: Before rain. The assignment is active.",
+		"%s: Rain starts. You can still collect usable photos.",
+		"%s: Delivery is due. The assignment has not expired.",
+		"%s: Last eligible instant if the delivery passes quality checks.",
+		"%s: The original assignment has expired."],
+	["Avançar o relógio do exemplo",
+		"%s: Ainda não chove. A missão está ativa.",
+		"%s: Começa a chover. Ainda é possível obter fotos utilizáveis.",
+		"%s: É o prazo de entrega. A missão ainda não expirou.",
+		"%s: Último instante para uma entrega que passe no controle de qualidade.",
+		"%s: A missão original expirou."],
+]
 const STORY := "res://campaign/story_briefing.tscn"
 const STRINGS := [
 	[
@@ -51,6 +73,7 @@ const STRINGS := [
 @onready var _panel: VBoxContainer = $Center/Content
 var _topic := 0
 var _language := 0
+var _forecast_step := -1
 
 
 func _ready() -> void:
@@ -58,6 +81,7 @@ func _ready() -> void:
 	_panel.get_node("Navigation/Next").pressed.connect(_move.bind(1))
 	_panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
 	_panel.get_node("Back").pressed.connect(_leave)
+	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("Back").grab_focus()
 	_present()
 
@@ -103,6 +127,40 @@ func _present() -> void:
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = labels[4]
+	var forecast: Button = _panel.get_node("Forecast")
+	var result: Label = _panel.get_node("ForecastResult")
+	forecast.visible = _topic == RAIN_TOPIC
+	result.visible = forecast.visible and _forecast_step >= 0
+	forecast.text = LESSON_TEXT[_language][0]
+	if result.visible:
+		var sample: int = LESSON_SAMPLES[_forecast_step]
+		var clock := _clock_label(sample)
+		var index := 1
+		if sample > LESSON_EXPIRY:
+			index = 5
+		elif sample == LESSON_EXPIRY:
+			index = 4
+		elif sample == LESSON_DUE:
+			index = 3
+		elif Rain.starts_rain({
+				"mission": "HIST-02", "active": true, "already_raining": false,
+				"accepted_game_seconds": LESSON_ACCEPTED, "expiry_game_seconds": LESSON_EXPIRY,
+				"current_game_seconds": sample,
+		}):
+			index = 2
+		result.text = LESSON_TEXT[_language][index] % clock
+
+
+static func _clock_label(seconds: int) -> String:
+	var minute := posmod(floori(seconds / 60.0), 24 * 60)
+	var label := "%02d:%02d" % [floori(minute / 60.0), minute % 60]
+	var remainder := posmod(seconds, 60)
+	return label if remainder == 0 else label + ":%02d" % remainder
+
+
+func _forecast_advance() -> void:
+	_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
+	_present()
 
 
 func _unhandled_input(event: InputEvent) -> void:

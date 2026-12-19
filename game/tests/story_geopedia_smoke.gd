@@ -67,9 +67,39 @@ func _run() -> void:
 	if not await _check(panel, "Chuva e Exposição da Câmera", "22:00", "01:00",
 			"exposição mais curta", "não a chuva por si só"):
 		return
-	if not await _tabs_to("Previous", 2):
+	if not await _tabs_to("Forecast", 2):
+		return
+	var result: Label = panel.get_node("ForecastResult")
+	if result.visible:
+		_fail("Do not show a forecast step before the player advances it")
+		return
+	for expected_step: String in ["00:59: Ainda não chove", "01:00: Começa a chover",
+			"04:00: É o prazo", "05:30: Último instante", "05:30:01: A missão original expirou",
+			"00:59: Ainda não chove"]:
+		await _key(KEY_ENTER)
+		if not result.visible or not result.text.begins_with(expected_step) \
+				or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
+			_fail("Forecast example does not match its original clock sample: " + result.text)
+			return
+	var render := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+	if not render.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(render.path_join("forecast-example-pt.png")) != OK:
+			_fail("Could not record the forecast example")
+			return
+	if not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
+	if not result.text.begins_with("00:59: Before rain"):
+		_fail("Language change must retain the same forecast instant")
+		return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+		return
+	await _key(KEY_ENTER)
+	if result.visible or panel.get_node("Forecast").visible:
+		_fail("Forecast controls must not appear in another reference topic")
+		return
 	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "70%, 60% e 50%", "maior retângulo",
 			"Geometria ausente não é sobreposição zero", "faixas exigidas"):
 		return
@@ -96,6 +126,7 @@ func _run() -> void:
 			or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
 		_fail("Reference must return to Story without writing a save")
 		return
+	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
 	print("GSA_OTA_GEOPEDIA_OVERLAP_PASS")
