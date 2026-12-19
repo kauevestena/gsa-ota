@@ -152,22 +152,32 @@ func _review_shared_panel_glyphs() -> void:
 	var coverage := card._coverage
 	var font: Font = card._lines[1].get_theme_font("font")
 	var server := TextServerManager.get_primary_interface()
+	assert(not coverage._seen_filled_row)
+	# The first nonempty survey row keeps the established layout path.
+	# Later rows may reuse it; reset must not retain that eligibility.
+	var first_row := EMPTY_CELLS.replace("C □□□□", "C □□□■")
+	card.show_status("Survey status\n%s\nReady\nC  Capture" % first_row)
+	assert(coverage._seen_filled_row and coverage.accessibility_name == first_row)
+	coverage.reset()
+	assert(not coverage._seen_filled_row)
+	assert(coverage.set_row(EMPTY_CELLS, card._lines[1]) != Vector2.ZERO)
 	var seeded := coverage._pieces.duplicate()
 	var glyph_check := func(g: Dictionary) -> Array:
 		return [g.font_rid, g.index, g.advance, g.offset, g.repeat, g.font_size]
-	for from: String in ["A", "B"]:
-		var to := "B" if from == "A" else "A"
+	for pair: String in ["AB", "AC", "BA", "BC", "CA", "CB"]:
+		var from := pair[0]
+		var to := pair[1]
 		for mask in 16:
 			var squares := ""
 			for bit in 4:
 				squares += "□■"[(mask >> bit) & 1]
-			var peer := from + " " + squares + "  "
-			var requested := to + " " + squares + "  "
+			var peer := from + " " + squares + ("" if from == "C" else "  ")
+			var requested := to + " " + squares + ("" if to == "C" else "  ")
 			var peer_line: TextLine = coverage._shape(peer, font)
 			var stock_line: TextLine = coverage._shape(requested, font)
 			coverage._pieces = seeded.duplicate()
 			coverage._pieces[peer] = coverage._read_shaped(server, peer_line.get_rid())
-			var reused: Array = coverage._shared_box_run(requested, font, server)
+			var reused: Array = coverage._shared_third_box_run(requested, font, server) if "C" in pair else coverage._shared_box_run(requested, font, server)
 			if not reused.is_empty():
 				var stock: Array = coverage._read_shaped(server, stock_line.get_rid())
 				assert(reused.slice(1) == stock.slice(1))
@@ -179,8 +189,12 @@ func _review_shared_panel_glyphs() -> void:
 				for glyph: Dictionary in coverage._pieces[peer][0].slice(2, 6):
 					renders_box = renders_box or glyph.font_rid.is_valid()
 				assert(not renders_box)
+	coverage._pieces = seeded.duplicate()
+	assert(coverage._shared_third_box_run("C □□□x", font, server).is_empty())
+	assert(coverage._shared_third_box_run("C □□□■  ", font, server).is_empty())
+	assert(coverage._shared_third_box_run("C □□□■", font, server).is_empty())
 	coverage._pieces.clear()
 	assert(coverage._shared_box_run("A □□□■  ", font, server).is_empty())
 	card.queue_free()
 	await process_frame
-	print("GSA_OTA_SURVEY_COVERAGE_SIBLING_RUN_PASS 32")
+	print("GSA_OTA_SURVEY_COVERAGE_SIBLING_RUN_PASS 96")

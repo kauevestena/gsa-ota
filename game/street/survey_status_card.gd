@@ -30,6 +30,7 @@ class CoverageLine extends Label:
 	var _ascent := 0.0
 	var _font: Font
 	var _last_row := ""
+	var _seen_filled_row := false
 	var _measured := Vector2.ZERO
 
 	func set_row(message: String, source: Label) -> Vector2:
@@ -89,6 +90,10 @@ class CoverageLine extends Label:
 		for part in parts:
 			if not _pieces.has(part):
 				var shaped := _shared_box_run(part, font, server)
+				# Let the first changed row follow the established capture path.
+				# Only reuse a third-panel run after actual filled cells were shown.
+				if shaped.is_empty() and _seen_filled_row:
+					shaped = _shared_third_box_run(part, font, server)
 				if shaped.is_empty():
 					var line := _shape(part, font)
 					shaped = _read_shaped(server, line.get_rid())
@@ -106,6 +111,8 @@ class CoverageLine extends Label:
 		_ascent = ascent
 		accessibility_name = message
 		_last_row = message
+		if not _seen_filled_row:
+			_seen_filled_row = message.left(22).contains("■")
 		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
 		queue_redraw()
 		return _measured
@@ -144,6 +151,58 @@ class CoverageLine extends Label:
 			glyphs.append(glyph)
 		return [glyphs, prior[1], prior[2], width]
 
+	# Each panel uses four independent square glyphs. Keep its own
+	# letter and spacing; C terminates at the last square, unlike A/B.
+	func _shared_third_box_run(part: String, font: Font, server: TextServer) -> Array:
+		if part.length() not in [6, 8] or part[0] not in "ABC" or part[1] != " ":
+			return []
+		var n := 6 if part[0] == "C" else 8
+		if part.length() != n or (n == 8 and part.substr(6) != "  "):
+			return []
+		var cells := part.substr(2, 4)
+		for cell in cells:
+			if cell not in "□■":
+				return []
+		var seed := part.substr(0, 2) + "□□□□" + part.substr(6)
+		var target: Array = _pieces.get(seed, [])
+		if target.is_empty():
+			return []
+		for name: String in ["A", "B", "C"]:
+			if name == part[0] or (name != "C" and part[0] != "C"):
+				continue
+			var peer := name + " " + cells + ("" if name == "C" else "  ")
+			var prior: Array = _pieces.get(peer, [])
+			if prior.is_empty():
+				continue
+			var composed := _join_box_run(prior, target, n, font, server)
+			if not composed.is_empty():
+				return composed
+		return []
+
+	func _join_box_run(prior: Array, target: Array, n: int, font: Font, server: TextServer) -> Array:
+		var donor: Array = prior[0]
+		var original: Array = target[0]
+		if donor.size() < 6 or original.size() != n:
+			return []
+		var font_ids := font.get_rids()
+		var width := 0.0
+		var glyphs: Array = []
+		var donor_start: int = donor[0].start
+		var original_start: int = original[0].start
+		for i in n:
+			var use_donor := i >= 2 and i < 6
+			var glyph: Dictionary = donor[i] if use_donor else original[i]
+			var first := donor_start if use_donor else original_start
+			if glyph.repeat != 1 or glyph.start != first + i or glyph.end != first + i + 1 \
+					or not glyph.font_rid.is_valid() or not server.has(glyph.font_rid):
+				return []
+			if not use_donor and glyph.font_rid not in font_ids:
+				return []
+			width += glyph.advance
+			glyphs.append(glyph)
+		return [glyphs, maxf(prior[1], target[1]), maxf(prior[2], target[2]), width]
+
+
 	static func _invalidate_seed() -> void:
 		_resume_seed_row = ""
 		_resume_seed_context.clear()
@@ -181,6 +240,7 @@ class CoverageLine extends Label:
 	func reset() -> void:
 		_font = null
 		_last_row = ""
+		_seen_filled_row = false
 		_measured = Vector2.ZERO
 		_pieces.clear()
 		_active.clear()
