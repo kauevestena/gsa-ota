@@ -100,6 +100,8 @@ func _ready() -> void:
 	_scout_map.visibility_changed.connect(_sync_recon_overlay_draw)
 	$HUD/CustodyControls.text = "M: map   " + $HUD/CustodyControls.text
 	_custody_view.revisit_requested.connect(_pin_revisit)
+	_custody_view.item_rect_changed.connect(_sync_recon_overlay_draw)
+	_custody_view.visibility_changed.connect(_sync_recon_overlay_draw)
 	_custody_view.geometry_preview = _project_review_selection
 	$HUD/Commission/Back.pressed.connect(_close_commission)
 	_follow_cart()
@@ -604,12 +606,17 @@ func _sync_recon_overlay_draw() -> void:
 			_recon_overlay_draw_lease.release()
 		return
 
+	var gallery_visible := _custody_view.is_visible_in_tree()
 	var commission_visible := _commission.is_visible_in_tree()
 	var panel := _commission if commission_visible else _roll_summary
 	if _photo_preview.is_visible_in_tree():
 		panel = _photo_pair if _photo_pair.is_visible_in_tree() else _photo_preview
-	if viewport == get_tree().root and not _shot_pending \
-			and not _custody_view.is_visible_in_tree() \
+	if gallery_visible:
+		panel = _custody_view
+	var gallery_exclusive := not gallery_visible or (not commission_visible \
+		and not _roll_summary.is_visible_in_tree() and not _photo_preview.is_visible_in_tree() \
+		and not _photo_pair.is_visible_in_tree() and _gallery_canvas_opaque())
+	if viewport == get_tree().root and not _shot_pending and gallery_exclusive \
 			and (not commission_visible or (panel == _commission and not _roll_summary.is_visible_in_tree())) \
 			and panel.is_visible_in_tree() and panel.color.a == 1.0 \
 			and panel.modulate.a == 1.0 and panel.self_modulate.a == 1.0 \
@@ -619,6 +626,15 @@ func _sync_recon_overlay_draw() -> void:
 		_recon_overlay_draw_lease.acquire(viewport)
 	else:
 		_recon_overlay_draw_lease.release()
+
+
+func _gallery_canvas_opaque() -> bool:
+	var owner: Node = _custody_view.get_parent()
+	while owner is CanvasItem:
+		if owner.modulate.a != 1.0:
+			return false
+		owner = owner.get_parent()
+	return true
 
 
 func _exit_tree() -> void:

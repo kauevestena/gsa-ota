@@ -47,6 +47,20 @@ func _run() -> void:
 		return
 
 	await _tap(KEY_SPACE)
+	if not root.disable_3d:
+		_fail("A fully opaque Office gallery did not suspend the covered world.")
+		return
+	var right := desk.offset_right
+	desk.offset_right -= 28.0
+	await process_frame
+	if root.disable_3d:
+		_fail("A narrow gallery may not hide the partially exposed world.")
+		return
+	desk.offset_right = right
+	await process_frame
+	if not root.disable_3d:
+		_fail("Restoring full gallery coverage did not reacquire the draw lease.")
+		return
 	var opened_texture: Texture2D = desk.get_node("Image").texture
 	var opened_pixels: Image = desk.get("_visible_pixels")
 	desk._show_photo(0)
@@ -101,7 +115,13 @@ func _run() -> void:
 		_fail("Could not stage before exit")
 		return
 	await _tap(KEY_O)
+	if root.disable_3d:
+		_fail("Leaving the Office kept normal world drawing disabled.")
+		return
 	await _tap(KEY_O)
+	if not root.disable_3d:
+		_fail("The full-window protected gallery left the covered world active.")
+		return
 	if not desk.visible or not desk.get("_mask_draft").is_empty() or not desk.get("_raw_revisits").is_empty() \
 			or not await _keep(desk, false, raw) or not await _check_raw_rgb(desk, raw, false):
 		_fail("Standard gallery acquired Office-only state or changed its RGB fallback")
@@ -116,6 +136,9 @@ func _run() -> void:
 			or not desk.get("_raw_recent").is_empty():
 		_fail("Closing the Office gallery must release its sources and revisit entries")
 		return
+	if root.disable_3d:
+		_fail("Closing the protected collection did not restore the street.")
+		return
 	if Store.slots() != [1, 2] or Store.load_slot(1).records != first.records \
 			or Store.load_slot(2).records != second.records \
 			or FileAccess.get_file_as_bytes(first_path) != original_files[0] \
@@ -123,6 +146,7 @@ func _run() -> void:
 			or current_scene.camera_observation_at(0) != second.records[0]:
 		_fail("Gallery rewrote the live or protected source")
 		return
+	print("GSA_OTA_HIST01_GALLERY_DRAW_SCOPE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS")
