@@ -106,7 +106,9 @@ static func _insufficient_parallax(cosine: float) -> bool:
 	return acos(absf(cosine)) < deg_to_rad(5.0)
 
 
-static func triangulate(a: Dictionary, b: Dictionary) -> Dictionary:
+static func triangulate(a: Dictionary, b: Dictionary, max_forward_m: float = INF) -> Dictionary:
+	if is_nan(max_forward_m) or max_forward_m <= 0.0:
+		return _reject("invalid_input")
 	for view in [a, b]:
 		if not _valid_vector(view.get("origin"), 3) or not _valid_vector(view.get("direction"), 3):
 			return _reject("invalid_input")
@@ -133,6 +135,8 @@ static func triangulate(a: Dictionary, b: Dictionary) -> Dictionary:
 		return _reject("invalid_input")
 	if s <= 0 or t <= 0:
 		return _reject("behind_ray")
+	if s > max_forward_m or t > max_forward_m:
+		return _reject("outside_range")
 	var midpoint: Array[float] = []
 	var separation := PackedFloat64Array()
 	for i in range(3):

@@ -100,6 +100,8 @@ run hist-02-rain-onset.log "$godot" --headless --path "$root/game" --script res:
 grep -Fxq "GSA_OTA_HIST02_ORIGINAL_RAIN_ONSET_PASS 11" "$evidence/hist-02-rain-onset.log"
 run hist-02-delivery-qc.log "$godot" --headless --path "$root/game" --script res://tests/drainage_delivery_qc_smoke.gd
 grep -Fxq 'GSA_OTA_HIST02_DELIVERY_BOUNDARIES_PASS 10' "$evidence/hist-02-delivery-qc.log"
+run hist-02-observed-rays.log "$godot" --headless --path "$root/game" --script res://tests/drainage_ray_inventory_smoke.gd
+grep -Fxq 'GSA_OTA_HIST02_OBSERVED_RAY_INVENTORY_PASS 12' "$evidence/hist-02-observed-rays.log"
 run hist-09-boundary-pair.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist09_boundary_pair_smoke.gd -- "$spec/fixtures/hist-09-boundary-pair/0.1.0"
 grep -Fxq 'GSA_OTA_HIST09_BOUNDARY_PAIR_PASS 6' "$evidence/hist-09-boundary-pair.log"
