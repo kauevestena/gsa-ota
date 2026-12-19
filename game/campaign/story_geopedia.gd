@@ -5,6 +5,28 @@ const Frame = preload("res://science/map_frame.gd")
 const Rain = preload("res://science/drainage_rain_onset.gd")
 const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
+const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
+const SIDEWALK_TOPIC := 7
+# The same synthetic measurements as the shared HIST-03 relative-pair witnesses.
+const SIDEWALK_REFS := {"curb": [0, 0, 0.15], "back": [1.5, 2, 0.25], "foot": [0, 0, 0]}
+const SIDEWALK_PAIRS := [
+	{"from": "curb", "to": "back", "measure": "horizontal_distance"},
+	{"from": "foot", "to": "curb", "measure": "height_difference"},
+]
+const SIDEWALK_CASES := [
+	{"curb": [0.5, -0.4, 0.45], "back": [2, 1.6, 0.55], "foot": [0.5, -0.4, 0.3]},
+	{"curb": [0, 0, -0.15], "back": [1.5, 2, 0.25], "foot": [0, 0, 0]},
+]
+const SIDEWALK_TEXT := [
+	["Try the next sidewalk measurement",
+		"All points shift together. Width stays 2.50 m and curb rise stays +0.15 m.",
+		"The curb is now below its foot: −0.15 m. Width still reads 2.50 m.",
+		"Combined error: %s m. %s the 0.20 m limit.", "Within", "Above"],
+	["Testar a próxima medição de calçada",
+		"Todos os pontos se deslocam juntos. A largura fica em 2,50 m e a altura em +0,15 m.",
+		"O topo fica abaixo do pé da guia: −0,15 m. A largura ainda mede 2,50 m.",
+		"Erro combinado: %s m. %s do limite de 0,20 m.", "Dentro", "Acima"],
+]
 # Imaginary training target. Neither these rays nor their result are mission data.
 const PRACTICE_VIEWS := [
 	{"feature_id": "manhole_01", "sample_id": "west", "qualified": true, "origin": [-1.5, -5.0, 1.4], "direction": [1.5, 5.0, -1.4]},
@@ -66,6 +88,9 @@ const STRINGS := [
 		["Two Views and Parallax",
 			"Try a simulated drain survey. Repeating a clear photo from the same position does not supply depth.",
 			"Move sideways and aim at the same target. The smaller angle between the sight lines must be at least 5°, and the point must be in front of both cameras."],
+		["Sidewalk Width and Curb Height",
+			"Measure width on the horizontal plane. For curb height, subtract the foot’s elevation from the top’s elevation.",
+			"Try two independent-check examples. Passing this one test does not approve a delivery."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -90,6 +115,9 @@ const STRINGS := [
 		["Duas Vistas e Paralaxe",
 			"Teste uma vistoria simulada. Repetir uma foto nítida da mesma posição não dá informação de profundidade.",
 			"Mova-se para o lado e mire no mesmo alvo. O menor ângulo entre as visadas deve ser de pelo menos 5°, e o ponto deve estar à frente das duas câmeras."],
+		["Largura da Calçada e Altura da Guia",
+			"Meça a largura no plano horizontal. Para a altura, subtraia a cota do pé da guia da cota do topo.",
+			"Teste dois exemplos com pontos de verificação independentes. Passar neste teste não aprova a entrega."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -99,6 +127,7 @@ var _topic := 0
 var _language := 0
 var _forecast_step := -1
 var _parallax_step := -1
+var _sidewalk_step := -1
 
 
 func _ready() -> void:
@@ -155,10 +184,20 @@ func _present() -> void:
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
-	forecast.visible = _topic == RAIN_TOPIC or practice
-	result.visible = forecast.visible and (_parallax_step if practice else _forecast_step) >= 0
-	forecast.text = PARALLAX_TEXT[_language][0] if practice else LESSON_TEXT[_language][0]
-	if practice and result.visible:
+	var sidewalk := _topic == SIDEWALK_TOPIC
+	forecast.visible = _topic == RAIN_TOPIC or practice or sidewalk
+	var step := _parallax_step if practice else (_sidewalk_step if sidewalk else _forecast_step)
+	result.visible = forecast.visible and step >= 0
+	var practice_text: Array = PARALLAX_TEXT[_language] if practice else (SIDEWALK_TEXT[_language] if sidewalk else LESSON_TEXT[_language])
+	forecast.text = practice_text[0]
+	if sidewalk and result.visible:
+		var outcome := Sidewalk.evaluate(SIDEWALK_REFS, SIDEWALK_CASES[step], SIDEWALK_PAIRS)
+		var error := "%.3f" % outcome.relative_rmse_m
+		if _language == 1:
+			error = error.replace(".", ",")
+		var limit_text: String = practice_text[4] if outcome.state == "passed" else practice_text[5]
+		result.text = "%s %s" % [practice_text[step + 1], practice_text[3] % [error, limit_text]]
+	elif practice and result.visible:
 		var solved := Inventory.reconstruct(PRACTICE_VIEWS.slice(0, _parallax_step + 1))
 		result.text = PARALLAX_TEXT[_language][_parallax_step + 1] % solved.points.size()
 	elif result.visible:
@@ -190,6 +229,8 @@ static func _clock_label(seconds: int) -> String:
 func _forecast_advance() -> void:
 	if _topic == PARALLAX_TOPIC:
 		_parallax_step = posmod(_parallax_step + 1, PRACTICE_VIEWS.size())
+	elif _topic == SIDEWALK_TOPIC:
+		_sidewalk_step = posmod(_sidewalk_step + 1, SIDEWALK_CASES.size())
 	elif _topic == RAIN_TOPIC:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	_present()
