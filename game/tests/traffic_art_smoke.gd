@@ -43,7 +43,7 @@ func _run() -> void:
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
 				not _verify_delivery_roof_shoulder():
 			return
-		if not _verify_delivery_front_lens_tones() or not _verify_delivery_arch_returns():
+		if not _verify_delivery_front_lens_tones() or not _verify_delivery_arch_returns() or not _verify_sedan_arch_tints():
 			return
 		if not _verify_delivery_utility_tail():
 			return
@@ -539,6 +539,31 @@ func _verify_delivery_steel_rims() -> bool:
 		return _fail("Delivery wheels changed their rotating fan count.")
 	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
 	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_sedan_arch_tints() -> bool:
+	for style: Array in [[Color("#667782"), false], [Color("#a58a4d"), true]]:
+		var paint: Color = style[0]
+		var body := VehicleArt.make_fleet_car(VehicleArt.Style.SEDAN, paint, style[1])
+		var data := body.mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var tones: PackedColorArray = data[Mesh.ARRAY_COLOR]
+		var plain := paint.darkened(0.11)
+		var edge_top := VehicleArt.HUB_Y + VehicleArt.ARCH_RADIUS
+		var tint := VehicleArt._sedan_arch_return(Vector3(0.0, edge_top, 1.2), plain)
+		var seen := {}
+		for i in points.size():
+			var point := points[i]
+			if absf(absf(point.z) - 1.2) < 0.0001 and absf(point.y - edge_top) < 0.0001 \
+					and absf(point.x) > 0.77 \
+					and Vector3(tones[i].r, tones[i].g, tones[i].b).distance_to(Vector3(tint.r, tint.g, tint.b)) < 0.007:
+				seen[Vector2(signf(point.x), signf(point.z))] = true
+		body.free()
+		if seen.size() != 4 or tint.get_luminance() >= plain.get_luminance() - 0.10 \
+				or VehicleArt._sedan_arch_return(Vector3(0.0, edge_top, 0.0), plain) != plain:
+			return _fail("Both sedan finishes should shade all four arch crowns but leave the sill unchanged.")
+	print("GSA_OTA_SEDAN_ARCH_TINTS_PASS")
 	return true
 
 
