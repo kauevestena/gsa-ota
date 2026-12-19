@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 62342
-const TORSO_BANK_SHA256 := "a3181588146f60d31b858ab61e35c62a7b2f053bdb3d966e40975c1559b3fe36"
+const TORSO_BANK_PACKED_SIZE := 62675
+const TORSO_BANK_SHA256 := "5563d1517a604c9d12801765b921e49bc6c58422eff33843a5b2cff023c0a66f"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -468,7 +468,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 static func _dock_work_apron(img: Image) -> void:
 	var canvas := Color("#424950")
 	var thread := canvas.lightened(0.18)
-	var bib_canvas := Color("#7e8878")
+	var bib_canvas := Color("#806d53")
 	var seam := canvas.darkened(0.24)
 	for y in range(9, 96):
 		# Two narrower woven ties cross between the shoulder blades and
@@ -480,7 +480,9 @@ static func _dock_work_apron(img: Image) -> void:
 			var front := absf(float(x)-72.0)
 			var back := float(x)-24.0
 			var waist := 65 - roundi(3.0 * absf(cos(TAU * float(x) / 48.0)))
-			var face := y >= 32 and front <= lerpf(13.0, 20.0, smoothstep(32.0, 63.0, y))
+			var bib_top := 31.0 + 4.0 * smoothstep(6.0, 15.0, front)
+			var bib_width := lerpf(13.0, 20.0, smoothstep(32.0, 63.0, y))
+			var face := y >= bib_top and front <= bib_width
 			var rear := y >= 48 and absf(back) <= lerpf(7.0, 23.0, smoothstep(48.0, 63.0, y))
 			var strap_width := 2.7
 			var fore_strap := y <= 34 and absf(front - lerpf(13.0, 8.0, smoothstep(9.0, 32.0, y))) <= strap_width
@@ -490,8 +492,13 @@ static func _dock_work_apron(img: Image) -> void:
 				# The front is sewn as a lighter doubled work panel.
 				# Fade at the side seams without changing the original ties or hem.
 				if face:
-					var edge := (1.0 - smoothstep(11.0, 23.0, front)) * (1.0 - smoothstep(70.0, 92.0, y))
-					tone = tone.lerp(bib_canvas, edge * 0.89)
+					var edge := (1.0 - smoothstep(14.0, 23.0, front)) * lerpf(1.0, 0.83, smoothstep(69.0, 95.0, y))
+					var pull := float(y) - (37.0 + 0.65 * (float(x) - 64.0))
+					var worn := 0.23 * smoothstep(33.0, 44.0, y) * (1.0 - smoothstep(58.0, 72.0, y))
+					worn *= 1.0 - smoothstep(0.5, 5.5, absf(pull))
+					tone = tone.lerp(bib_canvas.lightened(worn), edge * 0.96)
+					var bound_edge := minf(float(y) - bib_top, bib_width - front)
+					tone = tone.darkened(0.20 * (1.0 - smoothstep(0.1, 1.7, bound_edge)))
 				# The tight ties pull the same canvas diagonally toward each hip.
 				# Keep the bib and pocket dark, and soften the troughs before the hem.
 				if y >= 62 and front < 24.0:
@@ -515,7 +522,18 @@ static func _dock_work_apron(img: Image) -> void:
 				img.set_pixel(x, y, under)
 	_block(img, 62, 31, 4, 3, thread)
 	_block(img, 78, 31, 4, 3, thread)
-	_pocket(img, 66, 44, 12, 11, seam, thread)
+	# Broad sewn pocket with a soft lower corner, not an outlined print.
+	for y in range(43, 56):
+		for x in range(65, 79):
+			var side := absf(float(x) - 71.5)
+			var edge := side + smoothstep(51.0, 55.0, y) * 1.8
+			var coverage := 1.0 - smoothstep(5.5, 7.0, edge)
+			var pocket := bib_canvas.darkened(0.30 + 0.12 * smoothstep(47.0, 56.0, y))
+			if y <= 44:
+				pocket = pocket.lightened(0.16)
+			elif edge > 5.7:
+				pocket = pocket.darkened(0.14)
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(pocket, coverage))
 	_block(img, 71, 56, 2, 9, seam)
 
 
