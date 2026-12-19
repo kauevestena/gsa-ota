@@ -94,6 +94,9 @@ const STRINGS := [
 		["Time synchronization",
 			"Query the pose at sensor time plus the estimated offset. Outside the recorded trajectory there is no usable pose.",
 			"On a straight pass, a pose 0.02 s too late shifts 0.20 m forward at 10 m/s, but only 0.10 m at 5 m/s. A mount 0.20 m too far forward shifts 0.20 m at either speed."],
+		["Fictional factions of São Datum",
+			"Crooked Benchmark Syndicate · Cement Cartel · Old Map Mob · Flat Earth Society · EasyMap Inc.",
+			"The neighborhood association is not a faction. It is the legitimate contact for survey permission on the relevant contract. A reference does not start an encounter or approve a survey."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -124,6 +127,9 @@ const STRINGS := [
 		["Sincronização temporal",
 			"Consulte a pose no tempo do sensor mais o offset estimado. Fora da trajetória registrada, não há pose utilizável.",
 			"Em linha reta, consultar a pose 0,02 s depois desloca 0,20 m para a frente a 10 m/s e 0,10 m a 5 m/s. Um suporte 0,20 m à frente desloca 0,20 m nas duas velocidades."],
+		["Facções fictícias de São Datum",
+			"Sindicato do Marco Torto · Cartel do Cimento · Máfia do Mapa Velho · Sociedade da Terra Plana · MapaFácil S/A",
+			"A associação do bairro não é uma facção. É o contato legítimo para autorizar a coleta do contrato correspondente. Esta ficha não inicia um encontro nem aprova um levantamento."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]

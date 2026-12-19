@@ -44,6 +44,7 @@ run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_FACTIONS_PASS 5" "$evidence/geopedia.log"
 grep -Fxq GSA_OTA_STORY_PROJECTION_CARDS_PASS "$evidence/projection-cards.log"
 grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq "GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10" "$evidence/story-briefing.log"
