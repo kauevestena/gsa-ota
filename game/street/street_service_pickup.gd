@@ -16,6 +16,12 @@ const BED_FLOOR := -0.037
 const RAIL_HEIGHT := 0.247
 const BED_TUB_INSET := 0.530
 
+const PICKUP_ATLAS_BANK := "res://street/parked_pickup_atlas.zst"
+const PICKUP_ATLAS_BYTES := 65535
+const PICKUP_ATLAS_PACKED_BYTES := 9728
+const PICKUP_ATLAS_SOURCE := "9a5f598799d0122d4979461b6e4fe94b5a3971402b249c6def28ed24ad433973"
+const PICKUP_ATLAS_SAMPLE := "8669e9fb7d1b05608e1333520d9930f08fede0c0b9844d6e7a317628bdc1a04f"
+
 static var _pickup_samples: Array = []
 static var _pickup_vacant_atlas: ImageTexture
 
@@ -69,15 +75,50 @@ func make_pickup() -> StaticBody3D:
 static func _vacant_pickup_glass() -> ImageTexture:
 	if _pickup_vacant_atlas != null:
 		return _pickup_vacant_atlas
+	var old := Glass.atlas().get_image()
+	var pixels := _read_pickup_atlas(old)
+	if pixels.is_empty():
+		pixels = _build_pickup_atlas_bytes(old)
+	_pickup_vacant_atlas = ImageTexture.create_from_image(Image.create_from_data(
+		Glass.ATLAS_SIZE, Glass.ATLAS_SIZE, true, Image.FORMAT_RGB8, pixels))
+	return _pickup_vacant_atlas
+
+
+static func _read_pickup_atlas(old: Image, path := PICKUP_ATLAS_BANK) -> PackedByteArray:
+	# This is only a cache for the original art. Generate from the actual
+	# shared atlas if a source revision or packed artifact does not match.
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != PICKUP_ATLAS_PACKED_BYTES \
+			or _art_digest(old.get_data()) != PICKUP_ATLAS_SOURCE:
+		return PackedByteArray()
+	var pixels := file.get_buffer(PICKUP_ATLAS_PACKED_BYTES).decompress(PICKUP_ATLAS_BYTES, FileAccess.COMPRESSION_ZSTD)
+	if pixels.size() != PICKUP_ATLAS_BYTES or _art_digest(pixels) != PICKUP_ATLAS_SAMPLE:
+		return PackedByteArray()
+	return pixels
+
+
+static func _art_digest(data: PackedByteArray) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(data)
+	return ctx.finish().hex_encode()
+
+
+static func _build_pickup_atlas_bytes(old: Image) -> PackedByteArray:
 	# Paint the vacant dash and wheel into the previously unused front
 	# cell on this model. Do not alter the adjacent rear or side cells.
-	var old := Glass.atlas().get_image()
 	var work := old.duplicate() as Image
 	work.clear_mipmaps()
 	for y in Glass.CELL_SIZE:
 		for x in Glass.CELL_SIZE:
 			var uv := (Vector2(x,y) + Vector2.ONE * 0.5) / Glass.CELL_SIZE
 			work.set_pixel(x,y, Glass._color(Glass.Pane.FRONT, uv, true, true))
+	# Stamped fleet-steel rim with four broad recesses and an outer lip.
+	# Only this parked vehicle uses the new rim tile.
+	for y in range(68, 124):
+		for x in range(4, 60):
+			var point := (Vector2(x, y) + Vector2.ONE * 0.5) / Glass.ATLAS_SIZE
+			work.set_pixel(x, y, _pickup_rim_stamp((point - Glass.RIM_ORIGIN) / Glass.RIM_UV_RADIUS))
 	work.generate_mipmaps()
 	var original := old.get_data()
 	var layer := work.get_data()
@@ -90,9 +131,25 @@ static func _vacant_pickup_glass() -> ImageTexture:
 			for byte in (size - 1) * 3:
 				var at := offset + y * width * 3 + byte
 				original[at] = layer[at]
-	_pickup_vacant_atlas = ImageTexture.create_from_image(Image.create_from_data(
-		Glass.ATLAS_SIZE, Glass.ATLAS_SIZE, true, Image.FORMAT_RGB8, original))
-	return _pickup_vacant_atlas
+		# Preserve bytes outside the rim tile, including mixed coarse
+		# levels and the neutral paint/door swatches.
+		for y in range(ceili(68.0 / (1 << mip)), 124 >> mip):
+			for byte in range((ceili(4.0 / (1 << mip))) * 3, (60 >> mip) * 3):
+				var at := offset + y * width * 3 + byte
+				original[at] = layer[at]
+	return original
+
+
+static func _pickup_rim_stamp(point: Vector2) -> Color:
+	var radius := point.length()
+	var lip := smoothstep(0.74, 0.86, radius) * (1.0 - smoothstep(0.92, 1.03, radius))
+	var hub := 1.0 - smoothstep(0.25, 0.36, radius)
+	var shade := 0.82 + 0.17 * lip - 0.21 * hub
+	for i in 4:
+		var vent := point.rotated(float(i) * TAU / 4.0 + 0.26) - Vector2(0, 0.57)
+		var well := (vent / Vector2(0.23, 0.145)).length()
+		shade -= 0.67 * (1.0 - smoothstep(0.73, 1.1, well))
+	return Color(shade, shade, shade)
 
 
 func _pickup_body() -> void:
