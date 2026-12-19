@@ -3,21 +3,34 @@ extends Control
 const Prepared := preload("res://campaign/hist_11_pavement_practice_data.gd")
 const Replay := preload("res://science/hist_11_pavement_replay.gd")
 const FIXTURE := "res://campaign/hist_11_pavement_practice_inputs.json"
+const DISPLAY_MEMO := &"_hist11_prepared_pavement_display"
 const OFFICE := "res://campaign/hist_11_office_practice.tscn"
 @onready var _page: VBoxContainer = $Center/Content
 var _fixture: Variant
-# This scene owns two immutable prepared examples, not live survey results.
-# Run the Office rules on first selection, then reuse the three display lines.
+# Own only two immutable prepared examples, never live or protected inputs.
+# Retain their display lines through navigation within this SceneTree.
 var _results: Array[PackedStringArray] = [PackedStringArray(), PackedStringArray()]
 
 
 func _ready() -> void:
-	_fixture = JSON.parse_string(FileAccess.get_file_as_string(FIXTURE))
+	var source := FileAccess.get_file_as_string(FIXTURE)
+	_fixture = JSON.parse_string(source)
+	if _fixture is Dictionary and _fixture.get("suite") == "hist-11-sector-pavement-replay/0.1.0":
+		_reuse_prepared_examples(source)
 	_page.get_node("Examples/Centre").pressed.connect(_show_case.bind(0))
 	_page.get_node("Examples/Wide").pressed.connect(_show_case.bind(1))
 	_page.get_node("Back").pressed.connect(_leave)
 	_page.get_node("Back").grab_focus()
 	_show_case(0)
+
+
+func _reuse_prepared_examples(source: String) -> void:
+	# A changed or unreadable fixture cannot borrow an older verdict.
+	var saved: Dictionary = get_tree().get_meta(DISPLAY_MEMO, {})
+	if saved.get("source") == source:
+		_results = saved.lines
+	else:
+		get_tree().set_meta(DISPLAY_MEMO, {"source": source, "lines": _results})
 
 
 func _show_case(index: int) -> void:

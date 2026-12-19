@@ -50,6 +50,8 @@ grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_PAVEMENT_PRACTICE_PASS "$evidence/story-briefing.log"
+run finale-prepared-memo.log "$godot" --headless --path "$root/game" --script res://tests/hist_11_pavement_display_memo_smoke.gd
+grep -Fxq GSA_OTA_HIST11_PAVEMENT_DISPLAY_MEMO_PASS "$evidence/finale-prepared-memo.log"
 run hist-11-cloud-grid.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_cloud_grid_smoke.gd -- "$spec/fixtures/hist-11-sector-cloud-grid/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_CLOUD_GRID_PASS 8 boundaries, 4 coverage and density cases' "$evidence/hist-11-cloud-grid.log"
