@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 677072
-const FLEET_BANK_PACKED_SIZE := 53428
-const FLEET_BANK_SHA256 := "05281782e0df6e5f5c3cccdc8e5a3c3b55455d3ccb9322851374dc344d550fd2"
+const FLEET_BANK_PACKED_SIZE := 53445
+const FLEET_BANK_SHA256 := "aad229b71f86c7b08b869767261f3cd7a108e003c2cce27c32072d8c21b318ec"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1075,8 +1075,17 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	var tb := Glass.texcoord(pane, Vector2(1, 1), mirror)
 	var tc := Glass.texcoord(pane, Vector2(1, 0), mirror)
 	var td := Glass.texcoord(pane, Vector2(0, 0), mirror)
-	_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
-	_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
+	if delivery_cowl:
+		# A mild smoke-green tint under the windshield header fades
+		# toward the clear lower glass. Keep the seats, wipers, local
+		# normals and the two original triangles and texture coordinates.
+		var upper_tint := Color("#bccec6")
+		_tinted_quad([lower_a, lower_b, upper_b, upper_a],
+			PackedColorArray([Color.WHITE, Color.WHITE, upper_tint, upper_tint]),
+			outward, PackedVector2Array([ta, tb, tc, td]))
+	else:
+		_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
+		_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
 
 
 func _compact_post_point(point: Vector3) -> Vector3:
