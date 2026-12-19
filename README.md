@@ -44,3 +44,7 @@ The Depot survey HUD reuses shaped lines when QC or delivery changes only the me
 | MMS-02 / camera Gate A: projection, rays and triangulation | `5902c76aacb48dd28774aa9d3c078663ad6262f7` tracks the shared camera fixture, with Lua 5.1/5.4 verification. | Same Gate A inputs and external evaluator, with a headless title boot. |
 | Facade acquisition, QC, recollection and settlement (Gate B) | MTA uses real Lua services with simulated engine boundaries. | The headless shared replay reaches 6/12 m², rejects a blurred pass, recollects to 12/12 m² and preserves one 400-Coords payout across reload. |
 | Actual play | Requires an interactive MTA client. | Depot survey is keyboard-playable; an automated Godot route exercises both profiles and game restart. Human playtest pending. |
+
+### Projection cards
+
+From **Story briefing**, choose **Browse projection cards**. Previous and Next cycle through six original cards. Choose **Português** or **English** to change the language without changing cards. This [pinned shared reference](https://github.com/kauevestena/gsa-spec/blob/0561d28a1e606d7502e9708f30594ed0f656ab50/fixtures/projection-card-catalog/0.1.0/catalog.json) does not award a collectible, change any survey coordinate, or advance the campaign.
