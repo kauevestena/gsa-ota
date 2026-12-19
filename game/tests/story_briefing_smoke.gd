@@ -30,6 +30,9 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if not _verify_reading_idle_scope():
+		_fail("Static reading panels must restore processor settings before leaving")
+		return
 	if not await _open(TITLE):
 		_fail("Could not open title")
 		return
@@ -141,6 +144,38 @@ func _run() -> void:
 			return
 	print("GSA_OTA_STORY_BRIEFING_PASS")
 	quit()
+
+
+func _verify_reading_idle_scope() -> bool:
+	var previous := OS.low_processor_usage_mode
+	var previous_usec := OS.low_processor_usage_mode_sleep_usec
+	var valid := true
+	for scene: String in [UNIVERSITY, REGIONAL]:
+		OS.low_processor_usage_mode = false
+		OS.low_processor_usage_mode_sleep_usec = 8147
+		var panel := (load(scene) as PackedScene).instantiate()
+		root.add_child(panel)
+		var scope := panel.get_node("StaticReadingPanel")
+		# Entry from CI or a replay must not lease the OS setting.
+		valid = valid and not OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 8147
+		# Exercise the normal graphical activation after its launch-mode guard.
+		scope._enable_if_available()
+		scope._enable_if_available()
+		valid = valid and OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 2000
+		panel.free()
+		valid = valid and not OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 8147
+		# A pre-existing low processor setting belongs to its caller.
+		OS.low_processor_usage_mode = true
+		panel = (load(scene) as PackedScene).instantiate()
+		root.add_child(panel)
+		panel.get_node("StaticReadingPanel")._enable_if_available()
+		panel.free()
+		valid = valid and OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 8147
+	OS.low_processor_usage_mode = previous
+	OS.low_processor_usage_mode_sleep_usec = previous_usec
+	if valid:
+		print("GSA_OTA_STATIC_READING_IDLE_SCOPE_PASS")
+	return valid
 
 
 func _verify_university_board() -> bool:
