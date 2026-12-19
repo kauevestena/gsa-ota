@@ -277,15 +277,20 @@ func _verify_delivery_short_cab() -> bool:
 
 
 func _verify_delivery_roof_shoulder() -> bool:
-	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var paint := Color("#8a9986")
+	var lip := paint.lerp(Color("#c9b69a"), 0.78).lightened(0.086)
+	var gutter := lip.lerp(Color("#626b5b"), 0.63)
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var data := body.mesh.surface_get_arrays(0)
 	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var norms := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var tags := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var facets := 0
 	var high_refs := 0
+	var gutter_refs := Vector2i.ZERO
 	for k in range(0, indices.size(), 3):
 		var face := [indices[k], indices[k + 1], indices[k + 2]]
 		var a := points[face[0]]
@@ -297,8 +302,17 @@ func _verify_delivery_roof_shoulder() -> bool:
 		if face.any(func(i: int) -> bool: return tags[i] != VehicleArt.SHELL_TAG or uv[i] != Glass.SOLID_UV):
 			continue
 		var plane := (c - a).cross(b - a).normalized()
+		var flank := absf(plane.x) > absf(plane.z)
 		facets += 1
 		for i: int in face:
+			var low_flank := flank and is_equal_approx(points[i].y, 0.860)
+			var expected := gutter if low_flank else lip
+			if Vector3(colors[i].r, colors[i].g, colors[i].b).distance_to(
+					Vector3(expected.r, expected.g, expected.b)) > 0.009 or colors[i].a != 1.0:
+				body.free()
+				return _fail("Folded eave shade must stay below the ivory lip and off both ends.")
+			if low_flank:
+				gutter_refs[0 if points[i].x < 0.0 else 1] += 1
 			if is_equal_approx(points[i].y, 0.924):
 				high_refs += 1
 				if norms[i].dot(Vector3.UP) < 0.978 or norms[i].distance_to(plane) < 0.24:
@@ -310,6 +324,9 @@ func _verify_delivery_roof_shoulder() -> bool:
 	body.free()
 	if facets != 8 or high_refs != 12:
 		return _fail("Keep the original eight roof-shoulder triangles and both eave levels.")
+	if gutter_refs != Vector2i(3, 3):
+		return _fail("Expected a folded lower eave on each side of the cargo roof.")
+	print("GSA_OTA_DELIVERY_FOLDED_EAVES_PASS")
 	return true
 
 

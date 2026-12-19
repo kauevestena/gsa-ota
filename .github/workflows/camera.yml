@@ -297,6 +297,7 @@ jobs:
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-hatchback.png"
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-sedan.png"
           grep -Fxq 'GSA_OTA_LIVE_DELIVERY_FASCIA_PASS' evidence/traffic-art-render.log
+          grep -Fxq GSA_OTA_DELIVERY_FOLDED_EAVES_PASS evidence/traffic-art-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-delivery-front.png"
       - name: Verify the moving courier's livery in sun and shade
         env:
