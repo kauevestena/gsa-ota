@@ -218,9 +218,12 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 
 var _late_pivot_boot_mask := 0
+var _held_before_pivot := 0
+var _release_pose_age := PackedInt32Array([0, 0])
 
 
 func _physics_process(delta: float) -> void:
+	_held_before_pivot = int(_shoe_held[0]) | (int(_shoe_held[1]) << 1)
 	for side in 2:
 		_presented_shoes[side] = _avatar._shoes[side].global_transform
 	if _wall_arm != Vector2.ZERO:
@@ -386,6 +389,12 @@ func _physics_process(delta: float) -> void:
 		_show_late_jog_pivot_boot(ground_step, absf(angle_difference(before_facing, travel_heading)) > 1.48)
 	else:
 		_late_pivot_boot_mask = 0
+	if _relaxed_mix == 0.0 and _pace_recovery == 0.0 and is_on_floor() and not is_on_wall() \
+			and moving and _gait > 0.98 and get_floor_normal().y >= 0.98:
+		_show_released_pivot_support(ground_step, alignment)
+	else:
+		_release_pose_age[0] = 0
+		_release_pose_age[1] = 0
 	_update_field_idle(delta, moving)
 
 
@@ -427,6 +436,44 @@ func _show_late_jog_pivot_boot(step: float, sharp_turn: bool) -> void:
 			pose.origin.y += drop + 0.002
 			if _avatar.show_cut_releasing_shoe(side, pose):
 				_late_pivot_boot_mask |= bit
+				break
+
+
+# If a sharp turn releases the load-bearing foot, keep the last visible
+# pose as the start of its lift. Never adjust a retained physical plant.
+func _show_released_pivot_support(step: float, alignment: float) -> void:
+	var state := get_world_3d().direct_space_state
+	var pavement := _avatar.global_position.y
+	for side in 2:
+		var was_held := (_held_before_pivot & (1 << side)) != 0
+		var carried: int = _release_pose_age[side]
+		_release_pose_age[side] = 0
+		if _shoe_held[side] or _avatar._cut_display[side] or _avatar._display_heel_side == side:
+			continue
+		if not ((was_held and _in_stance[side] and alignment < 0.74) or (carried > 0 and carried < 4)):
+			continue
+		var prior := _presented_shoes[side]
+		var after := _avatar._shoes[side].global_transform
+		var heel := after * PACE_RELEASE_HEEL
+		var toe := after * PACE_RELEASE_TOE
+		var shift := maxf(heel.distance_to(prior * PACE_RELEASE_HEEL), toe.distance_to(prior * PACE_RELEASE_TOE))
+		if shift < maxf(0.15, step * 1.9):
+			continue
+		for blend: float in [0.39, 0.54, 0.69, 0.82]:
+			var pose := prior.interpolate_with(after, blend)
+			var h := pose * PACE_RELEASE_HEEL
+			var t := pose * PACE_RELEASE_TOE
+			var h_floor := _sole_floor(state, h, pavement)
+			var t_floor := _sole_floor(state, t, pavement)
+			if not is_finite(h_floor) or not is_finite(t_floor) or absf(h_floor - t_floor) > 0.018:
+				continue
+			pose.origin.y += maxf(0.0, 0.016 + maxf(h_floor - h.y, t_floor - t.y))
+			var drop := _avatar.jog_support_drop(side, pose)
+			if drop > 0.033:
+				continue
+			pose.origin.y += drop + 0.002
+			if _avatar.show_cut_releasing_shoe(side, pose):
+				_release_pose_age[side] = carried + 1
 				break
 
 
