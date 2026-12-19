@@ -2903,7 +2903,7 @@ static func _hair_map(style: int) -> ImageTexture:
 				3: # Crop fades toward skin at the temples and nape.
 					grain = 0.046 * cos(17.0 * theta + 6.0 * v) * sin(29.0 * v - 7.0 * theta) 						+ 0.082 * (1.0 - smoothstep(0.0, 0.34, v))
 				4: # Gathered toward the tie at the back.
-					var gathered := theta + (0.36 - 0.32 * v) * sin(theta - PI * 0.5)
+					var gathered := theta + (0.45 - 0.38 * v) * sin(theta - PI * 0.5)
 					grain = 0.076 * cos(9.0 * gathered - 3.0 * v) 						+ 0.037 * cos(16.0 * gathered + 1.0)
 			var value := 0.82 + fade * (grain + 0.032 * cos(2.0 * theta - 3.0 * v) + 0.022 * cos(31.0 * theta + 9.0 * v))
 			paint.set_pixel(x, y, Color(value, value, value))
@@ -2977,6 +2977,17 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 			var depth: float = [0.0, 0.005, 0.022, 0.023, 0.013][row]
 			var outward := depth * (lobe * growth - 0.20)
 			point += Vector3(cos(theta) * outward, rise * (lobe - 0.26), sin(theta) * outward)
+
+	elif style == 4 and row > 0:
+		# Hair pulls toward the knot rather than following the skull
+		# as a symmetric cap. Keep the fitted hairline and knot still.
+		var back := maxf(0.0, sin(theta))
+		var side := cos(theta)
+		var crown_lift: float = [0.0, 0.004, 0.011, 0.003][row]
+		var gather: float = [0.0, 0.006, 0.014, 0.002][row]
+		point.y += crown_lift * (0.42 + 0.58 * back)
+		point.z += gather * (0.50 + 0.50 * back)
+		point.x += 0.004 * (1.0 - side * side) * sin(theta + 0.7)
 
 	return point
 

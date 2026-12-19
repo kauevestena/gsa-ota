@@ -1230,7 +1230,18 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
 		3: shaped = low.z > -0.107 and high.y > 0.237 and high.y < 0.244 and _verify_dock_knit_cap(crown)
 		4: shaped = high.y < 0.228 and low.z > -0.096
-		5: shaped = high.z > 0.15 and low.y < -0.08
+		5:
+			shaped = high.z > 0.15 and low.y < -0.08
+			var gathered := crown.get_node_or_null("HairShell") as MeshInstance3D
+			if gathered == null:
+				return _fail("The ponytail needs the original fitted hair shell.")
+			var crown_back := -INF
+			for point in gathered.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if point.y > 0.165 and point.y < 0.235:
+					crown_back = maxf(crown_back, point.z)
+			if crown_back < 0.102 or crown_back > 0.108:
+				return _fail("Ponytail crown needs a gentle sweep toward its existing tie.")
+			print("GSA_OTA_PONY_CROWN_GATHER_PASS")
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
 
 
