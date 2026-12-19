@@ -354,6 +354,7 @@ grep -Fxq 'GSA_OTA_DEPOT_REOPENED Ordinary' "$evidence/depot-reopen.log"
 grep -Fxq 'GSA_OTA_DEPOT_REOPENED Calm' "$evidence/depot-reopen.log"
 run street-occlusion.log timeout 30s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_occlusion_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_OCCLUSION_PASS 26' "$evidence/street-occlusion.log"
+grep -Fxq 'GSA_OTA_OUTER_STATIC_MESH_REUSE_PASS 4' "$evidence/street-occlusion.log"
 run transient-pcm.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/transient_pcm_cache_smoke.gd
 grep -Fxq 'GSA_OTA_TRANSIENT_PCM_EXACT_PASS' "$evidence/transient-pcm.log"
 run street-grain-bank.log "$godot" --headless --path "$root/game" \
