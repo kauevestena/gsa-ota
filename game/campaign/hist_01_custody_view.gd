@@ -270,6 +270,7 @@ func _prepare_tray_page(page: int) -> Dictionary:
 	var sources: Array[PackedByteArray] = []
 	var masks: Array[Rect2i] = []
 	var entries: Array[Dictionary] = []
+	var decode_indices: Array[int] = []
 	for slot in TRAY_PAGE_SIZE:
 		var index := page * TRAY_PAGE_SIZE + slot
 		if index >= _tray_sources.size():
@@ -285,23 +286,33 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		if _mask_draft.is_empty() and cached.get("png") == png:
 			continue
 		slots.append(slot)
-		sources.append(png)
-		entries.append(entry)
-		masks.append(_mask_draft.bounds if _mask_applies(entry) else Rect2i())
+		# Fixed camera retakes can have byte-identical PNGs. Share only
+		# the downsampled image within this page; capture IDs, selection
+		# and textures keep the original per-slot handling.
+		var same := sources.find(png) if _mask_draft.is_empty() else -1
+		if same < 0:
+			same = sources.size()
+			sources.append(png)
+			entries.append(entry)
+			masks.append(_mask_draft.bounds if _mask_applies(entry) else Rect2i())
+		decode_indices.append(same)
 	if slots.size() < 2:
 		return {}
 	var originals: Array[Image] = []
 	for entry in entries:
 		originals.append(_thumbnail_original(entry))
 	var decoded: Array[Image] = []
-	decoded.resize(slots.size())
+	decoded.resize(sources.size())
 	var task := func(index: int) -> void:
 		decoded[index] = _decode_thumbnail(sources[index], masks[index], originals[index])
-	var job := WorkerThreadPool.add_group_task(task, slots.size(), 2)
-	WorkerThreadPool.wait_for_group_task_completion(job)
+	if sources.size() == 1:
+		task.call(0)
+	else:
+		var job := WorkerThreadPool.add_group_task(task, sources.size(), 2)
+		WorkerThreadPool.wait_for_group_task_completion(job)
 	var prepared := {}
 	for i in slots.size():
-		prepared[slots[i]] = decoded[i]
+		prepared[slots[i]] = decoded[decode_indices[i]]
 	return prepared
 
 
