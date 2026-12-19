@@ -723,9 +723,15 @@ func _verify_bus_briefing(close: Key) -> bool:
 	if not card.get_node("Back").has_focus() or not card.get_node("Status").text.contains("Not playable"):
 		_fail("The original Bus Corridor notice looked like a starting control")
 		return false
-	if not card.get_node("Objective").text.contains("six blue bus-stop signs") \
+	if not card.get_node("Heading").text.contains("Bus Corridor 360°") \
+			or not card.get_node("Objective").text.begins_with("Mestre Bastos: City Hall") \
+			or not card.get_node("Objective").text.contains("six blue bus-stop signs") \
+			or not card.get_node("Acquisition").text.begins_with("Dona Clara:") \
 			or not card.get_node("Acquisition").text.contains("10:00 until before 16:00") \
-			or not card.get_node("Acquisition").text.contains("six-face panoramas") \
+			or not card.get_node("Technique").text.begins_with("Arnaldo:") \
+			or not card.get_node("Technique").text.contains("six-face panoramas") \
+			or not card.get_node("Inventory").text.begins_with("Inspector Bia:") \
+			or not card.get_node("Limit").text.contains("Kombi purchase at 20 City Hall reputation") \
 			or not card.get_node("Inventory").text.contains("90% usable stop-bearing photos") \
 			or not card.get_node("Limit").text.contains("not the full corridor delivery"):
 		_fail("The original City Hall assignment or intermediate scope was lost")
@@ -754,6 +760,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 		_fail("The reference briefing changed save files")
 		return false
 	print("GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS")
+	print("GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4")
 	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
 	return true
 
