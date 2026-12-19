@@ -273,6 +273,35 @@ func _verify_gallery_decode_memo() -> bool:
 	var first := Store.load_slot(1, root_path, true, memo)
 	if first.status != "verified" or memo._pngs.size() != records.size():
 		return false
+	# A fresh U can seed exactly the existing O-validation memo. Invalid
+	# transfers must not replace it; the next independent review still
+	# verifies and returns a new working image.
+	var primed := Store.GalleryDecodeMemo.new()
+	var seeded_root := FIXTURE + "/primed-memo-vault"
+	if Store.offload(records, seeded_root, primed).status != "protected" \
+			or primed._digest != first.digest or primed._pngs.size() != records.size():
+		return false
+	var seeded := Store.load_slot(1, seeded_root, true, primed)
+	if seeded.status != "verified" or seeded.records != records or seeded.first_image == null \
+			or seeded.first_image.get_data() != first.first_image.get_data():
+		return false
+	var invalid: Array = records.duplicate(true)
+	invalid[0].metadata.qc_status = "approved"
+	if Store.offload(invalid, seeded_root, primed).status != "invalid" or primed._digest != first.digest:
+		return false
+	var seeded_path := seeded_root + ("/batch-01/raw-%s.bin" % first.digest)
+	var seeded_bytes := FileAccess.get_file_as_bytes(seeded_path)
+	if not _put_bytes(seeded_path, seeded_bytes.slice(0, seeded_bytes.size() - 1)):
+		return false
+	primed.clear()
+	if Store.offload(records, seeded_root, primed).status != "protected_copy_unreadable" \
+			or not primed._digest.is_empty() or Store.load_slot(1, seeded_root, true, primed).status != "corrupt":
+		return false
+	if not _put_bytes(seeded_path, seeded_bytes) \
+			or Store.offload(records, seeded_root, primed).status != "already_protected" \
+			or primed._digest != first.digest:
+		return false
+	print("GSA_OTA_HIST01_OFFLOAD_GALLERY_MEMO_PASS")
 	var path := root_path + ("/batch-01/raw-%s.bin" % first.digest)
 	var stored := FileAccess.get_file_as_bytes(path)
 	var image: PackedByteArray = first.first_image.get_data()

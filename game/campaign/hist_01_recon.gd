@@ -401,7 +401,7 @@ func _protect_current_roll() -> void:
 	var records := []
 	for index in _roll.capture_count():
 		records.append(_roll.snapshot_at(index))
-	var reply := EvidenceStore.offload(records)
+	var reply: Dictionary = _custody_view.protect_local(records)
 	match reply.status:
 		"protected":
 			_status.text = "Verified local copy %02d protected. The cart roll is unchanged." % reply.slot

@@ -46,6 +46,12 @@ func _ready() -> void:
 	$MaskPreview.keep_requested.connect(_keep_mask_draft)
 
 
+# Keep the prior result in the existing scene-local decode memo, not
+# in the archive or the field roll. Only successful validation primes it.
+func protect_local(records: Array) -> Dictionary:
+	return Store.offload(records, Store.VAULT, _decode_memo)
+
+
 func open_local(require_verified: bool = false, from_office: bool = false) -> bool:
 	_visible_pixels = null
 	_clear_raw_revisits()

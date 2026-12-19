@@ -38,7 +38,7 @@ class GalleryDecodeMemo:
 		_digest = digest
 
 
-static func offload(records: Array, root: String = VAULT) -> Dictionary:
+static func offload(records: Array, root: String = VAULT, memo: GalleryDecodeMemo = null) -> Dictionary:
 	if records.is_empty():
 		return {"status": "empty"}
 	if not _valid_records(records, [], true):
@@ -63,6 +63,13 @@ static func offload(records: Array, root: String = VAULT) -> Dictionary:
 		DirAccess.remove_absolute(staged_file)
 	if DirAccess.dir_exists_absolute(stage):
 		DirAccess.remove_absolute(stage)
+	# These exact PNGs were fully validated above and the successful
+	# staged write (or matching prior copy) was read back byte for byte.
+	# Only remember one bounded decode verdict. The gallery still reads
+	# the archive again, checks its digest and each record, and decodes
+	# the first image for the fresh view.
+	if memo != null and result.status in ["protected", "already_protected"]:
+		memo._remember(digest, records)
 	return result
 
 
