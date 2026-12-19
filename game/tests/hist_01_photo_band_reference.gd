@@ -1,8 +1,13 @@
 extends SceneTree
 
 const Support = preload("res://campaign/hist_01_photo_support.gd")
+const Optical := preload("res://science/camera_kernel.gd")
+const Raw := preload("res://campaign/hist_01_raw_image.gd")
 
 func _initialize() -> void:
+	if not _verify_pinhole_pixels():
+		quit(1)
+		return
 	var chosen := Support.new()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 490819
@@ -59,3 +64,33 @@ func _reference(s: Support, a: Vector3, b: Vector3, id: String, semantic: bool) 
 		if box.bounds.intersects_segment(a,b) != null:
 			return box.name
 	return ""
+
+
+func _stock_pixel(local_camera: Vector3, k: Dictionary) -> Vector2:
+	if -local_camera.z > 100.0:
+		return Vector2(-1, -1)
+	var projected := Optical._project_known_intrinsics(k, local_camera.x,-local_camera.y,-local_camera.z)
+	return Vector2(projected.pixel[0], projected.pixel[1]) if projected.has("pixel") else Vector2(-1,-1)
+
+func _verify_pinhole_pixels() -> bool:
+	var g := Support.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed=371945
+	var comparisons := 0
+	for lens: Dictionary in [Raw.optics(),{"width":1280,"height":720,"fx":343.0,"fy":672.0,"cx":337.5,"cy":169.6},
+			{"width":640,"height":360,"fx":201.0,"fy":270.5,"cx":330.0,"cy":180.0,"k1":0.12,"k2":-0.017}]:
+		var points: Array[Vector3]=[Vector3(0,0,-100),Vector3(0,0,-100.00001),
+			Vector3(0,0,0),Vector3(0,0,0.00001),Vector3(0,0,-0.00001),
+			Vector3(INF,0,-3),Vector3(0,NAN,-3),Vector3(0,0,-INF)]
+		for i in 4000:
+			var depth := rng.randf_range(-1.5,101)
+			points.append(Vector3(rng.randf_range(-160,160),rng.randf_range(-120,120),-depth))
+			var x: float = -lens.cx/lens.fx if i % 2 == 0 else (lens.width-lens.cx)/lens.fx
+			points.append(Vector3(x*depth*(1+rng.randf_range(-0.000001,0.000001)),0,-depth))
+		for point: Vector3 in points:
+			if var_to_bytes(g._pixel(point,lens)) != var_to_bytes(_stock_pixel(point,lens)):
+				push_error("Changed projected pixel %s %s" % [point,lens])
+				return false
+			comparisons+=1
+	print("GSA_OTA_SCOUT_PINHOLE_EXACT_PASS ",comparisons)
+	return true
