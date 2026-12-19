@@ -584,6 +584,7 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var tones := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var skin := 0
 	var returns := 0
 	var pulls := 0
@@ -601,6 +602,12 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 		var normal := normals[indices[i]]
 		if is_skin and is_equal_approx(inner_z, 2.018):
 			if is_equal_approx(outer_z, 2.018) and normal.z > 0.99:
+				for j in 3:
+					var at := indices[i + j]
+					var expected := Color("#b9a57c") if points[at].y > 0.1 else Color("#8e7550")
+					if not _near_paint(tones[at], expected, 0.003) or tones[at].a != 1.0:
+						_fail("The two recessed pickup tailgate faces must keep their warm enamel and muted lower edge.")
+						return false
 				skin += 1
 			elif is_equal_approx(outer_z, 2.041) and maxf(absf(normal.x), absf(normal.y)) > 0.3:
 				returns += 1
@@ -615,6 +622,7 @@ func _verify_stamped_tailgate(mesh: ArrayMesh) -> bool:
 		return false
 	print("Depot pickup tailgate: 23 mm outer panel recess, 234 mm pull, unchanged full envelope.")
 	print("GSA_OTA_DEPOT_PICKUP_STAMPED_TAILGATE_PASS")
+	print("GSA_OTA_PICKUP_TAILGATE_ENAMEL_PASS 2")
 	return true
 
 
