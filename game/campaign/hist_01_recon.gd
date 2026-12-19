@@ -53,6 +53,9 @@ var _support_receipts: Dictionary = {}
 var _review_geometry_digest := ""
 var _review_geometry_by_id: Dictionary = {}
 var _viewing := -1
+# One previous display texture, never a separate decoded image or raw record.
+var _prior_preview_index := -1
+var _prior_preview_texture: Texture2D
 var _pair_reference := -1
 var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
@@ -185,6 +188,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_compare_photo_key()
 			elif event.physical_keycode in [KEY_C, KEY_R, KEY_ESCAPE]:
 				_clear_pair_reference()
+				_prior_preview_index = -1
+				_prior_preview_texture = null
 				_photo_preview.hide()
 			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
 				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
@@ -499,15 +504,23 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	# This texture and index belong only to the append-only live roll.
 	# The protected viewer owns a separate texture and selection.
 	if direct_pixels != null or index != _viewing or image_control.texture == null:
+		var previous := image_control.texture
 		if direct_pixels == null and index == _pair_reference and _pair_reference_texture != null:
 			# The pinned image is immutable and belongs to this live roll.
 			# Returning to it does not need another PNG decode or texture.
 			image_control.texture = _pair_reference_texture
+		elif direct_pixels == null and index == _prior_preview_index and _prior_preview_texture != null:
+			image_control.texture = _prior_preview_texture
 		else:
 			var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
 			if pixels == null:
 				return
 			image_control.texture = ImageTexture.create_from_image(pixels)
+		# Only a successful selection in this visible, append-only roll
+		# can replace the one slot. Capture, pins and Office custody stay separate.
+		if _photo_preview.visible and index != _viewing and previous != null:
+			_prior_preview_index = _viewing
+			_prior_preview_texture = previous
 	_viewing = index
 	$HUD/PhotoPreview/Heading.text = "Simulated raw image · intended frontage " + metadata.intended_frontage.right(2)
 	# A stored photo keeps its own orientation even after the cart is re-aimed.
