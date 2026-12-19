@@ -31,6 +31,8 @@ func _run() -> void:
 	var captures := 0
 	var support_samples := 0
 	var widest_support_bend := 0.0
+	var vest_head_roll2 := 0.0
+	var vest_chest_roll2 := 0.0
 	var strap_gaze_ticks := 0
 	var max_strap_pitch := 0.0
 	for leg in (VEST_ROUTE if quilted else COMMUTER_ROUTE):
@@ -59,6 +61,10 @@ func _run() -> void:
 				if support > 0.0:
 					support_samples += 1
 					widest_support_bend = maxf(widest_support_bend, support)
+					var head_roll := asin(clampf(model._head_pivot.global_basis.x.normalized().y, -1.0, 1.0))
+					var chest_roll := asin(clampf(model._body.global_basis.x.normalized().y, -1.0, 1.0))
+					vest_head_roll2 += head_roll * head_roll
+					vest_chest_roll2 += chest_roll * chest_roll
 			if not quilted and absf(model._body.rotation.x) > 0.062:
 				strap_gaze_ticks += 1
 				var gaze: Vector3 = -model._head_pivot.global_basis.z.normalized()
@@ -88,6 +94,11 @@ func _run() -> void:
 			return
 		print("GSA_OTA_QUILTED_UPRIGHT_SUPPORT_PASS %.2f° over %d live samples" %
 			[widest_support_bend, support_samples])
+		var ratio := sqrt(vest_head_roll2 / maxf(1e-9, vest_chest_roll2))
+		if vest_chest_roll2 < 0.001 or ratio < 0.10 or ratio > 0.65:
+			_fail("The quilted resident should keep a little head sway, not copy the shoulders: %.3f" % ratio)
+			return
+		print("GSA_OTA_QUILTED_CRUISE_GAZE_PASS")
 	else:
 		if strap_gaze_ticks < 12 or max_strap_pitch > deg_to_rad(2.6):
 			_fail("Commuter looked down with the loaded strap: %.2f° over %d visible steps" %

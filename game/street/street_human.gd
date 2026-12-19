@@ -2010,7 +2010,15 @@ func balance_walking_head(amount: float) -> void:
 	# looking ahead while one shoulder is carried into the strap.
 	# Do not alter yaw, eyes or the idle nod.
 	var style := variant % WALK_STYLES.size()
-	if surveyor or style < 0 or style > 3:
+	if surveyor:
+		return
+	if style == 4:
+		# Let the quilted vest rise over the support step without rolling
+		# the head with the shoulders. Leave pitch, eyes and turn yaw alone.
+		var steady := smoothstep(0.57, 0.95, amount)
+		if steady > 0.0:
+			_head_pivot.rotation.z -= _body.rotation.z * 0.72 * steady
+			_fit_neck()
 		return
 	var weight := smoothstep(0.28, 0.92, amount)
 	if weight <= 0.0:
