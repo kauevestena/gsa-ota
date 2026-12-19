@@ -15,6 +15,22 @@ static func verify(resident: Pedestrian) -> bool:
 	if not is_equal_approx(bounds.position.y, 0.914) or not is_equal_approx(bounds.end.y, 1.088):
 		push_error("Keep the commuter's canvas depth and folded flap on the original bag surface")
 		return false
+	# Crest and gusset use the same skinned satchel; do not flatten its
+	# folded flap onto the jacket or add a separate floating mesh.
+	var channels: Array = bag.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = channels[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = channels[Mesh.ARRAY_COLOR]
+	var flap := 0
+	var gusset := 0
+	for i in points.size():
+		if absf(points[i].y - 1.027) < 0.00001 and tones[i].r > 0.79:
+			flap += 1
+		if absf(points[i].y - 0.982) < 0.00001 and tones[i].r < 0.39:
+			gusset += 1
+	if flap < 2 or gusset < 2:
+		push_error("Keep the turned canvas flap distinct from its darker side gussets")
+		return false
+	print("GSA_OTA_COMMUTER_CANVAS_FLAP_PASS")
 	var arms: Array[MeshInstance3D] = []
 	for shoulder in model._shoulders:
 		for piece: MeshInstance3D in shoulder.find_children("*", "MeshInstance3D", true, false):
