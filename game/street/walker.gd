@@ -529,6 +529,7 @@ func _update_field_idle(delta: float, moved: bool) -> void:
 	# check. Keep the right hand free for the existing vest/cap gestures.
 	var ease := smoothstep(1.3, 2.8, _field_still_for) * (1.0 - smoothstep(4.8, 6.2, _field_still_for))
 	_field_relax = move_toward(_field_relax, ease, delta * 4.0)
+	_avatar.show_surveyor_settled_lean(_field_relax)
 	_avatar.show_surveyor_easy_arm(_field_relax)
 	_avatar.show_field_vest_check(_field_weight, _field_is_cap)
 
