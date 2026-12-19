@@ -1426,8 +1426,12 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 
 func _build_rack_extrusion(surface: SurfaceTool) -> void:
 	# Keep the original forward face, middle attachment pad and roof
-	# seating face. Roll the ends of the aft lip back into the extrusion.
+	# seating face. Face the original polygons outwards so the extrusion
+	# stays solid rather than showing its back wall through the top.
 	var paint := Color("#323b39")
+	var rail := Color("#657069")
+	var end_cap := Color("#414741")
+	var back_edge := Color("#565e54")
 	var fl := Vector3(-0.645, 0.8025, 0.360)
 	var fr := Vector3(0.645, 0.8025, 0.360)
 	var bl := Vector3(-0.645, 0.8025, 0.455)
@@ -1438,24 +1442,16 @@ func _build_rack_extrusion(surface: SurfaceTool) -> void:
 	var rf := Vector3(0.645, 0.7375, 0.360)
 	var lb := Vector3(-0.645, 0.7375, 0.480)
 	var rb := Vector3(0.645, 0.7375, 0.480)
-	_emit_quad(surface, il, ir, fr, fl, paint)
-	_emit_rack_face(surface, bl, il, fl, paint)
-	_emit_rack_face(surface, ir, br, fr, paint)
-	_emit_quad(surface, rf, lf, fl, fr, paint)
-	_emit_quad(surface, lb, rb, ir, il, paint)
-	_emit_rack_face(surface, lb, il, bl, paint)
-	_emit_rack_face(surface, rb, br, ir, paint)
-	_emit_quad(surface, lf, rf, rb, lb, paint)
-	_emit_quad(surface, lf, lb, bl, fl, paint)
-	_emit_quad(surface, rb, rf, fr, br, paint)
-
-
-func _emit_rack_face(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, paint: Color) -> void:
-	var normal := (c - a).cross(b - a).normalized()
-	surface.set_normal(normal)
-	surface.set_color(paint)
-	for point: Vector3 in [a, b, c]:
-		surface.add_vertex(point)
+	_rear_quad(surface, il, ir, fr, fl, rail, Vector3.UP)
+	_roof_triangle(surface, bl, il, fl, Vector3.UP, end_cap)
+	_roof_triangle(surface, ir, br, fr, Vector3.UP, end_cap)
+	_rear_quad(surface, rf, lf, fl, fr, paint, Vector3.FORWARD)
+	_rear_quad(surface, lb, rb, ir, il, back_edge, Vector3.BACK)
+	_roof_triangle(surface, lb, il, bl, Vector3(-0.025, 0.0, 0.485), end_cap)
+	_roof_triangle(surface, rb, br, ir, Vector3(0.025, 0.0, 0.485), end_cap)
+	_rear_quad(surface, lf, rf, rb, lb, paint, Vector3.DOWN)
+	_rear_quad(surface, lf, lb, bl, fl, paint, Vector3.LEFT)
+	_rear_quad(surface, rb, rf, fr, br, paint, Vector3.RIGHT)
 
 
 func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:

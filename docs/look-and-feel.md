@@ -114,7 +114,7 @@ Round the survey car’s outer front door panels with shallow stamped relief and
 
 Shape the front door mirrors with a dark stalk, tapered housing and a recessed, rear-facing glass insert. Keep them attached to the doors as they open; the glass uses a fixed painted finish, not a live reflection.
 
-Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances.
+Give the roof receiver a chamfered light shell above a muted dark window band and the existing crossbar. It should read as surveying equipment from the ordinary chase camera. This housing is visual only and does not move the calibrated observation origin or change the car’s clearances. Finish the existing crossbar in satin metal with darker end caps. Keep all sixteen outward-facing faces, the roof seating and the receiver origin.
 
 Shape the survey car’s roof with a shallow pressed crown and a folded edge above the windows. Keep the original underside height and fit the existing glass, door frames and sensor crossbar.
 
