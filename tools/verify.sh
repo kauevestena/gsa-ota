@@ -567,6 +567,7 @@ run wall-sleeve-clearance.log "$godot" --headless --fixed-fps 60 --path "$root/g
 grep -Eq '^GSA_OTA_WALL_SLEEVE_CLEAR_PASS (6[89]|7[0-2])$' "$evidence/wall-sleeve-clearance.log"
 run pedestrian-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_corner_smoke.gd
 grep -Fxq 'GSA_OTA_RESIDENT_CORNER_PASS' "$evidence/pedestrian-corner.log"
+grep -Fxq 'GSA_OTA_RESIDENT_CACHED_ARCS_PASS 1200' "$evidence/pedestrian-corner.log"
 grep -Fxq 'GSA_OTA_TRACK_CORNER_BANK_PASS' "$evidence/pedestrian-corner.log"
 run commuter-strap-gaze.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_commuter_review.gd
 grep -Fxq 'GSA_OTA_COMMUTER_STRAP_GAZE_PASS' "$evidence/commuter-strap-gaze.log"

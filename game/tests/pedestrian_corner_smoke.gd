@@ -18,6 +18,8 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var resident: Pedestrian = current_scene.get_node("Pedestrians").get_child(3)
+	if not _verify_cached_arcs(resident):
+		return
 	var model: Node3D = resident.get_node("StreetHuman")
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var camera := root.get_camera_3d()
@@ -123,6 +125,50 @@ func _run() -> void:
 			return
 	print("GSA_OTA_RESIDENT_CORNER_PASS")
 	quit()
+
+
+func _verify_cached_arcs(resident: Pedestrian) -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 88317
+	var cases := 0
+	for leg in resident._legs:
+		for sample in 300:
+			var u := rng.randf()
+			if resident._turn_path(leg, u) != _reference_turn_point(leg, u):
+				_fail("Cached corner sampler moved the authored arc.")
+				return false
+			var point := leg.finish + Vector3(rng.randf_range(-2, 2), 0.0, rng.randf_range(-2, 2))
+			var limit := 0.48 if sample % 2 == 0 else 0.65
+			if resident._corner_route_distance(leg, point, limit) != _reference_corner_distance(leg, point, limit):
+				_fail("Cached corner sampler changed yield distance or tolerance.")
+				return false
+			cases += 1
+	print("GSA_OTA_RESIDENT_CACHED_ARCS_PASS ", cases)
+	return true
+
+
+func _reference_turn_point(leg: Pedestrian.WalkLeg, u: float) -> Vector3:
+	if leg.corner_radius <= 0.0:
+		return leg.finish
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
+	var center := leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
+	return center + (leg.finish - center).rotated(Vector3.UP, leg.turn_angle * u)
+
+
+func _reference_corner_distance(leg: Pedestrian.WalkLeg, point: Vector3, limit: float) -> float:
+	var metres := leg.corner_radius * absf(leg.turn_angle)
+	var exit := _reference_turn_point(leg, 1.0)
+	var outgoing := Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+	var onward := clampf((point - exit).dot(outgoing), 0.0, 0.65)
+	var best := point.distance_squared_to(exit + outgoing * onward)
+	var distance := metres + onward
+	for slot in 12:
+		var u := slot / 12.0
+		var gap := point.distance_squared_to(_reference_turn_point(leg, u))
+		if gap < best:
+			best = gap
+			distance = u * metres
+	return distance if best <= limit * limit else -1.0
 
 
 func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool:
