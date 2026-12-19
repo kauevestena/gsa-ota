@@ -15,6 +15,7 @@ const SEDAN_FRONT_WIPER_TRIANGLES := 8
 const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES,
 	788 + SEDAN_FRONT_WIPER_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
+const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -50,7 +51,8 @@ func _run() -> void:
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
 				not _verify_delivery_cargo_latch() or not _verify_delivery_slider_handles() or not _verify_delivery_front_wipers() \
-				or not _verify_delivery_steel_rims() or not _verify_delivery_rubber_guards():
+				or not _verify_delivery_steel_rims() or not _verify_delivery_rubber_guards() \
+				or not _verify_delivery_door_hinges():
 			return
 	for side in 2:
 		change_scene_to_file("res://Title.tscn")
@@ -334,7 +336,7 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
@@ -421,6 +423,45 @@ func _verify_delivery_rubber_guards() -> bool:
 		if sides != expected or faces != expected:
 			return _fail("Only the delivery van gets the two sprung, doubled rubber flaps")
 	print("GSA_OTA_DELIVERY_REAR_GUARDS_PASS")
+	return true
+
+
+func _verify_delivery_door_hinges() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+	var groups := [0, 0, 0, 0]
+	var tones := [Color("#404943"), Color("#535c54"), Color("#8a8b76")]
+	for i in range(0, indices.size(), 3):
+		var center := Vector3.ZERO
+		for j in 3:
+			center += points[indices[i + j]] / 3.0
+		if center.z <= 1.719 or center.z >= 1.80 or absf(center.x) <= 0.46:
+			continue
+		if not (center.y > 0.32 and center.y < 0.40 or center.y > 0.69 and center.y < 0.76):
+			continue
+		var relevant := true
+		for j in 3:
+			var shade := colors[indices[i + j]]
+			if not tones.any(func(tone: Color) -> bool:
+					return absf(shade.r - tone.r) + absf(shade.g - tone.g) + absf(shade.b - tone.b) < 0.016):
+				relevant = false
+				break
+		if not relevant:
+			continue
+		for j in 3:
+			var point := points[indices[i + j]]
+			var lamp_edge := lerpf(0.747, 0.690, inverse_lerp(0.264, 0.860, point.y)) - 0.125
+			if point.y <= 0.664 and absf(point.x) >= lamp_edge - 0.010:
+				body.free()
+				return _fail("A lower cargo hinge overlapped the original rear lamps.")
+		groups[int(center.x > 0.0) * 2 + int(center.y > 0.6)] += 1
+	body.free()
+	if groups != [4, 4, 4, 4]:
+		return _fail("The two rear doors need four compact hinge plates, clear of both lamps.")
+	print("GSA_OTA_DELIVERY_REAR_HINGES_PASS")
 	return true
 
 
@@ -748,7 +789,7 @@ func _verify_delivery_cargo_panels() -> bool:
 	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES) * 3:
 		body.free()
 		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)
