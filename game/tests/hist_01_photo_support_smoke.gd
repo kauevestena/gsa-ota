@@ -165,15 +165,34 @@ func _run() -> void:
 			return
 		await _tap(KEY_ESCAPE)
 	await _tap(KEY_R)
+	var latest_texture: Texture2D = preview.get_node("Image").texture
+	var latest_pixels := await _rendered_pixels()
 	await _tap(KEY_LEFT)
-	if not _review_matches(preview, current_scene.camera_observation_at(2), 4):
+	var neighbor_texture: Texture2D = preview.get_node("Image").texture
+	if latest_texture == neighbor_texture or current_scene.get("_prior_preview_texture") != latest_texture:
+		_fail("A different capture must keep its own texture and exactly one previous slot")
+		return
+	await _tap(KEY_RIGHT)
+	if preview.get_node("Image").texture != latest_texture or await _rendered_pixels() != latest_pixels \
+			or current_scene.get("_prior_preview_texture") != neighbor_texture:
+		_fail("Revisiting the previous live photo changed its texture, pixels or receipt")
+		return
+	await _tap(KEY_LEFT)
+	if preview.get_node("Image").texture != neighbor_texture or not _review_matches(preview, current_scene.camera_observation_at(2), 4):
 		_fail("Review did not show the recentered photo's image and unchanged receipt")
 		return
 	await _tap(KEY_LEFT)
 	if not _review_matches(preview, current_scene.camera_observation_at(0), 3):
 		_fail("Review did not show the clipped photo's image and unchanged receipt")
 		return
+	if current_scene.get("_prior_preview_texture") != neighbor_texture:
+		_fail("The earlier texture must be evicted when selection moves to another neighbor")
+		return
 	await _tap(KEY_ESCAPE)
+	if current_scene.get("_prior_preview_texture") != null or current_scene.get("_prior_preview_index") != -1:
+		_fail("Closing Scout review retained its extra preview texture")
+		return
+	print("GSA_OTA_HIST01_SCOUT_PRIOR_PREVIEW_PASS")
 	for i in range(4):
 		if current_scene.photo_support_at(i) != saved[i]:
 			_fail("Closing review changed a receipt")
