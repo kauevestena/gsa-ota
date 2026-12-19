@@ -515,5 +515,10 @@ func _pickup_tailgate() -> void:
 		var next := (edge + 1) % 4
 		_quad(frame[edge], frame[next], shoulder[next], shoulder[edge], tone, Vector3.BACK)
 		_quad(shoulder[edge], shoulder[next], inset[next], inset[edge], returns[edge], Vector3.BACK)
-	_quad(inset[0], inset[1], inset[2], inset[3], OCHRE.darkened(0.195), Vector3.BACK)
+	# Warm enamel inset on the stamped steel. The underside of the panel
+	# keeps more of the original ochre as it rolls toward the step.
+	var lower_enamel := Color("#8e7550")
+	var upper_enamel := Color("#b9a57c")
+	_tinted_quad([inset[0], inset[1], inset[2], inset[3]],
+		PackedColorArray([lower_enamel, lower_enamel, upper_enamel, upper_enamel]), Vector3.BACK)
 	_flat_panel(-0.117, 0.117, 0.130, 0.157, 2.025, SILL.darkened(0.24), Vector3.BACK)
