@@ -58,7 +58,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/8":
+	if panel.get_node("Heading").text != "Geopédia · 6/9":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -114,6 +114,19 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Sincronização temporal", "0,20 m para a frente a 10 m/s",
+			"0,10 m a 5 m/s", "nas duas velocidades", "não há pose utilizável"):
+		return
+	if not await _tabs_to("Language", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Time synchronization", "0.20 m forward at 10 m/s",
+			"0.10 m at 5 m/s", "at either speed", "no usable pose"):
+		return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Largura da Calçada e Altura da Guia", "plano horizontal", "não aprova"):
@@ -183,6 +196,7 @@ func _run() -> void:
 		return
 	print("GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3")
 	print("GSA_OTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2")
+	print("GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
