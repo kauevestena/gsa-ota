@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 677072
-const FLEET_BANK_PACKED_SIZE := 53587
-const FLEET_BANK_SHA256 := "3a37b7f152152ca1e786d0f791ac6e831b9896868b910473d75cd936ba021421"
+const FLEET_BANK_RAW_SIZE := 679728
+const FLEET_BANK_PACKED_SIZE := 54002
+const FLEET_BANK_SHA256 := "beeed5466f8a31ba63e33344dcecc2e3f36f04154b5c9e233cb02cb8fd1da580"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -589,6 +589,34 @@ func _delivery_cabin(cap_paint: Color) -> void:
 			_quad(lever_low + right * 0.137 + bevel, lever_low + right * 0.284 + bevel,
 				lever_high + right * 0.284 + bevel, lever_high + right * 0.137 + bevel,
 				Color("#989386"), outward)
+
+			_delivery_door_hinges(a, low0, high0, d, outward)
+			_delivery_door_hinges(b, low1, high1, c, outward)
+
+
+func _delivery_door_hinges(outer_sill: Vector3, inner_sill: Vector3, inner_top: Vector3,
+		outer_top: Vector3, out: Vector3) -> void:
+	# Four fixed steel knuckles reveal how the two doors open.
+	# Keep their steel backs inside the outer rear body and away from glass or lamps.
+	for height in [0.115, 0.735]:
+		var foot := outer_sill.lerp(outer_top, height)
+		var head := outer_sill.lerp(outer_top, height + 0.078)
+		var foot_inner := inner_sill.lerp(inner_top, height)
+		var head_inner := inner_sill.lerp(inner_top, height + 0.078)
+		# The lower knuckles sit inboard of the tall rear lamp faces.
+		var outer_shift := 0.22 if height < 0.5 else 0.025
+		var inner_shift := 0.36 if height < 0.5 else 0.167
+		var a := foot.lerp(foot_inner, outer_shift) + out * 0.010
+		var b := foot.lerp(foot_inner, inner_shift) + out * 0.010
+		var c := head.lerp(head_inner, inner_shift) + out * 0.010
+		var d := head.lerp(head_inner, outer_shift) + out * 0.010
+		_quad(a, b, c, d, Color("#404943"), out)
+		var crown := out * 0.006
+		_tinted_quad([a.lerp(b, 0.16).lerp(d.lerp(c, 0.16), 0.42) + crown,
+			a.lerp(b, 0.82).lerp(d.lerp(c, 0.82), 0.42) + crown,
+			d.lerp(c, 0.82).lerp(a.lerp(b, 0.82), 0.12) + crown,
+			d.lerp(c, 0.16).lerp(a.lerp(b, 0.16), 0.12) + crown],
+			PackedColorArray([Color("#535c54"), Color("#535c54"), Color("#8a8b76"), Color("#8a8b76")]), out)
 
 
 func _front_wiper_strip(from: Vector2, to: Vector2, width: float,

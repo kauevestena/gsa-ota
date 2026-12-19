@@ -35,14 +35,16 @@ func _run() -> void:
 	var outline := shell.mesh.get_aabb()
 	var triangles := int(shell.mesh.get_faces().size() / 3.0)
 	const REAR_GUARD_TRIANGLES := 16
-	if shell.mesh.get_surface_count() != 1 or triangles - REAR_GUARD_TRIANGLES > 800 or \
+	const REAR_HINGE_TRIANGLES := 16
+	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES
+	if shell.mesh.get_surface_count() != 1 or untrimmed > 800 or \
 			outline.end.y < 0.900 or outline.end.y > 0.950 or \
 			absf(outline.position.x) > 0.96 or outline.end.x > 0.96 or \
 			absf(outline.position.z) > 1.985 or outline.end.z > 1.985:
 		_fail("Depot van escaped the original horizontal traffic envelope or single-shell budget")
 		return
-	if triangles - REAR_GUARD_TRIANGLES != 782 + 4 + 8 + 6:
-		_fail("The delivery fascia must keep its original shell, rear latch and paired wipers")
+	if untrimmed != 782 + 4 + 8 + 6:
+		_fail("The delivery fascia must keep its original shell, rear latch and paired wipers in addition to the verified trim")
 		return
 	if not _verify_delivery_fascia(shell):
 		_fail("The delivery van needs upright lamps, stacked indicators and a wide front grille")
