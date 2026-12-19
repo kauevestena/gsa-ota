@@ -47,6 +47,8 @@ func _run() -> void:
 			return
 		if not _verify_delivery_front_lens_tones() or not _verify_delivery_arch_returns() or not _verify_sedan_arch_tints():
 			return
+		if not _verify_sedan_door_moulding():
+			return
 		if not _verify_delivery_utility_tail():
 			return
 		if not _verify_delivery_windshield_tint() or not _verify_delivery_window_gaskets():
@@ -589,6 +591,45 @@ func _verify_delivery_steel_rims() -> bool:
 		return _fail("Delivery wheels changed their rotating fan count.")
 	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
 	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_sedan_door_moulding() -> bool:
+	var families := 0
+	for sample: Array in [[Color("#667782"), false], [Color("#a58a4d"), true]]:
+		var car := VehicleArt.make_fleet_car(VehicleArt.Style.SEDAN, sample[0], sample[1])
+		var mesh := car.mesh
+		var arrays := mesh.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+		var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+		var sides := {}
+		for offset in range(0, indices.size(), 3):
+			var corners := 0
+			var side := 0
+			for local in 3:
+				var index := indices[offset + local]
+				var v := points[index]
+				if absf(v.x) < 0.88 or v.y < 0.078 or v.y > 0.151 \
+						or not (is_equal_approx(v.z, -0.81) or is_equal_approx(v.z, 0.83)):
+					continue
+				corners += 1
+				side = int(signf(v.x))
+				var expected := Color("#3c423a") if v.y < 0.10 else Color("#737a69")
+				if not tags[index].is_equal_approx(VehicleArt.SHELL_TAG) \
+						or absf(colors[index].get_luminance() - expected.get_luminance()) > 0.007 \
+						or absf(v.x) > 0.89:
+					car.free()
+					return _fail("Sedan moulding lost its capped finish or fitting.")
+			if corners == 3:
+				sides[side] = int(sides.get(side, 0)) + 1
+		if mesh.get_surface_count() != 1 or sides != {-1: 2, 1: 2}:
+			car.free()
+			return _fail("Each side needs one sedan moulding in the existing surface.")
+		car.free()
+		families += 1
+	print("GSA_OTA_SEDAN_DOOR_MOULDING_PASS ", families)
 	return true
 
 
