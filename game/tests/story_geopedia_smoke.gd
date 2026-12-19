@@ -9,6 +9,19 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 1:
+		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
+		return
+	var inputs: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0].path_join("inputs.json")))
+	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0].path_join("expected.json")))
+	var witness: Dictionary = expected["area-passes-id-missing"]
+	var cells := "%d/%d" % [witness.covered_cell_count, inputs.allowed_cell_ids.size()]
+	var facades := "%d/%d" % [witness.observed_facade_count, inputs.required_facade_ids.size()]
+	if not witness.coverage_passed or witness.all_facades_passed or witness.missing_facade_ids != ["facade_20"] \
+			or not is_equal_approx(witness.coverage_fraction, 0.95):
+		_fail("The prepared example must pass coverage but fail a separate facade gate")
+		return
 	var files := DirAccess.get_files_at("user://")
 	var dirs := DirAccess.get_directories_at("user://")
 	change_scene_to_file("res://Title.tscn")
@@ -34,12 +47,18 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Control Targets vs Independent Checkpoints", "after fitting", "can no longer count"):
 		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
+		return
 	if not await _tabs_to("Language", 1):
 		return
 	await _key(KEY_ENTER)
-	if not await _check(panel, "Pontos de Controle vs Checkpoints Independentes", "após o ajuste", "não pode"):
+	if not await _check(panel, "Cobertura de Campo vs CQ Oficial", cells, facades, "95%", "exigidas falha"):
 		return
 	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Pontos de Controle vs Checkpoints Independentes", "após o ajuste", "não pode"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Altitudes Elipsoidal (h) e Ortométrica (H)", "102.500", "102.300", "0.200"):
@@ -53,6 +72,7 @@ func _run() -> void:
 		_fail("Reference must return to Story without writing a save")
 		return
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
+	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
 	quit(0)
 
 
