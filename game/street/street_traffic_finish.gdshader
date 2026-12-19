@@ -28,7 +28,13 @@ void vertex() {
 	// Dedicated tags for the original amber lenses; wheel steering tags
 	// are ±1 and must never enter the independent light mask.
 	delivery_lens_side = abs(UV2.y) == 0.25 ? UV2.y * 4.0 : 0.0;
-	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
+	// Tag only the four existing radiator-pocket corners of the parked estate.
+	// Its two triangles remain in the original opaque vehicle batch.
+	bool radiator = parked_estate_rear && (
+		(abs(abs(VERTEX.x) - 0.263) < 0.0001 && abs(VERTEX.y + 0.025) < 0.0001 && abs(VERTEX.z + 1.950) < 0.0001) ||
+		(abs(abs(VERTEX.x) - 0.310) < 0.0001 && abs(VERTEX.y - 0.076) < 0.0001 && abs(VERTEX.z + 1.938) < 0.0001));
+	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
+		(radiator ? vec4(VERTEX, 2.0) : vec4(0.0));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -124,6 +130,15 @@ void fragment() {
 		surface_color = mix(surface_color, binding, 0.71 * ridge);
 	}
 	ALBEDO = COLOR.rgb * surface_color;
+	if (parked_estate_rear && cargo_original.w > 1.99) {
+		// Weathered vertical ribs; at oblique or distant views the
+		// antialiasing blends the fins down to black plastic.
+		float slot = cargo_original.x / 0.075 + 0.5;
+		float width = max(0.01, fwidth(slot));
+		float ridge = 1.0 - smoothstep(0.085, 0.085 + width, abs(fract(slot) - 0.5));
+		float detail = ridge * (1.0 - smoothstep(0.21, 0.53, width));
+		ALBEDO *= 0.83 + 0.64 * detail;
+	}
 	if (sedan_roof_press.z > 0.5) {
 		// Shade only the tagged sedan roof panel. The car still
 		// casts the same silhouette and uses the same neutral atlas sample.
