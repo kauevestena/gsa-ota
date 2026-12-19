@@ -46,7 +46,7 @@ func _run() -> void:
 			return
 		if not _verify_delivery_utility_tail():
 			return
-		if not _verify_delivery_window_gaskets():
+		if not _verify_delivery_windshield_tint() or not _verify_delivery_window_gaskets():
 			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
 				not _verify_delivery_cargo_latch() or not _verify_delivery_slider_handles() or not _verify_delivery_front_wipers() \
@@ -498,6 +498,36 @@ func _verify_delivery_steel_rims() -> bool:
 		return _fail("Delivery wheels changed their rotating fan count.")
 	print("Delivery steel rims: 40 gradient-colored fan triangles, unchanged rotating UVs.")
 	print("GSA_OTA_DELIVERY_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_delivery_windshield_tint() -> bool:
+	for style: int in [VehicleArt.Style.SEDAN, VehicleArt.Style.HATCHBACK,
+			VehicleArt.Style.WAGON, VehicleArt.Style.DELIVERY]:
+		var body := VehicleArt.new().make_car(style, Color("#8a9986"))
+		var arrays := body.mesh.surface_get_arrays(0)
+		body.free()
+		var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+		var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+		var upper := 0
+		var lower := 0
+		var top_y := Glass.texcoord(Glass.Pane.FRONT, Vector2.ZERO).y
+		var low_y := Glass.texcoord(Glass.Pane.FRONT, Vector2.ONE).y
+		for i in uv.size():
+			if not (uv[i].x < 0.25 and uv[i].y < 0.25):
+				continue
+			var tint := colors[i].to_html(false)
+			if is_equal_approx(uv[i].y, top_y):
+				if tint != ("bccec6" if style == VehicleArt.Style.DELIVERY else "ffffff"):
+					return _fail("Only the delivery van's upper windshield gets a light tint")
+				upper += 1
+			elif is_equal_approx(uv[i].y, low_y):
+				if tint != "ffffff":
+					return _fail("Keep the lower windshield and driver area clear")
+				lower += 1
+		if upper < 2 or lower < 2:
+			return _fail("Keep the original windshield UV bounds")
+	print("GSA_OTA_DELIVERY_WINDSHIELD_TINT_PASS")
 	return true
 
 
