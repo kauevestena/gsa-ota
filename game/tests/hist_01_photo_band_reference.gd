@@ -30,6 +30,23 @@ func _initialize() -> void:
 		push_error("Adding a scene box did not invalidate the index")
 		quit(1)
 		return
+	# Equal bounds still honor authored order and each renderer owner.
+	# Both a cached narrow band and the broad fallback must agree.
+	var tied := Support.new()
+	var near := AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	tied.add_rendered_box(near, "skip", "first-semantic", "face-first")
+	tied.add_rendered_box(near, "keep", "second", "face-first")
+	tied.add_rendered_box(near, "keep", "third", "face-third")
+	for span in [3.0, 70.0]:
+		var left := Vector3(-span, 0, 0)
+		var right := Vector3(span, 0, 0)
+		if tied.first_blocker(left, right, "skip") != "second" \
+				or tied.first_blocker(left, right, "face-first", true) != "third" \
+				or tied.first_blocker(left, right, "none", true) != "first-semantic":
+			push_error("Optimized candidates changed authored order or owner exemption")
+			quit(1)
+			return
+	print("GSA_OTA_SCOUT_BLOCKER_ORDER_PASS")
 	print("GSA_OTA_SCOUT_BAND_REFERENCE_PASS 12000")
 	quit()
 
