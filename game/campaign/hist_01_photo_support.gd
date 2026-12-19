@@ -183,6 +183,19 @@ func _inside(local_camera: Vector3, k: Dictionary) -> bool:
 func _pixel(local_camera: Vector3, k: Dictionary) -> Vector2:
 	if -local_camera.z > MAX_FORWARD_M:
 		return Vector2(-1, -1)
+	# The current Scout lens is undistorted. Stay in scalar binary64 until
+	# the original image-bound check, then return the same Vector2.
+	if k.get("k1", 0.0) == 0.0 and k.get("k2", 0.0) == 0.0:
+		var z: float = -local_camera.z
+		if z <= 0.0 or not local_camera.is_finite():
+			return Vector2(-1, -1)
+		var x: float = local_camera.x / z
+		var y: float = -local_camera.y / z
+		# Extreme values use the kernel's full nonfinite/radial handling.
+		if absf(x) < 1.0e100 and absf(y) < 1.0e100:
+			var u: float = k.cx + k.fx * x
+			var v: float = k.cy + k.fy * y
+			return Vector2(u, v) if Optics._inside(k, u, v) else Vector2(-1, -1)
 	var projected := Optics._project_known_intrinsics(k, local_camera.x, -local_camera.y, -local_camera.z)
 	if not projected.has("pixel"):
 		return Vector2(-1, -1)
