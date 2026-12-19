@@ -107,6 +107,8 @@ run hist-09-boundary-pair.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist09_boundary_pair_smoke.gd -- "$spec/fixtures/hist-09-boundary-pair/0.1.0"
 grep -Fxq 'GSA_OTA_HIST09_BOUNDARY_PAIR_PASS 6' "$evidence/hist-09-boundary-pair.log"
 run sidewalk-local-control.log timeout 30s "$godot" --headless --path "$root/game" --script res://tests/sidewalk_local_control_smoke.gd
+run sidewalk-relative-checks.log "$godot" --headless --path "$root/game" --script res://tests/sidewalk_relative_checks_smoke.gd
+grep -Fxq "GSA_OTA_HIST03_RELATIVE_PAIR_METRIC_PASS 5" "$evidence/sidewalk-relative-checks.log"
 grep -Fxq 'GSA_OTA_SIDEWALK_LOCAL_CONTROL_PASS 8' "$evidence/sidewalk-local-control.log"
 grep -Fxq 'GSA_OTA_HIST09_SERRA_PRACTICE_PASS' "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_HIST09_STORY_TITLE_PASS' "$evidence/story-briefing.log"
