@@ -74,6 +74,35 @@ func _run() -> void:
 		_fail("Draft page must match serial masking without permitting thumbnail reuse.")
 		return
 	_send(desk, KEY_K)
+	desk._clear_mask_draft()
+	var retake: Dictionary = rows[2].duplicate(true)
+	retake.png = rows[0].png.duplicate()
+	retake.metadata.png_sha256 = rows[0].metadata.png_sha256
+	rows[2] = retake
+	desk._open_input_tray()
+	var textures := desk.get_node("InputTray/Tiles")
+	if not _exact_page(desk, rows, Rect2i()) or desk._tray_thumbs.size() != 4 \
+			or not textures.get_child(2).get_node("Caption").text.contains("#0002"):
+		_fail("A retake must keep its distinct caption and exact pixels.")
+		return
+	if OS.get_processor_count() >= 2 and not OS.has_feature("web"):
+		# Fill the fixture's CPU decode pass without using the tray's LRU.
+		desk._tray_thumbs.clear()
+		var prepared: Dictionary = desk._prepare_tray_page(0)
+		if not prepared.has_all([0, 1, 2, 3]) or prepared[0] == null \
+				or prepared[0] != prepared[2] or prepared[0] == prepared[1]:
+			_fail("Only byte-identical retakes may share this page's thumbnail decode.")
+			return
+	_send(desk, KEY_K)
+	desk._mask_draft = {"copy": desk._digest, "capture_id": rows[0].metadata.capture_id,
+		"raw_sha": rows[0].metadata.png_sha256, "selected_ids": desk.selected_photo_ids(),
+		"bounds": Rect2i(25, 20, 34, 30)}
+	desk._open_input_tray()
+	if not _exact_page(desk, rows, desk._mask_draft.bounds) or not desk._tray_thumbs.is_empty():
+		_fail("A draft on one capture must never mask or cache its byte-identical retake.")
+		return
+	_send(desk, KEY_K)
+	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")
 	quit()
