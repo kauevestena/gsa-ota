@@ -16,7 +16,11 @@ const MAX_VIEW_BANDS := 32
 var _faces: Array[Dictionary] = []
 var _cell_owners: Dictionary[String, String] = {}
 var _boxes: Array[Dictionary] = []
-var _bands: Dictionary[int, Array] = {}
+# Packed row IDs preserve the authored blocker order. The broad-phase
+# AABB lookup does not need to open a dictionary for every candidate.
+var _box_bounds: Array[AABB] = []
+var _ordered_rows := PackedInt32Array()
+var _bands: Dictionary[int, PackedInt32Array] = {}
 
 
 func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> void:
@@ -32,6 +36,8 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 
 
 func add_rendered_box(bounds: AABB, owner: String, name: String, semantic_owner: String = "") -> void:
+	_ordered_rows.append(_box_bounds.size())
+	_box_bounds.append(bounds)
 	_boxes.append({"bounds": bounds, "owner": owner, "name": name,
 		"semantic_owner": owner if semantic_owner.is_empty() else semantic_owner})
 	_bands.clear()
@@ -138,10 +144,12 @@ func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary
 func first_blocker(from: Vector3, to: Vector3, target: String, semantic: bool = false) -> String:
 	var ray_bounds := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
 	var owner_key := "semantic_owner" if semantic else "owner"
-	for box: Dictionary in _boxes_for_ray(ray_bounds):
-		if not box.bounds.intersects(ray_bounds) or box[owner_key] == target:
+	for index in _boxes_for_ray(ray_bounds):
+		var bounds := _box_bounds[index]
+		if not bounds.intersects(ray_bounds):
 			continue
-		if box.bounds.intersects_segment(from, to) != null:
+		var box := _boxes[index]
+		if box[owner_key] != target and bounds.intersects_segment(from, to) != null:
 			return box.name
 	return ""
 
@@ -149,23 +157,24 @@ func first_blocker(from: Vector3, to: Vector3, target: String, semantic: bool = 
 # Each band is an order-preserving superset of every ray inside that
 # padded x interval. Wide rays retain the full list. Exact overlap, owner
 # exemptions and segment intersection are still checked at the call site.
-func _boxes_for_ray(ray_bounds: AABB) -> Array:
+func _boxes_for_ray(ray_bounds: AABB) -> PackedInt32Array:
 	var cell := floori(ray_bounds.get_center().x / VIEW_BAND_M)
 	var left := float(cell) * VIEW_BAND_M - VIEW_BAND_PADDING_M
 	var right := left + VIEW_BAND_M + 2.0 * VIEW_BAND_PADDING_M
 	if ray_bounds.position.x < left or ray_bounds.end.x > right:
-		return _boxes
+		return _ordered_rows
 	if _bands.has(cell):
 		return _bands[cell]
 	if _bands.size() >= MAX_VIEW_BANDS:
-		return _boxes
-	var local: Array[Dictionary] = []
-	for box: Dictionary in _boxes:
-		var bounds: AABB = box.bounds
+		return _ordered_rows
+	var local := PackedInt32Array()
+	for row in _ordered_rows:
+		var bounds := _box_bounds[row]
 		if bounds.end.x >= left and bounds.position.x <= right:
-			local.append(box)
+			local.append(row)
 	_bands[cell] = local
 	return local
+
 
 func _inside(local_camera: Vector3, k: Dictionary) -> bool:
 	return _pixel(local_camera, k).x >= 0.0
