@@ -43,6 +43,8 @@ func _run() -> void:
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
 				not _verify_delivery_roof_shoulder():
 			return
+		if not _verify_sedan_beam_depth():
+			return
 		if not _verify_delivery_front_lens_tones() or not _verify_delivery_arch_returns() or not _verify_sedan_arch_tints():
 			return
 		if not _verify_delivery_utility_tail():
@@ -133,6 +135,54 @@ func _capture_oncoming_van() -> bool:
 		return true
 	RenderingServer.render_loop_enabled = draw
 	return _fail("The ordinary east lane did not yield a readable delivery-van front")
+
+
+func _verify_sedan_beam_depth() -> bool:
+	var modules := [
+		[Vector2(0.487, 0.666), Vector2(0.014, 0.113), ["a5aa99", "eae4cd"]],
+		[Vector2(0.282, 0.414), Vector2(0.026, 0.105), ["899386", "cfccb4"]],
+	]
+	for trim: bool in [false, true]:
+		var body := VehicleArt.make_fleet_car(VehicleArt.Style.SEDAN,
+			Color("#a58a4d") if trim else Color("#667782"), trim)
+		var data := body.mesh.surface_get_arrays(0)
+		body.free()
+		var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+		var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+		var tags := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+		var triangles := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+		for lamp: Array in modules:
+			for side: float in [-1.0, 1.0]:
+				var corners := {}
+				var faces := 0
+				for i in range(0, triangles.size(), 3):
+					var points := 0
+					var levels := {}
+					for k in 3:
+						var vertex := triangles[i + k]
+						var p := vertices[vertex]
+						var x := p.x * side
+						if not is_equal_approx(p.z, -1.942):
+							continue
+						var col := 0 if is_equal_approx(x, lamp[0].x) else (1 if is_equal_approx(x, lamp[0].y) else -1)
+						var row := 0 if is_equal_approx(p.y, lamp[1].x) else (1 if is_equal_approx(p.y, lamp[1].y) else -1)
+						if col < 0 or row < 0:
+							continue
+						if colors[vertex].to_html(false) != lamp[2][row] or colors[vertex].a != 1.0 \
+								or normals[vertex].z > -0.999 or not uv[vertex].is_equal_approx(Glass.SOLID_UV) \
+								or not tags[vertex].is_equal_approx(Vector2.RIGHT):
+							return _fail("The sealed beam must retain its opaque atlas, normals and lens tags.")
+						corners[Vector2i(col, row)] = true
+						levels[row] = true
+						points += 1
+					if points == 3 and levels.size() == 2:
+						faces += 1
+				if faces != 2 or corners.size() != 4:
+					return _fail("The sedan beam must grade from its original lower edge to crown.")
+	print("GSA_OTA_SEDAN_BEAM_DEPTH_PASS")
+	return true
 
 
 func _verify_delivery_front_lens_tones() -> bool:
