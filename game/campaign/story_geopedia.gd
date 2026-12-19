@@ -17,6 +17,9 @@ const STRINGS := [
 		["Coverage & Field vs Official QC",
 			"Green on the field map is provisional. Prepared HIST-01 example: 76/80 valid cells (95%), but only 19/20 facades have valid image evidence.",
 			"The 90% area gate passes. The separate required-facade gate fails. Neither check alone approves the contract."],
+		["Consecutive Frame Overlap",
+			"At 2 Hz, 10 m × 2 m teaching footprints overlap 70%, 60%, and 50% at 6, 8, and 10 m/s respectively.",
+			"Divide the shared area by the larger footprint. Missing geometry is not zero overlap. The scooter's 60% minimum applies to required strips only."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -32,6 +35,9 @@ const STRINGS := [
 		["Cobertura de Campo vs CQ Oficial",
 			"Verde no mapa de campo é provisório. Exemplo preparado de HIST-01: 76/80 células válidas (95%), mas só 19/20 fachadas têm evidência fotográfica válida.",
 			"O critério de área (90%) passa. O de fachadas exigidas falha. Nenhum deles, isoladamente, aprova o contrato."],
+		["Sobreposição Entre Quadros Consecutivos",
+			"A 2 Hz, retângulos didáticos de 10 m × 2 m se sobrepõem em 70%, 60% e 50% a 6, 8 e 10 m/s, respectivamente.",
+			"Divida a área comum pela área do maior retângulo. Geometria ausente não é sobreposição zero. O mínimo de 60% da motoneta vale só nas faixas exigidas."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
