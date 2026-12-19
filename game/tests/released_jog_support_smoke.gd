@@ -8,10 +8,14 @@ func _run() -> void:
 		_fail("A sharp diagonal turn must lift the released boot without changing the other plant.")
 		return
 	print("GSA_OTA_RELEASED_JOG_SUPPORT_PASS")
+	if not await _check_cut(KEY_A, false) or not await _check_cut(KEY_D, false):
+		_fail("A quarter-turn must keep the released boot's lift inside the visual travel limit.")
+		return
+	print("GSA_OTA_RELEASED_JOG_QUARTER_TURN_PASS")
 	quit()
 
 
-func _check_cut(side: Key) -> bool:
+func _check_cut(side: Key, diagonal := true) -> bool:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
@@ -26,7 +30,8 @@ func _check_cut(side: Key) -> bool:
 	var clear := true
 	var peak := 0.0
 	_key(KEY_W, false)
-	_key(KEY_S, true)
+	if diagonal:
+		_key(KEY_S, true)
 	_key(side, true)
 	for frame in 22:
 		await physics_frame
@@ -43,5 +48,6 @@ func _check_cut(side: Key) -> bool:
 				clear = clear and p.y >= actor.global_position.y - 0.002
 			before[foot] = current
 	_key(side, false)
-	_key(KEY_S, false)
-	return used and clear and peak <= 0.335
+	if diagonal:
+		_key(KEY_S, false)
+	return used and clear and peak <= (0.335 if diagonal else 0.300)

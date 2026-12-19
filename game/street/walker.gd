@@ -450,7 +450,10 @@ func _show_released_pivot_support(step: float, alignment: float) -> void:
 		_release_pose_age[side] = 0
 		if _shoe_held[side] or _avatar._cut_display[side] or _avatar._display_heel_side == side:
 			continue
-		if not ((was_held and _in_stance[side] and alignment < 0.74) or (carried > 0 and carried < 4)):
+		# The hips can be nearly aligned again by the time a quarter-turn
+		# unloads the old support foot. Still require a real release and
+		# a large measured visual jump; straight steps do not enter here.
+		if not ((was_held and _in_stance[side] and alignment < 0.96) or (carried > 0 and carried < 4)):
 			continue
 		var prior := _presented_shoes[side]
 		var after := _avatar._shoes[side].global_transform
