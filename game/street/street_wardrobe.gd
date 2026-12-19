@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 58915
-const TORSO_BANK_SHA256 := "6508fa05dd860baf844cb08c7c1afb4107a7bfc7a3edd2df5b35de1831744c42"
+const TORSO_BANK_PACKED_SIZE := 61895
+const TORSO_BANK_SHA256 := "93683d1d63c14e2ab61e00718306641b2425d79ec19fd46bcd3791f0e6c648b8"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -718,16 +718,24 @@ static func _track_jacket(img: Image, base: Color) -> void:
 	# meet at shoulder height on the side seams to avoid a broken band.
 	# Large warm panel against deep petrol nylon reads even in street shade.
 	var yoke := base.lerp(Color("#b6a383"), 0.91)
-	var stripe := base.lerp(Color("#ded0ad"), 0.91)
+	var stripe := base.lerp(Color("#d4c7a7"), 0.90)
 	var binding := base.darkened(0.42)
 	for x in 96:
 		var u := float(x % 48) / 24.0 - 1.0
+		var center := 1.0 - absf(u)
 		var center_depth := 15.0 if x >= 48 else 10.0
-		var edge := 25 + roundi(center_depth * (1.0 - absf(u)))
+		var edge := 25 + roundi(center_depth * center)
 		for y in range(edge):
-			# Keep the texture grain, rather than filling the yoke with flat paint.
-			img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke, 0.82))
-		_block(img, x, edge, 1, 4, stripe)
+			# Worn nylon catches broad light above its piping, then
+			# rolls back into the seam and down around each side.
+			var cross := smoothstep(0.02, 0.86, center)
+			var height := float(y) / float(edge)
+			var roll := smoothstep(0.16, 0.47, height) * (1.0 - smoothstep(0.64, 0.97, height))
+			var form := yoke.lightened(0.055 * roll).darkened(0.095 * (1.0 - cross) + 0.085 * smoothstep(0.76, 1.0, height))
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(form, 0.82))
+		_block(img, x, edge, 1, 1, stripe.darkened(0.11))
+		_block(img, x, edge + 1, 1, 2, stripe)
+		_block(img, x, edge + 3, 1, 1, stripe.darkened(0.23))
 		_block(img, x, edge + 4, 1, 1, base.darkened(0.20))
 	# Tie the light shoulder panel back into the darker rib-knit collar.
 	# The narrow curved binding follows the round opening rather than
