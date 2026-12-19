@@ -97,6 +97,7 @@ grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq 'GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
