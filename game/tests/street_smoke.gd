@@ -2149,6 +2149,17 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 	var rust := map.get_pixel(24, 54)
 	if rust.r - rust.g < 0.105 or rust.g - rust.b > 0.09:
 		return _fail("The work jacket should read as chestnut canvas")
+	# The lips turn into a shaded opening, then recover into canvas.
+	# The lower outer corner returns to the surrounding coat.
+	for pocket: int in [58, 77]:
+		var lip := map.get_pixel(pocket + 4, 46).get_luminance()
+		var opening := map.get_pixel(pocket + 4, 48).get_luminance()
+		var cloth_fill := map.get_pixel(pocket + 4, 53).get_luminance()
+		var rounded_corner := map.get_pixel(pocket, 56).get_luminance()
+		var sewn_bottom := map.get_pixel(pocket + 4, 56).get_luminance()
+		if lip - opening < 0.10 or cloth_fill - opening < 0.035 or rounded_corner - sewn_bottom < 0.035:
+			return _fail("The chore coat pocket must fold into the original canvas, not form a flat patch")
+	print("GSA_OTA_CHORE_POCKET_WELTS_PASS")
 	print("GSA_OTA_RUSSET_WORK_JACKET_PASS")
 	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
 	var arrays := torso.mesh.surface_get_arrays(0)

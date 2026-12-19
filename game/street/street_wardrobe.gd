@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 61756
-const TORSO_BANK_SHA256 := "1e3d9ee90e22eb15362e67a4649b4ee1eae96edaa29f251c8693e0bcf16ca525"
+const TORSO_BANK_PACKED_SIZE := 62342
+const TORSO_BANK_SHA256 := "a3181588146f60d31b858ab61e35c62a7b2f053bdb3d966e40975c1559b3fe36"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -872,8 +872,8 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 	_block(img, 70, 51, 4, 37, facing)
 	for y in [56, 68, 80]:
 		_block(img, 71, y, 2, 2, base.lightened(0.31))
-	_pocket(img, 58, 45, 9, 13, shade, thread)
-	_pocket(img, 77, 45, 9, 13, shade, thread)
+	_chore_patch_pocket(img, 58, base, shade, -1.0)
+	_chore_patch_pocket(img, 77, base, shade, 1.0)
 	# The back is closed cloth, with a shallow shoulder yoke between seams.
 	for x in range(5, 43):
 		var y := 25 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
@@ -902,3 +902,25 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 
 static func _block(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
 	img.fill_rect(Rect2i(x, y, w, h), color)
+
+
+static func _chore_patch_pocket(img: Image, x: int, canvas: Color,
+		seam: Color, side: float) -> void:
+	# A turned mouth casts a shadow on cloth, not a bright rectangular
+	# badge. Keep each pocket in its sewn bounds and ease the lower corners.
+	for row in 13:
+		var taper := 1 if row >= 11 else 0
+		for col in range(taper, 9 - taper):
+			var u := float(col - 4) / 4.0
+			var lip_y := 1.15 + side * u * 0.68
+			var lip := 1.0 - smoothstep(0.25, 1.40, absf(row - lip_y))
+			var opening := 1.0 - smoothstep(0.25, 1.8, absf(row - lip_y - 1.7))
+			var edge := smoothstep(0.56, 1.0, absf(u))
+			var curve := 1.0 - smoothstep(0.0, 1.0, absf(u + side * 0.15))
+			var underlying := img.get_pixel(x + col, 45 + row)
+			var fill := underlying.lerp(canvas, 0.28).darkened(0.18 - 0.09 * curve)
+			var tone := fill.lerp(seam, maxf(0.6 * edge, 0.74 * opening))
+			tone = tone.lerp(canvas.lightened(0.20), lip * (0.64 - 0.35 * edge))
+			if row >= 11:
+				tone = tone.lerp(seam, 0.40 * float(row - 10))
+			img.set_pixel(x + col, 45 + row, tone)
