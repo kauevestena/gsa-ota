@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 61895
-const TORSO_BANK_SHA256 := "93683d1d63c14e2ab61e00718306641b2425d79ec19fd46bcd3791f0e6c648b8"
+const TORSO_BANK_PACKED_SIZE := 61812
+const TORSO_BANK_SHA256 := "cd6430c23cc7c363b4a9a22b0d6895dee86537ed730717d849c263825b2f2c95"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -541,13 +541,13 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 		for value in 13:
 			var grain := float(value - 6) / 400.0
 			yarn_tones[tint * 13 + value] = base_tones[tint].lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
-	# A broad, rolled highlight reads as padded fabric at sidewalk
-	# distance. The existing rings, binding and stitch rows still locate
-	# the seams so the colour never suggests a separate hard plate.
+	# Let the mesh provide the brighter sunlight. Roll a muted canvas
+	# value over the padding so the panel still reads in shade without
+	# turning into glossy painted stripes when it crosses into sun.
 	var loft_tones := PackedColorArray()
 	loft_tones.resize(13 * 13)
 	for step in 13:
-		var raised := vest.darkened(0.10).lerp(vest.lightened(0.23), float(step) / 12.0)
+		var raised := vest.darkened(0.12).lerp(vest.lightened(0.145), float(step) / 12.0)
 		for value in 13:
 			var grain := float(value - 6) / 400.0
 			loft_tones[step * 13 + value] = raised.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))

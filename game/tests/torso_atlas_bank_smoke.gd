@@ -112,11 +112,12 @@ func _initialize() -> void:
 			var stitch := authored.get_pixel(24, 44).get_luminance()
 			var side := authored.get_pixel(7, 49).get_luminance()
 			var low := authored.get_pixel(24, 56).get_luminance()
-			if peak <= 0.54 or peak >= 0.59 or peak - stitch < 0.17 \
+			if peak <= 0.495 or peak >= 0.525 or peak - stitch < 0.155 or peak - stitch > 0.183 \
 					or peak - side < 0.028 or peak - low < 0.13:
-				_fail("Quilted baffles need a round roll of light inside the original stitches")
+				_fail("Matte baffles need a rounded highlight and readable recessed stitches")
 				return
 			print("GSA_OTA_QUILTED_BAFFLE_LOFT_PASS")
+			print("GSA_OTA_QUILTED_MATTE_CANVAS_PASS")
 	var custom := [Color("#6c418a"), 3, false]
 	if not _exact_texture(custom, Wardrobe._paint_torso(custom[0], custom[1], custom[2]).get_data()):
 		_fail("Custom torso did not use procedural painting")
