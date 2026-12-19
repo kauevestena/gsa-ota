@@ -541,6 +541,8 @@ grep -Fq GSA_OTA_COMMUTER_STRAP_WAIT_PASS "$evidence/commuter-strap-wait.log"
 grep -Fxq GSA_OTA_COMMUTER_FREE_HAND_ACK_PASS "$evidence/commuter-strap-wait.log"
 grep -Fxq GSA_OTA_COMMUTER_SATCHEL_REENTRY_PASS "$evidence/commuter-strap-wait.log"
 grep -Fxq 'GSA_OTA_QUILTED_TURN_LEAD_PASS' "$evidence/pedestrian-yield.log"
+run quilted-cruise-gaze.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_commuter_review.gd -- --quilted-vest
+grep -Fxq "GSA_OTA_QUILTED_CRUISE_GAZE_PASS" "$evidence/quilted-cruise-gaze.log"
 grep -Fxq 'GSA_OTA_WAIT_SMILE_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_DOCK_SIDEWALK_OFFER_PASS' "$evidence/pedestrian-yield.log"
 grep -Fxq 'GSA_OTA_DOCK_HEAD_INCLINE_PASS' "$evidence/pedestrian-yield.log"
