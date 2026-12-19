@@ -40,6 +40,7 @@ grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
+run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd
 grep -Fxq GSA_OTA_STORY_PROJECTION_CARDS_PASS "$evidence/projection-cards.log"
 grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq "GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10" "$evidence/story-briefing.log"

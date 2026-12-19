@@ -109,3 +109,15 @@ practice choose **Compare height checks** to see why a common vertical shift
 fails the absolute check, and why a panel with four returns leaves the
 relative check unverified. This is not wired to live capture, acceptance, or progress. MTA comparison:
 `7d21c8cf74e8b1591ecbb3019ef0e9fd83ddcb59` (Lua CI, not a client playtest).
+
+## Geopédia survey notes
+
+From **Story briefing → Read Geopédia**, use Previous/Next to read
+the local coordinate frame, ellipsoidal versus orthometric heights, and
+independent checkpoint notes in English or Portuguese. The [shared reference
+and its pinned original sources](https://github.com/kauevestena/gsa-spec/blob/e72fc226ca074952cbc5c8a98079e42e252c7b73/specs/geopedia-survey-reference.md)
+supply the three topics and two fictional points. The teaching geoid is not an
+input to live survey science. Comparison: MTA read-only Geopédia
+[`0ec8ad63`](https://github.com/kauevestena/gsa-mta/commit/0ec8ad63b73945826b31d0f744b2ca729478b4cc);
+the display order is shared ENU, not Godot's internal X/Y/Z. No mission,
+reward, save, progression, or live control data changes.
