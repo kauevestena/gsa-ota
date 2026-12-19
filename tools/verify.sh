@@ -268,7 +268,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 682976 54659' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 683200 54812' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
@@ -451,6 +451,7 @@ run street-cast-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game
 grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' "$evidence/street-cast-motion.log"
 run traffic-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_art_smoke.gd
 grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
+grep -Fxq 'GSA_OTA_SEDAN_DOOR_MOULDING_PASS 2' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_COMPACT_STEEL_HUBS_PASS' "$evidence/traffic-art.log"
 grep -Fxq GSA_OTA_SEDAN_CHARCOAL_HARDTOP_PASS "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_HATCH_RELEASE_PASS 4' "$evidence/traffic-art.log"

@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 682976
-const FLEET_BANK_PACKED_SIZE := 54659
-const FLEET_BANK_SHA256 := "cbd1d189c3fba71cba20a422875d73d6d4b51edb952ab06a675e8ed694a14193"
+const FLEET_BANK_RAW_SIZE := 683200
+const FLEET_BANK_PACKED_SIZE := 54812
+const FLEET_BANK_SHA256 := "cd9769f502575bae820f8cae72f25692ef25a494330b873db8e19f23e4219db8"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -327,6 +327,19 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var leading_edge := Color("#676e60")
 			_tinted_quad(points, PackedColorArray([soot, soot, leading_edge, leading_edge]),
 				Vector3.RIGHT * side)
+			continue
+		if sedan_hood:
+			# Broad graphite moulding on both sedan doors, with a lighter
+			# worn cap. Taper toward the wheels and stay inside mirror width.
+			var nose_z := -0.81
+			var tail_z := 0.83
+			var outer_a := side * (_profile(sections, nose_z).x + 0.008)
+			var outer_b := side * (_profile(sections, tail_z).x + 0.008)
+			var rub := Color("#3c423a")
+			var cap := Color("#737a69")
+			_tinted_quad([Vector3(outer_a, 0.081, nose_z), Vector3(outer_b, 0.091, tail_z),
+				Vector3(outer_b, 0.142, tail_z), Vector3(outer_a, 0.150, nose_z)],
+				PackedColorArray([rub, rub, cap, cap]), Vector3.RIGHT * side)
 			continue
 		# Keep the narrow original strip on the other bodies.
 		var x := side * (0.859 if hatch else 0.881)
