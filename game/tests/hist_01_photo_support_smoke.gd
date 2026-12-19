@@ -235,15 +235,24 @@ func _run() -> void:
 	if not desk.get_node("Caption").text.contains("15° E · level"):
 		_fail("Protected view did not describe the stored yaw independently of live aim")
 		return
+	var protected_image: Texture2D = desk.get_node("Image").texture
+	var protected_caption: String = desk.get_node("Caption").text
+	if not root.disable_3d or protected_image == null:
+		_fail("The opaque protected gallery must own the covered world draw")
+		return
 	await _tap(KEY_P)
-	if root.disable_3d or current_scene.get_node("HUD/PhotoPair").visible:
-		_fail("Live photo comparisons must not access the protected gallery")
+	if current_scene.get_node("HUD/PhotoPair").visible or not desk.visible or not root.disable_3d \
+			or desk.get_node("Image").texture != protected_image or desk.get_node("Caption").text != protected_caption:
+		_fail("Live photo comparison changed the protected gallery or its draw scope")
 		return
 	await _tap(KEY_F)
-	if current_scene.get_node("HUD/RollSummary").visible:
-		_fail("Live summary is not a protected album view")
+	if current_scene.get_node("HUD/RollSummary").visible or not desk.visible or not root.disable_3d:
+		_fail("Live summary replaced the protected album or its draw scope")
 		return
 	await _tap(KEY_ESCAPE)
+	if desk.visible or root.disable_3d:
+		_fail("Closing the protected gallery did not restore the visible world")
+		return
 	if not await _summary_is(0, []):
 		_fail("Reading an album populated the live summary")
 		return
