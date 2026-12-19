@@ -97,6 +97,9 @@ const STRINGS := [
 		["Fictional factions of São Datum",
 			"Crooked Benchmark Syndicate · Cement Cartel · Old Map Mob · Flat Earth Society · EasyMap Inc.",
 			"The neighborhood association is not a faction. It is the legitimate contact for survey permission on the relevant contract. A reference does not start an encounter or approve a survey."],
+		["Geodesy FM · Professor Helena",
+			"Glass-fronted buildings can reflect GNSS signals. In turns, account for the calibrated separation between the antenna and camera.",
+			"A confirmed stop can give the filter a zero-velocity observation. A traffic light alone does not prove a stop."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -130,6 +133,9 @@ const STRINGS := [
 		["Facções fictícias de São Datum",
 			"Sindicato do Marco Torto · Cartel do Cimento · Máfia do Mapa Velho · Sociedade da Terra Plana · MapaFácil S/A",
 			"A associação do bairro não é uma facção. É o contato legítimo para autorizar a coleta do contrato correspondente. Esta ficha não inicia um encontro nem aprova um levantamento."],
+		["Geodésia FM · Professora Helena",
+			"Prédios envidraçados podem refletir sinais GNSS. Nas curvas, considere a separação calibrada entre a antena e a câmera.",
+			"Uma parada confirmada pode fornecer uma observação de velocidade zero ao filtro. O semáforo sozinho não comprova a parada."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
