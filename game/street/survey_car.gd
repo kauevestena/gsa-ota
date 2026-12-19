@@ -4,6 +4,10 @@ const CameraClearance = preload("res://street/camera_clearance.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
 const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
+const TAIL_PAINT_PLAIN := Vector2(0.035, 0.035)
+
+static var _tail_garnish: ImageTexture
+
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
@@ -296,6 +300,19 @@ func _front_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
 		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD)
 
 
+static func _tail_garnish_texture() -> ImageTexture:
+	if _tail_garnish == null:
+		# Stock steel tint runs underneath this painted hatch garnish. White
+		# leaves the surrounding deck, plate and separate lamps unchanged.
+		var mask := Image.create_empty(128, 64, false, Image.FORMAT_RGB8)
+		mask.fill(Color.WHITE)
+		mask.fill_rect(Rect2i(40, 11, 48, 46), Color("#c2c2c2"))
+		mask.fill_rect(Rect2i(38, 15, 52, 37), Color("#c2c2c2"))
+		mask.fill_rect(Rect2i(40, 11, 48, 3), Color("#dddddd"))
+		_tail_garnish = ImageTexture.create_from_image(mask)
+	return _tail_garnish
+
+
 func _build_rear_fascia(deck_paint: Color) -> void:
 	# Everything here is appearance: the old hull, bumper clearance, collider,
 	# cabin, steering and survey mount stay in their original coordinates.
@@ -318,7 +335,12 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	mesh.set_normal(normal if front else -normal)
 	for vertex: Vector3 in ([lower_left, lower_right, upper_right, lower_left, upper_right, upper_left] if front else [lower_left, upper_right, lower_right, lower_left, upper_left, upper_right]):
 		mesh.set_color(low if vertex == lower_left or vertex == lower_right else high)
+		if show_survey_mount:
+			mesh.set_uv(Vector2(inverse_lerp(-0.789, 0.789, vertex.x),
+				inverse_lerp(0.148, -0.057, vertex.y)))
 		mesh.add_vertex(vertex)
+	if show_survey_mount:
+		mesh.set_uv(TAIL_PAINT_PLAIN)
 	for side: float in [-1.0, 1.0]:
 		# A chamfered end cap leads back into the existing rear quarter.
 		_rear_quad(mesh, Vector3(side * 0.789, -0.057, 1.932), Vector3(side * 0.873, -0.046, 1.817),
@@ -371,6 +393,9 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	paint.roughness = 0.78
 	mesh.index()
 	var trim := MeshInstance3D.new()
+	if show_survey_mount:
+		paint.albedo_texture = _tail_garnish_texture()
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	trim.name = "SurveyRearFascia"
 	trim.mesh = mesh.commit()
 	trim.material_override = paint
