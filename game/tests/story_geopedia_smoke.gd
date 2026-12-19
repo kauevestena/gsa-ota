@@ -58,8 +58,8 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/6":
-		_fail("Drainage rain reference should be the sixth and last topic")
+	if panel.get_node("Heading").text != "Geopédia · 6/7":
+		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
 		return
@@ -116,7 +116,35 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
-	if not await _check(panel, "Chuva e Exposição da Câmera", "número de fotos", "fotos borradas"):
+	if not await _check(panel, "Duas Vistas e Paralaxe", "mesma posição", "5°", "à frente"):
+		return
+	if not await _tabs_to("Forecast", 4):
+		return
+	if result.visible:
+		_fail("Rain-clock progress must not reveal a camera-practice result")
+		return
+	for expected_pair: Array in [["Primeira foto", "0/1"], ["Mesma posição", "0/1"], ["Mova 3 m", "1/1"]]:
+		await _key(KEY_ENTER)
+		if not result.visible or not result.text.begins_with(expected_pair[0]) 				or not result.text.contains(expected_pair[1]) 				or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
+			_fail("Wrong camera practice result: " + result.text)
+			return
+	if not await _tabs_to("Language", 3):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Two Views and Parallax", "same position", "5°", "in front") 			or not result.text.begins_with("Move 3 m sideways: 1/1"):
+		_fail("Language switch must preserve the camera practice step")
+		return
+	if not render.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(render.path_join("parallax-step-en.png")) != OK:
+			_fail("Could not record the camera practice result")
+			return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Chuva e Exposição da Câmera", "número de fotos", "fotos borradas") 			or not result.text.begins_with("00:59: Ainda não chove"):
+		_fail("Camera practice must not alter the rain-clock exercise")
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "2 Hz", "10 m × 2 m"):
@@ -126,6 +154,7 @@ func _run() -> void:
 			or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
 		_fail("Reference must return to Story without writing a save")
 		return
+	print("GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
@@ -157,7 +186,7 @@ func _tabs_to(name: String, count: int) -> bool:
 	for i in count:
 		await _key(KEY_TAB)
 	var focus := root.gui_get_focus_owner()
-	return (focus != null and String(focus.name) == name) or _fail("Unexpected tab stop: " + name)
+	return (focus != null and String(focus.name) == name) or _fail("Expected tab stop %s, got %s" % [name, focus.name if focus != null else "none"])
 
 
 func _go_event(key: Key, pressed: bool) -> void:

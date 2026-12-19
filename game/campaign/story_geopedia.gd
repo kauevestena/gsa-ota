@@ -3,6 +3,24 @@ extends Control
 
 const Frame = preload("res://science/map_frame.gd")
 const Rain = preload("res://science/drainage_rain_onset.gd")
+const Inventory = preload("res://science/drainage_ray_inventory.gd")
+const PARALLAX_TOPIC := 6
+# Imaginary training target. Neither these rays nor their result are mission data.
+const PRACTICE_VIEWS := [
+	{"feature_id": "manhole_01", "sample_id": "west", "qualified": true, "origin": [-1.5, -5.0, 1.4], "direction": [1.5, 5.0, -1.4]},
+	{"feature_id": "manhole_01", "sample_id": "repeat", "qualified": true, "origin": [-1.5, -5.0, 1.4], "direction": [1.5, 5.0, -1.4]},
+	{"feature_id": "manhole_01", "sample_id": "east", "qualified": true, "origin": [1.5, -5.0, 1.4], "direction": [-1.5, 5.0, -1.4]},
+]
+const PARALLAX_TEXT := [
+	["Try the next camera view",
+		"First photo: %d/1 points. One ray gives a direction, not a distance.",
+		"Same position again: %d/1 points. A second file is not a second angle.",
+		"Move 3 m sideways: %d/1 points. The two forward rays now meet at a usable angle."],
+	["Testar a próxima vista da câmera",
+		"Primeira foto: %d/1 pontos. Um raio indica a direção, mas não a distância.",
+		"Mesma posição: %d/1 pontos. Outro arquivo não dá outro ângulo.",
+		"Mova 3 m para o lado: %d/1 pontos. Os dois raios se cruzam à frente, com ângulo suficiente."],
+]
 # Original HIST-02 teaching case only; no game clock, save, or live weather API.
 const RAIN_TOPIC := 5
 const LESSON_ACCEPTED := 22 * 3600
@@ -45,6 +63,9 @@ const STRINGS := [
 		["Rain and Camera Exposure",
 			"In original HIST-02, accept at 22:00 and rain starts at 01:00 the next day. It does not depend on how many photos you took.",
 			"Rain can make photos unusable. Slow down, try a shorter exposure, and retake blurred views. Fewer usable views can fail quality checks; rain alone does not."],
+		["Two Views and Parallax",
+			"Try a simulated drain survey. Repeating a clear photo from the same position does not supply depth.",
+			"Move sideways and aim at the same target. The smaller angle between the sight lines must be at least 5°, and the point must be in front of both cameras."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -66,6 +87,9 @@ const STRINGS := [
 		["Chuva e Exposição da Câmera",
 			"No HIST-02 original, aceite às 22:00 e a chuva começa à 01:00 do dia seguinte. Isso não depende do número de fotos.",
 			"A chuva pode inutilizar fotos. Reduza a velocidade, teste uma exposição mais curta e refaça as fotos borradas. O que pode reprovar é a falta de fotos utilizáveis, não a chuva por si só."],
+		["Duas Vistas e Paralaxe",
+			"Teste uma vistoria simulada. Repetir uma foto nítida da mesma posição não dá informação de profundidade.",
+			"Mova-se para o lado e mire no mesmo alvo. O menor ângulo entre as visadas deve ser de pelo menos 5°, e o ponto deve estar à frente das duas câmeras."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -74,6 +98,7 @@ const STRINGS := [
 var _topic := 0
 var _language := 0
 var _forecast_step := -1
+var _parallax_step := -1
 
 
 func _ready() -> void:
@@ -129,10 +154,14 @@ func _present() -> void:
 	_panel.get_node("Note").text = labels[4]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
-	forecast.visible = _topic == RAIN_TOPIC
-	result.visible = forecast.visible and _forecast_step >= 0
-	forecast.text = LESSON_TEXT[_language][0]
-	if result.visible:
+	var practice := _topic == PARALLAX_TOPIC
+	forecast.visible = _topic == RAIN_TOPIC or practice
+	result.visible = forecast.visible and (_parallax_step if practice else _forecast_step) >= 0
+	forecast.text = PARALLAX_TEXT[_language][0] if practice else LESSON_TEXT[_language][0]
+	if practice and result.visible:
+		var solved := Inventory.reconstruct(PRACTICE_VIEWS.slice(0, _parallax_step + 1))
+		result.text = PARALLAX_TEXT[_language][_parallax_step + 1] % solved.points.size()
+	elif result.visible:
 		var sample: int = LESSON_SAMPLES[_forecast_step]
 		var clock := _clock_label(sample)
 		var index := 1
@@ -159,7 +188,10 @@ static func _clock_label(seconds: int) -> String:
 
 
 func _forecast_advance() -> void:
-	_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
+	if _topic == PARALLAX_TOPIC:
+		_parallax_step = posmod(_parallax_step + 1, PRACTICE_VIEWS.size())
+	elif _topic == RAIN_TOPIC:
+		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	_present()
 
 
