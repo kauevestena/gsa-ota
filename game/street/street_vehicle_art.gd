@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 682976
-const FLEET_BANK_PACKED_SIZE := 54670
-const FLEET_BANK_SHA256 := "893ef83c525abd6aab7ae021f942c70256fc456c86c44265121c7cda4ea006ad"
+const FLEET_BANK_PACKED_SIZE := 54659
+const FLEET_BANK_SHA256 := "cbd1d189c3fba71cba20a422875d73d6d4b51edb952ab06a675e8ed694a14193"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1285,10 +1285,12 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 					Color("#a36d37"), Color("#b47640")]), Vector3(side, 0.0, -1.0))
 			_surface.set_uv2(SHELL_TAG)
 		elif not wagon:
-			# Two original sealed beam modules per side in the old
-			# light area, reusing the lens and highlight quad budget.
-			_flat_panel(side * 0.487, side * 0.666, 0.014, 0.113, front - 0.006, Color("#e6dfc0"), Vector3.FORWARD)
-			_flat_panel(side * 0.282, side * 0.414, 0.026, 0.105, front - 0.006, Color("#c6c3a7"), Vector3.FORWARD)
+			# Light catches the glass crown; the bottom falls into the
+			# original carrier. Preserve the two sealed-beam modules.
+			_sedan_beam(side, Vector2(0.487, 0.666), Vector2(0.014, 0.113),
+				front - 0.006, Color("#a5aa99"), Color("#eae4cd"))
+			_sedan_beam(side, Vector2(0.282, 0.414), Vector2(0.026, 0.105),
+				front - 0.006, Color("#899386"), Color("#cfccb4"))
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.557, side * 0.698, -0.030, 0.010, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
 			_surface.set_uv2(SHELL_TAG)
@@ -1317,6 +1319,15 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_delivery_tail_stack(side)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _sedan_beam(side: float, span: Vector2, heights: Vector2, z: float,
+		shade: Color, highlight: Color) -> void:
+	var inner := side * span.x
+	var outer := side * span.y
+	_tinted_quad([Vector3(inner, heights.x, z), Vector3(outer, heights.x, z),
+		Vector3(outer, heights.y, z), Vector3(inner, heights.y, z)],
+		PackedColorArray([shade, shade, highlight, highlight]), Vector3.FORWARD)
 
 
 func _estate_intake(front: float) -> void:
