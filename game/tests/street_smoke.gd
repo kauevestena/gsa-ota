@@ -308,6 +308,10 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var base := Color(car.body_paint)
+	var cap := base.lerp(Color("#9d9c82"), 0.66)
+	var finish_counts := Vector4i.ZERO
 	var bounds := AABB(Vector3(-0.620, 0.6985, -0.620), Vector3(1.240, 0.075, 1.740)).grow(0.0001)
 	var roof_points: Dictionary[int, bool] = {}
 	var triangles := 0
@@ -316,8 +320,31 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 				not bounds.has_point(points[indices[i + 2]]):
 			continue
 		triangles += 1
+		var top := INF
+		var is_underside := true
 		for j in range(i, i + 3):
-			roof_points[indices[j]] = true
+			var index := indices[j]
+			roof_points[index] = true
+			top = minf(top, points[index].y)
+			is_underside = is_underside and normals[index].y < -0.95
+		var finish := base.darkened(0.10)
+		if is_underside:
+			finish = base.darkened(0.37)
+			finish_counts.w += 1
+		elif top > 0.75:
+			finish = cap
+			finish_counts.x += 1
+		elif top > 0.73:
+			finish = cap.darkened(0.105)
+			finish_counts.y += 1
+		else:
+			finish_counts.z += 1
+		for j in range(i, i + 3):
+			var stored := colors[indices[j]]
+			var step := 1.0 / 255.0 + 0.00001 # SurfaceTool packs vertex color to eight bits.
+			if absf(stored.r - finish.r) > step or absf(stored.g - finish.g) > step \
+					or absf(stored.b - finish.b) > step or stored.a != 1.0:
+				return _fail("The enamel finish must stay within the existing roof faces")
 	var crowns := 0
 	var stepped_edge := 0
 	var underside := 0
@@ -334,6 +361,9 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 			underside += 1
 	if crowns < 4 or stepped_edge < 4 or triangles != 48 or underside < 9:
 		return _fail("The roof must have the folded edge, single crown, and stock headroom")
+	if finish_counts != Vector4i(8, 16, 16, 8):
+		return _fail("Keep the original paint boundaries around the new cap")
+	print("GSA_OTA_SURVEY_ROOF_ENAMEL_PASS")
 	print("GSA_OTA_SURVEY_ROOF_SKIN_PASS")
 	return true
 

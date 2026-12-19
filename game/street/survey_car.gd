@@ -155,12 +155,15 @@ func _build_roof_skin(mesh: SurfaceTool) -> void:
 	var crown := Vector3(0.0, 0.7735, 0.25)
 	var under := Vector3(0.0, 0.6985, 0.25)
 	var paint := Color(body_paint)
+	# The fleet wagon has a lighter enamel cap. The folded outer seam
+	# stays body-colored, keeping the original glass-to-roof boundary.
+	var cap := paint.lerp(Color("#9d9c82"), 0.66)
 	for index in 8:
 		var next := (index + 1) % 8
 		var outer := (hem[index] + hem[next] - Vector3.BACK * 0.50) * Vector3(1, 0, 1)
 		_rear_quad(mesh, sill[index], sill[next], hem[next], hem[index], paint.darkened(0.10), outer)
-		_rear_quad(mesh, hem[index], hem[next], deck[next], deck[index], paint.lightened(0.04), outer + Vector3.UP)
-		_roof_triangle(mesh, crown, deck[index], deck[next], Vector3.UP, paint)
+		_rear_quad(mesh, hem[index], hem[next], deck[next], deck[index], cap.darkened(0.105), outer + Vector3.UP)
+		_roof_triangle(mesh, crown, deck[index], deck[next], Vector3.UP, cap)
 		_roof_triangle(mesh, under, sill[index], sill[next], Vector3.DOWN, paint.darkened(0.37))
 
 
