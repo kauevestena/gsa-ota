@@ -114,10 +114,12 @@ relative check unverified. This is not wired to live capture, acceptance, or pro
 
 From **Story briefing → Read Geopédia**, use Previous/Next to read
 the local coordinate frame, ellipsoidal versus orthometric heights, and
-independent checkpoint notes in English or Portuguese. The [shared reference
-and its pinned original sources](https://github.com/kauevestena/gsa-spec/blob/e72fc226ca074952cbc5c8a98079e42e252c7b73/specs/geopedia-survey-reference.md)
-supply the three topics and two fictional points. The teaching geoid is not an
+independent checkpoint notes in English or Portuguese. A fourth note compares
+provisional field coverage and the separate Office area and facade gates, using
+the unchanged prepared HIST-01 case (95% of cells, 19 of 20 facades). The [shared reference
+and its pinned original sources](https://github.com/kauevestena/gsa-spec/blob/8b2135bd1b9e9e8f18b6c2bfccde8ae7e2c6e798/specs/geopedia-survey-reference.md)
+supply the topics, two fictional points, and prepared coverage example. The teaching geoid is not an
 input to live survey science. Comparison: MTA read-only Geopédia
-[`0ec8ad63`](https://github.com/kauevestena/gsa-mta/commit/0ec8ad63b73945826b31d0f744b2ca729478b4cc);
+[`fceba1a5`](https://github.com/kauevestena/gsa-mta/commit/fceba1a5c0fc3ec7d78454a7aeaf5ba6f63f8e5b);
 the display order is shared ENU, not Godot's internal X/Y/Z. No mission,
 reward, save, progression, or live control data changes.

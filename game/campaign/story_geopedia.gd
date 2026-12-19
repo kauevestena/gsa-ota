@@ -14,6 +14,9 @@ const STRINGS := [
 		["Control Targets vs Independent Checkpoints",
 			"Control observations contribute to the fit. Independent checks test the result after fitting.",
 			"A point used as control can no longer count as an independent check. No mission reference is disclosed here."],
+		["Coverage & Field vs Official QC",
+			"Green on the field map is provisional. Prepared HIST-01 example: 76/80 valid cells (95%), but only 19/20 facades have valid image evidence.",
+			"The 90% area gate passes. The separate required-facade gate fails. Neither check alone approves the contract."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -26,6 +29,9 @@ const STRINGS := [
 		["Pontos de Controle vs Checkpoints Independentes",
 			"As observações de controle entram no ajuste. Os pontos independentes verificam o resultado após o ajuste.",
 			"Um ponto de controle não pode contar como verificação independente. Nenhuma referência da missão é revelada aqui."],
+		["Cobertura de Campo vs CQ Oficial",
+			"Verde no mapa de campo é provisório. Exemplo preparado de HIST-01: 76/80 células válidas (95%), mas só 19/20 fachadas têm evidência fotográfica válida.",
+			"O critério de área (90%) passa. O de fachadas exigidas falha. Nenhum deles, isoladamente, aprova o contrato."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -45,7 +51,7 @@ func _ready() -> void:
 
 
 func _move(step: int) -> void:
-	_topic = posmod(_topic + step, 3)
+	_topic = posmod(_topic + step, STRINGS[_language].size() - 1)
 	_present()
 
 
@@ -55,7 +61,8 @@ func _toggle_language() -> void:
 
 
 func _present() -> void:
-	var labels: Array = STRINGS[_language][3]
+	var pages: Array = STRINGS[_language]
+	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
 	var example: String = row[1]
 	var explanation: String = row[2]
@@ -75,7 +82,7 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
-	_panel.get_node("Heading").text = "Geopédia · %d/3" % (_topic + 1)
+	_panel.get_node("Heading").text = "Geopédia · %d/%d" % [_topic + 1, pages.size() - 1]
 	_panel.get_node("Card").text = row[0]
 	_panel.get_node("Example").text = example
 	_panel.get_node("Explanation").text = explanation
