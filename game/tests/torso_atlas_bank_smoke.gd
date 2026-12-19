@@ -90,6 +90,18 @@ func _initialize() -> void:
 				_fail("The dock apron's lower fold lost its raised edge and recessed trough")
 				return
 			print("GSA_OTA_DOCK_APRON_FOLD_PASS")
+		if key[1] == 4:
+			# A wide roll of highlight reads at distance. Keep it attached
+			# to the darker stitched row and taper it toward the side.
+			var peak := authored.get_pixel(24, 49).get_luminance()
+			var stitch := authored.get_pixel(24, 44).get_luminance()
+			var side := authored.get_pixel(7, 49).get_luminance()
+			var low := authored.get_pixel(24, 56).get_luminance()
+			if peak <= 0.54 or peak >= 0.59 or peak - stitch < 0.17 \
+					or peak - side < 0.028 or peak - low < 0.13:
+				_fail("Quilted baffles need a round roll of light inside the original stitches")
+				return
+			print("GSA_OTA_QUILTED_BAFFLE_LOFT_PASS")
 	var custom := [Color("#6c418a"), 3, false]
 	if not _exact_texture(custom, Wardrobe._paint_torso(custom[0], custom[1], custom[2]).get_data()):
 		_fail("Custom torso did not use procedural painting")

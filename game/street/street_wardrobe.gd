@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 56084
-const TORSO_BANK_SHA256 := "a37675f6702b6385ab838793a6dd6fe4d70948364fba67fc64735de80a96e4d7"
+const TORSO_BANK_PACKED_SIZE := 58915
+const TORSO_BANK_SHA256 := "6508fa05dd860baf844cb08c7c1afb4107a7bfc7a3edd2df5b35de1831744c42"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -533,15 +533,24 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	# and baffle relief. Keep the two layers distinct without glossy trim.
 	var vest := shirt.lerp(Color("#ad5d46"), 0.83)
 	var piping := vest.darkened(0.35)
-	# Seam and baffle highlights depend only on the row. Each of their
-	# three base tones uses the same thirteen discrete grain weights.
-	var base_tones := [vest, vest.darkened(0.21), vest.lightened(0.105)]
+	# Seam and base tones share the same thirteen grain weights.
+	var base_tones := [vest, vest.darkened(0.21)]
 	var yarn_tones := PackedColorArray()
-	yarn_tones.resize(3 * 13)
+	yarn_tones.resize(2 * 13)
 	for tint in base_tones.size():
 		for value in 13:
 			var grain := float(value - 6) / 400.0
 			yarn_tones[tint * 13 + value] = base_tones[tint].lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
+	# A broad, rolled highlight reads as padded fabric at sidewalk
+	# distance. The existing rings, binding and stitch rows still locate
+	# the seams so the colour never suggests a separate hard plate.
+	var loft_tones := PackedColorArray()
+	loft_tones.resize(13 * 13)
+	for step in 13:
+		var raised := vest.darkened(0.10).lerp(vest.lightened(0.23), float(step) / 12.0)
+		for value in 13:
+			var grain := float(value - 6) / 400.0
+			loft_tones[step * 13 + value] = raised.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
 	var sides := PackedFloat64Array()
 	var centers := PackedFloat64Array()
 	sides.resize(96)
@@ -559,11 +568,15 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 			if absf(seam - y) <= 1.0:
 				tint = 1
 				break
-		for band in QUILT_BAFFLES.size() - 1:
-			var mid: float = (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]) * 0.5
-			if absf(y - mid) < 2.0:
-				tint = 2
-				break
+		var loft := -1.0
+		if tint == 0:
+			for band in QUILT_BAFFLES.size() - 1:
+				var low: float = QUILT_BAFFLES[band + 1]
+				var high: float = QUILT_BAFFLES[band]
+				if y > low and y < high:
+					var rise := (y - low) / (high - low)
+					loft = smoothstep(0.02, 0.32, rise) * (1.0 - smoothstep(0.37, 0.90, rise))
+					break
 		for x in 96:
 			var edge := minf(sides[x] - armhole, hem)
 			var neck_depth := neck if x >= 48 else rear_neck
@@ -575,7 +588,12 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 				img.set_pixel(x, y, piping)
 				continue
 			var grain := (x * 13 + y * 17 + x * y) % 13
-			img.set_pixel(x, y, yarn_tones[tint * 13 + grain])
+			if loft >= 0.0:
+				var roundness := 1.0 - 0.36 * smoothstep(7.0, 22.0, centers[x])
+				var step := clampi(roundi(12.0 * loft * roundness), 0, 12)
+				img.set_pixel(x, y, loft_tones[step * 13 + grain])
+			else:
+				img.set_pixel(x, y, yarn_tones[tint * 13 + grain])
 	# The front zip ends at the bound hem, leaving the knit visible below.
 	_block(img, 70, 24, 5, 61, piping)
 	_block(img, 72, 25, 1, 58, vest.lightened(0.18))
