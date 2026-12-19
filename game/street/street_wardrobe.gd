@@ -171,6 +171,7 @@ static func _field_cloth_fold(cloth: Color, x: int, y: int) -> Color:
 const SLEEVE_CACHE_LIMIT := 4
 static var _track_sleeves: Dictionary[Color, ImageTexture] = {}
 static var _dock_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _coat_sleeves: Dictionary[Color, ImageTexture] = {}
 
 
 static func _remember_sleeve(cache: Dictionary[Color, ImageTexture],
@@ -240,6 +241,37 @@ static func _paint_dock_sleeve(base: Color) -> Image:
 	return img
 
 
+static func coat_sleeve_texture(base: Color) -> ImageTexture:
+	if _coat_sleeves.has(base):
+		return _coat_sleeves[base]
+	var img := _take_walkwear(["coat", base])
+	if img == null:
+		img = _paint_coat_sleeve(base)
+	return _remember_sleeve(_coat_sleeves, base, img)
+
+
+static func _paint_coat_sleeve(base: Color) -> Image:
+	# A soft canvas fade over the outer bend leaves the jacket cloth
+	# distinct from the hand. At the end is a doubled, turned canvas edge.
+	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
+	var fold := base.lerp(Color("#ad9077"), 0.62)
+	for y in 48:
+		var wear := smoothstep(11.0, 22.0, y) * (1.0 - smoothstep(31.0, 39.0, y))
+		for x in 48:
+			var seam := mini(x, 47 - x)
+			var yarn := float((x * 13 + y * 17 + x * y) % 13 - 6) * 0.002
+			var tone := base.lerp(fold, wear * (1.0 - smoothstep(7.0, 20.0, seam)) * 0.49)
+			if seam < 2:
+				tone = tone.darkened(0.105 * (1.0 - smoothstep(36.0, 42.0, y)))
+			if y == 43 or y == 47:
+				tone = base.darkened(0.22)
+			elif y >= 44:
+				tone = fold
+			img.set_pixel(x, y, tone.lightened(maxf(yarn, 0.0)).darkened(maxf(-yarn, 0.0)))
+	img.generate_mipmaps()
+	return img
+
+
 static func _dock_yoke_tone(base: Color) -> Color:
 	return base.lerp(Color("#647c85"), 0.85)
 
@@ -275,10 +307,10 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 
 
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
-const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573)}
-const WALKWEAR_RAW_SIZE := 157280
-const WALKWEAR_PACKED_SIZE := 27198
-const WALKWEAR_SHA256 := "2d8e95ca3d5c61f6d17be07bb1cb1d22e3c1902269bd2c86db8a2e46bb7bbfe8"
+const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210)}
+const WALKWEAR_RAW_SIZE := 166540
+const WALKWEAR_PACKED_SIZE := 30010
+const WALKWEAR_SHA256 := "08e5e0012cd0081b5259b96495c67f406dfa087e370175b8ca8a8a9e25e68e78"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 
@@ -297,9 +329,9 @@ static func _read_walkwear(path: String) -> Dictionary:
 	if raw.size() != WALKWEAR_RAW_SIZE:
 		return {}
 	var data: Variant = bytes_to_var(raw) # Data only.
-	if not (data is Dictionary and data.size() == LOOKS.size() + 3):
+	if not (data is Dictionary and data.size() == LOOKS.size() + 4):
 		return {}
-	var styles := {"trousers": 0, "dock": 0, "track": 0}
+	var styles := {"trousers": 0, "dock": 0, "track": 0, "coat": 0}
 	for key in data:
 		if not (key is Array and key.size() >= 2 and key[0] is String and WALKWEAR_LAYOUT.has(key[0])
 				and key[1] is Color and data[key] is PackedByteArray):
@@ -314,7 +346,7 @@ static func _read_walkwear(path: String) -> Dictionary:
 		if data[key].size() != spec.z:
 			return {}
 		styles[key[0]] += 1
-	if styles != {"trousers": LOOKS.size() + 1, "dock": 1, "track": 1}:
+	if styles != {"trousers": LOOKS.size() + 1, "dock": 1, "track": 1, "coat": 1}:
 		return {}
 	return data
 
