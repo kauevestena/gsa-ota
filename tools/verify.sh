@@ -233,7 +233,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 674192 53067' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 677072 53405' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
@@ -416,6 +416,7 @@ grep -Fxq GSA_OTA_SEDAN_CHARCOAL_HARDTOP_PASS "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_HATCH_RELEASE_PASS 4' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_HATCH_LIFTGATE_PASS 2' "$evidence/traffic-art.log"
 grep -Fxq GSA_OTA_SEDAN_CROWN_PASS "$evidence/traffic-art.log"
+grep -Fxq GSA_OTA_SEDAN_COWL_WIPERS_PASS "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_EMPTY_GLASS_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_PARKED_ESTATE_CARGO_SHELF_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_LOWER_CLADDING_PASS' "$evidence/traffic-art.log"

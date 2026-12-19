@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 674192
-const FLEET_BANK_PACKED_SIZE := 53067
-const FLEET_BANK_SHA256 := "9a12eabf4230c0b35aabb98ad2516a93d1bc8664f1d4bf47447a05519b5ca08d"
+const FLEET_BANK_RAW_SIZE := 677072
+const FLEET_BANK_PACKED_SIZE := 53405
+const FLEET_BANK_SHA256 := "8e7c84213f64f146060b9fae9fba842a24e9d806e23a19ac3eaa848a29cfb7e6"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -534,9 +534,9 @@ func _delivery_cabin(cap_paint: Color) -> void:
 			_window(a, b, c, d, outward, 0.085, Glass.Pane.FRONT, false, Vector2(-1.0, -1.0), 0, cap_paint, 0, true)
 			# Paired parked wipers near the cowl, not over the driver's sightline.
 			for pivot_x: float in [-0.225, 0.330]:
-				_delivery_front_wiper_strip(Vector2(pivot_x, 0.402), Vector2(pivot_x - 0.105, 0.505),
+				_front_wiper_strip(Vector2(pivot_x, 0.402), Vector2(pivot_x - 0.105, 0.505),
 					0.028, Vector2(a.y, a.z), Vector2(d.y, d.z), 0.011, Color("#454c44"))
-				_delivery_front_wiper_strip(Vector2(pivot_x - 0.355, 0.523), Vector2(pivot_x + 0.036, 0.492),
+				_front_wiper_strip(Vector2(pivot_x - 0.355, 0.523), Vector2(pivot_x + 0.036, 0.492),
 					0.023, Vector2(a.y, a.z), Vector2(d.y, d.z), 0.014, Color("#2e3531"))
 		elif edge % 2 == 1:
 			# A single framed door window, then fully opaque cargo panels.
@@ -578,7 +578,7 @@ func _delivery_cabin(cap_paint: Color) -> void:
 				Color("#989386"), outward)
 
 
-func _delivery_front_wiper_strip(from: Vector2, to: Vector2, width: float,
+func _front_wiper_strip(from: Vector2, to: Vector2, width: float,
 		rail: Vector2, eave: Vector2, proud: float, tone: Color) -> void:
 	var edge := (to - from).normalized().orthogonal() * width * 0.5
 	var points: Array[Vector3] = []
@@ -763,6 +763,20 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
+			if not hatch and not wagon and edge == 0:
+				_sedan_cowl_wipers(a, d)
+
+
+func _sedan_cowl_wipers(sill: Vector3, header: Vector3) -> void:
+	# Two low parked blades follow the sedan's raked glass, close to
+	# the cowl and well below the top of the painted cabin.
+	var low := Vector2(sill.y, sill.z)
+	var high := Vector2(header.y, header.z)
+	for x: float in [-0.248, 0.353]:
+		_front_wiper_strip(Vector2(x, 0.321), Vector2(x - 0.095, 0.398), 0.018,
+			low, high, 0.005, Color("#494d45"))
+		_front_wiper_strip(Vector2(x - 0.325, 0.408), Vector2(x + 0.052, 0.382), 0.027,
+			low, high, 0.0075, Color("#252b28"))
 
 
 func _compact_rear_wiper(bottom: Vector3, top: Vector3) -> void:

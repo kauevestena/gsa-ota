@@ -11,7 +11,9 @@ const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
 const HATCH_CORNER_TRIANGLES := 4
 const HATCH_RELEASE_TRIANGLES := 4
 const HATCH_LIFTGATE_TRIANGLES := 2
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES, 788]
+const SEDAN_FRONT_WIPER_TRIANGLES := 8
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES,
+	788 + SEDAN_FRONT_WIPER_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
@@ -785,7 +787,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	if side == 1 and (not _verify_sedan_front_bumper(body) or not _verify_sedan_radiator_mouth(body) or \
 			not _verify_sedan_hood(body) or not _verify_sedan_roof_crown(body) or \
 			not _verify_sedan_tail_panel(body) or not _verify_sedan_rear_bumper(body) or not _verify_steel_hubs(body, false) \
-			or not _verify_sedan_sill_finish()):
+			or not _verify_sedan_sill_finish() or not _verify_sedan_front_wipers(body)):
 		return false
 	var taxi := (car as AmbientCar).taxi_finish
 	if taxi != (side == 1):
@@ -807,6 +809,45 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 		return _fail("Hatchback and notchback roofs no longer differ in side silhouette")
 	print("%s: %d triangles, one surface; upper rear profile reaches %.3f m." %
 		[body.name, vertices.size() / 3, rear_roof_edge])
+	return true
+
+
+func _verify_sedan_front_wipers(body: MeshInstance3D) -> bool:
+	var arrays := body.mesh.surface_get_arrays(0)
+	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var roles := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var count := Vector4i.ZERO
+	var expected_normal := Vector3(0, 0.5, -0.391).normalized()
+	for i in range(0, indices.size(), 3):
+		var hits := Vector2i.ZERO
+		var x := 0.0
+		for j in 3:
+			var k := indices[i + j]
+			var tone := colors[k].to_html(false)
+			if tone != "494d45" and tone != "252b28":
+				continue
+			var v := positions[k]
+			var glass_z := lerpf(-1.08, -0.58, inverse_lerp(0.274, 0.665, v.y))
+			var gap := glass_z - v.z
+			if absf(v.x) > 0.59 or v.y < 0.310 or v.y > 0.425 or gap < 0.004 or gap > 0.009 \
+					or normals[k].dot(expected_normal) < 0.999 or colors[k].a != 1.0 \
+					or not uv[k].is_equal_approx(Glass.SOLID_UV) or roles[k] != VehicleArt.SHELL_TAG:
+				return _fail("Sedan wiper escaped the original lower windshield and sprung shell.")
+			hits[0 if tone == "494d45" else 1] += 1
+			x += v.x
+		if hits == Vector2i(3, 0):
+			count[0 if x < 0.0 else 2] += 1
+		elif hits == Vector2i(0, 3):
+			count[1 if x < 0.0 else 3] += 1
+		elif hits != Vector2i.ZERO:
+			return _fail("A sedan front wiper finish escaped its triangle.")
+	if count != Vector4i(2, 2, 2, 2):
+		return _fail("Expected two low, separate windshield arms and blades.")
+	print("GSA_OTA_SEDAN_COWL_WIPERS_PASS")
 	return true
 
 
