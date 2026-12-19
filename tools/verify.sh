@@ -137,6 +137,7 @@ grep -Fxq GSA_OTA_HIST01_CUSTODY_WRITE_PASS "$evidence/hist-01-custody-write.log
 run hist-01-custody-restore.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_custody_smoke.gd -- --restore
 grep -Fxq GSA_OTA_HIST01_CUSTODY_RESTORE_PASS "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_STAGED_PNG_VALIDATION_PASS "$evidence/hist-01-custody-restore.log"
+grep -Fxq "GSA_OTA_HIST01_STAGED_EXACT_READBACK_PASS 6" "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_REPEAT_PNG_VALIDATION_PASS "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_REPEAT_OFFLOAD_BYTES_PASS "$evidence/hist-01-custody-restore.log"
 grep -Fxq GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS "$evidence/hist-01-custody-restore.log"
