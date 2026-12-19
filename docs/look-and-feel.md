@@ -202,3 +202,5 @@ Set the moving delivery van’s windshield into a muted rubber edge. Use the ori
 Seat the parked service pickup’s sealed-beam lights in a graphite gasket so the plain unlit lenses read separately from the ochre fascia and amber markers. Keep the original lenses, one opaque body surface, footprint and survey route unchanged.
 
 Rest two small graphite wiper blades low on the moving sedan and taxi’s raked windscreen. Keep them separate in ordinary sun and shade, on the same opaque sprung shell, with the cabin, existing glass, and collision unchanged.
+
+Shade the moving delivery van’s four wheel openings at the original curved cut edges. Let each graphite return fade into the painted rocker without touching the tires, outline, or handling.

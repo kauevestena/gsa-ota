@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 677072
-const FLEET_BANK_PACKED_SIZE := 53445
-const FLEET_BANK_SHA256 := "aad229b71f86c7b08b869767261f3cd7a108e003c2cce27c32072d8c21b318ec"
+const FLEET_BANK_PACKED_SIZE := 53587
+const FLEET_BANK_SHA256 := "3a37b7f152152ca1e786d0f791ac6e831b9896868b910473d75cd936ba021421"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -268,6 +268,11 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 						lower[i].x -= side * .029 * recess
 				low_a = lower[0]
 				low_b = lower[1]
+			if delivery:
+				# Shade only the original cut edge. The paint fades back
+				# to the body before the skirt and the unchanged beltline.
+				for i in 2:
+					tones[i] = _delivery_arch_return(lower[i], tones[i])
 			if engraved_wagon:
 				# The parked touring wagon has a molded stone guard below its
 				# passenger belt. Taper it into the original end caps and
@@ -365,6 +370,14 @@ func _compact_sill(sections: PackedVector3Array) -> void:
 	for i in range(stations.size() - 1):
 		_quad(floor_edges[0][i], floor_edges[1][i], floor_edges[1][i + 1], floor_edges[0][i + 1],
 			TRIM, Vector3.DOWN)
+
+
+static func _delivery_arch_return(edge: Vector3, body: Color) -> Color:
+	var span := absf(absf(edge.z) - 1.20) / ARCH_RADIUS
+	var opening := (1.0 - smoothstep(0.78, 1.0, span)) * smoothstep(-0.245, -0.09, edge.y)
+	var rubber := Color("#353a37")
+	rubber.a = body.a
+	return body.lerp(rubber, 0.83 * opening)
 
 
 func _rocker_dust(point: Vector3, lower_color: Color) -> Color:
