@@ -241,7 +241,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == 844 * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28) * 3 \
 		and positive_shoulder and negative_shoulder
 
 

@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 679728
-const FLEET_BANK_PACKED_SIZE := 54002
-const FLEET_BANK_SHA256 := "beeed5466f8a31ba63e33344dcecc2e3f36f04154b5c9e233cb02cb8fd1da580"
+const FLEET_BANK_RAW_SIZE := 682976
+const FLEET_BANK_PACKED_SIZE := 54461
+const FLEET_BANK_SHA256 := "38121308e26332624cbae7b3538047908c5b0ee96e5c53ebfd268c3afc633567"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -946,28 +946,42 @@ func _wagon_roof_skin(upper: PackedVector3Array) -> void:
 
 
 func _wagon_roof_bars() -> void:
-	# Two low molded roof rails. Vertex-painted into
-	# the original shell, not transparent or another draw surface.
+	# Retain the original height, span and mounting footprints. Two low
+	# feet now hold each carrier above the roof instead of a solid skirt.
 	for side: float in [-1.0, 1.0]:
 		var center := side * 0.41
 		var outer := center + side * 0.032
 		var inner := center - side * 0.022
-		var low := 0.717
+		var base := 0.717
 		var high := 0.762
+		var bottom := 0.749
 		var z0 := -0.22
 		var z1 := 1.36
-		var front := Vector3.FORWARD
-		var rear := Vector3.BACK
-		_quad(Vector3(inner, high, z0 + 0.04), Vector3(outer, high, z0 + 0.04),
-			Vector3(outer, high, z1 - 0.04), Vector3(inner, high, z1 - 0.04), TRIM, Vector3.UP)
-		_quad(Vector3(outer, low, z0), Vector3(outer, low, z1), Vector3(outer, high, z1 - 0.04),
-			Vector3(outer, high, z0 + 0.04), TRIM.darkened(0.1), Vector3.RIGHT * side)
-		_quad(Vector3(inner, low, z0), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
-			Vector3(inner, high, z0 + 0.04), TRIM, Vector3.LEFT * side)
-		_quad(Vector3(outer, low, z0), Vector3(inner, low, z0), Vector3(inner, high, z0 + 0.04),
-			Vector3(outer, high, z0 + 0.04), TRIM, front)
-		_quad(Vector3(outer, low, z1), Vector3(inner, low, z1), Vector3(inner, high, z1 - 0.04),
-			Vector3(outer, high, z1 - 0.04), TRIM, rear)
+		var stops := PackedFloat32Array([z0, z0 + 0.13, z1 - 0.14, z1])
+		var cap_front := z0 + 0.04
+		var cap_rear := z1 - 0.04
+		_tinted_quad([Vector3(inner, high, cap_front), Vector3(outer, high, cap_front),
+			Vector3(outer, high, cap_rear), Vector3(inner, high, cap_rear)],
+			PackedColorArray([TRIM, TRIM.lightened(0.13), TRIM.lightened(0.13), TRIM]), Vector3.UP)
+		for face: float in [outer, inner]:
+			var normal := Vector3.RIGHT * side * (1.0 if face == outer else -1.0)
+			var edge := TRIM.darkened(0.1) if face == outer else TRIM
+			for segment in 3:
+				var lower := bottom if segment == 1 else base
+				var upper_a := cap_front if segment == 0 else stops[segment]
+				var upper_b := cap_rear if segment == 2 else stops[segment+1]
+				_quad(Vector3(face, lower, stops[segment]), Vector3(face, lower, stops[segment+1]),
+					Vector3(face, high, upper_b), Vector3(face, high, upper_a), edge, normal)
+		_quad(Vector3(outer, base, z0), Vector3(inner, base, z0), Vector3(inner, high, cap_front),
+			Vector3(outer, high, cap_front), TRIM, Vector3.FORWARD)
+		_quad(Vector3(outer, base, z1), Vector3(inner, base, z1), Vector3(inner, high, cap_rear),
+			Vector3(outer, high, cap_rear), TRIM, Vector3.BACK)
+		_quad(Vector3(inner, bottom, stops[1]), Vector3(outer, bottom, stops[1]),
+			Vector3(outer, bottom, stops[2]), Vector3(inner, bottom, stops[2]), TRIM.darkened(0.20), Vector3.DOWN)
+		for end_zone: int in [1, 2]:
+			var stop := stops[end_zone]
+			_quad(Vector3(inner, base, stop), Vector3(outer, base, stop), Vector3(outer, bottom, stop),
+				Vector3(inner, bottom, stop), TRIM.darkened(0.12), Vector3.BACK if end_zone == 1 else Vector3.FORWARD)
 
 
 func _taxi_flank_marks(panel: Array[Vector3], outward: Vector3) -> void:

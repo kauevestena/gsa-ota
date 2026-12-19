@@ -1765,7 +1765,8 @@ func _verify_live_front_cabins() -> bool:
 		return _fail("The parked wagon must not opt into the moving dashboard")
 	if parked.get_instance_shader_parameter(&"parked_estate_rear") != true:
 		return _fail("The parked wagon rear glass lacks its cargo shelf")
-	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader):
+	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader) \
+			or not _verify_estate_roof_rail_gap(parked):
 		return false
 	for side: float in [-1.0, 1.0]:
 		var tip := Vector3(side * 0.775, -0.085, 1.808)
@@ -1869,10 +1870,31 @@ func _verify_empty_parked_panel_van(van: MeshInstance3D, empty_atlas: Texture2D)
 	return true
 
 
+func _verify_estate_roof_rail_gap(wagon: MeshInstance3D) -> bool:
+	var faces := wagon.mesh.get_faces()
+	for side: float in [-1.0, 1.0]:
+		for station: Vector2 in [Vector2(-0.16, 1), Vector2(0.55, 0), Vector2(1.29, 1)]:
+			# The original crown height stays fixed and both support feet
+			# intersect this witness; the long center span clears it.
+			var from := Vector3(side * 0.49, 0.745, station.x)
+			var to := Vector3(side * 0.36, 0.745, station.x)
+			var hits := false
+			for i in range(0, faces.size(), 3):
+				if Geometry3D.segment_intersects_triangle(from, to, faces[i], faces[i+1], faces[i+2]) != null:
+					hits = true
+					break
+			if hits != (station.y > 0.5):
+				return _fail("The wagon roof rail needs fixed feet and a clear center span.")
+	if wagon.mesh.get_aabb().end.y > 0.763 or wagon.mesh.get_aabb().end.y < 0.761:
+		return _fail("Roof rails changed the wagon's original upper envelope.")
+	print("GSA_OTA_ESTATE_ROOF_RAIL_GAP_PASS")
+	return true
+
+
 func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) -> bool:
 	var finish := parked.material_override as ShaderMaterial
 	if finish == null or finish.shader != traffic_shader or finish.next_pass != null or \
-			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != 844 * 3:
+			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != (844 + 28) * 3:
 		return _fail("Vacant parked wagon must keep the same opaque shader and geometry")
 	var parked_texture := finish.get_shader_parameter(&"albedo_atlas") as ImageTexture
 	if parked_texture == null or parked_texture == Glass.atlas():
