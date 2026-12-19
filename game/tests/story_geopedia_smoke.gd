@@ -54,13 +54,24 @@ func _run() -> void:
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
 			"Missing geometry is not zero overlap", "required strips only"):
 		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
+			"shorter exposure", "rain alone does not"):
+		return
+	if panel.get_node("Heading").text != "Geopédia · 6/6":
+		_fail("Drainage rain reference should be the sixth and last topic")
+		return
 	if not await _tabs_to("Language", 1):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Chuva e Exposição da Câmera", "22:00", "01:00",
+			"exposição mais curta", "não a chuva por si só"):
+		return
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "70%, 60% e 50%", "maior retângulo",
 			"Geometria ausente não é sobreposição zero", "faixas exigidas"):
-		return
-	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Cobertura de Campo vs CQ Oficial", cells, facades, "95%", "exigidas falha"):
@@ -75,6 +86,9 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
+	if not await _check(panel, "Chuva e Exposição da Câmera", "número de fotos", "fotos borradas"):
+		return
+	await _key(KEY_ENTER)
 	if not await _check(panel, "Sobreposição Entre Quadros Consecutivos", "2 Hz", "10 m × 2 m"):
 		return
 	await _key(KEY_ESCAPE)
@@ -85,6 +99,7 @@ func _run() -> void:
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
 	print("GSA_OTA_GEOPEDIA_OVERLAP_PASS")
+	print("GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS")
 	quit(0)
 
 
