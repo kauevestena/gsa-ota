@@ -116,7 +116,7 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 				_block(img, 48, 20, 1, 52, shade)
 			2:
 				_pocket(img, 49, 25, 11, 15, shade, base.lightened(0.21))
-				_block(img, 42, 46, 13, 2, base.darkened(0.17))
+				_dock_knee_fold(img)
 			3:
 				for x in [0, 61]:
 					_block(img, x, 15, 3, 59, base.lerp(Color("#a2a79a"), 0.69))
@@ -128,6 +128,21 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
 	return img
+
+
+static func _dock_knee_fold(img: Image) -> void:
+	# The heavy canvas gathers over the knee rather than ending at a
+	# dark, straight stripe. Leave the pocket and side seams authored.
+	for y in range(41, 59):
+		for x in range(35, 61):
+			var across := float(x - 48)
+			var falloff := 1.0 - smoothstep(4.0, 13.0, absf(across))
+			var fold := 47.0 + absf(across) * 0.19
+			var height := float(y) - fold
+			var ridge := 1.0 - smoothstep(0.35, 3.8, absf(height + 2.1))
+			var crease := 1.0 - smoothstep(0.28, 2.8, absf(height - 1.0))
+			var cloth := img.get_pixel(x, y)
+			img.set_pixel(x, y, cloth.lightened(ridge * falloff * 0.12).darkened(crease * falloff * 0.18))
 
 
 # Cut the stripe cleanly at the warm-weather nylon hem and keep the
@@ -309,8 +324,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210)}
 const WALKWEAR_RAW_SIZE := 166540
-const WALKWEAR_PACKED_SIZE := 30010
-const WALKWEAR_SHA256 := "08e5e0012cd0081b5259b96495c67f406dfa087e370175b8ca8a8a9e25e68e78"
+const WALKWEAR_PACKED_SIZE := 30250
+const WALKWEAR_SHA256 := "cd94806a5d53fd4e34fe1381b33ccf12d169083ab010fda78562eacb7ca2e4a2"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 

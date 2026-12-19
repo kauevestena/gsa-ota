@@ -30,6 +30,16 @@ func _initialize() -> void:
 				_fail("Track sock lost its ribbed cuff, two-tone bands or exposed calf")
 				return
 			print("GSA_OTA_TRACK_CREW_SOCK_PASS")
+		if key[0] == "trousers" and key[2] == 2 and not key[3]:
+			var ridge := expected.get_pixel(48, 45).get_luminance()
+			var crease := expected.get_pixel(48, 48).get_luminance()
+			var edge := expected.get_pixel(37, 47).get_luminance()
+			var edge_low := expected.get_pixel(37, 50).get_luminance()
+			var pocket := expected.get_pixel(49, 30).get_luminance()
+			if ridge - crease < 0.08 or ridge < edge + 0.045 or absf(edge - edge_low) > 0.035 					or pocket > crease - 0.045:
+				_fail("Dock canvas needs a tapered ridge, shaded crease and separate pocket")
+				return
+			print("GSA_OTA_DOCK_CANVAS_KNEE_FOLD_PASS")
 		if key[0] == "coat":
 			var cuff := expected.get_pixel(24, 45).get_luminance()
 			var lip := expected.get_pixel(24, 43).get_luminance()
