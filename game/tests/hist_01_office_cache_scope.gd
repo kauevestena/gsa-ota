@@ -34,18 +34,20 @@ func _run() -> void:
 			return _fail("Could not reach the last authored frontage")
 		if i == 1:
 			await _tap(KEY_T)
-		await _tap(KEY_C)
-		var image: Control = current_scene.get_node("HUD/PhotoPreview")
-		for tick in range(15):
-			if image.visible:
-				break
-			await process_frame
-		if not image.visible:
-			return _fail("Raw preview did not open")
-		await _tap(KEY_ESCAPE)
+		var exposures := 2 if i == 0 else 1
+		for _shot in exposures:
+			await _tap(KEY_C)
+			var image: Control = current_scene.get_node("HUD/PhotoPreview")
+			for tick in range(15):
+				if image.visible:
+					break
+				await process_frame
+			if not image.visible:
+				return _fail("Raw preview did not open")
+			await _tap(KEY_ESCAPE)
 		await _tap(KEY_U)
 		var entry := Store.load_slot(i + 1)
-		if entry.status != "verified" or entry.records.size() != 1:
+		if entry.status != "verified" or entry.records.size() != exposures:
 			return _fail("Expected separate verified packets")
 		sources.append(entry)
 		if i == 0:
@@ -54,6 +56,9 @@ func _run() -> void:
 				return _fail("Could not re-enter a separate Scout session")
 	var p0: Dictionary = sources[0].records[0].metadata
 	var p1: Dictionary = sources[1].records[0].metadata
+	var retake: Dictionary = sources[0].records[1].metadata
+	if p0.capture_id == retake.capture_id or p0.pose != retake.pose or p0.intrinsics_px != retake.intrinsics_px:
+		return _fail("Retakes must have separate IDs and exactly matching geometry")
 	if sources[0].digest == sources[1].digest or p0.capture_id != p1.capture_id or p0.pose == p1.pose:
 		return _fail("Witness must include equal IDs across different verified poses")
 	var unavailable := ProjectSettings.globalize_path(Store.VAULT).path_join("batch-03")
@@ -73,6 +78,10 @@ func _run() -> void:
 	if not report.get_node("Digest").text.contains(sources[0].digest):
 		return _fail("Office did not open the older verified packet")
 	var level: String = report.get_node("Geometry").text
+	var by_pose: Dictionary = current_scene._review_geometry_by_lens_pose
+	var by_photo: Dictionary = current_scene._review_geometry_by_id
+	if by_pose.size() != 1 or by_photo.size() != 2 			or by_photo[p0.capture_id].receipt.capture_id != p0.capture_id 			or by_photo[retake.capture_id].receipt.capture_id != retake.capture_id:
+		return _fail("Geometry should be shared without replacing the protected photo identities")
 	if report.get_node("Unseen").text != "Not visible in this selection: 01–19" \
 			or report.get_node("Unframed").text != "Visible but no complete cells: none":
 		return _fail("A photo with four cells should remove the framing hint, not unseen neighbors")
@@ -108,6 +117,7 @@ func _run() -> void:
 	await _tap(KEY_UP)
 	if report.get_node("Geometry").text != tilted or not report.get_node("Unframed").text.ends_with("20"):
 		return _fail("A return to verified data did not restore that copy’s suggestions")
+	print("GSA_OTA_HIST01_OFFICE_RETAKE_GEOMETRY_PASS")
 	print("GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS")
 	quit()

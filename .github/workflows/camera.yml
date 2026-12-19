@@ -191,6 +191,26 @@ jobs:
           grep -Fxq GSA_OTA_HIST01_OFFICE_FIRST_IMAGE_PASS evidence/hist-01-office-approach.log
           grep -Fxq GSA_OTA_HIST01_FRESH_COMMISSION_PASS evidence/hist-01-office-approach.log
           grep -Fxq GSA_OTA_HIST01_COMMISSION_RENDER_SCOPE_PASS evidence/hist-01-office-approach.log
+      - name: Verify that Office retakes reuse only their own geometry
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 75s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_office_cache_scope.gd 2>&1 | tee evidence/hist-01-office-retake-geometry.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-retake-geometry.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GEOMETRY_PASS evidence/hist-01-office-retake-geometry.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS evidence/hist-01-office-retake-geometry.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS evidence/hist-01-office-retake-geometry.log
       - name: Verify the temporary Office mask draft
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
