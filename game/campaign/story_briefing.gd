@@ -16,6 +16,7 @@ func _ready() -> void:
 	$Center/Content/ControlLesson.pressed.connect(_open_control_lesson)
 	$Center/Content/ReferenceOptions/RegionalNotes.pressed.connect(_open_regional_notes)
 	$Center/Content/ReferenceOptions/UniversityOffers.pressed.connect(_open_university_offers)
+	$Center/Content/ReferenceOptions/ProjectionCards.pressed.connect(_open_projection_cards)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -71,3 +72,7 @@ func _open_regional_notes() -> void:
 
 func _open_university_offers() -> void:
 	get_tree().change_scene_to_file("res://campaign/university_offer_board.tscn")
+
+
+func _open_projection_cards() -> void:
+	get_tree().change_scene_to_file("res://campaign/story_projection_cards.tscn")
