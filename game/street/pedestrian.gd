@@ -68,6 +68,11 @@ class WalkLeg:
 	var travel_time: float
 	var ease_time: float
 	var turn_time: float
+	var corner_center: Vector3
+	var corner_start_offset: Vector3
+	var corner_exit: Vector3
+	var corner_outgoing: Vector3
+	var corner_samples := PackedVector3Array()
 
 	func _init(from: Vector3, to: Vector3, speed: float, clock: float) -> void:
 		start = from
@@ -133,6 +138,15 @@ func _build_route() -> void:
 		if leg.corner_radius > 0.0:
 			var metres := leg.corner_radius * absf(leg.turn_angle)
 			leg.turn_time = maxf(leg.turn_time, metres / (_walk_speed * (1.0 - CORNER_SPEED_RAMP)))
+			# Same authored arc samples needed whenever a passerby might
+			# block this corner. Draw and route use the same immutable center.
+			var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
+			leg.corner_center = leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
+			leg.corner_start_offset = leg.finish - leg.corner_center
+		leg.corner_exit = _turn_path(leg, 1.0)
+		leg.corner_outgoing = Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+		for sample in 12:
+			leg.corner_samples.append(_turn_path(leg, sample / 12.0))
 		_legs.append(leg)
 		_cycle += leg.travel_time + leg.turn_time
 		itinerary_length += leg.length
@@ -301,14 +315,14 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 # This runs only for a nearby stationary player and an actual rounded bend.
 func _corner_route_distance(leg: WalkLeg, target: Vector3, tolerance: float) -> float:
 	var arc_length := leg.corner_radius * absf(leg.turn_angle)
-	var exit := _turn_path(leg, 1.0)
-	var outgoing := Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+	var exit := leg.corner_exit
+	var outgoing := leg.corner_outgoing
 	var onward := clampf((target - exit).dot(outgoing), 0.0, 0.65)
 	var best := target.distance_squared_to(exit + outgoing * onward)
 	var distance := arc_length + onward
 	for slot in range(12):
 		var fraction := slot / 12.0
-		var gap := target.distance_squared_to(_turn_path(leg, fraction))
+		var gap := target.distance_squared_to(leg.corner_samples[slot])
 		if gap < best:
 			best = gap
 			distance = fraction * arc_length
@@ -508,9 +522,7 @@ func _turn_progress(leg: WalkLeg, time: float) -> float:
 func _turn_path(leg: WalkLeg, progress: float) -> Vector3:
 	if leg.corner_radius <= 0.0:
 		return leg.finish
-	var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
-	var center := leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
-	return center + (leg.finish - center).rotated(Vector3.UP, leg.turn_angle * progress)
+	return leg.corner_center + leg.corner_start_offset.rotated(Vector3.UP, leg.turn_angle * progress)
 
 
 # Three alternating steps keep one whole sole on the sidewalk as the
