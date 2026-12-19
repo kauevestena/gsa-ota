@@ -245,6 +245,10 @@ func _ready() -> void:
 		cloth.albedo_color = Color.WHITE
 		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone) if track else Wardrobe.dock_sleeve_texture(cloth_tone)
 		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif not surveyor and top_style == 0:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.coat_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var top := _material(Color.WHITE)
 	top.resource_name = outfit_id
 	top.albedo_texture = Wardrobe.texture(cloth_tone, top_style, surveyor)
