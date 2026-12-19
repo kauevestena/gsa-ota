@@ -3,6 +3,7 @@ extends "res://tests/drive_loop_smoke.gd"
 ## route; optional renderer review begins from a staged East Street mark.
 
 const Pickup = preload("res://street/street_service_pickup.gd")
+const RimAtlas = preload("res://street/street_traffic_glass.gd")
 const WALK_MARK := Vector3(19.56, 0.93, 15.28)
 const WALK_SIDE := Vector3(15.08, 0.93, 14.68)
 const PARKING := Vector3(16.56, 0.67, 10.8)
@@ -253,6 +254,8 @@ func _verify_pickup(pickup: StaticBody3D) -> bool:
 		return false
 	if not _verify_pickup_grille(meshes[0].mesh as ArrayMesh):
 		return false
+	if not _verify_pickup_rim_stamp(meshes[0] as MeshInstance3D):
+		return false
 	if not _verify_worn_door_pulls(meshes[0].mesh as ArrayMesh):
 		return false
 	if not _verify_unlit_pickup_lenses(meshes[0].mesh as ArrayMesh) or not _verify_pickup_lamp_seals(meshes[0].mesh as ArrayMesh):
@@ -322,6 +325,42 @@ func _verify_wheel_tubs(faces: PackedVector3Array) -> bool:
 		_fail("Expected two 22-triangle axle caps below the rails: %s / %s" % [each, peak])
 		return false
 	print("GSA_OTA_PICKUP_WHEEL_TUBS_PASS 2 x 22, 0.168 m over floor, 1.06 m between covers")
+	return true
+
+
+func _verify_pickup_rim_stamp(body: MeshInstance3D) -> bool:
+	var actual: Image = body.material_override.albedo_texture.get_image()
+	var shared := RimAtlas.atlas().get_image()
+	var bytes := actual.get_data()
+	var stock := shared.get_data()
+	if Pickup._read_pickup_atlas(shared) != bytes or Pickup._build_pickup_atlas_bytes(shared) != bytes \
+			or not Pickup._read_pickup_atlas(shared, "res://street/missing_pickup_art_cache.zst").is_empty():
+		_fail("Baked pickup atlas, original generator and fallback must agree")
+		return false
+	if bytes.size() != stock.size():
+		_fail("Pickup atlas dimensions or mip levels changed")
+		return false
+	for mip in 8:
+		var side := RimAtlas.ATLAS_SIZE >> mip
+		var offset := actual.get_mipmap_offset(mip)
+		var divisor := float(1 << mip)
+		for y in side:
+			for x in side:
+				var front := mip < 4 and y < (RimAtlas.CELL_SIZE >> mip) and x < (RimAtlas.CELL_SIZE >> mip) - 1
+				var rim := mip < 4 and x >= ceili(4.0 / divisor) and x < (60 >> mip) and y >= ceili(68.0 / divisor) and y < (124 >> mip)
+				var at := offset + (y * side + x) * 3
+				if not front and not rim and (bytes[at] != stock[at] or bytes[at+1] != stock[at+1] or bytes[at+2] != stock[at+2]):
+					_fail("Pickup rim paint leaked outside its atlas tile")
+					return false
+	var center := RimAtlas.RIM_ORIGIN * RimAtlas.ATLAS_SIZE
+	for i in 4:
+		var radial := Vector2.DOWN.rotated(-float(i) * TAU / 4.0 - 0.26)
+		var vent := Vector2i((center + radial * 0.57 * 24.0).floor())
+		var lip := Vector2i((center + radial * 0.87 * 24.0).floor())
+		if actual.get_pixelv(vent).r > 0.27 or actual.get_pixelv(lip).r < 0.86:
+			_fail("Each of the four stamped vent recesses needs a distinct outer steel lip")
+			return false
+	print("GSA_OTA_PICKUP_STAMPED_HUB_PASS 4")
 	return true
 
 

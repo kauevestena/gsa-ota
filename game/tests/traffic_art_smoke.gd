@@ -1873,16 +1873,24 @@ func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool
 	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var windshield_corners := 0
+	var rim_corners := 0
 	for index in indices:
 		var texel := uv[index]
+		if texel.x >= 4.0 / 128.0 and texel.x <= 60.0 / 128.0 \
+				and texel.y >= 68.0 / 128.0 and texel.y <= 124.0 / 128.0:
+			var wheel_point := vertices[index]
+			if absf(wheel_point.x) < 0.939 or absf(wheel_point.x) > 0.951 \
+					or Vector2(wheel_point.y + 0.33, absf(wheel_point.z) - 1.2).length() > 0.175:
+				return _fail("Only the four existing wheel faces may use the pickup rim tile.")
+			rim_corners += 1
 		if texel.x >= 0.25 or texel.y >= 0.25:
 			continue
 		var point := vertices[index]
 		if point.z <= -0.87 or point.z >= -0.465 or point.y <= 0.27:
 			return _fail("Only the pickup windscreen may address the new front cell.")
 		windshield_corners += 1
-	if windshield_corners != 6:
-		return _fail("The pickup must keep two original windscreen triangles.")
+	if windshield_corners != 6 or rim_corners != 120:
+		return _fail("The pickup must keep two original windscreen triangles and four 10-triangle rim fans.")
 	var old := Glass.atlas().get_image()
 	var trial := texture.get_image()
 	if old.get_size() != trial.get_size() or old.get_format() != trial.get_format() 			or old.get_mipmap_count() != trial.get_mipmap_count():
@@ -1898,9 +1906,16 @@ func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool
 			if src[offset + i] == dst[offset + i]:
 				continue
 			var texel := i / 3
-			if mip >= 4 or texel % width >= front - 1 or texel / width >= front:
-				return _fail("The pickup atlas must leave all nonfront texels and coarse mips exact.")
-			altered += 1
+			var x := texel % width
+			var y := texel / width
+			var step := float(1 << mip)
+			var in_windscreen := mip < 4 and x < front - 1 and y < front
+			var in_rim := mip < 4 and x >= ceili(4.0 / step) and x < (60 >> mip) \
+				and y >= ceili(68.0 / step) and y < (124 >> mip)
+			if not in_windscreen and not in_rim:
+				return _fail("The pickup atlas must leave all pixels outside both scoped tiles and coarse mips exact.")
+			if in_windscreen:
+				altered += 1
 	if altered <= 900:
 		return _fail("The new pickup dashboard must read through its front cell.")
 	print("GSA_OTA_PICKUP_VACANT_WINDSCREEN_PASS")

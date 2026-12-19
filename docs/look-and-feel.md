@@ -36,6 +36,8 @@ For period reference, compare the silhouettes, trim and wheel treatment in [Spaz
 
 Review vehicles at matching camera distance in an ordinary driving or walking sequence. Compare recognizable profiles and restraint in surface detail, not an exact recreation or a close-up alone. Maintain the traffic path, collision envelopes, handling, camera and scientific mount calibration for presentation-only changes. For a survey-car redesign, also check both door transitions, the visible seated driver, cabin glass and the unchanged keyboard facade survey before accepting the visual change.
 
+Give the parked service pickup its own pressed-steel wheels: four recessed vents and a broad lip. Keep the original tires, geometry, collider and other vehicle atlas tiles. Check the dark side from the normal walking camera.
+
 ## First playable block
 
 Start with one compact mixed-use block and a connected driving loop with at least one intersection, a side street or alley and a recognizable landmark. Enter from the title screen, walk to the survey car, drive the loop, and stop for several views of the target facade. If the art or driving falls short, keep the area small and improve it before expanding the map or doing broad MTA feature catch-up.
