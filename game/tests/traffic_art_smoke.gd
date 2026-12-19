@@ -1620,6 +1620,19 @@ func _verify_hatch_front(body: MeshInstance3D) -> bool:
 			intake.end.y > 0.034 or lamps[0].size() != 4 or lamps[1].size() != 4 or \
 			corners[0].size() != 4 or corners[1].size() != 4:
 		return _fail("Hatch nose needs a separate low intake, twin headlamps and outboard indicators.")
+	var lip_low: Dictionary = {}
+	var lip_high: Dictionary = {}
+	for i in verts.size():
+		var v := verts[i]
+		if normals[i].z > -0.97 or normals[i].y < 0.18 or normals[i].y > 0.21:
+			continue
+		if is_equal_approx(absf(v.x), 0.402) and is_equal_approx(v.y, 0.034) and is_equal_approx(v.z, -1.880):
+			lip_low[v] = colors[i].get_luminance()
+		if is_equal_approx(absf(v.x), 0.492) and is_equal_approx(v.y, 0.105) and is_equal_approx(v.z, -1.866):
+			lip_high[v] = colors[i].get_luminance()
+	if lip_low.size() != 2 or lip_high.size() != 2 or lip_high.values().min() - lip_low.values().max() < 0.10:
+		return _fail("The compact needs a shaded pressed lip above the unchanged air slot.")
+	print("GSA_OTA_HATCH_STAMPED_INTAKE_PASS")
 	var wraps := Vector2i.ZERO
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
