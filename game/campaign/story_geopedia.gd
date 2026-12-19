@@ -91,6 +91,9 @@ const STRINGS := [
 		["Sidewalk Width and Curb Height",
 			"Measure width on the horizontal plane. For curb height, subtract the foot’s elevation from the top’s elevation.",
 			"Try two independent-check examples. Passing this one test does not approve a delivery."],
+		["Time synchronization",
+			"Query the pose at sensor time plus the estimated offset. Outside the recorded trajectory there is no usable pose.",
+			"On a straight pass, a pose 0.02 s too late shifts 0.20 m forward at 10 m/s, but only 0.10 m at 5 m/s. A mount 0.20 m too far forward shifts 0.20 m at either speed."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -118,6 +121,9 @@ const STRINGS := [
 		["Largura da Calçada e Altura da Guia",
 			"Meça a largura no plano horizontal. Para a altura, subtraia a cota do pé da guia da cota do topo.",
 			"Teste dois exemplos com pontos de verificação independentes. Passar neste teste não aprova a entrega."],
+		["Sincronização temporal",
+			"Consulte a pose no tempo do sensor mais o offset estimado. Fora da trajetória registrada, não há pose utilizável.",
+			"Em linha reta, consultar a pose 0,02 s depois desloca 0,20 m para a frente a 10 m/s e 0,10 m a 5 m/s. Um suporte 0,20 m à frente desloca 0,20 m nas duas velocidades."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
