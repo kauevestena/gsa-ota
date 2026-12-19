@@ -20,6 +20,9 @@ const STRINGS := [
 		["Consecutive Frame Overlap",
 			"At 2 Hz, 10 m × 2 m teaching footprints overlap 70%, 60%, and 50% at 6, 8, and 10 m/s respectively.",
 			"Divide the shared area by the larger footprint. Missing geometry is not zero overlap. The scooter's 60% minimum applies to required strips only."],
+		["Rain and Camera Exposure",
+			"In original HIST-02, accept at 22:00 and rain starts at 01:00 the next day. It does not depend on how many photos you took.",
+			"Rain can make photos unusable. Slow down, try a shorter exposure, and retake blurred views. Fewer usable views can fail quality checks; rain alone does not."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -38,6 +41,9 @@ const STRINGS := [
 		["Sobreposição Entre Quadros Consecutivos",
 			"A 2 Hz, retângulos didáticos de 10 m × 2 m se sobrepõem em 70%, 60% e 50% a 6, 8 e 10 m/s, respectivamente.",
 			"Divida a área comum pela área do maior retângulo. Geometria ausente não é sobreposição zero. O mínimo de 60% da motoneta vale só nas faixas exigidas."],
+		["Chuva e Exposição da Câmera",
+			"No HIST-02 original, aceite às 22:00 e a chuva começa à 01:00 do dia seguinte. Isso não depende do número de fotos.",
+			"A chuva pode inutilizar fotos. Reduza a velocidade, teste uma exposição mais curta e refaça as fotos borradas. O que pode reprovar é a falta de fotos utilizáveis, não a chuva por si só."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
