@@ -90,6 +90,21 @@ func _initialize() -> void:
 				_fail("The dock apron's lower fold lost its raised edge and recessed trough")
 				return
 			print("GSA_OTA_DOCK_APRON_FOLD_PASS")
+		if key[1] == 3:
+			var back_roll := authored.get_pixel(24, 17).get_luminance()
+			var back_side := authored.get_pixel(5, 17).get_luminance()
+			var chest_roll := authored.get_pixel(60, 18).get_luminance()
+			var chest_tuck := authored.get_pixel(60, 32).get_luminance()
+			var pipe_top := authored.get_pixel(24, 35).get_luminance()
+			var pipe_crown := authored.get_pixel(24, 36).get_luminance()
+			var pipe_under := authored.get_pixel(24, 38).get_luminance()
+			var cloth := authored.get_pixel(24, 41).get_luminance()
+			if back_roll - back_side < 0.03 or chest_roll - chest_tuck < 0.04 \
+					or pipe_crown - pipe_top < 0.05 or pipe_crown - pipe_under < 0.10 \
+					or back_roll - cloth < 0.19 or pipe_crown > 0.75:
+				_fail("Track jacket needs round nylon and piping above its darker cloth")
+				return
+			print("GSA_OTA_TRACK_NYLON_YOKE_PASS")
 		if key[1] == 4:
 			# A wide roll of highlight reads at distance. Keep it attached
 			# to the darker stitched row and taper it toward the side.
