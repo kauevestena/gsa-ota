@@ -14,6 +14,7 @@ const Readout := preload("res://campaign/hist_01_rgb_readout.gd")
 
 var _slots: Array[int] = []
 var geometry_preview: Callable
+var _decode_memo := Store.GalleryDecodeMemo.new()
 var _batch := 0
 var _photo := 0
 var _records: Array = []
@@ -404,8 +405,9 @@ func _select_batch(index: int) -> void:
 	_reset_rgb()
 	_batch = index
 	_photo = 0
-	var stored := Store.load_slot(_slots[index], Store.VAULT, true)
+	var stored := Store.load_slot(_slots[index], Store.VAULT, true, _decode_memo)
 	if stored.status != "verified":
+		_decode_memo.clear()
 		_records.clear()
 		_digest = ""
 		_visible_pixels = null
