@@ -70,6 +70,11 @@ layout_mode = 2
 autowrap_mode = 3
 text = "Both reviews use the same raw returns. Nothing is saved, submitted, or awarded."
 
+[node name="RainDensity" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare Office coverage and density"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

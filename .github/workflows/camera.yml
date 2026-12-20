@@ -765,6 +765,25 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_OFFICE_PASS 7' evidence/hist-08-original-polar-office.log
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_PRACTICE_PASS' evidence/hist-08-original-polar-office.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-polar-office.log
+      - name: Checkout original Night of Rain coverage and density
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: ef6a11c3bd943176153865c8147fd905b54d4417
+          path: shared-rain-office-density
+          sparse-checkout: fixtures/hist-08-original-office-density
+          persist-credentials: false
+      - name: Verify original Night of Rain coverage and density
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fixture in inputs expected; do
+            cmp "game/tests/fixtures/hist08_office_density/$fixture.json" "shared-rain-office-density/fixtures/hist-08-original-office-density/0.1.0/$fixture.json"
+          done
+          "$GODOT" --headless --path game --script res://tests/hist08_original_office_density_smoke.gd 2>&1 | tee evidence/hist-08-original-office-density.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PASS 6' evidence/hist-08-original-office-density.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS' evidence/hist-08-original-office-density.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-office-density.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash

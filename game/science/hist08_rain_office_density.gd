@@ -1,0 +1,96 @@
+extends RefCounted
+## Original post-recipe Office geometry, not live capture or a delivery verdict.
+const Avenue := preload("res://campaign/hist_08_reference_map.gd")
+const CELL := 2.0
+const EAST_CELLS := 150
+const NORTH_CELLS := 2
+const CELLS := EAST_CELLS * NORTH_CELLS
+const AREA := CELLS * CELL * CELL
+const CELL_POINTS := 20
+const MIN_COVERAGE := 0.90
+const MIN_DENSITY := 5.0
+
+
+static func _round_even(value: float) -> int:
+	var before := floori(value)
+	var fraction := value - before
+	return before + int(fraction > 0.5 or (fraction == 0.5 and before % 2 != 0))
+
+
+static func _finite_number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
+
+
+static func _valid(row: Dictionary) -> bool:
+	var p: Variant = row.get("position_enu_m")
+	var id: Variant = row.get("id")
+	var time_s: Variant = row.get("time_s")
+	var ordinal: Variant = row.get("number")
+	return p is Array and p.size() == 3 and _finite_number(p[0]) and _finite_number(p[1]) \
+		and _finite_number(p[2]) and _finite_number(id) and floorf(id) == id and absf(id) < 9007199254740992.0 \
+		and _finite_number(time_s) and absf(time_s) * 1e9 < 9007199254740992.0 \
+		and _finite_number(ordinal) and floorf(ordinal) == ordinal and ordinal >= 1 and ordinal <= 3
+
+
+static func review(points: Array) -> Dictionary:
+	var counts := PackedInt32Array()
+	counts.resize(CELLS)
+	var ids: Dictionary[int, bool] = {}
+	var measured: Dictionary[String, bool] = {}
+	var in_support := 0
+	for row: Variant in points:
+		if not row is Dictionary or not _valid(row):
+			return {}
+		var p: Array = row.position_enu_m
+		if not Avenue.office_contains(p):
+			continue
+		in_support += 1
+		var id := int(row.id)
+		if ids.has(id):
+			continue
+		ids[id] = true
+		var key := "%d:%d:%d:%d:%d" % [_round_even(row.time_s * 1e9),
+			_round_even(p[0] * 1e5), _round_even(p[1] * 1e5),
+			_round_even(p[2] * 1e5), int(row.number)]
+		if measured.has(key):
+			continue
+		measured[key] = true
+		var east := mini(EAST_CELLS - 1, floori((p[0] - Avenue.WEST) / CELL))
+		var north := mini(NORTH_CELLS - 1, floori((p[1] - Avenue.NORTH + Avenue.HALF_WIDTH) / CELL))
+		counts[east * NORTH_CELLS + north] += 1
+	var occupied: Array = []
+	var gaps: Array[int] = []
+	var covered := 0
+	for i in CELLS:
+		var east := floori(float(i) / NORTH_CELLS)
+		var count := counts[i]
+		if count > 0:
+			occupied.append([east, i % NORTH_CELLS, count])
+		if count >= CELL_POINTS:
+			covered += 1
+		else:
+			var start := floori(east * CELL / 25.0) * 25
+			if gaps.is_empty() or gaps.back() != start:
+				gaps.append(start)
+	var unique := measured.size()
+	var coverage := float(covered) / CELLS
+	var density := unique / AREA
+	return {"in_support": in_support, "unique": unique, "covered": covered, "useful_cells": CELLS,
+		"useful_area_m2": AREA, "coverage": coverage, "mean_density": density,
+		"coverage_pass": unique > 0 and coverage + 1e-12 >= MIN_COVERAGE,
+		"mean_density_pass": unique > 0 and density + 1e-12 >= MIN_DENSITY,
+		"occupied_cells": occupied, "gap_section_starts_m": gaps}
+
+
+static func prepared_example(cells: int, count_per_cell: int) -> Array[Dictionary]:
+	var points: Array[Dictionary] = []
+	if cells < 0 or cells > CELLS or count_per_cell < 0 or count_per_cell > 24:
+		return points
+	for i in cells:
+		for j in count_per_cell:
+			var id := points.size() + 1
+			points.append({"id": id, "time_s": 1.0 + id / 60.0, "number": 1, "position_enu_m": [
+				Avenue.WEST + floori(float(i) / NORTH_CELLS) * CELL + 0.125 + (j % 6) * 0.25,
+				Avenue.NORTH - Avenue.HALF_WIDTH + (i % NORTH_CELLS) * CELL + 0.125 + floori(j / 6.0) * 0.25,
+				Avenue.ROAD_UP]})
+	return points
