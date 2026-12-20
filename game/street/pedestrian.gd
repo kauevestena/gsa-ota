@@ -397,6 +397,15 @@ func _corner_look() -> Vector2:
 		var head := (1.0 - smoothstep(0.0, 0.29, until)) * release
 		var focus := (1.0 - smoothstep(0.06, 0.40, until)) * release
 		return Vector2(deg_to_rad(22.0) * head, deg_to_rad(32.0) * focus) * signf(leg.turn_angle)
+	if variant == 1 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# Look along the return path before the bag carrier's first step.
+		# Keep this a small eye-led check; the strap hand and both planted
+		# soles still use the normal turn, and visitors take priority.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var fade := 1.0 - smoothstep(0.19, 0.55, pivot)
+		var eyes := (1.0 - smoothstep(0.015, 0.30, until)) * fade
+		var head := (1.0 - smoothstep(-0.02, 0.18, until)) * fade
+		return Vector2(deg_to_rad(18.0) * head, deg_to_rad(28.0) * eyes) * signf(leg.turn_angle)
 	if variant == 2 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
 		# The dock worker briefly looks into the first part of a
 		# planted U-turn, without trying to look over the far shoulder

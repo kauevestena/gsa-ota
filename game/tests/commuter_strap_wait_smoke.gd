@@ -110,7 +110,8 @@ func _run() -> void:
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
-	var fresh := (current_scene.get_node("Pedestrians").get_child(1) as Resident)._avatar
+	var next_commuter := current_scene.get_node("Pedestrians").get_child(1) as Resident
+	var fresh := next_commuter._avatar
 	var bag := fresh.find_child("StreetSatchel", true, false) as MeshInstance3D
 	if bag == null or var_to_bytes(bag.mesh.surface_get_arrays(0)) != expected or bag.skin == null \
 			or bag.get_node_or_null(bag.skeleton) != fresh._waist_rig:
@@ -119,4 +120,27 @@ func _run() -> void:
 	print("GSA_OTA_COMMUTER_SATCHEL_REENTRY_PASS")
 	print("GSA_OTA_COMMUTER_STRAP_WAIT_PASS %.1f mm hold, %.1f mm peak radial step." %
 		[held_reach * 1000.0, greatest_step * 1000.0])
+	var eyes_first := false
+	var peak_yaw := 0.0
+	var settled := false
+	for tick in 1250:
+		await physics_frame
+		var leg = next_commuter._legs[next_commuter._active_leg(next_commuter._elapsed)]
+		var until: float = leg.starts_at + leg.travel_time - next_commuter._elapsed
+		var yaw := absf(next_commuter._glance_yaw)
+		var eyes := absf(next_commuter._eye_yaw)
+		if next_commuter._yield_mark >= 0.0 or next_commuter._glance_time > 0.0:
+			_fail("A passerby replaced the ordinary return glance.")
+			return
+		if until > 0.14 and until < 0.28 and eyes > deg_to_rad(3.0) and yaw < deg_to_rad(2.0):
+			eyes_first = true
+		if until <= 0.04 and until >= -0.30 * leg.turn_time:
+			peak_yaw = maxf(peak_yaw, yaw)
+		if until < -0.65 * leg.turn_time and peak_yaw > 0.0 and yaw < 0.005 and eyes < 0.005:
+			settled = true
+			break
+	if not eyes_first or peak_yaw < deg_to_rad(12.0) or peak_yaw > deg_to_rad(19.0) or not settled:
+		_fail("Commuter did not lead with the eyes and then settle: %.1f°." % rad_to_deg(peak_yaw))
+		return
+	print("GSA_OTA_COMMUTER_RETURN_GLANCE_PASS")
 	quit()
