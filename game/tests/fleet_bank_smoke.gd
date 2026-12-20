@@ -43,6 +43,7 @@ func _initialize() -> void:
 		_fail("The compact's two-tone paint must stay on its original roof pressing")
 		return
 	print("GSA_OTA_COMPACT_ROOF_PRESS_PAINT_PASS 20")
+	print("GSA_OTA_COMPACT_ROOF_GUTTERS_PASS 4")
 
 	var van_paint := Color("#8a9986")
 	var van := [Art.Style.DELIVERY, van_paint, false]
@@ -117,6 +118,8 @@ func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
 	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var count := 0
 	var crest := 0
+	var gutter_left := 0
+	var gutter_right := 0
 	var roof := body.lerp(Color("#ad9772"), 0.73)
 	for i in vertices.size():
 		var at := vertices[i]
@@ -125,11 +128,19 @@ func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
 		if absf(at.x) > 0.6301 or at.z < -0.6601 or at.z > 1.3401 or at.y > 0.8221:
 			return false
 		var want := roof.lightened(0.043 + 0.072 * (at.y - 0.739) / 0.083)
+		# Exactly two side-edge points on each original roof rail have
+		# the darker finish; the front/rear headers and crest stay stock.
+		if absf(at.x) > 0.6299 and (absf(at.z + 0.26) < 0.0001 or absf(at.z - 0.74) < 0.0001):
+			if not is_equal_approx(at.y, 0.739):
+				return false
+			want = want.lerp(roof.lerp(Color("#49453d"), 0.77), 0.61)
+			gutter_left += int(at.x < 0.0)
+			gutter_right += int(at.x > 0.0)
 		if not colors[i].is_equal_approx(want):
 			return false
 		count += 1
 		crest += int(at.y > 0.82)
-	return count == 20 and crest == 1
+	return count == 20 and crest == 1 and gutter_left == 2 and gutter_right == 2
 
 
 func _delivery_rear_press(arrays: Array, body: Color) -> bool:
