@@ -148,6 +148,18 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if mask == null or mask.get_pixel(4, 2) != Color.WHITE \
 			or mask.get_pixel(64, 29).r >= 0.80 or mask.get_pixel(10, 29) != Color.WHITE:
 		return _fail("Keep the charcoal hatch garnish inside a plain surround")
+
+	# The flared lower pressing has a satin front edge but never
+	# reaches the separate lamps or the upper painted steel.
+	var top := mask.get_pixel(64, 12).r
+	var lower := mask.get_pixel(64, 40).r
+	var lip := mask.get_pixel(33, 40).r
+	if mask.get_pixel(40, 11) != Color.WHITE or mask.get_pixel(32, 40) != Color.WHITE \
+			or mask.get_pixel(64, 57) != Color.WHITE or top < lower + 0.20 \
+			or lip < lower + 0.06 or lower >= 0.65:
+		return _fail("Expected the rounded garnish lip to fall into the deeper satin lower pressing")
+	print("GSA_OTA_SURVEY_REAR_GARNISH_LIP_PASS")
+
 	var panel_faces := 0
 	var body_green := Color(car.body_paint).lightened(0.15).to_html(false)
 	var lower_steel := Color(body_green).darkened(0.44)
