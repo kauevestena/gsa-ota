@@ -306,9 +306,22 @@ static func _tail_garnish_texture() -> ImageTexture:
 		# leaves the surrounding deck, plate and separate lamps unchanged.
 		var mask := Image.create_empty(128, 64, false, Image.FORMAT_RGB8)
 		mask.fill(Color.WHITE)
-		mask.fill_rect(Rect2i(40, 11, 48, 46), Color("#c2c2c2"))
-		mask.fill_rect(Rect2i(38, 15, 52, 37), Color("#c2c2c2"))
-		mask.fill_rect(Rect2i(40, 11, 48, 3), Color("#dddddd"))
+		# Roll the new satin lip into the broader lower ends of the
+		# existing hatch inset. Leave the separate lamps and lid steel.
+		for y in range(11, 57):
+			var above := y - 11
+			var below := 56 - y
+			var inset := maxi(0, 8 - mini(above, below))
+			var nameplate := lerpf(0.76, 0.56, float(above) / 45.0)
+			var roll := 0.15 * (1.0 - smoothstep(0.0, 8.0, float(above)))
+			var flare := roundi(7.0 * smoothstep(8.0, 31.0, float(above)))
+			var half := 24 + flare - inset
+			var x := 64 - half
+			var width := half * 2
+			var edge := minf(1.0, nameplate + roll + 0.08)
+			mask.fill_rect(Rect2i(x, y, width, 1), Color(edge, edge, edge))
+			var middle := nameplate + roll
+			mask.fill_rect(Rect2i(x + 2, y, width - 4, 1), Color(middle, middle, middle))
 		_tail_garnish = ImageTexture.create_from_image(mask)
 	return _tail_garnish
 

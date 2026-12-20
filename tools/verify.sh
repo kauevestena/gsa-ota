@@ -630,6 +630,7 @@ grep -Fxq 'GSA_OTA_SURVEY_REAR_ART_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HATCH_GLASS_TRACE_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_REAR_STEEL_PASS' "$evidence/survey-rear-art.log"
+grep -Fxq 'GSA_OTA_SURVEY_REAR_GARNISH_LIP_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HARD_CASE_LID_PASS' "$evidence/survey-rear-art.log"
 run survey-door-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_door_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-art.log"
