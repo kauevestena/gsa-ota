@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_11_point_view_practice.gd" id="1"]
+
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="GreatSurveyPointViewPractice" type="Control"]
 layout_mode = 3
@@ -62,3 +64,6 @@ autowrap_mode = 3
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to Great Survey briefing"
+
+[node name="StaticReadingIdle" type="Node" parent="."]
+script = ExtResource("idle")

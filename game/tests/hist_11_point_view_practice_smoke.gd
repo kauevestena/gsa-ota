@@ -1,5 +1,6 @@
 extends "res://tests/street_cast_review.gd"
 const Policy := preload("res://campaign/hist_11_point_view_practice.gd")
+const Idle := preload("res://campaign/static_reading_panel.gd")
 const BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const PREVIEW := "res://campaign/hist_11_point_view_practice.tscn"
 const CASES := "res://tests/fixtures/hist11_point_view/cases.json"
@@ -33,6 +34,11 @@ func _run() -> void:
 	await scene_changed
 	if current_scene.scene_file_path != PREVIEW or root.gui_get_focus_owner().name != "Ordinary":
 		return _fail("Preview did not begin in the ordinary scene.")
+	var saved_mode := OS.low_processor_usage_mode
+	var saved_sleep := OS.low_processor_usage_mode_sleep_usec
+	var idle = current_scene.get_node_or_null("StaticReadingIdle")
+	if idle == null or idle.get_script() != Idle or idle._owns:
+		return _fail("Point view must not claim idle rendering in scripted checks.")
 	var diagram: Control = current_scene.get_node("Center/Content/Diagram")
 	var status: Label = current_scene.get_node("Center/Content/Status")
 	var overlay: CheckButton = current_scene.get_node("Center/Content/Controls/Overlay")
@@ -65,10 +71,21 @@ func _run() -> void:
 	var restored := await _capture(diagram, "restored")
 	if not ordinary.is_empty() and (ordinary == scene or ordinary != restored):
 		return _fail("Preview pixels did not switch or fully restore.")
+	# Exercise scoped ownership only after all optional native captures.
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = 7919
+	idle._enable_if_available()
+	if not OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != Idle.SLEEP_USEC:
+		return _fail("The prepared drawing did not opt into idle rendering.")
 	_tap(KEY_ESCAPE)
 	await scene_changed
 	if current_scene.scene_file_path != BRIEFING:
 		return _fail("Preview did not return to the briefing.")
+	if OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != 7919:
+		return _fail("Closing the prepared drawing did not restore the frame loop.")
+	OS.low_processor_usage_mode = saved_mode
+	OS.low_processor_usage_mode_sleep_usec = saved_sleep
+	print("GSA_OTA_HIST11_POINT_VIEW_IDLE_LIFECYCLE_PASS")
 	print("GSA_OTA_HIST11_POINT_VIEW_PRACTICE_PASS")
 	quit()
 
