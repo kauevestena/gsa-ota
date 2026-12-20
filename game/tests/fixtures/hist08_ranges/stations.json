@@ -1,0 +1,31 @@
+{
+  "suite": "hist-08-original-range-stations/0.1.0",
+  "mission": "HIST-08",
+  "corridor": "waterfront_rain_avenue",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "station_spacing_m": 10,
+  "north_offset_m": 3.8,
+  "station_up_m": 100,
+  "station_ids_inclusive": [0, 30],
+  "nearest_tie": "even",
+  "anchors": [
+    {"id": 0, "enu_m": [501350, 7400839.8, 100]},
+    {"id": 1, "enu_m": [501360, 7400839.8, 100]},
+    {"id": 15, "enu_m": [501500, 7400839.8, 100]},
+    {"id": 30, "enu_m": [501650, 7400839.8, 100]}
+  ],
+  "probes": [
+    {"east_m": 501342, "station": 0},
+    {"east_m": 501350, "station": 0},
+    {"east_m": 501354.99, "station": 0},
+    {"east_m": 501355, "station": 0},
+    {"east_m": 501355.01, "station": 1},
+    {"east_m": 501364.99, "station": 1},
+    {"east_m": 501365, "station": 2},
+    {"east_m": 501365.01, "station": 2},
+    {"east_m": 501635, "station": 28},
+    {"east_m": 501644.99, "station": 29},
+    {"east_m": 501645, "station": 30},
+    {"east_m": 501658, "station": 30}
+  ]
+}

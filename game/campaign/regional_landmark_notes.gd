@@ -7,6 +7,7 @@ const BRIEFINGS := {
 	"TunnelBriefing": "res://campaign/hist_06_reference_briefing.tscn",
 	"RainBriefing": "res://campaign/hist_08_reference_briefing.tscn",
 	"RainLayout": "res://campaign/hist_08_reference_layout.tscn",
+	"RainRanges": "res://campaign/hist_08_range_practice.tscn",
 	"RainFilter": "res://campaign/hist_08_filter_practice.tscn",
 	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
 	"WorksPractice": "res://campaign/hist_10_works_practice.tscn",

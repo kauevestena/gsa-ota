@@ -1,0 +1,13 @@
+{
+  "suite": "hist-08-original-range-replay/0.1.0",
+  "area_id": "waterfront_rain_avenue",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "cases": [
+    {"id": "west-even-midpoint", "pose_enu_m": [501355, 7400835.75, 99.91], "heading_rad": 0, "tick": 17, "time_s": 1.25},
+    {"id": "east-even-midpoint", "pose_enu_m": [501365, 7400836.45, 100.2], "heading_rad": -1.5707963267948966, "tick": 118, "time_s": 4.5},
+    {"id": "nominal-lane", "pose_enu_m": [501390.3, 7400836.9, 99.95], "heading_rad": 0.2, "tick": 31, "time_s": 7.0},
+    {"id": "last-station-on-approach", "pose_enu_m": [501657.80, 7400835.81, 99.92], "heading_rad": 3.12, "tick": 347, "time_s": 22.75},
+    {"id": "recovered-center-too-far-north", "pose_enu_m": [501490, 7400838.25, 100], "heading_rad": 0.61, "tick": 203, "time_s": 31.0},
+    {"id": "recovered-center-too-high", "pose_enu_m": [501600.5, 7400837.25, 103.18], "heading_rad": -0.14, "tick": 210, "time_s": 36.5}
+  ]
+}
