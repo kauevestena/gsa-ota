@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 685136
-const FLEET_BANK_PACKED_SIZE := 54934
-const FLEET_BANK_SHA256 := "3dec74ce0c099f9ddbc1697c43b36c2c86539bd3a453eea0cc31f4be91be16c5"
+const FLEET_BANK_RAW_SIZE := 685360
+const FLEET_BANK_PACKED_SIZE := 55050
+const FLEET_BANK_SHA256 := "c9839965b99310b6cb8de8362bb50c11e89f6d0cbe7c0122e1dae3f36ac9a25d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -340,6 +340,19 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			_tinted_quad([Vector3(outer_a, 0.081, nose_z), Vector3(outer_b, 0.091, tail_z),
 				Vector3(outer_b, 0.142, tail_z), Vector3(outer_a, 0.150, nose_z)],
 				PackedColorArray([rub, rub, cap, cap]), Vector3.RIGHT * side)
+			continue
+		if engraved_wagon:
+			# Squared rubber rubbing strip with a worn satin cap on the
+			# estate. Same two flank triangles, inside the mirror span.
+			var front := -0.81
+			var rear := 0.83
+			var xa := side * (_profile(sections, front).x + 0.008)
+			var xb := side * (_profile(sections, rear).x + 0.008)
+			var rubber := Color("#45443b")
+			var satin := Color("#a39b74")
+			_tinted_quad([Vector3(xa, 0.071, front), Vector3(xb, 0.073, rear),
+				Vector3(xb, 0.158, rear), Vector3(xa, 0.16, front)],
+				PackedColorArray([rubber, rubber, satin, satin]), Vector3.RIGHT * side)
 			continue
 		# Keep the narrow original strip on the other bodies.
 		var x := side * (0.859 if hatch else 0.881)
