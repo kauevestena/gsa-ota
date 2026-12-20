@@ -382,6 +382,8 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/forearm-exact.lo
 fi
 run compact-rear-heater.log "$godot" --headless --path "$root/game" --script res://tests/compact_rear_heater_smoke.gd
 grep -Fxq 'GSA_OTA_COMPACT_HEATER_SCOPE_PASS 2' "$evidence/compact-rear-heater.log"
+run compact-front-plate.log "$godot" --headless --path "$root/game" --script res://tests/compact_front_plate_smoke.gd
+grep -Fxq 'GSA_OTA_COMPACT_FRONT_PLATE_SCOPE_PASS 2' "$evidence/compact-front-plate.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"
