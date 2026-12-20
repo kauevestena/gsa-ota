@@ -3,6 +3,7 @@ extends Control
 
 const BRIEFINGS := {
 	"BusBriefing": "res://campaign/hist_05_reference_briefing.tscn",
+	"BusLayout": "res://campaign/hist_05_reference_layout.tscn",
 	"TunnelBriefing": "res://campaign/hist_06_reference_briefing.tscn",
 	"RainBriefing": "res://campaign/hist_08_reference_briefing.tscn",
 	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
