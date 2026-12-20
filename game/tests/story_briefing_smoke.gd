@@ -1282,6 +1282,43 @@ func _verify_serra_practice(close: Key) -> bool:
 	if not fields.get_node("Actions/Back").has_focus():
 		_fail("No keyboard route back from the Serra outcomes")
 		return false
+	await _tap(KEY_TAB)
+	if not fields.get_node("Reference/Next").has_focus():
+		_fail("Missing keyboard route to the original fictional layout")
+		return false
+	for mark in 6:
+		await _tap(KEY_ENTER)
+		var row: String = fields.get_node("Review").text
+		if not row.contains("Original mark %02d" % (mark + 1)) or not row.contains("A ground:") \
+				or not row.contains("B ground:") or not row.contains("Add 1.45 m") \
+				or (mark == 0 and not row.contains("501345 / 7401655 / 128.700")):
+			_fail("Original mark or reference coordinates are missing")
+			return false
+	await _tap(KEY_ENTER)
+	var pads: String = fields.get_node("Review").text
+	if not pads.contains("501305 / 7401608 / 125.564") or not pads.contains("501810 / 7401608 / 139.704") \
+			or not pads.contains("not observations"):
+		_fail("Upload pads must remain separate from observations")
+		return false
+	await _tap(KEY_ENTER)
+	if not fields.get_node("Review").text.contains("Original mark 01"):
+		_fail("Original layout did not loop to the first mark")
+		return false
+	for node: Control in fields.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Original layout clipped: " + str(node.name))
+			return false
+	var layout_capture := OS.get_environment("GSA_OTA_SERRA_LAYOUT_CAPTURE")
+	if not layout_capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(layout_capture) != OK:
+			_fail("Could not capture original Serra layout")
+			return false
+	await _tap(KEY_TAB, true)
+	if not fields.get_node("Actions/Back").has_focus():
+		_fail("Keyboard must return to Back from the reference button")
+		return false
+	print("GSA_OTA_HIST09_ORIGINAL_LAYOUT_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus() \
 			or before_files != DirAccess.get_files_at("user://") or before_dirs != DirAccess.get_directories_at("user://"):
