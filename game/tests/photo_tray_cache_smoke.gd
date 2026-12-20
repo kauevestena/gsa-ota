@@ -69,9 +69,9 @@ func _run() -> void:
 		"raw_sha": rows[0].metadata.png_sha256, "selected_ids": desk.selected_photo_ids(),
 		"bounds": Rect2i(25, 20, 34, 30)}
 	desk._open_input_tray()
-	if not desk._tray_thumbs.is_empty() or not desk._tray_recent.is_empty() \
+	if desk._tray_thumbs.size() != 3 or desk._tray_thumbs.has(rows[0].metadata.capture_id) \
 			or not _exact_page(desk, rows, desk._mask_draft.bounds):
-		_fail("Draft page must match serial masking without permitting thumbnail reuse.")
+		_fail("The active draft must remain opaque while only other exact raw thumbnails are cached.")
 		return
 	_send(desk, KEY_K)
 	desk._clear_mask_draft()
@@ -98,10 +98,47 @@ func _run() -> void:
 		"raw_sha": rows[0].metadata.png_sha256, "selected_ids": desk.selected_photo_ids(),
 		"bounds": Rect2i(25, 20, 34, 30)}
 	desk._open_input_tray()
-	if not _exact_page(desk, rows, desk._mask_draft.bounds) or not desk._tray_thumbs.is_empty():
-		_fail("A draft on one capture must never mask or cache its byte-identical retake.")
+	if not _exact_page(desk, rows, desk._mask_draft.bounds) or desk._tray_thumbs.size() != 3 \
+			or desk._tray_thumbs.has(rows[0].metadata.capture_id):
+		_fail("A draft must neither mask its byte-identical retake nor cache the masked ID as raw.")
+		return
+	var other_id: String = rows[2].metadata.capture_id
+	var other_texture: Texture2D = desk._tray_thumbs[other_id].texture
+	var masked_texture: Texture2D = textures.get_child(0).get_node("Image").texture
+	for _step in 4:
+		_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	var current: Texture2D = textures.get_child(0).get_node("Image").texture
+	if current == masked_texture or textures.get_child(2).get_node("Image").texture != other_texture \
+			or desk._tray_thumbs.has(rows[0].metadata.capture_id) \
+			or not _exact_page(desk, rows, desk._mask_draft.bounds):
+		_fail("Only unchanged neighbors can be reused when revisiting a draft page.")
+		return
+	# Replacing a neighbor's verified source with other bytes under the
+	# same ID must not serve its old texture, even with a draft active.
+	var changed: Dictionary = rows[2].duplicate(true)
+	changed.png = rows[5].png
+	changed.metadata.png_sha256 = rows[5].metadata.png_sha256
+	rows[2] = changed
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if textures.get_child(2).get_node("Image").texture == other_texture \
+			or not _exact_page(desk, rows, desk._mask_draft.bounds):
+		_fail("Unmodified-neighbor caching reused a stale same-ID image.")
+		return
+	desk._mask_draft.copy = "no-longer-this-copy"
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if textures.get_child(0).get_node("Caption").text.contains("MASK DRAFT") \
+			or desk._tray_thumbs.has(rows[0].metadata.capture_id) \
+			or not _exact_page(desk, rows, Rect2i()):
+		_fail("A mismatched draft must not resurrect a cached derivative or cache its own source.")
 		return
 	_send(desk, KEY_K)
+	if not desk._tray_thumbs.is_empty():
+		_fail("Closing the masked tray must release its neighbor cache.")
+		return
+	print("GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")

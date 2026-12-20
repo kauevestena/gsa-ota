@@ -166,6 +166,7 @@ run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://
 grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS "$evidence/photo-tray-cache.log"
+grep -Fxq GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS "$evidence/photo-tray-cache.log"
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
   "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
