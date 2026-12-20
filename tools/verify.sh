@@ -87,6 +87,9 @@ grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review
 run hist-11-calendar-window.log "$godot" --headless --path "$root/game" --script res://tests/hist_11_calendar_window_smoke.gd
 grep -Fxq 'GSA_OTA_HIST11_CALENDAR_WINDOW_PASS 8' "$evidence/hist-11-calendar-window.log"
 grep -Fxq 'GSA_OTA_HIST11_CALENDAR_PRACTICE_PASS' "$evidence/hist-11-calendar-window.log"
+run hist-11-office-rollup.log "$godot" --headless --path "$root/game" --script res://tests/hist_11_office_rollup_smoke.gd
+grep -Fxq 'GSA_OTA_HIST11_OFFICE_ROLLUP_PASS 6' "$evidence/hist-11-office-rollup.log"
+grep -Fxq 'GSA_OTA_HIST11_OFFICE_ROLLUP_PRACTICE_PASS' "$evidence/hist-11-office-rollup.log"
 run hist-08-calendar-window.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_calendar_window_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_CALENDAR_WINDOW_PASS 5' "$evidence/hist-08-calendar-window.log"
 grep -Fxq 'GSA_OTA_HIST08_CALENDAR_PRACTICE_PASS' "$evidence/hist-08-calendar-window.log"
