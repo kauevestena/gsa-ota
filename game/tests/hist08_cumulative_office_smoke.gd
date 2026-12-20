@@ -28,6 +28,9 @@ func _run() -> void:
 	if not _review_duplicate_boundary():
 		return _fail("Combined review collapsed a relative-panel ID or lost the first absolute sample.")
 	print("GSA_OTA_HIST08_CUMULATIVE_SHARED_SAMPLES_PASS")
+	if not _check_cropped_handoff():
+		return _fail("The cropped Office handoff changed accepted or rejected evidence.")
+	print("GSA_OTA_HIST08_CROPPED_HANDOFF_PASS")
 	print("GSA_OTA_HIST08_CUMULATIVE_OFFICE_PASS 5")
 	change_scene_to_file(PANEL_SCENE)
 	await scene_changed
@@ -80,6 +83,42 @@ func _run() -> void:
 	print("GSA_OTA_HIST08_CUMULATIVE_OFFICE_PRACTICE_PASS")
 	quit(0)
 
+
+
+func _check_cropped_handoff() -> bool:
+	var seeded := Comparison.prepared(["west"])
+	var row: Dictionary = seeded[0]
+	var bad_outside := row.duplicate(true)
+	# A dim return far outside Office still belongs to raw validation.
+	# Neither applying the filter nor excluding it can hide a bad row.
+	bad_outside.position_enu_m = [0, 0, 0]
+	bad_outside.intensity = 0.0
+	var bad_id := bad_outside.duplicate(true)
+	bad_id.id = 0.5
+	var bad_time := bad_outside.duplicate(true)
+	bad_time.time_s = INF
+	var bad_ordinal := bad_outside.duplicate(true)
+	bad_ordinal.number = 4
+	var bad_position := bad_outside.duplicate(true)
+	bad_position.position_enu_m = [0, NAN, 0]
+	var bad_intensity := bad_outside.duplicate(true)
+	bad_intensity.intensity = -0.01
+	for malformed: Variant in [null, bad_id, bad_time, bad_ordinal, bad_position, bad_intensity]:
+		for filtered: bool in [false, true]:
+			var raw := [row, malformed]
+			var before := var_to_bytes(raw)
+			if not Comparison.review(raw, 1, filtered).is_empty() or var_to_bytes(raw) != before:
+				return false
+	# The public density-only reader still validates untrusted documents.
+	if not Comparison.Density.review([row, bad_time]).is_empty():
+		return false
+	if not Comparison.Density._review_with_samples([row, bad_id]).is_empty():
+		return false
+	# Include repeated observations and rows already physically inside.
+	var duplicate: Array = [row, row.duplicate(true), seeded[1], seeded[17], seeded[2]]
+	var strict := Comparison.Density._review_with_samples(duplicate)
+	var composed := Comparison.Density._review_cropped_validated(duplicate)
+	return not strict.is_empty() and var_to_bytes(strict) == var_to_bytes(composed)
 
 
 func _review_duplicate_boundary() -> bool:

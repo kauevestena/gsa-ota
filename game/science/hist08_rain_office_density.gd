@@ -57,25 +57,36 @@ static func review(points: Array) -> Dictionary:
 
 
 static func _review_with_samples(points: Array) -> Dictionary:
+	return _review_collect(points, false)
+
+
+# The cumulative review has already validated each incoming record and
+# asks the original filter for its *derived*, already cropped IDs. The
+# raw/public path still checks records and office bounds normally.
+static func _review_cropped_validated(points: Array) -> Dictionary:
+	return _review_collect(points, true)
+
+
+static func _review_collect(points: Array, cropped_validated: bool) -> Dictionary:
 	var in_office: Array[Dictionary] = []
 	var cloud_unique: Array[Dictionary] = []
-	var report := _review(points, in_office, cloud_unique, true)
+	var report := _review(points, in_office, cloud_unique, true, cropped_validated)
 	return {} if report.is_empty() else {
 		"density": report, "in_office": in_office, "cloud_unique": cloud_unique}
 
 
 static func _review(points: Array, in_office: Array[Dictionary],
-		cloud_unique: Array[Dictionary], collect_samples: bool) -> Dictionary:
+		cloud_unique: Array[Dictionary], collect_samples: bool, cropped_validated := false) -> Dictionary:
 	var counts := PackedInt32Array()
 	counts.resize(CELLS)
 	var ids: Dictionary[int, bool] = {}
 	var measured := {}
 	var in_support := 0
 	for row: Variant in points:
-		if not row is Dictionary or not _valid(row):
+		if not cropped_validated and (not row is Dictionary or not _valid(row)):
 			return {}
 		var p: Array = row.position_enu_m
-		if not Avenue.office_contains(p):
+		if not cropped_validated and not Avenue.office_contains(p):
 			continue
 		in_support += 1
 		if collect_samples:
