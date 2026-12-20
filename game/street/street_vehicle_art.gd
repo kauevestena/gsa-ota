@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55050
-const FLEET_BANK_SHA256 := "c9839965b99310b6cb8de8362bb50c11e89f6d0cbe7c0122e1dae3f36ac9a25d"
+const FLEET_BANK_PACKED_SIZE := 55068
+const FLEET_BANK_SHA256 := "b26734b78c8432f33486864926acfc4ffdc80cb252bf88ff9c28dac84cd61c99"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1481,15 +1481,18 @@ func _delivery_rear_tread(rear: float) -> void:
 	# loading tread. The top turns back to the existing cargo sill.
 	var a := Vector3(-0.713, -0.157, rear + 0.016)
 	var b := Vector3(0.713, -0.157, rear + 0.016)
-	var c := Vector3(0.549, -0.086, rear + 0.022)
-	var d := Vector3(-0.549, -0.086, rear + 0.022)
+	var c := Vector3(0.549, -0.094, rear + 0.022)
+	var d := Vector3(-0.549, -0.094, rear + 0.022)
 	var sill_left := Vector3(-0.524, -0.038, rear - 0.003)
 	var sill_right := Vector3(0.524, -0.038, rear - 0.003)
-	var return_paint := Color("#36443f")
-	var worn_edge := Color("#767b70")
-	var deck := Color("#545b51")
+	# Dark rubber under the cargo sill, with a worn edge where
+	# boots reach the outer part of the same stamped loading step.
+	var return_paint := Color("#29352f")
+	var lip_left := Color("#919586")
+	var lip_right := Color("#878d82")
+	var deck := Color("#3c433a")
 	_tinted_quad([a, b, c, d], PackedColorArray([TRIM, TRIM, return_paint, return_paint]), Vector3.BACK)
-	_tinted_quad([d, c, sill_right, sill_left], PackedColorArray([worn_edge, worn_edge, deck, deck]),
+	_tinted_quad([d, c, sill_right, sill_left], PackedColorArray([lip_left, lip_right, deck, deck]),
 		Vector3.UP + Vector3.BACK * 0.25)
 
 

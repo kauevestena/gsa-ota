@@ -50,6 +50,10 @@ func _initialize() -> void:
 		_fail("The van's stamped returns must stay on both opaque rear doors")
 		return
 	print("GSA_OTA_DELIVERY_REAR_PRESS_PASS 24")
+	if not _loading_step(rows[van]):
+		_fail("The delivery step must retain its lowered lip and shaded return on the original four triangles")
+		return
+	print("GSA_OTA_DELIVERY_LOADING_STEP_PASS 4")
 
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
@@ -465,3 +469,35 @@ func _exact_fresh_car(key: Array, expected: Array) -> bool:
 func _fail(message: String) -> void:
 	push_error(message)
 	quit(1)
+
+
+
+func _loading_step(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var outer := Color("#29352f")
+	var lip_left := Color("#919586")
+	var lip_right := Color("#878d82")
+	var deck := Color("#3c433a")
+	var triangles := 0
+	for start in range(0, indices.size(), 3):
+		var is_step := true
+		var has_fold := false
+		for offset in 3:
+			var index := indices[start + offset]
+			var p := vertices[index]
+			var c := colors[index]
+			if absf(p.x) > 0.715 or p.y < -0.158 or p.y > -0.037 or p.z < 1.82 or p.z > 1.85:
+				is_step = false
+				break
+			if c.is_equal_approx(outer) or c.is_equal_approx(lip_left) or c.is_equal_approx(lip_right):
+				if absf(p.y + 0.094) > 0.00001 or absf(p.z - 1.848) > 0.00001:
+					return false
+				has_fold = true
+			elif not (c.is_equal_approx(deck) or c.is_equal_approx(Art.TRIM)):
+				is_step = false
+				break
+		if is_step and has_fold:
+			triangles += 1
+	return triangles == 4
