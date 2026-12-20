@@ -1,0 +1,78 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_08_filter_practice.gd" id="1"]
+
+[node name="NightOfRainFilterPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(742, 0)
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 28
+text = "HIST-08 · Try the rain filter"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+text = "Inspector Bia’s practice · Synthetic points only"
+
+[node name="Instructions" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "Predict whether A and G survive. The recipe keeps a return with intensity at least 0.24 and at least two other raw returns within 0.45 m. Apply the road crop afterward (East 0–3 m)."
+
+[node name="Raw" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Raw East (m) / intensity"
+
+[node name="Result" type="Label" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.73, 0.91, 0.97, 1)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "Choose Recipe off or Recipe on to check your prediction."
+
+[node name="Explanation" type="Label" parent="Center/Content"]
+custom_minimum_size = Vector2(0, 47)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="Controls" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Off" type="Button" parent="Center/Content/Controls"]
+layout_mode = 2
+text = "Recipe off"
+
+[node name="On" type="Button" parent="Center/Content/Controls"]
+layout_mode = 2
+text = "Recipe on"
+
+[node name="Back" type="Button" parent="Center/Content/Controls"]
+layout_mode = 2
+text = "Back to Night of Rain"
