@@ -566,7 +566,9 @@ func _verify_works_practice(close: Key) -> bool:
 			_fail("Worksite practice item outside the viewport: " + str(child.name))
 			return false
 	if not page.get_node("Back").has_focus() or not page.get_node("Practice").text.contains("cannot start HIST-10") \
-			or not page.get_node("Consequence").text.contains("requires reputation"):
+			or not page.get_node("Consequence").text.contains("opens van purchase, not ownership") \
+			or not page.get_node("Consequence").text.contains("60 global reputation") \
+			or not page.get_node("Consequence").text.contains("60,000 Coords base price"):
 		_fail("The worksite reference is not read-only")
 		return false
 	var samples := [
@@ -660,6 +662,7 @@ func _verify_works_practice(close: Key) -> bool:
 		_fail("Worksite practice wrote into the campaign data directory")
 		return false
 	print("GSA_OTA_PORT_WORKS_PRACTICE_PASS")
+	print("GSA_OTA_GHOST_ORIGINAL_VAN_GATE_PASS")
 	return true
 
 
