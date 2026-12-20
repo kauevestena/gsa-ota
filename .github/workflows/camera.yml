@@ -643,6 +643,15 @@ jobs:
             grep -Fq -- "$witness" "$ref"
             grep -Fq -- "$witness" game/campaign/story_geopedia.gd
           done
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: eef2e3d87db3e73bb530dc6f3701b50d7a8ae443
+          path: shared-park-sprint-replay
+          sparse-checkout: fixtures/park-sprint-replay
+          persist-credentials: false
+      - name: Verify the original Park Sprint replay cases
+        run: cmp game/tests/fixtures/park_sprint/cases.json shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4
