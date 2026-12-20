@@ -85,3 +85,8 @@ text = "Try the upload radius"
 [node name="FinaleOffice" type="Button" parent="Center/Content/Practice"]
 layout_mode = 2
 text = "Practice the Office review"
+
+
+[node name="FinalePointView" type="Button" parent="Center/Content/Practice"]
+layout_mode = 2
+text = "Preview the city point view"
