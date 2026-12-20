@@ -45,11 +45,17 @@ static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionar
 	var worst := 0.0
 	var missing_plane := false
 	for ref: Array in Avenue.CHECKS:
+		# The window is fixed for this panel; keep the original inclusive bounds.
+		var east_low: float = ref[0] - WINDOW
+		var east_high: float = ref[0] + WINDOW
+		var north_low: float = ref[1] - WINDOW
+		var north_high: float = ref[1] + WINDOW
 		var count := 0
 		var square_sum := 0.0
 		for row in cloud_unique:
-			if _in_panel(row.position_enu_m, ref):
-				var error: float = row.position_enu_m[2] - ref[2]
+			var p: Array = row.position_enu_m
+			if p[0] >= east_low and p[0] <= east_high and p[1] >= north_low and p[1] <= north_high:
+				var error: float = p[2] - ref[2]
 				square_sum += error * error
 				count += 1
 		plane_counts.append(count)
@@ -62,10 +68,12 @@ static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionar
 		var panel_ids := {}
 		var height_sum := 0.0
 		for row in in_office:
-			var id := int(row.id)
-			if _in_panel(row.position_enu_m, ref) and not panel_ids.has(id):
-				panel_ids[id] = true
-				height_sum += float(row.position_enu_m[2])
+			var p: Array = row.position_enu_m
+			if p[0] >= east_low and p[0] <= east_high and p[1] >= north_low and p[1] <= north_high:
+				var id := int(row.id)
+				if not panel_ids.has(id):
+					panel_ids[id] = true
+					height_sum += float(p[2])
 		estimates.append(height_sum / panel_ids.size() if panel_ids.size() >= RELATIVE_MIN else null)
 	var pairs := 0
 	var pair_squares := 0.0
@@ -83,10 +91,6 @@ static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionar
 		"relative_status": "insufficient_data" if relative == null else (
 			"passed" if relative <= RELATIVE_MAX + 1e-12 else "failed"),
 		"relative_rmse_m": relative, "relative_pair_count": pairs}
-
-
-static func _in_panel(p: Array, ref: Array) -> bool:
-	return p[0] >= ref[0] - WINDOW and p[0] <= ref[0] + WINDOW 		and p[1] >= ref[1] - WINDOW and p[1] <= ref[1] + WINDOW
 
 
 static func prepared_example(residuals: Array, extra: Array = []) -> Array[Dictionary]:
