@@ -59,6 +59,10 @@ func _initialize() -> void:
 		_fail("The two cargo rail faces lost their original slope or satin lip")
 		return
 	print("GSA_OTA_DELIVERY_CARGO_RAIL_PASS 4")
+	if not _delivery_tire_shoulder(rows[van]):
+		_fail("The three shoulder tones must stay on the original four tires")
+		return
+	print("GSA_OTA_DELIVERY_TIRE_SHOULDER_PASS 120")
 
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
@@ -545,3 +549,22 @@ func _loading_step(arrays: Array) -> bool:
 		if is_step and has_fold:
 			triangles += 1
 	return triangles == 4
+
+
+func _delivery_tire_shoulder(data: Array) -> bool:
+	var positions := {}
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var bands := {Color("#464941"): 0, Color("#2b302c"): 0, Color("#292b26"): 0}
+	for i in vertices.size():
+		var paint := colors[i]
+		if not bands.has(paint):
+			continue
+		var vertex := vertices[i]
+		var axle_expected: float = {Color("#464941"): 0.892, Color("#2b302c"): 0.932, Color("#292b26"): 0.941}[paint]
+		if not is_equal_approx(absf(vertex.x), axle_expected):
+			return false
+		bands[paint] += 1
+		positions[vertex] = true
+	return positions.size() == 120 and bands[Color("#464941")] > 0 \
+		and bands[Color("#2b302c")] > 0 and bands[Color("#292b26")] > 0
