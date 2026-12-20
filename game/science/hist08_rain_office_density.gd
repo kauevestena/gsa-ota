@@ -9,6 +9,12 @@ const AREA := CELLS * CELL * CELL
 const CELL_POINTS := 20
 const MIN_COVERAGE := 0.90
 const MIN_DENSITY := 5.0
+const EAST_KEY_ORIGIN := int(Avenue.WEST * 1e5) - 1
+const NORTH_KEY_ORIGIN := int((Avenue.NORTH - Avenue.HALF_WIDTH) * 1e5) - 1
+const UP_KEY_ORIGIN := int((Avenue.ROAD_UP - Avenue.OFFICE_UP_TOLERANCE) * 1e5) - 1
+const BOUNDED_KEY := (Avenue.EAST - Avenue.WEST) * 1e5 < (1 << 25) - 4 \
+	and 2.0 * Avenue.HALF_WIDTH * 1e5 < (1 << 19) - 4 \
+	and 2.0 * Avenue.OFFICE_UP_TOLERANCE * 1e5 < (1 << 17) - 4
 
 
 static func _round_even(value: float) -> int:
@@ -32,11 +38,25 @@ static func _valid(row: Dictionary) -> bool:
 		and _finite_number(ordinal) and floorf(ordinal) == ordinal and ordinal >= 1 and ordinal <= 3
 
 
+static func _measured_key(time_s: float, p: Array, number: int) -> Variant:
+	var t := _round_even(time_s * 1e9)
+	var x := _round_even(p[0] * 1e5)
+	var y := _round_even(p[1] * 1e5)
+	var z := _round_even(p[2] * 1e5)
+	if not BOUNDED_KEY:
+		return "%d:%d:%d:%d:%d" % [t, x, y, z, number]
+	# The crop bounds each rebased coordinate; keep the rounded time
+	# exact in two words and the three coordinates plus return in two.
+	var spatial := (((x - EAST_KEY_ORIGIN) << 19) | (y - NORTH_KEY_ORIGIN)) << 19
+	spatial |= ((z - UP_KEY_ORIGIN) << 2) | number
+	return Vector4i(t & 0xffffffff, t >> 32, spatial & 0xffffffff, spatial >> 32)
+
+
 static func review(points: Array) -> Dictionary:
 	var counts := PackedInt32Array()
 	counts.resize(CELLS)
 	var ids: Dictionary[int, bool] = {}
-	var measured: Dictionary[String, bool] = {}
+	var measured := {}
 	var in_support := 0
 	for row: Variant in points:
 		if not row is Dictionary or not _valid(row):
@@ -49,9 +69,7 @@ static func review(points: Array) -> Dictionary:
 		if ids.has(id):
 			continue
 		ids[id] = true
-		var key := "%d:%d:%d:%d:%d" % [_round_even(row.time_s * 1e9),
-			_round_even(p[0] * 1e5), _round_even(p[1] * 1e5),
-			_round_even(p[2] * 1e5), int(row.number)]
+		var key: Variant = _measured_key(row.time_s, p, int(row.number))
 		if measured.has(key):
 			continue
 		measured[key] = true

@@ -111,6 +111,7 @@ grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_OFFICE_PASS 7' "$evidence/hist-08-origi
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_PRACTICE_PASS' "$evidence/hist-08-original-polar-office.log"
 run hist-08-original-office-density.log "$godot" --headless --path "$root/game" --script res://tests/hist08_original_office_density_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PASS 6' "$evidence/hist-08-original-office-density.log"
+grep -Fxq "GSA_OTA_HIST08_ORIGINAL_OFFICE_KEY_PASS" "$evidence/hist-08-original-office-density.log"
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS' "$evidence/hist-08-original-office-density.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"

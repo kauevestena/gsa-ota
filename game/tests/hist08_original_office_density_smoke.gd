@@ -1,5 +1,6 @@
 extends SceneTree
 const Density := preload("res://science/hist08_rain_office_density.gd")
+const Avenue := preload("res://campaign/hist_08_reference_map.gd")
 const DIR := "res://tests/fixtures/hist08_office_density/"
 
 
@@ -38,6 +39,9 @@ func _run() -> void:
 			elif not _same(actual[key], want):
 				return _fail("Incorrect %s for %s" % [key,case.id])
 	print("GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PASS ", spec.cases.size())
+	if not _exact_key_partition():
+		return _fail("Compact sample identity changed a quantized position, time or return")
+	print("GSA_OTA_HIST08_ORIGINAL_OFFICE_KEY_PASS")
 	var polar := "res://campaign/hist_08_original_polar_practice.tscn"
 	change_scene_to_file(polar)
 	await scene_changed
@@ -73,6 +77,38 @@ func _run() -> void:
 		return _fail("Office quality example cannot return to recorded returns")
 	print("GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS")
 	quit(0)
+
+
+func _exact_key_partition() -> bool:
+	var points := Density.prepared_example(300, 24)
+	var ids := {}
+	var words := {}
+	var next_id := points.size() + 1
+	for time: float in [-9007000.0, -4.294967296, -0.0000000005, 0.0,
+			4.294967296, 9007000.0]:
+		for east: float in [Avenue.WEST, Avenue.WEST + 0.00001, Avenue.EAST]:
+			for north: float in [Avenue.NORTH - Avenue.HALF_WIDTH, Avenue.NORTH + Avenue.HALF_WIDTH]:
+				for up: float in [Avenue.ROAD_UP - 0.39999, Avenue.ROAD_UP + 0.39999]:
+					for number in [1, 2, 3]:
+						var row := {"id": next_id, "time_s": time, "number": number,
+							"position_enu_m": [east, north, up]}
+						points.append(row)
+						var copy := row.duplicate()
+						copy.id = next_id + 1
+						points.append(copy)
+						next_id += 2
+	for row in points:
+		var p: Array = row.position_enu_m
+		var old := "%d:%d:%d:%d:%d" % [Density._round_even(row.time_s * 1e9),
+			Density._round_even(p[0] * 1e5), Density._round_even(p[1] * 1e5),
+			Density._round_even(p[2] * 1e5), row.number]
+		var packed: Variant = Density._measured_key(row.time_s, p, row.number)
+		if not packed is Vector4i or (ids.has(old) and ids[old] != packed) \
+				or (words.has(packed) and words[packed] != old):
+			return false
+		ids[old] = packed
+		words[packed] = old
+	return Density.review(points).unique == words.size()
 
 
 func _same(actual: Variant, expected: Variant) -> bool:
