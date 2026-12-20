@@ -126,6 +126,18 @@ func _initialize() -> void:
 				return
 			print("GSA_OTA_QUILTED_BAFFLE_LOFT_PASS")
 			print("GSA_OTA_QUILTED_MATTE_CANVAS_PASS")
+			# The slope and contrast of two turned welts are distinct from
+			# the existing horizontal baffles and central zip.
+			for pocket_side: int in [-1, 1]:
+				for row: Vector2i in [Vector2i(62, 15), Vector2i(68, 12), Vector2i(71, 11)]:
+					var x := 72 + pocket_side * row.y
+					var lip := authored.get_pixel(x, row.x).get_luminance()
+					var cavity := authored.get_pixel(x - 2 * pocket_side, row.x).get_luminance()
+					var surrounding := authored.get_pixel(x + 2 * pocket_side, row.x).get_luminance()
+					if lip - cavity < 0.24 or lip - surrounding < 0.075 or surrounding - cavity < 0.065:
+						_fail("Each quilted pocket needs a folded lip, dark opening and unchanged nearby baffle")
+						return
+			print("GSA_OTA_QUILTED_POCKET_WELTS_PASS 2")
 	var custom := [Color("#6c418a"), 3, false]
 	if not _exact_texture(custom, Wardrobe._paint_torso(custom[0], custom[1], custom[2]).get_data()):
 		_fail("Custom torso did not use procedural painting")
