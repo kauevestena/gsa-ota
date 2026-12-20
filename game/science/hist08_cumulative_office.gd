@@ -41,8 +41,13 @@ static func review(raw: Array, protected_batches: int, filtered: bool) -> Dictio
 	for key: String in recipe.derived_ids:
 		kept.append(raw[int(key)])
 		derived_ids.append(int(raw[int(key)].id))
-	var density := Density.review(kept)
-	var panels := Panels.review_full_prepared(kept)
+	# Both calculations use the same cloud-wide identity, but relative
+	# elevations need every cropped row (including repeated sample keys).
+	var derived := Density._review_with_samples(kept)
+	if derived.is_empty():
+		return {}
+	var density: Dictionary = derived.density
+	var panels := Panels._compare(derived.in_office, derived.cloud_unique)
 	var geometry: bool = density.coverage_pass and density.mean_density_pass \
 		and panels.absolute_status == "passed" and panels.relative_status == "passed"
 	var eligible: bool = filtered and not raw.is_empty() and geometry
