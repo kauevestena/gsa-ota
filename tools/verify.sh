@@ -634,6 +634,7 @@ touch "$runtime/driven-survey/.ota-depot-test-marker"
 export XDG_DATA_HOME="$runtime/driven-survey" GSA_OTA_TEST_DATA="$runtime/driven-survey"
 run driven-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/driven-survey.log"
+grep -Fxq GSA_OTA_DRIVER_FIXED_LOWER_RIG_PASS "$evidence/driven-survey.log"
 run driven-survey-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd -- --resume-only
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_RESTORED "$evidence/driven-survey-reopen.log"
 

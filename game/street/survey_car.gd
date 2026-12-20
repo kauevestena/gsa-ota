@@ -585,7 +585,7 @@ func _build_cabin() -> void:
 	_driver.position = Vector3(-0.32, -0.472, 0.16)
 	_driver.scale = Vector3.ONE * 0.66
 	add_child(_driver)
-	_update_wheel_pose()
+	_update_wheel_pose(true)
 	_driver.visible = occupied
 
 
@@ -935,7 +935,7 @@ func confirm_saved_exposure() -> void:
 		_capture_gesture_age = 0.0
 
 
-func _update_wheel_pose() -> void:
+func _update_wheel_pose(fit_seated_legs := false) -> void:
 	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
 	var gesture := smoothstep(0.0, 0.14, _capture_gesture_age) * \
 		(1.0 - smoothstep(0.19, CAPTURE_GESTURE_SECONDS, _capture_gesture_age))
@@ -943,7 +943,7 @@ func _update_wheel_pose() -> void:
 	# Release the glance if the player immediately drives away.
 	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
 	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
-		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look)
+		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look, fit_seated_legs)
 
 
 func _update_camera(delta: float) -> void:
