@@ -212,7 +212,11 @@ func _process(delta: float) -> void:
 		_avatar.clear_curved_walk_arm()
 	_sample_pose(_elapsed, _yield_rate)
 	if variant == 3:
-		_display_curved_walk_arm()
+		var waiting := 1.0 - smoothstep(0.02, 0.34, _yield_rate)
+		if _ack_smile * waiting > 0.04:
+			_avatar.acknowledge_track_wait(_ack_smile * waiting)
+		else:
+			_display_curved_walk_arm()
 
 
 func _display_curved_walk_arm() -> void:
