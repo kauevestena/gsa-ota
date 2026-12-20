@@ -283,7 +283,8 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		if png.is_empty():
 			continue
 		var cached: Dictionary = _tray_thumbs.get(pick.capture_id, {})
-		if _mask_draft.is_empty() and cached.get("png") == png:
+		var cacheable := _tray_raw_cacheable(entry)
+		if cacheable and cached.get("png") == png:
 			continue
 		slots.append(slot)
 		# Fixed camera retakes can have byte-identical PNGs. Share only
@@ -316,6 +317,13 @@ func _prepare_tray_page(page: int) -> Dictionary:
 	return prepared
 
 
+func _tray_raw_cacheable(entry: Dictionary) -> bool:
+	# The mask applies to one immutable capture ID. Keep that slot off the
+	# raw cache even if digest/selection validation later rejects its draft.
+	# Other selected, verified photo IDs still use their own unmodified tiles.
+	return _mask_draft.is_empty() or entry.metadata.capture_id != _mask_draft.capture_id
+
+
 func _thumbnail_original(entry: Dictionary) -> Image:
 	if not _from_office:
 		return null
@@ -345,7 +353,7 @@ func _tray_thumbnail(entry: Dictionary, using_draft: bool, prepared: Image,
 	var capture_id: String = entry.metadata.capture_id
 	# Only unmodified thumbnails, inside one verified tray session.
 	# Match the raw bytes as well as capture ID; never reuse a draft.
-	var cacheable := _mask_draft.is_empty() and not using_draft
+	var cacheable := not using_draft and _tray_raw_cacheable(entry)
 	if cacheable and _tray_thumbs.has(capture_id):
 		var cached: Dictionary = _tray_thumbs[capture_id]
 		if cached.png == png:
