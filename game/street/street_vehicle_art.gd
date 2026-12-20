@@ -22,10 +22,11 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 # builds its own mesh and its own instance parameters on entry.
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
+const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55108
-const FLEET_BANK_SHA256 := "01e0a326da9d3189c2af5a9cdd068958eda0fba3be6185795ae6905ee2720fbe"
+const FLEET_BANK_PACKED_SIZE := 55280
+const FLEET_BANK_SHA256 := "71c31d7061ea3a533116493781b9457f998d6c1d48cb67c0b1002ccd7909deed"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1726,8 +1727,17 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 			var q := profiles[row + 1]
 			var normal := radial if row < 2 else outward
 			var color := colors[row]
-			_quad(_circle(side, axle, p, a), _circle(side, axle, p, b), _circle(side, axle, q, b),
-				_circle(side, axle, q, a), color, normal)
+			if delivery and row > 0:
+				# Fade from the scuffed outer shoulder into the molded
+				# sidewall and dark edge of the pressed steel wheel.
+				var inner: Color = DELIVERY_TIRE_SHOULDER[row]
+				var outer: Color = DELIVERY_TIRE_SHOULDER[row - 1]
+				_tinted_quad([_circle(side, axle, p, a), _circle(side, axle, p, b),
+					_circle(side, axle, q, b), _circle(side, axle, q, a)],
+					PackedColorArray([outer, outer, inner, inner]), normal)
+			else:
+				_quad(_circle(side, axle, p, a), _circle(side, axle, p, b), _circle(side, axle, q, b),
+					_circle(side, axle, q, a), color, normal)
 		var center := Vector3(side * 0.949, HUB_Y, axle)
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
 			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
