@@ -1,0 +1,75 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_08_original_panels_practice.gd" id="1"]
+
+[node name="NightOfRainOfficePanels" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+back_path = "res://campaign/hist_08_original_density_practice.tscn"
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(730, 0)
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 27
+text = "HIST-08 · Night of Rain · Check-panel accuracy"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+text = "Prepared Office examples · Not the seven-return capture"
+
+[node name="Method" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Absolute: at most 0.20 m for the worst panel. Relative: at most 0.10 m across both adjacent height differences, with at least five distinct hits per panel."
+
+[node name="Choices" type="OptionButton" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+item_count = 3
+selected = 0
+popup/item_0/text = "All panels shifted up 25 cm"
+popup/item_0/id = 0
+popup/item_1/text = "Panels alternate +7, −7, +7 cm"
+popup/item_1/id = 1
+popup/item_2/text = "Only three hits on the last panel"
+popup/item_2/id = 2
+
+[node name="Result" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
+[node name="Explanation" type="Label" parent="Center/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+autowrap_mode = 3
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "These examples do not record, upload or accept a cloud."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to coverage and density"

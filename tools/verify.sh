@@ -113,6 +113,9 @@ run hist-08-original-office-density.log "$godot" --headless --path "$root/game" 
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PASS 6' "$evidence/hist-08-original-office-density.log"
 grep -Fxq "GSA_OTA_HIST08_ORIGINAL_OFFICE_KEY_PASS" "$evidence/hist-08-original-office-density.log"
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS' "$evidence/hist-08-original-office-density.log"
+run hist-08-original-office-panels.log "$godot" --headless --path "$root/game" --script res://tests/hist08_original_office_panels_smoke.gd
+grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PASS 7' "$evidence/hist-08-original-office-panels.log"
+grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PRACTICE_PASS' "$evidence/hist-08-original-office-panels.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"
 grep -Fxq 'GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128' "$evidence/hist-08-rain-recipe.log"

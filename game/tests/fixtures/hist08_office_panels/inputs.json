@@ -1,0 +1,229 @@
+{
+  "suite": "hist-08-original-office-panels/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "mission": "HIST-08",
+  "reference_enu_m": [
+    [
+      501400,
+      7400836,
+      99.69
+    ],
+    [
+      501500,
+      7400836,
+      99.73
+    ],
+    [
+      501600,
+      7400836,
+      99.77
+    ]
+  ],
+  "plane_half_width_m": 0.8,
+  "absolute_max_m": 0.2,
+  "relative_max_m": 0.1,
+  "relative_min_hits": 5,
+  "relative_pairs_zero_based": [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      2
+    ]
+  ],
+  "cases": [
+    {
+      "id": "nominal-panels",
+      "residuals_by_panel_m": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "common-height-bias",
+      "residuals_by_panel_m": [
+        [
+          0.25,
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        [
+          0.25,
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ],
+        [
+          0.25,
+          0.25,
+          0.25,
+          0.25,
+          0.25
+        ]
+      ]
+    },
+    {
+      "id": "alternating-height-bias",
+      "residuals_by_panel_m": [
+        [
+          0.07,
+          0.07,
+          0.07,
+          0.07,
+          0.07
+        ],
+        [
+          -0.07,
+          -0.07,
+          -0.07,
+          -0.07,
+          -0.07
+        ],
+        [
+          0.07,
+          0.07,
+          0.07,
+          0.07,
+          0.07
+        ]
+      ]
+    },
+    {
+      "id": "third-panel-three-hits",
+      "residuals_by_panel_m": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "first-panel-no-hits",
+      "residuals_by_panel_m": [
+        [],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "id": "panel-support-is-not-whole-crop",
+      "residuals_by_panel_m": [
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "additional_enu_m": [
+        [
+          501400.8,
+          7400836,
+          99.69
+        ],
+        [
+          501400.81,
+          7400836,
+          99.99
+        ],
+        [
+          501400.2,
+          7400836,
+          100.06
+        ]
+      ]
+    },
+    {
+      "id": "mean-does-not-replace-point-rmse",
+      "residuals_by_panel_m": [
+        [
+          0.21,
+          -0.21,
+          0.21,
+          -0.21,
+          0.21
+        ],
+        [
+          0.21,
+          -0.21,
+          0.21,
+          -0.21,
+          0.21
+        ],
+        [
+          0.21,
+          -0.21,
+          0.21,
+          -0.21,
+          0.21
+        ]
+      ]
+    }
+  ]
+}

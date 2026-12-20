@@ -784,6 +784,25 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PASS 6' evidence/hist-08-original-office-density.log
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS' evidence/hist-08-original-office-density.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-office-density.log
+      - name: Checkout original Night of Rain panel checks
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: b6b27ef3730cdbb21ee1886475466cd756d4bd3d
+          path: shared-rain-office-panels
+          sparse-checkout: fixtures/hist-08-original-office-panels
+          persist-credentials: false
+      - name: Verify original Night of Rain panel checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fixture in inputs expected; do
+            cmp "game/tests/fixtures/hist08_office_panels/$fixture.json" "shared-rain-office-panels/fixtures/hist-08-original-office-panels/0.1.0/$fixture.json"
+          done
+          "$GODOT" --headless --path game --script res://tests/hist08_original_office_panels_smoke.gd 2>&1 | tee evidence/hist-08-original-office-panels.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PASS 7' evidence/hist-08-original-office-panels.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PRACTICE_PASS' evidence/hist-08-original-office-panels.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-office-panels.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash
