@@ -879,6 +879,13 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 		var side := 1.0 - smoothstep(0.0, pocket.y, absf(pixel.x - pocket.x))
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
 		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
+	# Canvas pulls down slightly at one hip and gathers on the other.
+	# Stay below the pocket and away from the neckline and side joins.
+	var lower := smoothstep(62.0, 88.0, pixel.y)
+	var hang := smoothstep(11.0, 20.0, pixel.x) * (1.0 - smoothstep(21.0, 32.0, pixel.x))
+	var gather := smoothstep(22.0, 29.0, pixel.x) * (1.0 - smoothstep(30.0, 42.0, pixel.x))
+	point.y += lower * (0.008 * gather - 0.023 * hang)
+	point.z += lower * sin(angle) * (0.013 * hang - 0.006 * gather)
 	return point
 
 
