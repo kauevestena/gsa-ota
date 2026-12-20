@@ -44,6 +44,13 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_COMPACT_ROOF_PRESS_PAINT_PASS 20")
 
+	var van_paint := Color("#8a9986")
+	var van := [Art.Style.DELIVERY, van_paint, false]
+	if not _delivery_rear_press(rows[van], van_paint):
+		_fail("The van's stamped returns must stay on both opaque rear doors")
+		return
+	print("GSA_OTA_DELIVERY_REAR_PRESS_PASS 24")
+
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
 	if not _sedan_backlight_seal(rows[sedan], sedan_paint):
@@ -115,6 +122,32 @@ func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
 		count += 1
 		crest += int(at.y > 0.82)
 	return count == 20 and crest == 1
+
+
+func _delivery_rear_press(arrays: Array, body: Color) -> bool:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var cap := body.lerp(Color("#c9b69a"), 0.78)
+	var inner_return := cap.lerp(Color("#596659"), 0.48)
+	var panel_low := body.lerp(Color("#bab29c"), 0.69).darkened(0.18)
+	var hits := Vector2i.ZERO
+	var lowers := Vector2i.ZERO
+	for k in faces:
+		var is_return := tones[k].is_equal_approx(inner_return)
+		var is_lower := tones[k].is_equal_approx(panel_low)
+		if not is_return and not is_lower:
+			continue
+		var at := points[k]
+		if absf(at.x) > 0.70 or at.y < 0.40 or at.y > 0.87 or at.z < 1.71 or at.z > 1.76:
+			return false
+		if uvs[k] != Art.Glass.SOLID_UV:
+			return false
+		var side := 0 if at.x < 0 else 1
+		hits[side] += int(is_return)
+		lowers[side] += int(is_lower)
+	return hits == Vector2i(9, 9) and lowers == Vector2i(3, 3)
 
 
 func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:

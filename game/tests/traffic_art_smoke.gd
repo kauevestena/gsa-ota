@@ -753,6 +753,7 @@ func _verify_delivery_window_gaskets() -> bool:
 func _verify_delivery_rear_panels() -> bool:
 	var base := Color("#8a9986")
 	var panel := base.lerp(Color("#bab29c"), 0.69)
+	var panel_shadow := panel.darkened(0.18)
 	var car := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, base)
 	var arrays := car.mesh.surface_get_arrays(0)
 	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
@@ -764,12 +765,17 @@ func _verify_delivery_rear_panels() -> bool:
 	var valid := true
 	for i in range(0, indices.size(), 3):
 		var marked := 0
+		var shades := 0
 		var door := -1
 		for j in 3:
 			var k := indices[i + j]
 			var col := colors[k]
-			if maxf(absf(col.r - panel.r), maxf(absf(col.g - panel.g), absf(col.b - panel.b))) > 1.0 / 255.0:
+			var paint_match := maxf(absf(col.r - panel.r), maxf(absf(col.g - panel.g), absf(col.b - panel.b))) <= 1.0 / 255.0
+			var shade_match := maxf(absf(col.r - panel_shadow.r),
+				maxf(absf(col.g - panel_shadow.g), absf(col.b - panel_shadow.b))) <= 1.0 / 255.0
+			if not paint_match and not shade_match:
 				continue
+			shades += int(shade_match)
 			marked += 1
 			var v := positions[k]
 			var side := int(v.x > 0.0)
@@ -777,11 +783,12 @@ func _verify_delivery_rear_panels() -> bool:
 			door = side
 		valid = valid and (marked == 0 or marked == 3)
 		if marked == 3:
+			valid = valid and shades > 0 and shades < 3
 			counts[door] += 1
 	car.free()
 	if not valid or counts != Vector2i(2, 2):
 		return _fail("Delivery rear wear needs two opaque triangles per door, off the central seam.")
-	print("Delivery doors: separate inset paint on four existing barn-door triangles.")
+	print("Delivery doors: graduated inset paint on four existing barn-door triangles.")
 	print("GSA_OTA_DELIVERY_REAR_PANELS_PASS")
 	return true
 

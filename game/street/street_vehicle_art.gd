@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685136
-const FLEET_BANK_PACKED_SIZE := 54890
-const FLEET_BANK_SHA256 := "5bc470a508d9ea0071388b471b4844fbc718a995aef62bcbd0520c4f181fc962"
+const FLEET_BANK_PACKED_SIZE := 54934
+const FLEET_BANK_SHA256 := "3dec74ce0c099f9ddbc1697c43b36c2c86539bd3a453eea0cc31f4be91be16c5"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -689,10 +689,18 @@ func _cargo_leaf(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vector
 	var split_b := low_b.lerp(top_b, 0.28)
 	_quad(a, b, base_b, base_a, cap_paint, outward)
 	_quad(base_a, base_b, step_b, step_a, TRIM, outward)
-	_quad(step_b, c, top_b, low_b, cap_paint, outward)
-	_quad(c, d, top_a, top_b, cap_paint.darkened(0.10), outward)
-	_quad(d, step_a, low_a, top_a, cap_paint, outward)
-	_quad(low_a, low_b, split_b, split_a, _paint.lerp(Color("#bab29c"), 0.69), outward)
+	# A broader stamped flange reads at walking distance. Shade into the
+	# pressed panel without changing the cargo shell, glass, lights or latch.
+	var inner_return := cap_paint.lerp(Color("#596659"), 0.48)
+	_tinted_quad([step_b, c, top_b, low_b],
+		PackedColorArray([cap_paint, cap_paint, inner_return, inner_return]), outward)
+	_tinted_quad([c, d, top_a, top_b],
+		PackedColorArray([cap_paint, cap_paint, inner_return, inner_return]), outward)
+	_tinted_quad([d, step_a, low_a, top_a],
+		PackedColorArray([cap_paint, cap_paint, inner_return, inner_return]), outward)
+	var panel_paint := _paint.lerp(Color("#bab29c"), 0.69)
+	_tinted_quad([low_a, low_b, split_b, split_a],
+		PackedColorArray([panel_paint.darkened(0.18), panel_paint.darkened(0.18), panel_paint, panel_paint]), outward)
 	var pane_uv := PackedVector2Array()
 	for corner in [Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0), Vector2(0.0, 0.0)]:
 		pane_uv.append(Glass.delivery_gasket_texcoord(corner))
