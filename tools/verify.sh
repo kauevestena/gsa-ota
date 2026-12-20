@@ -119,6 +119,7 @@ grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PRACTICE_PASS' "$evidence/hist-
 run hist-08-cumulative-office.log "$godot" --headless --path "$root/game" --script res://tests/hist08_cumulative_office_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_CUMULATIVE_OFFICE_PASS 5' "$evidence/hist-08-cumulative-office.log"
 grep -Fxq 'GSA_OTA_HIST08_CUMULATIVE_SHARED_SAMPLES_PASS' "$evidence/hist-08-cumulative-office.log"
+grep -Fxq 'GSA_OTA_HIST08_CROPPED_HANDOFF_PASS' "$evidence/hist-08-cumulative-office.log"
 grep -Fxq 'GSA_OTA_HIST08_CUMULATIVE_OFFICE_PRACTICE_PASS' "$evidence/hist-08-cumulative-office.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"

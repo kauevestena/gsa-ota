@@ -43,7 +43,7 @@ static func review(raw: Array, protected_batches: int, filtered: bool) -> Dictio
 		derived_ids.append(int(raw[int(key)].id))
 	# Both calculations use the same cloud-wide identity, but relative
 	# elevations need every cropped row (including repeated sample keys).
-	var derived := Density._review_with_samples(kept)
+	var derived := Density._review_cropped_validated(kept)
 	if derived.is_empty():
 		return {}
 	var density: Dictionary = derived.density
