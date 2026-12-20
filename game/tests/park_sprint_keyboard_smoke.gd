@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Rider = preload("res://campaign/park_sprint_bicycle.gd")
+const Score = preload("res://campaign/park_sprint.gd")
 const Records = preload("res://campaign/park_sprint_records.gd")
 
 
@@ -21,6 +22,20 @@ func _run() -> void:
 				_fail(c.id + ": source bicycle tick changed")
 				return
 	print("GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS ", f.ticks.size())
+	# Centered endpoints cannot turn a missed crossing into an accepted one.
+	for direction: float in [-1.0, 1.0]:
+		var report := Score.new()
+		report.step(1.0, [-1.0, 0.0], [1.0, 0.0], "bicycle", 0.0, 0.0, false)
+		report.step(1.0, [43.0, -6.6 + 6.6 * direction], [45.0, -6.6], "bicycle", 0.0, 0.0, false)
+		var miss := report.missed_gate()
+		if report.summary().state != "missed_gate" or miss.index != 1 \
+				or absf(miss.offset - 3.3 * direction) > 1e-9 or miss.half_width != 2.05:
+			_fail("Gate guidance was not taken at the crossing")
+			return
+		miss.offset = 0.0
+		if absf(float(report.missed_gate().offset)) < 3.29:
+			_fail("Gate guidance exposed score internals")
+			return
 	var test_root := OS.get_environment("GSA_OTA_TEST_DATA")
 	if test_root.is_empty() or test_root != OS.get_environment("XDG_DATA_HOME") or \
 			not FileAccess.file_exists(test_root.path_join(".ota-park-sprint-test-marker")) or \
@@ -81,6 +96,13 @@ func _run() -> void:
 				or absf(result.seconds - c.outcome.seconds) > 1e-7:
 			_fail(c.id + ": keyboard path diverged " + str(result))
 			return
+		if result.state == "missed_gate":
+			if not scene._status.text.contains("Gate 1: 4.55 m beyond north edge (±2.05 m)"):
+				_fail("Keyboard miss did not explain the measured gate offset")
+				return
+		elif not scene.rider.missed_gate().is_empty() or scene._status.text.contains("beyond north edge"):
+			_fail("Retry retained the prior missed-gate readout")
+			return
 		print("GSA_OTA_PARK_SPRINT_KEYBOARD_WITNESS ", c.id, " ", result)
 		var persisted := record_probe.best("bicycle")
 		if result.state == "finished":
@@ -129,6 +151,7 @@ func _run() -> void:
 	print("GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS")
 	print("GSA_OTA_PARK_SPRINT_BEST_TIME_PASS")
 	print("GSA_OTA_PARK_RESULTS_IDLE_LIFECYCLE_PASS 2")
+	print("GSA_OTA_PARK_MISSED_CROSSING_READOUT_PASS")
 	print("GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2")
 	quit()
 
