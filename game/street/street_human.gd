@@ -2952,6 +2952,10 @@ static func _hair_map(style: int) -> ImageTexture:
 				1: # Broad locks swept toward the part.
 					var swept := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
 					grain = 0.090 * cos(7.0 * swept) + 0.055 * cos(13.0 * swept - 0.5)
+					# Keep the silver swept crown, with a short darker root
+					# fade behind the ears instead of a uniform lower edge.
+					var nape := smoothstep(0.17, 0.86, sin(theta))
+					grain -= 0.19 * nape * (1.0 - smoothstep(0.05, 0.30, v))
 				2: # Quiet highlights on curl clusters, darker into the roots.
 					grain = 0.050 * sin(9.0 * theta + 13.0 * v) * cos(7.0 * theta - 17.0 * v) \
 						+ 0.048 * cos(8.0 * theta + 4.0 * v) + 0.024 * sin(23.0 * theta - 8.0 * v)
@@ -3002,6 +3006,10 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 		if row == 0:
 			var temple := maxf(0.0, -sin(theta)) * smoothstep(0.15, 0.80, absf(cos(theta)))
 			point.y += 0.041 * temple
+			# Keep the center of the nape low and taper up behind
+			# the ears. Do not move the scalp or the temple line.
+			var rear_slope := smoothstep(0.08, 0.47, sin(theta)) * (1.0 - smoothstep(0.65, 0.99, sin(theta)))
+			point.y += 0.024 * rear_slope
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
