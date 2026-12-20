@@ -69,6 +69,11 @@ layout_mode = 2
 autowrap_mode = 3
 text = "These examples do not record, upload or accept a cloud."
 
+[node name="RainPanels" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare check-panel accuracy"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
