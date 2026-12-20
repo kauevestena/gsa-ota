@@ -53,6 +53,19 @@ static func _measured_key(time_s: float, p: Array, number: int) -> Variant:
 
 
 static func review(points: Array) -> Dictionary:
+	return _review(points, [], [], false)
+
+
+static func _review_with_samples(points: Array) -> Dictionary:
+	var in_office: Array[Dictionary] = []
+	var cloud_unique: Array[Dictionary] = []
+	var report := _review(points, in_office, cloud_unique, true)
+	return {} if report.is_empty() else {
+		"density": report, "in_office": in_office, "cloud_unique": cloud_unique}
+
+
+static func _review(points: Array, in_office: Array[Dictionary],
+		cloud_unique: Array[Dictionary], collect_samples: bool) -> Dictionary:
 	var counts := PackedInt32Array()
 	counts.resize(CELLS)
 	var ids: Dictionary[int, bool] = {}
@@ -65,6 +78,8 @@ static func review(points: Array) -> Dictionary:
 		if not Avenue.office_contains(p):
 			continue
 		in_support += 1
+		if collect_samples:
+			in_office.append(row)
 		var id := int(row.id)
 		if ids.has(id):
 			continue
@@ -73,6 +88,8 @@ static func review(points: Array) -> Dictionary:
 		if measured.has(key):
 			continue
 		measured[key] = true
+		if collect_samples:
+			cloud_unique.append(row)
 		var east := mini(EAST_CELLS - 1, floori((p[0] - Avenue.WEST) / CELL))
 		var north := mini(NORTH_CELLS - 1, floori((p[1] - Avenue.NORTH + Avenue.HALF_WIDTH) / CELL))
 		counts[east * NORTH_CELLS + north] += 1

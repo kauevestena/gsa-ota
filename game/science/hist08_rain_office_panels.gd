@@ -36,6 +36,10 @@ static func _review(points: Array) -> Dictionary:
 		if not keys.has(key):
 			keys[key] = true
 			cloud_unique.append(row)
+	return _compare(in_office, cloud_unique)
+
+
+static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionary]) -> Dictionary:
 	var plane_counts: Array[int] = []
 	var estimates: Array = []
 	var worst := 0.0

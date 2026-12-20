@@ -25,6 +25,9 @@ func _run() -> void:
 	if evidence.west_offloaded != evidence.middle_still_pending or off.derived_ids != on.derived_ids \
 			or off.retained_ids[3005] != 3006 or on.retained_ids[3005] != 3007:
 		return _fail("Pending data changed the report, or recipe renumbered evidence.")
+	if not _review_duplicate_boundary():
+		return _fail("Combined review collapsed a relative-panel ID or lost the first absolute sample.")
+	print("GSA_OTA_HIST08_CUMULATIVE_SHARED_SAMPLES_PASS")
 	print("GSA_OTA_HIST08_CUMULATIVE_OFFICE_PASS 5")
 	change_scene_to_file(PANEL_SCENE)
 	await scene_changed
@@ -76,3 +79,33 @@ func _run() -> void:
 		return _fail("The cumulative comparison did not return to the panel checks.")
 	print("GSA_OTA_HIST08_CUMULATIVE_OFFICE_PRACTICE_PASS")
 	quit(0)
+
+
+
+func _review_duplicate_boundary() -> bool:
+	var sample_rows := Panels.prepared_example([
+		[0., 0., 0., 0., 0.], [0.07, 0.07, 0.07, 0.07, 0.07], [-0.07, -0.07, -0.07, -0.07, -0.07]])
+	var first: Dictionary = sample_rows[0]
+	var p: Array = first.position_enu_m
+	var edge := float(Avenue.CHECKS[0][0]) - 0.80
+	sample_rows.push_front({"id": first.id, "time_s": first.time_s + 0.03, "number": 1,
+		"position_enu_m": [edge - 0.000001, p[1], p[2]]})
+	# Same scientific key across the edge; a different return ordinal
+	# keeps the later inside sample distinct. Absolute and relative rules
+	# must not accidentally use the same deduplication.
+	for witness in [[161, 1, -0.000001], [162, 1, 0.000001], [163, 2, 0.000001]]:
+		sample_rows.append({"id": witness[0], "time_s": 4.0, "number": witness[1],
+			"position_enu_m": [edge + witness[2], p[1], p[2]]})
+	var originals := []
+	for run in 2:
+		if run != 0:
+			sample_rows.reverse()
+		var immutable := var_to_bytes(sample_rows)
+		var prepared := Comparison.Density._review_with_samples(sample_rows)
+		var review := Panels._compare(prepared.in_office, prepared.cloud_unique)
+		originals.append(review.plane_counts[0])
+		if var_to_bytes(prepared.density) != var_to_bytes(Comparison.Density.review(sample_rows)) or \
+				var_to_bytes(review) != var_to_bytes(Panels.review(sample_rows)) or var_to_bytes(sample_rows) != immutable:
+			return false
+	# Reversing the two first-seen identities must actually exercise the edge.
+	return originals == [5, 7]
