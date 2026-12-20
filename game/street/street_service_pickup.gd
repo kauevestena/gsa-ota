@@ -18,9 +18,9 @@ const BED_TUB_INSET := 0.530
 
 const PICKUP_ATLAS_BANK := "res://street/parked_pickup_atlas.zst"
 const PICKUP_ATLAS_BYTES := 65535
-const PICKUP_ATLAS_PACKED_BYTES := 9728
+const PICKUP_ATLAS_PACKED_BYTES := 10271
 const PICKUP_ATLAS_SOURCE := "9a5f598799d0122d4979461b6e4fe94b5a3971402b249c6def28ed24ad433973"
-const PICKUP_ATLAS_SAMPLE := "8669e9fb7d1b05608e1333520d9930f08fede0c0b9844d6e7a317628bdc1a04f"
+const PICKUP_ATLAS_SAMPLE := "69d153477bb3c1a9cfbbe89c97fab0e266947cfc0b6f360cdc74dc888b14689d"
 
 static var _pickup_samples: Array = []
 static var _pickup_vacant_atlas: ImageTexture
@@ -105,14 +105,28 @@ static func _art_digest(data: PackedByteArray) -> String:
 
 
 static func _build_pickup_atlas_bytes(old: Image) -> PackedByteArray:
-	# Paint the vacant dash and wheel into the previously unused front
-	# cell on this model. Do not alter the adjacent rear or side cells.
+	# The pickup alone uses a molded center-slider in the rear pane.
+	# Keep the old tint around it, the adjacent side panes and the lower rims.
 	var work := old.duplicate() as Image
 	work.clear_mipmaps()
 	for y in Glass.CELL_SIZE:
 		for x in Glass.CELL_SIZE:
 			var uv := (Vector2(x,y) + Vector2.ONE * 0.5) / Glass.CELL_SIZE
 			work.set_pixel(x,y, Glass._color(Glass.Pane.FRONT, uv, true, true))
+	# Two rubber channels frame the fixed center slider. Set the tone
+	# on the existing pane so the cab remains one opaque mesh.
+	for y in range(3, 29):
+		var strength := smoothstep(2.0, 5.0, y) * (1.0 - smoothstep(25.0, 30.0, y))
+		for rail in [41, 54]:
+			for x in range(rail - 1, rail + 2):
+				var base := work.get_pixel(x, y)
+				var tint := Color("#293735") if x == rail else Color("#6d776b")
+				var amount := 0.92 if x == rail else 0.61
+				work.set_pixel(x, y, base.lerp(tint, strength * amount))
+		var latch := work.get_pixel(48, y)
+		if y == 19 or y == 20:
+			for dx in range(-1, 3):
+				work.set_pixel(48 + dx, y, latch.lerp(Color("#515e55"), 0.63))
 	# Stamped fleet-steel rim with four broad recesses and an outer lip.
 	# Only this parked vehicle uses the new rim tile.
 	for y in range(68, 124):
@@ -129,6 +143,12 @@ static func _build_pickup_atlas_bytes(old: Image) -> PackedByteArray:
 		for y in size:
 			# Leave an original texel before the rear pane at each level.
 			for byte in (size - 1) * 3:
+				var at := offset + y * width * 3 + byte
+				original[at] = layer[at]
+		# Copy just the rear pane interior as an independent patch with
+		# an untouched gutter on each side and the old coarse atlas.
+		for y in size:
+			for byte in range((ceili(36.0 / (1 << mip))) * 3, (60 >> mip) * 3):
 				var at := offset + y * width * 3 + byte
 				original[at] = layer[at]
 		# Preserve bytes outside the rim tile, including mixed coarse

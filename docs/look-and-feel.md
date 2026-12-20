@@ -210,3 +210,5 @@ Shade the moving delivery van’s four wheel openings at the original curved cut
 Seat the parked Depot panel van’s existing sealed-beam lenses in a graphite rubber surround. Keep the lenses unlit and slightly proud of the gasket, with four faces in the original opaque surface and all new trim behind the foremost bumper. Leave body bounds, parking collision, wipers, rear door finish, and the survey route unchanged.
 
 Give the quilted resident’s lower front two slanted cloth handwarmer pocket openings. Keep the light folded lips and darker interiors on the existing atlas, beside the original zip and above the hem. Keep the moving shoulders, untouched rear baffles, skin, and planted-foot motion unchanged.
+
+Divide the parked service pickup’s original rear glass into a closed center slider and its side panes. Paint the two rubber tracks and small latch in the pickup-only atlas, without adding an interaction, material, or geometry. Keep the front and side glazing, bed, load guard, and parking clearance unchanged.
