@@ -99,13 +99,23 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 	for y in range(18, 75, 4):
 		_block(img, 2, y, 1, 2, crease)
 	if surveyor:
-		# A utility pocket straddles the outside seam, below the jacket.
-		for x in [0, 58]:
-			_block(img, x, 22, 6, 18, base.darkened(0.20))
-			_block(img, x, 22, 6, 3, base.lightened(0.25))
-			_block(img, x, 38, 6, 2, shade)
-		_block(img, 0, 34, 3, 2, shade)
-		_block(img, 61, 34, 3, 2, shade)
+		# The gusset turns around the leg, so the pocket still reads from
+		# the ordinary rear walking camera. Fold the lower corners into
+		# a stitched edge rather than painting two floating rectangles.
+		for y in range(22, 42):
+			var hem := maxi(0, y - 38)
+			var width := 13 - hem
+			for dx in range(-width, width):
+				var x := posmod(dx, 64)
+				var bevel := dx == -width or dx == width - 1
+				var value := img.get_pixel(x, y).lerp(base.darkened(0.20), 0.64)
+				if bevel or y >= 40:
+					value = value.lerp(shade, 0.75)
+				elif y < 25 and not (y == 22 and absi(dx) > 9):
+					value = base.lightened(0.38 if y == 23 else 0.14)
+				elif y == 26:
+					value = value.lerp(shade, 0.66)
+				img.set_pixel(x, y, value)
 	else:
 		match look:
 			0:
@@ -324,8 +334,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210)}
 const WALKWEAR_RAW_SIZE := 166540
-const WALKWEAR_PACKED_SIZE := 30250
-const WALKWEAR_SHA256 := "cd94806a5d53fd4e34fe1381b33ccf12d169083ab010fda78562eacb7ca2e4a2"
+const WALKWEAR_PACKED_SIZE := 30612
+const WALKWEAR_SHA256 := "fbc165e8356f3d79dee4901986fb57123d78b47d316cea22a82a826fda68b898"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 
