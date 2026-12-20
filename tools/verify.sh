@@ -84,6 +84,9 @@ grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_REPLAY_PASS 61/64 and 60/64 original-rule sta
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"
+run hist-11-calendar-window.log "$godot" --headless --path "$root/game" --script res://tests/hist_11_calendar_window_smoke.gd
+grep -Fxq 'GSA_OTA_HIST11_CALENDAR_WINDOW_PASS 8' "$evidence/hist-11-calendar-window.log"
+grep -Fxq 'GSA_OTA_HIST11_CALENDAR_PRACTICE_PASS' "$evidence/hist-11-calendar-window.log"
 run hist-10-works-geometry.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_geometry_smoke.gd
 run hist-10-works-office-panels.log "$godot" --headless --path "$root/game" --script res://tests/hist_10_works_office_panels_smoke.gd
 grep -Fxq "GSA_OTA_HIST10_WORKS_GEOMETRY_PASS 14" "$evidence/hist-10-works-geometry.log"

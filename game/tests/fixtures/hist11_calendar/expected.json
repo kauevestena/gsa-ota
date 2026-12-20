@@ -1,0 +1,13 @@
+{
+  "suite": "hist-11-calendar-window/0.1.0",
+  "cases": {
+    "one-second-before-due": {"window": "on_time", "late_coords_fraction": 0},
+    "exactly-due": {"window": "on_time", "late_coords_fraction": 0},
+    "one-second-late": {"window": "late", "late_coords_fraction": 0.000013888888888888889},
+    "half-hour-late": {"window": "late", "late_coords_fraction": 0.025},
+    "one-hour-late": {"window": "late", "late_coords_fraction": 0.05},
+    "exactly-at-expiry-boundary": {"window": "late", "late_coords_fraction": 0.3},
+    "one-second-past-expiry": {"window": "expired", "late_coords_fraction": null},
+    "same-offset-on-another-day": {"window": "late", "late_coords_fraction": 0.05}
+  }
+}

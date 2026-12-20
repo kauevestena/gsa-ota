@@ -629,6 +629,16 @@ jobs:
           python -m pip install -r shared-spec/requirements.txt
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 470ba5ed5f528b06a6f31c08654789e973e2d462
+          path: shared-finale-calendar-window
+      - name: Match the Great Survey window to the shared calendar fixture
+        run: |
+          for fixture in inputs expected; do
+            cmp "game/tests/fixtures/hist11_calendar/$fixture.json" "shared-finale-calendar-window/fixtures/hist-11-calendar-window/0.1.0/$fixture.json"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kauevestena/gsa-spec
