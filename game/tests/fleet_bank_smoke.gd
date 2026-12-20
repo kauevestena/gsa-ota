@@ -70,6 +70,10 @@ func _initialize() -> void:
 		_fail("The parked estate needs four inset, painted hub dishes on the existing rim triangles")
 		return
 	print("GSA_OTA_PARKED_WAGON_DISH_PASS")
+	if not _estate_rub_moulding(rows[depot]):
+		_fail("The wagon needs its satin cap on the two flank strips only")
+		return
+	print("GSA_OTA_PARKED_WAGON_SATIN_STRIPS_PASS 4")
 	if not _depot_wagon_bonnet(rows[depot], depot[1]):
 		_fail("The parked estate needs one smoothly shaded bonnet with its original crown and painted edge")
 		return
@@ -148,6 +152,39 @@ func _delivery_rear_press(arrays: Array, body: Color) -> bool:
 		hits[side] += int(is_return)
 		lowers[side] += int(is_lower)
 	return hits == Vector2i(9, 9) and lowers == Vector2i(3, 3)
+
+
+func _estate_rub_moulding(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var scoped := Vector2i.ZERO
+	var lights := Vector2i.ZERO
+	for i in range(0, faces.size(), 3):
+		var hits := 0
+		var caps := 0
+		var side := 0
+		for j in 3:
+			var k := faces[i + j]
+			var light := colors[k].is_equal_approx(Color("#a39b74"))
+			if not light and not colors[k].is_equal_approx(Color("#45443b")):
+				continue
+			var at := vertices[k]
+			if absf(at.x) < 0.875 or absf(at.x) > 0.89 or absf(at.z) > 0.831 \
+					or at.y < 0.07 or at.y > 0.161 or uvs[k] != Art.Glass.SOLID_UV:
+				return false
+			if light and at.y < 0.15 or not light and at.y > 0.08:
+				return false
+			side = int(at.x > 0.0)
+			hits += 1
+			caps += int(light)
+		if hits > 0:
+			if hits != 3 or caps < 1 or caps > 2:
+				return false
+			scoped[side] += 1
+			lights[side] += caps
+	return scoped == Vector2i(2, 2) and lights == Vector2i(3, 3)
 
 
 func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:
