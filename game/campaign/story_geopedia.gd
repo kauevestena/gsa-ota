@@ -100,6 +100,9 @@ const STRINGS := [
 		["Geodesy FM · Professor Helena",
 			"Glass-fronted buildings can reflect GNSS signals. In turns, account for the calibrated separation between the antenna and camera.",
 			"A confirmed stop can give the filter a zero-velocity observation. A traffic light alone does not prove a stop."],
+		["Gimbalina’s Park Sprint",
+			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
+			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -136,6 +139,9 @@ const STRINGS := [
 		["Geodésia FM · Professora Helena",
 			"Prédios envidraçados podem refletir sinais GNSS. Nas curvas, considere a separação calibrada entre a antena e a câmera.",
 			"Uma parada confirmada pode fornecer uma observação de velocidade zero ao filtro. O semáforo sozinho não comprova a parada."],
+		["Desafio da Gimbalina",
+			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
+			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
