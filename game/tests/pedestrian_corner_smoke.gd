@@ -123,6 +123,8 @@ func _run() -> void:
 	if DisplayServer.get_name() == "headless":
 		if not await _verify_corner_waits(walker, resident) or not _verify_corner_bank(walker, resident):
 			return
+	if not _verify_corner_support_blend(resident):
+		return
 	print("GSA_OTA_RESIDENT_CORNER_PASS")
 	quit()
 
@@ -286,3 +288,65 @@ func _take_leg(key: Key, ticks: int) -> void:
 	for frame in ticks:
 		await physics_frame
 	_key(key, false)
+
+
+
+func _verify_corner_support_blend(resident: Pedestrian) -> bool:
+	var avatar: StreetHuman = resident._avatar
+	var old_elapsed := resident._elapsed
+	var checked := 0
+	for index in resident._legs.size():
+		var leg = resident._legs[index]
+		if leg.corner_radius <= 0.0:
+			continue
+		var frame: Transform3D = resident.get_parent_node_3d().global_transform
+		var first := (resident.variant + index) % 2
+		var previous := 0.0
+		var earlier := 0.0
+		var maximum_kink := 0.0
+		for sample in range(ceili(leg.turn_time * 120.0)):
+			var dt := sample / 120.0
+			var pivot: float = dt / leg.turn_time
+			resident._sample_pose(leg.starts_at + leg.travel_time + dt)
+			var drop := -avatar._leg_rig.position.y
+			if sample >= 2:
+				maximum_kink = maxf(maximum_kink, absf(drop - 2.0 * previous + earlier))
+			earlier = previous
+			previous = drop
+			var step := mini(floori(pivot * 3.0), 2)
+			var cycle := pivot * 3.0 - step
+			var advance := smoothstep(0.0, 1.0, cycle)
+			var degrees := [0.0, 0.0]
+			match step:
+				0:
+					degrees[first] = 0.5 * advance
+				1:
+					degrees[first] = 0.5
+					degrees[1 - first] = advance
+				2:
+					degrees[first] = 0.5 + 0.5 * advance
+					degrees[1 - first] = 1.0
+			for side in 2:
+				var path_fraction: float = degrees[side]
+				var turn := Basis(Vector3.UP, leg.heading + leg.turn_angle * path_fraction)
+				var hip := avatar._hips[side].position
+				var swing_side := 1 - first if step == 1 else first
+				var swing_lift: float = 0.066 * pow(sin(PI * cycle), 2.0) if side == swing_side else 0.0
+				var mark := Vector3(hip.x, StreetHuman.SOLE_HEIGHT + swing_lift, hip.z)
+				var center: Vector3 = _reference_turn_point(leg, path_fraction)
+				var target: Vector3 = frame * (center + turn * (mark * avatar.scale.x))
+				# Do not trade planted contact or the swing arc for smoother hips.
+				if avatar._ankles[side].global_position.distance_to(target) > 0.00003:
+					_fail("Curved-turn blend disturbed the authored ankle anchor.")
+					return false
+		var limit := 0.0015 if leg.turn_angle > 0.0 else 0.0042
+		if maximum_kink > limit:
+			_fail("Curved-turn pelvis still snaps between reach constraints.")
+			return false
+		checked += 1
+	resident._sample_pose(old_elapsed)
+	if checked != 2:
+		_fail("The curved-turn blend needs both travel directions.")
+		return false
+	print("GSA_OTA_TRACK_CORNER_SUPPORT_BLEND_PASS 2")
+	return true

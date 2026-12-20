@@ -1717,13 +1717,26 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	_fit_ankle(side)
 
 
-func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float) -> void:
+# Upper envelope of the reach constraints. A plain max switches slope
+# when the other leg starts limiting reach. The short blend rounds that
+# corner without ever asking either leg to reach farther.
+func _turn_drop_max(a: float, b: float, width: float) -> float:
+	var larger := maxf(a, b)
+	if width <= 0.0 or is_inf(larger):
+		return larger
+	var overlap := maxf(0.0, width - absf(a - b))
+	return larger + overlap * overlap / (4.0 * width)
+
+
+func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float,
+		curved := false) -> void:
 	_tail_step = Vector2.ZERO
 	var turn_weight := sin(PI * phase)
 	_swing_upper_body(0.0, 0.0)
 	_leg_rig.transform = Transform3D.IDENTITY
-	var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
-	drop = maxf(drop, 0.026 * turn_weight)
+	var width := 0.030 * turn_weight * turn_weight if curved else 0.0
+	var drop := _turn_drop_max(jog_support_drop(0, left), jog_support_drop(1, right), width)
+	drop = _turn_drop_max(drop, 0.026 * turn_weight, width)
 	_leg_rig.position.y = -drop
 	_body.position.y = -drop
 	# Bring the chest over the planted shoe and let the other arm trail.
