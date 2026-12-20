@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 683200
-const FLEET_BANK_PACKED_SIZE := 54805
-const FLEET_BANK_SHA256 := "8e72f0197ddb3acba57b17dd90c08eada6714412dc8ea7a6518cf7692c16ae7e"
+const FLEET_BANK_RAW_SIZE := 683920
+const FLEET_BANK_PACKED_SIZE := 54960
+const FLEET_BANK_SHA256 := "993502647fc3d1939eae680cc7f3a5e6862d8cc6fe0a56a0a71789e73387da81"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -832,6 +832,8 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
+			if parked_wagon and edge == 2:
+				_estate_rear_wiper(a, d)
 			if not hatch and not wagon and edge == 0:
 				_sedan_cowl_wipers(a, d)
 
@@ -862,6 +864,17 @@ func _compact_rear_wiper(bottom: Vector3, top: Vector3) -> void:
 		rail, gasket, 0.010, Color("#252c29"))
 	_compact_wiper_strip(Vector2(-0.169, 0.407) + offset, Vector2(0.252, 0.435) + offset, 0.006,
 		rail, gasket, 0.012, Color("#585d54"))
+
+
+func _estate_rear_wiper(bottom: Vector3, top: Vector3) -> void:
+	# The parked long-roof car has one low rear blade across the liftgate.
+	# Stay inside the glass and original body envelope, with no fixture node.
+	var rail := Vector2(bottom.y, bottom.z)
+	var gasket := Vector2(top.y, top.z)
+	_compact_wiper_strip(Vector2(0.267, 0.329), Vector2(0.128, 0.433), 0.027,
+		rail, gasket, 0.008, Color("#4b4a43"))
+	_compact_wiper_strip(Vector2(-0.345, 0.417), Vector2(0.193, 0.436), 0.034,
+		rail, gasket, 0.010, Color("#272b28"))
 
 
 func _compact_wiper_strip(a: Vector2, b: Vector2, width: float, rail: Vector2, gasket: Vector2,
