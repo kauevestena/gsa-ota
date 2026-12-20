@@ -47,9 +47,14 @@ void vertex() {
 	bool compact_heater = NORMAL.z > 0.75 && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
 		(abs(VERTEX.y - 0.3342) < 0.0001 && abs(VERTEX.z - 1.6472) < 0.0001) ||
 		(abs(VERTEX.y - 0.69679) < 0.0001 && abs(VERTEX.z - 1.3643) < 0.0001));
+	// Only the two forward-facing triangles of the original compact bumper belt.
+	bool compact_plate = NORMAL.z < -0.999 && abs(abs(VERTEX.x) - 0.576) < 0.0001 &&
+		abs(VERTEX.z + 1.888) < 0.0001 &&
+		(abs(VERTEX.y + 0.129) < 0.0001 || abs(VERTEX.y + 0.075) < 0.0001);
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
 		(radiator ? vec4(VERTEX, 2.0) : (sedan_grille ? vec4(VERTEX, 1.50) :
-		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : 0.0))));
+		(compact_plate ? vec4(VERTEX, 1.125) :
+		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : 0.0)))));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -181,6 +186,20 @@ void fragment() {
 		surface_color += 0.57 * end * edge * steel;
 	}
 	ALBEDO = COLOR.rgb * surface_color;
+	if (!cargo_live_role && abs(cargo_original.w - 1.125) < 0.003) {
+		vec2 at = cargo_original.xy - vec2(0.0, -0.102);
+		vec2 aa = clamp(fwidth(at), vec2(0.001), vec2(0.04, 0.016));
+		vec2 d = abs(at);
+		float pocket = (1.0 - smoothstep(0.172-aa.x, 0.172+aa.x,d.x)) *
+			(1.0 - smoothstep(0.023-aa.y, 0.023+aa.y,d.y));
+		float plate = (1.0 - smoothstep(0.145-aa.x, 0.145+aa.x,d.x)) *
+			(1.0 - smoothstep(0.017-aa.y, 0.017+aa.y,d.y));
+		float marks = (1.0 - smoothstep(0.092-aa.x, 0.092+aa.x,d.x)) *
+			(1.0 - smoothstep(0.003,0.003+aa.y,d.y));
+		vec3 base_plate = OUTPUT_IS_SRGB ? vec3(0.66,0.64,0.58) : vec3(0.393,0.367,0.296);
+		ALBEDO = mix(ALBEDO * (1.0 - 0.36*pocket), base_plate * (1.0 - 0.53*marks), plate);
+	}
+
 	if (parked_estate_rear && cargo_original.w > 1.99) {
 		// Weathered vertical ribs; at oblique or distant views the
 		// antialiasing blends the fins down to black plastic.
