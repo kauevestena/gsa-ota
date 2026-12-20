@@ -83,6 +83,11 @@ const EXIT_TRANSFER := 0.98
 const EXIT_STAND := 1.26
 const EXIT_LATCHED := 1.53
 
+# The visible rounded speed often persists for several physics ticks.
+var _hud_speed_kmh := -1
+var _hud_speed_text := ""
+@onready var _controls_label: Label = $HUD/Controls
+@onready var _driving_label: Label = $HUD/Driving
 @onready var _walker: Walker = $Walker
 @onready var _car: SurveyCar = $SurveyCar
 
@@ -705,7 +710,11 @@ func _physics_process(delta: float) -> void:
 		if _boarding_blocked_hint > 0.0:
 			driving_text = "Both doors are blocked."
 		else:
-			driving_text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+			var speed_kmh := roundi(absf(_car.speed) * 3.6)
+			if speed_kmh != _hud_speed_kmh:
+				_hud_speed_kmh = speed_kmh
+				_hud_speed_text = "E  Exit at a stop   ·   %d km/h" % speed_kmh
+			driving_text = _hud_speed_text
 	else:
 		controls_text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
 		if _boarding_side >= 0:
@@ -714,10 +723,10 @@ func _physics_process(delta: float) -> void:
 			driving_text = "Door blocked. Try the other side."
 		else:
 			driving_text = "E  Enter survey car" if _can_enter_car() else ""
-	if $HUD/Controls.text != controls_text:
-		$HUD/Controls.text = controls_text
-	if $HUD/Driving.text != driving_text:
-		$HUD/Driving.text = driving_text
+	if _controls_label.text != controls_text:
+		_controls_label.text = controls_text
+	if _driving_label.text != driving_text:
+		_driving_label.text = driving_text
 
 
 func _can_enter_car() -> bool:
