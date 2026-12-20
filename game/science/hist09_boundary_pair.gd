@@ -27,6 +27,18 @@ static func reduce_shot(site_id: String, stations: Array, shot: Dictionary) -> V
 		ground[2] + 1.45 + float(slope) * sin(float(elevation))]
 
 
+static func review_raw(site_id: String, published: Array, stations: Array, raw_shots: Array) -> Dictionary:
+	var occupations: Array = []
+	for raw: Variant in raw_shots:
+		if not raw is Dictionary:
+			continue
+		var reduced: Variant = reduce_shot(site_id, stations, raw)
+		if reduced != null:
+			occupations.append({"station": "A" if raw.station_index == 0 else "B",
+				"tick": raw.physics_tick, "point_enu_m": reduced})
+	return review(published, occupations)
+
+
 static func review(published: Array, occupations: Array) -> Dictionary:
 	if not _finite_point(published):
 		return {}

@@ -1314,11 +1314,37 @@ func _verify_serra_practice(close: Key) -> bool:
 		if root.get_texture().get_image().save_png(layout_capture) != OK:
 			_fail("Could not capture original Serra layout")
 			return false
+	await _tap(KEY_TAB)
+	if not fields.get_node("Reference/Office").has_focus():
+		_fail("Raw-to-Office practice must be keyboard reachable")
+		return false
+	var witnesses := [["0.04 m · Horizontal offset: 2.00 m", "displacement confirmed"],
+		["0.10 m · Horizontal offset: 2.00 m", "Reoccupy"], ["1.40 m", "below 1.50 m"],
+		["Station B is missing", "cannot confirm movement"]]
+	for i in witnesses.size():
+		await _tap(KEY_ENTER)
+		var review: String = fields.get_node("Review").text
+		if not review.contains(witnesses[i][0]) or not review.contains(witnesses[i][1]) \
+				or not review.contains("501345 / 7401655 / 128.700"):
+			_fail("Raw-to-Office witness or immutable reference changed")
+			return false
+		for node: Control in fields.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Raw-to-Office result clipped: " + str(node.name))
+				return false
+		var raw_capture := OS.get_environment("GSA_OTA_SERRA_RAW_OFFICE_CAPTURE")
+		if i == 0 and not raw_capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(raw_capture) != OK:
+				_fail("Could not capture the raw-to-Office result")
+				return false
+	await _tap(KEY_TAB, true)
 	await _tap(KEY_TAB, true)
 	if not fields.get_node("Actions/Back").has_focus():
 		_fail("Keyboard must return to Back from the reference button")
 		return false
 	print("GSA_OTA_HIST09_ORIGINAL_LAYOUT_PRACTICE_PASS")
+	print("GSA_OTA_HIST09_RAW_OFFICE_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus() \
 			or before_files != DirAccess.get_files_at("user://") or before_dirs != DirAccess.get_directories_at("user://"):
