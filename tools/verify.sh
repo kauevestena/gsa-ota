@@ -58,6 +58,7 @@ run park-sprint-keyboard.log env XDG_DATA_HOME="$park_runtime/data" XDG_CONFIG_H
 grep -Fxq 'GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS 10' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_RESULTS_IDLE_LIFECYCLE_PASS 2' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_UNTIMED_START_IDLE_PASS' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_MISSED_CROSSING_READOUT_PASS' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_SPRINT_BEST_TIME_PASS' "$evidence/park-sprint-keyboard.log"
 mkdir -p "$park_runtime/records-witness"
