@@ -1,0 +1,110 @@
+{
+  "suite": "hist-08-original-polar-office/0.1.0",
+  "georeferenced": [
+    {
+      "id": 17408,
+      "label": "A",
+      "position_enu_m": [
+        501350.05,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.699999988079071,
+      "number": 1,
+      "rain": true
+    },
+    {
+      "id": 17409,
+      "label": "B",
+      "position_enu_m": [
+        501349.85,
+        7400836,
+        99.665
+      ],
+      "intensity": 0.15000000596046448,
+      "number": 1,
+      "rain": false
+    },
+    {
+      "id": 17410,
+      "label": "C",
+      "position_enu_m": [
+        501349.65,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.15000000596046448,
+      "number": 1,
+      "rain": false
+    },
+    {
+      "id": 17411,
+      "label": "D",
+      "position_enu_m": [
+        501351,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.699999988079071,
+      "number": 1,
+      "rain": true
+    },
+    {
+      "id": 17412,
+      "label": "E",
+      "position_enu_m": [
+        501351.2,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.699999988079071,
+      "number": 1,
+      "rain": false
+    },
+    {
+      "id": 17413,
+      "label": "F",
+      "position_enu_m": [
+        501351.4,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.23999999463558197,
+      "number": 1,
+      "rain": false
+    },
+    {
+      "id": 17414,
+      "label": "G",
+      "position_enu_m": [
+        501352.4,
+        7400836,
+        99.65
+      ],
+      "intensity": 0.699999988079071,
+      "number": 1,
+      "rain": true
+    }
+  ],
+  "review": {
+    "unfiltered": {
+      "recipe_removed": 0,
+      "office_labels": [
+        "A",
+        "D",
+        "E",
+        "F",
+        "G"
+      ]
+    },
+    "filtered": {
+      "recipe_removed": 3,
+      "office_labels": [
+        "A",
+        "D",
+        "E",
+        "F"
+      ]
+    }
+  }
+}

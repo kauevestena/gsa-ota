@@ -1,0 +1,76 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_08_original_polar_practice.gd" id="1"]
+
+[node name="NightOfRainRecordedOffice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+back_path = "res://campaign/hist_08_range_practice.tscn"
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(730, 0)
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 27
+text = "HIST-08 · Night of Rain · Recorded returns"
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+text = "Synthetic recorded slice · No live scan or Office submission"
+
+[node name="Method" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Eight station ranges recover the pose. The recorded, tilted mount converts seven LiDAR returns into East, North and Up."
+
+[node name="Recipes" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Off" type="Button" parent="Center/Content/Recipes"]
+layout_mode = 2
+text = "Compare with recipe off"
+
+[node name="On" type="Button" parent="Center/Content/Recipes"]
+layout_mode = 2
+text = "Compare with recipe on"
+
+[node name="Result" type="Label" parent="Center/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 49)
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="Explanation" type="Label" parent="Center/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
+autowrap_mode = 3
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Both reviews use the same raw returns. Nothing is saved, submitted, or awarded."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to the station-range exercise"

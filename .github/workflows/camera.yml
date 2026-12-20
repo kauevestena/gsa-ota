@@ -746,6 +746,25 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGE_REPLAY_PASS 6' evidence/hist-08-original-ranges.log
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGES_PRACTICE_PASS' evidence/hist-08-original-ranges.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-ranges.log
+      - name: Checkout original measured rain return replay
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 34eb0ca4650ce3c96b473c40e8ae6e384af7491a
+          path: shared-rain-polar-office
+          sparse-checkout: fixtures/hist-08-original-polar-office
+          persist-credentials: false
+      - name: Verify original recorded Night of Rain Office review
+        shell: bash
+        run: |
+          set -euo pipefail
+          for fixture in inputs expected; do
+            cmp "game/tests/fixtures/hist08_polar_office/$fixture.json" "shared-rain-polar-office/fixtures/hist-08-original-polar-office/0.1.0/$fixture.json"
+          done
+          "$GODOT" --headless --path game --script res://tests/hist08_original_polar_office_smoke.gd 2>&1 | tee evidence/hist-08-original-polar-office.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_OFFICE_PASS 7' evidence/hist-08-original-polar-office.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_PRACTICE_PASS' evidence/hist-08-original-polar-office.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-polar-office.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash

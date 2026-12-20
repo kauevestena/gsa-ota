@@ -64,6 +64,11 @@ layout_mode = 2
 autowrap_mode = 3
 text = "Range origins are not upload pads. The recovered-position envelope is not the driving lane or the Office crop."
 
+[node name="RainPolar" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Replay those steps with recorded LiDAR returns"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
