@@ -73,5 +73,58 @@ func _initialize() -> void:
 		push_error("Invalid HIST-08 evidence must not produce a report")
 		quit(1)
 		return
+	if not _compare_neighbor_order():
+		push_error("Indexed rain review did not match brute-force exact ordered IDs")
+		quit(1)
+		return
+	print("GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128")
 	print("GSA_OTA_HIST08_RAIN_RECIPE_PASS %d" % checked)
 	quit()
+
+# Independent direct-neighbor oracle. Generate in cell units so same-cell
+# corners, adjacent cells, and the large-index fallback all get exercised.
+func _compare_neighbor_order() -> bool:
+	var random := RandomNumberGenerator.new()
+	random.seed = 117305
+	for transfer: float in [-7400836.0, 0.0, 7400836.0, 8.1e11]:
+		for case in 32:
+			var raw: Array = []
+			var root := transfer + (case % 4) * 0.45
+			for j in 28:
+				var p := [root + random.randi_range(-3,3) * 0.225 + random.randf_range(-0.01,0.01),
+					-root + random.randi_range(-3,3) * 0.225 + random.randf_range(-0.01,0.01),
+					99.65 + random.randi_range(-2,2) * 0.225]
+				raw.append({"id": "row-%d" % j, "position_enu_m": p,
+					"intensity": [0.17, 0.23999997973442078, 0.23999999463558197, 0.8][j % 4],
+					"hidden_rain": j % 5 == 0})
+			if case % 2 == 1:
+				raw.reverse()
+			var low := [root - 0.40, -root - 0.40, 99.25]
+			var high := [root + 0.40, -root + 0.40, 100.05]
+			var retained: Array[String] = []
+			var derived: Array[String] = []
+			for j in raw.size():
+				if PackedFloat32Array([raw[j].intensity])[0] < 0.23999999463558197:
+					continue
+				var n := 0
+				var p: Array = raw[j].position_enu_m
+				for k in raw.size():
+					if j == k:
+						continue
+					var q: Array = raw[k].position_enu_m
+					var e: float = p[0] - q[0]
+					var north: float = p[1] - q[1]
+					var u: float = p[2] - q[2]
+					if e * e + north * north + u * u <= 0.45 * 0.45 + 1e-12:
+						n += 1
+				if n >= 2:
+					retained.append(raw[j].id)
+					if p[0] >= low[0] and p[0] <= high[0] and p[1] >= low[1] and p[1] <= high[1] \
+							and p[2] >= low[2] and p[2] <= high[2]:
+						derived.append(raw[j].id)
+			var untouched := var_to_bytes(raw)
+			var actual := Filter.review(raw, low, high, true)
+			if actual.get("retained_ids") != retained or actual.get("derived_ids") != derived \
+					or actual.get("removed_by_recipe") != raw.size() - retained.size() or var_to_bytes(raw) != untouched:
+				return false
+	return true
