@@ -121,6 +121,7 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 			0:
 				_pocket(img, 9, 10, 14, 15, shade, crease)
 				_block(img, 13, 21, 7, 1, crease)
+				_worn_denim_break(img)
 			1:
 				_block(img, 47, 18, 1, 54, crease)
 				_block(img, 48, 20, 1, 52, shade)
@@ -138,6 +139,25 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
 	return img
+
+
+static func _worn_denim_break(img: Image) -> void:
+	# A broad compression fold just above the old work jeans' cuff.
+	# High on the outer shin, low on the inner shin, tapering before
+	# the seam. This is pigment only; the leg silhouette does not change.
+	for y in range(50, 72):
+		for x in range(5, 60):
+			var front_panel := x >= 32
+			var cross := float(x - (48 if front_panel else 16))
+			var spread := 1.0 - smoothstep(6.0, 13.0, absf(cross))
+			if spread < 0.001:
+				continue
+			var fold := (62.5 if front_panel else 59.0) + cross * (0.26 if front_panel else -0.27)
+			var depth := float(y) - fold
+			var ridge := 1.0 - smoothstep(0.65, 4.3, absf(depth + 2.8))
+			var under := 1.0 - smoothstep(0.40, 3.4, absf(depth - 1.1))
+			var grain := img.get_pixel(x, y)
+			img.set_pixel(x, y, grain.lightened(ridge * spread * 0.16).darkened(under * spread * 0.25))
 
 
 static func _dock_knee_fold(img: Image) -> void:
@@ -334,8 +354,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210)}
 const WALKWEAR_RAW_SIZE := 166540
-const WALKWEAR_PACKED_SIZE := 30612
-const WALKWEAR_SHA256 := "fbc165e8356f3d79dee4901986fb57123d78b47d316cea22a82a826fda68b898"
+const WALKWEAR_PACKED_SIZE := 32017
+const WALKWEAR_SHA256 := "778b7bd7352f40526a8cce0ac654961d9034fb0bbb4996627f45c65d1e0fb769"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 
