@@ -74,8 +74,15 @@ text = "Reduce one reading"
 layout_mode = 2
 text = "Back to regional notes"
 
+[node name="Reference" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Next" type="Button" parent="Center/Content/Reference"]
+layout_mode = 2
+text = "Browse original marks and pads"
+
 [node name="Review" type="Label" parent="Center/Content"]
-custom_minimum_size = Vector2(0, 64)
+custom_minimum_size = Vector2(0, 98)
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 autowrap_mode = 3

@@ -1,7 +1,11 @@
 extends Control
 ## Optional original Office calculation lesson; no save, rank or mission hooks.
 const Boundary = preload("res://science/hist09_boundary_pair.gd")
+const Layout = preload("res://campaign/hist_09_serra_layout.gd")
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
+
+
+var _layout_index := -1
 
 
 func _ready() -> void:
@@ -10,6 +14,7 @@ func _ready() -> void:
 	content.get_node("Actions/Recheck").pressed.connect(_compare.bind(0.05))
 	content.get_node("Actions/Shot").pressed.connect(_reduce_shot)
 	content.get_node("Actions/Back").pressed.connect(_leave)
+	content.get_node("Reference/Next").pressed.connect(_browse_layout)
 	content.get_node("Actions/Agree").grab_focus()
 
 
@@ -31,6 +36,23 @@ func _reduce_shot() -> void:
 	})
 	$Center/Content/Review.text = "Station A (100, 200, 50) m: a horizontal 6 m shot at azimuth zero points east.\n" + \
 		"With the 1.45 m instrument height, ENU = (%.2f, %.2f, %.2f) m. One reading cannot confirm movement." % point
+
+
+func _browse_layout() -> void:
+	_layout_index = (_layout_index + 1) % (Layout.SITES.size() + 1)
+	if _layout_index == Layout.SITES.size():
+		$Center/Content/Review.text = "Original upload pads (ground, E/N/U metres)\n" + \
+			"West: %s   East: %s\nUploads are not observations or evidence of movement." % [
+				_enu(Layout.UPLOAD_PAD_GROUND[0]), _enu(Layout.UPLOAD_PAD_GROUND[1])]
+		return
+	var site: Array = Layout.SITES[_layout_index]
+	$Center/Content/Review.text = "Original mark %02d · historical reference only (E/N/U metres)\n" % (_layout_index + 1) + \
+		"Published prism: %s\nA ground: %s   B ground: %s\nAdd 1.45 m to occupied ground for instrument elevation." % [
+			_enu(site[0]), _enu(site[1]), _enu(site[2])]
+
+
+func _enu(point: Array) -> String:
+	return "%.0f / %.0f / %.3f" % point
 
 
 func _unhandled_input(event: InputEvent) -> void:
