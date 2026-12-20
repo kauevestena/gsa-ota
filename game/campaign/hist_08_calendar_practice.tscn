@@ -40,6 +40,10 @@ layout_mode = 2
 autowrap_mode = 3
 theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
 
+[node name="Weather" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+
 [node name="NoCredit" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3

@@ -1,0 +1,21 @@
+{
+  "suite": "hist-08-rain-weather/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "clock": "in_game_calendar_seconds",
+  "start_hour": 21,
+  "forced_intensity": 0.8,
+  "toggle_intensity_when_wet": 0.75,
+  "acceptance": [
+    {"id": "before-21", "before_s": 75599, "accepted_s": 75600},
+    {"id": "exactly-21", "before_s": 75600, "accepted_s": 75600},
+    {"id": "one-second-after-21", "before_s": 75601, "accepted_s": 162000},
+    {"id": "second-day-after-midnight", "before_s": 86400, "accepted_s": 162000}
+  ],
+  "manual_weather": [
+    {"id": "rain-locked-in-field", "mission": "HIST-08", "active": true, "now_s": 86400, "expiry_s": 102600, "was_raining": true, "old_intensity": 0.8, "locked": true, "raining": true, "intensity": 0.8},
+    {"id": "rain-locked-at-expiry", "mission": "HIST-08", "active": true, "now_s": 102600, "expiry_s": 102600, "was_raining": true, "old_intensity": 0.8, "locked": true, "raining": true, "intensity": 0.8},
+    {"id": "after-expiry-rain-may-be-turned-off", "mission": "HIST-08", "active": true, "now_s": 102601, "expiry_s": 102600, "was_raining": true, "old_intensity": 0.8, "locked": false, "raining": false, "intensity": 0.0},
+    {"id": "inactive-rain-mission-does-not-lock-switch", "mission": "HIST-08", "active": false, "now_s": 97200, "expiry_s": 102600, "was_raining": false, "old_intensity": 0.0, "locked": false, "raining": true, "intensity": 0.75},
+    {"id": "other-mission-does-not-lock-switch", "mission": "HIST-02", "active": true, "now_s": 86400, "expiry_s": 102600, "was_raining": true, "old_intensity": 0.8, "locked": false, "raining": false, "intensity": 0.0}
+  ]
+}
