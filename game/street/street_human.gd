@@ -1652,18 +1652,18 @@ func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	return _show_cut_display_pose(side, target, false)
 
 
-func show_cut_releasing_shoe(side: int, pose: Transform3D) -> bool:
-	return _show_cut_display_pose(side, pose, true)
+func show_cut_releasing_shoe(side: int, pose: Transform3D, lateral_limit := 0.35) -> bool:
+	return _show_cut_display_pose(side, pose, true, lateral_limit)
 
 
-func _show_cut_display_pose(side: int, target: Transform3D, orient_shoe: bool) -> bool:
+func _show_cut_display_pose(side: int, target: Transform3D, orient_shoe: bool, lateral_limit := 0.35) -> bool:
 	var ankle := _ankles[side]
 	var off := _leg_rig.to_local(target.origin) - _hips[side].position
 	var reach := off.length()
 	if reach > THIGH + SHIN - 0.002 or off.y >= 0.0:
 		return false
 	var lateral := atan2(off.x, -off.y)
-	if absf(lateral) > 0.35:
+	if absf(lateral) > lateral_limit:
 		return false
 	var down := Vector2(off.x, off.y).length()
 	var bend := acos(clampf((reach * reach - THIGH * THIGH - SHIN * SHIN) /
