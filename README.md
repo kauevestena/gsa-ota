@@ -58,5 +58,5 @@ Use **W/S** to pedal or reverse, **A/D** to steer, **Space** to brake,
 order. A finish requires Gimbalina’s head to stay within five degrees on
 both axes on at least 95% of the timed samples.
 
-The preview has no ambient traffic, contracts, Coords or persistent best
-times. It does not change a campaign save.
+The preview keeps your fastest qualifying bicycle time locally, separate
+from campaign saves. It has no ambient traffic, contracts or Coords rewards.

@@ -82,4 +82,4 @@ grow_horizontal = 0
 focus_next = NodePath("../Center/Content/Street")
 focus_previous = NodePath("../StoryBriefing")
 text = "Gimbalina’s Park Sprint"
-tooltip_text = "Closed-course bicycle practice. No career rewards or save changes."
+tooltip_text = "Closed-course bicycle practice with its own best time. No career rewards."

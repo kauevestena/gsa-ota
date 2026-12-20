@@ -1,10 +1,11 @@
 extends Node3D
 ## A flat, closed Park Sprint rehearsal, separate from the campaign.
-## No campaign or career save paths are read or written here.
+## Practice records are stored separately; no campaign or career data changes.
 
 const Rider = preload("res://campaign/park_sprint_bicycle.gd")
 const Art = preload("res://campaign/park_bicycle_visual.gd")
 const GateRules = preload("res://campaign/park_sprint.gd")
+const Records = preload("res://campaign/park_sprint_records.gd")
 const HALF_GATE := 2.05
 const MINT := Color("#74d8ba")
 const YELLOW := Color("#f0bc6d")
@@ -20,9 +21,14 @@ var _last_gate := -1
 var _lights: Array[MeshInstance3D] = []
 var _control := Vector3.ZERO
 var _approach_ended := false
+var _records := Records.new()
+var _best_time := INF
+var _result_recorded := false
+var _result_label := ""
 
 
 func _ready() -> void:
+	_best_time = _records.best("bicycle")
 	_build_site()
 	add_child(_root)
 	_root.add_child(_art)
@@ -68,6 +74,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_R:
 		rider = Rider.new()
 		_approach_ended = false
+		_result_recorded = false
+		_result_label = ""
 		_control = Vector3.ZERO
 		_distance = 0.0
 		_sync_view(1.0, true)
@@ -86,6 +94,12 @@ func _sync_view(dt: float, snap: bool) -> void:
 		+ Vector3(-forward.z, 0.0, forward.x) * 0.91
 	_camera.look_at(_root.position + forward * 3.3 + Vector3.UP * 0.79)
 	var report := rider.score()
+	if report.state == "finished" and not _result_recorded:
+		_result_recorded = true
+		var record := _records.submit("bicycle", report)
+		_best_time = record.best
+		if record.improved:
+			_result_label = " · New personal best" if record.saved else " · Session best (not saved)"
 	if report.gate != _last_gate:
 		for i in _lights.size():
 			_lights[i].visible = i == report.gate
@@ -98,8 +112,9 @@ func _sync_view(dt: float, snap: bool) -> void:
 		"missed_gate": "Missed a gate", "left_course": "Left the course"}.get(report.state, report.state)
 	if _approach_ended:
 		status = "Left the approach · press R to retry"
-	_status.text = "Gimbalina’s Park Sprint · Closed-course preview\n%s · %.2f s · %.1f%% steady\nW/S Pedal / reverse · A/D Steer · Space Brake · R Retry · Esc Title" % [
-		status, report.seconds, samples]
+	var personal_best := "%.2f s" % _best_time if is_finite(_best_time) else "none yet"
+	_status.text = "Gimbalina’s Park Sprint · Closed-course preview\n%s · %.2f s · %.1f%% steady%s\nBicycle best: %s\nW/S Pedal / reverse · A/D Steer · Space Brake · R Retry · Esc Title" % [
+		status, report.seconds, samples, _result_label, personal_best]
 
 
 func _build_site() -> void:
