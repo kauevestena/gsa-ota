@@ -601,6 +601,21 @@ jobs:
           python -m pip install -r shared-spec/requirements.txt
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 4af882cceb622f08609010a313a9b284b8f212cd
+          path: shared-serra-station-shot
+          sparse-checkout: fixtures/hist-09-station-shot
+          persist-credentials: false
+      - name: Check the original Serra total-station inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path game --script res://tests/hist09_station_shot_smoke.gd -- \
+            "$PWD/shared-serra-station-shot/fixtures/hist-09-station-shot/0.1.0" 2>&1 | tee evidence/hist-09-station-shot.log
+          grep -Fxq 'GSA_OTA_HIST09_STATION_SHOT_PASS 14' evidence/hist-09-station-shot.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-09-station-shot.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash

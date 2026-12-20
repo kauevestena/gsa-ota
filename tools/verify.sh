@@ -117,6 +117,7 @@ run sidewalk-relative-checks.log "$godot" --headless --path "$root/game" --scrip
 grep -Fxq "GSA_OTA_HIST03_RELATIVE_PAIR_METRIC_PASS 5" "$evidence/sidewalk-relative-checks.log"
 grep -Fxq 'GSA_OTA_SIDEWALK_LOCAL_CONTROL_PASS 8' "$evidence/sidewalk-local-control.log"
 grep -Fxq 'GSA_OTA_HIST09_SERRA_PRACTICE_PASS' "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST09_STATION_PRACTICE_PASS' "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_HIST09_STORY_TITLE_PASS' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS "$evidence/story-briefing.log"
 run hist-01-recon.log "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/hist_01_recon_smoke.gd
