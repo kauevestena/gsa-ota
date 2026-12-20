@@ -1,0 +1,128 @@
+extends SceneTree
+
+const Rider = preload("res://campaign/park_sprint_bicycle.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/park_sprint/controls.json"))
+	if f.get("suite") != "park-sprint-controls/0.1.0" or \
+			f.get("source_revision") != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4":
+		_fail("Unexpected control fixture")
+		return
+	for c: Dictionary in f.ticks:
+		var result := Rider.advance(c.initial, c.controls, c.dt_s, c.grip)
+		for i in result.size():
+			if absf(result[i] - c.expected[i]) > 1e-9:
+				_fail(c.id + ": source bicycle tick changed")
+				return
+	print("GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS ", f.ticks.size())
+	var test_root := OS.get_environment("GSA_OTA_TEST_DATA")
+	if test_root.is_empty() or test_root != OS.get_environment("XDG_DATA_HOME") or \
+			not FileAccess.file_exists(test_root.path_join(".ota-park-sprint-test-marker")) or \
+			not ProjectSettings.globalize_path("user://").begins_with(test_root.path_join("godot/")):
+		_fail("Use the verifier to run Park Sprint in isolated saves")
+		return
+	# Seed existing career and activity files, but never overwrite a
+	# verifier fixture already placed there. Both must survive replay.
+	for name: String in ["depot-quarter-survey.json", "park-records.cfg"]:
+		var path := "user://" + name
+		if not FileAccess.file_exists(path):
+			var fseed := FileAccess.open(path, FileAccess.WRITE)
+			if fseed == null:
+				_fail("Couldn't seed the isolated save witness")
+				return
+			fseed.store_string("sprint should never modify " + name)
+			fseed.close()
+	var folder := OS.get_environment("GSA_OTA_PARK_SPRINT_EVIDENCE")
+	var before := _user_files("user://")
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	if root.gui_get_focus_owner().name != "Street":
+		_fail("Park Sprint changed the default Title focus")
+		return
+	var entry: Button = current_scene.get_node("ParkSprint")
+	entry.grab_focus()
+	_key(KEY_ENTER, true)
+	await process_frame
+	_key(KEY_ENTER, false)
+	for i in 12:
+		await process_frame
+		if current_scene != null and current_scene.scene_file_path == "res://campaign/park_sprint_preview.tscn":
+			break
+	await physics_frame
+	var scene := current_scene
+	if scene.scene_file_path != "res://campaign/park_sprint_preview.tscn":
+		_fail("Park Sprint did not launch from Title")
+		return
+	for c: Dictionary in f.traces:
+		if scene.rider.pose()[0] != -7.0 or scene.rider.score().state != "ready":
+			_fail("Retry did not return to the grid")
+			return
+		for command: Array in c.inputs:
+			_key(KEY_W, command[1] == 1)
+			_key(KEY_A, command[3] == 1)
+			_key(KEY_D, command[3] == -1)
+			_key(KEY_SPACE, command[2] == 1)
+			for i in int(command[0]):
+				await physics_frame
+		for code in [KEY_A,KEY_D,KEY_W,KEY_SPACE]:
+			_key(code, false)
+		var result: Dictionary = scene.rider.score()
+		if result.state != c.outcome.state or result.medal != c.outcome.medal or result.gate != c.outcome.gate \
+				or absf(result.seconds - c.outcome.seconds) > 1e-7:
+			_fail(c.id + ": keyboard path diverged " + str(result))
+			return
+		print("GSA_OTA_PARK_SPRINT_KEYBOARD_WITNESS ", c.id, " ", result)
+		if not folder.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(folder.path_join(c.id + ".png")) != OK:
+				_fail("Couldn't save native witness")
+				return
+		_key(KEY_R, true)
+		await physics_frame
+		_key(KEY_R, false)
+	_key(KEY_ESCAPE, true)
+	await scene_changed
+	_key(KEY_ESCAPE, false)
+	if current_scene.scene_file_path != "res://Title.tscn":
+		_fail("Exit did not return to Title")
+		return
+	if before != _user_files("user://"):
+		_fail("Park Sprint created or changed persistent player files")
+		return
+	print("GSA_OTA_PARK_SPRINT_NO_WRITES_PASS")
+	print("GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2")
+	quit()
+
+
+func _user_files(path: String) -> Dictionary:
+	var files := {}
+	for name in DirAccess.get_files_at(path):
+		files[path.path_join(name)] = FileAccess.get_sha256(path.path_join(name))
+	for folder in DirAccess.get_directories_at(path):
+		# Godot itself writes these two root directories for logs and
+		# compiled renderer data. A game write anywhere else still fails.
+		if path == "user://" and folder in ["logs", "shader_cache"]:
+			continue
+		files.merge(_user_files(path.path_join(folder)))
+	return files
+
+
+func _key(key: Key, down: bool) -> void:
+	if Input.is_physical_key_pressed(key) == down:
+		return
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.physical_keycode = key
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)

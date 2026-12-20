@@ -49,6 +49,15 @@ grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
 run park-sprint-head.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_head_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_HEAD_PASS 12' "$evidence/park-sprint-head.log"
+park_runtime="$runtime/park-sprint"
+mkdir -p "$park_runtime"/{data,config,cache}
+touch "$park_runtime/data/.ota-park-sprint-test-marker"
+run park-sprint-keyboard.log env XDG_DATA_HOME="$park_runtime/data" XDG_CONFIG_HOME="$park_runtime/config" \
+  XDG_CACHE_HOME="$park_runtime/cache" GSA_OTA_TEST_DATA="$park_runtime/data" \
+  "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/park_sprint_keyboard_smoke.gd
+grep -Fxq 'GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS 10' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_SPRINT_NO_WRITES_PASS' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2' "$evidence/park-sprint-keyboard.log"
 run park-sprint-replay.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_replay_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_REPLAY_PASS 13' "$evidence/park-sprint-replay.log"
 grep -Fxq GSA_OTA_STORY_PROJECTION_CARDS_PASS "$evidence/projection-cards.log"

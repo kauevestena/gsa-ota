@@ -65,6 +65,21 @@ offset_top = 18.0
 offset_right = -18.0
 offset_bottom = 51.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../ParkSprint")
 focus_previous = NodePath("../Center/Content/Calm")
 text = "Story briefing"
+
+[node name="ParkSprint" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 60.0
+offset_right = -18.0
+offset_bottom = 93.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../StoryBriefing")
+text = "Gimbalina’s Park Sprint"
+tooltip_text = "Closed-course bicycle practice. No career rewards or save changes."

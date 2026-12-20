@@ -12,6 +12,7 @@ func _ready() -> void:
 	$Center/Content/Street.pressed.connect(_open_street)
 	$Center/Content/Street.grab_focus()
 	$StoryBriefing.pressed.connect(_open_story_briefing)
+	$ParkSprint.pressed.connect(_open_park_sprint)
 	if DisplayServer.get_name() != "headless":
 		var status: Label = $Center/Content/BuildStatus
 		_loading_status = status.duplicate() as Label
@@ -31,6 +32,8 @@ func _ready() -> void:
 			_verify_packaged_viaduct.call_deferred()
 		else:
 			get_tree().quit()
+	elif OS.get_cmdline_user_args().has("--boot-park-sprint-smoke"):
+		_open_park_sprint.call_deferred()
 	elif OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
 			load("res://street/street_torso_bank.gd").begin_boot_probe()
@@ -140,3 +143,11 @@ func _open_story_briefing() -> void:
 		return
 	_restore_render_loop_mode()
 	get_tree().change_scene_to_file("res://campaign/story_briefing.tscn")
+
+
+
+func _open_park_sprint() -> void:
+	if _opening_street:
+		return
+	_restore_render_loop_mode()
+	get_tree().change_scene_to_file("res://campaign/park_sprint_preview.tscn")

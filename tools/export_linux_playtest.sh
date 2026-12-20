@@ -53,6 +53,10 @@ Choose Explore the Depot Quarter. Use WASD to jog or drive; hold Shift to walk. 
 to enter or exit the survey car at a stop, Space to brake, and Esc to return. Hold R to look behind the
 car. In the car, F starts or resumes the survey, C captures, Q checks quality, and
 Enter delivers.
+
+Choose Gimbalina’s Park Sprint for a separate bicycle practice.
+W/S pedal or reverse, A/D steer, Space brakes, R retries, and Esc returns to Title.
+This preview does not pay Coords or write a campaign save or best time.
 PLAY
 
 # Test the exact tarball, outside the source tree. The portable executable has its own PCK.
@@ -71,7 +75,9 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
     grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
     grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
-    if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log"; then
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-park-sprint-smoke 2>&1 | tee "$work/park.log"
+    grep -Fxq GSA_OTA_PACKAGED_PARK_SPRINT_PASS "$work/park.log"
+    if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log" "$work/park.log"; then
         exit 1
     fi
 )
