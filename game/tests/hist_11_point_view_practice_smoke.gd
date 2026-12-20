@@ -53,6 +53,8 @@ func _run() -> void:
 		for at: Vector2 in group:
 			if not Rect2(Vector2(2, 2), diagram.size - Vector2(4, 4)).has_point(at):
 				return _fail("A scene point would be clipped by the diagram edge.")
+	if current_scene._point_ink != null:
+		return _fail("Ordinary preview should not build dense point commands.")
 	var ordinary := await _capture(diagram, "ordinary")
 	_tap(KEY_TAB)
 	await process_frame
@@ -60,6 +62,9 @@ func _run() -> void:
 	await process_frame
 	if not status.text.contains("hidden, not deleted") or not overlay.button_pressed:
 		return _fail("Point preview modified the overlay setting.")
+	var ink: Node2D = current_scene._point_ink
+	if not is_instance_valid(ink) or ink.get_parent() != diagram or not is_equal_approx(ink.modulate.a, 1.0):
+		return _fail("The first point view must create one visible retained layer.")
 	var scene := await _capture(diagram, "points")
 	for i in 3:
 		_tap(KEY_TAB)
@@ -71,6 +76,18 @@ func _run() -> void:
 	var restored := await _capture(diagram, "restored")
 	if not ordinary.is_empty() and (ordinary == scene or ordinary != restored):
 		return _fail("Preview pixels did not switch or fully restore.")
+	if current_scene._point_ink != ink or not is_zero_approx(ink.modulate.a):
+		return _fail("Ordinary view should retain but not paint the dense layer.")
+	var point_button: Button = current_scene.get_node("Center/Content/Controls/Points")
+	point_button.grab_focus()
+	_tap(KEY_ENTER)
+	await process_frame
+	if current_scene._point_ink != ink or not is_equal_approx(ink.modulate.a, 1.0):
+		return _fail("Repeating point view should reuse the initially retained layer.")
+	var repeated := await _capture(diagram, "repeated-points")
+	if not scene.is_empty() and scene != repeated:
+		return _fail("Retained point layer changed the exact diagram pixels.")
+	print("GSA_OTA_HIST11_POINT_DRAW_CACHE_PASS")
 	# Exercise scoped ownership only after all optional native captures.
 	OS.low_processor_usage_mode = false
 	OS.low_processor_usage_mode_sleep_usec = 7919

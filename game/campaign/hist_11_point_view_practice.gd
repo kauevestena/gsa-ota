@@ -20,6 +20,7 @@ var _show_overlay := true
 var _ground: PackedVector2Array
 var _roofs: PackedVector2Array
 var _walls: PackedVector2Array
+var _point_ink: Node2D
 @onready var _diagram: Control = $Center/Content/Diagram
 @onready var _status: Label = $Center/Content/Status
 @onready var _toggle: CheckButton = $Center/Content/Controls/Overlay
@@ -56,6 +57,14 @@ func _select(points: bool) -> void:
 		_status.text = "Scene point view: cyan terrain, walls and roofs. The sample survey overlay is hidden, not deleted."
 	else:
 		_status.text = "Ordinary city view. The amber dots are a separate, fictional survey overlay." if _show_overlay else 			"Ordinary city view. The sample survey overlay is turned off."
+	# Build on first use; hiding a CanvasItem would mark its draw list
+	# for reconstruction when shown again. Keep its own commands cached.
+	if _point_mode and _point_ink == null:
+		_point_ink = Node2D.new()
+		_diagram.add_child(_point_ink)
+		_point_ink.draw.connect(_draw_point_ink)
+	if _point_ink != null:
+		_point_ink.modulate.a = 1.0 if _point_mode else 0.0
 	_diagram.queue_redraw()
 
 
@@ -95,11 +104,7 @@ func _fill(points: Array[Vector3], shade: Color) -> void:
 func _draw_diagram() -> void:
 	_diagram.draw_rect(Rect2(Vector2.ZERO, _diagram.size), Color("#101a22"))
 	var shown := visibility(_point_mode, true, false, _show_overlay)
-	if shown[1]:
-		for samples in [[_ground, Color("#51a6b8")], [_walls, Color("#73cdd1")], [_roofs, Color("#b2edf1")]]:
-			for at: Vector2 in samples[0]:
-				_diagram.draw_circle(at, 1.45, samples[1], true, -1.0, true)
-	elif shown[0]:
+	if shown[0]:
 		_fill([Vector3(-35, 0, -30), Vector3(35, 0, -30), Vector3(35, 0, 30), Vector3(-35, 0, 30)], Color("#273c43"))
 		_fill([Vector3(-8, 0, -30), Vector3(-2, 0, -30), Vector3(-2, 0, 30), Vector3(-8, 0, 30)], Color("#314d54"))
 		for index in [0, 2, 1, 3]:
@@ -116,6 +121,12 @@ func _draw_diagram() -> void:
 	if shown[2]:
 		for sample: Vector3 in SAMPLE_OVERLAY:
 			_diagram.draw_circle(_project(sample), 3.2, Color("#efb474"), true, -1.0, true)
+
+
+func _draw_point_ink() -> void:
+	for samples in [[_ground, Color("#51a6b8")], [_walls, Color("#73cdd1")], [_roofs, Color("#b2edf1")]]:
+		for at: Vector2 in samples[0]:
+			_point_ink.draw_circle(at, 1.45, samples[1], true, -1.0, true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
