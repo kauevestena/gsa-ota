@@ -1,0 +1,15 @@
+{
+  "suite": "hist-08-calendar-window/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "clock": "in_game_calendar_seconds",
+  "accepted_s": 75600,
+  "recommended_elapsed_s": 21600,
+  "expiry_elapsed_s": 27000,
+  "cases": [
+    {"id": "midnight", "office_s": 86400, "elapsed_s": 10800, "window": "on_time", "late_coords_fraction": 0},
+    {"id": "exactly-at-03", "office_s": 97200, "elapsed_s": 21600, "window": "on_time", "late_coords_fraction": 0},
+    {"id": "half-hour-late", "office_s": 99000, "elapsed_s": 23400, "window": "late", "late_coords_fraction": 0.025},
+    {"id": "exactly-at-0430", "office_s": 102600, "elapsed_s": 27000, "window": "late", "late_coords_fraction": 0.075},
+    {"id": "after-0430", "office_s": 102601, "elapsed_s": 27001, "window": "expired", "late_coords_fraction": null}
+  ]
+}

@@ -12,6 +12,7 @@ const BRIEFINGS := {
 	"RainCumulative": "res://campaign/hist_08_cumulative_practice.tscn",
 	"RainPolar": "res://campaign/hist_08_original_polar_practice.tscn",
 	"RainRanges": "res://campaign/hist_08_range_practice.tscn",
+	"RainDeadline": "res://campaign/hist_08_calendar_practice.tscn",
 	"RainFilter": "res://campaign/hist_08_filter_practice.tscn",
 	"SerraPractice": "res://campaign/hist_09_serra_practice.tscn",
 	"WorksPractice": "res://campaign/hist_10_works_practice.tscn",
