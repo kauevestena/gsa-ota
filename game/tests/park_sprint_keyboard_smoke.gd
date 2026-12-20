@@ -139,6 +139,40 @@ func _run() -> void:
 		_key(KEY_R, true)
 		await physics_frame
 		_key(KEY_R, false)
+	# A fresh untimed grid waits without moving; the first pedal restores
+	# the renderer. Braking to a stop after START must never idle.
+	var prior_grid_os := OS.low_processor_usage_mode
+	for i in 18:
+		await physics_frame
+	var grid_idle = scene._results_idle_panel
+	if grid_idle == null or scene.rider.score().state != "ready" \
+			or scene.rider.pose() != [Rider.GRID_EAST, 0.0, 0.0, 0.0]:
+		_fail("The stopped untimed grid did not settle in place")
+		return
+	grid_idle._enable_if_available()
+	_key(KEY_W, true)
+	for i in 68:
+		await physics_frame
+		if i == 1 and (scene._results_idle_panel != null or OS.low_processor_usage_mode != prior_grid_os):
+			_fail("The first pedal did not wake the grid")
+			return
+	_key(KEY_W, false)
+	_key(KEY_SPACE, true)
+	for i in 45:
+		await physics_frame
+	_key(KEY_SPACE, false)
+	var stopped: Dictionary = scene.rider.score()
+	if stopped.state != "riding" or scene.rider.pose()[3] != 0.0:
+		_fail("Expected the bicycle to stop with the original clock active")
+		return
+	for i in 31:
+		await physics_frame
+	var live: Dictionary = scene.rider.score()
+	if scene._results_idle_panel != null or OS.low_processor_usage_mode != prior_grid_os \
+			or live.state != "riding" or live.samples - stopped.samples < 30:
+		_fail("The time gate or reporting paused mid-sprint")
+		return
+	print("GSA_OTA_PARK_UNTIMED_START_IDLE_PASS")
 	_key(KEY_ESCAPE, true)
 	await scene_changed
 	_key(KEY_ESCAPE, false)

@@ -28,6 +28,7 @@ var _best_time := INF
 var _result_recorded := false
 var _result_label := ""
 var _terminal_results := false
+var _untimed_approach := true
 var _results_still_ticks := 0
 var _results_idle_panel: Node
 
@@ -67,9 +68,11 @@ func _physics_process(dt: float) -> void:
 	var brake := float(braking)
 	_control = Vector3(throttle, brake, steer)
 	var p := rider.pose()
-	if _terminal_results:
+	# A stopped approach is the only non-result view that may go idle.
+	# A rider stopped during a timed attempt must keep sampling.
+	if _terminal_results or (_untimed_approach and not _approach_ended and p[3] == 0.0):
 		var any_control := left or right or pedal or reverse or braking
-		if _hold_settled_results(p[2], dt, any_control):
+		if _hold_settled_preview(p[2], dt, any_control):
 			return
 	if not _approach_ended:
 		rider.tick(dt, throttle, brake, steer)
@@ -82,8 +85,8 @@ func _physics_process(dt: float) -> void:
 	_sync_view(dt, false)
 
 
-func _hold_settled_results(heading: float, dt: float, any_control: bool) -> bool:
-	# An already-completed result must not interrupt the existing camera ease.
+func _hold_settled_preview(heading: float, dt: float, any_control: bool) -> bool:
+	# A stopped view must not interrupt the existing camera ease.
 	if any_control or _approach_yaw(heading, dt) != _camera_yaw:
 		_restore_results_renderer()
 		return false
@@ -138,7 +141,8 @@ func _sync_view(dt: float, snap: bool) -> void:
 		+ Vector3(-forward.z, 0.0, forward.x) * 0.91
 	_camera.look_at(_root.position + forward * 3.3 + Vector3.UP * 0.79)
 	var report := rider.score()
-	_terminal_results = report.state != "ready" and report.state != "riding"
+	_untimed_approach = report.state == "ready"
+	_terminal_results = not _untimed_approach and report.state != "riding"
 	if report.state == "finished" and not _result_recorded:
 		_result_recorded = true
 		var record := _records.submit("bicycle", report)
