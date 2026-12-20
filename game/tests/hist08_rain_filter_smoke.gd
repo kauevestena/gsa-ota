@@ -1,6 +1,7 @@
 extends SceneTree
 ## Reference fixture copied from gsa-spec at 501ec0b77d10c31a184b8b5123e69fd29ccef047.
 const Filter = preload("res://science/hist08_rain_filter.gd")
+const Practice = preload("res://campaign/hist_08_filter_practice.gd")
 const INPUTS = "res://tests/fixtures/hist08_rain_inputs.json"
 const EXPECTED = "res://tests/fixtures/hist08_rain_expected.json"
 
@@ -10,6 +11,27 @@ func _initialize() -> void:
 	var expected: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(EXPECTED))
 	var low: Array = inputs.synthetic_clip.min_enu_m
 	var high: Array = inputs.synthetic_clip.max_enu_m
+	if low.size() != 3 or high.size() != 3 or Practice.RAW.size() != 7:
+		push_error("The practice crop and seven fixture returns are required")
+		quit(1)
+		return
+	for axis in 3:
+		if float(Practice.LOW[axis]) != float(low[axis]) or float(Practice.HIGH[axis]) != float(high[axis]):
+			push_error("The player exercise changed the protected corridor crop")
+			quit(1)
+			return
+	for i in Practice.RAW.size():
+		var original: Dictionary = inputs.protected_uploads.corridor[i]
+		var shown: Dictionary = Practice.RAW[i]
+		if shown.id != original.id or shown.intensity != original.intensity:
+			push_error("A point ID or binary32 intensity changed in practice")
+			quit(1)
+			return
+		for axis in 3:
+			if float(shown.position_enu_m[axis]) != float(original.position_enu_m[axis]):
+				push_error("A raw point position changed in practice")
+				quit(1)
+				return
 	var checked := 0
 	for case: Dictionary in inputs.cases:
 		var raw: Array = inputs.protected_uploads[case.upload].duplicate(true)

@@ -927,7 +927,7 @@ func _verify_rain_briefing(close: Key) -> bool:
 	await process_frame
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or (node is BaseButton and node.name not in ["Back", "RainLayout"]):
+				or (node is BaseButton and node.name not in ["Back", "RainLayout", "RainFilter"]):
 			_fail("Clipped rain reference or unexpected mission control: " + str(node.name))
 			return false
 	await _tap(KEY_TAB)
@@ -960,6 +960,59 @@ func _verify_rain_briefing(close: Key) -> bool:
 		_fail("Original avenue did not restore focus on the briefing")
 		return false
 	print("GSA_OTA_HIST08_ORIGINAL_LAYOUT_PRACTICE_PASS")
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	if root.gui_get_focus_owner() == null or root.gui_get_focus_owner().name != "RainFilter":
+		_fail("Rain filter practice is not reachable by keyboard")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_08_filter_practice.tscn"):
+		_fail("Rain filter practice did not open")
+		return false
+	var exercise := current_scene.get_node("Center/Content")
+	var raw: String = exercise.get_node("Raw").text
+	var result: Label = exercise.get_node("Result")
+	if not exercise.get_node("Controls/Off").has_focus() or not result.text.contains("prediction"):
+		_fail("Practice must begin with prediction and focus, not a result")
+		return false
+	await _tap(KEY_ENTER)
+	var unfiltered := result.text
+	if not unfiltered.contains("7 raw · 0 removed by recipe · 2 outside crop") or not unfiltered.contains("A, D, E, F, G"):
+		_fail("Unexpected unfiltered rain practice result")
+		return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not result.text.contains("7 raw · 3 removed by recipe · 0 outside crop") \
+			or not result.text.contains("A, D, E, F.") or not exercise.get_node("Explanation").text.contains("dim neighbors"):
+		_fail("Unexpected filtered rain practice result")
+		return false
+	await process_frame
+	for node: Control in exercise.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Rain filter practice clipped: " + str(node.name))
+			return false
+	var filter_capture := OS.get_environment("GSA_OTA_RAIN_FILTER_CAPTURE")
+	if not filter_capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var image := root.get_texture().get_image()
+		if image == null or image.save_png(filter_capture) != OK:
+			_fail("Could not save the Rain filter lesson")
+			return false
+	await _tap(KEY_TAB, true)
+	await _tap(KEY_ENTER)
+	if result.text != unfiltered or exercise.get_node("Raw").text != raw:
+		_fail("Switching recipes did not start from identical raw returns")
+		return false
+	if close == KEY_ENTER:
+		await _tap(KEY_TAB, true)
+		if not exercise.get_node("Controls/Back").has_focus():
+			_fail("Rain filter Back is not reachable from either filter control")
+			return false
+	await _tap(close)
+	if not await _wait_for(RAIN_BRIEFING):
+		_fail("Rain filter did not return to the briefing")
+		return false
+	print("GSA_OTA_HIST08_RAIN_FILTER_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Night of Rain reference did not restore regional Back focus")

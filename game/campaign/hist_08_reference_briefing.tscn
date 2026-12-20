@@ -72,6 +72,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "View original avenue layout"
 
+[node name="RainFilter" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Try the rain filter"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
