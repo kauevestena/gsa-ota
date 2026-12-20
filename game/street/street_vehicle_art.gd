@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55068
-const FLEET_BANK_SHA256 := "b26734b78c8432f33486864926acfc4ffdc80cb252bf88ff9c28dac84cd61c99"
+const FLEET_BANK_PACKED_SIZE := 55084
+const FLEET_BANK_SHA256 := "fd720c5fb3169f1a7bc448d0c0c883f34506952ed4a1d3376514ac7531d2612d"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -925,7 +925,11 @@ func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 			var lift := heights[i] * shoulders[j]
 			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
 			var roof := _paint.lerp(Color("#ad9772"), 0.73)
-			tones.append(roof.lightened(0.043 + 0.072 * lift / 0.083))
+			var crown := roof.lightened(0.043 + 0.072 * lift / 0.083)
+			# Leave a rounded, dark painted return at the two rain gutters.
+			# The silvered crown still meets the original front/rear headers.
+			var gutter := 0.61 if (j == 0 or j == lanes.size() - 1) and i > 0 and i < rows.size() - 1 else 0.0
+			tones.append(crown.lerp(roof.lerp(Color("#49453d"), 0.77), gutter))
 	_smoothed_roof_panel(points, tones, rows.size(), lanes.size(), PAINT_TAG)
 
 
