@@ -102,16 +102,16 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 798 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 802 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van must keep its envelope and keep its 786 stock triangles plus 12 for the windshield wipers")
+		return _reject("Parked van must keep its envelope and keep the 798 existing faces plus four sealed-beam surround faces")
 	if not _verify_utility_mirrors(arrays):
 		return false
 	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
 		return false
 	if not _verify_utility_rims(arrays):
 		return false
-	if not _verify_upright_lenses(arrays):
+	if not _verify_front_lens_seats(arrays) or not _verify_upright_lenses(arrays):
 		return false
 	if not _verify_loading_bumper(arrays):
 		return false
@@ -377,6 +377,42 @@ func _verify_door_number(arrays: Array) -> bool:
 		faces += 1
 	if faces != 12:
 		return _reject("Depot number should use only six flat opaque quads")
+	return true
+
+
+func _verify_front_lens_seats(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var gaskets := Vector2i.ZERO
+	var lenses := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var first := indices[i]
+		var seal := colors[first].is_equal_approx(Color("#353d36"))
+		var lens := colors[first].is_equal_approx(Color("#e5dcb8")) and absf(points[first].z + 1.936) < 0.00001
+		if not seal and not lens:
+			continue
+		var side := -1 if points[first].x < 0.0 else 1
+		var low := Vector3(0.435, -0.041, -1.934) if seal else Vector3(0.464, -0.011, -1.936)
+		var high := Vector2(0.720, 0.137) if seal else Vector2(0.690, 0.105)
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			var x := p.x * side
+			if (not is_equal_approx(x, low.x) and not is_equal_approx(x, high.x)) \
+					or (not is_equal_approx(p.y, low.y) and not is_equal_approx(p.y, high.y)) \
+					or not is_equal_approx(p.z, low.z) or not normals[k].is_equal_approx(Vector3.FORWARD) \
+					or not uv[k].is_equal_approx(Glass.SOLID_UV) or not colors[k].is_equal_approx(colors[first]):
+				return _reject("Parked van sealed-beam trim left its original front-light pocket")
+		if seal:
+			gaskets[0 if side < 0 else 1] += 1
+		else:
+			lenses[0 if side < 0 else 1] += 1
+	if gaskets != Vector2i(2, 2) or lenses != Vector2i(2, 2):
+		return _reject("Parked van needs four gasket faces with both unmodified lenses proud of the rubber")
+	print("GSA_OTA_PANELVAN_FRONT_SEATS_PASS 4")
 	return true
 
 

@@ -206,3 +206,5 @@ Seat the parked service pickup’s sealed-beam lights in a graphite gasket so th
 Rest two small graphite wiper blades low on the moving sedan and taxi’s raked windscreen. Keep them separate in ordinary sun and shade, on the same opaque sprung shell, with the cabin, existing glass, and collision unchanged.
 
 Shade the moving delivery van’s four wheel openings at the original curved cut edges. Let each graphite return fade into the painted rocker without touching the tires, outline, or handling.
+
+Seat the parked Depot panel van’s existing sealed-beam lenses in a graphite rubber surround. Keep the lenses unlit and slightly proud of the gasket, with four faces in the original opaque surface and all new trim behind the foremost bumper. Leave body bounds, parking collision, wipers, rear door finish, and the survey route unchanged.
