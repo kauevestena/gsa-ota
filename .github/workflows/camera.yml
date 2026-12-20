@@ -651,10 +651,16 @@ jobs:
           repository: kauevestena/gsa-spec
           ref: af1e261593a19c10777a9f723fba44e126edb20c
           path: shared-rain-calendar-window
-          sparse-checkout: fixtures/hist-08-calendar-window
+          sparse-checkout: |
+            fixtures/hist-08-calendar-window
+            fixtures/hist-11-sector-report-rollup
           sparse-checkout-cone-mode: false
       - name: Match the Night of Rain window to the original clock fixture
         run: cmp game/tests/fixtures/hist08_calendar/cases.json shared-rain-calendar-window/fixtures/hist-08-calendar-window/0.1.0/cases.json
+      - name: Match the Great Survey roll-up to the shared original files
+        run: |
+          cmp game/campaign/hist_11_rollup_inputs.json shared-rain-calendar-window/fixtures/hist-11-sector-report-rollup/0.1.0/inputs.json
+          cmp game/tests/fixtures/hist11_rollup/expected.json shared-rain-calendar-window/fixtures/hist-11-sector-report-rollup/0.1.0/expected.json
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kauevestena/gsa-spec

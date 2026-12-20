@@ -15,6 +15,7 @@ func _ready() -> void:
 	_page.get_node("PlanePractice").pressed.connect(_open_planes)
 	_page.get_node("PavementPractice").pressed.connect(_open_pavement)
 	_page.get_node("DeadlinePractice").pressed.connect(_open_deadline)
+	_page.get_node("RollupPractice").pressed.connect(_open_rollup)
 	_page.get_node("Back").grab_focus()
 	_show_example(0)
 
@@ -72,3 +73,7 @@ func _open_pavement() -> void:
 
 func _open_deadline() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_11_calendar_practice.tscn")
+
+
+func _open_rollup() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_11_rollup_practice.tscn")

@@ -1,0 +1,52 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_11_rollup_practice.gd" id="1"]
+
+[node name="GreatSurveyRollupPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(700, 0)
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 29
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+text = "The Great Survey · Limiting Office results"
+
+[node name="Rule" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Arnaldo: Show the limiting sector for each measurement, not a citywide average. A non-passing result comes first. Exact ties keep the earlier sector."
+
+[node name="Rows" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+autowrap_mode = 3
+
+[node name="Missing" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "The Waterfront roughness result is missing, not zero. It comes before Serra’s numerical failure. Every sector still has to pass its own checks."
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "Prepared results only. This does not review your uploads or award Coords."
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Office practice"
