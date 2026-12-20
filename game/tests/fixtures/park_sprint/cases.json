@@ -1,0 +1,43 @@
+{
+  "suite": "park-sprint-replay/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "frame": "original_local_east_north_relative_to_start_m",
+  "gates": [[0, 0], [44, -6.6], [96, -0.2], [148, -7.6], [200, -1.4]],
+  "grid_east_m": -7,
+  "gate_half_width_m": 2.05,
+  "max_north_deviation_m": 13,
+  "retreat_limit_east_m": -12,
+  "allowed_head_axis_deg": 5,
+  "min_stable_fraction": 0.95,
+  "course_speed_multiplier": 1.9,
+  "speed_m_s": {"bicycle": 6, "handcart": 2},
+  "medal_factors": {"gold": 1.12, "silver": 1.32},
+  "crossing_trace": {
+    "mode": "bicycle",
+    "steps": [
+      [1, [1, 0], [-1, 0]], [1, [-2, 0], [2, 0]],
+      [6, [2, 0], [43, -8.1]], [1, [43, -8.1], [45, -3.8]],
+      [6, [45, -3.8], [95, -1.7]], [1, [95, -1.7], [97, 2.6]],
+      [6, [97, 2.6], [147, -9.1]], [1, [147, -9.1], [149, -4.8]],
+      [6, [149, -4.8], [199, -1.4]], [1, [199, -1.4], [203, -1.4]]
+    ],
+    "expected_after_first": {"state": "ready", "seconds": 0, "gate": 0, "samples": 0},
+    "expected": {"state": "finished", "seconds": 27.75, "gate": 5, "samples": 9, "stable": 9, "medal": "bronze"}
+  },
+  "uniform_runs": [
+    {"id": "steady-boundary", "mode": "bicycle", "steps_per_leg": 25, "step_s": 0.25, "unstable_steps": 5, "seconds": 25, "stable": 95, "state": "finished", "medal": "bronze"},
+    {"id": "just-below-stable-boundary", "mode": "bicycle", "steps_per_leg": 25, "step_s": 0.25, "unstable_steps": 6, "seconds": 25, "stable": 94, "state": "unsteady", "medal": "none"},
+    {"id": "bicycle-gold-edge", "mode": "bicycle", "steps_per_leg": 1, "step_s": 5, "unstable_steps": 0, "seconds": 20, "stable": 4, "state": "finished", "medal": "gold"},
+    {"id": "bicycle-silver-edge", "mode": "bicycle", "steps_per_leg": 1, "step_s": 6, "unstable_steps": 0, "seconds": 24, "stable": 4, "state": "finished", "medal": "silver"},
+    {"id": "same-ride-handcart", "mode": "handcart", "steps_per_leg": 1, "step_s": 6, "unstable_steps": 0, "seconds": 24, "stable": 4, "state": "finished", "medal": "gold"},
+    {"id": "handcart-gold-edge", "mode": "handcart", "steps_per_leg": 1, "step_s": 14.75, "unstable_steps": 0, "seconds": 59, "stable": 4, "state": "finished", "medal": "gold"},
+    {"id": "handcart-silver-edge", "mode": "handcart", "steps_per_leg": 1, "step_s": 17.5, "unstable_steps": 0, "seconds": 70, "stable": 4, "state": "finished", "medal": "silver"},
+    {"id": "handcart-past-silver", "mode": "handcart", "steps_per_leg": 1, "step_s": 17.75, "unstable_steps": 0, "seconds": 71, "stable": 4, "state": "finished", "medal": "bronze"}
+  ],
+  "after_start": [
+    {"id": "shortcut", "to": [200, -1.4], "mode": "bicycle", "fled": false, "state": "missed_gate"},
+    {"id": "off-course", "to": [1, 14], "mode": "bicycle", "fled": false, "state": "left_course"},
+    {"id": "changed-vehicle", "to": [1, 0], "mode": "car", "fled": false, "state": "lost_partner"},
+    {"id": "lost-gimbalina", "to": [1, 0], "mode": "bicycle", "fled": true, "state": "lost_partner"}
+  ]
+}
