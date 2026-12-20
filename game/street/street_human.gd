@@ -2168,6 +2168,23 @@ func acknowledge_commuter_space(amount: float) -> void:
 	_arms_reaching = true
 
 
+# A quiet acknowledgment while stopped: lift the free arm only as far
+# as the waist, then relax it before resuming the corner walk.
+func acknowledge_track_wait(amount: float) -> void:
+	if surveyor or outfit_id != "track jacket" or amount <= 0.04:
+		return
+	var weight := smoothstep(0.04, 1.0, amount)
+	_curve_arm_side = 1
+	var rig := _arm_rigs[1]
+	_curve_arm_neutral = rig.get_bone_pose_rotation(0)
+	_curve_elbow_neutral = rig.get_bone_pose_rotation(1)
+	var outward := Quaternion(Vector3.BACK, 0.14 * weight)
+	var lift := Quaternion(Vector3.RIGHT, 0.17 * weight)
+	rig.set_bone_pose_rotation(0, lift * outward * _curve_arm_neutral)
+	var elbow := _curve_elbow_neutral.get_euler().x + 0.52 * weight
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, elbow))
+
+
 func offer_sidewalk_space(amount: float) -> void:
 	if surveyor or outfit_id != "dock worker" or amount <= 0.04:
 		return

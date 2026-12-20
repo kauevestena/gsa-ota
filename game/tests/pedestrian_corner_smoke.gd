@@ -190,6 +190,11 @@ func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool
 		var held := 0
 		var drift := 0.0
 		var anchors := PackedVector3Array()
+		var wrist_peak := 0.0
+		var wrist_final := 0.0
+		var wrist_delta := 0.0
+		var visitor_gap := INF
+		var prior_wrist := Vector3.INF
 		for frame in 250:
 			await physics_frame
 			var offset := walker.global_position - resident.global_position
@@ -205,11 +210,24 @@ func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool
 				if held == 0:
 					anchors.append(sole)
 				drift = maxf(drift, anchors[side].distance_to(sole))
+			var model: StreetHuman = resident._avatar
+			var hand := model.wheel_palm_position(1)
+			var relative_hand := hand - walker.global_position
+			visitor_gap = minf(visitor_gap, Vector2(relative_hand.x, relative_hand.z).length())
+			var wrist := model.to_local(hand)
+			if prior_wrist.is_finite():
+				wrist_delta = maxf(wrist_delta, prior_wrist.distance_to(wrist))
+			prior_wrist = wrist
+			wrist_peak = maxf(wrist_peak, wrist.y)
+			wrist_final = wrist.y
 			held += 1
 			if held == 90:
 				break
 		if not walker.is_on_floor() or gap < 0.70 or gap > 1.23 or held < 90 or drift > 0.002:
 			_fail("Corner yield %d did not hold a planted stance: %.3f m gap, %d frames" % [index, gap, held])
+			return false
+		if wrist_peak < 1.0 or wrist_peak > 1.10 or wrist_final > 0.94 or wrist_delta > 0.035 or visitor_gap < 0.28:
+			_fail("Track-jacket acknowledgment must lift once, clear the visitor, and settle before walking.")
 			return false
 		await _take_leg(KEY_S if index == 0 else KEY_D, 18)
 		for frame in 165:
@@ -221,6 +239,7 @@ func _verify_corner_waits(walker: CharacterBody3D, resident: Pedestrian) -> bool
 		print("Corner yield %d: %.3f m gap, %.3f mm planted drift; resumed %.3f m past." %
 			[index, gap, drift * 1000.0, passed])
 	print("GSA_OTA_RESIDENT_CORNER_YIELD_PASS")
+	print("GSA_OTA_TRACK_PRIVATE_WAIT_GESTURE_PASS 2")
 	return true
 
 
