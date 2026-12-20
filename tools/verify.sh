@@ -115,6 +115,7 @@ grep -Fxq "GSA_OTA_HIST08_ORIGINAL_OFFICE_KEY_PASS" "$evidence/hist-08-original-
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_DENSITY_PRACTICE_PASS' "$evidence/hist-08-original-office-density.log"
 run hist-08-original-office-panels.log "$godot" --headless --path "$root/game" --script res://tests/hist08_original_office_panels_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PASS 7' "$evidence/hist-08-original-office-panels.log"
+grep -Fxq 'GSA_OTA_HIST08_PANEL_WINDOW_EXACT_PASS' "$evidence/hist-08-original-office-panels.log"
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_PANELS_PRACTICE_PASS' "$evidence/hist-08-original-office-panels.log"
 run hist-08-cumulative-office.log "$godot" --headless --path "$root/game" --script res://tests/hist08_cumulative_office_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_CUMULATIVE_OFFICE_PASS 5' "$evidence/hist-08-cumulative-office.log"
