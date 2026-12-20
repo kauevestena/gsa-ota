@@ -19,6 +19,20 @@ func _run() -> void:
 	if not Calendar.calendar_window(Calendar.ACCEPTED, 0.0).is_empty() 			or not Calendar.calendar_window(Calendar.ACCEPTED, INF).is_empty():
 		return _fail("Invalid or reset calendar produced a verdict.")
 	print("GSA_OTA_HIST08_CALENDAR_WINDOW_PASS 5")
+	var weather: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/hist08_calendar/weather.json"))
+	if weather.suite != "hist-08-rain-weather/0.1.0" or weather.source_revision != spec.source_revision \
+			or weather.acceptance.size() != 4 or weather.manual_weather.size() != 5:
+		return _fail("Wrong original Night of Rain weather witness.")
+	for case: Dictionary in weather.acceptance:
+		var startup := Calendar.setup_weather(case.before_s)
+		if startup.accepted_s != case.accepted_s or not startup.raining or startup.intensity != weather.forced_intensity:
+			return _fail("Wrong original rain setup for " + case.id)
+	for case: Dictionary in weather.manual_weather:
+		var toggle := Calendar.manual_weather(case.mission, case.active, case.now_s, case.expiry_s, case.was_raining,
+			case.old_intensity)
+		if toggle.locked != case.locked or toggle.raining != case.raining or toggle.intensity != case.intensity:
+			return _fail("Wrong original manual weather decision for " + case.id)
+	print("GSA_OTA_HIST08_RAIN_WEATHER_REFERENCE_PASS 9")
 	change_scene_to_file(BRIEFING)
 	await scene_changed
 	var preview: Button = current_scene.get_node("Center/Content/RainDeadline")
@@ -53,6 +67,12 @@ func _run() -> void:
 		await process_frame
 		if not result.text.contains(text):
 			return _fail("Wrong result: " + result.text)
+		var weather_message: String = current_scene.get_node("Center/Content/Weather").text
+		if text == "Expired":
+			if not weather_message.contains("unlocked, but it cannot reopen delivery"):
+				return _fail("A weather setting must not reopen delivery.")
+		elif not weather_message.contains("stays locked"):
+			return _fail("The original rain commission locks its manual switch.")
 		if not screenshots.is_empty() and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 			if root.get_texture().get_image().save_png(screenshots.path_join("option-%d.png" % choices.selected)) != OK:

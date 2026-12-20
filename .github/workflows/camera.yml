@@ -661,6 +661,15 @@ jobs:
         run: |
           cmp game/campaign/hist_11_rollup_inputs.json shared-rain-calendar-window/fixtures/hist-11-sector-report-rollup/0.1.0/inputs.json
           cmp game/tests/fixtures/hist11_rollup/expected.json shared-rain-calendar-window/fixtures/hist-11-sector-report-rollup/0.1.0/expected.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 472a7768dbeeffd869e9a3d1e0ec9543c81e7464
+          path: shared-rain-weather
+          sparse-checkout: fixtures/hist-08-rain-weather
+          sparse-checkout-cone-mode: false
+      - name: Match the original Night of Rain weather fixture
+        run: cmp game/tests/fixtures/hist08_calendar/weather.json shared-rain-weather/fixtures/hist-08-rain-weather/0.1.0/cases.json
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kauevestena/gsa-spec
