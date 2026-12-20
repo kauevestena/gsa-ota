@@ -23,7 +23,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(820, 0)
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 5
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -35,7 +35,13 @@ text = "HIST-06 · The Harbor Tunnel"
 layout_mode = 2
 theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
 theme_override_font_sizes/font_size = 17
-text = "Original Port survey briefing · Not playable in GSA OTA"
+text = "Original University commission · Not playable in GSA OTA"
+
+[node name="Cast" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+text = "Dona Clara leads · Arnaldo explains the technique · Inspector Bia handles corrections"
 
 [node name="Objective" type="Label" parent="Center/Content"]
 layout_mode = 2

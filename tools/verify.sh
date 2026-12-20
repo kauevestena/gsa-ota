@@ -100,6 +100,7 @@ grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
+grep -Fxq "GSA_OTA_HIST06_ORIGINAL_SPEAKERS_PASS 3" "$evidence/story-briefing.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"
 run hist-02-rain-onset.log "$godot" --headless --path "$root/game" --script res://tests/drainage_rain_onset_smoke.gd
