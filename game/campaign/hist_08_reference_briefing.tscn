@@ -77,6 +77,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Try the rain filter"
 
+[node name="RainRanges" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Replay eight recorded ranges"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

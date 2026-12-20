@@ -722,6 +722,29 @@ jobs:
             "$PWD/shared-rain-office-crop/fixtures/hist-08-original-office-crop/0.1.0/support.json" 2>&1 | tee evidence/hist-08-original-office-crop.log
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_CROP_PASS 12' evidence/hist-08-original-office-crop.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-office-crop.log
+      - name: Checkout original Night of Rain range stations and replay
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 78aa87d994d6eb673c666531f473fa158080ae0d
+          path: shared-rain-ranges
+          sparse-checkout: |
+            fixtures/hist-08-original-range-stations
+            fixtures/hist-08-original-range-replay
+          persist-credentials: false
+      - name: Reconstruct recorded Night of Rain ranges and check practice controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp game/tests/fixtures/hist08_ranges/stations.json shared-rain-ranges/fixtures/hist-08-original-range-stations/0.1.0/stations.json
+          for fixture in inputs expected; do
+            cmp "game/tests/fixtures/hist08_ranges/$fixture.json" "shared-rain-ranges/fixtures/hist-08-original-range-replay/0.1.0/$fixture.json"
+          done
+          "$GODOT" --headless --path game --script res://tests/hist08_original_range_practice.gd 2>&1 | tee evidence/hist-08-original-ranges.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGE_STATIONS_PASS 12' evidence/hist-08-original-ranges.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGE_REPLAY_PASS 6' evidence/hist-08-original-ranges.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGES_PRACTICE_PASS' evidence/hist-08-original-ranges.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-ranges.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash
