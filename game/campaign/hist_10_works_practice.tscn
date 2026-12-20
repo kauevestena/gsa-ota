@@ -35,7 +35,7 @@ text = "City Hall asks Elias to map the Port worksite perimeter with Kombi LiDAR
 [node name="Consequence" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3
-text = "In the original, Office approval clears a prerequisite for the finale and opens the van’s story gate. Buying the van still requires reputation."
+text = "Office approval clears the finale prerequisite and opens van purchase, not ownership. Original shop: 60 global reputation and a 60,000 Coords base price."
 
 [node name="Practice" type="Label" parent="Center/Content"]
 layout_mode = 2
