@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 62675
-const TORSO_BANK_SHA256 := "5563d1517a604c9d12801765b921e49bc6c58422eff33843a5b2cff023c0a66f"
+const TORSO_BANK_PACKED_SIZE := 63113
+const TORSO_BANK_SHA256 := "92c344a620d50bb766202b34723bd2b6b9b40ca36828ac21c7960b07276f5946"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -627,6 +627,19 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 				img.set_pixel(x, y, loft_tones[step * 13 + grain])
 			else:
 				img.set_pixel(x, y, yarn_tones[tint * 13 + grain])
+	# Slanted fabric welts on the two handwarmer pockets. Keep them
+	# inside the padded lower front: the bright edge is folded canvas,
+	# not a zipper or a separate pocket mesh.
+	for side: int in [-1, 1]:
+		for y in range(59, 76):
+			var distance := float(y - 59) / 16.0
+			var x := 72 + side * roundi(16.0 - 7.0 * distance)
+			var taper := smoothstep(0.0, 0.17, distance) * (1.0 - smoothstep(0.82, 1.0, distance))
+			for inset in 4:
+				var px := x - side * inset
+				var color := img.get_pixel(px, y)
+				var tone := vest.darkened(0.43) if inset > 0 else vest.lightened(0.28)
+				img.set_pixel(px, y, color.lerp(tone, taper * (0.83 if inset in [0, 2] else 0.62)))
 	# The front zip ends at the bound hem, leaving the knit visible below.
 	_block(img, 70, 24, 5, 61, piping)
 	_block(img, 72, 25, 1, 58, vest.lightened(0.18))
