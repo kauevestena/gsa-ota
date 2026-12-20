@@ -1,0 +1,64 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_11_point_view_practice.gd" id="1"]
+
+[node name="GreatSurveyPointViewPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(720, 0)
+layout_mode = 2
+theme_override_constants/separation = 7
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 27
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+text = "The Great Survey · City point view preview"
+
+[node name="Rule" type="Label" parent="Center/Content"]
+layout_mode = 2
+autowrap_mode = 3
+text = "This is a prepared drawing of the original post-finale effect, not a map of the contracted roads or an actual unlock."
+
+[node name="Controls" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+
+[node name="Ordinary" type="Button" parent="Center/Content/Controls"]
+layout_mode = 2
+text = "Ordinary city"
+
+[node name="Points" type="Button" parent="Center/Content/Controls"]
+layout_mode = 2
+text = "Scene point view"
+
+[node name="Overlay" type="CheckButton" parent="Center/Content/Controls"]
+layout_mode = 2
+button_pressed = true
+text = "Sample survey overlay"
+
+[node name="Diagram" type="Control" parent="Center/Content"]
+custom_minimum_size = Vector2(720, 240)
+clip_contents = true
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 40)
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to Great Survey briefing"

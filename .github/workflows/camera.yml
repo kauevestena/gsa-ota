@@ -639,6 +639,13 @@ jobs:
           for fixture in inputs expected; do
             cmp "game/tests/fixtures/hist11_calendar/$fixture.json" "shared-finale-calendar-window/fixtures/hist-11-calendar-window/0.1.0/$fixture.json"
           done
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 480dd5b2f94fee37eee0fc413538c74aa03ff705
+          path: shared-finale-point-view
+      - name: Match the Great Survey display policy to the shared point-view fixture
+        run: cmp game/tests/fixtures/hist11_point_view/cases.json shared-finale-point-view/fixtures/hist-11-postgame-point-view/0.1.0/cases.json
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: kauevestena/gsa-spec
