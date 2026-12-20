@@ -106,6 +106,9 @@ run hist-08-original-ranges.log "$godot" --headless --path "$root/game" --script
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGE_STATIONS_PASS 12' "$evidence/hist-08-original-ranges.log"
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGE_REPLAY_PASS 6' "$evidence/hist-08-original-ranges.log"
 grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_RANGES_PRACTICE_PASS' "$evidence/hist-08-original-ranges.log"
+run hist-08-original-polar-office.log "$godot" --headless --path "$root/game" --script res://tests/hist08_original_polar_office_smoke.gd
+grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_OFFICE_PASS 7' "$evidence/hist-08-original-polar-office.log"
+grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_POLAR_PRACTICE_PASS' "$evidence/hist-08-original-polar-office.log"
 run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res://tests/hist08_rain_filter_smoke.gd
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"
 run hist-02-rain-onset.log "$godot" --headless --path "$root/game" --script res://tests/drainage_rain_onset_smoke.gd

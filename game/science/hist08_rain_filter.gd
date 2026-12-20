@@ -13,6 +13,16 @@ static func review(raw: Array, low: Array, high: Array, filtered: bool) -> Dicti
 	for axis in 3:
 		if low[axis] > high[axis]:
 			return {}
+	return _review(raw, filtered, func(p: Array) -> bool:
+		return (p[0] >= low[0] and p[0] <= high[0] and p[1] >= low[1] and p[1] <= high[1]
+				and p[2] >= low[2] and p[2] <= high[2]))
+
+
+static func review_original(raw: Array, filtered: bool) -> Dictionary:
+	return _review(raw, filtered, preload("res://campaign/hist_08_reference_map.gd").office_contains)
+
+
+static func _review(raw: Array, filtered: bool, inside: Callable) -> Dictionary:
 	var seen := {}
 	var intensities := PackedFloat32Array()
 	intensities.resize(raw.size())
@@ -56,8 +66,7 @@ static func review(raw: Array, low: Array, high: Array, filtered: bool) -> Dicti
 		var id: String = raw[index]["id"]
 		retained.append(id)
 		var p: Array = raw[index]["position_enu_m"]
-		if p[0] >= low[0] and p[0] <= high[0] and p[1] >= low[1] and p[1] <= high[1] \
-				and p[2] >= low[2] and p[2] <= high[2]:
+		if inside.call(p):
 			derived.append(id)
 	return {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size(),
 		"retained_ids": retained, "derived_ids": derived}
