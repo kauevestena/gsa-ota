@@ -648,6 +648,22 @@ jobs:
             "$PWD/shared-serra-raw-office/fixtures/hist-09-raw-to-office/0.1.0" 2>&1 | tee evidence/hist-09-raw-office.log
           grep -Fxq 'GSA_OTA_HIST09_RAW_OFFICE_PASS 5' evidence/hist-09-raw-office.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-09-raw-office.log
+      - name: Checkout original Bus Corridor geometry
+        uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: c8a284d09764e70b88a94ff5e684218d1413eafa
+          path: shared-bus-original-layout
+          sparse-checkout: fixtures/hist-05-original-layout
+          persist-credentials: false
+      - name: Check original Bus Corridor geometry
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path game --script res://tests/hist05_original_layout_smoke.gd -- \
+            "$PWD/shared-bus-original-layout/fixtures/hist-05-original-layout/0.1.0/layout.json" 2>&1 | tee evidence/hist-05-original-layout.log
+          grep -Fxq 'GSA_OTA_HIST05_ORIGINAL_LAYOUT_PASS 12' evidence/hist-05-original-layout.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-05-original-layout.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash

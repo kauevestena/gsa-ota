@@ -746,7 +746,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 		return false
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or node is BaseButton and node.name != "Back":
+				or node is BaseButton and node.name not in ["Back", "BusLayout"]:
 			_fail("Clipped briefing or unexpected mission control: " + str(node.name))
 			return false
 	var capture := OS.get_environment("GSA_OTA_BUS_BRIEF_REVIEW")
@@ -755,6 +755,33 @@ func _verify_bus_briefing(close: Key) -> bool:
 		if root.get_texture().get_image().save_png(capture) != OK:
 			_fail("Bus Corridor briefing screenshot failed")
 			return false
+	await _tap(KEY_TAB)
+	if not card.get_node("BusLayout").has_focus():
+		_fail("Original lane layout is not keyboard reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_05_reference_layout.tscn"):
+		_fail("Original lane layout did not open")
+		return false
+	var view := current_scene.get_node("Center/Content")
+	if not view.get_node("Back").has_focus() or not view.get_node("Status").text.contains("Not a playable"):
+		_fail("Original lane diagram acted like a mission control")
+		return false
+	for child: Control in view.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
+			_fail("Original lane diagram clipped")
+			return false
+	var layout_image := OS.get_environment("GSA_OTA_BUS_LAYOUT_CAPTURE")
+	if not layout_image.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(layout_image) != OK:
+			_fail("Could not capture original Bus layout")
+			return false
+	await _tap(close)
+	if not await _wait_for(BUS_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Original lane layout did not restore parent Back")
+		return false
+	print("GSA_OTA_HIST05_ORIGINAL_LAYOUT_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Leaving the Bus Corridor briefing must return to regional Back")

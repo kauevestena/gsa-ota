@@ -23,7 +23,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(700, 0)
 layout_mode = 2
-theme_override_constants/separation = 7
+theme_override_constants/separation = 3
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -71,3 +71,8 @@ text = "Mestre Bastos: Original approval opens Kombi purchase at 20 City Hall re
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to regional notes"
+
+[node name="BusLayout" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "View original lane layout"
