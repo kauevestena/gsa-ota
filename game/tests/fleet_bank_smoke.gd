@@ -72,6 +72,11 @@ func _initialize() -> void:
 		_fail("Parked-only grille finish must match the two original radiator faces")
 		return
 	print("GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2")
+	if not _parked_wagon_rear_wiper(rows[depot], 2) or not _parked_wagon_rear_wiper(
+			Art.new()._surface_arrays(depot[0], depot[1], false), 0):
+		_fail("The rear wiper must stay in the lower glass of the parked wagon only")
+		return
+	print("GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -85,6 +90,29 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var arm := Color("#4b4a43")
+	var blade := Color("#272b28")
+	var counts := Vector2i.ZERO
+	for i in range(0, faces.size(), 3):
+		var hits := Vector2i.ZERO
+		for j in 3:
+			var k := faces[i + j]
+			var point := points[k]
+			if absf(point.x) > 0.37 or point.y < 0.31 or point.y > 0.46 \
+					or point.z < 1.72 or point.z > 1.85 or uv[k] != Art.Glass.SOLID_UV:
+				continue
+			hits.x += int(tones[k].is_equal_approx(arm))
+			hits.y += int(tones[k].is_equal_approx(blade))
+		counts.x += int(hits.x == 3)
+		counts.y += int(hits.y == 3)
+	return counts == Vector2i(expected, expected)
 
 
 func _parked_radiator_facets(arrays: Array) -> bool:
@@ -264,7 +292,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
