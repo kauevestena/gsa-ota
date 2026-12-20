@@ -1,6 +1,8 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_11_pavement_practice.gd" id="1"]
+
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="GreatSurveyPavementPractice" type="Control"]
 layout_mode = 3
@@ -63,3 +65,6 @@ autowrap_mode = 3
 layout_mode = 2
 autowrap_mode = 3
 text = "The coverage minimum is 95%. This exercise does not submit a survey, check the point cloud, or affect the campaign."
+
+[node name="StaticReadingIdle" type="Node" parent="."]
+script = ExtResource("idle")
