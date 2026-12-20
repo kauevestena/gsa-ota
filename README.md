@@ -48,3 +48,15 @@ The Depot survey HUD reuses shaped lines when QC or delivery changes only the me
 ### Projection cards
 
 From **Story briefing**, choose **Browse projection cards**. Previous and Next cycle through six original cards. Choose **Português** or **English** to change the language without changing cards. This [pinned shared reference](https://github.com/kauevestena/gsa-spec/blob/0561d28a1e606d7502e9708f30594ed0f656ab50/fixtures/projection-card-catalog/0.1.0/catalog.json) does not award a collectible, change any survey coordinate, or advance the campaign.
+
+
+### Gimbalina’s Park Sprint preview
+
+Open **Gimbalina’s Park Sprint** from Title for a separate bicycle practice.
+Use **W/S** to pedal or reverse, **A/D** to steer, **Space** to brake,
+**R** to retry and **Esc** to return to Title. Cross all five gates in
+order. A finish requires Gimbalina’s head to stay within five degrees on
+both axes on at least 95% of the timed samples.
+
+The preview has no ambient traffic, contracts, Coords or persistent best
+times. It does not change a campaign save.
