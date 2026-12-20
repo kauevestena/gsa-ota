@@ -25,6 +25,11 @@ func _initialize() -> void:
 		return
 	for key in rows:
 		var expected := _paint(key)
+		if key[0] == "trousers" and key[3]:
+			if not _field_gusset(expected):
+				_fail("Survey cargo pocket needs continuous piping and folded corners")
+				return
+			print("GSA_OTA_SURVEY_CARGO_GUSSET_PASS")
 		if key[0] == "trousers" and key[2] == 3 and key[4].a > 0.0:
 			if not _track_crew_sock(expected,key[4]):
 				_fail("Track sock lost its ribbed cuff, two-tone bands or exposed calf")
@@ -72,6 +77,19 @@ func _initialize() -> void:
 			return
 	print("GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9")
 	quit()
+
+
+func _field_gusset(image: Image) -> bool:
+	# Both sides of the seam use the same folded flap. Keep it above
+	# the narrow shadow opening, not fused to the rest of the pocket.
+	var flap := image.get_pixel(2, 23)
+	var opening := image.get_pixel(2, 26).get_luminance()
+	if flap != image.get_pixel(61, 23) or flap.get_luminance() < opening + 0.16:
+		return false
+	if image.get_pixel(10, 41) == image.get_pixel(10, 39):
+		return false
+	var bead := image.get_pixel(2, 39).get_luminance()
+	return bead > image.get_pixel(11, 39).get_luminance() + 0.015
 
 
 func _track_crew_sock(image: Image, skin: Color) -> bool:
