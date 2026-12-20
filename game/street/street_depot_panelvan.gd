@@ -284,6 +284,10 @@ func _van_ends() -> void:
 	for rail: float in [0.018, 0.053, 0.087]:
 		_flat_panel(-0.36, 0.36, rail, rail + 0.013, -1.936, Color("#6a7567"), Vector3.FORWARD)
 	for side: float in [-1, 1]:
+		# The sealed glass sits inside a black rubber edge, not directly
+		# on the body paint. Remain inside the stock bumper depth.
+		_flat_panel(side * 0.435, side * 0.720, -0.041, 0.137, -1.934,
+			Color("#353d36"), Vector3.FORWARD)
 		_flat_panel(side * 0.464, side * 0.690, -0.011, 0.105, -1.936, Color("#e5dcb8"), Vector3.FORWARD)
 		# Period upright lenses sit against the sealed cargo doors.
 		# Keep the original opaque batch and both flat lens faces.
