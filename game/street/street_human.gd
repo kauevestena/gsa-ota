@@ -1452,7 +1452,7 @@ func lift_boarding_boot(side: int, pose: Transform3D) -> bool:
 
 
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
-		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0) -> void:
+		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0, fit_legs := true) -> void:
 	# Every seated limb is posed again below. Only the neutral torso
 	# setup and pelvis transform are needed before that final pose.
 	_tail_step = Vector2.ZERO
@@ -1478,10 +1478,13 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 	_head_pivot.rotation.z = -0.34 * roll
 	_fit_neck()
 	for side in 2:
-		_hips[side].rotation.x = 1.42
-		_bend_knee(side, -1.38)
-		_ankles[side].rotation.x = -0.04
-		_fit_ankle(side)
+		# A built-in driver never leaves the seat; its hips, knees and
+		# ankles keep this local pose while torso, hands and head move.
+		if fit_legs:
+			_hips[side].rotation.x = 1.42
+			_bend_knee(side, -1.38)
+			_ankles[side].rotation.x = -0.04
+			_fit_ankle(side)
 		_reach_arm(side, left_grip if side == 0 else right_grip)
 	_arms_reaching = true
 

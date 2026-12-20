@@ -42,6 +42,7 @@ func _run() -> void:
 		_fail("Could not enter the car")
 		return
 	var status: StatusCard = current_scene.get_node("HUD/StreetSurveyStatus")
+	var seated_legs := _driver_leg_poses(car)
 	await _tap(KEY_F)
 	if "--resume-only" in OS.get_cmdline_user_args():
 		if not _expect(status, ["Survey restored", "12/12", "400 Coords"]):
@@ -85,6 +86,9 @@ func _run() -> void:
 					return
 				print("GSA_OTA_DRIVEN_CAPTURE_GLANCE_RENDERED")
 			print("GSA_OTA_DRIVEN_CAPTURE_GLANCE_PASS")
+		if seated_legs != _driver_leg_poses(car):
+			_fail("A capture reset the driver’s fixed lower pose")
+			return
 	await _tap(KEY_Q)
 	if not _expect(status, ["6/12", "Coverage incomplete", "0 Coords"]):
 		return
@@ -109,6 +113,10 @@ func _run() -> void:
 	if absf(car.speed) > 0.1 or _distance_m < 40.0:
 		_fail("Expected to stop after driving at least 40 m")
 		return
+	if seated_legs != _driver_leg_poses(car):
+		_fail("The driver’s lower pose changed after the driven reverse route")
+		return
+	print("GSA_OTA_DRIVER_FIXED_LOWER_RIG_PASS")
 	_review_marker("Brake and capture: blue overview mark")
 	await _tap(KEY_C)
 	if not _expect(status, ["12/12", "0.030 m", "0 Coords"]):
@@ -128,6 +136,16 @@ func _run() -> void:
 		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
 		quit()
+
+
+func _driver_leg_poses(car: SurveyCar) -> Array:
+	var lower := []
+	for side in 2:
+		var driver = car._driver
+		lower.append_array([driver._hips[side].transform, driver._knees[side].transform,
+			driver._ankles[side].transform, driver._trouser_rigs[side].get_bone_pose(1),
+			driver._trouser_rigs[side].get_bone_pose(2)])
+	return lower
 
 
 func _enter_car() -> SurveyCar:
