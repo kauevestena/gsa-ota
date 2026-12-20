@@ -38,7 +38,7 @@ theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
 text = "Original fictional ENU · Not a playable OTA route"
 
 [node name="Diagram" type="Control" parent="Center/Content"]
-custom_minimum_size = Vector2(730, 264)
+custom_minimum_size = Vector2(730, 294)
 layout_mode = 2
 mouse_filter = 2
 script = ExtResource("2")
@@ -46,7 +46,7 @@ script = ExtResource("2")
 [node name="Summary" type="Label" parent="Center/Content"]
 layout_mode = 2
 autowrap_mode = 3
-text = "Reference only. Survey lane bounds are not the rain filter’s crop, and they do not certify a complete survey."
+text = "The two outer upload pads lie outside the original Office crop. The diagram does not assess coverage or start a survey."
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

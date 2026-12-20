@@ -945,7 +945,8 @@ func _verify_rain_briefing(close: Key) -> bool:
 				or (node is BaseButton and node.name != "Back"):
 			_fail("Clipped original avenue or unexpected control: " + str(node.name))
 			return false
-	if not layout.get_node("Back").has_focus() or not layout.get_node("Status").text.contains("Not a playable"):
+	if not layout.get_node("Back").has_focus() or not layout.get_node("Status").text.contains("Not a playable") \
+			or not layout.get_node("Summary").text.contains("outer upload pads lie outside"):
 		_fail("The original avenue must be a read-only reference")
 		return false
 	var capture := OS.get_environment("GSA_OTA_RAIN_LAYOUT_CAPTURE")

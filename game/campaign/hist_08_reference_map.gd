@@ -8,6 +8,7 @@ const ROAD_UP := 99.65
 const APPROACH := 8.0
 const HALF_WIDTH := 2.0
 const ROAD_WIDTH := 13.5
+const OFFICE_UP_TOLERANCE := 0.40
 const MIN_UP := 98.0
 const MAX_UP := 103.0
 const PADS := [[501342, 7400836, 100], [501450, 7400836, 100],
@@ -19,6 +20,7 @@ const RISE := [0.04, 0.08, 0.12]
 const TEXT := Color("#e0ece7")
 const ROAD := Color("#506360")
 const LANE := Color("#cbb790")
+const OFFICE := Color("#83caae")
 const PAD := Color("#86bdde")
 const CHECK := Color("#f0cf83")
 
@@ -26,6 +28,12 @@ const CHECK := Color("#f0cf83")
 static func contains(enu: Array) -> bool:
 	return WEST - APPROACH <= enu[0] and enu[0] <= EAST + APPROACH \
 		and absf(enu[1] - NORTH) <= HALF_WIDTH and MIN_UP < enu[2] and enu[2] < MAX_UP
+
+
+# Original review support after the recipe choice; not a port delivery gate.
+static func office_contains(enu: Array) -> bool:
+	return WEST <= enu[0] and enu[0] <= EAST and absf(enu[1] - NORTH) <= HALF_WIDTH \
+		and absf(enu[2] - ROAD_UP) <= OFFICE_UP_TOLERANCE
 
 
 func _x(east: float) -> float:
@@ -48,7 +56,7 @@ func _draw() -> void:
 	# Along-route scale is uniform. The full road surface is shown only in section.
 	draw_rect(Rect2(Vector2(x0, 86), Vector2(x1 - x0, 8)), LANE)
 	for edge: float in [WEST, EAST]:
-		draw_line(Vector2(_x(edge), 64), Vector2(_x(edge), 111), TEXT, 1.0)
+		draw_line(Vector2(_x(edge), 64), Vector2(_x(edge), 112), TEXT, 1.0)
 	for i in PADS.size():
 		var x := _x(PADS[i][0])
 		draw_rect(Rect2(Vector2(x - 4, 86), Vector2(8, 8)), PAD)
@@ -57,13 +65,15 @@ func _draw() -> void:
 		var x := _x(CHECKS[i][0])
 		draw_circle(Vector2(x, 90), 4, CHECK)
 		_text(Vector2(x - 35, 73), "C%d +%.0f cm" % [i + 1, RISE[i] * 100.0], 14, CHECK)
-	_text(Vector2(208, 145), "300 m nominal avenue · 316 m including approaches", 15)
-	_text(Vector2(32, 174), "■  Field upload pad (P1–P4)", 15, PAD)
-	_text(Vector2(364, 174), "●  Raised check panel top (C1–C3)", 15, CHECK)
-	draw_line(Vector2(18, 189), Vector2(712, 189), ROAD, 1.0)
-	_text(Vector2(25, 217), "Cross-section", 19)
-	_text(Vector2(25, 242), "13.5 m road vs. 4 m survey lane", 15)
-	draw_rect(Rect2(Vector2(290, 207), Vector2(135, 15)), ROAD)
-	draw_rect(Rect2(Vector2(337.5, 207), Vector2(40, 15)), LANE)
-	_text(Vector2(445, 217), "Lane height: 98 < U < 103 m", 16)
-	_text(Vector2(445, 242), "Road level: 99.65 m", 15)
+	_text(Vector2(170, 145), "Driving lane: 316 m including both 8 m approaches", 15, LANE)
+	draw_rect(Rect2(Vector2(_x(WEST), 158), Vector2(_x(EAST) - _x(WEST), 7)), OFFICE)
+	_text(Vector2(170, 185), "Office pavement crop: 300 m between the approaches", 15, OFFICE)
+	_text(Vector2(32, 214), "■  Field upload pad (P1–P4)", 15, PAD)
+	_text(Vector2(364, 214), "●  Raised check panel top (C1–C3)", 15, CHECK)
+	draw_line(Vector2(18, 229), Vector2(712, 229), ROAD, 1.0)
+	_text(Vector2(25, 255), "Cross-section", 19)
+	_text(Vector2(25, 280), "13.5 m road vs. 4 m survey lane", 15)
+	draw_rect(Rect2(Vector2(290, 245), Vector2(135, 15)), ROAD)
+	draw_rect(Rect2(Vector2(337.5, 245), Vector2(40, 15)), LANE)
+	_text(Vector2(445, 255), "Lane height: 98 < U < 103 m", 16)
+	_text(Vector2(445, 280), "Office height: 99.65 m ± 0.40 m", 15, OFFICE)
