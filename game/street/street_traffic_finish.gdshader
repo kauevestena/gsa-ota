@@ -155,6 +155,22 @@ void fragment() {
 		NORMAL = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * steel_normal);
 		ALBEDO *= mix(1.105, 0.860, max(shoulder.x, shoulder.y));
 	}
+	// Satin channels suggest pressed steel within the delivery cap's
+	// original two painted triangles. Keep the unmodified cap edges,
+	// model normals, mesh budget and baked fleet arrays.
+	if (cargo_live_role && abs(cargo_original.y - 0.924) < 0.0005 &&
+		abs(cargo_original.x) < 0.36 && cargo_original.z > -0.24 && cargo_original.z < 1.36) {
+		vec2 cap = cargo_original.xz;
+		float pixel_width = fwidth(cap.x);
+		float aa = clamp(pixel_width, 0.002, 0.038);
+		float channel = min(abs(cap.x), abs(abs(cap.x) - 0.278));
+		float center = 1.0 - smoothstep(0.021, 0.021 + aa, channel);
+		float rim = smoothstep(0.039 - aa, 0.045, channel) *
+			(1.0 - smoothstep(0.045, 0.045 + aa, channel));
+		float taper = smoothstep(-0.22, -0.08, cap.y) * (1.0 - smoothstep(1.19, 1.34, cap.y));
+		float readable = 1.0 - smoothstep(0.18, 0.34, pixel_width);
+		ALBEDO *= 1.0 + taper * readable * (0.100 * rim - 0.178 * center);
+	}
 	ROUGHNESS = mix(0.78, 0.53, painted_panel);
 	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
 	vec3 n = normalize(NORMAL);
