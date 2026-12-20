@@ -42,9 +42,14 @@ void vertex() {
 	bool sedan_grille = abs(VERTEX.z + 1.938) < 0.0001 && NORMAL.z < -0.9 && (
 		(abs(abs(VERTEX.x) - 0.191) < 0.0001 && abs(VERTEX.y - 0.020) < 0.0001) ||
 		(abs(abs(VERTEX.x) - 0.233) < 0.0001 && abs(VERTEX.y - 0.095) < 0.0001));
+	// Match both rows of the compact backlight alone. The rear atlas
+	// cell is also sampled by the sedan and wagon; leave it untouched.
+	bool compact_heater = NORMAL.z > 0.75 && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
+		(abs(VERTEX.y - 0.3342) < 0.0001 && abs(VERTEX.z - 1.6472) < 0.0001) ||
+		(abs(VERTEX.y - 0.69679) < 0.0001 && abs(VERTEX.z - 1.3643) < 0.0001));
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
 		(radiator ? vec4(VERTEX, 2.0) : (sedan_grille ? vec4(VERTEX, 1.50) :
-		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : 0.0)));
+		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : 0.0))));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -125,6 +130,19 @@ void fragment() {
 		surface_color = texture(albedo_atlas, vec2((73.0 + 50.0 * compressed) / 128.0, UV.y)).rgb;
 	} else {
 		surface_color = texture(albedo_atlas, UV).rgb;
+	}
+	// Thin printed defogger traces sit in the existing opaque glass.
+	// At long distances only the original cabin sample survives.
+	if (!cargo_live_role && cargo_original.w > 1.24 && cargo_original.w < 1.26) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float rows = pane.y * 6.0 + 0.17;
+		float aa = max(0.025, fwidth(rows));
+		float trace = 1.0 - smoothstep(0.055, 0.055 + min(aa, 0.22), abs(fract(rows) - 0.5));
+		float outer = 1.0 - smoothstep(0.40, 0.47, abs(pane.x - 0.5));
+		float inset = smoothstep(0.11, 0.18, pane.y) * (1.0 - smoothstep(0.80, 0.89, pane.y));
+		float readable = 1.0 - smoothstep(0.19, 0.39, aa);
+		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.48, 0.36, 0.25) : vec3(0.196, 0.107, 0.049);
+		surface_color = mix(surface_color, copper, trace * outer * inset * readable * 0.56);
 	}
 	// The parked estate carries a low cargo shade inside the hatch.
 	// Keep the same upper glass, reflections, material, and vehicle mesh.
