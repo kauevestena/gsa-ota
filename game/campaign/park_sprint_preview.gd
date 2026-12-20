@@ -6,6 +6,8 @@ const Rider = preload("res://campaign/park_sprint_bicycle.gd")
 const Art = preload("res://campaign/park_bicycle_visual.gd")
 const GateRules = preload("res://campaign/park_sprint.gd")
 const Records = preload("res://campaign/park_sprint_records.gd")
+const ResultsIdlePanel = preload("res://campaign/static_reading_panel.gd")
+const RESULTS_SETTLED_TICKS := 12
 const HALF_GATE := 2.05
 const MINT := Color("#74d8ba")
 const YELLOW := Color("#f0bc6d")
@@ -25,6 +27,9 @@ var _records := Records.new()
 var _best_time := INF
 var _result_recorded := false
 var _result_label := ""
+var _terminal_results := false
+var _results_still_ticks := 0
+var _results_idle_panel: Node
 
 
 func _ready() -> void:
@@ -52,11 +57,20 @@ func _ready() -> void:
 
 
 func _physics_process(dt: float) -> void:
-	var steer := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
-	var throttle := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
-	var brake := float(Input.is_physical_key_pressed(KEY_SPACE))
+	var left := Input.is_physical_key_pressed(KEY_A)
+	var right := Input.is_physical_key_pressed(KEY_D)
+	var pedal := Input.is_physical_key_pressed(KEY_W)
+	var reverse := Input.is_physical_key_pressed(KEY_S)
+	var braking := Input.is_physical_key_pressed(KEY_SPACE)
+	var steer := float(left) - float(right)
+	var throttle := float(pedal) - float(reverse)
+	var brake := float(braking)
 	_control = Vector3(throttle, brake, steer)
 	var p := rider.pose()
+	if _terminal_results:
+		var any_control := left or right or pedal or reverse or braking
+		if _hold_settled_results(p[2], dt, any_control):
+			return
 	if not _approach_ended:
 		rider.tick(dt, throttle, brake, steer)
 	var after := rider.pose()
@@ -68,10 +82,39 @@ func _physics_process(dt: float) -> void:
 	_sync_view(dt, false)
 
 
+func _hold_settled_results(heading: float, dt: float, any_control: bool) -> bool:
+	# An already-completed result must not interrupt the existing camera ease.
+	if any_control or _approach_yaw(heading, dt) != _camera_yaw:
+		_restore_results_renderer()
+		return false
+	if _results_idle_panel == null:
+		_results_still_ticks += 1
+		if _results_still_ticks < RESULTS_SETTLED_TICKS:
+			return false
+		_results_idle_panel = ResultsIdlePanel.new()
+		add_child(_results_idle_panel)
+	return true
+
+
+func _restore_results_renderer() -> void:
+	_results_still_ticks = 0
+	if _results_idle_panel == null:
+		return
+	var old := _results_idle_panel
+	_results_idle_panel = null
+	remove_child(old)
+	old.queue_free()
+
+
+func _approach_yaw(heading: float, dt: float) -> float:
+	return lerp_angle(_camera_yaw, heading, 1.0 - exp(-dt * 4.6))
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_R:
+		_restore_results_renderer()
 		rider = Rider.new()
 		_approach_ended = false
 		_result_recorded = false
@@ -80,6 +123,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_distance = 0.0
 		_sync_view(1.0, true)
 	elif event.physical_keycode == KEY_ESCAPE:
+		_restore_results_renderer()
 		get_tree().change_scene_to_file("res://Title.tscn")
 
 
@@ -88,12 +132,13 @@ func _sync_view(dt: float, snap: bool) -> void:
 	_root.position = Vector3(p[0], 0.025, -p[1])
 	_root.rotation.y = p[2] - PI / 2.0
 	_art.pose(_distance, _control.z, -rider.bank())
-	_camera_yaw = p[2] if snap else lerp_angle(_camera_yaw, p[2], 1.0 - exp(-dt * 4.6))
+	_camera_yaw = p[2] if snap else _approach_yaw(p[2], dt)
 	var forward := Vector3(cos(_camera_yaw), 0.0, -sin(_camera_yaw))
 	_camera.position = _root.position - forward * 5.1 + Vector3.UP * 2.65 \
 		+ Vector3(-forward.z, 0.0, forward.x) * 0.91
 	_camera.look_at(_root.position + forward * 3.3 + Vector3.UP * 0.79)
 	var report := rider.score()
+	_terminal_results = report.state != "ready" and report.state != "riding"
 	if report.state == "finished" and not _result_recorded:
 		_result_recorded = true
 		var record := _records.submit("bicycle", report)
