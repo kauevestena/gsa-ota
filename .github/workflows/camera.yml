@@ -690,6 +690,22 @@ jobs:
             "$PWD/shared-rain-original-layout/fixtures/hist-08-original-layout/0.1.0/layout.json" 2>&1 | tee evidence/hist-08-original-layout.log
           grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_LAYOUT_PASS 16' evidence/hist-08-original-layout.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-layout.log
+      - name: Checkout original Night of Rain Office crop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 56ac1010e8d147d0e88303ef4e91d36f7974c024
+          path: shared-rain-office-crop
+          sparse-checkout: fixtures/hist-08-original-office-crop
+          persist-credentials: false
+      - name: Check the original Night of Rain Office crop
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT" --headless --path game --script res://tests/hist08_original_office_crop_smoke.gd -- \
+            "$PWD/shared-rain-office-crop/fixtures/hist-08-original-office-crop/0.1.0/support.json" 2>&1 | tee evidence/hist-08-original-office-crop.log
+          grep -Fxq 'GSA_OTA_HIST08_ORIGINAL_OFFICE_CROP_PASS 12' evidence/hist-08-original-office-crop.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/hist-08-original-office-crop.log
       - name: Install survey replay dependencies if needed
         timeout-minutes: 8
         shell: bash
