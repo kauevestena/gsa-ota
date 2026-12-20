@@ -19,28 +19,23 @@ static func review(raw: Array, protected_batches: int, filtered: bool) -> Dictio
 	if protected_batches == 0:
 		return {"witness": [0, null, 0, null, null, false, "city.office.requires_lidar"],
 			"retained_ids": [], "derived_ids": []} if raw.is_empty() else {}
-	var filter_rows: Array = []
 	for row: Variant in raw:
 		if not row is Dictionary or not Density._valid(row):
 			return {}
 		var intensity: Variant = row.get("intensity")
 		if not Density._finite_number(intensity) or intensity < 0.0 or intensity > 1.0:
 			return {}
-		# The recipe needs unique scratch IDs, independent of scientific
-		# duplicate handling in the two downstream metrics.
-		var key := str(filter_rows.size())
-		filter_rows.append({"id": key, "position_enu_m": row.position_enu_m, "intensity": intensity})
-	var recipe := Filter.review_original(filter_rows, filtered)
+	var recipe := Filter._review_validated_original(raw, filtered)
 	if recipe.is_empty():
 		return {}
 	var kept: Array = []
 	var retained_ids: Array = []
 	var derived_ids: Array = []
-	for key: String in recipe.retained_ids:
-		retained_ids.append(int(raw[int(key)].id))
-	for key: String in recipe.derived_ids:
-		kept.append(raw[int(key)])
-		derived_ids.append(int(raw[int(key)].id))
+	for index: int in recipe.retained_indices:
+		retained_ids.append(int(raw[index].id))
+	for index: int in recipe.derived_indices:
+		kept.append(raw[index])
+		derived_ids.append(int(raw[index].id))
 	# Both calculations use the same cloud-wide identity, but relative
 	# elevations need every cropped row (including repeated sample keys).
 	var derived := Density._review_cropped_validated(kept)

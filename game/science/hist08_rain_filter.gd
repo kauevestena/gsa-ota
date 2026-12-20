@@ -40,6 +40,25 @@ static func _review(raw: Array, filtered: bool, inside: Callable) -> Dictionary:
 		if not is_finite(intensities[index]):
 			return {}
 
+	return _evaluate(raw, intensities, filtered, inside, false)
+
+
+# Only the cumulative Office evaluator uses this internal path, after
+# validating every record and requiring intensity in [0, 1]. Rows keep
+# their individual index even when scientific IDs repeat.
+static func _review_validated_original(raw: Array, filtered: bool) -> Dictionary:
+	var intensities := PackedFloat32Array()
+	if filtered:
+		intensities.resize(raw.size())
+		for index in raw.size():
+			intensities[index] = raw[index]["intensity"]
+	return _evaluate(raw, intensities, filtered,
+		preload("res://campaign/hist_08_reference_map.gd").office_contains, true)
+
+
+static func _evaluate(raw: Array, intensities: PackedFloat32Array, filtered: bool,
+		inside: Callable, indexed: bool) -> Dictionary:
+
 	var keys: Array = []
 	var grid := {}
 	if filtered:
@@ -53,18 +72,24 @@ static func _review(raw: Array, filtered: bool, inside: Callable) -> Dictionary:
 				keys.clear()
 				grid.clear()
 
-	var retained: Array[String] = []
-	var derived: Array[String] = []
+	var retained: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
+	var derived: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
 	for index in raw.size():
 		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(raw, index, keys, grid)):
 			continue
-		var id: String = raw[index]["id"]
+		var id: Variant = index if indexed else raw[index]["id"]
 		retained.append(id)
 		var p: Array = raw[index]["position_enu_m"]
 		if inside.call(p):
 			derived.append(id)
-	return {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size(),
-		"retained_ids": retained, "derived_ids": derived}
+	var result := {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size()}
+	if indexed:
+		result["retained_indices"] = retained
+		result["derived_indices"] = derived
+	else:
+		result["retained_ids"] = retained
+		result["derived_ids"] = derived
+	return result
 
 
 static func _fill_grid(raw: Array, width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
