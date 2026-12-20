@@ -300,7 +300,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 685360 55084' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 685360 55108' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
@@ -320,6 +320,7 @@ grep -Fxq 'GSA_OTA_COMPACT_ROOF_PRESS_PAINT_PASS 20' "$evidence/fleet-source-ban
 grep -Fxq 'GSA_OTA_COMPACT_ROOF_GUTTERS_PASS 4' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_DELIVERY_REAR_PRESS_PASS 24' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_DELIVERY_LOADING_STEP_PASS 4' "$evidence/fleet-source-bank-smoke.log"
+grep -Fxq 'GSA_OTA_DELIVERY_CARGO_RAIL_PASS 4' "$evidence/fleet-source-bank-smoke.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/fleet-source-bank.log" "$evidence/fleet-source-bank-smoke.log"; then
   exit 1
 fi

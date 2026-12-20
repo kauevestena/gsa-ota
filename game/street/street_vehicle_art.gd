@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55084
-const FLEET_BANK_SHA256 := "fd720c5fb3169f1a7bc448d0c0c883f34506952ed4a1d3376514ac7531d2612d"
+const FLEET_BANK_PACKED_SIZE := 55108
+const FLEET_BANK_SHA256 := "01e0a326da9d3189c2af5a9cdd068958eda0fba3be6185795ae6905ee2720fbe"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -739,7 +739,13 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 	rim_c += (rim_b - rim_c) * 0.115
 	rim_d += (rim_a - rim_d) * 0.115
 	_quad(a, b, strip_base_b, strip_base_a, cap_paint, outward)
-	_quad(strip_base_a, strip_base_b, strip_top_b, strip_top_a, TRIM, outward)
+	# Make the long sliding-door protector read as rubber with a satin
+	# upper lip rather than a painted line. The pressed fascia, freight
+	# sign and latch keep their own shape and finish.
+	var rail_foot := Color("#353831")
+	var rail_lip := Color("#77776a")
+	_tinted_quad([strip_base_a, strip_base_b, strip_top_b, strip_top_a],
+		PackedColorArray([rail_foot, rail_foot, rail_lip, rail_lip]), outward)
 	_quad(strip_top_a, strip_top_b, rim_b + inset, rim_a + inset, cap_paint.lightened(0.06), outward)
 	_quad(strip_top_b, c, rim_c + inset, rim_b + inset, cap_paint, outward)
 	_quad(c, d, rim_d + inset, rim_c + inset, cap_paint.darkened(0.225), outward)
