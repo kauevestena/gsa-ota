@@ -27,11 +27,24 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 	var base_y := maxf(wall.position.y, sidewalk_top_y)
 	if wall.size.x < CELL_M * COLS or wall.end.y - base_y < CELL_M or wall.size.z <= 0.0:
 		return
+	var west := wall.get_center().x - CELL_M * COLS * 0.5
+	var south := wall.end.z
+	var support_cells: Array[Dictionary] = []
 	for column in range(COLS):
-		_cell_owners["%s/%s/%d" % [PROFILE, frontage, column]] = frontage
+		var id := "%s/%s/%d" % [PROFILE, frontage, column]
+		_cell_owners[id] = frontage
+		var left := west + column * CELL_M
+		var center := Vector3(left + CELL_M * 0.5, base_y + CELL_M * 0.5, south)
+		var corners := PackedVector3Array([
+			Vector3(left, base_y, south), Vector3(left + CELL_M, base_y, south),
+			Vector3(left, base_y + CELL_M, south), Vector3(left + CELL_M, base_y + CELL_M, south)])
+		var inset := PackedVector3Array()
+		for corner: Vector3 in corners:
+			inset.append(center.lerp(corner, 0.9))
+		support_cells.append({"id": id, "center": center, "corners": corners, "inset": inset})
 	_faces.append({
-		"id": frontage, "west": wall.get_center().x - CELL_M * COLS * 0.5,
-		"base_y": base_y, "south_z": wall.end.z, "wall": wall,
+		"id": frontage, "west": west, "base_y": base_y, "south_z": south, "wall": wall,
+		"support_cells": support_cells,
 	})
 
 
@@ -57,30 +70,32 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 			var south: float = face.south_z
 			if from.z <= south:
 				continue
-			for column in range(COLS):
-				var west: float = face.west + column * CELL_M
-				var bottom: float = face.base_y
-				var center := Vector3(west + CELL_M * 0.5, bottom + CELL_M * 0.5, south)
+			for cell: Dictionary in face.support_cells:
+				var center: Vector3 = cell.center
 				if not _inside(inverse * center, k):
 					continue
-				var corners: Array[Vector3] = [
-					Vector3(west, bottom, south), Vector3(west + CELL_M, bottom, south),
-					Vector3(west, bottom + CELL_M, south), Vector3(west + CELL_M, bottom + CELL_M, south)]
-				var clear := first_blocker(from, center, face.id).is_empty()
+				var corners: PackedVector3Array = cell.corners
+				var inset: PackedVector3Array = cell.inset
+				# A blocked center is common for masked-off walls. Keep
+				# that cheap exit before building the shared corner set.
+				if not first_blocker(from, center, face.id).is_empty():
+					continue
+				var possible := _cell_occluders(from, center, inset, face.id)
+				var clear := true
 				var min_pixel := Vector2(INF, INF)
 				var max_pixel := Vector2(-INF, -INF)
-				for point: Vector3 in corners:
+				for corner in corners.size():
 					# Full corners must project into the frame. An inset ray tests
 					# opaque scene occlusion without sampling a shared cell edge.
-					var pixel := _pixel(inverse * point, k)
+					var pixel := _pixel(inverse * corners[corner], k)
 					if not clear or pixel.x < 0.0 \
-							or not first_blocker(from, center.lerp(point, 0.9), face.id).is_empty():
+							or _cell_blocked(from, inset[corner], possible):
 						clear = false
 						break
 					min_pixel = min_pixel.min(pixel)
 					max_pixel = max_pixel.max(pixel)
 				if clear:
-					var id := "%s/%s/%d" % [PROFILE, face.id, column]
+					var id: String = cell.id
 					candidates.append(id)
 					var span := max_pixel - min_pixel
 					pixel_size[id] = minf(span.x, span.y)
@@ -91,6 +106,28 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 		"quality_eligible_cell_ids": [],
 	}
 
+
+# Share one conservative occluder set across the four inset corner rays.
+# Include the center reference in the envelope. Test each segment with the original padded AABB and exact ray.
+func _cell_occluders(from: Vector3, center: Vector3, inset: PackedVector3Array, target: String) -> PackedInt32Array:
+	var broad := AABB(from, Vector3.ZERO).expand(center)
+	for point: Vector3 in inset:
+		broad = broad.expand(point)
+	broad = broad.grow(0.003)
+	var possible := PackedInt32Array()
+	for index in _boxes_for_ray(broad):
+		if _box_bounds[index].intersects(broad) and _boxes[index].owner != target:
+			possible.append(index)
+	return possible
+
+
+func _cell_blocked(from: Vector3, to: Vector3, possible: PackedInt32Array) -> bool:
+	var individual := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
+	for index in possible:
+		var box := _box_bounds[index]
+		if box.intersects(individual) and box.intersects_segment(from, to) != null:
+			return true
+	return false
 
 ## Only already-captured, current-profile receipts are supplied by the live roll.
 ## Derive frontage groups from known cell IDs, not from intended target metadata.

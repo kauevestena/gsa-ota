@@ -5,7 +5,7 @@ const Optical := preload("res://science/camera_kernel.gd")
 const Raw := preload("res://campaign/hist_01_raw_image.gd")
 
 func _initialize() -> void:
-	if not _verify_pinhole_pixels():
+	if not _verify_pinhole_pixels() or not _verify_grouped_cells():
 		quit(1)
 		return
 	var chosen := Support.new()
@@ -94,3 +94,78 @@ func _verify_pinhole_pixels() -> bool:
 			comparisons+=1
 	print("GSA_OTA_SCOUT_PINHOLE_EXACT_PASS ",comparisons)
 	return true
+
+# Compare the retained stock per-ray path on ordinary and large coordinates,
+# a shifted principal point, a radial lens and overlapping props.
+func _verify_grouped_cells() -> bool:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 861540
+	var count := 0
+	var kept := 0
+	for scenario in 8:
+		var scene := Support.new()
+		var x0 := float(scenario % 4) * 100000.0
+		for i in 20:
+			var id := "f%02d" % i
+			var wall := AABB(Vector3(x0 + i * 10.0 - 4.1, -0.15, -0.50), Vector3(8.20, 4.9, 0.31))
+			scene.add_rendered_wall(id, wall, 0.06)
+			scene.add_rendered_box(wall, id, "wall", "group")
+		for i in 160:
+			var at := Vector3(x0 + rng.randf_range(-6.2, 205.0), rng.randf_range(0.0, 2.2), rng.randf_range(-1.0, 26.0))
+			var size := Vector3(rng.randf_range(0.001, 3.0), rng.randf_range(0.02, 2.8), rng.randf_range(0.005, 3.3))
+			scene.add_rendered_box(AABB(at, size), "f%02d" % (i % 20), "prop%d" % i)
+		for i in 36:
+			var at := Vector3(x0 + rng.randf_range(-10, 206), rng.randf_range(0.4, 6.0), rng.randf_range(-1.3, 24.0))
+			var basis := Basis.looking_at(Vector3(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.3, 0.3), -1.0))
+			var optic := Transform3D(basis, at)
+			var k := Raw.optics()
+			if i % 3 == 1:
+				k.k1 = 0.11
+				k.k2 = -0.025
+			if i % 3 == 2:
+				k.cx += 90.0
+			var receipt := scene.receipt("test", optic, k)
+			var expected := _cell_per_ray_reference(scene, optic, k)
+			if var_to_bytes([receipt.candidate_cell_ids, receipt.projected_min_side_px]) != var_to_bytes(expected):
+				push_error("Grouped occlusion changed ordered cell IDs or a projected width: %d/%d" % [scenario, i])
+				return false
+			kept += receipt.candidate_cell_ids.size()
+			count += 1
+	if kept < 300:
+		push_error("Too few complete cells to exercise the grouped and original paths")
+		return false
+	print("GSA_OTA_SCOUT_CELL_OCCLUSION_EXACT_PASS ", count)
+	return true
+
+
+func _cell_per_ray_reference(scene: Support, optic: Transform3D, k: Dictionary) -> Array:
+	var hits: Array[String] = []
+	var widths := {}
+	var inverse := optic.affine_inverse()
+	for face: Dictionary in scene._faces:
+		var south: float = face.south_z
+		if optic.origin.z <= south:
+			continue
+		for i in Support.COLS:
+			var x: float = face.west + i * Support.CELL_M
+			var y: float = face.base_y
+			var center := Vector3(x + Support.CELL_M * 0.5, y + Support.CELL_M * 0.5, south)
+			if _stock_pixel(inverse * center, k).x < 0.0:
+				continue
+			var open := scene.first_blocker(optic.origin, center, face.id).is_empty()
+			var low := Vector2(INF, INF)
+			var high := Vector2(-INF, -INF)
+			for side: Vector2i in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+				var corner := Vector3(x + side.x * Support.CELL_M, y + side.y * Support.CELL_M, south)
+				var pixel := _stock_pixel(inverse * corner, k)
+				if not open or pixel.x < 0.0 or not scene.first_blocker(optic.origin, center.lerp(corner, 0.9), face.id).is_empty():
+					open = false
+					break
+				low = low.min(pixel)
+				high = high.max(pixel)
+			if open:
+				var id := "%s/%s/%d" % [Support.PROFILE, face.id, i]
+				hits.append(id)
+				var span := high - low
+				widths[id] = minf(span.x, span.y)
+	return [hits, widths]
