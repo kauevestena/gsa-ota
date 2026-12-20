@@ -35,6 +35,14 @@ func _initialize() -> void:
 				_fail("Track sock lost its ribbed cuff, two-tone bands or exposed calf")
 				return
 			print("GSA_OTA_TRACK_CREW_SOCK_PASS")
+		if key[0] == "trousers" and key[2] == 0 and not key[3]:
+			var ridge := expected.get_pixel(48, 60).get_luminance()
+			var under := expected.get_pixel(48, 64).get_luminance()
+			var edge := expected.get_pixel(61, 60).get_luminance()
+			if ridge - under < 0.10 or ridge < edge + 0.05 or under > edge - 0.03:
+				_fail("Work denim needs a local compression fold rather than a full-width band")
+				return
+			print("GSA_OTA_WORK_DENIM_BREAK_PASS")
 		if key[0] == "trousers" and key[2] == 2 and not key[3]:
 			var ridge := expected.get_pixel(48, 45).get_luminance()
 			var crease := expected.get_pixel(48, 48).get_luminance()

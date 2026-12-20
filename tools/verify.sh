@@ -319,6 +319,7 @@ grep -Fxq 'GSA_OTA_COMMUTER_STORM_COLLAR_PASS' "$evidence/torso-atlas-bank-smoke
 grep -Fxq 'GSA_OTA_COMMUTER_STORM_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
 run walkwear-swatches.log "$godot" --headless --path "$root/game" --script res://tests/walkwear_swatches_smoke.gd
 grep -Fxq 'GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9' "$evidence/walkwear-swatches.log"
+grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_DOCK_CANVAS_KNEE_FOLD_PASS "$evidence/walkwear-swatches.log"
