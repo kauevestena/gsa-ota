@@ -927,7 +927,7 @@ func _verify_rain_briefing(close: Key) -> bool:
 	await process_frame
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or (node is BaseButton and node.name not in ["Back", "RainLayout", "RainFilter", "RainRanges"]):
+				or (node is BaseButton and node.name not in ["Back", "RainLayout", "RainFilter", "RainRanges", "RainDeadline"]):
 			_fail("Clipped rain reference or unexpected mission control: " + str(node.name))
 			return false
 	await _tap(KEY_TAB)
