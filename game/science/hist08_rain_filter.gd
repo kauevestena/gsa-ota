@@ -40,23 +40,18 @@ static func _review(raw: Array, filtered: bool, inside: Callable) -> Dictionary:
 		if not is_finite(intensities[index]):
 			return {}
 
-	var keys: Array[Array] = []
+	var keys: Array = []
 	var grid := {}
 	if filtered:
 		var width := sqrt(RADIUS_SQUARED) * 1.001
-		for index in raw.size():
-			var p: Array = raw[index]["position_enu_m"]
-			if absf(p[0] / width) >= GRID_LIMIT or absf(p[1] / width) >= GRID_LIMIT \
-					or absf(p[2] / width) >= GRID_LIMIT:
-				# Same exact-distance fallback as the original for huge coordinates.
+		if not _fill_grid(raw, width, true, keys, grid):
+			# Unusual coordinates still use the previous full-width keys.
+			# Never mix key types across neighboring cells.
+			keys.clear()
+			grid.clear()
+			if not _fill_grid(raw, width, false, keys, grid):
 				keys.clear()
 				grid.clear()
-				break
-			var key := [floori(p[0] / width), floori(p[1] / width), floori(p[2] / width)]
-			keys.append(key)
-			if not grid.has(key):
-				grid[key] = []
-			grid[key].append(index)
 
 	var retained: Array[String] = []
 	var derived: Array[String] = []
@@ -72,7 +67,28 @@ static func _review(raw: Array, filtered: bool, inside: Callable) -> Dictionary:
 		"retained_ids": retained, "derived_ids": derived}
 
 
-static func _supported(raw: Array, index: int, keys: Array[Array], grid: Dictionary) -> bool:
+static func _fill_grid(raw: Array, width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
+	# Reserve neighboring indices on both ends of the signed vector.
+	var limit := 2147483646.0 if compact else GRID_LIMIT
+	for index in raw.size():
+		var p: Array = raw[index]["position_enu_m"]
+		var east := float(p[0]) / width
+		var north := float(p[1]) / width
+		var up := float(p[2]) / width
+		if absf(east) >= limit or absf(north) >= limit or absf(up) >= limit:
+			return false
+		var x := floori(east)
+		var y := floori(north)
+		var z := floori(up)
+		var key: Variant = Vector3i(x, y, z) if compact else [x, y, z]
+		keys.append(key)
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append(index)
+	return true
+
+
+static func _supported(raw: Array, index: int, keys: Array, grid: Dictionary) -> bool:
 	var p: Array = raw[index]["position_enu_m"]
 	var count := 0
 	if keys.is_empty():
@@ -82,7 +98,7 @@ static func _supported(raw: Array, index: int, keys: Array[Array], grid: Diction
 				if count == 2:
 					return true
 		return false
-	var cell := keys[index]
+	var cell: Variant = keys[index]
 	# Dense pavement usually has enough neighbors in this bucket; no
 	# need to allocate lookups for adjacent cells until it falls short.
 	# A cell is not a distance test, and dim raw returns still count.
@@ -91,6 +107,7 @@ static func _supported(raw: Array, index: int, keys: Array[Array], grid: Diction
 			count += 1
 			if count == 2:
 				return true
+	var compact := cell is Vector3i
 	var e: int = cell[0]
 	var n: int = cell[1]
 	var z: int = cell[2]
@@ -99,7 +116,8 @@ static func _supported(raw: Array, index: int, keys: Array[Array], grid: Diction
 			for up in range(z - 1, z + 2):
 				if east == e and north == n and up == z:
 					continue
-				var bucket: Variant = grid.get([east, north, up])
+				var neighbor: Variant = Vector3i(east, north, up) if compact else [east, north, up]
+				var bucket: Variant = grid.get(neighbor)
 				if bucket == null:
 					continue
 				for other: int in bucket:
