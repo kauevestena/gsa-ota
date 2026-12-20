@@ -379,6 +379,8 @@ grep -Fxq 'GSA_OTA_EXACT_FOREARM_ARRAYS_PASS 32' "$evidence/forearm-exact.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/forearm-exact.log"; then
   exit 1
 fi
+run compact-rear-heater.log "$godot" --headless --path "$root/game" --script res://tests/compact_rear_heater_smoke.gd
+grep -Fxq 'GSA_OTA_COMPACT_HEATER_SCOPE_PASS 2' "$evidence/compact-rear-heater.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"
