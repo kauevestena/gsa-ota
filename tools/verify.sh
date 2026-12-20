@@ -137,6 +137,7 @@ grep -Fxq GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS "$evidence/hist-01-support.l
 grep -Fxq GSA_OTA_HIST01_REVIEW_CALIBRATION_PASS "$evidence/hist-01-support.log"
 run hist-01-photo-band-reference.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_photo_band_reference.gd
 grep -Fxq 'GSA_OTA_SCOUT_BAND_REFERENCE_PASS 12000' "$evidence/hist-01-photo-band-reference.log"
+grep -Fxq 'GSA_OTA_SCOUT_CELL_OCCLUSION_EXACT_PASS 288' "$evidence/hist-01-photo-band-reference.log"
 grep -Fxq GSA_OTA_SCOUT_BLOCKER_ORDER_PASS "$evidence/hist-01-photo-band-reference.log"
 grep -Fxq 'GSA_OTA_SCOUT_PINHOLE_EXACT_PASS 24024' "$evidence/hist-01-photo-band-reference.log"
 grep -Fxq GSA_OTA_HIST01_PAVED_SETBACK_PASS "$evidence/hist-01-support.log"
