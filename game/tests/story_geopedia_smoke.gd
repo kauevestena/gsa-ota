@@ -58,7 +58,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/11":
+	if panel.get_node("Heading").text != "Geopédia · 6/12":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -114,6 +114,30 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
+		return
+	if panel.get_node("Forecast").visible or result.visible:
+		_fail("An optional Park Sprint reference must not start the activity")
+		return
+	if not await _tabs_to("Language", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Gimbalina’s Park Sprint", "200 m", "20 s", "24 s", "pay no Coords"):
+		return
+	if not render.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(render.path_join("park-sprint-en.png")) != OK:
+			_fail("Could not record the English Park Sprint entry")
+			return
+	await _key(KEY_ENTER)
+	if not render.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(render.path_join("park-sprint-pt.png")) != OK:
+			_fail("Could not record the Portuguese Park Sprint entry")
+			return
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Geodésia FM · Professora Helena", "refletir sinais GNSS",
@@ -239,6 +263,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2")
 	print("GSA_OTA_GEOPEDIA_FACTIONS_PASS 5")
 	print("GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3")
+	print("GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")

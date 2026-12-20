@@ -627,6 +627,22 @@ jobs:
           unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
           echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
           python -m pip install -r shared-spec/requirements.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 94ffde2e67ac8ed171ee025be6f8e7924d522e25
+          path: shared-park-sprint
+          sparse-checkout: specs/gimbalina-park-sprint.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Check the original Park Sprint reference
+        shell: bash
+        run: |
+          ref=shared-park-sprint/specs/gimbalina-park-sprint.md
+          for witness in 'Gimbalina’s Park Sprint' 'Desafio da Gimbalina' '200 m' '±5°' '95%' '20 s' '24 s'; do
+            grep -Fq -- "$witness" "$ref"
+            grep -Fq -- "$witness" game/campaign/story_geopedia.gd
+          done
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4
