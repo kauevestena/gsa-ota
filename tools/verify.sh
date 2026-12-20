@@ -678,6 +678,7 @@ run survey-rear-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" -
 grep -Fxq 'GSA_OTA_SURVEY_REAR_ART_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HATCH_GLASS_TRACE_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS' "$evidence/survey-rear-art.log"
+grep -Fxq 'GSA_OTA_SURVEY_RED_LENS_PIGMENT_PASS 2' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_REAR_STEEL_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_REAR_GARNISH_LIP_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HARD_CASE_LID_PASS' "$evidence/survey-rear-art.log"
