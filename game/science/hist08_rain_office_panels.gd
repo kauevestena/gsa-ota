@@ -10,8 +10,14 @@ const RELATIVE_MIN := 5
 
 
 static func review(points: Array) -> Dictionary:
-	if points.size() > 256:
-		return {}
+	return _review(points) if points.size() <= 256 else {}
+
+
+static func review_full_prepared(points: Array) -> Dictionary:
+	return _review(points) if points.size() <= 7200 else {}
+
+
+static func _review(points: Array) -> Dictionary:
 	var in_office: Array[Dictionary] = []
 	var cloud_unique: Array[Dictionary] = []
 	var ids := {}

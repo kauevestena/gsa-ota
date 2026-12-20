@@ -1,0 +1,16 @@
+{
+  "suite": "hist-08-original-cumulative-office/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "batches": {
+    "west": {"first_cell": 0, "end_cell": 150, "panels": [0], "isolated": true},
+    "middle": {"first_cell": 150, "end_cell": 225, "panels": [1]},
+    "east": {"first_cell": 225, "end_cell": 300, "panels": [2]}
+  },
+  "cases": {
+    "nothing_protected": {"protected": [], "pending": ["west"], "filter": true},
+    "west_offloaded": {"protected": ["west"], "pending": [], "filter": true},
+    "middle_still_pending": {"protected": ["west"], "pending": ["middle"], "filter": true},
+    "full_filter_off": {"protected": ["west", "middle", "east"], "pending": [], "filter": false},
+    "full_same_batches_filter_on": {"protected": ["west", "middle", "east"], "pending": [], "filter": true}
+  }
+}

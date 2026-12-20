@@ -9,6 +9,7 @@ const BRIEFINGS := {
 	"RainLayout": "res://campaign/hist_08_reference_layout.tscn",
 	"RainDensity": "res://campaign/hist_08_original_density_practice.tscn",
 	"RainPanels": "res://campaign/hist_08_original_panels_practice.tscn",
+	"RainCumulative": "res://campaign/hist_08_cumulative_practice.tscn",
 	"RainPolar": "res://campaign/hist_08_original_polar_practice.tscn",
 	"RainRanges": "res://campaign/hist_08_range_practice.tscn",
 	"RainFilter": "res://campaign/hist_08_filter_practice.tscn",
