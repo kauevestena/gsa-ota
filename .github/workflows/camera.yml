@@ -652,6 +652,15 @@ jobs:
           persist-credentials: false
       - name: Verify the original Park Sprint replay cases
         run: cmp game/tests/fixtures/park_sprint/cases.json shared-park-sprint-replay/fixtures/park-sprint-replay/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 162284c4893ebdd96caa082c912709678d02b8cf
+          path: shared-gimbalina-head
+          sparse-checkout: fixtures/gimbalina-head-attitude
+          persist-credentials: false
+      - name: Verify the original Gimbalina attitude cases
+        run: cmp game/tests/fixtures/park_sprint/head_attitude.json shared-gimbalina-head/fixtures/gimbalina-head-attitude/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4

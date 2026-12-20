@@ -47,6 +47,8 @@ grep -Fxq "GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FACTIONS_PASS 5" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
+run park-sprint-head.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_head_smoke.gd
+grep -Fxq 'GSA_OTA_PARK_SPRINT_HEAD_PASS 12' "$evidence/park-sprint-head.log"
 run park-sprint-replay.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_replay_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_REPLAY_PASS 13' "$evidence/park-sprint-replay.log"
 grep -Fxq GSA_OTA_STORY_PROJECTION_CARDS_PASS "$evidence/projection-cards.log"

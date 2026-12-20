@@ -1,0 +1,177 @@
+{
+  "suite": "gimbalina-head-attitude/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "angles": "radians",
+  "attitude": [
+    {
+      "id": "calm-compensates",
+      "stress": 60,
+      "phase": 0,
+      "dt_s": 0.016666666666666666,
+      "body": [
+        0.5235987755982988,
+        -0.3490658503988659
+      ],
+      "residual": [
+        0,
+        0
+      ],
+      "steady": true
+    },
+    {
+      "id": "calm-inside-sprint-limit",
+      "stress": 0,
+      "phase": 0,
+      "dt_s": 0.016666666666666666,
+      "body": [
+        0.8709192967451704,
+        -0.8709192967451704
+      ],
+      "residual": [
+        0.08552113334772216,
+        -0.08552113334772216
+      ],
+      "steady": true
+    },
+    {
+      "id": "calm-outside-sprint-limit",
+      "stress": 0,
+      "phase": 0,
+      "dt_s": 0.016666666666666666,
+      "body": [
+        0.8744099552491591,
+        0
+      ],
+      "residual": [
+        0.0890117918517108,
+        0
+      ],
+      "steady": false
+    },
+    {
+      "id": "stress-half-amplitude",
+      "stress": 80,
+      "phase": 0,
+      "dt_s": 0.05555555555555555,
+      "body": [
+        0,
+        0
+      ],
+      "residual": [
+        0.04363323129985824,
+        0
+      ],
+      "steady": true
+    },
+    {
+      "id": "stress-negative-roll",
+      "stress": 100,
+      "phase": 0,
+      "dt_s": 0.1111111111111111,
+      "body": [
+        0,
+        0
+      ],
+      "residual": [
+        0,
+        -0.061086523819801536
+      ],
+      "steady": true
+    },
+    {
+      "id": "stress-can-cross-the-limit",
+      "stress": 80,
+      "phase": 0,
+      "dt_s": 0.05555555555555555,
+      "body": [
+        0.8552113334772214,
+        0
+      ],
+      "residual": [
+        0.11344640137963143,
+        0
+      ],
+      "steady": false
+    },
+    {
+      "id": "two-axis-limit-is-not-an-angle-norm",
+      "stress": 0,
+      "phase": 0,
+      "dt_s": 0.016666666666666666,
+      "body": [
+        0.8552113334772214,
+        -0.8552113334772214
+      ],
+      "residual": [
+        0.06981317007977318,
+        -0.06981317007977318
+      ],
+      "steady": true
+    },
+    {
+      "id": "phase-wrap",
+      "stress": 80,
+      "phase": 4.71238898038469,
+      "dt_s": 0.1111111111111111,
+      "body": [
+        0,
+        -0.8377580409572782
+      ],
+      "residual": [
+        0.04363323129985824,
+        -0.05235987755982989
+      ],
+      "steady": true
+    }
+  ],
+  "bank": [
+    {
+      "id": "bicycle-wrap-short-turn",
+      "mode": "bicycle",
+      "riding": true,
+      "old_heading": 3.12413936106985,
+      "heading": -3.12413936106985,
+      "dt_s": 0.016666666666666666,
+      "speed": 7,
+      "steer": -1,
+      "old_bank": 0,
+      "expected_roll": 0.17471307044555315
+    },
+    {
+      "id": "bicycle-unwinds-when-straight",
+      "mode": "bicycle",
+      "riding": true,
+      "old_heading": 0,
+      "heading": 0,
+      "dt_s": 0.016666666666666666,
+      "speed": 5,
+      "steer": 0,
+      "old_bank": 0.25,
+      "expected_roll": 0.20548694141464965
+    },
+    {
+      "id": "handcart-does-not-use-coordinated-turn",
+      "mode": "handcart",
+      "riding": true,
+      "old_heading": 0,
+      "heading": 0,
+      "dt_s": 0.016666666666666666,
+      "speed": 3,
+      "steer": -0.6,
+      "old_bank": 0.25,
+      "expected_roll": -0.054
+    },
+    {
+      "id": "approach-is-not-a-timed-coordinated-turn",
+      "mode": "bicycle",
+      "riding": false,
+      "old_heading": 0,
+      "heading": 0.2,
+      "dt_s": 0.016666666666666666,
+      "speed": 6,
+      "steer": 1,
+      "old_bank": 0.5,
+      "expected_roll": 0.14
+    }
+  ]
+}
