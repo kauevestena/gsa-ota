@@ -1087,14 +1087,17 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 		var hem_y := 0.805 if coat else 0.891
 		for i in points.size():
 			var influence := weights[i * 4 + 1]
-			# The draped commuter rim is not a horizontal ring anymore.
-			# The unchanged bottom UV still identifies its twelve vertices.
-			var on_hem := is_equal_approx(uv[i].y, 1.0) if commuter else is_equal_approx(points[i].y, hem_y)
+			# Draped rims are not horizontal rings. Use their unchanged
+			# atlas rows to require all twelve fully pelvis-weighted rim points.
+			var on_hem := is_equal_approx(uv[i].y, 1.0) if commuter or model.surveyor else is_equal_approx(points[i].y, hem_y)
+			# The sculpt may shift Y, but the same original transition
+			# rings must still carry the same authored waist weights.
+			var bind_y := lerpf(1.480, 0.891, uv[i].y) if model.surveyor else points[i].y
 			if on_hem and influence > 0.999:
 				if Vector2(points[i].x, points[i].z - 0.012).length() > 0.03:
 					hem[points[i].snapped(Vector3.ONE * 0.00001)] = true
 			elif influence > 0.01 and influence < 0.99:
-				intermediate[snappedf(points[i].y, 0.001)] = influence
+				intermediate[snappedf(bind_y, 0.001)] = influence
 			elif points[i].y >= 1.160 and influence > 0.001:
 				return _fail("Waist weight reached the chest")
 		if hem.size() != 12 or (model.outfit_id != "quilted vest" and intermediate.size() != 3):
@@ -2127,6 +2130,18 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		if relief < 0.009 or relief > 0.018:
 			return _fail("A field vest pocket was flat or stuck too far out")
 	print("GSA_OTA_FIELD_VEST_RELIEF_PASS")
+	var hem := [Vector3.INF, Vector3.INF, Vector3.INF]
+	var seams := [1.0 / 6.0, 1.0 / 3.0, 0.75]
+	for i in uv.size():
+		for j in seams.size():
+			if absf(uv[i].x - seams[j]) < 0.0001 and is_equal_approx(uv[i].y, 1.0):
+				hem[j] = vertices[i]
+	if not hem[0].is_finite() or not hem[1].is_finite() or not hem[2].is_finite():
+		return _fail("Field vest hem seam samples are missing")
+	var sag: float = hem[1].y - hem[0].y
+	if sag < 0.019 or sag > 0.022 or not is_equal_approx(hem[2].y, 0.891):
+		return _fail("The rear canvas needs a small asymmetric sag without pulling the front closure.")
+	print("GSA_OTA_FIELD_VEST_HIP_DRAPE_PASS")
 	return true
 
 

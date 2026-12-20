@@ -489,6 +489,7 @@ grep -Fxq 'GSA_OTA_PEDESTRIAN_GLANCE_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_RESIDENT_GLANCE_SHOULDERS_PASS' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_WALKED' "$evidence/street.log"
 grep -Fxq 'GSA_OTA_STREET_DROVE' "$evidence/street.log"
+grep -Fxq 'GSA_OTA_FIELD_VEST_HIP_DRAPE_PASS' "$evidence/street.log"
 run street-cast-review.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_cast_review.gd
 grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' "$evidence/street-cast-review.log"
 run street-cast-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_cast_motion.gd
