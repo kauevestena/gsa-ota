@@ -53,6 +53,8 @@ Start with one compact mixed-use block and a connected driving loop with at leas
 
 ## Character review at walking-camera distance
 
+The East-side evidence in `ota-character-evidence` records the crossbody commuter and quilted-vest resident on their existing routes. Its two uncropped frames use the stock walking camera, and the replay checks that each resident actually walked while readable. These stills supplement the Oficina and Mercado motion capture; they are not a hands-on playtest.
+
 Roll the surveyor’s field-shirt sleeves just below the elbows in both the walking and seated models. Keep the cap and utility vest as the main identity cues, and preserve the shared cuff edge, smooth elbow bend, and existing hand positions. Check the exposed forearm from the normal camera in sunlight and shade.
 
 Give the dock crew tee a soft drop over the front waist without bulking up the back. Keep the loose hem seated over the trousers and the yoke joined to the short sleeves; do not add polygons or change the gait. The quilted-vest resident wears lighter sand chinos with a relaxed break above the shoe. Keep them slimmer than the dock canvas, and keep the ankle opening, planted feet, and original material budget.
