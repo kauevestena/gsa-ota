@@ -23,9 +23,9 @@ const SEDAN_ROOF_TAG := Vector2(3.0, 0.0)
 const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 683920
-const FLEET_BANK_PACKED_SIZE := 54960
-const FLEET_BANK_SHA256 := "993502647fc3d1939eae680cc7f3a5e6862d8cc6fe0a56a0a71789e73387da81"
+const FLEET_BANK_RAW_SIZE := 685136
+const FLEET_BANK_PACKED_SIZE := 54907
+const FLEET_BANK_SHA256 := "1361beda277c06aecac0cb8a24ab01b5cefcf2d12663495eb2e8fc1248715371"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1518,15 +1518,25 @@ func _sedan_bumper_rear(rear: float) -> void:
 	var low_right := Vector3(0.728, -0.157, rear + 0.022)
 	var high_right := Vector3(0.744, -0.038, rear + 0.009)
 	var high_left := Vector3(-0.744, -0.038, rear + 0.009)
-	var top := Color("#62635a")
-	_tinted_quad([low_left, low_right, high_right, high_left], PackedColorArray([TRIM, TRIM, top, top]),
-		Vector3.BACK)
+	# Bend the face under a dull, broad upper shoulder. All new points
+	# stay between the old lower and upper edges and behind the rear limit.
+	var upper_left := low_left.lerp(high_left,0.67) + Vector3.BACK * 0.007
+	var upper_right := low_right.lerp(high_right,0.67) + Vector3.BACK * 0.007
+	var rubber := Color("#2e3430")
+	var ridge := Color("#4e534a")
+	var shoulder := Color("#737366")
+	_tinted_quad([low_left, low_right, upper_right, upper_left],
+		PackedColorArray([rubber,rubber,ridge,ridge]), Vector3.BACK)
+	_tinted_quad([upper_left, upper_right, high_right, high_left],
+		PackedColorArray([ridge,ridge,shoulder,shoulder]), Vector3.BACK)
 	for side: float in [-1.0, 1.0]:
 		var low := low_left if side < 0.0 else low_right
 		var high := high_left if side < 0.0 else high_right
+		var rail := upper_left if side < 0.0 else upper_right
 		var tip := Vector3(side * 0.827, -0.081, rear - 0.108)
-		_triangle(low, tip, high, TRIM, Vector3(side, 0.0, 1.0),
-			Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top)
+		var outward := Vector3(side, 0.0, 1.0)
+		_triangle(tip,rail,low,ridge,outward,Glass.SOLID_UV,Glass.SOLID_UV,Glass.SOLID_UV,rubber)
+		_triangle(tip,rail,high,ridge,outward,Glass.SOLID_UV,Glass.SOLID_UV,Glass.SOLID_UV,shoulder)
 
 
 func _bumper_return(a: Vector3, b: Vector3, edge_a: Vector2, edge_b: Vector2,
