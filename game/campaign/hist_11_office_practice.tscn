@@ -18,7 +18,7 @@ anchor_bottom = 1.0
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(680, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -38,7 +38,7 @@ text = "Back to Great Survey briefing"
 
 [node name="Examples" type="HBoxContainer" parent="Center/Content"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
 [node name="Duplicate" type="Button" parent="Center/Content/Examples"]
 layout_mode = 2
@@ -90,3 +90,8 @@ text = "Compare the two road checks"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Compare pavement centre-strip support"
+
+[node name="DeadlinePractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Compare delivery deadlines"
