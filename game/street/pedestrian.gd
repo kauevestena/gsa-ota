@@ -570,7 +570,7 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 		var foot_origin := _turn_path(leg, arc) + basis_at * (ankle_at * _avatar.scale.x)
 		soles.append(frame * Transform3D(basis_at, foot_origin))
 	var support := first if step == 1 else 1 - first
-	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
+	_avatar.turn_steps(pivot, soles[0], soles[1], support, load, leg.corner_radius > 0.0)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
 	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
 	if variant == 0 and support == 1 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
