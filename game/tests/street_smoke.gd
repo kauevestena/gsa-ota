@@ -1211,6 +1211,20 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			for point: Vector3 in points:
 				if point.x > 0.044 and point.x < 0.067 and point.z < -0.047:
 					front_temple = minf(front_temple, point.y)
+			var center_nape := INF
+			var side_nape := INF
+			for point: Vector3 in points:
+				if absf(point.x) < 0.017 and point.z > 0.070:
+					center_nape = minf(center_nape, point.y)
+				elif absf(point.x) > 0.058 and point.z > 0.035 and point.z < 0.063:
+					side_nape = minf(side_nape, point.y)
+			var hair_image := (hair.material_override as StandardMaterial3D).albedo_texture.get_image()
+			var roots := hair_image.get_pixel(16, 1).get_luminance()
+			var sweep := hair_image.get_pixel(16, 17).get_luminance()
+			if not is_finite(center_nape) or not is_finite(side_nape) or side_nape - center_nape < 0.019 \
+					or roots >= sweep - 0.095:
+				return _fail("Swept silver hair needs the lower tapered nape and darker roots.")
+			print("GSA_OTA_SILVER_NAPE_TAPER_PASS")
 			var swept_side := -INF
 			var opposite_side := -INF
 			for point: Vector3 in points:
