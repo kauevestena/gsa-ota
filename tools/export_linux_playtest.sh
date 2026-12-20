@@ -56,7 +56,7 @@ Enter delivers.
 
 Choose Gimbalina’s Park Sprint for a separate bicycle practice.
 W/S pedal or reverse, A/D steer, Space brakes, R retries, and Esc returns to Title.
-This preview does not pay Coords or write a campaign save or best time.
+Qualifying bicycle best times are saved separately. This does not pay Coords or change a campaign save.
 PLAY
 
 # Test the exact tarball, outside the source tree. The portable executable has its own PCK.

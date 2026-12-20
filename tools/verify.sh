@@ -56,7 +56,13 @@ run park-sprint-keyboard.log env XDG_DATA_HOME="$park_runtime/data" XDG_CONFIG_H
   XDG_CACHE_HOME="$park_runtime/cache" GSA_OTA_TEST_DATA="$park_runtime/data" \
   "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/park_sprint_keyboard_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS 10' "$evidence/park-sprint-keyboard.log"
-grep -Fxq 'GSA_OTA_PARK_SPRINT_NO_WRITES_PASS' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_SPRINT_BEST_TIME_PASS' "$evidence/park-sprint-keyboard.log"
+mkdir -p "$park_runtime/records-witness"
+touch "$park_runtime/records-witness/.park-record-test"
+run park-sprint-records.log env GSA_OTA_PARK_RECORDS_TEST_DIR="$park_runtime/records-witness" \
+  "$godot" --headless --path "$root/game" --script res://tests/park_sprint_records_smoke.gd
+grep -Fxq 'GSA_OTA_PARK_SPRINT_RECORD_STORAGE_PASS' "$evidence/park-sprint-records.log"
 grep -Fxq 'GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2' "$evidence/park-sprint-keyboard.log"
 run park-sprint-replay.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_replay_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_REPLAY_PASS 13' "$evidence/park-sprint-replay.log"

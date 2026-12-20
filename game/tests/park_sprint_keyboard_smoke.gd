@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Rider = preload("res://campaign/park_sprint_bicycle.gd")
+const Records = preload("res://campaign/park_sprint_records.gd")
 
 
 func _initialize() -> void:
@@ -39,6 +40,10 @@ func _run() -> void:
 			fseed.close()
 	var folder := OS.get_environment("GSA_OTA_PARK_SPRINT_EVIDENCE")
 	var before := _user_files("user://")
+	var record_probe := Records.new()
+	if is_finite(record_probe.best("bicycle")):
+		_fail("Use a clean directory for the Park Sprint records component")
+		return
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	if root.gui_get_focus_owner().name != "Street":
@@ -77,6 +82,14 @@ func _run() -> void:
 			_fail(c.id + ": keyboard path diverged " + str(result))
 			return
 		print("GSA_OTA_PARK_SPRINT_KEYBOARD_WITNESS ", c.id, " ", result)
+		var persisted := record_probe.best("bicycle")
+		if result.state == "finished":
+			if not is_equal_approx(persisted, result.seconds) or not scene._status.text.contains("New personal best"):
+				_fail("Qualifying finish did not preserve its exact separate best time")
+				return
+		elif is_finite(persisted):
+			_fail("The missed gate created a best time")
+			return
 		if not folder.is_empty() and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw
 			if root.get_texture().get_image().save_png(folder.path_join(c.id + ".png")) != OK:
@@ -92,9 +105,10 @@ func _run() -> void:
 		_fail("Exit did not return to Title")
 		return
 	if before != _user_files("user://"):
-		_fail("Park Sprint created or changed persistent player files")
+		_fail("Park Sprint changed a file outside its separate record store")
 		return
-	print("GSA_OTA_PARK_SPRINT_NO_WRITES_PASS")
+	print("GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS")
+	print("GSA_OTA_PARK_SPRINT_BEST_TIME_PASS")
 	print("GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2")
 	quit()
 
@@ -104,9 +118,9 @@ func _user_files(path: String) -> Dictionary:
 	for name in DirAccess.get_files_at(path):
 		files[path.path_join(name)] = FileAccess.get_sha256(path.path_join(name))
 	for folder in DirAccess.get_directories_at(path):
-		# Godot itself writes these two root directories for logs and
-		# compiled renderer data. A game write anywhere else still fails.
-		if path == "user://" and folder in ["logs", "shader_cache"]:
+		# Exclude engine caches and the dedicated sprint-record root.
+		# The separate assertions above check that root's exact result.
+		if path == "user://" and folder in ["logs", "shader_cache", "park-sprint-records"]:
 			continue
 		files.merge(_user_files(path.path_join(folder)))
 	return files
