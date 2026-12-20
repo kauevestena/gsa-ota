@@ -55,6 +55,10 @@ func _initialize() -> void:
 		_fail("The delivery step must retain its lowered lip and shaded return on the original four triangles")
 		return
 	print("GSA_OTA_DELIVERY_LOADING_STEP_PASS 4")
+	if not _cargo_rubber_rail(rows[van]):
+		_fail("The two cargo rail faces lost their original slope or satin lip")
+		return
+	print("GSA_OTA_DELIVERY_CARGO_RAIL_PASS 4")
 
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
@@ -141,6 +145,35 @@ func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
 		count += 1
 		crest += int(at.y > 0.82)
 	return count == 20 and crest == 1 and gutter_left == 2 and gutter_right == 2
+
+
+func _cargo_rubber_rail(arrays: Array) -> bool:
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var foot := Color("#353831")
+	var lip := Color("#77776a")
+	var found := [Vector2i.ZERO, Vector2i.ZERO]
+	var ends := [Vector2i.ZERO, Vector2i.ZERO]
+	for k in faces:
+		var lower := tones[k].is_equal_approx(foot)
+		if not lower and not tones[k].is_equal_approx(lip):
+			continue
+		var v := points[k]
+		if absf(v.x) < 0.70 or absf(v.x) > 0.76 or v.z < 0.20 or v.z > 1.77:
+			return false
+		if absf(v.y - (0.35936 if lower else 0.40108)) > 0.001:
+			return false
+		var side := int(v.x > 0.0)
+		if lower:
+			found[side].x += 1
+		else:
+			found[side].y += 1
+		if v.z < 0.30:
+			ends[side].x += 1
+		elif v.z > 1.70:
+			ends[side].y += 1
+	return found == [Vector2i(3, 3), Vector2i(3, 3)] and ends == found
 
 
 func _delivery_rear_press(arrays: Array, body: Color) -> bool:
