@@ -155,6 +155,14 @@ func _sync_view(dt: float, snap: bool) -> void:
 		"finished": "Finished · %s" % report.medal.capitalize(),
 		"unsteady": "Head not level often enough",
 		"missed_gate": "Missed a gate", "left_course": "Left the course"}.get(report.state, report.state)
+	if report.state == "missed_gate":
+		var miss := rider.missed_gate()
+		if not miss.is_empty():
+			var label := "Finish" if miss.index == GATES.size() - 1 else "Gate %d" % miss.index
+			var outside := absf(miss.offset) - float(miss.half_width)
+			var amount := "<0.01" if outside < 0.01 else "%.2f" % outside
+			var side := "north" if miss.offset > 0.0 else "south"
+			status = "%s: %s m beyond %s edge (±%.2f m)" % [label, amount, side, miss.half_width]
 	if _approach_ended:
 		status = "Left the approach · press R to retry"
 	var personal_best := "%.2f s" % _best_time if is_finite(_best_time) else "none yet"

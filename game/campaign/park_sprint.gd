@@ -6,6 +6,7 @@ extends RefCounted
 # offsets from the original start, not points in the OTA world.
 const GATES := [[0.0, 0.0], [44.0, -6.6], [96.0, -0.2], [148.0, -7.6], [200.0, -1.4]]
 const MAX_SPEED := {"bicycle": 6.0, "handcart": 2.0}
+const GATE_HALF_WIDTH := 2.05
 
 var _platform := ""
 var _state := "ready"
@@ -14,6 +15,8 @@ var _gate := 0
 var _samples := 0
 var _stable := 0
 var _seconds := 0.0
+var _missed_index := -1
+var _missed_offset := 0.0
 
 
 # Positive-duration prepared ticks: heading/phase in radians, speed in m/s.
@@ -65,6 +68,12 @@ func summary() -> Dictionary:
 		"stable": _stable, "seconds": _seconds}
 
 
+func missed_gate() -> Dictionary:
+	if _missed_index < 0:
+		return {}
+	return {"index": _missed_index, "offset": _missed_offset, "half_width": GATE_HALF_WIDTH}
+
+
 func step(dt: float, before: Array, after: Array, platform: String,
 		pitch_deg: float, roll_deg: float, fled: bool) -> bool:
 	if _state != "ready" and _state != "riding":
@@ -74,7 +83,8 @@ func step(dt: float, before: Array, after: Array, platform: String,
 	var target: Array = GATES[_gate]
 	var crosses: bool = before[0] < target[0] and after[0] >= target[0]
 	var fraction: float = (target[0] - before[0]) / (after[0] - before[0]) if crosses else 0.0
-	var inside: bool = crosses and absf(before[1] + (after[1] - before[1]) * fraction - target[1]) <= 2.05
+	var lateral: float = before[1] + (after[1] - before[1]) * fraction - target[1] if crosses else 0.0
+	var inside: bool = crosses and absf(lateral) <= GATE_HALF_WIDTH
 	if _state == "ready":
 		if not inside or not MAX_SPEED.has(platform) or fled:
 			return true
@@ -90,6 +100,9 @@ func step(dt: float, before: Array, after: Array, platform: String,
 			_state = "left_course"
 			return true
 		if crosses and not inside:
+			# Report the crossing, not the endpoint of the physics step.
+			_missed_index = _gate
+			_missed_offset = lateral
 			_state = "missed_gate"
 			return true
 		if inside:

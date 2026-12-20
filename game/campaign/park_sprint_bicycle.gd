@@ -52,5 +52,9 @@ func score() -> Dictionary:
 	return _score.summary()
 
 
+func missed_gate() -> Dictionary:
+	return _score.missed_gate()
+
+
 func bank() -> float:
 	return _bank
