@@ -31,6 +31,9 @@ func _run() -> void:
 	if not _check_cropped_handoff():
 		return _fail("The cropped Office handoff changed accepted or rejected evidence.")
 	print("GSA_OTA_HIST08_CROPPED_HANDOFF_PASS")
+	if not _check_index_handoff():
+		return _fail("Validated indices changed return identity or filtering order.")
+	print("GSA_OTA_HIST08_VALIDATED_FILTER_INDEX_PASS")
 	print("GSA_OTA_HIST08_CUMULATIVE_OFFICE_PASS 5")
 	change_scene_to_file(PANEL_SCENE)
 	await scene_changed
@@ -119,6 +122,39 @@ func _check_cropped_handoff() -> bool:
 	var strict := Comparison.Density._review_with_samples(duplicate)
 	var composed := Comparison.Density._review_cropped_validated(duplicate)
 	return not strict.is_empty() and var_to_bytes(strict) == var_to_bytes(composed)
+
+func _check_index_handoff() -> bool:
+	var full := Comparison.prepared(["west", "middle", "east"])
+	var sample := full.slice(0, 22).duplicate(true)
+	# Scientific IDs can repeat, but each supported scratch row stays
+	# distinct. Keep a dim neighbor in support without retaining it.
+	sample[3].intensity = 0.239
+	sample[5].intensity = 0.24
+	sample[9].id = sample[5].id
+	sample.push_front(sample[5].duplicate(true))
+	sample.push_back({"id": sample[5].id, "number": 1, "time_s": 12., "intensity": 1.,
+		"position_enu_m": [0., 0., 0.]})
+	for raw: Array in [[], full, sample]:
+		var input: Array = []
+		for index in raw.size():
+			input.append({"id": str(index), "intensity": raw[index].intensity,
+				"position_enu_m": raw[index].position_enu_m})
+		var before := var_to_bytes(raw)
+		for filtered: bool in [false, true]:
+			var synthetic := Comparison.Filter.review_original(input, filtered)
+			var checked := Comparison.Filter._review_validated_original(raw, filtered)
+			var report := Comparison.review(raw, 1, filtered)
+			if checked.removed_by_recipe != synthetic.removed_by_recipe or var_to_bytes(raw) != before:
+				return false
+			for pair in [["retained_ids", "retained_indices"], ["derived_ids", "derived_indices"]]:
+				var indices: Array[int] = []
+				var ids: Array = []
+				for key: String in synthetic[pair[0]]:
+					indices.append(int(key))
+					ids.append(int(raw[int(key)].id))
+				if var_to_bytes(checked[pair[1]]) != var_to_bytes(indices) or report[pair[0]] != ids:
+					return false
+	return true
 
 
 func _review_duplicate_boundary() -> bool:
