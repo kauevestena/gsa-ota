@@ -6,6 +6,7 @@ const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 
 
 var _layout_index := -1
+var _office_index := -1
 
 
 func _ready() -> void:
@@ -15,6 +16,7 @@ func _ready() -> void:
 	content.get_node("Actions/Shot").pressed.connect(_reduce_shot)
 	content.get_node("Actions/Back").pressed.connect(_leave)
 	content.get_node("Reference/Next").pressed.connect(_browse_layout)
+	content.get_node("Reference/Office").pressed.connect(_raw_to_office)
 	content.get_node("Actions/Agree").grab_focus()
 
 
@@ -49,6 +51,35 @@ func _browse_layout() -> void:
 	$Center/Content/Review.text = "Original mark %02d · historical reference only (E/N/U metres)\n" % (_layout_index + 1) + \
 		"Published prism: %s\nA ground: %s   B ground: %s\nAdd 1.45 m to occupied ground for instrument elevation." % [
 			_enu(site[0]), _enu(site[1]), _enu(site[2])]
+
+
+func _raw_to_office() -> void:
+	_office_index = (_office_index + 1) % 4
+	var site: Array = Layout.SITES[0]
+	var prism: Array = site[0]
+	var stations: Array = [site[1], site[2]]
+	var offset := 1.4 if _office_index == 2 else 2.0
+	var height := 0.05 if _office_index == 1 else 0.02
+	var shots: Array = []
+	for station in (1 if _office_index == 3 else 2):
+		var ground: Array = stations[station]
+		var east: float = prism[0] + offset - ground[0]
+		var north: float = prism[1] - ground[1]
+		var up: float = prism[2] + (height if station == 0 else -height) - (ground[2] + 1.45)
+		var horizontal := sqrt(east * east + north * north)
+		shots.append({"monument_id": "serra_divisa_marco_01", "station_index": station,
+			"physics_tick": station + 1, "timestamp_s": (station + 1) / 60.0,
+			"slope_m": sqrt(horizontal * horizontal + up * up),
+			"azimuth_rad": atan2(north, east), "elevation_rad": atan2(up, horizontal)})
+	var result := Boundary.review_raw("serra_divisa_marco_01", prism, stations, shots)
+	var title := "Readings to Office %d/4 · synthetic shots at original mark 01" % (_office_index + 1)
+	var report := "Station B is missing. One station cannot confirm movement."
+	if result.mean_enu_m != null:
+		var verdict := "Horizontal displacement confirmed in this exercise." if result.displaced else \
+			("Repeat passed; offset is below 1.50 m." if result.resolved else "Repeat failed. Reoccupy the stations.")
+		report = "3D repeat: %.2f m · Horizontal offset: %.2f m\n%s" % [
+			result.repeat_3d_m, result.horizontal_offset_m, verdict]
+	$Center/Content/Review.text = "%s\n%s\nThe published prism stays at %s m ENU." % [title, report, _enu(prism)]
 
 
 func _enu(point: Array) -> String:
