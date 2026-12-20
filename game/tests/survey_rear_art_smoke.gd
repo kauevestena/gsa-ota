@@ -65,6 +65,7 @@ func _run() -> void:
 		return
 	if not _stock_control:
 		print("GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS")
+		print("GSA_OTA_SURVEY_RED_LENS_PIGMENT_PASS 2")
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
 	quit()
 

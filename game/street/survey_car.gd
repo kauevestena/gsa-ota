@@ -422,7 +422,8 @@ func _rear_light(lens_name: String, side: float, lo: float, hi: float,
 	mesh.set_uv(DepotVehicleArt.Glass.SOLID_UV)
 	_rear_quad(mesh, Vector3(side * lo, bottom, 1.951), Vector3(side * hi, bottom, 1.944),
 		Vector3(side * (hi - 0.014), top, 1.926), Vector3(side * lo, top, 1.932),
-		Color("#973d30" if brake else "#888578"), Vector3.BACK)
+		Color("#7b372f" if brake else "#888578"), Vector3.BACK,
+		Color("#9c493d") if brake else Color.TRANSPARENT)
 	var lens := MeshInstance3D.new()
 	lens.name = lens_name
 	lens.mesh = mesh.commit()
@@ -492,12 +493,16 @@ func _rear_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
 
 
 func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		paint: Color, outward: Vector3) -> void:
+		paint: Color, outward: Vector3, upper_paint := Color.TRANSPARENT) -> void:
 	var normal := (c - a).cross(b - a).normalized()
 	var front := normal.dot(outward) >= 0.0
 	mesh.set_normal(normal if front else -normal)
+	# The two independent red stop lenses retain their planar shape; their
+	# molded pigment darkens toward the lower lip without another atlas.
 	mesh.set_color(paint)
-	for vertex in ([a, b, c, a, c, d] if front else [a, c, b, a, d, c]):
+	for vertex: Vector3 in ([a, b, c, a, c, d] if front else [a, c, b, a, d, c]):
+		if upper_paint.a > 0.0:
+			mesh.set_color(upper_paint if vertex.y > a.y else paint)
 		mesh.add_vertex(vertex)
 
 
