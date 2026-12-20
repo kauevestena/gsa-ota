@@ -33,8 +33,12 @@ void vertex() {
 	bool radiator = parked_estate_rear && (
 		(abs(abs(VERTEX.x) - 0.263) < 0.0001 && abs(VERTEX.y + 0.025) < 0.0001 && abs(VERTEX.z + 1.950) < 0.0001) ||
 		(abs(abs(VERTEX.x) - 0.310) < 0.0001 && abs(VERTEX.y - 0.076) < 0.0001 && abs(VERTEX.z + 1.938) < 0.0001));
+	// The rearmost quarter pane has no passenger seat. Restrict the
+	// shelf to its rear-side atlas cell and stock quarter-pane vertices.
+	bool estate_quarter = parked_estate_rear && abs(NORMAL.x) > 0.7 &&
+		VERTEX.z > 0.99 && UV.x > 0.75 && UV.y < 0.25;
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
-		(radiator ? vec4(VERTEX, 2.0) : vec4(0.0));
+		(radiator ? vec4(VERTEX, 2.0) : vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : 0.0));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -128,6 +132,16 @@ void fragment() {
 		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.39, 0.38, 0.326) : vec3(0.126, 0.119, 0.087);
 		surface_color = mix(surface_color, textile, 0.88 * shelf);
 		surface_color = mix(surface_color, binding, 0.71 * ridge);
+	}
+	if (parked_estate_rear && cargo_original.w > 1.74 && cargo_original.w < 1.76) {
+		vec2 pane = (UV * 128.0 - vec2(98.0, 2.0)) / 28.0;
+		float edge = 0.715 + 0.035 * pow(2.0 * (pane.x - 0.5), 2.0);
+		float shelf = smoothstep(edge - 0.055, edge + 0.06, pane.y);
+		float ridge = 1.0 - smoothstep(0.020, 0.065, abs(pane.y - edge));
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.238, 0.243, 0.210) : vec3(0.046, 0.048, 0.036);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.385, 0.376, 0.324) : vec3(0.123, 0.117, 0.086);
+		surface_color = mix(surface_color, textile, 0.96 * shelf);
+		surface_color = mix(surface_color, binding, 0.72 * ridge);
 	}
 	ALBEDO = COLOR.rgb * surface_color;
 	if (parked_estate_rear && cargo_original.w > 1.99) {
