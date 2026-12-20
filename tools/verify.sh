@@ -634,6 +634,8 @@ mkdir -p "$runtime/driven-survey"
 touch "$runtime/driven-survey/.ota-depot-test-marker"
 export XDG_DATA_HOME="$runtime/driven-survey" GSA_OTA_TEST_DATA="$runtime/driven-survey"
 run driven-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd
+run depot-speed-hint.log "$godot" --headless --path "$root/game" --script res://tests/depot_speed_hint_smoke.gd
+grep -Fxq GSA_OTA_DEPOT_SPEED_HINT_PASS "$evidence/depot-speed-hint.log"
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/driven-survey.log"
 grep -Fxq GSA_OTA_DRIVER_FIXED_LOWER_RIG_PASS "$evidence/driven-survey.log"
 run driven-survey-reopen.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd -- --resume-only
