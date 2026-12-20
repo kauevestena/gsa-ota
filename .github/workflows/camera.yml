@@ -410,6 +410,22 @@ jobs:
           grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
           awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
             evidence/street-cast-motion-render.log
+      - name: Capture two East-side residents from the normal walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/street_cast_east_review.gd 2>&1 | tee evidence/street-cast-east-review.log
+          grep -Fxq 'GSA_OTA_EAST_CAST_WALKING_VIEW_PASS 2' evidence/street-cast-east-review.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-east-review.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_STREET_CAPTURE/east-crossbody-commuter.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/east-quilted-vest.png"
       - name: Record the surveyor jogging along a facade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

@@ -35,6 +35,8 @@ on:
       - 'game/street/survey_status_card.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'game/street/street_grain.zst'
+      # Also verify the exported build when its East-side camera evidence changes.
+      - 'game/tests/street_cast_east_review.gd*'
       - 'tools/export_linux_playtest.sh'
   push:
     branches: [main]
@@ -71,6 +73,8 @@ on:
       - 'game/street/survey_status_card.gd'
       - 'game/street/fleet_surfaces.zst'
       - 'game/street/street_grain.zst'
+      # Also verify the exported build when its East-side camera evidence changes.
+      - 'game/tests/street_cast_east_review.gd*'
       - 'tools/export_linux_playtest.sh'
 
 permissions:
