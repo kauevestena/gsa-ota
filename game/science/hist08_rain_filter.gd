@@ -83,12 +83,28 @@ static func _supported(raw: Array, index: int, keys: Array[Array], grid: Diction
 					return true
 		return false
 	var cell := keys[index]
-	for east in range(cell[0] - 1, cell[0] + 2):
-		for north in range(cell[1] - 1, cell[1] + 2):
-			for up in range(cell[2] - 1, cell[2] + 2):
-				for other: int in grid.get([east, north, up], []):
+	# Dense pavement usually has enough neighbors in this bucket; no
+	# need to allocate lookups for adjacent cells until it falls short.
+	# A cell is not a distance test, and dim raw returns still count.
+	for other: int in grid[cell]:
+		if other != index and _within(p, raw[other]["position_enu_m"]):
+			count += 1
+			if count == 2:
+				return true
+	var e: int = cell[0]
+	var n: int = cell[1]
+	var z: int = cell[2]
+	for east in range(e - 1, e + 2):
+		for north in range(n - 1, n + 2):
+			for up in range(z - 1, z + 2):
+				if east == e and north == n and up == z:
+					continue
+				var bucket: Variant = grid.get([east, north, up])
+				if bucket == null:
+					continue
+				for other: int in bucket:
 					# Brightness and crop do not restrict raw neighbors.
-					if other != index and _within(p, raw[other]["position_enu_m"]):
+					if _within(p, raw[other]["position_enu_m"]):
 						count += 1
 						if count == 2:
 							return true
