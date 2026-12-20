@@ -95,6 +95,25 @@ func _run() -> void:
 			if root.get_texture().get_image().save_png(folder.path_join(c.id + ".png")) != OK:
 				_fail("Couldn't save native witness")
 				return
+		var prior_os := OS.low_processor_usage_mode
+		# The normal camera may still ease after the gold run. No rounded
+		# yaw or elapsed clock may freeze it early.
+		for tick in 540:
+			if scene._results_idle_panel != null:
+				break
+			await physics_frame
+		var idle = scene._results_idle_panel
+		if idle == null or scene.rider.score() != result:
+			_fail("The settled screen never reached its idle state or changed the result")
+			return
+		idle._enable_if_available() # Exercise the same lifecycle in the verifier.
+		_key(KEY_A,true)
+		await physics_frame
+		await physics_frame
+		_key(KEY_A,false)
+		if scene._results_idle_panel != null or scene.rider.score() != result or OS.low_processor_usage_mode != prior_os:
+			_fail("A result-screen control did not restore the renderer immediately")
+			return
 		_key(KEY_R, true)
 		await physics_frame
 		_key(KEY_R, false)
@@ -109,6 +128,7 @@ func _run() -> void:
 		return
 	print("GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS")
 	print("GSA_OTA_PARK_SPRINT_BEST_TIME_PASS")
+	print("GSA_OTA_PARK_RESULTS_IDLE_LIFECYCLE_PASS 2")
 	print("GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2")
 	quit()
 
