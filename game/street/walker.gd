@@ -35,6 +35,12 @@ const PACE_RELEASE_TOE := Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)
 # Finish a sharp walk's existing foot plant before dropping the display guard.
 var _turn_contact_window := 0.0
 var _presented_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+# For a sharp relaxed-walk reversal, a held shoe gets one visual release
+# and floor correction, rather than separate competing display poses.
+var _walk_reverse_time := 0.0
+var _walk_reverse_age := 0.0
+var _walk_reverse_release: Array = [null, null]
+
 var _presented_pace_cut := false
 
 @onready var _camera: Camera3D = $"../Camera"
@@ -268,6 +274,18 @@ func _physics_process(delta: float) -> void:
 		# travel. The collision body reacts to keys before any posing.
 		var facing := displacement if moving and is_on_floor() and is_on_wall() else movement
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
+	_walk_reverse_release[0] = null
+	_walk_reverse_release[1] = null
+	if _relaxed_mix == 1.0 and _pace_recovery == 0.0 and moving and is_on_floor() \
+			and not is_on_wall() and get_floor_normal().y > 0.98:
+		var intent := atan2(-movement.x, -movement.z)
+		if absf(angle_difference(before_facing, intent)) > 2.38:
+			_walk_reverse_time = 0.27
+		else:
+			_walk_reverse_time = maxf(0.0, _walk_reverse_time - delta)
+	else:
+		_walk_reverse_time = 0.0
+	_walk_reverse_age = _walk_reverse_age + delta if _walk_reverse_time > 0.0 else 0.0
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
 	var travel_heading := 0.0
@@ -367,6 +385,8 @@ func _physics_process(delta: float) -> void:
 
 	var clear_pace_cut := target_mix == 0.0 and _pace_recovery > 0.0 and _relaxed_mix == 0.0 \
 		and moving and is_on_floor() and not is_on_wall() and _gait > 0.98
+	if _walk_reverse_time > 0.0:
+		_show_walk_reverse_release()
 	if clear_pace_cut and (alignment < 0.86 or _presented_pace_cut):
 		_presented_pace_cut = _show_quick_pace_release() or _presented_pace_cut
 	else:
@@ -482,6 +502,26 @@ func _show_released_pivot_support(step: float, alignment: float) -> void:
 
 # Presentation only: leave collision, foot plants and travel untouched.
 # Check the road under both contact edges; ignore steep or discontinuous hits.
+func _show_walk_reverse_release() -> void:
+	var ground := _avatar.global_position.y
+	var state := get_world_3d().direct_space_state
+	for side in 2:
+		if _walk_reverse_release[side] == null or not _shoe_held[side] or _avatar._cut_display[side] \
+				or _avatar._display_heel_side == side:
+			continue
+		var target: Transform3D = _walk_reverse_release[side]
+		var heel := target * PACE_RELEASE_HEEL
+		var toe := target * PACE_RELEASE_TOE
+		var heel_y := _sole_floor(state, heel, ground)
+		var toe_y := _sole_floor(state, toe, ground)
+		if not is_finite(heel_y) or not is_finite(toe_y) or absf(heel_y - toe_y) > 0.018:
+			continue
+		target.origin.y += maxf(0.0, maxf(heel_y - heel.y, toe_y - toe.y))
+		# Match the existing held-foot solver's lateral envelope. If the
+		# display pose cannot reach, normal grounded handling still runs.
+		_avatar.show_cut_releasing_shoe(side, target, 0.48)
+
+
 func _show_grounded_turn_sole() -> void:
 	if get_floor_normal().dot(Vector3.UP) < 0.98:
 		return
@@ -992,6 +1032,12 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 				# keeps moving immediately at the original speed.
 				_cut_dip += drop
 				_sample_player_gait(jog_strength)
+			if _walk_reverse_time > 0.0:
+				var widen := smoothstep(0.0, 0.085, _walk_reverse_age)
+				widen *= smoothstep(0.0, 0.065, _walk_reverse_time)
+				var early := smoothstep(lerpf(SUPPORT_RELEASE_PHASE, 0.49, widen), 1.0, phase / stance)
+				if early > release + 0.002:
+					_walk_reverse_release[side] = _planted_shoes[side].interpolate_with(nominal, early)
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
 
