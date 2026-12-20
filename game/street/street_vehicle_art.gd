@@ -24,8 +24,8 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685136
-const FLEET_BANK_PACKED_SIZE := 54907
-const FLEET_BANK_SHA256 := "1361beda277c06aecac0cb8a24ab01b5cefcf2d12663495eb2e8fc1248715371"
+const FLEET_BANK_PACKED_SIZE := 54890
+const FLEET_BANK_SHA256 := "5bc470a508d9ea0071388b471b4844fbc718a995aef62bcbd0520c4f181fc962"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -889,8 +889,8 @@ func _compact_wiper_strip(a: Vector2, b: Vector2, width: float, rail: Vector2, g
 
 func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 	# Round the compact's short roof into its existing glass and gutters.
-	# The gutters and windscreen seams stay put; the centre gets a warmer
-	# highlight across a broad curve rather than a stripe or a roof rail.
+	# Keep the terracotta body and the short roof distinct with a faded
+	# oyster roof pressing. No glass seams or sheet-metal vertices move.
 	var rows := PackedFloat32Array([0.0, 0.20, 0.70, 1.0])
 	var lanes := PackedFloat32Array([0.0, 0.18, 0.50, 0.82, 1.0])
 	var shoulders := PackedFloat32Array([0.0, 0.64, 1.0, 0.64, 0.0])
@@ -903,7 +903,8 @@ func _hatch_roof_skin(upper: PackedVector3Array) -> void:
 		for j in lanes.size():
 			var lift := heights[i] * shoulders[j]
 			points.append(left.lerp(right, lanes[j]) + Vector3.UP * lift)
-			tones.append(_paint.lightened(0.081 + 0.097 * lift / 0.083))
+			var roof := _paint.lerp(Color("#ad9772"), 0.73)
+			tones.append(roof.lightened(0.043 + 0.072 * lift / 0.083))
 	_smoothed_roof_panel(points, tones, rows.size(), lanes.size(), PAINT_TAG)
 
 

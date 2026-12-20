@@ -39,6 +39,10 @@ func _initialize() -> void:
 		_fail("The compact's wheel returns lost their four inset painted crowns")
 		return
 	print("GSA_OTA_COMPACT_ARCH_RETURNS_PASS")
+	if not _compact_roof_press_paint(rows[hatch], hatch_paint):
+		_fail("The compact's two-tone paint must stay on its original roof pressing")
+		return
+	print("GSA_OTA_COMPACT_ROOF_PRESS_PAINT_PASS 20")
 
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
@@ -90,6 +94,27 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
+	var count := 0
+	var crest := 0
+	var roof := body.lerp(Color("#ad9772"), 0.73)
+	for i in vertices.size():
+		var at := vertices[i]
+		if tags[i] != Art.PAINT_TAG or at.y < 0.7389:
+			continue
+		if absf(at.x) > 0.6301 or at.z < -0.6601 or at.z > 1.3401 or at.y > 0.8221:
+			return false
+		var want := roof.lightened(0.043 + 0.072 * (at.y - 0.739) / 0.083)
+		if not colors[i].is_equal_approx(want):
+			return false
+		count += 1
+		crest += int(at.y > 0.82)
+	return count == 20 and crest == 1
 
 
 func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:
