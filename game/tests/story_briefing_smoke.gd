@@ -1183,6 +1183,10 @@ func _verify_finale_briefing(close: Key) -> bool:
 		_fail("Office cloud grid did not open")
 		return false
 	var grid := current_scene.get_node("Center/Content")
+	var grid_idle = current_scene.get_node_or_null("StaticReadingIdle")
+	if grid_idle == null or grid_idle.get_script() != preload("res://campaign/static_reading_panel.gd") or grid_idle._owns:
+		_fail("Prepared cloud grid did not scope idle rendering to the native page.")
+		return false
 	if not grid.get_node("Back").has_focus():
 		_fail("Cloud grid did not focus Back")
 		return false
@@ -1211,11 +1215,24 @@ func _verify_finale_briefing(close: Key) -> bool:
 				if root.get_texture().get_image().save_png(capture.path_join("%s.png" % witness[0])) != OK:
 					_fail("Cloud-grid practice screenshot failed")
 					return false
+	var prior_idle := OS.low_processor_usage_mode
+	var prior_sleep := OS.low_processor_usage_mode_sleep_usec
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = 9137
+	grid_idle._enable_if_available()
+	var owned: bool = grid_idle._owns and OS.low_processor_usage_mode
 	await _tap(KEY_ESCAPE)
-	if not await _wait_for("res://campaign/hist_11_office_practice.tscn") or \
-			not current_scene.get_node("Center/Content/Back").has_focus():
+	var returned := await _wait_for("res://campaign/hist_11_office_practice.tscn")
+	var restored := not OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 9137
+	OS.low_processor_usage_mode = prior_idle
+	OS.low_processor_usage_mode_sleep_usec = prior_sleep
+	if not returned or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Cloud-grid practice did not restore Office focus")
 		return false
+	if not owned or not restored:
+		_fail("Cloud grid idle settings leaked past the keyboard exit.")
+		return false
+	print("GSA_OTA_HIST11_CLOUD_GRID_IDLE_LIFECYCLE_PASS")
 	office = current_scene.get_node("Center/Content")
 	for target: String in ["Duplicate", "Pavement", "AllPass", "Pending", "GridPractice", "PlanePractice"]:
 		await _tap(KEY_TAB)
