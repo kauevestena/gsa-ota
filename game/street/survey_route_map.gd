@@ -27,17 +27,31 @@ func _ready() -> void:
 	_arrow = Node2D.new()
 	add_child(_arrow)
 	_arrow.draw.connect(_draw_arrow)
+	_arrow.hide()
 
 
 func _process(_delta: float) -> void:
 	if not visible:
 		_had_draw = false
 		return
-	var pose := car.global_transform if is_instance_valid(car) else Transform3D.IDENTITY
+	if not is_instance_valid(car):
+		if _arrow.visible:
+			_arrow.hide()
+		_had_draw = false
+		return
+	var pose := car.global_transform
 	if not _had_draw or not pose.is_equal_approx(_last_pose):
 		_last_pose = pose
 		_had_draw = true
-		_arrow.queue_redraw()
+		var forward := -pose.basis.z
+		var heading := Vector2(forward.z, -forward.x).normalized()
+		if heading == Vector2.ZERO:
+			_arrow.hide()
+			return
+		var center := _project(pose.origin).clamp(Vector2(7, 7), MAP_SIZE - Vector2(7, 7))
+		_arrow.transform = Transform2D(heading, heading.orthogonal(), center)
+		if not _arrow.visible:
+			_arrow.show()
 
 
 func _draw() -> void:
@@ -58,15 +72,10 @@ func _draw() -> void:
 
 
 func _draw_arrow() -> void:
-	if not is_instance_valid(car):
-		return
-	var center := _project(car.global_position).clamp(Vector2(7, 7), MAP_SIZE - Vector2(7, 7))
-	var forward := -car.global_transform.basis.z
-	var heading := Vector2(forward.z, -forward.x).normalized()
-	var side := heading.orthogonal()
+	# Only its 2D transform changes; keep the polygon command on the canvas.
 	_arrow.draw_colored_polygon(PackedVector2Array([
-		center + heading * 6.5, center - heading * 4.5 + side * 4.0,
-		center - heading * 2.0, center - heading * 4.5 - side * 4.0,
+		Vector2(6.5, 0.0), Vector2(-4.5, 4.0),
+		Vector2(-2.0, 0.0), Vector2(-4.5, -4.0),
 	]), Color("#eee8d8"))
 
 
