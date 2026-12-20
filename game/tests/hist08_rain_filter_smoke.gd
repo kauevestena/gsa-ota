@@ -73,20 +73,39 @@ func _initialize() -> void:
 		push_error("Invalid HIST-08 evidence must not produce a report")
 		quit(1)
 		return
-	if not _compare_neighbor_order():
+	if not _compare_neighbor_order([-7400836.0, 0.0, 7400836.0, 8.1e11]):
 		push_error("Indexed rain review did not match brute-force exact ordered IDs")
 		quit(1)
 		return
+	var compact_edge := sqrt(0.45 * 0.45 + 1e-12) * 1.001 * 2147483646.0
+	if not _compare_neighbor_order([-compact_edge, compact_edge, -1.2e9, 1.2e9]):
+		push_error("Signed and wide rain-grid keys disagreed at their seam")
+		quit(1)
+		return
+	var mixed: Array = inputs.protected_uploads.corridor.duplicate(true)
+	var baseline := Filter.review(mixed, low, high, true)
+	for far: float in [1.2e9, 8.1e11]:
+		mixed.append({"id": "outside", "position_enu_m": [far, 0.0, 0.0], "intensity": 0.8})
+		var before := var_to_bytes(mixed)
+		var witness := baseline.duplicate(true)
+		witness.input_count += 1
+		witness.removed_by_recipe += 1
+		if Filter.review(mixed, low, high, true) != witness or var_to_bytes(mixed) != before:
+			push_error("A late outlier changed the earlier ordinary grid results")
+			quit(1)
+			return
+		mixed.pop_back()
+	print("GSA_OTA_HIST08_RAIN_INTEGER_GRID_PASS 130")
 	print("GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128")
 	print("GSA_OTA_HIST08_RAIN_RECIPE_PASS %d" % checked)
 	quit()
 
 # Independent direct-neighbor oracle. Generate in cell units so same-cell
 # corners, adjacent cells, and the large-index fallback all get exercised.
-func _compare_neighbor_order() -> bool:
+func _compare_neighbor_order(transfers: Array) -> bool:
 	var random := RandomNumberGenerator.new()
 	random.seed = 117305
-	for transfer: float in [-7400836.0, 0.0, 7400836.0, 8.1e11]:
+	for transfer: float in transfers:
 		for case in 32:
 			var raw: Array = []
 			var root := transfer + (case % 4) * 0.45
