@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Practice := preload("res://campaign/hist_11_pavement_practice.gd")
+const Idle := preload("res://campaign/static_reading_panel.gd")
 const SCENE := "res://campaign/hist_11_pavement_practice.tscn"
 const OFFICE := "res://campaign/hist_11_office_practice.tscn"
 
@@ -16,6 +17,18 @@ func _run() -> void:
 		_fail("Pavement practice unavailable")
 		return
 	var first: Practice = current_scene
+	var mode := OS.low_processor_usage_mode
+	var timeout_usec := OS.low_processor_usage_mode_sleep_usec
+	var first_idle := first.get_node_or_null("StaticReadingIdle")
+	if first_idle == null or first_idle.get_script() != Idle or first_idle._owns:
+		_fail("The static panel must not claim idle mode in the scripted run")
+		return
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = 7919
+	first_idle._enable_if_available()
+	if not OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != Idle.SLEEP_USEC:
+		_fail("Panel did not opt into idle rendering")
+		return
 	if first._results[0].size() != 3 or not first._results[1].is_empty():
 		_fail("First entry must prepare only the visible case")
 		return
@@ -26,12 +39,21 @@ func _run() -> void:
 		return
 	first.get_node("Center/Content/Back").pressed.emit()
 	await scene_changed
+	if OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != 7919:
+		_fail("Leaving pavement practice must restore the original frame loop")
+		return
 	if current_scene.scene_file_path != OFFICE:
 		_fail("Back did not return to Office")
 		return
 	current_scene.get_node("Center/Content/PavementPractice").pressed.emit()
 	await scene_changed
 	var again: Practice = current_scene
+	OS.low_processor_usage_mode = true
+	var inherited_idle := again.get_node("StaticReadingIdle")
+	inherited_idle._enable_if_available()
+	if inherited_idle._owns or OS.low_processor_usage_mode_sleep_usec != 7919:
+		_fail("Panel must not override idle settings already owned by another mode")
+		return
 	if not is_same(again._results, memorized):
 		_fail("Reentry did not retain the prepared summaries")
 		return
@@ -43,6 +65,12 @@ func _run() -> void:
 		_fail("Pavement practice could not reopen")
 		return
 	var changed: Practice = current_scene
+	if not OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != 7919:
+		_fail("Leaving the page altered idle settings the panel did not own")
+		return
+	OS.low_processor_usage_mode = mode
+	OS.low_processor_usage_mode_sleep_usec = timeout_usec
+	print("GSA_OTA_HIST11_PAVEMENT_IDLE_LIFECYCLE_PASS")
 	if is_same(changed._results, memorized) or changed._results[0] != memorized[0] 			or not changed._results[1].is_empty():
 		_fail("A different fixture's lines were retained")
 		return
