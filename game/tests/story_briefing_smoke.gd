@@ -927,9 +927,39 @@ func _verify_rain_briefing(close: Key) -> bool:
 	await process_frame
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or (node is BaseButton and node.name != "Back"):
+				or (node is BaseButton and node.name not in ["Back", "RainLayout"]):
 			_fail("Clipped rain reference or unexpected mission control: " + str(node.name))
 			return false
+	await _tap(KEY_TAB)
+	if root.gui_get_focus_owner() != card.get_node("RainLayout"):
+		_fail("Original avenue reference is not reachable by keyboard")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_08_reference_layout.tscn"):
+		_fail("Original Night of Rain layout did not open")
+		return false
+	var layout := current_scene.get_node("Center/Content")
+	await process_frame
+	for node: Control in layout.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
+				or (node is BaseButton and node.name != "Back"):
+			_fail("Clipped original avenue or unexpected control: " + str(node.name))
+			return false
+	if not layout.get_node("Back").has_focus() or not layout.get_node("Status").text.contains("Not a playable"):
+		_fail("The original avenue must be a read-only reference")
+		return false
+	var capture := OS.get_environment("GSA_OTA_RAIN_LAYOUT_CAPTURE")
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var frame := root.get_texture().get_image()
+		if frame == null or frame.save_png(capture) != OK:
+			_fail("Could not save the original avenue layout")
+			return false
+	await _tap(close)
+	if not await _wait_for(RAIN_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Original avenue did not restore focus on the briefing")
+		return false
+	print("GSA_OTA_HIST08_ORIGINAL_LAYOUT_PRACTICE_PASS")
 	await _tap(close)
 	if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus():
 		_fail("Night of Rain reference did not restore regional Back focus")
