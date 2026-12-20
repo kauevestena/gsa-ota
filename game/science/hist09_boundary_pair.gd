@@ -3,6 +3,30 @@ extends RefCounted
 ## GDScript floats stay double precision; do not round coordinates through Vector3.
 
 
+# Original station-shots use radians from east and elevation from the horizon.
+# Keep the addition in doubles. A rejected reading has no reduced coordinates.
+static func reduce_shot(site_id: String, stations: Array, shot: Dictionary) -> Variant:
+	var index: Variant = shot.get("station_index")
+	var tick: Variant = shot.get("physics_tick")
+	var time: Variant = shot.get("timestamp_s")
+	var slope: Variant = shot.get("slope_m")
+	var azimuth: Variant = shot.get("azimuth_rad")
+	var elevation: Variant = shot.get("elevation_rad")
+	if shot.get("monument_id") != site_id or (index != 0 and index != 1) \
+			or not _finite_number(tick) or tick <= 0 or float(tick) != floorf(tick) \
+			or not _finite_number(time) or time < 0 \
+			or not _finite_number(slope) or slope <= 0 or slope > 30 \
+			or not _finite_number(azimuth) or azimuth < -PI or azimuth > PI \
+			or not _finite_number(elevation) or elevation < -PI / 2.0 or elevation > PI / 2.0:
+		return null
+	if int(index) >= stations.size() or not _finite_point(stations[int(index)]):
+		return null
+	var ground: Array = stations[int(index)]
+	var horizontal := float(slope) * cos(float(elevation))
+	return [ground[0] + horizontal * cos(float(azimuth)), ground[1] + horizontal * sin(float(azimuth)),
+		ground[2] + 1.45 + float(slope) * sin(float(elevation))]
+
+
 static func review(published: Array, occupations: Array) -> Dictionary:
 	if not _finite_point(published):
 		return {}

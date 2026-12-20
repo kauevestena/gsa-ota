@@ -1255,6 +1255,16 @@ func _verify_serra_practice(close: Key) -> bool:
 			or not second.contains("0.10 m  ·  Horizontal offset: 2.00 m") or not second.contains("Repeat check failed"):
 		_fail("Practice must demonstrate different repeat outcomes for the same horizontal offset")
 		return false
+	await _tap(KEY_TAB)
+	if not fields.get_node("Actions/Shot").has_focus():
+		_fail("Missing keyboard route to one Serra station reading")
+		return false
+	await _tap(KEY_ENTER)
+	var shot: String = fields.get_node("Review").text
+	if not shot.contains("azimuth zero points east") or not shot.contains("1.45 m instrument height") \
+			or not shot.contains("(106.00, 200.00, 51.45)") or not shot.contains("cannot confirm movement"):
+		_fail("Serra practice must preserve the distinct raw reading and the original ENU convention")
+		return false
 	var capture := OS.get_environment("GSA_OTA_SERRA_PRACTICE_CAPTURE")
 	if not capture.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -1276,6 +1286,7 @@ func _verify_serra_practice(close: Key) -> bool:
 		return false
 	print("GSA_OTA_HIST09_STORY_TITLE_PASS")
 	print("GSA_OTA_HIST09_SERRA_PRACTICE_PASS")
+	print("GSA_OTA_HIST09_STATION_PRACTICE_PASS")
 	return true
 
 
