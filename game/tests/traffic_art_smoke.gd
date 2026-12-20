@@ -1910,7 +1910,7 @@ func _verify_live_front_cabins() -> bool:
 	if parked.get_instance_shader_parameter(&"parked_estate_rear") != true:
 		return _fail("The parked wagon rear glass lacks its cargo shelf")
 	if not _verify_sedan_bonnet_finish_scope(parked, false) or not _verify_empty_parked_wagon(parked, shared.shader) \
-			or not _verify_estate_roof_rail_gap(parked):
+			or not _verify_estate_roof_rail_gap(parked) or not _verify_estate_quarter_scope(parked):
 		return false
 	for side: float in [-1.0, 1.0]:
 		var tip := Vector3(side * 0.775, -0.085, 1.808)
@@ -2048,6 +2048,36 @@ func _verify_estate_roof_rail_gap(wagon: MeshInstance3D) -> bool:
 	if wagon.mesh.get_aabb().end.y > 0.763 or wagon.mesh.get_aabb().end.y < 0.761:
 		return _fail("Roof rails changed the wagon's original upper envelope.")
 	print("GSA_OTA_ESTATE_ROOF_RAIL_GAP_PASS")
+	return true
+
+
+func _verify_estate_quarter_scope(wagon: MeshInstance3D) -> bool:
+	var arrays := wagon.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var length := order.size() if not order.is_empty() else points.size()
+	var sides := Vector2i.ZERO
+	for triangle in range(0, length, 3):
+		var hits := 0
+		var side := 0.0
+		for corner in range(triangle, triangle + 3):
+			var i: int = order[corner] if not order.is_empty() else corner
+			if absf(normals[i].x) > 0.7 and points[i].z > 0.99 and uv[i].x > 0.75 and uv[i].y < 0.25:
+				hits += 1
+				side += signf(points[i].x)
+		if hits == 0:
+			continue
+		if hits != 3 or absf(side) != 3:
+			return _fail("Estate cargo glass mask crosses an original window triangle")
+		if side < 0:
+			sides.x += 1
+		else:
+			sides.y += 1
+	if sides != Vector2i(2, 2):
+		return _fail("Estate cargo shelf must apply to the two fixed side panes only")
+	print("GSA_OTA_ESTATE_QUARTER_PANE_SCOPE_PASS 4")
 	return true
 
 
