@@ -348,10 +348,23 @@ func _verify_pickup_rim_stamp(body: MeshInstance3D) -> bool:
 			for x in side:
 				var front := mip < 4 and y < (RimAtlas.CELL_SIZE >> mip) and x < (RimAtlas.CELL_SIZE >> mip) - 1
 				var rim := mip < 4 and x >= ceili(4.0 / divisor) and x < (60 >> mip) and y >= ceili(68.0 / divisor) and y < (124 >> mip)
+				var rear := mip < 4 and x >= ceili(36.0 / divisor) and x < (60 >> mip) and y < (RimAtlas.CELL_SIZE >> mip)
 				var at := offset + (y * side + x) * 3
-				if not front and not rim and (bytes[at] != stock[at] or bytes[at+1] != stock[at+1] or bytes[at+2] != stock[at+2]):
-					_fail("Pickup rim paint leaked outside its atlas tile")
+				if not front and not rim and not rear and (bytes[at] != stock[at] or bytes[at+1] != stock[at+1] or bytes[at+2] != stock[at+2]):
+					_fail("Pickup detail paint leaked outside its glass or rim tile")
 					return false
+	# Both rear channels should preserve their taller dark runner and
+	# quieter edge highlight. The original sky and gasket stay outside.
+	for x in [41, 54]:
+		var dark := actual.get_pixel(x, 10).get_luminance()
+		var edge := actual.get_pixel(x + 1, 10).get_luminance()
+		if edge - dark < 0.095 or shared.get_pixel(x, 10).get_luminance() - dark < 0.050:
+			_fail("Pickup rear slider does not read as two quiet glass tracks")
+			return false
+	if actual.get_pixel(38, 1) != shared.get_pixel(38, 1) or actual.get_pixel(58, 30) != shared.get_pixel(58, 30):
+		_fail("Pickup rear slider tinted the old pane edge")
+		return false
+	print("GSA_OTA_PICKUP_REAR_SLIDER_PASS 2")
 	var center := RimAtlas.RIM_ORIGIN * RimAtlas.ATLAS_SIZE
 	for i in 4:
 		var radial := Vector2.DOWN.rotated(-float(i) * TAU / 4.0 - 0.26)

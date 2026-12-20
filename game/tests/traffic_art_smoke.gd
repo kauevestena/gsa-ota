@@ -1966,8 +1966,9 @@ func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool
 			var in_windscreen := mip < 4 and x < front - 1 and y < front
 			var in_rim := mip < 4 and x >= ceili(4.0 / step) and x < (60 >> mip) \
 				and y >= ceili(68.0 / step) and y < (124 >> mip)
-			if not in_windscreen and not in_rim:
-				return _fail("The pickup atlas must leave all pixels outside both scoped tiles and coarse mips exact.")
+			var in_rear_slider := mip < 4 and x >= ceili(36.0 / step) and x < (60 >> mip) and y < front
+			if not in_windscreen and not in_rim and not in_rear_slider:
+				return _fail("The pickup atlas must leave all pixels outside the three scoped tiles and coarse mips exact.")
 			if in_windscreen:
 				altered += 1
 	if altered <= 900:
