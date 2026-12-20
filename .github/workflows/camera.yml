@@ -309,6 +309,7 @@ jobs:
             --fixed-fps 60 --resolution 960x540 --path game --script res://tests/traffic_art_smoke.gd \
             2>&1 | tee evidence/traffic-art-render.log
           grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' evidence/traffic-art-render.log
+          grep -Fxq 'GSA_OTA_SEDAN_REAR_BUMPER_PRESS_PASS' evidence/traffic-art-render.log
           grep -Fxq 'GSA_OTA_SEDAN_COWL_WIPERS_PASS' evidence/traffic-art-render.log
           grep -Fxq 'GSA_OTA_COMPACT_STEEL_HUBS_PASS' evidence/traffic-art-render.log
           grep -Fxq 'GSA_OTA_SEDAN_CHARCOAL_HARDTOP_PASS' evidence/traffic-art-render.log
