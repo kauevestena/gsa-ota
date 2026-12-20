@@ -1745,6 +1745,7 @@ func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: in
 			# it before the next sole takes the weight.
 			var balance := turn_weight * turn_weight * load
 			_shoulders[side].rotation.z += (-0.17 if side == 0 else 0.17) * balance
+			_shoulders[side].rotation.y += (-0.37 if side == 0 else 0.37) * balance
 		_bend_elbow(side, elbow_rest + (0.27 if planted else 0.085) * load)
 	_fit_waist()
 	hold_jog_shoe(0, left)
@@ -1864,8 +1865,10 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
 			var outside := 0.081 * smoothstep(0.06, 0.82, -step) * amount if walking else 0.0
-			var home_roll := _shoulder_rest[side].basis.orthonormalized().get_euler().z
-			_shoulders[side].rotation.z = home_roll + (-outside if side == 0 else outside)
+			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			# Start each sample at the authored yaw, including both handovers.
+			_shoulders[side].rotation.y = home.y
+			_shoulders[side].rotation.z = home.z + (-outside if side == 0 else outside)
 		var flex := maxf(0.0, -step)
 		if walking and surveyor:
 			# A free elbow continues forward just after its shoulder

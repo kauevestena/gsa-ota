@@ -3912,6 +3912,14 @@ func _verify_turn_balance() -> bool:
 				var swing_elbow := model._arm_rigs[1 - support].get_bone_pose_rotation(1).get_angle()
 				if arm_counter > -0.30 or planted_elbow - swing_elbow < 0.16:
 					return _fail("The arms did not trade counterbalance with the supporting foot")
+				if model.outfit_id == "dock worker":
+					var free := 1 - support
+					var home := model._shoulder_rest[free].basis.orthonormalized().get_euler().y
+					var planted_home := model._shoulder_rest[support].basis.orthonormalized().get_euler().y
+					var yaw := model._shoulders[free].rotation.y - home
+					if yaw * (1.0 if free == 1 else -1.0) < 0.085 \
+							or absf(model._shoulders[support].rotation.y - planted_home) > 0.00001:
+						return _fail("Only the dock worker’s unloaded arm should turn outward")
 				var ankle := model.to_local(model._ankles[support].global_position)
 				var chest := model._body.transform * Vector3(0.0, 1.34, 0.0)
 				var shift := Vector2(chest.x, chest.z)
@@ -3924,11 +3932,13 @@ func _verify_turn_balance() -> bool:
 				transfers += 1
 			for handover in [1.0 / 3.0, 2.0 / 3.0]:
 				actor._sample_pose(begins + (handover - 0.001) * leg.turn_time)
-				var prior: Array[float] = [model._shoulders[0].rotation.x, model._shoulders[1].rotation.x]
+				var prior: Array[Vector3] = [model._shoulders[0].rotation, model._shoulders[1].rotation]
 				actor._sample_pose(begins + (handover + 0.001) * leg.turn_time)
 				for side in 2:
-					if absf(model._shoulders[side].rotation.x - prior[side]) > 0.013:
+					if absf(model._shoulders[side].rotation.x - prior[side].x) > 0.013:
 						return _fail("The counterbalancing arms snapped at a two-foot handover")
+					if model.outfit_id == "dock worker" and absf(model._shoulders[side].rotation.y - prior[side].y) > 0.013:
+						return _fail("The dock worker’s free-arm yaw snapped at a two-foot handover")
 		actor._sample_pose(actor._elapsed)
 	if transfers != 36:
 		return _fail("Missed a pedestrian turn in the weight transfer check")
