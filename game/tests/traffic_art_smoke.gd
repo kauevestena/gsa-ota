@@ -1373,7 +1373,24 @@ func _verify_sedan_radiator_mouth(body: MeshInstance3D) -> bool:
 		corners[Vector2i(int(point.x > 0.0), int(upper))] = true
 	if refs.size() != 2 or corners.size() != 4:
 		return _fail("Sedan radiator needs the original two triangles and a formed taper.")
+	# The shader tags these two tapered triangles. Verify the same literal
+	# predicate cannot classify the side of another stock fleet style.
+	for style in [VehicleArt.Style.HATCHBACK, VehicleArt.Style.WAGON, VehicleArt.Style.DELIVERY]:
+		var other := VehicleArt.new().make_car(style, Color("#7d8b83"))
+		var mesh_arrays := other.mesh.surface_get_arrays(0)
+		var other_positions: PackedVector3Array = mesh_arrays[Mesh.ARRAY_VERTEX]
+		var other_normals: PackedVector3Array = mesh_arrays[Mesh.ARRAY_NORMAL]
+		for i in other_positions.size():
+			var v: Vector3 = other_positions[i]
+			var tagged := absf(v.z + 1.938) < 0.0001 and other_normals[i].z < -0.9 and (
+				(absf(absf(v.x) - 0.191) < 0.0001 and absf(v.y - 0.020) < 0.0001) or
+				(absf(absf(v.x) - 0.233) < 0.0001 and absf(v.y - 0.095) < 0.0001))
+			if tagged:
+				other.free()
+				return _fail("The sedan grille mask spilled into another body style")
+		other.free()
 	print("GSA_OTA_SEDAN_RADIATOR_PASS")
+	print("GSA_OTA_SEDAN_GRILLE_SCOPE_PASS 2")
 	return true
 
 

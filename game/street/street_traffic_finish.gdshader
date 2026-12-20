@@ -37,8 +37,14 @@ void vertex() {
 	// shelf to its rear-side atlas cell and stock quarter-pane vertices.
 	bool estate_quarter = parked_estate_rear && abs(NORMAL.x) > 0.7 &&
 		VERTEX.z > 0.99 && UV.x > 0.75 && UV.y < 0.25;
+	// The existing sedan mouth has exactly these four inward corners.
+	// Leave bumpers, other body styles, lamps, and all mesh arrays alone.
+	bool sedan_grille = abs(VERTEX.z + 1.938) < 0.0001 && NORMAL.z < -0.9 && (
+		(abs(abs(VERTEX.x) - 0.191) < 0.0001 && abs(VERTEX.y - 0.020) < 0.0001) ||
+		(abs(abs(VERTEX.x) - 0.233) < 0.0001 && abs(VERTEX.y - 0.095) < 0.0001));
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
-		(radiator ? vec4(VERTEX, 2.0) : vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : 0.0));
+		(radiator ? vec4(VERTEX, 2.0) : (sedan_grille ? vec4(VERTEX, 1.50) :
+		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : 0.0)));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -142,6 +148,19 @@ void fragment() {
 		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.385, 0.376, 0.324) : vec3(0.123, 0.117, 0.086);
 		surface_color = mix(surface_color, textile, 0.96 * shelf);
 		surface_color = mix(surface_color, binding, 0.72 * ridge);
+	}
+	if (!cargo_live_role && abs(cargo_original.w - 1.50) < 0.004) {
+		// Two pressed open slots and the rounded lip above each slot.
+		// Antialias against pixel width so the ribs recede at street distance.
+		float y = cargo_original.y;
+		float end = 1.0 - smoothstep(0.155, 0.203, abs(cargo_original.x));
+		float width = clamp(fwidth(y), 0.0015, 0.018);
+		float hole = min(abs(y - 0.042), abs(y - 0.069));
+		float recess = 1.0 - smoothstep(0.003, 0.007 + width, hole);
+		float edge = 1.0 - smoothstep(0.0015, 0.004 + width, min(abs(y - 0.052), abs(y - 0.079)));
+		surface_color *= 1.0 - 0.61 * end * recess;
+		vec3 steel = OUTPUT_IS_SRGB ? vec3(0.15, 0.17, 0.14) : vec3(0.0196, 0.0245, 0.0174);
+		surface_color += 0.57 * end * edge * steel;
 	}
 	ALBEDO = COLOR.rgb * surface_color;
 	if (parked_estate_rear && cargo_original.w > 1.99) {
