@@ -16,6 +16,34 @@ var _stable := 0
 var _seconds := 0.0
 
 
+# Positive-duration prepared ticks: heading/phase in radians, speed in m/s.
+static func body_roll(mode: String, riding: bool, old_heading: float, heading: float,
+		dt: float, speed: float, steer: float, old_bank: float) -> float:
+	if mode != "bicycle" or not riding:
+		return clampf(0.03 * steer * absf(speed), -0.14, 0.14)
+	var delta := heading - old_heading
+	var wrapped := fmod(delta, TAU)
+	# Match the original IEEE remainder at exact half-turn ties.
+	if absf(wrapped) > PI or (absf(wrapped) == PI and int(floorf(absf(delta) / TAU)) % 2 == 1):
+		wrapped -= -TAU if wrapped < 0.0 else TAU
+	var lean := atan(speed * (wrapped / dt) / 9.80665)
+	return old_bank + (lean - old_bank) * (1.0 - exp(-dt / 0.085))
+
+
+# Prepared stress is after rest/startle updates. Residuals are radians until
+# the existing score boundary. Keep doubles in an array, not a Vector3.
+static func head_attitude(stress: float, phase: float, dt: float, body_pitch: float,
+		body_roll_rad: float) -> Array[float]:
+	var next_phase := fposmod(phase + TAU * 4.5 * dt, TAU)
+	var amplitude := deg_to_rad(5.0) * clampf((stress - 60.0) / 40.0, 0.0, 1.0)
+	var compensation := deg_to_rad(45.0)
+	return [
+		body_pitch - clampf(body_pitch, -compensation, compensation) + amplitude * sin(next_phase),
+		body_roll_rad - clampf(body_roll_rad, -compensation, compensation) + 0.7 * amplitude * cos(next_phase),
+		next_phase,
+	]
+
+
 static func medal_limits(platform: String) -> Array[int]:
 	if not MAX_SPEED.has(platform):
 		return []
