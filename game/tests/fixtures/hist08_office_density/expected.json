@@ -1,0 +1,39 @@
+{
+  "suite": "hist-08-original-office-density/0.1.0",
+  "useful_cells": 300,
+  "useful_area_m2": 1200,
+  "cases": {
+    "exact-coverage": {
+      "in_support": 6210, "unique": 6210, "covered": 270,
+      "coverage": 0.9, "mean_density": 5.175,
+      "coverage_pass": true, "mean_density_pass": true, "gap_section_starts_m": [250, 275]
+    },
+    "one-cell-short": {
+      "in_support": 6187, "unique": 6187, "covered": 269,
+      "coverage": 0.8966666666666666, "mean_density": 5.155833333333334,
+      "coverage_pass": false, "mean_density_pass": true, "gap_section_starts_m": [250, 275]
+    },
+    "coverage-passes-density-fails": {
+      "in_support": 5400, "unique": 5400, "covered": 270,
+      "coverage": 0.9, "mean_density": 4.5,
+      "coverage_pass": true, "mean_density_pass": false, "gap_section_starts_m": [250, 275]
+    },
+    "exact-global-density": {
+      "in_support": 6000, "unique": 6000, "covered": 300,
+      "coverage": 1.0, "mean_density": 5.0,
+      "coverage_pass": true, "mean_density_pass": true, "gap_section_starts_m": []
+    },
+    "two-duplicates-not-two-new-measurements": {
+      "in_support": 6001, "unique": 5999, "covered": 299,
+      "coverage": 0.9966666666666667, "mean_density": 4.9991666666666665,
+      "coverage_pass": true, "mean_density_pass": false, "gap_section_starts_m": [275]
+    },
+    "interior-edges-and-closed-maximum": {
+      "in_support": 4, "unique": 4, "covered": 0,
+      "coverage": 0.0, "mean_density": 0.0033333333333333335,
+      "coverage_pass": false, "mean_density_pass": false,
+      "occupied_cells": [[0, 0, 1], [1, 1, 2], [149, 1, 1]],
+      "gap_section_starts_m": [0, 25, 50, 75, 100, 125, 150, 175, 200, 225, 250, 275]
+    }
+  }
+}

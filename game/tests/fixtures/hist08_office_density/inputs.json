@@ -1,0 +1,27 @@
+{
+  "suite": "hist-08-original-office-density/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "mission": "HIST-08",
+  "support": {"west": 501350, "east": 501650, "center_north": 7400836, "half_width": 2, "road_up": 99.65, "up_tolerance": 0.4},
+  "cell_m": 2,
+  "minimum_counted_density_pts_m2": 5,
+  "minimum_coverage": 0.9,
+  "cases": [
+    {"id": "exact-coverage", "fill_first_cells": 270, "points_per_cell": 23},
+    {"id": "one-cell-short", "fill_first_cells": 269, "points_per_cell": 23},
+    {"id": "coverage-passes-density-fails", "fill_first_cells": 270, "points_per_cell": 20},
+    {"id": "exact-global-density", "fill_first_cells": 300, "points_per_cell": 20},
+    {"id": "two-duplicates-not-two-new-measurements", "fill_first_cells": 300, "points_per_cell": 20,
+      "omit_last_sample": true, "append_last_identity_and_spatial_duplicates": true},
+    {"id": "interior-edges-and-closed-maximum", "fill_first_cells": 0, "points_per_cell": 0,
+      "explicit_enu_m": [
+        [501350, 7400834, 99.65],
+        [501352, 7400836, 99.65],
+        [501650, 7400838, 99.65],
+        [501650.01, 7400838, 99.65],
+        [501650, 7400838.01, 99.65],
+        [501353, 7400836, 100.06],
+        [501353, 7400836, 100.04]
+      ]}
+  ]
+}
