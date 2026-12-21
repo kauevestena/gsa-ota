@@ -78,7 +78,9 @@ func _run() -> void:
 	if scene.scene_file_path != "res://campaign/park_sprint_preview.tscn":
 		_fail("Park Sprint did not launch from Title")
 		return
+	var review_frame := 0
 	for c: Dictionary in f.traces:
+		review_frame = 0
 		if scene.rider.pose()[0] != -7.0 or scene.rider.score().state != "ready":
 			_fail("Retry did not return to the grid")
 			return
@@ -89,6 +91,18 @@ func _run() -> void:
 			_key(KEY_SPACE, command[2] == 1)
 			for i in int(command[0]):
 				await physics_frame
+				review_frame += 1
+				if not folder.is_empty() and DisplayServer.get_name() != "headless":
+					var selected := [1, 80, 180] if c.outcome.state == "missed_gate" else [70, 304, 580, 857, 1093]
+					if review_frame in selected:
+						var name := "%s-%04d" % [c.id, review_frame]
+						var shot := root.get_texture().get_image()
+						if shot == null or shot.is_empty() or shot.get_size() != Vector2i(960, 540) \
+								or shot.save_png(folder.path_join(name + ".png")) != OK:
+							_fail("Couldn't save normal-camera role " + name)
+							return
+						print("GSA_OTA_PARK_NATIVE_PAIRED_FRAME ", name, " ", scene._root.transform, " ",
+							scene._camera.transform, " ", scene.rider.score())
 		for code in [KEY_A,KEY_D,KEY_W,KEY_SPACE]:
 			_key(code, false)
 		var result: Dictionary = scene.rider.score()

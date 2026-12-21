@@ -1,0 +1,76 @@
+name: Isolated Park Sprint native rider comparison
+on:
+  push:
+    branches: [ditto/park-rider-native-review]
+permissions:
+  contents: read
+jobs:
+  paired-riders:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the verified Godot release
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/park-godot"
+          echo "GODOT=$RUNNER_TEMP/park-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Render identical title-to-sprint keyboard routes
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 7bc04d645bb53e8aa742d9aa020cad46fc0842d9
+          art=game/campaign/park_bicycle_visual.gd
+          mkdir -p evidence/{stock,candidate}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export GODOT_SILENCE_ROOT_WARNING=1
+          timeout 35s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          git show "HEAD:$art" > "$RUNNER_TEMP/candidate.gd"
+          git show "HEAD^:$art" > "$RUNNER_TEMP/stock.gd"
+          trap 'cp "$RUNNER_TEMP/candidate.gd" "$art"' EXIT
+          for flavor in stock candidate; do
+            cp "$RUNNER_TEMP/$flavor.gd" "$art"
+            dir="$RUNNER_TEMP/park-$flavor"
+            mkdir -p "$dir"/{data,config,cache}
+            touch "$dir/data/.ota-park-sprint-test-marker"
+            export XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config" XDG_CACHE_HOME="$dir/cache"
+            export GSA_OTA_TEST_DATA="$dir/data" GSA_OTA_PARK_SPRINT_EVIDENCE="$PWD/evidence/$flavor"
+            timeout 85s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --path game --script res://tests/park_sprint_keyboard_smoke.gd 2>&1 | tee "evidence/$flavor.log"
+            grep -Fxq GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS "evidence/$flavor.log"
+            grep -Fxq GSA_OTA_PARK_SPRINT_BEST_TIME_PASS "evidence/$flavor.log"
+            grep -Fxq 'GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2' "evidence/$flavor.log"
+            test "$(grep -c '^GSA_OTA_PARK_NATIVE_PAIRED_FRAME ' "evidence/$flavor.log")" = 8
+            ! grep -Eq 'SCRIPT ERROR|Parse Error' "evidence/$flavor.log"
+            grep -E '^GSA_OTA_PARK_NATIVE_PAIRED_FRAME |^GSA_OTA_PARK_SPRINT_KEYBOARD_WITNESS ' \
+              "evidence/$flavor.log" > "evidence/$flavor-replay.log"
+          done
+          cmp evidence/stock-replay.log evidence/candidate-replay.log
+          for frame in 0001 0080 0180; do
+            name="hold-throttle-misses-first-slalom-gate-$frame.png"
+            cmp "evidence/stock/$name" "evidence/candidate/$name"
+          done
+          for frame in 0070 0304 0580 0857 1093; do
+            name="binary-steering-completes-slalom-$frame.png"
+            if cmp -s "evidence/stock/$name" "evidence/candidate/$name"; then
+              echo "Expected a visible change at $name" >&2; exit 1
+            fi
+          done
+          echo GSA_OTA_PARK_NATIVE_PAIRED_REVIEW_PASS
+      - name: Preserve paired review images and replay receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-park-native-paired-review
+          path: evidence/
