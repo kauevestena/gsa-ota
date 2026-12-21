@@ -7,6 +7,7 @@ const BRIEFING := "res://campaign/story_briefing.tscn"
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const SIGNS_BRIEFING := "res://campaign/hist_04_reference_briefing.tscn"
+const SIGNS_ARCHIVE = preload("res://campaign/hist04_original_voices.json")
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
@@ -822,7 +823,7 @@ func _verify_signs_briefing(close: Key) -> bool:
 	for node: Control in card.get_children():
 		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
 				or node is BaseButton and node.name != "Back":
-			_fail("Avenue Traffic Signs text is clipped or offers gameplay")
+			_fail("Avenue Traffic Signs text is clipped or offers gameplay: %s %s" % [node.name, node.get_global_rect()])
 			return false
 	var capture := OS.get_environment("GSA_OTA_SIGNS_BRIEF_REVIEW")
 	if not capture.is_empty() and DisplayServer.get_name() != "headless":
@@ -830,6 +831,8 @@ func _verify_signs_briefing(close: Key) -> bool:
 		if root.get_texture().get_image().save_png(capture) != OK:
 			_fail("Could not capture the signs briefing")
 			return false
+	if close == KEY_ENTER and not await _verify_signs_archive(card):
+		return false
 	await _tap(close)
 	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus() \
 			or DirAccess.get_files_at("user://") != files or DirAccess.get_directories_at("user://") != dirs:
@@ -837,6 +840,69 @@ func _verify_signs_briefing(close: Key) -> bool:
 		return false
 	if close == KEY_ENTER:
 		print("GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3")
+	return true
+
+
+func _verify_signs_archive(card: Node) -> bool:
+	var original: Button = card.get_node("ArchiveOptions/Original")
+	var language: Button = card.get_node("ArchiveOptions/Language")
+	var back: Button = card.get_node("Back")
+	var overview: String = card.get_node("Proposal").text
+	if not original.visible or language.visible or not await _sign_focus(original):
+		_fail("Original signs dialogue is not reachable by keyboard")
+		return false
+	await _tap(KEY_ENTER)
+	for locale: String in ["en-US", "pt-BR"]:
+		var pt := locale == "pt-BR"
+		var expected_names := ["Engenheiro Arnaldo" if pt else "Engineer Arnaldo",
+			"Dona Clara", "Engenheiro Arnaldo" if pt else "Engineer Arnaldo",
+			"Inspetora Bia" if pt else "Inspector Bia"]
+		var fields := ["Proposal", "Preparation", "Discovery", "Correction"]
+		var visible_text := ""
+		for i in fields.size():
+			var cue: Dictionary = SIGNS_ARCHIVE.data.beats[i]
+			var label: Label = card.get_node(fields[i])
+			if label.text != "%s: %s" % [expected_names[i], cue.text[locale]] or not cue.previewable:
+				_fail("Avenue dialogue copy or speaker changed: %s" % [fields[i]])
+				return false
+			visible_text += label.text
+		if card.get_node("Delivery").visible or visible_text.contains(SIGNS_ARCHIVE.data.beats[4].text[locale]) \
+				or not card.get_node("Status").text.contains("Não jogável" if pt else "Not playable") \
+				or not language.visible or not _sign_archive_layout(card):
+			_fail("Preview exposes an outcome, or its text escaped the viewport")
+			return false
+		if not pt:
+			if not await _sign_focus(language):
+				return false
+			await _tap(KEY_ENTER)
+	if not await _sign_focus(original):
+		return false
+	await _tap(KEY_ENTER)
+	if language.visible or not card.get_node("Delivery").visible or card.get_node("Proposal").text != overview \
+			or not _sign_archive_layout(card) or not await _sign_focus(back):
+		_fail("Field briefing did not restore intact")
+		return false
+	print("GSA_OTA_HIST04_ORIGINAL_BRIEF_PASS 8")
+	return true
+
+
+func _sign_focus(button: Button) -> bool:
+	for i in 5:
+		if button.has_focus():
+			return true
+		await _tap(KEY_TAB)
+	_fail("Signs keyboard focus did not reach " + button.name)
+	return false
+
+
+func _sign_archive_layout(card: Node) -> bool:
+	var bounds := root.get_visible_rect().grow(-12)
+	for item: Control in card.find_children("*", "Control", true, false):
+		if not item.is_visible_in_tree():
+			continue
+		if not bounds.encloses(item.get_global_rect()) \
+				or item is BaseButton and item.name not in ["Original", "Language", "Back"]:
+			return false
 	return true
 
 

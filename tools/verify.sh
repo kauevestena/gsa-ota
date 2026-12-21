@@ -198,6 +198,10 @@ grep -Fxq "GSA_OTA_JOG_AIR_REJOIN_SCOPE_PASS 6" "$evidence/jog-air-rejoin.log"
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq 'GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3' "$evidence/story-briefing.log"
+printf '%s  %s\n' a61cf59a9c212f580435e207d13c8884bde6d2b39ecca40f315b534f01f3315f \
+  "$root/game/campaign/hist04_original_voices.json" | sha256sum -c -
+grep -Fxq 'GSA_OTA_HIST04_ORIGINAL_BRIEF_PASS 8' "$evidence/story-briefing.log"
+
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS "$evidence/story-briefing.log"
