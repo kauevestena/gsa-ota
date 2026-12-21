@@ -1381,7 +1381,10 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_surface.set_uv2(SHELL_TAG)
 		elif hatch:
 			# Broad low lights and outboard amber corners frame the short hood.
-			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
+			# Keep the two existing lens faces. The lower optical rib is backed
+			# by a darker reflector while the pale upper glass keeps its rim.
+			_sedan_beam(side, Vector2(0.405, 0.644), Vector2(0.027, 0.102),
+				front - 0.006, Color("#8f9992"), Color("#e5dbc0"))
 			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
