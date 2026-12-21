@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Install the pinned official engine
         shell: bash
         run: |
@@ -31,20 +31,21 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = e0aadc45d38da5b560827447b8f43415322d77a2
+          stock_revision=e0aadc45d38da5b560827447b8f43415322d77a2
+          test "$(git rev-parse HEAD~2)" = "$stock_revision"
           mkdir -p evidence/{stock,candidate} "$RUNNER_TEMP/ota-visor"/{data,config,cache}
-          git log -2 --format="%H %T" > evidence/revisions.log
+          git log -3 --format="%H %T" > evidence/revisions.log
           export XDG_DATA_HOME="$RUNNER_TEMP/ota-visor/data"
           export XDG_CONFIG_HOME="$RUNNER_TEMP/ota-visor/config"
           export XDG_CACHE_HOME="$RUNNER_TEMP/ota-visor/cache"
           timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           bank=game/street/headwear_samples.zst
-          git show "HEAD^:$bank" > "$RUNNER_TEMP/ota-visor/stock.zst"
-          timeout 30s "$GODOT" --headless --path game --script res://tests/private_field_cap_normals_only.gd -- "$RUNNER_TEMP/ota-visor/stock.zst" "$bank" | tee evidence/scope.log
+          git show "$stock_revision:$bank" > "$RUNNER_TEMP/ota-visor/stock.zst"
+          timeout 30s "$GODOT" --headless --path game --script res://tests/private_field_cap_normals_only.gd -- "$RUNNER_TEMP/ota-visor/stock.zst" "$PWD/$bank" 2>&1 | tee evidence/scope.log
           grep -Fxq 'GSA_OTA_PRIVATE_FIELD_CAP_VISOR_NORMALS_PASS 72' evidence/scope.log
           for mode in stock candidate; do
             rev=HEAD
-            if [[ "$mode" == stock ]]; then rev=HEAD^; fi
+            if [[ "$mode" == stock ]]; then rev="$stock_revision"; fi
             for f in game/street/street_human.gd game/street/street_headwear_bank.gd "$bank"; do
               git show "$rev:$f" > "$f"
             done
