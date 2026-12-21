@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55318
-const FLEET_BANK_SHA256 := "9ae01ab9a7f61c543e1aa4867d81dc7dbfaec9ae15dc0bf749144de3ad9dea10"
+const FLEET_BANK_PACKED_SIZE := 55518
+const FLEET_BANK_SHA256 := "0c353a8b0d637cd8b8aa1c09eac473e4b796bba762f271ce78569906fe626e0e"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -231,6 +231,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var shoulder_b := Vector3((b.x - press_width * press_b) * side, b.y, zb)
 			if sedan_hood and zb <= -0.879:
 				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
+			elif delivery and za < -1.38:
+				_delivery_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
 			elif engraved_wagon and zb <= -0.879:
 				_estate_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
 			else:
@@ -448,6 +450,22 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
 	_surface.set_uv2(SEDAN_BONNET_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
+	_surface.set_uv2(SHELL_TAG)
+
+
+func _delivery_bonnet(a: Vector3, b: Vector3, ca: Vector3, cb: Vector3, nose: float) -> void:
+	# On the short delivery bonnet lift the middle of the panel and roll
+	# the paint back into the shoulders. The nose seam and windshield sill
+	# keep their old positions, and these are the original two triangles.
+	var rise_a := smoothstep(nose, nose + 0.18, a.z) * (1.0 - smoothstep(-1.56, -1.38, a.z))
+	var rise_b := smoothstep(nose, nose + 0.18, b.z) * (1.0 - smoothstep(-1.56, -1.38, b.z))
+	ca.y += 0.034 * rise_a
+	cb.y += 0.034 * rise_b
+	var stock := _paint.lightened(0.062)
+	_surface.set_uv2(PAINT_TAG)
+	_tinted_quad([a, b, cb, ca], PackedColorArray([
+		stock.lerp(_paint.darkened(0.12), rise_a), stock.lerp(_paint.darkened(0.12), rise_b),
+		stock.lerp(_paint.lightened(0.17), rise_b), stock.lerp(_paint.lightened(0.17), rise_a)]), Vector3.UP)
 	_surface.set_uv2(SHELL_TAG)
 
 

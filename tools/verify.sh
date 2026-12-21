@@ -350,7 +350,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 685360 55318' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 685360 55518' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
@@ -569,6 +569,7 @@ grep -Fxq GSA_OTA_DELIVERY_REAR_GUARDS_PASS "$evidence/traffic-art.log"
 grep -Fxq GSA_OTA_DELIVERY_REAR_HINGES_PASS "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_RETURN_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_SHORT_CAB_PASS' "$evidence/traffic-art.log"
+grep -Fxq 'GSA_OTA_DELIVERY_BONNET_PRESS_PASS 3' "$evidence/traffic-art.log"
 grep -Fxq GSA_OTA_DELIVERY_FOLDED_EAVES_PASS "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_COWL_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_DELIVERY_FRONT_GASKET_PASS 8 faces 12 inside corners' "$evidence/traffic-art.log"
