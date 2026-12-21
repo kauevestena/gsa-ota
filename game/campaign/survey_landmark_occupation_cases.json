@@ -1,0 +1,194 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_prepared_landmark_occupation",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "rules": {
+    "horizontal_radius_m": 4.0,
+    "minimum_hold_s": 5.0,
+    "time_tolerance_s": 1e-09,
+    "reward_coords": 25,
+    "active_entries": {
+      "landmark_old_center_zero_stone": "geopedia_landmark_zero_stone",
+      "landmark_old_center_clock_tower": "geopedia_landmark_clock_tower"
+    }
+  },
+  "cases": [
+    {
+      "id": "below-hold-at-center",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "occupation_s": 4.99,
+      "blocked": false,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "reason": "collectible.landmark.occupation_too_short",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "first-at-exact-hold",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": true,
+        "duplicate": false,
+        "reward_coords": 25,
+        "reason": null,
+        "unlocked_entry": "geopedia_landmark_zero_stone"
+      }
+    },
+    {
+      "id": "inclusive-horizontal-radius",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        4,
+        0,
+        93
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": true,
+        "duplicate": false,
+        "reward_coords": 25,
+        "reason": null,
+        "unlocked_entry": "geopedia_landmark_zero_stone"
+      }
+    },
+    {
+      "id": "outside-horizontal-radius",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        3,
+        2.65,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "reason": "collectible.landmark.too_far",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "blocked-before-geometry",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        5,
+        0,
+        0
+      ],
+      "occupation_s": 1,
+      "blocked": true,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "reason": "collectible.area_temporarily_blocked",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "locked-before-blocked",
+      "landmark_id": "landmark_port_customs_pillar",
+      "offset_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": true,
+      "previously_occupied": [],
+      "expected": {
+        "eligible": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "reason": "collectible.region_locked_until_expansion",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "rejected-before-duplicate",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        4.1,
+        0,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [
+        "landmark_old_center_zero_stone"
+      ],
+      "expected": {
+        "eligible": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "reason": "collectible.landmark.too_far",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "eligible-reload-repeat",
+      "landmark_id": "landmark_old_center_zero_stone",
+      "offset_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [
+        "landmark_old_center_zero_stone"
+      ],
+      "expected": {
+        "eligible": true,
+        "duplicate": true,
+        "reward_coords": 0,
+        "reason": "collectible.already_claimed",
+        "unlocked_entry": null
+      }
+    },
+    {
+      "id": "other-active-mark-after-reload",
+      "landmark_id": "landmark_old_center_clock_tower",
+      "offset_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "occupation_s": 5,
+      "blocked": false,
+      "previously_occupied": [
+        "landmark_old_center_zero_stone"
+      ],
+      "expected": {
+        "eligible": true,
+        "duplicate": false,
+        "reward_coords": 25,
+        "reason": null,
+        "unlocked_entry": "geopedia_landmark_clock_tower"
+      }
+    }
+  ]
+}

@@ -689,6 +689,15 @@ jobs:
           persist-credentials: false
       - name: Verify the original Park Sprint control inputs
         run: cmp game/tests/fixtures/park_sprint/controls.json shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 3ec96dc625d52d1d200b89d0eb7a32114886d7b8
+          path: shared-landmark-occupation
+          sparse-checkout: fixtures/survey-landmark-occupation
+          persist-credentials: false
+      - name: Match the Old Center drill to the shared occupation fixture
+        run: cmp game/campaign/survey_landmark_occupation_cases.json shared-landmark-occupation/fixtures/survey-landmark-occupation/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4

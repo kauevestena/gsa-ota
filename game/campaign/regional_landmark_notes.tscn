@@ -127,6 +127,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Compare the viaduct underside panels"
 
+[node name="LandmarkDrill" type="Button" parent="Center/Content/ViaductPractice"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Landmark drill"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

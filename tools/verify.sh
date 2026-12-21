@@ -39,6 +39,9 @@ run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
+run landmark-occupation-drill.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/landmark_occupation_drill_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_LANDMARK_DRILL_PASS 9' "$evidence/landmark-occupation-drill.log"
+grep -Fxq GSA_OTA_LANDMARK_DRILL_KEYBOARD_PASS "$evidence/landmark-occupation-drill.log"
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
