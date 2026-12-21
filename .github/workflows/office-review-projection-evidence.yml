@@ -1,0 +1,64 @@
+name: Isolated geometry-review projection timing
+on:
+  push:
+    branches: [ditto/office-review-projection-evidence]
+permissions:
+  contents: read
+jobs:
+  compare-office-projection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/facing-godot"
+          echo "GODOT=$RUNNER_TEMP/facing-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare exact evaluated geometry and test real protected review
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e883708c3b423656ed16a9d3526fb84928de87ea
+          mkdir -p evidence "$RUNNER_TEMP/office-proj"/{config,cache,import}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/office-proj/config" XDG_CACHE_HOME="$RUNNER_TEMP/office-proj/cache"
+          export XDG_DATA_HOME="$RUNNER_TEMP/office-proj/import"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          timeout 40s "$GODOT" --headless --path game --script res://tests/hist_01_photo_band_reference.gd 2>&1 | tee evidence/bands.log
+          grep -Fxq 'GSA_OTA_SCOUT_PINHOLE_EXACT_PASS 24024' evidence/bands.log
+          grep -Fxq 'GSA_OTA_SCOUT_BAND_REFERENCE_PASS 12000' evidence/bands.log
+          grep -Fxq 'GSA_OTA_SCOUT_CELL_OCCLUSION_EXACT_PASS 288' evidence/bands.log
+          for run in 1 2 3; do
+            export XDG_DATA_HOME="$RUNNER_TEMP/office-proj/run-$run"
+            mkdir -p "$XDG_DATA_HOME"
+            timeout 65s "$GODOT" --headless --fixed-fps 60 --path game               --script res://tests/private_office_ray_owner_benchmark.gd 2>&1 | tee "evidence/geometry-$run.log"
+            grep -Fxq 'GSA_PRIVATE_OFFICE_RAY_OWNER_MATCH 120 897d5ab1499f4e3bcfe78abd53b29ed05b7eebe2a903708246c1737362d56210' "evidence/geometry-$run.log"
+            test "$(grep -c '^GSA_PRIVATE_OFFICE_RAY_OWNER_TIME ' "evidence/geometry-$run.log")" = 8
+          done
+          export XDG_DATA_HOME="$RUNNER_TEMP/office-proj/native"
+          mkdir -p "$XDG_DATA_HOME"
+          timeout 120s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --display-driver x11             --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 --fixed-fps 60             --path game --script res://tests/hist_01_office_cache_scope.gd 2>&1 | tee evidence/native.log
+          for token in GSA_OTA_HIST01_OFFICE_RETAKE_GEOMETRY_PASS GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS; do
+            grep -Fxq "$token" evidence/native.log
+          done
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/*.log; then exit 1; fi
+          echo GSA_PRIVATE_OFFICE_REVIEW_PROJECTION_NATIVE_PASS
+      - name: Retain same-host measurements and protected review logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-office-review-projection-evidence
+          path: evidence/
