@@ -2804,8 +2804,10 @@ func _field_cap_arrays() -> Array:
 		var c := _cap_visor_point(next, true)
 		var d := _cap_visor_point(x, true)
 		var down := Vector3.DOWN * 0.004
-		_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
-		_cap_quad(shell, a + down, b + down, c + down, d + down, Vector3.DOWN, Color("#3c463d"))
+		var normals := PackedVector3Array([_cap_visor_normal(x, false), _cap_visor_normal(next, false),
+			_cap_visor_normal(next, true), _cap_visor_normal(x, true)])
+		_cap_visor_face(shell, [a, b, c, d], normals, 1.0, Color("#65705d"))
+		_cap_visor_face(shell, [a + down, b + down, c + down, d + down], normals, -1.0, Color("#3c463d"))
 		_cap_quad(shell, d, c, c + down, d + down, Vector3.FORWARD, Color("#85836a"))
 		if slice == 0:
 			_cap_quad(shell, a, d, d + down, a + down, Vector3.LEFT, Color("#5c6554"))
@@ -2826,6 +2828,25 @@ func _cap_visor_point(x: float, lip: bool) -> Vector3:
 	if lip:
 		return Vector3(x * 0.076, 0.149 - 0.021 * x * x, -0.178 + 0.061 * x * x)
 	return Vector3(x * 0.071, 0.154 - 0.013 * x * x, -0.083 + 0.062 * x * x)
+
+
+func _cap_visor_normal(x: float, lip: bool) -> Vector3:
+	# Follow the authored parabolic bill, but keep its positions and the
+	# seam/lip faces unchanged so neither visibility nor the fit changes.
+	var across := Vector3(0.076, -0.042 * x, 0.122 * x) if lip \
+		else Vector3(0.071, -0.026 * x, 0.124 * x)
+	var forward := _cap_visor_point(x, true) - _cap_visor_point(x, false)
+	return across.cross(forward).normalized()
+
+
+func _cap_visor_face(mesh: SurfaceTool, corners: Array[Vector3], normals: PackedVector3Array,
+		sign_y: float, tone: Color) -> void:
+	for ids in [[0, 1, 2], [0, 2, 3]]:
+		var facing := (corners[ids[2]] - corners[ids[0]]).cross(corners[ids[1]] - corners[ids[0]]).y * sign_y
+		for i in (ids if facing > 0.0 else [ids[0], ids[2], ids[1]]):
+			mesh.set_normal(normals[i] * sign_y)
+			mesh.set_color(tone)
+			mesh.add_vertex(corners[i])
 
 
 func _cap_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,

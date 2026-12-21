@@ -1,0 +1,64 @@
+name: Isolated field surveyor visor render comparison
+on:
+  push:
+    branches: [ditto/field-visor-render-evidence]
+permissions:
+  contents: read
+jobs:
+  compare-field-visor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/visor-godot"
+          echo "GODOT=$RUNNER_TEMP/visor-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Render the matched live Street route with both headwear banks
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e0aadc45d38da5b560827447b8f43415322d77a2
+          mkdir -p evidence/{stock,candidate} "$RUNNER_TEMP/ota-visor"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/ota-visor/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/ota-visor/config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/ota-visor/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          bank=game/street/headwear_samples.zst
+          git show "HEAD^:$bank" > "$RUNNER_TEMP/ota-visor/stock.zst"
+          timeout 30s "$GODOT" --headless --path game --script res://tests/private_field_cap_normals_only.gd -- "$RUNNER_TEMP/ota-visor/stock.zst" "$bank" | tee evidence/scope.log
+          grep -Fxq 'GSA_OTA_PRIVATE_FIELD_CAP_VISOR_NORMALS_PASS 72' evidence/scope.log
+          for mode in stock candidate; do
+            rev=HEAD
+            if [[ "$mode" == stock ]]; then rev=HEAD^; fi
+            for f in game/street/street_human.gd game/street/street_headwear_bank.gd "$bank"; do
+              git show "$rev:$f" > "$f"
+            done
+            GSA_PRIVATE_EVIDENCE_SHOTS="$PWD/evidence/$mode"               timeout 65s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60               --path game --script res://tests/private_field_visor_native.gd 2>&1 | tee "evidence/$mode.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/$mode.log"; then exit 1; fi
+            grep -Fxq 'GSA_OTA_PRIVATE_FIELD_VISOR_CAMERA_PASS 12' "evidence/$mode.log"
+            grep '^GSA_OTA_PRIVATE_FIELD_VISOR_FRAME ' "evidence/$mode.log" > "evidence/$mode-frames.txt"
+            test "$(find "evidence/$mode" -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 12
+          done
+          cmp evidence/stock-frames.txt evidence/candidate-frames.txt
+          echo GSA_OTA_PRIVATE_FIELD_VISOR_HOSTED_PASS
+      - name: Save both sets of ordinary gameplay photographs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-field-visor-native
+          path: evidence/
