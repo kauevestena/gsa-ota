@@ -77,5 +77,29 @@ func _initialize() -> void:
 		printerr("RGB split accepted a nonopaque final pixel.")
 		quit(1)
 		return
+	# Preserve independent channel extrema and exact equality counts
+	# across the threaded split and both supported packed formats.
+	var mixed := PackedByteArray()
+	mixed.resize(count * 3)
+	for i in count:
+		var start := i * 3
+		mixed[start] = 17
+		mixed[start + 1] = 51
+		mixed[start + 2] = 91
+	mixed[0] = 255
+	mixed[(count >> 1) * 3 + 1] = 0
+	mixed[(count >> 1) * 3 + 2] = 255
+	mixed[-3] = 0
+	mixed[-2] = 255
+	mixed[-1] = 17
+	var rgb_mixed := Image.create_from_data(319, 255, false, Image.FORMAT_RGB8, mixed)
+	var exact_mixed := {"pixels": count, "minimum_rgb8": [0, 0, 17],
+		"maximum_rgb8": [255, 255, 255], "all_channels_zero": 0, "all_channels_255": 0,
+		"any_channel_255": 3, "uniform_codes": false}
+	if RGB.measure(rgb_mixed) != exact_mixed or rgb_mixed.get_data() != mixed:
+		printerr("Packed RGB reduction mixed channel extrema or changed the source.")
+		quit(1)
+		return
+	print("GSA_OTA_HIST01_MIXED_RGB_REDUCTION_PASS")
 	print("GSA_OTA_HIST01_RGB_CODES_PASS")
 	quit()
