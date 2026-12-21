@@ -14,6 +14,12 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	var prior_mode := OS.low_processor_usage_mode
+	var prior_sleep := OS.low_processor_usage_mode_sleep_usec
+	var native_idle := DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty()
+	if not _idle_ownership(prior_mode, prior_sleep):
+		_fail("The Office idle lease altered a pre-existing owner")
+		return
 	if change_scene_to_file(TITLE) != OK or not await _wait_for(TITLE):
 		_fail("No normal title")
 		return
@@ -47,17 +53,34 @@ func _run() -> void:
 		return
 
 	await _tap(KEY_SPACE)
+	if OS.low_processor_usage_mode != (prior_mode or native_idle):
+		_fail("Only the native full Office photo may acquire idle mode")
+		return
 	if not root.disable_3d:
 		_fail("A fully opaque Office gallery did not suspend the covered world.")
 		return
 	var right := desk.offset_right
 	desk.offset_right -= 28.0
 	await process_frame
+	if OS.low_processor_usage_mode != prior_mode or OS.low_processor_usage_mode_sleep_usec != prior_sleep:
+		_fail("Narrowing a gallery must restore its original CPU behavior")
+		return
 	if root.disable_3d:
 		_fail("A narrow gallery may not hide the partially exposed world.")
 		return
 	desk.offset_right = right
 	await process_frame
+	if OS.low_processor_usage_mode != (prior_mode or native_idle):
+		_fail("A restored full Office photo must reacquire its own idle lease")
+		return
+	await _tap(KEY_I)
+	if OS.low_processor_usage_mode != prior_mode or not desk.get_node("RGBPanel").visible:
+		_fail("The live RGB inspector may not inherit the raw photo idle lease")
+		return
+	await _tap(KEY_I)
+	if OS.low_processor_usage_mode != (prior_mode or native_idle):
+		_fail("Closing RGB must return to the static photo and reacquire idle")
+		return
 	if not root.disable_3d:
 		_fail("Restoring full gallery coverage did not reacquire the draw lease.")
 		return
@@ -119,6 +142,9 @@ func _run() -> void:
 		_fail("Leaving the Office kept normal world drawing disabled.")
 		return
 	await _tap(KEY_O)
+	if OS.low_processor_usage_mode != prior_mode or OS.low_processor_usage_mode_sleep_usec != prior_sleep:
+		_fail("Standard gallery must not acquire Office-only idle mode")
+		return
 	if not root.disable_3d:
 		_fail("The full-window protected gallery left the covered world active.")
 		return
@@ -146,12 +172,28 @@ func _run() -> void:
 			or current_scene.camera_observation_at(0) != second.records[0]:
 		_fail("Gallery rewrote the live or protected source")
 		return
+	if OS.low_processor_usage_mode != prior_mode or OS.low_processor_usage_mode_sleep_usec != prior_sleep:
+		_fail("Leaving the Office leaked the idle lease")
+		return
+	print("GSA_OTA_HIST01_OFFICE_IDLE_SCOPE_PASS")
 	print("GSA_OTA_HIST01_GALLERY_DRAW_SCOPE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS")
 	print("GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS")
 	print("GSA_OTA_HIST01_OFFICE_RAW_REVISIT_PASS")
 	quit()
+
+
+func _idle_ownership(prior_mode: bool, prior_sleep: int) -> bool:
+	var lease = preload("res://campaign/hist_01_office_idle_lease.gd").new()
+	OS.low_processor_usage_mode_sleep_usec = 4900
+	OS.low_processor_usage_mode = true
+	lease.acquire()
+	lease.release()
+	var respected := OS.low_processor_usage_mode and OS.low_processor_usage_mode_sleep_usec == 4900
+	OS.low_processor_usage_mode = prior_mode
+	OS.low_processor_usage_mode_sleep_usec = prior_sleep
+	return respected
 
 
 func _check_raw_rgb(desk: Control, raw: Image, office: bool) -> bool:
