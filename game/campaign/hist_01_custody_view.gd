@@ -266,7 +266,18 @@ func _render_input_page() -> void:
 
 # Workers build only private CPU-side Images from immutable byte snapshots.
 # Keep ordered LRU and texture uploads on the main thread.
+var _private_hybrid_enabled := false
+var _private_hybrid_calls := 0
+var _private_page_usec := 0
+
 func _prepare_tray_page(page: int) -> Dictionary:
+	var started := Time.get_ticks_usec()
+	var result := _prepare_tray_page_diagnostic(page)
+	_private_page_usec = Time.get_ticks_usec() - started
+	return result
+
+
+func _prepare_tray_page_diagnostic(page: int) -> Dictionary:
 	if _tray_sources.size() - page * TRAY_PAGE_SIZE < 2 or OS.has_feature("web") \
 			or OS.get_processor_count() < 2 or not Thread.is_main_thread():
 		return {}
@@ -312,6 +323,18 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		decoded[index] = _decode_thumbnail(sources[index], masks[index], originals[index])
 	if sources.size() == 1:
 		task.call(0)
+	elif _private_hybrid_enabled and sources.size() >= 3 and _mask_draft.is_empty() \
+			and Store._can_split_gallery_decode():
+		_private_hybrid_calls += 1
+		# Alternate independent CPU-side images between one worker and the caller.
+		# The caller still owns the ordered texture uploads and all UI state.
+		var odd := func() -> void:
+			for index in range(1, sources.size(), 2):
+				task.call(index)
+		var job := WorkerThreadPool.add_task(odd)
+		for index in range(0, sources.size(), 2):
+			task.call(index)
+		WorkerThreadPool.wait_for_task_completion(job)
 	else:
 		var job := WorkerThreadPool.add_group_task(task, sources.size(), 2)
 		WorkerThreadPool.wait_for_group_task_completion(job)
