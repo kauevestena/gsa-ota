@@ -1,11 +1,11 @@
-name: Isolated protected Office copy switching
+name: Isolated rendered Office copy capacity
 on:
   push:
-    branches: [ditto/office-two-copy-native]
+    branches: [ditto/office-rendered-copy-census]
 permissions:
   contents: read
 jobs:
-  office-two-copy-native:
+  office-rendered-copy-census:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -30,7 +30,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 7b9ba1e4848c9a47e43f78afb12aa3add0e8d752
+          test "$(git rev-parse HEAD^)" = 1ce5e77e1cc563c75880ab500265e60bef2f6198
           mkdir -p evidence "$RUNNER_TEMP"/office-import/{data,config,cache}
           export XDG_DATA_HOME="$RUNNER_TEMP/office-import/data"
           export XDG_CONFIG_HOME="$RUNNER_TEMP/office-import/config"
@@ -38,8 +38,8 @@ jobs:
           timeout 60s "$GODOT" --headless --path game --editor --import --quit 2>&1 | tee evidence/import.log
           mapfile -t cpus < <(python3 -c 'import os; a=sorted(os.sched_getaffinity(0)); print(a[0]); print(",".join(map(str,a[:2])))')
           rep=0
-          for group in "${cpus[@]}"; do
-            for mode in stock trial trial stock stock trial; do
+          for group in "${cpus[1]}"; do
+            for mode in trial; do
               rep=$((rep+1))
               root="$RUNNER_TEMP/office-run-$rep"
               mkdir -p "$root"/{data,config,cache}
@@ -49,9 +49,9 @@ jobs:
               arg=()
               if [ "$mode" = stock ]; then arg+=(--stock-one-copy); fi
               echo "GSA_PRIVATE_TWO_COPY_AFFINITY $group $mode $rep"
-              timeout 90s taskset -c "$group" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"                 --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60                 --path game --script res://tests/private_two_copy_keyboard.gd -- "${arg[@]}" 2>&1 | tee "evidence/run-$rep.log"
-              grep -Fxq 'GSA_PRIVATE_TWO_COPY_KEYBOARD_PASS 11' "evidence/run-$rep.log"
+              timeout 90s taskset -c "$group" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"                 --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60                 --path game --script res://tests/private_office_rendered_copy_census.gd -- "${arg[@]}" 2>&1 | tee "evidence/run-$rep.log"
+              grep -Fxq 'GSA_PRIVATE_RENDERED_COPY_BUDGET_PASS 20' "evidence/run-$rep.log"
               if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/run-$rep.log"; then exit 1; fi
             done
           done
-          echo "GSA_PRIVATE_TWO_COPY_NATIVE_PASS $rep"
+          echo "GSA_PRIVATE_RENDERED_COPY_NATIVE_PASS $rep"
