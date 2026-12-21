@@ -7,8 +7,13 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
-const CITY_DETOUR_TOPIC := 12
-const FLEET_TOPIC := 13
+const NEWS_TOPIC := 12
+const CITY_DETOUR_TOPIC := 13
+const FLEET_TOPIC := 14
+const NEWS = preload("res://campaign/sao_datum_news.json")
+const NEWS_LANGUAGES := ["en-US", "pt-BR"]
+const NEWS_ANCHOR := ["Anchor Lucas", "Locutor Lucas"]
+const NEWS_NEXT := ["Next bulletin", "Próximo boletim"]
 const Detours = preload("res://science/city_detour_reference.gd")
 const CITY_ROUTE_ROWS := [0, 2, 3]
 const CITY_TEXT := [
@@ -133,6 +138,7 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["City events and detours",
 			"Trio Elétrico, a street marathon and a pigeon flock can interrupt a route. Keep an open path for the survey.",
 			"These are prepared examples. They do not start an event, close a road, or plan an actual mission."],
@@ -177,6 +183,7 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["Eventos e desvios na cidade",
 			"Trio elétrico, maratona e bando de pombos podem interromper o caminho. Mantenha um trajeto livre para o levantamento.",
 			"São exemplos preparados. Não iniciam eventos, não fecham ruas nem planejam uma missão real."],
@@ -193,6 +200,7 @@ var _forecast_step := -1
 var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
+var _news_bulletin := 0
 
 
 func _ready() -> void:
@@ -219,6 +227,7 @@ func _present() -> void:
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
+	var title: String = row[0]
 	var example: String = row[1]
 	var explanation: String = row[2]
 	if _topic < 2:
@@ -239,8 +248,14 @@ func _present() -> void:
 			explanation = explanation % (ah - bh)
 	elif _topic == FLEET_TOPIC:
 		example = _fleet_catalog_lines()
+	elif _topic == NEWS_TOPIC:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var bulletin: Dictionary = NEWS.data.bulletins[_news_bulletin]
+		title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
+		example = bulletin.headline[locale]
+		explanation = bulletin.text[locale]
 	_panel.get_node("Heading").text = "Geopédia · %d/%d" % [_topic + 1, pages.size() - 1]
-	_panel.get_node("Card").text = row[0]
+	_panel.get_node("Card").text = title
 	_panel.get_node("Example").text = example
 	_panel.get_node("Explanation").text = explanation
 	_panel.get_node("Navigation/Previous").text = labels[0]
@@ -252,6 +267,11 @@ func _present() -> void:
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
+	if _topic == NEWS_TOPIC:
+		forecast.visible = true
+		forecast.text = "%s (%d/%d)" % [NEWS_NEXT[_language], _news_bulletin + 1, NEWS.data.bulletins.size()]
+		result.hide()
+		return
 	if _topic == CITY_DETOUR_TOPIC:
 		forecast.visible = true
 		forecast.text = CITY_TEXT[_language][0]
@@ -346,6 +366,8 @@ func _forecast_advance() -> void:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	elif _topic == CITY_DETOUR_TOPIC:
 		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
+	elif _topic == NEWS_TOPIC:
+		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
 	_present()
 
 
