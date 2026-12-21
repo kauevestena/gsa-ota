@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55518
-const FLEET_BANK_SHA256 := "0c353a8b0d637cd8b8aa1c09eac473e4b796bba762f271ce78569906fe626e0e"
+const FLEET_BANK_RAW_SIZE := 686688
+const FLEET_BANK_PACKED_SIZE := 55766
+const FLEET_BANK_SHA256 := "bd27db71f07f0a63cc71d063d074cca47659220482621a02b7d6775b04ea77b7"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -880,8 +880,22 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				_compact_rear_wiper(a, d)
 			if parked_wagon and edge == 2:
 				_estate_rear_wiper(a, d)
+			if parked_wagon and edge == 0:
+				_estate_cowl_wipers(a, d)
 			if not hatch and not wagon and edge == 0:
 				_sedan_cowl_wipers(a, d)
+
+
+func _estate_cowl_wipers(sill: Vector3, header: Vector3) -> void:
+	# Two long parked blades follow the estate's broad lower windscreen.
+	# Add them to the original opaque mesh, not to the collision or glass.
+	var low := Vector2(sill.y, sill.z)
+	var high := Vector2(header.y, header.z)
+	for pivot: float in [-0.275, 0.310]:
+		_front_wiper_strip(Vector2(pivot, 0.310), Vector2(pivot - 0.115, 0.384), 0.027,
+			low, high, 0.008, Color("#424740"))
+		_front_wiper_strip(Vector2(pivot - 0.281, 0.395), Vector2(pivot + 0.095, 0.366), 0.035,
+			low, high, 0.010, Color("#252b26"))
 
 
 func _sedan_cowl_wipers(sill: Vector3, header: Vector3) -> void:
