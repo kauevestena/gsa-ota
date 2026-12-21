@@ -55,6 +55,7 @@ var _review_geometry_by_id: Dictionary = {}
 var _review_geometry_by_lens_pose: Dictionary = {}
 var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
+var _private_office_key_usec := -1
 var _prior_preview_index := -1
 var _prior_preview_texture: Texture2D
 var _pair_reference := -1
@@ -169,9 +170,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
+		var probe := Time.get_ticks_usec()
 		_office_idle_lease.release()
 		_custody_view.route_key(event)
 		_sync_recon_overlay_draw()
+		if event.physical_keycode == KEY_J:
+			_private_office_key_usec = Time.get_ticks_usec() - probe
 		return
 	if _roll_summary.visible:
 		get_viewport().set_input_as_handled()
@@ -486,11 +490,15 @@ func _take_photo() -> void:
 	optic.make_current()
 	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var submitted := Time.get_ticks_usec()
 	await RenderingServer.frame_post_draw
+	var rendered := Time.get_ticks_usec()
 	_restore_shutter_window()
 
 	var pixels := sensor.get_texture().get_image()
+	var readback := Time.get_ticks_usec()
 	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	var appended := Time.get_ticks_usec()
 	sensor.queue_free()
 	_shot_pending = false
 	if outcome == "full":
@@ -502,12 +510,16 @@ func _take_photo() -> void:
 		var metadata := _roll.metadata_at(index)
 		var id: String = metadata.capture_id
 		var receipt := _photo_support.receipt(id, pose, metadata.intrinsics_px)
+		var framed := Time.get_ticks_usec()
 		receipt["facade_visibility_profile"] = PhotoSupport.FACADE_VISIBILITY_PROFILE
 		receipt["simulated_visible_facades"] = _photo_support.visible_facades(pose, metadata.intrinsics_px)
 		_support_receipts[id] = receipt
+		var visible := Time.get_ticks_usec()
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
+		var shown := Time.get_ticks_usec()
+		print("GSA_PRIVATE_SCOUT_SHUTTER_COST ", JSON.stringify([index, submitted-trigger, rendered-submitted, readback-rendered, appended-readback, framed-appended, visible-framed, shown-visible, shown-trigger]))
 
 
 func _report_full_roll() -> void:
