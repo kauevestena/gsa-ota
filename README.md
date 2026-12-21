@@ -80,3 +80,5 @@ from campaign saves. It has no ambient traffic, contracts or Coords rewards.
 The last Geopédia entry lists the original nine fleet paints, stickers and horns in English and Portuguese. Prices are for reference only; the catalog does not buy or equip items.
 
 The City events and detours page directly before the fleet catalog replays four prepared route or expiry examples. It does not start events or close streets.
+
+The preceding Geopédia page presents the three original [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md) in English and Portuguese. It is a transcript, not a live broadcast or mission trigger.

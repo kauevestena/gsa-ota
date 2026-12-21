@@ -1,5 +1,7 @@
 extends SceneTree
 
+const NewsCatalog = preload("res://campaign/sao_datum_news.json")
+
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
 
@@ -58,7 +60,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/14":
+	if panel.get_node("Heading").text != "Geopédia · 6/15":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -119,7 +121,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 14/14" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 15/15" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -155,6 +157,41 @@ func _run() -> void:
 	if not await _check(panel, "City events and detours", "street marathon", "do not start an event", "", "", false) \
 			or not result.text.contains("At 90 s") or not result.text.contains("at 120 s"):
 		_fail("Language change should retain the current detour example.")
+		return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 3):
+		return
+	await _key(KEY_ENTER)
+	for locale: String in ["pt-BR", "en-US"]:
+		var station: String = NewsCatalog.data.station[locale]
+		if not await _tabs_to("Forecast", 4 if locale == "pt-BR" else 2):
+			return
+		for number in 3:
+			var bulletin: Dictionary = NewsCatalog.data.bulletins[number]
+			var title := station + (" · Locutor Lucas" if locale == "pt-BR" else " · Anchor Lucas")
+			if not await _check(panel, title, bulletin.headline[locale], bulletin.text[locale], "", "", false):
+				return
+			var move: Button = panel.get_node("Forecast")
+			if result.visible or not move.text.ends_with("(%d/3)" % [number + 1]) \
+					or not root.get_visible_rect().grow(-12).encloses(move.get_global_rect()):
+				_fail("The news should remain a readable, read-only transcript")
+				return
+			# Retain the third bulletin on language change, then wrap in English.
+			if number < 2 or locale == "en-US":
+				await _key(KEY_ENTER)
+		if locale == "pt-BR":
+			if not await _tabs_to("Language", 3):
+				return
+			await _key(KEY_ENTER)
+			if not panel.get_node("Explanation").text.contains(NewsCatalog.data.bulletins[2].text["en-US"]):
+				_fail("Switching language lost the selected bulletin")
+				return
+			if not await _tabs_to("Forecast", 2):
+				return
+			await _key(KEY_ENTER)
+			if not await _tabs_to("Language", 3):
+				return
+	if not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _tabs_to("Previous", 3):
@@ -310,6 +347,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2")
 	print("GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9")
 	print("GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4")
+	print("GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
