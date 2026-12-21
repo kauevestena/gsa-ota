@@ -96,6 +96,7 @@ grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2" "$evidence/geopedia.log"
 printf '%s  %s\n' 0d347b6c3102cdd0248d9ac451a9564ae5a8f484377447de6c5390986a3d45cf "$root/game/campaign/geopedia_trajectory_drift.json" | sha256sum -c -
 printf '%s  %s\n' a6263ac485d962e445f831782320717c82bf608e2496fdc4199130d9e6dfda58 "$root/game/campaign/geopedia_lidar_occlusion.json" | sha256sum -c -
+printf '%s  %s\n' 76cf0e5a7ef50b21274ce922dad6be39b7fa403bdd8a25a6c2f541157ff38598 "$root/game/campaign/geopedia_camera_calibration.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"
