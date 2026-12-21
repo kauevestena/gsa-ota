@@ -36,7 +36,8 @@ func _run() -> void:
 	var triangles := int(shell.mesh.get_faces().size() / 3.0)
 	const REAR_GUARD_TRIANGLES := 16
 	const REAR_HINGE_TRIANGLES := 16
-	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES
+	const SLIDE_GUIDE_TRIANGLES := 8
+	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES - SLIDE_GUIDE_TRIANGLES
 	if shell.mesh.get_surface_count() != 1 or untrimmed > 800 or \
 			outline.end.y < 0.900 or outline.end.y > 0.950 or \
 			absf(outline.position.x) > 0.96 or outline.end.x > 0.96 or \

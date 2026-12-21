@@ -220,3 +220,5 @@ Divide the parked service pickup’s original rear glass into a closed center sl
 At a sharp jogging reversal on clear level ground, let the loaded boot roll into its release earlier rather than jumping to the new heading. Keep the other boot, physical contact, camera, and ordinary gait unchanged. Review the first reversal frame and the return to its normal swing.
 
 When neither boot was planted at the start of a sharp jog reversal, soften the unplanted boot’s first approach to the ground. Keep the original contact or collision response and allow only a brief, reachable display adjustment. Check the straight run and the existing earlier planted toe-off as separate controls.
+
+On the moving parcel van, give each cargo side a short stamped upper slide guide above the freight mark. The dark channel and soft steel lip should separate in a normal walk-by in sun and shade. Keep the cargo mark, window, wheels, lamps, silhouette and motion unchanged.
