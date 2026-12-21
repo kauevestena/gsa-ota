@@ -533,6 +533,41 @@ func _run() -> void:
 	if not await _focus_by_keyboard("Language"):
 		return
 	print("GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2")
+	var bench_catalog: Dictionary = preload("res://campaign/geopedia_camera_calibration.json").data
+	if bench_catalog.id != "geopedia.camera_calibration" or bench_catalog.scope != "original_reference_not_mission_gate":
+		_fail("Expected original camera calibration reference")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	var calibration: Dictionary = bench_catalog.article
+	for locale: String in ["en-US", "pt-BR"]:
+		if not await _check(panel, calibration.title[locale], calibration.example[locale], calibration.unit_effect[locale], calibration.model_limit[locale], "", false):
+			return
+		var example: Dictionary = bench_catalog.prepared_validation
+		var error := "%.3f" % float(example.cases[0].expected_rmse_px)
+		var limit := "%.2f" % float(example.maximum_holdout_rmse_px)
+		if locale == "pt-BR":
+			error = error.replace(".", ",")
+			limit = limit.replace(".", ",")
+		if result.visible or panel.get_node("Forecast").visible \
+				or panel.get_node("Example").text != calibration.example[locale] \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [calibration.unit_effect[locale], calibration.model_limit[locale]] \
+				or not panel.get_node("Note").text.contains(error + " px") or not panel.get_node("Note").text.contains(limit + " px") \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+			_fail("Camera bench article text, held-out value or keyboard viewport changed")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Camera mount history", "24.999 s", "−0.35 m", "+0.25 m", "0.60 m", false):
+		return
+	if not await _focus_by_keyboard("Language"):
+		return
+	print("GSA_OTA_GEOPEDIA_CAMERA_BENCH_PASS 2")
 
 	await _key(KEY_ENTER)
 	if not await _focus_by_keyboard("Previous"):

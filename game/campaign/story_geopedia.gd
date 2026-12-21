@@ -19,6 +19,15 @@ const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
+const BENCH_ARTICLE = preload("res://campaign/geopedia_camera_calibration.json")
+const BENCH_TOGGLE := [
+	["Read original camera calibration article", "Return to camera mount history"],
+	["Ler artigo original de calibração de câmera", "Voltar ao histórico da montagem"],
+]
+const BENCH_NOTE := [
+	"Held-out example: 1.20 px per axis gives 1.697 px in 2D, above 1.50 px. Reading does not calibrate the camera.",
+	"Exemplo em pose reservada: 1,20 px por eixo dá 1,697 px em 2D, acima de 1,50 px. A leitura não calibra a câmera.",
+]
 const DMI_ARTICLE = preload("res://campaign/geopedia_dmi_zupt.json")
 const DMI_TOGGLE := [
 	["Read DMI and zero-velocity article", "Show camera mount history"],
@@ -300,6 +309,7 @@ var _timing_article := false
 var _drift_article := false
 var _lidar_article := false
 var _dmi_article := false
+var _bench_article := false
 var _helena_archive := false
 var _parallax_step := -1
 var _sidewalk_step := -1
@@ -331,7 +341,10 @@ func _toggle_language() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == COVERAGE_TOPIC:
+	if _topic == RACK_TOPIC and not _dmi_article:
+		_bench_article = not _bench_article
+		_present()
+	elif _topic == COVERAGE_TOPIC:
 		_lidar_article = not _lidar_article
 		_present()
 	elif _topic == TIMING_TOPIC:
@@ -344,7 +357,7 @@ func _toggle_related_article() -> void:
 
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
-	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and _dmi_article) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC else 12)
+	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC else 12)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -368,7 +381,13 @@ func _present() -> void:
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
 	elif _topic == RACK_TOPIC:
-		if _dmi_article:
+		if _bench_article:
+			var bench_locale: String = NEWS_LANGUAGES[_language]
+			var bench: Dictionary = BENCH_ARTICLE.data.article
+			title = bench.title[bench_locale]
+			example = bench.example[bench_locale]
+			explanation = "%s\n\n%s" % [bench.unit_effect[bench_locale], bench.model_limit[bench_locale]]
+		elif _dmi_article:
 			var locale: String = NEWS_LANGUAGES[_language]
 			var original: Dictionary = DMI_ARTICLE.data.article
 			title = original.title[locale]
@@ -465,8 +484,11 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == COVERAGE_TOPIC
-	if _topic == COVERAGE_TOPIC:
+	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == COVERAGE_TOPIC \
+		or (_topic == RACK_TOPIC and not _dmi_article)
+	if _topic == RACK_TOPIC:
+		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
+	elif _topic == COVERAGE_TOPIC:
 		related.text = LIDAR_BUTTON[_language][int(_lidar_article)]
 		if _lidar_article:
 			_panel.get_node("Note").text = LIDAR_NOTE[_language]
@@ -479,7 +501,7 @@ func _present() -> void:
 	if _topic == HELENA_TOPIC and _helena_archive:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
-		_panel.get_node("Note").text = DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language]
+		_panel.get_node("Note").text = BENCH_NOTE[_language] if _bench_article else (DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language])
 	if _topic == HIST03_VOICES_TOPIC:
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
@@ -487,7 +509,7 @@ func _present() -> void:
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
 	if _topic == RACK_TOPIC:
-		forecast.visible = true
+		forecast.visible = not _bench_article
 		forecast.text = DMI_TOGGLE[_language][int(_dmi_article)]
 		result.hide()
 		return
@@ -628,6 +650,8 @@ func _rack_revision_text() -> Array[String]:
 
 func _forecast_advance() -> void:
 	if _topic == RACK_TOPIC:
+		if _bench_article:
+			return
 		_dmi_article = not _dmi_article
 		_present()
 		return
