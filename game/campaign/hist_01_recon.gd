@@ -57,6 +57,11 @@ var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
 var _prior_preview_index := -1
 var _prior_preview_texture: Texture2D
+var _private_third_view := false
+var _older_preview_index := -1
+var _older_preview_texture: Texture2D
+var _private_older_hit := false
+var _private_preview_us := -1
 var _pair_reference := -1
 var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
@@ -194,6 +199,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_clear_pair_reference()
 				_prior_preview_index = -1
 				_prior_preview_texture = null
+				_older_preview_index = -1
+				_older_preview_texture = null
 				_photo_preview.hide()
 			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
 				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
@@ -515,6 +522,8 @@ func _report_full_roll() -> void:
 
 
 func _open_photo(index: int, direct_pixels: Image = null) -> void:
+	var begin := Time.get_ticks_usec()
+	_private_older_hit = false
 	var metadata := _roll.metadata_at(index)
 	if metadata.is_empty():
 		return
@@ -529,6 +538,10 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 			image_control.texture = _pair_reference_texture
 		elif direct_pixels == null and index == _prior_preview_index and _prior_preview_texture != null:
 			image_control.texture = _prior_preview_texture
+		elif direct_pixels == null and _private_third_view and index == _older_preview_index \
+				and _older_preview_texture != null:
+			image_control.texture = _older_preview_texture
+			_private_older_hit = true
 		else:
 			var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
 			if pixels == null:
@@ -537,6 +550,9 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 		# Only a successful selection in this visible, append-only roll
 		# can replace the one slot. Capture, pins and Office custody stay separate.
 		if _photo_preview.visible and index != _viewing and previous != null:
+			if _private_third_view and index != _prior_preview_index:
+				_older_preview_index = _prior_preview_index
+				_older_preview_texture = _prior_preview_texture
 			_prior_preview_index = _viewing
 			_prior_preview_texture = previous
 	_viewing = index
@@ -567,6 +583,7 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 		_release_s_before_driving = true
 	_update_photo_footer()
 	_photo_preview.show()
+	_private_preview_us = Time.get_ticks_usec() - begin
 
 
 func _clear_pair_reference() -> void:
