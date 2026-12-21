@@ -1,0 +1,47 @@
+name: Isolated Old Center landmark drill preview
+on:
+  push:
+    branches: [ditto/old-center-drill-native-evidence]
+permissions:
+  contents: read
+jobs:
+  review-drill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/facing-godot"
+          echo "GODOT=$RUNNER_TEMP/facing-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Verify the player keyboard path and save three real frames
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 364fd7ad8db2a0450a81e136f3c228989f585756
+          mkdir -p evidence/screens "$RUNNER_TEMP/drill"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/drill/data" XDG_CONFIG_HOME="$RUNNER_TEMP/drill/config" XDG_CACHE_HOME="$RUNNER_TEMP/drill/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          GSA_PRIVATE_DRILL_PICTURES="$PWD/evidence/screens"             timeout 45s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60               --path game --script res://tests/private_landmark_drill_native.gd 2>&1 | tee evidence/native.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/native.log; then exit 1; fi
+          grep -Fxq 'GSA_OTA_PRIVATE_LANDMARK_DRILL_NATIVE_PASS 3' evidence/native.log
+          for shot in repeat-pt edge-unanswered-en edge-correct-en; do test -s "evidence/screens/$shot.png"; done
+      - name: Save native drill preview
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-landmark-drill-native
+          path: evidence/
