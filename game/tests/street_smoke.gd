@@ -2085,7 +2085,9 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		return _fail("Field canvas must use the original single mipmapped atlas")
 	var bare_sleeve := image.get_pixel(0, 20).get_luminance()
 	var back_canvas := image.get_pixel(25, 20).get_luminance()
-	var painted_tape := image.get_pixel(17, 65).get_luminance()
+	# The rear crossbar was replaced by separate muted tabs. Measure the
+	# original bright tape on the unchanged shoulder yoke instead.
+	var painted_tape := image.get_pixel(24, 25).get_luminance()
 	var collar := image.get_pixel(72, 22).get_luminance()
 	var right_panel := image.get_pixel(82, 20).get_luminance()
 	print("Canvas contrast: rear %.3f, tape %.3f, collar %.3f" % [back_canvas - bare_sleeve, painted_tape - back_canvas, right_panel - collar])

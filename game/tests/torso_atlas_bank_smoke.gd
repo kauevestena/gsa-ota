@@ -42,6 +42,21 @@ func _initialize() -> void:
 				_fail("Vest fastening must have a matte fold, short pull and continuous hem")
 				return
 			print("GSA_OTA_FIELD_VEST_ZIP_FACING_PASS")
+			var shoulder := authored.get_pixel(16, 27).get_luminance()
+			var lower := authored.get_pixel(16, 59).get_luminance()
+			var right_shoulder := authored.get_pixel(31, 27).get_luminance()
+			var right_lower := authored.get_pixel(31, 59).get_luminance()
+			var side_tab := authored.get_pixel(13, 64)
+			var waist := authored.get_pixel(24, 65)
+			var tape := Color("#b7ab84")
+			var binding := tape.darkened(0.10).get_luminance()
+			var old_luminance := tape.get_luminance()
+			if absf(shoulder - binding) > 0.02 or absf(right_shoulder - binding) > 0.02 \
+					or old_luminance - lower < 0.045 or old_luminance - right_lower < 0.045 \
+					or absf(side_tab.b - waist.b) < 0.04:
+				_fail("Rear shoulder binding must fade before separate waist tabs")
+				return
+			print("GSA_OTA_FIELD_VEST_REAR_TRIM_PASS")
 		if key[1] == 0 and not key[2]:
 			# The tee remains lighter than the neckline and the jacket's
 			# near-side fold, but the exposed center should not read as a bib.
