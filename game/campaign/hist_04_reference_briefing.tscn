@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://campaign/regional_landmark_notes.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/hist_04_reference_briefing.gd" id="1"]
 
 [node name="AvenueSignsReference" type="Control"]
 layout_mode = 3
@@ -22,7 +22,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(700, 0)
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -73,6 +73,19 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 text = "This briefing does not start a job, add equipment, reveal check coordinates or award progress."
+
+[node name="ArchiveOptions" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Original" type="Button" parent="Center/Content/ArchiveOptions"]
+layout_mode = 2
+text = "Read original dialogue"
+
+[node name="Language" type="Button" parent="Center/Content/ArchiveOptions"]
+layout_mode = 2
+visible = false
+text = "Português"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
