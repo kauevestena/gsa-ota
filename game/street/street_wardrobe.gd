@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 63365
-const TORSO_BANK_SHA256 := "4470f2f787fd086bf11cbc03d4c012a82143c31017f2f237a8457115a31c000c"
+const TORSO_BANK_PACKED_SIZE := 63304
+const TORSO_BANK_SHA256 := "559c4da465db5391c277275e3b5ec94ff0affbc59a69b0a2e5c894bf105d0e93"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -742,11 +742,17 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 				minf(1.0 - span * 0.32, smoothstep(8.0, 12.0, y))))
 		_block(img, x, edge, 1, 2, binding.darkened(0.05))
 		_block(img, x, edge + 2, 1, 3, tape.darkened(span * 0.09))
-	# Two worn strips on the rear panel and a little front tape. Stop at
-	# the vest opening instead of projecting the paint into either sleeve.
+	# A short shoulder binding follows the real vest opening. Below it,
+	# the small side tabs are separate from the notebook pocket, so the
+	# rear no longer reads like two backpack straps joined at the bottom.
 	for x in [15, 31]:
-		_block(img, x, 23, 2, 46, tape)
-	_block(img, 13, 64, 22, 3, tape)
+		for y in range(23, 43):
+			var end := 1.0 - smoothstep(33.0, 42.0, y)
+			for side in 2:
+				var px: int = x + side
+				img.set_pixel(px, y, img.get_pixel(px, y).lerp(tape.darkened(0.10), 0.91 * end))
+	for x in [12, 33]:
+		_block(img, x, 63, 3, 3, tape.darkened(0.17))
 	for x in [60, 83]:
 		_block(img, x, 27, 2, 35, tape)
 	# A garment facing around the zip is wider than the seam itself.
