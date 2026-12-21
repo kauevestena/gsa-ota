@@ -218,3 +218,5 @@ Give the quilted resident’s lower front two slanted cloth handwarmer pocket op
 Divide the parked service pickup’s original rear glass into a closed center slider and its side panes. Paint the two rubber tracks and small latch in the pickup-only atlas, without adding an interaction, material, or geometry. Keep the front and side glazing, bed, load guard, and parking clearance unchanged.
 
 At a sharp jogging reversal on clear level ground, let the loaded boot roll into its release earlier rather than jumping to the new heading. Keep the other boot, physical contact, camera, and ordinary gait unchanged. Review the first reversal frame and the return to its normal swing.
+
+When neither boot was planted at the start of a sharp jog reversal, soften the unplanted boot’s first approach to the ground. Keep the original contact or collision response and allow only a brief, reachable display adjustment. Check the straight run and the existing earlier planted toe-off as separate controls.

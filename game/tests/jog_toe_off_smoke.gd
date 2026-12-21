@@ -8,7 +8,9 @@ const CASES := [
 	[KEY_W, KEY_S, 71, 0.218, 0.245, 4],
 	[KEY_A, KEY_D, 53, 0.195, 0.235, 4],
 	[KEY_S, KEY_W, 53, 0.178, 0.225, 5],
-	[KEY_W, KEY_S, 62, 0.340, 0.350, 10],
+	# The independent unplanted-airborne rejoin now smooths this case;
+	# its former 0.345 m maximum is not the expectation for a held boot.
+	[KEY_W, KEY_S, 62, 0.265, 0.285, 7],
 	[KEY_W, KEY_W, 68, 0.122, 0.135, 10],
 ]
 
