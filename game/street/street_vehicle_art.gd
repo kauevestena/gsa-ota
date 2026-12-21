@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 687792
-const FLEET_BANK_PACKED_SIZE := 55884
-const FLEET_BANK_SHA256 := "ce00a550dc92353d9f8f1e42b36db77261076253a500a670a16d784f8cb60ba1"
+const FLEET_BANK_PACKED_SIZE := 55896
+const FLEET_BANK_SHA256 := "5a49abc727a611bf072c36d7a5a6eb3ce691ae5d8a3c764fd2f17e1bdb2b0f00"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1404,7 +1404,10 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_surface.set_uv2(SHELL_TAG)
 		elif hatch:
 			# Broad low lights and outboard amber corners frame the short hood.
-			_flat_panel(side * 0.405, side * 0.644, 0.027, 0.102, front - 0.006, Color("#e5dbc0"), Vector3.FORWARD)
+			# Keep the two existing lens faces. The lower optical rib is backed
+			# by a darker reflector while the pale upper glass keeps its rim.
+			_headlamp_tone(side, Vector2(0.405, 0.644), Vector2(0.027, 0.102),
+				front - 0.006, Color("#8f9992"), Color("#e5dbc0"))
 			_flat_panel(side * 0.416, side * 0.630, 0.069, 0.094, front - 0.008, Color("#f0e9d8"), Vector3.FORWARD)
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.644, side * 0.700, 0.017, 0.099, front - 0.009, Color("#b47640"), Vector3.FORWARD)
@@ -1418,9 +1421,9 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		elif not wagon:
 			# Light catches the glass crown; the bottom falls into the
 			# original carrier. Preserve the two sealed-beam modules.
-			_sedan_beam(side, Vector2(0.487, 0.666), Vector2(0.014, 0.113),
+			_headlamp_tone(side, Vector2(0.487, 0.666), Vector2(0.014, 0.113),
 				front - 0.006, Color("#a5aa99"), Color("#eae4cd"))
-			_sedan_beam(side, Vector2(0.282, 0.414), Vector2(0.026, 0.105),
+			_headlamp_tone(side, Vector2(0.282, 0.414), Vector2(0.026, 0.105),
 				front - 0.006, Color("#899386"), Color("#cfccb4"))
 			_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 			_flat_panel(side * 0.557, side * 0.698, -0.030, 0.010, front - 0.009, Color("#b2814e"), Vector3.FORWARD)
@@ -1452,7 +1455,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_tail_cluster(side, rear, hatch)
 
 
-func _sedan_beam(side: float, span: Vector2, heights: Vector2, z: float,
+func _headlamp_tone(side: float, span: Vector2, heights: Vector2, z: float,
 		shade: Color, highlight: Color) -> void:
 	var inner := side * span.x
 	var outer := side * span.y
