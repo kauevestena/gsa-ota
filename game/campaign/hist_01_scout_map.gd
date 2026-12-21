@@ -12,6 +12,10 @@ var _cursor := 0
 var _pin := -1
 var _cart := Vector3.ZERO
 var _heading := Vector2.ZERO
+var _private_skip_inert_keys := false
+var _private_draw_count := 0
+var _private_draw_usec := 0
+
 
 
 func _ready() -> void:
@@ -46,12 +50,15 @@ func covers_world(viewport_rect: Rect2) -> bool:
 
 
 func route_key(key: Key) -> void:
+	var old_cursor := _cursor
+	var old_pin := _pin
 	match key:
 		KEY_LEFT: _cursor = maxi(_cursor - 1, 0)
 		KEY_RIGHT: _cursor = mini(_cursor + 1, _sites.size() - 1)
 		KEY_ENTER, KEY_KP_ENTER: _pin = _cursor
 		KEY_DELETE: _pin = -1
-	queue_redraw()
+	if not _private_skip_inert_keys or old_cursor != _cursor or old_pin != _pin:
+		queue_redraw()
 
 
 func end() -> void:
@@ -75,6 +82,8 @@ static func world_to_card(xz: Vector2, world: Rect2, card: Rect2) -> Vector2:
 func _draw() -> void:
 	if _sites.is_empty():
 		return
+	var t := Time.get_ticks_usec()
+	_private_draw_count += 1
 	var font := get_theme_default_font()
 	var area := Rect2(Vector2(32, 128), Vector2(maxf(1, size.x - 64), maxf(1, size.y - 242)))
 	var north := _lane.position.y
@@ -110,3 +119,4 @@ func _draw() -> void:
 	draw_string(font, Vector2(32, size.y - 85), "Selected: %s     Scout pin: %s" % [Route.FRONTAGES[_cursor][0], pin_name], HORIZONTAL_ALIGNMENT_LEFT, -1, 19, GOLD)
 	draw_string(font, Vector2(32, size.y - 55), "←/→ select    Enter pin    Delete clear    M / Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, TEXT)
 	draw_string(font, Vector2(32, size.y - 29), "Pins guide you to the lane. They do not record anything.", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT)
+	_private_draw_usec += Time.get_ticks_usec() - t
