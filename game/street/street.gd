@@ -2,6 +2,8 @@ extends Node3D
 
 signal boarding_started
 
+const DisplayFilter = preload("res://presentation/daguerreotype_view.gd")
+const DisplaySettings = preload("res://presentation/street_display_settings.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
@@ -95,6 +97,10 @@ var _hud_speed_text := ""
 
 
 func _ready() -> void:
+	var display_filter := DisplayFilter.new()
+	display_filter.name = "StreetDisplayFilter"
+	add_child(display_filter)
+	$HUD.add_child(DisplaySettings.new(display_filter))
 	if get_tree().has_meta("depot_shader_palette"):
 		RenderingServer.frame_post_draw.connect(_release_street_shader_palette, CONNECT_ONE_SHOT)
 	# Only Depot supplies conservative occluders. Keep Title/Training on
