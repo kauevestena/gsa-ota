@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 686688
-const FLEET_BANK_PACKED_SIZE := 55766
-const FLEET_BANK_SHA256 := "bd27db71f07f0a63cc71d063d074cca47659220482621a02b7d6775b04ea77b7"
+const FLEET_BANK_RAW_SIZE := 686352
+const FLEET_BANK_PACKED_SIZE := 55713
+const FLEET_BANK_SHA256 := "3ff5d3fd65678bc21876645b788859c9192981c9a268f6a473cfd8bb31f9b56f"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -850,8 +850,10 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				# Set the fixed cargo glazing into a rubber mounting ring. The
 				# two passenger windows retain their painted pillars.
 				var frame := Color("#514940").lerp(_paint, 0.14) if parked_wagon and window == 2 else Color.TRANSPARENT
+				# The estate gets a slimmer leading pillar, not a wider door cut.
+				var margins := Vector2(0.049, 0.085) if parked_wagon and window == 0 else Vector2(-1.0, -1.0)
 				_window(f0.lerp(r0, u), f0.lerp(r0, v), f1.lerp(r1, v), f1.lerp(r1, u),
-					outward, 0.085 if window < 2 else 0.12, treatment, edge == 3, Vector2(-1.0, -1.0), 0, frame)
+					outward, 0.085 if window < 2 else 0.12, treatment, edge == 3, margins, 0, frame)
 		elif side:
 			var split := 0.52 if edge == 1 else 0.48
 			var first := Glass.Pane.SIDE_FRONT if edge == 1 else Glass.Pane.SIDE_REAR
@@ -874,7 +876,10 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			# Seat the sedan's raked backlight in a charcoal rubber seal.
 			# Keep the deck outline, glass shape and its baked pane treatment.
 			var seal := Color("#414748").lerp(_paint, 0.15) if edge == 2 and not hatch and not wagon else Color.TRANSPARENT
-			_window(a, b, c, d, outward, 0.087, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
+			# Keep the outer steel profile and roof, but bring the estate's
+			# windscreen closer to its corners along the original plane.
+			var inset := 0.055 if parked_wagon and edge == 0 else 0.087
+			_window(a, b, c, d, outward, inset, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
 				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
