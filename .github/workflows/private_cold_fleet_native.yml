@@ -1,0 +1,74 @@
+name: Isolated cold fleet loading witness
+on:
+  push:
+    branches: [ditto/cold-fleet-loading-numeric-xdg]
+permissions:
+  contents: read
+jobs:
+  cold-fleet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Fetch the pinned Godot editor and release template
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cold-tools"; mkdir -p "$root"
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          editor=Godot_v4.7.2-stable_linux.x86_64.zip
+          archive=Godot_v4.7.2-stable_export_templates.tpz
+          curl --fail --silent --show-error --location --retry 3 --output "$root/$editor" "$release/$editor"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $root/$editor" | sha256sum --check
+          unzip -q "$root/$editor" -d "$root"
+          curl --fail --silent --show-error --location --retry 3 --output "$root/$archive" "$release/$archive"
+          tpl="$RUNNER_TEMP/fleet-xdg/data/godot/export_templates/4.7.2.stable"
+          mkdir -p "$tpl"
+          unzip -p "$root/$archive" templates/linux_release.x86_64 > "$tpl/linux_release.x86_64"
+          test -s "$tpl/linux_release.x86_64"
+          unzip -p "$root/$archive" templates/linux_debug.x86_64 > "$tpl/linux_debug.x86_64"
+          test -s "$tpl/linux_debug.x86_64"
+          chmod +x "$tpl"/linux_*.x86_64
+          echo "GODOT=$root/${editor%.zip}" >> "$GITHUB_ENV"
+      - name: Validate a healthy and corrupt bank in the source-less release
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GODOT_SILENCE_ROOT_WARNING=1
+          test "$(git rev-parse HEAD^)" = 0c02ced5408324b5bc2ead35fb298b27392067e5
+          mkdir -p "$RUNNER_TEMP/fleet-xdg"/{cache,config,data}
+          export XDG_CACHE_HOME="$RUNNER_TEMP/fleet-xdg/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/fleet-xdg/config" XDG_DATA_HOME="$RUNNER_TEMP/fleet-xdg/data"
+          timeout 70 "$GODOT" --headless --path game --editor --import --quit
+          timeout 90 "$GODOT" --headless --path game --export-release 'Linux Playtest' "$RUNNER_TEMP/source-less-fleet.x86_64"
+          timeout 30 "$RUNNER_TEMP/source-less-fleet.x86_64" --headless --script res://private_fleet_pack_probe.gd | tee "$RUNNER_TEMP/fleet-pack-probe.log"
+          grep -Fxq GSA_PRIVATE_PACKAGED_FLEET_FALLBACK_PASS "$RUNNER_TEMP/fleet-pack-probe.log"
+      - name: Compare first Street frames without saving any images
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          git log -2 --format='%H %T'
+          stock="$RUNNER_TEMP/stock"
+          mkdir -p "$stock"
+          git archive HEAD^ | tar -x -C "$stock"
+          cp game/private_fleet_cold_native.gd "$stock/game/"
+          timeout 70 "$GODOT" --headless --path "$stock/game" --editor --import --quit
+          cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          for i in 1 2 3 4 5 6; do
+            if ((i%2)); then order="stock trial"; else order="trial stock"; fi
+            for role in $order; do
+              root="$RUNNER_TEMP/fleet-${role}-$i"; mkdir -p "$root"/{cache,config,data}
+              export XDG_CACHE_HOME="$root/cache" XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data"
+              src="$PWD"; if [[ $role == stock ]]; then src="$stock"; fi
+              printf 'GSA_PRIVATE_COLD_FLEET_PAIR %s %s\n' "$i" "$role"
+              timeout 45 taskset -c "$cpus" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --verbose --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 --path "$src/game" --script res://private_fleet_cold_native.gd 2>&1 | tee "$root/fleet.log"
+              grep -q '^GSA_PRIVATE_COLD_FLEET_NATIVE ' "$root/fleet.log"
+              ! grep -Eq '^(SCRIPT |Parse )?ERROR:|^WARNING: ObjectDB instances were leaked' "$root/fleet.log"
+            done
+          done
