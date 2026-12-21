@@ -726,6 +726,15 @@ jobs:
           persist-credentials: false
       - name: Match the original Gimbalina recovery fixture byte for byte
         run: cmp game/campaign/gimbalina_recovery_cases.json shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 33e3fdad2a1bc8e9ef3c85b55e04f721f4246d74
+          path: shared-blooper-album
+          sparse-checkout: fixtures/blooper-album
+          persist-credentials: false
+      - name: Match the original Blooper Album fixture byte for byte
+        run: cmp game/campaign/blooper_album_cases.json shared-blooper-album/fixtures/blooper-album/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4
