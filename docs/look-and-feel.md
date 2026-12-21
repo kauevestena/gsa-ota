@@ -226,3 +226,5 @@ On the moving parcel van, give each cargo side a short stamped upper slide guide
 Keep the compact hatchback’s existing sealed beams pale at the top and slightly darker at the reflector below. Check both oncoming lights from the ordinary walking camera without changing either lamp’s shape, signal color, bumper, or car collision.
 
 When the surveyor reverses direction at a relaxed walk, carry the free arms through the brief loss of the old support instead of snapping them both to neutral. Keep the head, steps, contact solve and ordinary cornering unchanged.
+
+When a fully relaxed walk reverses on level ground, let the surveyor’s chest rise over the released step instead of popping upright. Keep the waist attached to the original pelvis, and leave the shoes, gaze direction, camera, and straight or quarter-turn walk unchanged.

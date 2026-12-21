@@ -91,9 +91,14 @@ grep -Fxq "GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2" "$evidence/geopedia.log"
+printf '%s  %s\n' 0d347b6c3102cdd0248d9ac451a9564ae5a8f484377447de6c5390986a3d45cf "$root/game/campaign/geopedia_trajectory_drift.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"
+printf '%s  %s\n' 7c120f3cfa7a97c95d7802a2c214f69491c8bc7e949b6a4bbf124ab886b818c4 \
+  "$root/game/campaign/geopedia_dmi_zupt.json" | sha256sum -c -
+grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_HIST03_ORIGINAL_BRIEF_PASS 8" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
@@ -189,6 +194,8 @@ run walk-reverse-release.log "$godot" --headless --fixed-fps 60 --path "$root/ga
 grep -Fxq 'GSA_OTA_WALK_REVERSAL_DISPLAY_PASS 3' "$evidence/walk-reverse-release.log"
 run walk-reverse-arms.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_arms_smoke.gd
 grep -Fxq 'GSA_OTA_WALK_REVERSE_ARMS_PASS 6' "$evidence/walk-reverse-arms.log"
+run walk-reverse-rise.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_rise_smoke.gd
+grep -Fxq "GSA_OTA_WALK_REVERSE_RISE_PASS 6" "$evidence/walk-reverse-rise.log"
 run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_replant_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd

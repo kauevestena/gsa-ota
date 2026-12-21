@@ -9,10 +9,28 @@ const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
+const DMI_ARTICLE = preload("res://campaign/geopedia_dmi_zupt.json")
+const DMI_TOGGLE := [
+	["Read DMI and zero-velocity article", "Show camera mount history"],
+	["Ler artigo sobre DMI e velocidade zero", "Mostrar histórico da montagem"],
+]
+const DMI_NOTE := [
+	"Velocity is not position. This reading does not record a portal stop or approve a survey.",
+	"Velocidade não é posição. A consulta não registra uma parada no túnel nem aprova um levantamento.",
+]
 const RACK_REFERENCE = preload("res://campaign/mount_revision_reference.json")
 const RACK_NOTE := [
 	"Prepared numbers only. No live calibration or survey check.",
 	"Valores didáticos. Não calibra sensores nem valida levantamentos.",
+]
+const DRIFT_REFERENCE = preload("res://campaign/geopedia_trajectory_drift.json")
+const DRIFT_BUTTON := [
+	["Read trajectory drift article", "Return to time synchronization"],
+	["Ler artigo sobre deriva da trajetória", "Voltar à sincronização temporal"],
+]
+const DRIFT_NOTE := [
+	"This is a reference. It does not change a GNSS fix or approve a survey.",
+	"Somente consulta. Não altera uma solução GNSS nem aprova o levantamento.",
 ]
 const TIMING_REFERENCE = preload("res://campaign/geopedia_time_sync.json")
 const TIMING_BUTTON := [
@@ -260,6 +278,8 @@ var _topic := 0
 var _language := 0
 var _forecast_step := -1
 var _timing_article := false
+var _drift_article := false
+var _dmi_article := false
 var _helena_archive := false
 var _parallax_step := -1
 var _sidewalk_step := -1
@@ -274,6 +294,7 @@ func _ready() -> void:
 	_panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
+	_panel.get_node("RelatedArticle").pressed.connect(_toggle_drift_article)
 	_panel.get_node("Back").grab_focus()
 	_present()
 
@@ -288,7 +309,15 @@ func _toggle_language() -> void:
 	_present()
 
 
+func _toggle_drift_article() -> void:
+	if _topic == TIMING_TOPIC:
+		_drift_article = not _drift_article
+		_present()
+
+
 func _present() -> void:
+	# Keep the longer bilingual archive within the original keyboard viewport.
+	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and _dmi_article) or _topic == TIMING_TOPIC else 12)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -312,10 +341,17 @@ func _present() -> void:
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
 	elif _topic == RACK_TOPIC:
-		var item := _rack_revision_text()
-		title = item[0]
-		example = item[1]
-		explanation = item[2]
+		if _dmi_article:
+			var locale: String = NEWS_LANGUAGES[_language]
+			var original: Dictionary = DMI_ARTICLE.data.article
+			title = original.title[locale]
+			example = original.example[locale]
+			explanation = "%s\n\n%s" % [original.unit_effect[locale], original.model_limit[locale]]
+		else:
+			var item := _rack_revision_text()
+			title = item[0]
+			example = item[1]
+			explanation = item[2]
 	elif _topic == HIST03_VOICES_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -359,6 +395,12 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == TIMING_TOPIC and _drift_article:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var drift: Dictionary = DRIFT_REFERENCE.data.article
+		title = drift.title[locale]
+		example = drift.example[locale]
+		explanation = "%s\n\n%s" % [drift.unit_effect[locale], drift.model_limit[locale]]
 	elif _topic == TIMING_TOPIC and _timing_article:
 		var timing_locale: String = NEWS_LANGUAGES[_language]
 		var timing: Dictionary = TIMING_REFERENCE.data.text[timing_locale]
@@ -378,20 +420,31 @@ func _present() -> void:
 		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
-	if _topic == TIMING_TOPIC and _timing_article:
+	if _topic == TIMING_TOPIC and _drift_article:
+		_panel.get_node("Note").text = DRIFT_NOTE[_language]
+	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
+	var related: Button = _panel.get_node("RelatedArticle")
+	related.visible = _topic == TIMING_TOPIC
+	if related.visible:
+		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
 	if _topic == HELENA_TOPIC and _helena_archive:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
-		_panel.get_node("Note").text = RACK_NOTE[_language]
+		_panel.get_node("Note").text = DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language]
 	if _topic == HIST03_VOICES_TOPIC:
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
-	if _topic == TIMING_TOPIC:
+	if _topic == RACK_TOPIC:
 		forecast.visible = true
+		forecast.text = DMI_TOGGLE[_language][int(_dmi_article)]
+		result.hide()
+		return
+	if _topic == TIMING_TOPIC:
+		forecast.visible = not _drift_article
 		forecast.text = TIMING_BUTTON[_language][int(_timing_article)]
 		result.hide()
 		return
@@ -526,6 +579,11 @@ func _rack_revision_text() -> Array[String]:
 
 
 func _forecast_advance() -> void:
+	if _topic == RACK_TOPIC:
+		_dmi_article = not _dmi_article
+		_present()
+		return
+
 	if _topic == PARALLAX_TOPIC:
 		_parallax_step = posmod(_parallax_step + 1, PRACTICE_VIEWS.size())
 	elif _topic == SIDEWALK_TOPIC:
