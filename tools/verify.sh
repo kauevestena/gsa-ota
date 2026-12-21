@@ -91,6 +91,8 @@ grep -Fxq "GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2" "$evidence/geopedia.log"
+printf '%s  %s\n' 0d347b6c3102cdd0248d9ac451a9564ae5a8f484377447de6c5390986a3d45cf "$root/game/campaign/geopedia_trajectory_drift.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"

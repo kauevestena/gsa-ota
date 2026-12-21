@@ -519,6 +519,33 @@ func _run() -> void:
 			"0,10 m a 5 m/s", "nas duas velocidades", "não há pose utilizável", false):
 		return
 	print("GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2")
+	var drift_catalog: Dictionary = preload("res://campaign/geopedia_trajectory_drift.json").data
+	if drift_catalog.id != "geopedia.trajectory_drift" or drift_catalog.scope != "original_reference_not_mission_gate":
+		_fail("Expected original read-only drift reference")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	var drift: Dictionary = drift_catalog.article
+	for locale: String in ["pt-BR", "en-US"]:
+		if not await _check(panel, drift.title[locale], drift.example[locale],
+				drift.unit_effect[locale], drift.model_limit[locale], "", false):
+			return
+		if panel.get_node("Example").text != drift.example[locale] or result.visible or panel.get_node("Forecast").visible \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [drift.unit_effect[locale], drift.model_limit[locale]] \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+			_fail("The drift page changed the original article or controls")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Sincronização temporal", "0,20 m para a frente a 10 m/s",
+			"0,10 m a 5 m/s", "nas duas velocidades", "não há pose utilizável", false):
+		return
+	print("GSA_OTA_GEOPEDIA_TRAJECTORY_DRIFT_PASS 2")
 	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
