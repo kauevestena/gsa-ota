@@ -256,6 +256,7 @@ grep -Fxq GSA_OTA_HIST01_OFFLOAD_GALLERY_MEMO_PASS "$evidence/hist-01-custody-re
 run hist-01-rgb.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_rgb_smoke.gd
 grep -Fxq GSA_OTA_HIST01_RGB_CODES_PASS "$evidence/hist-01-rgb.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd
+grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-cache.log"
 grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-cache.log"

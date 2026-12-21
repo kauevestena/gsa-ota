@@ -31,6 +31,9 @@ var _rgb_by_capture: Dictionary[String, Dictionary] = {}
 var _rgb_recent: Array[String] = []
 var _from_office := false
 var _mask_draft: Dictionary = {}
+# At most one derived CPU image for the current tray. It is never a
+# raw cache entry or an ImageTexture reused by a different visit.
+var _mask_thumb: Dictionary = {}
 var _tray_digest := ""
 var _tray_sources: Array[Dictionary] = []
 var _tray_index := 0
@@ -140,6 +143,7 @@ func _keep_mask_draft(bounds: Rect2i) -> void:
 		var id: String = entry.metadata.capture_id
 		var raw_hash := _png_sha(entry.png)
 		if id in selected and not raw_hash.is_empty() and raw_hash == entry.metadata.png_sha256:
+			_mask_thumb.clear()
 			_mask_draft = {"copy": _digest, "capture_id": id, "raw_sha": raw_hash,
 				"selected_ids": selected, "bounds": bounds}
 			$DraftMarker.show()
@@ -148,6 +152,7 @@ func _keep_mask_draft(bounds: Rect2i) -> void:
 
 
 func _clear_mask_draft() -> void:
+	_mask_thumb.clear()
 	_mask_draft.clear()
 	$DraftMarker.hide()
 
@@ -184,6 +189,7 @@ func _open_input_tray() -> void:
 
 
 func _close_input_tray() -> void:
+	_mask_thumb.clear()
 	$InputTray.hide()
 	_tray_sources.clear()
 	_tray_digest = ""
@@ -290,6 +296,10 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		var cacheable := _tray_raw_cacheable(entry)
 		if cacheable and cached.get("png") == png:
 			continue
+		if not cacheable and not _mask_thumb.is_empty() \
+				and entry.metadata.capture_id == _mask_draft.get("capture_id") \
+				and _mask_applies(entry) and _matching_mask_thumb(entry):
+			continue
 		slots.append(slot)
 		# Fixed camera retakes can have byte-identical PNGs. Share only
 		# the downsampled image within this page; capture IDs, selection
@@ -360,12 +370,22 @@ static func _decode_thumbnail(png: PackedByteArray, mask: Rect2i, pixels: Image 
 	return pixels
 
 
+# This does not replace _mask_applies: callers still check the verified
+# copy, PNG checksum and membership before consulting the derived CPU pixels.
+func _matching_mask_thumb(entry: Dictionary) -> bool:
+	return not _mask_thumb.is_empty() and _mask_thumb.png == entry.png \
+		and _mask_thumb.copy == _digest and _mask_thumb.capture_id == entry.metadata.capture_id \
+		and _mask_thumb.bounds == _mask_draft.bounds
+
+
 func _tray_thumbnail(entry: Dictionary, using_draft: bool, prepared: Image,
 		prepared_here: bool) -> Texture2D:
 	var png: PackedByteArray = entry.png
 	if png.is_empty():
 		return null
 	var capture_id: String = entry.metadata.capture_id
+	if using_draft and _matching_mask_thumb(entry):
+		return ImageTexture.create_from_image(_mask_thumb.pixels)
 	# Only unmodified thumbnails, inside one verified tray session.
 	# Match the raw bytes as well as capture ID; never reuse a draft.
 	var cacheable := not using_draft and _tray_raw_cacheable(entry)
@@ -382,6 +402,9 @@ func _tray_thumbnail(entry: Dictionary, using_draft: bool, prepared: Image,
 	if pixels == null:
 		return null
 	var texture := ImageTexture.create_from_image(pixels)
+	if using_draft:
+		_mask_thumb = {"png": png, "copy": _digest, "capture_id": capture_id,
+			"bounds": _mask_draft.bounds, "pixels": pixels}
 	if cacheable:
 		if _tray_recent.size() >= TRAY_CACHE_LIMIT:
 			_tray_thumbs.erase(_tray_recent.pop_front())
