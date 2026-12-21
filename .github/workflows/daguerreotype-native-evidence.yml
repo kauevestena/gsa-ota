@@ -1,0 +1,75 @@
+name: Isolated Daguerreotype display and survey comparison
+on:
+  push:
+    branches: [ditto/daguerreotype-native-evidence]
+permissions:
+  contents: read
+jobs:
+  paired-display:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/daguerreotype-godot"
+          echo "GODOT=$RUNNER_TEMP/daguerreotype-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Check keyboard, native frame restoration and scientific receipts
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6f65c5892474bb66825a3dd9cd78119f015b6fc3
+          mkdir -p evidence/snapshots "$RUNNER_TEMP/display"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/display/data" XDG_CONFIG_HOME="$RUNNER_TEMP/display/config" XDG_CACHE_HOME="$RUNNER_TEMP/display/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          timeout 30s "$GODOT" --headless --fixed-fps 60 --path game --script res://tests/private_street_display_settings_witness.gd | tee evidence/settings.log
+          grep -Fxq GSA_OTA_PRIVATE_STREET_DISPLAY_SETTINGS_PASS evidence/settings.log
+          GSA_PRIVATE_EVIDENCE_SHOTS="$PWD/evidence/snapshots" \
+            timeout 75s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --display-driver x11 --audio-driver Dummy \
+              --resolution 960x540 --fixed-fps 60 --path game --script res://tests/private_daguerreotype_native.gd | tee evidence/native.log
+          grep -Fxq 'GSA_OTA_PRIVATE_DAGUERREOTYPE_NATIVE_PASS 4' evidence/native.log
+          for v in 0 1; do
+            d="$RUNNER_TEMP/survey-$v"
+            mkdir -p "$d"
+            touch "$d/.ota-depot-test-marker"
+            export XDG_DATA_HOME="$d" GSA_OTA_TEST_DATA="$d" GSA_PRIVATE_DAGUERREOTYPE_MODE="$v"
+            timeout 95s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --display-driver x11 --audio-driver Dummy \
+              --resolution 960x540 --fixed-fps 60 --path game --script res://tests/private_display_survey_replay.gd | tee "evidence/survey-$v.log"
+            grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "evidence/survey-$v.log"
+            cp "$d/godot/app_userdata/GSA OTA/depot-quarter-survey.json" "evidence/save-$v.json"
+          done
+          python3 - <<'PYCODE'
+          import json
+          result=[]
+          for variant in range(2):
+              with open(f"evidence/save-{variant}.json", encoding="utf-8") as source:
+                  document=json.load(source)
+              document["contract"]=json.loads(document["contract"])
+              observations=document["contract"]["observations"]
+              assert len(observations)==10
+              for o in observations:
+                  assert isinstance(o.pop("time_s"), (int,float))
+              result.append(document)
+          assert result[0]==result[1]
+          print("GSA_OTA_PRIVATE_DAGUERREOTYPE_SURVEY_SAVE_MATCH 10")
+          PYCODE
+          echo GSA_OTA_PRIVATE_DAGUERREOTYPE_HOSTED_PASS
+      - name: Preserve rendered comparisons and survey receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-daguerreotype-native-evidence
+          path: evidence/
