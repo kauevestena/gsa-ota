@@ -13,11 +13,21 @@ const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
 	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
 ]
-const ORLA_TOPIC := 12
-const MARKS_TOPIC := 13
-const NEWS_TOPIC := 14
-const CITY_DETOUR_TOPIC := 15
-const FLEET_TOPIC := 16
+const ORLA_TOPIC := 13
+const MARKS_TOPIC := 14
+const NEWS_TOPIC := 15
+const CITY_DETOUR_TOPIC := 16
+const FLEET_TOPIC := 17
+const MENTOR_TOPIC := 12
+const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
+const MENTOR_NOTE := [
+	"Original dialogue only. No contract, calibration, or survey approval.",
+	"Diálogo original. Não aceita contrato, calibra equipamento nem aprova levantamento.",
+]
+const MENTOR_NAMES := [
+	["Dona Clara", "Arnaldo", "Inspector Bia"],
+	["Dona Clara", "Arnaldo", "Inspetora Bia"],
+]
 const ORLA = preload("res://campaign/orla_tropica_radio.json")
 const ORLA_NEXT := ["Next program", "Próximo programa"]
 const HISTORIC_MARKS = preload("res://campaign/historical_geodesy_reference.json")
@@ -153,6 +163,7 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["", "", ""], # Original mentor dialogue.
 		["", "", ""], # Original waterfront radio transcripts.
 		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
@@ -200,6 +211,7 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["", "", ""], # Original mentor dialogue.
 		["", "", ""], # Original waterfront radio transcripts.
 		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
@@ -275,6 +287,14 @@ func _present() -> void:
 		title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
 		example = bulletin.headline[locale]
 		explanation = bulletin.text[locale]
+	elif _topic == MENTOR_TOPIC:
+		var cue_locale: String = NEWS_LANGUAGES[_language]
+		var lines: Array[String] = []
+		for i in MENTOR_CATALOG.data.cues.size():
+			lines.append("%s: %s" % [MENTOR_NAMES[_language][i], MENTOR_CATALOG.data.cues[i].text[cue_locale]])
+		title = ["São Datum campaign voices", "Vozes da campanha de São Datum"][_language]
+		example = lines[0]
+		explanation = "%s\n\n%s" % [lines[1], lines[2]]
 	elif _topic == ORLA_TOPIC:
 		var radio_locale: String = NEWS_LANGUAGES[_language]
 		var title_card: Dictionary = ORLA.data.programs[_orla_program]
@@ -304,6 +324,8 @@ func _present() -> void:
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
 	if _topic == ORLA_TOPIC:
 		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
+	if _topic == MENTOR_TOPIC:
+		_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var forecast: Button = _panel.get_node("Forecast")
