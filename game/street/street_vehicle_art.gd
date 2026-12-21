@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 686352
-const FLEET_BANK_PACKED_SIZE := 55713
-const FLEET_BANK_SHA256 := "3ff5d3fd65678bc21876645b788859c9192981c9a268f6a473cfd8bb31f9b56f"
+const FLEET_BANK_RAW_SIZE := 687792
+const FLEET_BANK_PACKED_SIZE := 55884
+const FLEET_BANK_SHA256 := "ce00a550dc92353d9f8f1e42b36db77261076253a500a670a16d784f8cb60ba1"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -780,6 +780,8 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		panel = _paint.lerp(Color("#bab29c"), 0.69)
 	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
 	if absf(outward.x) > 0.9:
+		_slider_guide(rim_d + inset, rim_c + inset, d, c, outward)
+	if absf(outward.x) > 0.9:
 		# A recessed latch at the forward end of the sliding cargo door
 		# sits below the freight mark, on the same opaque sprung shell.
 		var left := 0.115
@@ -803,6 +805,27 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		_triangle(lb.lerp(lt, 0.43) + lever, rb.lerp(rt, 0.43) + lever,
 			lb.lerp(lt, 0.80).lerp(rb.lerp(rt, 0.80), 0.43) + lever,
 			Color("#878477"), outward)
+
+
+# The upper stamped flange carries the cargo door guide above the freight
+# badge. A dark channel and low metal lip follow the existing side rake.
+func _slider_guide(inner_front: Vector3, inner_rear: Vector3, outer_front: Vector3,
+		outer_rear: Vector3, outward: Vector3) -> void:
+	var lip_front := inner_front.lerp(inner_rear, 0.47)
+	var lip_rear := inner_front.lerp(inner_rear, 0.93)
+	var flange_front := outer_front.lerp(outer_rear, 0.47)
+	var flange_rear := outer_front.lerp(outer_rear, 0.93)
+	var bias := outward * 0.003
+	var floor_front := lip_front.lerp(flange_front, 0.11) + bias
+	var floor_rear := lip_rear.lerp(flange_rear, 0.24) + bias
+	var seam_front := lip_front.lerp(flange_front, 0.27) + bias
+	var seam_rear := lip_rear.lerp(flange_rear, 0.34) + bias
+	var top_front := lip_front.lerp(flange_front, 0.48) + bias
+	var top_rear := lip_rear.lerp(flange_rear, 0.46) + bias
+	_tinted_quad([floor_front, floor_rear, seam_rear, seam_front],
+		PackedColorArray([Color("#79796b"), Color("#79796b"), Color("#39403a"), Color("#39403a")]), outward)
+	_tinted_quad([seam_front, seam_rear, top_rear, top_front],
+		PackedColorArray([Color("#39403a"), Color("#39403a"), Color("#595d50"), Color("#595d50")]), outward)
 
 
 func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
