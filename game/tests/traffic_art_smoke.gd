@@ -42,7 +42,7 @@ func _run() -> void:
 		if not _verify_sky_cue_pane_mask() or not _verify_front_cabin_layers():
 			return
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
-				not _verify_delivery_roof_shoulder():
+				not _verify_delivery_roof_shoulder() or not _verify_delivery_bonnet_press():
 			return
 		if not _verify_sedan_beam_depth():
 			return
@@ -382,6 +382,42 @@ func _verify_delivery_roof_shoulder() -> bool:
 	if gutter_refs != Vector2i(3, 3):
 		return _fail("Expected a folded lower eave on each side of the cargo roof.")
 	print("GSA_OTA_DELIVERY_FOLDED_EAVES_PASS")
+	return true
+
+
+func _verify_delivery_bonnet_press() -> bool:
+	var body := VehicleArt.make_fleet_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var data := body.mesh.surface_get_arrays(0)
+	body.free()
+	var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var pigments: PackedColorArray = data[Mesh.ARRAY_COLOR]
+	var tags: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+	var anchors := PackedFloat32Array([-1.86, -1.68, -0.88])
+	for index in anchors.size():
+		var center_y := -INF
+		var edge_y := -INF
+		var center_tone := -1.0
+		var edge_tone := 2.0
+		for i in points.size():
+			var q := points[i]
+			if tags[i] != VehicleArt.PAINT_TAG or absf(q.z - anchors[index]) > 0.0001 or q.y < 0.14 or q.y > 0.34:
+				continue
+			if absf(q.x) < 0.0001 and q.y > center_y:
+				center_y = q.y
+				center_tone = pigments[i].get_luminance()
+			elif absf(q.x) > 0.55:
+				if q.y > edge_y:
+					edge_y = q.y
+					edge_tone = pigments[i].get_luminance()
+				elif is_equal_approx(q.y, edge_y):
+					edge_tone = minf(edge_tone, pigments[i].get_luminance())
+		var height := center_y - edge_y
+		var target := 0.050 if index == 1 else 0.016
+		if not is_finite(height) or absf(height - target) > 0.0004:
+			return _fail("Delivery bonnet changed its pressing or end joins (%d: %.4f m)." % [index, height])
+		if index == 1 and center_tone - edge_tone < 0.10:
+			return _fail("Delivery bonnet pressing lost its restrained center highlight")
+	print("GSA_OTA_DELIVERY_BONNET_PRESS_PASS 3")
 	return true
 
 
