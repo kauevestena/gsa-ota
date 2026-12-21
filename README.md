@@ -76,3 +76,5 @@ both axes on at least 95% of the timed samples.
 
 The preview keeps your fastest qualifying bicycle time locally, separate
 from campaign saves. It has no ambient traffic, contracts or Coords rewards.
+
+The last Geopédia entry lists the original nine fleet paints, stickers and horns in English and Portuguese. Prices are for reference only; the catalog does not buy or equip items.

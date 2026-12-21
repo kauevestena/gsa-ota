@@ -58,7 +58,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/12":
+	if panel.get_node("Heading").text != "Geopédia · 6/13":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -114,6 +114,28 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
+			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
+		return
+	if panel.get_node("Heading").text != "Geopédia · 13/13" or panel.get_node("Forecast").visible or result.visible:
+		_fail("The fleet catalog must be the last read-only page")
+		return
+	if not await _tabs_to("Language", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Original fleet catalog", "Geodetic yellow (default)", "GNSS badge (40 Coords)",
+			"Chicken cackle (45 Coords)", "Nothing to buy or equip", false):
+		return
+	var names: String = panel.get_node("Example").text
+	for reference: String in ["60 Coords", "90 Coords", "Compass rose (default)", "75 Coords",
+			"Standard (default)", "70 Coords"]:
+		if not names.contains(reference):
+			_fail("Missing original fleet option: " + reference)
+			return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
@@ -264,6 +286,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_FACTIONS_PASS 5")
 	print("GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2")
+	print("GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
@@ -272,7 +295,8 @@ func _run() -> void:
 	quit(0)
 
 
-func _check(panel: Node, title: String, one: String, two: String, three := "", four := "") -> bool:
+func _check(panel: Node, title: String, one: String, two: String, three := "", four := "",
+		allow_capture := true) -> bool:
 	var text: String = panel.get_node("Example").text + " " + panel.get_node("Explanation").text
 	if panel.get_node("Card").text != title or not text.contains(one) or not text.contains(two) \
 			or (not three.is_empty() and not text.contains(three)) \
@@ -284,7 +308,7 @@ func _check(panel: Node, title: String, one: String, two: String, three := "", f
 		if not root.get_visible_rect().grow(-12).encloses(item.get_global_rect()):
 			return _fail("Geopédia panel text or control outside viewport: " + name)
 	var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
-	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+	if allow_capture and not capture.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join(title.validate_filename() + ".png")) != OK:
 			return _fail("Could not capture Geopédia panel")
