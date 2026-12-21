@@ -25,6 +25,7 @@ func _ready() -> void:
 	add_child(_shutter)
 	$"../HUD".add_child(_hud)
 	_hud.visible = false
+	get_parent().boarding_started.connect(_prepare_coverage_font)
 	_route_map.car = _car
 	_route_map.visible = false
 	for feature in Job.Contract.FEATURES:
@@ -39,6 +40,11 @@ func _ready() -> void:
 	_marker(overview, Vector3(0.49, 0.018, 0.49), Color("#668b99"))
 	_route_map.overview = overview
 	$"../HUD".add_child(_route_map)
+
+
+func _prepare_coverage_font() -> void:
+	if _job == null:
+		_hud.prepare_coverage_font()
 
 
 func _process(_delta: float) -> void:

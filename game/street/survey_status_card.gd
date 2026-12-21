@@ -12,6 +12,41 @@ const PAD_B := 8.0
 const LINE_LIMIT := 4
 
 
+# Process-wide and best effort. An accepted boarding can prepare the stock
+# coverage glyphs on a low-priority worker. The HUD never waits on that worker,
+# changes a font or takes a different layout path for an early F press.
+static var _prepared_font := false
+
+
+class CoverageGlyphPreparation extends Node:
+	var _font: Font
+	var _task := -1
+
+	func _init(font: Font) -> void:
+		_font = font
+
+	func _ready() -> void:
+		var ts := TextServerManager.get_primary_interface()
+		_task = WorkerThreadPool.add_task(_shape_symbols.bind(ts, _font.get_rids()), false,
+			"Prepare Depot survey coverage symbols")
+		if _task < 0:
+			queue_free()
+
+	func _process(_delta: float) -> void:
+		if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+			WorkerThreadPool.wait_for_task_completion(_task)
+			_task = -1
+			queue_free()
+
+	static func _shape_symbols(ts: TextServer, fonts: Array[RID]) -> void:
+		# Keep the font resource alive on the main thread in the owning node.
+		# Only the TextServer and this private shaping RID are used here.
+		var rid := ts.create_shaped_text(TextServer.DIRECTION_LTR)
+		if ts.shaped_text_add_string(rid, "□■", fonts, FONT_SIZE):
+			ts.shaped_text_get_size(rid)
+		ts.free_rid(rid)
+
+
 class CoverageLine extends Label:
 	# Only the built-in left-to-right coverage row uses this cache.
 	# Keep the glyphs returned by TextServer, not guessed character widths.
@@ -302,6 +337,21 @@ func _ready() -> void:
 	_coverage.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
 	_coverage.hide()
 	add_child(_coverage)
+
+
+func prepare_coverage_font() -> void:
+	if _prepared_font or OS.get_processor_count()<4 or is_layout_rtl() \
+			or DisplayServer.accessibility_screen_reader_active()>0 or _lines.size()<2:
+		return
+	var line := _lines[1]
+	var font := line.get_theme_font("font")
+	if font == null or font != ThemeDB.get_default_theme().get_font("font", "Label") \
+			or line.get_theme_font_size("font_size") != FONT_SIZE \
+			or line.get_theme_constant("outline_size") != 0 \
+			or line.get_theme_color("font_shadow_color").a != 0.0:
+		return
+	_prepared_font = true
+	get_tree().root.add_child.call_deferred(CoverageGlyphPreparation.new(font))
 
 
 func show_status(message: String) -> void:
