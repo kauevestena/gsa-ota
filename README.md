@@ -12,6 +12,8 @@ The [original Blooper Album fixture](https://github.com/kauevestena/gsa-spec/blo
 
 ## First runnable build
 
+When you switch between two recently viewed protected photo copies, the Office can reuse successful PNG decode results for unchanged bytes. Each copy is still read and checked, the displayed original is decoded again, and the two entries share a 4 MiB limit. This never changes the photographs, masks, or review status.
+
 The title opens onto a walkable and drivable São Datum block with a vehicle-mounted facade survey. The separate Depot practice yard teaches the same capture and quality-control loop with a camera cart. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
 
 For a standalone Linux x86_64 playtest, open an Actions run of **Linux playtest package**,

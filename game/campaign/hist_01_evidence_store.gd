@@ -14,28 +14,58 @@ const PNG_HEADER := [137, 80, 78, 71, 13, 10, 26, 10]
 const PNG_END := [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
 
 
-# One scene-owned, bounded copy of the previously decoded input bytes.
-# Compare literal byte sequences before reusing a decoder verdict. Batch
-# and image SHA checks and metadata checks still run on every reopen.
+# Two recent decode verdicts, sharing the same bounded byte budget.
+# Batch and image SHA and metadata checks still run at every reopen;
+# reuse needs literal previously decoded PNG bytes at the same index.
 class GalleryDecodeMemo:
 	const LIMIT := 4 * 1024 * 1024
 	var _digest := ""
 	var _pngs: Array[PackedByteArray] = []
+	var _current_size := 0
+	var _earlier_digest := ""
+	var _earlier_size := 0
+	var _earlier: Array[PackedByteArray] = []
 
 	func clear() -> void:
 		_digest = ""
 		_pngs.clear()
+		_current_size = 0
+		_earlier_digest = ""
+		_earlier_size = 0
+		_earlier.clear()
+
+	func _for_copy(digest: String, count: int) -> Array[PackedByteArray]:
+		if digest == _digest and count == _pngs.size():
+			return _pngs
+		if digest == _earlier_digest and count == _earlier.size():
+			return _earlier
+		return []
 
 	func _remember(digest: String, records: Array) -> void:
 		var total := 0
 		for entry: Dictionary in records:
 			total += entry.png.size()
-		clear()
 		if total > LIMIT:
+			clear()
 			return
+		if digest != _digest:
+			if total + _current_size <= LIMIT:
+				_earlier_digest = _digest
+				_earlier_size = _current_size
+				_earlier = _pngs
+			else:
+				_earlier_digest = ""
+				_earlier_size = 0
+				_earlier = []
+		elif total + _earlier_size > LIMIT:
+			_earlier_digest = ""
+			_earlier_size = 0
+			_earlier = []
+		_pngs = []
 		for entry: Dictionary in records:
 			_pngs.append(entry.png)
 		_digest = digest
+		_current_size = total
 
 
 static func offload(records: Array, root: String = VAULT, memo: GalleryDecodeMemo = null) -> Dictionary:
@@ -71,7 +101,7 @@ static func offload(records: Array, root: String = VAULT, memo: GalleryDecodeMem
 		DirAccess.remove_absolute(stage)
 	# These exact PNGs were fully validated above and the successful
 	# staged write (or matching prior copy) was read back byte for byte.
-	# Only remember one bounded decode verdict. The gallery still reads
+	# Only remember bounded decode verdicts. The gallery still reads
 	# the archive again, checks its digest and each record, and decodes
 	# the first image for the fresh view.
 	if memo != null and result.status in ["protected", "already_protected"]:
@@ -174,8 +204,8 @@ static func _read(folder: String, keep_first_image: bool = false, memo: GalleryD
 	if keep_first_image:
 		first.resize(1)
 	var prior: Array[PackedByteArray] = []
-	if keep_first_image and memo != null and expected == memo._digest and memo._pngs.size() == body.records.size():
-		prior = memo._pngs
+	if keep_first_image and memo != null:
+		prior = memo._for_copy(expected, body.records.size())
 	if not _valid_records(body.records, first, false, prior):
 		return {"status": "corrupt"}
 	if keep_first_image and memo != null:
