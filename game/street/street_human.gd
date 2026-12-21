@@ -1136,7 +1136,7 @@ func route_gait(distance: float, route_length: float) -> Vector3:
 	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
 
 
-func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0) -> void:
+func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0, display_arms := -1.0) -> void:
 	# Two footfalls per cycle. During stance, the foot moves back in local
 	# coordinates by exactly the distance the person moves forward in world space.
 	var stride_length := 0.90 + float(variant % 5) * 0.025
@@ -1145,7 +1145,7 @@ func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.
 	if _hair_tail != null:
 		_tail_step = Vector2(-0.072 * (1.0 + cos(2.0 * TAU * cycle)), 0.17 * sin(TAU * cycle)) * amount
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
-	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
+	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true, true, display_arms)
 	# As the weight passes over each shoe, let the chest follow it across
 	# the waist. The shoulders counter-twist between those loaded moments.
 	# Tilt about the waist rather than sliding the pelvis or the feet.
@@ -1848,7 +1848,7 @@ func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
 	return true
 
 
-func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms := true) -> void:
+func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms := true, display_arms := -1.0) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
 	var profile := Vector4(0.0, 1.0, 1.0, 1.0)
 	var elbow_bias := Vector2.ZERO
@@ -1867,10 +1867,11 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 		for side in 2:
 			_shoulders[side].transform = _shoulder_rest[side]
 		_arms_reaching = false
+	var visible_strength := display_arms if display_arms >= 0.0 and walking and surveyor else amount
 	for side in 2:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
-		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
+		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * visible_strength * arm_gain
 		if not surveyor and ((outfit_id == "work jacket" and side == 1) or
 				(outfit_id == "quilted vest" and side == 0)):
 			# These waiting poses turn the shoulder outside the swing plane.
@@ -1913,7 +1914,7 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 				# exactly the same instant. Ease through the straight arm.
 				var delay := 0.29 if style == 2 else 0.20
 				flex = smoothstep(0.0, 1.0, -sin(phase + PI * side - delay))
-		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * amount)
+		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * visible_strength)
 
 
 # Apply over a freshly sampled gait pose. The pelvis and legs don't move
