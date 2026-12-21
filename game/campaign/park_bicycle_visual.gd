@@ -91,8 +91,10 @@ func pose(distance: float, steer: float, display_bank: float) -> bool:
 	var pivot := Vector3.UP * Human.HIP_HEIGHT
 	var anchor: Vector3 = _rider._body.transform * pivot
 	_rider._body.rotation.x = -0.31
+	_rider._body.rotation.z = -0.36 * rotation.z
 	_rider._body.position = anchor - _rider._body.basis * pivot
 	_rider._head_pivot.rotation.x = 0.22
+	_rider._head_pivot.rotation.z = -0.20 * rotation.z
 	_rider._fit_waist()
 	_rider._fit_neck()
 	for side in 2:

@@ -56,6 +56,7 @@ run park-sprint-keyboard.log env XDG_DATA_HOME="$park_runtime/data" XDG_CONFIG_H
   XDG_CACHE_HOME="$park_runtime/cache" GSA_OTA_TEST_DATA="$park_runtime/data" \
   "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/park_sprint_keyboard_smoke.gd
 grep -Fxq 'GSA_OTA_PARK_SPRINT_BICYCLE_TICKS_PASS 10' "$evidence/park-sprint-keyboard.log"
+grep -Fxq 'GSA_OTA_PARK_RIDER_COUNTERLEAN_PASS 3360' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_SPRINT_CAREER_UNCHANGED_PASS' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_RESULTS_IDLE_LIFECYCLE_PASS 2' "$evidence/park-sprint-keyboard.log"
 grep -Fxq 'GSA_OTA_PARK_UNTIMED_START_IDLE_PASS' "$evidence/park-sprint-keyboard.log"
