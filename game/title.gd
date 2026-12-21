@@ -9,6 +9,9 @@ var _idle_saved_sleep := 0
 
 
 func _ready() -> void:
+	if "--private-fleet-pack-probe" in OS.get_cmdline_user_args():
+		_private_fleet_pack_probe.call_deferred()
+		return
 	$Center/Content/Street.pressed.connect(_open_street)
 	$Center/Content/Street.grab_focus()
 	$StoryBriefing.pressed.connect(_open_story_briefing)
@@ -151,3 +154,7 @@ func _open_park_sprint() -> void:
 		return
 	_restore_render_loop_mode()
 	get_tree().change_scene_to_file("res://campaign/park_sprint_preview.tscn")
+
+
+func _private_fleet_pack_probe() -> void:
+	load("res://private_fleet_pack_probe.gd").run(get_tree())
