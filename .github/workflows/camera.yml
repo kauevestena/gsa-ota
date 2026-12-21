@@ -230,6 +230,7 @@ jobs:
           fi
           grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS evidence/hist-01-office-mask-draft.log
           grep -Fxq GSA_OTA_HIST01_GALLERY_DRAW_SCOPE_PASS evidence/hist-01-office-mask-draft.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_IDLE_SCOPE_PASS evidence/hist-01-office-mask-draft.log
           grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
           grep -Fxq GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
       - name: Compare Street display filters and the unaffected HUD

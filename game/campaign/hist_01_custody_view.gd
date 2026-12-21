@@ -70,6 +70,10 @@ func open_local(require_verified: bool = false, from_office: bool = false) -> bo
 	return false
 
 
+func is_static_office_photo() -> bool:
+	return _from_office and is_visible_in_tree() and not _digest.is_empty() and $Image.texture != null 		and not $MaskPreview.visible and not $InputTray.visible and not $ReviewStatus.visible and not $RGBPanel.visible
+
+
 func route_key(event: InputEventKey) -> void:
 	if $MaskPreview.visible and event.physical_keycode != KEY_O:
 		$MaskPreview.route_key(event)
