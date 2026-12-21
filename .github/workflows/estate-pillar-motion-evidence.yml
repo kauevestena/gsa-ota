@@ -1,0 +1,69 @@
+name: Isolated estate front pillar walking comparison
+on:
+  push:
+    branches: [ditto/estate-pillar-motion-evidence]
+permissions:
+  contents: read
+jobs:
+  compare-estate-pillar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/bonnet-godot"
+          echo "GODOT=$RUNNER_TEMP/bonnet-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare estate windscreen in natural sun and street shade
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 605a0d3531fc70e89579cbf945ab205a29382fb7
+          mkdir -p evidence/{stock,candidate} "$RUNNER_TEMP/ota-bonnet"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/ota-bonnet/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/ota-bonnet/config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/ota-bonnet/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          art=game/street/street_vehicle_art.gd
+          bank=game/street/fleet_surfaces.zst
+          git show "HEAD^:$bank" > "$RUNNER_TEMP/ota-bonnet/stock.zst"
+          timeout 30s "$GODOT" --headless --path game --script res://tests/private_estate_pillar_scope.gd --             "$RUNNER_TEMP/ota-bonnet/stock.zst" "$PWD/$bank" 2>&1 | tee evidence/scope.log
+          grep -Fxq 'GSA_OTA_PRIVATE_ESTATE_PILLAR_PASS 36 occurrences, 47.7 mm.' evidence/scope.log
+          for mode in stock candidate; do
+            rev=HEAD
+            if [[ "$mode" == stock ]]; then rev=HEAD^; fi
+            git show "$rev:$art" > "$art"
+            git show "$rev:$bank" > "$bank"
+            GSA_PRIVATE_ESTATE_PILLAR_PICS="$PWD/evidence/$mode"               timeout 55s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60               --path game --script res://tests/private_estate_pillar_camera.gd 2>&1 | tee "evidence/$mode.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/$mode.log"; then exit 1; fi
+            test "$(grep -c '^GSA_OTA_PRIVATE_ESTATE_PILLAR_FRAME ' "evidence/$mode.log")" = 14
+            grep '^GSA_OTA_PRIVATE_ESTATE_PILLAR_FRAME ' "evidence/$mode.log" > "evidence/$mode-frames.txt"
+          done
+          cmp evidence/stock-frames.txt evidence/candidate-frames.txt
+          for light in sun shade; do
+            test -s "evidence/stock/$light.png"
+            test -s "evidence/candidate/$light.png"
+            test "$(find evidence/stock -name "$light-motion-*.png" | wc -l)" = 6
+            test "$(find evidence/candidate -name "$light-motion-*.png" | wc -l)" = 6
+          done
+          echo GSA_OTA_PRIVATE_ESTATE_PILLAR_HOSTED_PASS
+      - name: Retain exact full-size estate windscreen comparisons
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-estate-pillar-motion-native
+          path: evidence/
