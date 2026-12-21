@@ -59,11 +59,13 @@ class CoverageLine extends Label:
 	static var _resume_seed: Dictionary = {}
 	static var _resume_seed_context: Array = []
 	static var _resume_seed_rids: Array[RID] = []
+	static var _theme_font_revision := 0
 	var _grammar: RegEx
 	var _pieces: Dictionary = {}
 	var _active: Array[Array] = []
 	var _ascent := 0.0
 	var _font: Font
+	var _piece_context: Array = []
 	var _last_row := ""
 	var _seen_filled_row := false
 	var _measured := Vector2.ZERO
@@ -92,6 +94,8 @@ class CoverageLine extends Label:
 		var parts: Array[String] = [message.substr(0, 8), message.substr(8, 8),
 			message.substr(16, 6), message.substr(22)]
 		var server := TextServerManager.get_primary_interface()
+		if _pieces.is_empty():
+			_piece_context = [server.get_instance_id(), TranslationServer.get_locale(), _theme_font_revision]
 		if _pieces.is_empty() and _seed_is_current(message, font, server):
 			_pieces = _resume_seed.duplicate()
 		if _pieces.is_empty():
@@ -129,6 +133,8 @@ class CoverageLine extends Label:
 				# Only reuse a third-panel run after actual filled cells were shown.
 				if shaped.is_empty() and _seen_filled_row:
 					shaped = _shared_third_box_run(part, font, server)
+					if shaped.is_empty():
+						shaped = _reuse_observed_filled_boxes(part, font, server)
 				if shaped.is_empty():
 					var line := _shape(part, font)
 					shaped = _read_shaped(server, line.get_rid())
@@ -151,6 +157,51 @@ class CoverageLine extends Label:
 		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
 		queue_redraw()
 		return _measured
+
+	# Reuse only a filled glyph from the earlier, real C-panel run.
+	# No extra shaping, worker or donor setup on the first capture.
+	func _reuse_observed_filled_boxes(part: String, font: Font, server: TextServer) -> Array:
+		if part.length() not in [6, 8] or part[0] not in "ABC":
+			return []
+		var cells := part.substr(2, 4)
+		if cells not in ["□□□■", "■■■■"]:
+			return []
+		var locale := TranslationServer.get_locale()
+		if _piece_context != [server.get_instance_id(), locale, _theme_font_revision] or (locale != "en" and not locale.begins_with("en_")) \
+				or not font.get_opentype_features().is_empty():
+			return []
+		var donor: Array = _pieces.get("C □□■■", [])
+		var seed: Array = _pieces.get(part.left(2) + "□□□□" + part.substr(6), [])
+		if donor.is_empty() or seed.is_empty() or donor[0].size() != 6 or seed[0].size() != part.length():
+			return []
+		var fill: Dictionary = donor[0][4]
+		if fill.start != donor[0][0].start + 4 or fill.end != fill.start + 1 or fill.repeat != 1 \
+				or not fill.font_rid.is_valid() or not server.has(fill.font_rid):
+			return []
+		var open_cell: Dictionary = seed[0][2]
+		if not open_cell.font_rid.is_valid() or not server.has(open_cell.font_rid) \
+				or server.font_get_name(open_cell.font_rid) != "Carlito" \
+				or server.font_get_name(fill.font_rid) != "DejaVu Sans" \
+				or open_cell.index != 1263 or fill.index != 3704 \
+				or not is_equal_approx(open_cell.advance, 9.0625) or not is_equal_approx(fill.advance, 14.171875):
+			return []
+		var first: int = seed[0][0].start
+		var glyphs := []
+		var width := 0.0
+		for i in seed[0].size():
+			var use_filled: bool = i >= 2 and i <= 5 and part[i] == "■"
+			var glyph: Dictionary = (fill if use_filled else seed[0][i]).duplicate()
+			if not use_filled and (glyph.start != first + i or glyph.end != first + i + 1 \
+					or not glyph.font_rid.is_valid() or not server.has(glyph.font_rid)):
+				return []
+			if glyph.repeat != 1:
+				return []
+			glyph.start = i
+			glyph.end = i + 1
+			glyphs.append(glyph)
+			width += glyph.advance
+		return [glyphs, maxf(seed[1], donor[1]), maxf(seed[2], donor[2]), width]
+
 
 	# A and B use the same fixed suffix: one space, four boxes, two spaces.
 	# Reuse a run only when shaping returned individual glyphs in that order.
@@ -239,6 +290,7 @@ class CoverageLine extends Label:
 
 
 	static func _invalidate_seed() -> void:
+		_theme_font_revision += 1
 		_resume_seed_row = ""
 		_resume_seed_context.clear()
 		_resume_seed_rids.clear()
@@ -274,6 +326,7 @@ class CoverageLine extends Label:
 
 	func reset() -> void:
 		_font = null
+		_piece_context.clear()
 		_last_row = ""
 		_seen_filled_row = false
 		_measured = Vector2.ZERO

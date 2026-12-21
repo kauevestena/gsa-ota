@@ -1012,6 +1012,45 @@ jobs:
           set -euo pipefail
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Compare rendered survey HUD glyphs with normal shaping
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ $(fc-match -f '%{family}' Carlito) != Carlito ]]; then
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 install -y --no-install-recommends fonts-crosextra-carlito fonts-dejavu-core
+          fi
+          [[ $(fc-match -f '%{family}' Carlito) == Carlito ]]
+          [[ $(fc-match -f '%{family}' 'DejaVu Sans') == 'DejaVu Sans' ]]
+          carlito=$(dirname "$(fc-match -f '%{file}' Carlito)")
+          dejavu=$(dirname "$(fc-match -f '%{file}' 'DejaVu Sans')")
+          d=$(mktemp -d "$RUNNER_TEMP/ota-survey-fonts.XXXXXX")
+          mkdir -p "$d/cache"
+          cat >"$d/fonts.conf" <<EOF
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <dir>$carlito</dir>
+            <dir>$dejavu</dir>
+            <cachedir>$d/cache</cachedir>
+            <alias>
+              <family>sans-serif</family>
+              <prefer><family>Carlito</family><family>DejaVu Sans</family></prefer>
+            </alias>
+          </fontconfig>
+          EOF
+          FONTCONFIG_FILE="$d/fonts.conf" timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/survey_coverage_donor_smoke.gd -- --render \
+            2>&1 | tee evidence/survey-coverage-donor-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/survey-coverage-donor-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SURVEY_DONOR_GLYPHS_PASS reused' evidence/survey-coverage-donor-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DONOR_NATIVE_PASS 2' evidence/survey-coverage-donor-render.log
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
