@@ -61,7 +61,7 @@ func _run() -> void:
 		if root.get_camera_3d() != camera or not walker.is_on_floor():
 			_fail("The test left the ordinary walking camera or pavement.")
 			return
-		if _native_satchel and _tick in BAG_WITNESSES and not _compare_satchel_frame(model, camera, _tick):
+		if _native_satchel and _tick in BAG_WITNESSES and not await _compare_satchel_frame(model, camera, _tick):
 			return
 		var offset := walker.global_position - commuter.global_position
 		if held < 54:
@@ -189,20 +189,25 @@ func _compare_satchel_frame(model: Human, camera: Camera3D, tick: int) -> bool:
 	var crop := Rect2i(Vector2i(center).clamp(Vector2i.ZERO, view) - Vector2i(48, 39), Vector2i(96, 78))
 	if not Rect2i(Vector2i.ZERO, view).encloses(crop):
 		return true
-	# Freeze the scene; only the satchel bone differs in the middle draw.
-	# Neutral preserves the original skin split exactly.
+	# Freeze simulation, but let the renderer consume each deferred skin
+	# attachment update. Local bone matrices alone do not upload skinning.
+	var body_anchor := model.global_transform
+	var camera_anchor := camera.global_transform
 	var sway := rig.get_bone_pose_rotation(bone)
+	paused = true
 	rig.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
-	rig.force_update_all_bone_transforms()
-	var neutral := _satchel_pixels(view)
+	var neutral := await _satchel_pixels(view)
 	rig.set_bone_pose_rotation(bone, sway)
-	rig.force_update_all_bone_transforms()
-	var moving := _satchel_pixels(view)
+	var moving := await _satchel_pixels(view)
 	rig.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
-	rig.force_update_all_bone_transforms()
-	var again := _satchel_pixels(view)
+	var again := await _satchel_pixels(view)
 	rig.set_bone_pose_rotation(bone, sway)
-	rig.force_update_all_bone_transforms()
+	await process_frame
+	await RenderingServer.frame_post_draw
+	paused = false
+	if not model.global_transform.is_equal_approx(body_anchor) or not camera.global_transform.is_equal_approx(camera_anchor):
+		_fail("The walking camera or commuter moved inside a matched renderer pair")
+		return false
 	if neutral.is_empty() or neutral != again or moving.size() != neutral.size():
 		_fail("The native satchel witness was not deterministic")
 		return false
@@ -218,12 +223,14 @@ func _compare_satchel_frame(model: Human, camera: Camera3D, tick: int) -> bool:
 			_fail("Satchel rotation changed a visible pixel outside the body crop")
 			return false
 		noticeable += int(delta >= 10)
+	print("Commuter satchel tick %d: %d visible RGB pixels." % [tick, noticeable])
 	if noticeable >= 4:
 		_satchel_frames.append(tick)
 	return true
 
 
 func _satchel_pixels(view: Vector2i) -> PackedByteArray:
-	RenderingServer.force_draw(true, 0.0)
+	await process_frame
+	await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	return frame.get_data() if frame != null and frame.get_size() == view else PackedByteArray()
