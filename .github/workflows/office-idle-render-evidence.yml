@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 4
+          fetch-depth: 5
       - name: Install the pinned official engine
         shell: bash
         run: |
@@ -31,9 +31,9 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD~2)" = e0bb94c8da162fa747f410a8014ea5c81dacb179
+          test "$(git rev-parse HEAD~3)" = e0bb94c8da162fa747f410a8014ea5c81dacb179
           mkdir -p evidence "$RUNNER_TEMP/office-idle"/{config,cache,import}
-          git log -3 --format="%H %T" > evidence/revisions.log
+          git log -4 --format="%H %T" > evidence/revisions.log
           export XDG_CONFIG_HOME="$RUNNER_TEMP/office-idle/config" XDG_CACHE_HOME="$RUNNER_TEMP/office-idle/cache"
           export XDG_DATA_HOME="$RUNNER_TEMP/office-idle/import"
           timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log

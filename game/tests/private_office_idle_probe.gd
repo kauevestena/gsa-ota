@@ -203,8 +203,14 @@ func _measure_static_gallery(desk: Control) -> bool:
 		var rgb_digest := _digest(root.get_texture().get_image().get_data())
 		print("GSA_PRIVATE_OFFICE_IDLE_RECEIPT ", JSON.stringify({"block":i,"idle":modes[i],
 			"cpu_ticks":used,"wall_usec":end-start,"frames":steps,"raw_view":photo_digest,"rgb_view":rgb_digest,"response_usec":responded}))
+		# The key may repaint before _tap's second process frame.
+		# Do not await another redraw on an intentionally idle canvas.
 		await _tap(KEY_I)
-		await RenderingServer.frame_post_draw
+		if desk.get_node("RGBPanel").visible:
+			OS.low_processor_usage_mode = old_mode
+			OS.low_processor_usage_mode_sleep_usec = old_sleep
+			_fail("RGB did not close via the same keyboard command")
+			return false
 	OS.low_processor_usage_mode = old_mode
 	OS.low_processor_usage_mode_sleep_usec = old_sleep
 	return true
