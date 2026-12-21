@@ -245,8 +245,18 @@ static func _paint_track_sleeve(base: Color) -> Image:
 	var tones := PackedColorArray()
 	tones.resize(13)
 	for y in 96:
-		if y >= 90:
-			img.fill_rect(Rect2i(0, y, 64, 1), base.darkened(0.18 if y % 2 == 0 else 0.12))
+		if y >= 89:
+			# The nylon ends in a folded knit band, not a second
+			# painted stripe. Wide rib relief survives the arm's small mips.
+			var knit := base.lerp(Color("#293534"), 0.70)
+			for x in 64:
+				var rib := 0.5 + 0.5 * cos(TAU * (float(x) + 0.5) / 8.0)
+				var tone := knit.darkened(0.29 - rib * 0.26)
+				if y == 89 or y == 95:
+					tone = tone.darkened(0.29)
+				elif y in [90, 91]:
+					tone = tone.lerp(Color("#81918a"), 0.31 + rib * 0.12)
+				img.set_pixel(x, y, tone)
 			continue
 		var wash := 0.032 * sin(PI * y / 96.0)
 		var taper := smoothstep(7.0, 16.0, y) * (1.0 - smoothstep(87.0, 90.0, y))
@@ -354,8 +364,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210)}
 const WALKWEAR_RAW_SIZE := 166540
-const WALKWEAR_PACKED_SIZE := 32017
-const WALKWEAR_SHA256 := "778b7bd7352f40526a8cce0ac654961d9034fb0bbb4996627f45c65d1e0fb769"
+const WALKWEAR_PACKED_SIZE := 32119
+const WALKWEAR_SHA256 := "b878311a3758fc291d94647e54479789fe0ac271e6b33fb236797e7a2cf4d219"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 

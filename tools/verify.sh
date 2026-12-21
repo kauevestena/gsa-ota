@@ -425,6 +425,8 @@ grep -Fxq 'GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9' "$evidence/walkwear-swatches.
 grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
+run track-cuff-scope.log "$godot" --headless --path "$root/game" --script res://tests/track_cuff_smoke.gd -- --scope-only
+grep -Fxq 'GSA_OTA_TRACK_CUFF_SCOPE_PASS 448' "$evidence/track-cuff-scope.log"
 grep -Fxq GSA_OTA_DOCK_CANVAS_KNEE_FOLD_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_SURVEY_CARGO_GUSSET_PASS "$evidence/walkwear-swatches.log"
 run head-detail-samples.log "$godot" --headless --path "$root/game" --script res://tests/head_detail_samples_smoke.gd
