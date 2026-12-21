@@ -85,9 +85,40 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
 		return
+	print("GSA_OTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2")
+	var returns_catalog: Dictionary = preload("res://campaign/geopedia_lidar_returns.json").data
+	if returns_catalog.id != "geopedia.lidar_returns" or returns_catalog.scope != "original_reference_not_mission_gate":
+		_fail("Expected original read-only LiDAR multiple returns")
+		return
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	var returns: Dictionary = returns_catalog.article
+	var numbers: Array = returns_catalog.teaching_example.accepted_ranges_m
+	for locale: String in ["en-US", "pt-BR"]:
+		if not await _check(panel, returns.title[locale], returns.example[locale], returns.unit_effect[locale], returns.model_limit[locale], "", false):
+			return
+		if panel.get_node("Explanation").text != "%s\n\n%s" % [returns.unit_effect[locale], returns.model_limit[locale]] \
+				or panel.get_node("RelatedArticle").visible or panel.get_node("ForecastResult").visible \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Forecast").get_global_rect()):
+			_fail("LiDAR returns text, read-only scope or viewport changed")
+			return
+		var note: String = panel.get_node("Note").text
+		for distance in numbers:
+			if not "%d m" % int(distance) in note:
+				_fail("LiDAR returns lesson lost a teaching distance")
+				return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
+		return
 	if not await _focus_by_keyboard("Next"):
 		return
-	print("GSA_OTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2")
+	print("GSA_OTA_GEOPEDIA_LIDAR_RETURNS_PASS 2")
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
 			"Missing geometry is not zero overlap", "required strips only"):

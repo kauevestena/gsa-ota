@@ -14,6 +14,15 @@ const LIDAR_NOTE := [
 	"Archive only. It does not record another pass or approve a survey.",
 	"Apenas consulta. Não registra outra passada nem aprova um levantamento.",
 ]
+const LIDAR_RETURNS = preload("res://campaign/geopedia_lidar_returns.json")
+const RETURNS_BUTTON := [
+	["Read original LiDAR multiple-returns article", "Return to field coverage"],
+	["Ler artigo original sobre múltiplos retornos LiDAR", "Voltar à cobertura de campo"],
+]
+const RETURNS_NOTE := [
+	"Teaching example: returns at 4 m, 7 m and 11 m. The two vegetation surfaces leave 0.40 then 0.16 of the initial energy. No scan is recorded.",
+	"Exemplo didático: retornos a 4 m, 7 m e 11 m. As duas superfícies de vegetação deixam 0,40 e depois 0,16 da energia inicial. Nenhuma varredura é registrada.",
+]
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
@@ -308,6 +317,7 @@ var _forecast_step := -1
 var _timing_article := false
 var _drift_article := false
 var _lidar_article := false
+var _lidar_returns := false
 var _dmi_article := false
 var _bench_article := false
 var _helena_archive := false
@@ -357,7 +367,7 @@ func _toggle_related_article() -> void:
 
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
-	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC else 12)
+	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) else 12)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -448,6 +458,12 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == COVERAGE_TOPIC and _lidar_returns:
+		var returns_locale: String = NEWS_LANGUAGES[_language]
+		var returns: Dictionary = LIDAR_RETURNS.data.article
+		title = returns.title[returns_locale]
+		example = returns.example[returns_locale]
+		explanation = "%s\n\n%s" % [returns.unit_effect[returns_locale], returns.model_limit[returns_locale]]
 	elif _topic == COVERAGE_TOPIC and _lidar_article:
 		var lidar_locale: String = NEWS_LANGUAGES[_language]
 		var lidar: Dictionary = LIDAR_ARTICLE.data.article
@@ -484,7 +500,7 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == COVERAGE_TOPIC \
+	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or (_topic == RACK_TOPIC and not _dmi_article)
 	if _topic == RACK_TOPIC:
 		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
@@ -508,6 +524,13 @@ func _present() -> void:
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
+	if _topic == COVERAGE_TOPIC:
+		forecast.visible = not _lidar_article
+		forecast.text = RETURNS_BUTTON[_language][int(_lidar_returns)]
+		if _lidar_returns:
+			_panel.get_node("Note").text = RETURNS_NOTE[_language]
+		result.hide()
+		return
 	if _topic == RACK_TOPIC:
 		forecast.visible = not _bench_article
 		forecast.text = DMI_TOGGLE[_language][int(_dmi_article)]
@@ -649,6 +672,10 @@ func _rack_revision_text() -> Array[String]:
 
 
 func _forecast_advance() -> void:
+	if _topic == COVERAGE_TOPIC and not _lidar_article:
+		_lidar_returns = not _lidar_returns
+		_present()
+		return
 	if _topic == RACK_TOPIC:
 		if _bench_article:
 			return
