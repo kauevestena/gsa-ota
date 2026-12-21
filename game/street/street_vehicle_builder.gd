@@ -406,10 +406,16 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				var old_a := Vector3(a.x, deck, 1.61) if edge == 3 else a
 				var old_b := Vector3(b.x, deck, 1.61) if edge == 1 else b
 				mid = old_a.lerp(old_b, split)
+			# Continue the notchback's rear-window rubber into the rear
+			# passenger frames. It is softer than black plastic, while the
+			# front doors keep their original painted window surrounds.
+			var rear_passenger_seal := Color("#4a5351").lerp(_paint, 0.25) if not hatch else Color.TRANSPARENT
+			var first_frame := rear_passenger_seal if first == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
+			var second_frame := rear_passenger_seal if second == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
 			_window(a, mid, d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first,
-				-1 if hatch and edge == 3 else 0, Color.TRANSPARENT, 1 if hatch else 0)
+				-1 if hatch and edge == 3 else 0, first_frame, 1 if hatch else 0)
 			_window(mid, b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second,
-				1 if hatch and edge == 1 else 0, Color.TRANSPARENT, -1 if hatch else 0)
+				1 if hatch and edge == 1 else 0, second_frame, -1 if hatch else 0)
 		else:
 			# Seat the sedan's raked backlight in a charcoal rubber seal.
 			# Keep the deck outline, glass shape and its baked pane treatment.
