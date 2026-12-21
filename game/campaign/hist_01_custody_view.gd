@@ -228,6 +228,12 @@ func _tray_source_matches(pick: Dictionary) -> bool:
 
 
 func _render_input_page() -> void:
+	var start := Time.get_ticks_usec()
+	_render_input_page_diag()
+	print("GSA_OTA_OFFICE_ATTR_PHASE _render_input_page ", Time.get_ticks_usec() - start)
+
+
+func _render_input_page_diag() -> void:
 	var page_label: Label = $InputTray/Page
 	if _tray_sources.is_empty():
 		page_label.text = "No selected photos." if not _tray_digest.is_empty() else "Raw input tray unavailable."
@@ -267,6 +273,13 @@ func _render_input_page() -> void:
 # Workers build only private CPU-side Images from immutable byte snapshots.
 # Keep ordered LRU and texture uploads on the main thread.
 func _prepare_tray_page(page: int) -> Dictionary:
+	var start := Time.get_ticks_usec()
+	var result := _prepare_tray_page_diag(page)
+	print("GSA_OTA_OFFICE_ATTR_PHASE _prepare_tray_page ", Time.get_ticks_usec() - start)
+	return result
+
+
+func _prepare_tray_page_diag(page: int) -> Dictionary:
 	if _tray_sources.size() - page * TRAY_PAGE_SIZE < 2 or OS.has_feature("web") \
 			or OS.get_processor_count() < 2 or not Thread.is_main_thread():
 		return {}
@@ -393,6 +406,12 @@ func _route_review_status(event: InputEventKey) -> void:
 
 
 func _refresh_review_status() -> void:
+	var start := Time.get_ticks_usec()
+	_refresh_review_status_diag()
+	print("GSA_OTA_OFFICE_ATTR_PHASE _refresh_review_status ", Time.get_ticks_usec() - start)
+
+
+func _refresh_review_status_diag() -> void:
 	var source: Label = $ReviewStatus/Source
 	var scope: Label = $ReviewStatus/Scope
 	var digest: Label = $ReviewStatus/Digest
@@ -427,6 +446,12 @@ func _refresh_review_status() -> void:
 
 
 func _select_batch(index: int) -> void:
+	var start := Time.get_ticks_usec()
+	_select_batch_diag(index)
+	print("GSA_OTA_OFFICE_ATTR_PHASE _select_batch ", Time.get_ticks_usec() - start)
+
+
+func _select_batch_diag(index: int) -> void:
 	_clear_raw_revisits()
 	_clear_rgb_revisits()
 	_clear_mask_draft()
@@ -451,6 +476,12 @@ func _select_batch(index: int) -> void:
 
 
 func _show_photo(index: int, verified_pixels: Image = null) -> void:
+	var start := Time.get_ticks_usec()
+	_show_photo_diag(index, verified_pixels)
+	print("GSA_OTA_OFFICE_ATTR_PHASE _show_photo ", Time.get_ticks_usec() - start)
+
+
+func _show_photo_diag(index: int, verified_pixels: Image = null) -> void:
 	_visible_pixels = null
 	$Title.text = "Protected raw photos · Local evidence"
 	_reset_rgb()
@@ -476,6 +507,13 @@ func _show_photo(index: int, verified_pixels: Image = null) -> void:
 
 
 func _raw_image(entry: Dictionary, verified_pixels: Image = null) -> Dictionary:
+	var start := Time.get_ticks_usec()
+	var result := _raw_image_diag(entry, verified_pixels)
+	print("GSA_OTA_OFFICE_ATTR_PHASE _raw_image ", Time.get_ticks_usec() - start)
+	return result
+
+
+func _raw_image_diag(entry: Dictionary, verified_pixels: Image = null) -> Dictionary:
 	var id: String = entry.metadata.capture_id
 	if _from_office and _raw_revisits.has(id):
 		var cached: Dictionary = _raw_revisits[id]
@@ -560,6 +598,12 @@ func _hide_rgb() -> void:
 
 
 func _show_rgb() -> void:
+	var start := Time.get_ticks_usec()
+	_show_rgb_diag()
+	print("GSA_OTA_OFFICE_ATTR_PHASE _show_rgb ", Time.get_ticks_usec() - start)
+
+
+func _show_rgb_diag() -> void:
 	_measurement = {}
 	$Image.hide()
 	$RGBPanel.show()
