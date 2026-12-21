@@ -8,12 +8,18 @@ const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
 const TIMING_TOPIC := 8
+const RACK_TOPIC := 9
+const RACK_REFERENCE = preload("res://campaign/mount_revision_reference.json")
+const RACK_NOTE := [
+	"Prepared numbers only. No live calibration or survey check.",
+	"Valores didáticos. Não calibra sensores nem valida levantamentos.",
+]
 const TIMING_REFERENCE = preload("res://campaign/geopedia_time_sync.json")
 const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
 	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
 ]
-const HELENA_TOPIC := 10
+const HELENA_TOPIC := 11
 const HELENA_ARCHIVE = preload("res://campaign/geodesy_fm_original.json")
 const HELENA_BUTTON := [
 	["Read original broadcast", "Show field notes"],
@@ -23,12 +29,12 @@ const HELENA_NOTE := [
 	"Archive only. A red light alone does not prove a stop; the lever-arm line is not an error formula.",
 	"Apenas arquivo. O sinal vermelho não comprova uma parada; a fala sobre braço de alavanca não é uma fórmula de erro.",
 ]
-const ORLA_TOPIC := 13
-const MARKS_TOPIC := 14
-const NEWS_TOPIC := 15
-const CITY_DETOUR_TOPIC := 16
-const FLEET_TOPIC := 17
-const MENTOR_TOPIC := 12
+const ORLA_TOPIC := 14
+const MARKS_TOPIC := 15
+const NEWS_TOPIC := 16
+const CITY_DETOUR_TOPIC := 17
+const FLEET_TOPIC := 18
+const MENTOR_TOPIC := 13
 const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
 const MENTOR_NOTE := [
 	"Original dialogue only. No contract, calibration, or survey approval.",
@@ -164,6 +170,7 @@ const STRINGS := [
 		["Time synchronization",
 			"Query the pose at sensor time plus the estimated offset. Outside the recorded trajectory there is no usable pose.",
 			"On a straight pass, a pose 0.02 s too late shifts 0.20 m forward at 10 m/s, but only 0.10 m at 5 m/s. A mount 0.20 m too far forward shifts 0.20 m at either speed."],
+		["", "", ""], # Prepared original camera rack move.
 		["Fictional factions of São Datum",
 			"Crooked Benchmark Syndicate · Cement Cartel · Old Map Mob · Flat Earth Society · EasyMap Inc.",
 			"The neighborhood association is not a faction. It is the legitimate contact for survey permission on the relevant contract. A reference does not start an encounter or approve a survey."],
@@ -212,6 +219,7 @@ const STRINGS := [
 		["Sincronização temporal",
 			"Consulte a pose no tempo do sensor mais o offset estimado. Fora da trajetória registrada, não há pose utilizável.",
 			"Em linha reta, consultar a pose 0,02 s depois desloca 0,20 m para a frente a 10 m/s e 0,10 m a 5 m/s. Um suporte 0,20 m à frente desloca 0,20 m nas duas velocidades."],
+		["", "", ""], # Prepared original camera rack move.
 		["Facções fictícias de São Datum",
 			"Sindicato do Marco Torto · Cartel do Cimento · Máfia do Mapa Velho · Sociedade da Terra Plana · MapaFácil S/A",
 			"A associação do bairro não é uma facção. É o contato legítimo para autorizar a coleta do contrato correspondente. Esta ficha não inicia um encontro nem aprova um levantamento."],
@@ -290,6 +298,11 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
+	elif _topic == RACK_TOPIC:
+		var item := _rack_revision_text()
+		title = item[0]
+		example = item[1]
+		explanation = item[2]
 	elif _topic == FLEET_TOPIC:
 		example = _fleet_catalog_lines()
 	elif _topic == NEWS_TOPIC:
@@ -347,6 +360,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	if _topic == HELENA_TOPIC and _helena_archive:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
+	if _topic == RACK_TOPIC:
+		_panel.get_node("Note").text = RACK_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
@@ -454,6 +469,36 @@ static func _clock_label(seconds: int) -> String:
 	var label := "%02d:%02d" % [floori(minute / 60.0), minute % 60]
 	var remainder := posmod(seconds, 60)
 	return label if remainder == 0 else label + ":%02d" % remainder
+
+
+func _rack_number(value: float, pattern: String) -> String:
+	var shown := pattern % value
+	if _language == 1:
+		shown = shown.replace(".", ",")
+	return "−" + shown.substr(1) if shown.begins_with("-") else shown
+
+
+func _rack_revision_text() -> Array[String]:
+	var data: Dictionary = RACK_REFERENCE.data
+	var initial: Dictionary = data.revisions[0]
+	var moved: Dictionary = data.revisions[1]
+	var first: Dictionary = data.cases[0]
+	var not_yet: Dictionary = data.cases[1]
+	var later: Dictionary = data.cases[3]
+	var mount_a := _rack_number(initial.physical_m, "%+.2f")
+	var mount_b := _rack_number(moved.physical_m, "%+.2f")
+	var estimate := _rack_number(moved.estimated_m, "%+.2f")
+	var before_move := _rack_number(not_yet.sample_s, "%.3f")
+	var difference := _rack_number(later.expected_abs_error_m, "%.2f")
+	if _language == 0:
+		return ["Camera mount history",
+			"At %d s, slot A has a %s m lever arm on body X, not map East." % [initial.effective_s, mount_a],
+			"The %d s capture keeps slot A’s revision. Slot B has no mount at %s s. From %d s, its physical value is %s m but the stale estimate is %s m. At %d s, their %s m difference is not survey RMSE." % [
+				first.sample_s, before_move, moved.effective_s, mount_b, estimate, later.sample_s, difference]]
+	return ["Histórico da montagem da câmera",
+		"Aos %d s, o suporte A tem braço de alavanca de %s m no eixo X do veículo, não no Leste do mapa." % [initial.effective_s, mount_a],
+		"A captura aos %d s mantém a revisão do suporte A. O suporte B não tem montagem aos %s s. A partir de %d s, o valor físico é %s m, mas a estimativa antiga é %s m. Aos %d s, a diferença de %s m não é o RMSE do levantamento." % [
+			first.sample_s, before_move, moved.effective_s, mount_b, estimate, later.sample_s, difference]]
 
 
 func _forecast_advance() -> void:
