@@ -428,6 +428,7 @@ grep -Fxq "GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4" "$evidence/fleet-source-bank-
 grep -Fxq "GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
+grep -Fxq 'GSA_OTA_FLEET_BUILDER_LAZY_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_DISH_PASS' "$evidence/fleet-source-bank-smoke.log"
