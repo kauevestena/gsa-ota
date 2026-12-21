@@ -1,0 +1,94 @@
+name: Native comparison for first survey font preparation
+on:
+  push:
+    branches: [ditto/first-survey-real-candidate-evidence]
+permissions:
+  contents: read
+jobs:
+  paired-survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/perf-godot"
+          echo "GODOT=$RUNNER_TEMP/perf-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Interleave ordinary native survey routes
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 9be03400f98c4f8513de0d375f8dd6b744ef026e
+          mkdir -p evidence "$RUNNER_TEMP/import"/{data,config,cache} "$RUNNER_TEMP/shared-shaders"
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export MESA_SHADER_CACHE_DIR="$RUNNER_TEMP/shared-shaders"
+          export XDG_DATA_HOME="$RUNNER_TEMP/import/data" XDG_CONFIG_HOME="$RUNNER_TEMP/import/config" XDG_CACHE_HOME="$RUNNER_TEMP/import/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          sources=(game/street/street.gd game/street/street_survey.gd game/street/survey_status_card.gd)
+          for f in "${sources[@]}"; do
+            mkdir -p "$RUNNER_TEMP/warm/$(dirname "$f")" "$RUNNER_TEMP/stock/$(dirname "$f")"
+            git show "HEAD:$f" > "$RUNNER_TEMP/warm/$f"
+            git show "HEAD^:$f" > "$RUNNER_TEMP/stock/$f"
+          done
+          mkdir -p evidence/{stock,warm}
+          i=0
+          for v in stock stock warm warm stock stock-shot warm-shot; do
+            i=$((i+1))
+            d="$RUNNER_TEMP/replay-$i"
+            mkdir -p "$d"/{data,config,cache}
+            touch "$d/data/.ota-depot-test-marker"
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
+            export GSA_OTA_TEST_DATA="$d/data"
+            flavor="${v%%-*}"
+            for f in "${sources[@]}"; do cp "$RUNNER_TEMP/$flavor/$f" "$f"; done
+            export GSA_PRIVATE_EVIDENCE_SHOTS=""
+            if [[ "$v" == *-shot ]]; then export GSA_PRIVATE_EVIDENCE_SHOTS="$PWD/evidence/$flavor"; fi
+            timeout 95s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --path game --script res://tests/private_first_survey_perf.gd 2>&1 | tee "evidence/route-$i-$v.log"
+            grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "evidence/route-$i-$v.log"
+            ! grep -Eq 'SCRIPT ERROR|Parse Error' "evidence/route-$i-$v.log"
+            cp "$d/data/godot/app_userdata/GSA OTA/depot-quarter-survey.json" "evidence/settlement-$i-$v.json"
+          done
+          for f in "${sources[@]}"; do cp "$RUNNER_TEMP/warm/$f" "$f"; done
+          export XDG_DATA_HOME="$RUNNER_TEMP/import/data" XDG_CONFIG_HOME="$RUNNER_TEMP/import/config" XDG_CACHE_HOME="$RUNNER_TEMP/import/cache"
+          timeout 30s "$GODOT" --headless --fixed-fps 60 --path game \
+            --script res://tests/private_first_survey_worker_lifecycle.gd | tee evidence/lifecycle.log
+          grep -Fxq GSA_OTA_PRIVATE_FONT_LIFECYCLE_PASS evidence/lifecycle.log
+          python3 - <<'PYCODE'
+          import glob, json
+          receipts = []
+          for name in sorted(glob.glob("evidence/settlement-*.json")):
+              with open(name, encoding="utf-8") as f:
+                  saved = json.load(f)
+              saved["contract"] = json.loads(saved["contract"])
+              observations = saved["contract"]["observations"]
+              assert len(observations) == 10
+              for o in observations:
+                  assert isinstance(o.pop("time_s"), (int, float))
+              receipts.append(saved)
+          assert len(receipts) == 7 and all(r == receipts[0] for r in receipts)
+          print("GSA_OTA_PRIVATE_FONT_MATCHED_SURVEY_SAVES_PASS 7")
+          PYCODE
+          for shot in first-f first-c; do
+            cmp "evidence/stock/$shot.png" "evidence/warm/$shot.png"
+          done
+          echo GSA_OTA_FIRST_SURVEY_REAL_CANDIDATE_EVIDENCE_PASS
+      - name: Preserve raw timing evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-first-survey-real-candidate
+          path: evidence/

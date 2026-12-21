@@ -1,5 +1,7 @@
 extends Node3D
 
+signal boarding_started
+
 const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
@@ -755,6 +757,7 @@ func _change_vehicle() -> void:
 			_boarding_seconds = -1.0
 			_boarding_walk_seconds = 0.0
 			_walker.start_door_approach()
+			boarding_started.emit()
 		return
 	if absf(_car.speed) >= 0.35:
 		return
