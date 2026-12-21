@@ -1,0 +1,96 @@
+name: Isolated warm shader-cache fleet comparison
+on:
+  push:
+    branches: [ditto/exact-hatch-warm-fleet-numeric]
+permissions:
+  contents: read
+jobs:
+  warm-shader-fleet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Fetch pinned Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/cold-tools"; mkdir -p "$root"
+          release=https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable
+          editor=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$root/$editor" "$release/$editor"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $root/$editor" | sha256sum --check
+          unzip -q "$root/$editor" -d "$root"
+          echo "GODOT=$root/${editor%.zip}" >> "$GITHUB_ENV"
+      - name: Compare first Street frames from identical seeded shader caches
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = ec019d9f69105bcb88bcbb7b157644b696d094b1
+          git log -2 --format='%H %T'
+          timeout 70 "$GODOT" --headless --path game --editor --import --quit
+          stock="$RUNNER_TEMP/stock"
+          mkdir -p "$stock"
+          git archive HEAD^ | tar -x -C "$stock"
+          cp game/private_fleet_cold_native.gd "$stock/game/"
+          timeout 70 "$GODOT" --headless --path "$stock/game" --editor --import --quit
+          cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          seed="$RUNNER_TEMP/seed-mesa"
+          mkdir -p "$seed"
+          export MESA_SHADER_CACHE_DIR="$seed"
+          timeout 45 taskset -c "$cpus" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --verbose --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 --path "$stock/game" --script res://private_fleet_cold_native.gd 2>&1 | tee "$RUNNER_TEMP/seed.log"
+          grep -q '^GSA_PRIVATE_COLD_FLEET_NATIVE ' "$RUNNER_TEMP/seed.log"
+          ! grep -Eq '^(SCRIPT |Parse )?ERROR:|^WARNING: ObjectDB instances were leaked' "$RUNNER_TEMP/seed.log"
+          cache_digest() { (cd "$1"; find . -type f -print0 | sort -z | xargs -0 -r sha256sum | sha256sum); }
+          test -n "$(find "$seed" -type f -size +4096c -print -quit)"
+          expected=$(cache_digest "$seed")
+          printf 'GSA_PRIVATE_SEEDED_CACHE_BYTES %s\n' "$(du -sb "$seed" | cut -f1)"
+          for i in 1 2 3 4 5 6; do
+            if ((i%2)); then order="stock trial"; else order="trial stock"; fi
+            for role in $order; do
+              root="$RUNNER_TEMP/fleet-${role}-$i"; mkdir -p "$root"/{cache,config,data}
+              export XDG_CACHE_HOME="$root/cache" XDG_CONFIG_HOME="$root/config" XDG_DATA_HOME="$root/data"
+              mkdir -p "$root/mesa"; cp -a "$seed/." "$root/mesa/"
+              test "$(cache_digest "$root/mesa")" = "$expected"
+              export MESA_SHADER_CACHE_DIR="$root/mesa"
+              src="$PWD"; if [[ $role == stock ]]; then src="$stock"; fi
+              printf 'GSA_PRIVATE_COLD_FLEET_PAIR %s %s\n' "$i" "$role"
+              timeout 45 taskset -c "$cpus" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --verbose --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 --path "$src/game" --script res://private_fleet_cold_native.gd 2>&1 | tee "$root/fleet.log"
+              grep -q '^GSA_PRIVATE_COLD_FLEET_NATIVE ' "$root/fleet.log"
+              ! grep -Eq '^(SCRIPT |Parse )?ERROR:|^WARNING: ObjectDB instances were leaked' "$root/fleet.log"
+            done
+          done
+          python3 - "$RUNNER_TEMP" <<'PY'
+          import json, pathlib, statistics, sys
+          root=pathlib.Path(sys.argv[1])
+          key="GSA_PRIVATE_COLD_FLEET_NATIVE "
+          pairs=[]
+          all_frames=[]
+          for n in range(1, 7):
+              pair=[]
+              for role in ("stock", "trial"):
+                  lines=(root/f"fleet-{role}-{n}"/"fleet.log").read_text().splitlines()
+                  values=[json.loads(line[len(key):]) for line in lines if line.startswith(key)]
+                  assert len(values)==1
+                  ready,draw,sha,body,cam,builder=values[0]
+                  timings=(ready,draw)
+                  assert 0 < ready <= draw and not builder
+                  assert len(sha)==64
+                  pair.append(timings)
+                  all_frames.append((sha,body,cam))
+              pairs.append(pair)
+          assert len(set(all_frames))==1
+          for index,name in enumerate(("scene_ready","first_visible")):
+              stock=[p[0][index]/1000 for p in pairs]
+              trial=[p[1][index]/1000 for p in pairs]
+              saved=[a-b for a,b in zip(stock,trial)]
+              print("GSA_PRIVATE_EXACT_HATCH_WARM",name,statistics.median(stock),
+                  statistics.median(trial),statistics.median(saved),sum(x>0 for x in saved))
+          print("GSA_PRIVATE_EXACT_HATCH_WARM_PASS 12")
+          PY
