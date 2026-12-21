@@ -312,6 +312,17 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		decoded[index] = _decode_thumbnail(sources[index], masks[index], originals[index])
 	if sources.size() == 1:
 		task.call(0)
+	elif sources.size() >= 3 and _mask_draft.is_empty() and Store._can_split_gallery_decode():
+		# Split independent raw decodes between the caller and one worker.
+		# The verified raw images are only accessed through detached copies.
+		# Keep ordering, texture creation and the cache on the caller.
+		var odd_slots := func() -> void:
+			for index in range(1, sources.size(), 2):
+				task.call(index)
+		var job := WorkerThreadPool.add_task(odd_slots)
+		for index in range(0, sources.size(), 2):
+			task.call(index)
+		WorkerThreadPool.wait_for_task_completion(job)
 	else:
 		var job := WorkerThreadPool.add_group_task(task, sources.size(), 2)
 		WorkerThreadPool.wait_for_group_task_completion(job)

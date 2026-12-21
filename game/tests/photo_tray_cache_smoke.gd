@@ -16,6 +16,9 @@ func _run() -> void:
 	for i in 9:
 		var image := Image.create_empty(SRC_SIZE.x, SRC_SIZE.y, false, Image.FORMAT_RGB8)
 		image.fill(Color8(30 * i, 11 * i, 15))
+		# Off-grid edges catch rounding differences in the exact 2x sampling.
+		image.fill_rect(Rect2i(17 + i, 23, 95, 91), Color8(3 + i, 160 - i, 239))
+		image.fill_rect(Rect2i(313, 144 + i, 211, 73), Color8(224 - i, 31, 57 + i))
 		var bytes := image.save_png_to_buffer()
 		rows.append({"png": bytes, "metadata": {"capture_id": "capture-%04d" % i,
 			"intended_frontage": "facade_%02d" % i, "png_sha256": desk._png_sha(bytes)}})
@@ -141,6 +144,7 @@ func _run() -> void:
 	print("GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
+	print("GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9")
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")
 	quit()
 
