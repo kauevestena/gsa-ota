@@ -54,6 +54,9 @@ run gimbalina-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game
 grep -Fxq 'GSA_OTA_GIMBALINA_PRACTICE_KEYBOARD_PASS 21' "$evidence/gimbalina-practice.log"
 run blooper-album.log "$godot" --headless --path "$root/game" --script res://tests/blooper_album_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_BLOOPER_ALBUM_PASS 11' "$evidence/blooper-album.log"
+# Exact shared catalog b789ddd870ea7934ca2637ae5c02741aa41a69dc at shared 5711a58bf613cb01d9ba5a199e0f450fca9c55d2.
+printf '%s  %s\n' ee245c72a49fdd24b52bbd6ea3ae4693bc29292e6079fecf571c9c19980a1eb2 \
+  "$root/game/campaign/fleet_cosmetic_catalog.json" | sha256sum -c -
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"
@@ -61,6 +64,7 @@ grep -Fxq "GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FACTIONS_PASS 5" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd

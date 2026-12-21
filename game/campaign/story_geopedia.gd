@@ -7,6 +7,21 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
+const FLEET_TOPIC := 12
+const FLEET_CATALOG = preload("res://campaign/fleet_cosmetic_catalog.json")
+const FLEET_GROUPS := ["paint", "sticker", "horn"]
+const FLEET_GROUP_NAMES := [["Paints", "Stickers", "Horns"], ["Pinturas", "Adesivos", "Buzinas"]]
+const FLEET_ITEM_NAMES := {
+	"paint_geodetic_yellow": ["Geodetic yellow", "Amarelo geodésico"],
+	"paint_cobalt_fleet": ["Cobalt fleet", "Azul-cobalto da frota"],
+	"paint_terracotta_stripe": ["Terracotta stripe", "Faixa terracota"],
+	"sticker_compass_rose": ["Compass rose", "Rosa dos ventos"],
+	"sticker_gnss_badge": ["GNSS badge", "Emblema GNSS"],
+	"sticker_chicken_mascot": ["Chicken mascot", "Mascote Gimbalina"],
+	"horn_standard": ["Standard", "Padrão"],
+	"horn_cackle": ["Chicken cackle", "Cacarejo"],
+	"horn_air_chime": ["Air chime", "Buzina a ar"],
+}
 # The same synthetic measurements as the shared HIST-03 relative-pair witnesses.
 const SIDEWALK_REFS := {"curb": [0, 0, 0.15], "back": [1.5, 2, 0.25], "foot": [0, 0, 0]}
 const SIDEWALK_PAIRS := [
@@ -103,6 +118,8 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["Original fleet catalog", "",
+			"Original reference prices only. Nothing to buy or equip here. Paints, stickers and horns do not change survey results."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -142,6 +159,8 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["Catálogo original da frota", "",
+			"Preços de referência. Aqui não se compra nem se equipa nada. Pinturas, adesivos e buzinas não alteram o levantamento."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -196,6 +215,8 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
+	elif _topic == FLEET_TOPIC:
+		example = _fleet_catalog_lines()
 	_panel.get_node("Heading").text = "Geopédia · %d/%d" % [_topic + 1, pages.size() - 1]
 	_panel.get_node("Card").text = row[0]
 	_panel.get_node("Example").text = example
@@ -241,6 +262,23 @@ func _present() -> void:
 		}):
 			index = 2
 		result.text = LESSON_TEXT[_language][index] % clock
+
+
+func _fleet_catalog_lines() -> String:
+	var catalog: Dictionary = FLEET_CATALOG.data
+	var lines := PackedStringArray()
+	for i in FLEET_GROUPS.size():
+		var kind: String = FLEET_GROUPS[i]
+		var entries := PackedStringArray()
+		for item: Dictionary in catalog.entries:
+			if item.kind != kind:
+				continue
+			var title: String = FLEET_ITEM_NAMES[item.id][_language]
+			var status := ("default" if _language == 0 else "padrão") if item.id == catalog.defaults[kind] \
+				else "%d Coords" % int(item.reference_price_coords)
+			entries.append("%s (%s)" % [title, status])
+		lines.append("%s: %s" % [FLEET_GROUP_NAMES[_language][i], " · ".join(entries)])
+	return "\n".join(lines)
 
 
 static func _clock_label(seconds: int) -> String:
