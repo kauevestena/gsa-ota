@@ -1008,7 +1008,7 @@ func _commuter_satchel() -> void:
 	bag.mesh = mesh
 	bag.material_override = canvas
 	_body.add_child(bag)
-	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.03, 0.84, -0.22), Vector3(0.25, 0.31, 0.18)))
+	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.08, 0.84, -0.23), Vector3(0.30, 0.31, 0.19)))
 
 
 func _commuter_satchel_arrays() -> Array:
@@ -1051,7 +1051,7 @@ func _commuter_satchel_arrays() -> Array:
 				tone = tone.lerp(turned, flap * face)
 				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
 				_limb_weights(surface, bone_blend[layer])
-				surface.add_vertex(_satchel_point(rings[layer], angle))
+				surface.add_vertex(_satchel_point(rings[layer], angle, layer))
 	for row in [0, rings.size() - 1]:
 		var ring := rings[row]
 		for side in 10:
@@ -1064,16 +1064,21 @@ func _commuter_satchel_arrays() -> Array:
 			for corner in angles:
 				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
 				_limb_weights(surface, bone_blend[row])
-				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0))
+				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0, row))
 	surface.generate_normals()
 	surface.index()
 	return surface.commit_to_arrays()
 
 
-func _satchel_point(ring: Vector4, theta: float) -> Vector3:
+func _satchel_point(ring: Vector4, theta: float, row: int) -> Vector3:
 	var c := cos(theta)
 	var s := sin(theta)
+	# The inboard canvas gusset carries the load. Keep the original folded
+	# edge, back wall, and the top where the cross-body strap takes weight.
+	var swell: float = [0.017, 0.043, 0.058, 0.056, 0.048, 0.025, 0.0][row]
+	var front_bias := smoothstep(-0.18, 0.38, -s)
 	var across := signf(c) * pow(absf(c), 0.63) * ring.y * 0.90
+	across -= swell * maxf(0.0, -c) * front_bias
 	var outward := signf(s) * pow(absf(s), 0.80) * ring.z + ring.w
 	return Vector3(0.066 + across * 0.948 - outward * 0.32, ring.x,
 		-0.081 + across * 0.32 + outward * 0.948)
