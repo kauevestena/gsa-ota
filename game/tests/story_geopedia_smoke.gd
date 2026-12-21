@@ -4,6 +4,7 @@ const NewsCatalog = preload("res://campaign/sao_datum_news.json")
 const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
 const MentorCatalog = preload("res://campaign/campaign_mentor_voices.json")
 const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
+const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
@@ -319,10 +320,45 @@ func _run() -> void:
 			"calibrated separation", "zero-velocity observation", "alone does not prove"):
 		return
 	await _key(KEY_ENTER)
-	if panel.get_node("Forecast").visible or result.visible:
-		_fail("An optional transcript cannot control a live observation")
+	if result.visible or panel.get_node("Forecast").text != "Ler programa original":
+		_fail("Expected a read-only switch from Helena’s notes to the original broadcast")
 		return
-	if not await _tabs_to("Previous", 2):
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	var helena: Dictionary = HelenaCatalog.data
+	if helena.scope != "read_only_original_technical_broadcast" or helena.cues.size() != 3:
+		_fail("Helena’s archive scope or cue count changed")
+		return
+	for locale: String in ["pt-BR", "en-US"]:
+		var heading: String = "%s · %s" % [helena.station[locale], helena.host[locale]]
+		var rows: Array = helena.cues
+		if not await _check(panel, heading, rows[0].text[locale], rows[1].text[locale], rows[2].text[locale], "", false):
+			return
+		var note: String = panel.get_node("Note").text
+		var note_check := "não comprova uma parada" if locale == "pt-BR" else "alone does not prove a stop"
+		var formula_check := "não é uma fórmula de erro" if locale == "pt-BR" else "not an error formula"
+		if panel.get_node("Example").text != rows[0].text[locale] \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [rows[1].text[locale], rows[2].text[locale]] \
+				or result.visible or not note.contains(note_check) or not note.contains(formula_check) \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Forecast").get_global_rect()):
+			_fail("Original broadcast content, boundary, or viewport changed")
+			return
+		if locale == "pt-BR":
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Geodesy FM · Professor Helena", "reflect GNSS signals",
+			"calibrated separation", "zero-velocity observation", "alone does not prove", false):
+		return
+	print("GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3")
+	if not await _focus_by_keyboard("Language"):
+		return
+	await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Facções fictícias de São Datum", "Sindicato do Marco Torto",

@@ -13,6 +13,16 @@ const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
 	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
 ]
+const HELENA_TOPIC := 10
+const HELENA_ARCHIVE = preload("res://campaign/geodesy_fm_original.json")
+const HELENA_BUTTON := [
+	["Read original broadcast", "Show field notes"],
+	["Ler programa original", "Mostrar notas de campo"],
+]
+const HELENA_NOTE := [
+	"Archive only. A red light alone does not prove a stop; the lever-arm line is not an error formula.",
+	"Apenas arquivo. O sinal vermelho não comprova uma parada; a fala sobre braço de alavanca não é uma fórmula de erro.",
+]
 const ORLA_TOPIC := 13
 const MARKS_TOPIC := 14
 const NEWS_TOPIC := 15
@@ -229,6 +239,7 @@ var _topic := 0
 var _language := 0
 var _forecast_step := -1
 var _timing_article := false
+var _helena_archive := false
 var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
@@ -295,6 +306,12 @@ func _present() -> void:
 		title = ["São Datum campaign voices", "Vozes da campanha de São Datum"][_language]
 		example = lines[0]
 		explanation = "%s\n\n%s" % [lines[1], lines[2]]
+	elif _topic == HELENA_TOPIC and _helena_archive:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var catalog: Dictionary = HELENA_ARCHIVE.data
+		title = "%s · %s" % [catalog.station[locale], catalog.host[locale]]
+		example = catalog.cues[0].text[locale]
+		explanation = "%s\n\n%s" % [catalog.cues[1].text[locale], catalog.cues[2].text[locale]]
 	elif _topic == ORLA_TOPIC:
 		var radio_locale: String = NEWS_LANGUAGES[_language]
 		var title_card: Dictionary = ORLA.data.programs[_orla_program]
@@ -328,6 +345,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
+	if _topic == HELENA_TOPIC and _helena_archive:
+		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
@@ -335,6 +354,11 @@ func _present() -> void:
 	if _topic == TIMING_TOPIC:
 		forecast.visible = true
 		forecast.text = TIMING_BUTTON[_language][int(_timing_article)]
+		result.hide()
+		return
+	if _topic == HELENA_TOPIC:
+		forecast.visible = true
+		forecast.text = HELENA_BUTTON[_language][int(_helena_archive)]
 		result.hide()
 		return
 	if _topic == ORLA_TOPIC:
@@ -445,6 +469,8 @@ func _forecast_advance() -> void:
 		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
 	elif _topic == TIMING_TOPIC:
 		_timing_article = not _timing_article
+	elif _topic == HELENA_TOPIC:
+		_helena_archive = not _helena_archive
 	elif _topic == ORLA_TOPIC:
 		_orla_program = posmod(_orla_program + 1, ORLA.data.programs.size())
 	_present()
