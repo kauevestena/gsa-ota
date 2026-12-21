@@ -84,7 +84,7 @@ func _restore_phase() -> bool:
 	print("GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS")
 	if not _verify_display_worker_boundary():
 		return false
-	if not _verify_gallery_decode_memo() or not _verify_offload_pinned_prefix():
+	if not _verify_gallery_decode_memo() or not _verify_two_copy_memo() or not _verify_offload_pinned_prefix():
 		return false
 	if not _cpu_affinity_gate():
 		push_error("Linux CPU affinity would start duplicate work on a single core")
@@ -303,6 +303,71 @@ func _verify_offload_pinned_prefix() -> bool:
 			or FileAccess.get_file_as_bytes(archive) != damaged:
 		return false
 	print("GSA_OTA_HIST01_OFFLOAD_BYTE_PREFIX_PASS 10")
+	return true
+
+
+func _verify_two_copy_memo() -> bool:
+	var folder := FIXTURE + "/two-copy-vault"
+	var memo := Store.GalleryDecodeMemo.new()
+	var copies := []
+	for i in 3:
+		if Store.offload(_fixture(31 + i), folder).status != "protected":
+			return false
+		var baseline := Store.load_slot(i + 1, folder, true)
+		if baseline.status != "verified":
+			return false
+		copies.append(baseline)
+	var first := Store.load_slot(1, folder, true, memo)
+	var second := Store.load_slot(2, folder, true, memo)
+	if first.status != "verified" or second.status != "verified" \
+			or memo._for_copy(first.digest, 2).size() != 2 \
+			or memo._for_copy(second.digest, 2).size() != 2 \
+			or not memo._for_copy(first.digest, 1).is_empty():
+		return false
+	for i in [0, 1, 0]:
+		var view := Store.load_slot(i + 1, folder, true, memo)
+		if view.status != "verified" or view.records != copies[i].records \
+				or view.digest != copies[i].digest or view.first_image == null \
+				or view.first_image.get_data() != copies[i].first_image.get_data():
+			return false
+	var third := Store.load_slot(3, folder, true, memo)
+	if third.status != "verified" or not memo._for_copy(second.digest, 2).is_empty() \
+			or memo._for_copy(first.digest, 2).size() != 2 \
+			or memo._for_copy(third.digest, 2).size() != 2:
+		return false
+	var prior_path := folder + ("/batch-01/raw-%s.bin" % first.digest)
+	var raw := FileAccess.get_file_as_bytes(prior_path)
+	var shortened := raw.slice(0, raw.size() - 1)
+	if raw.is_empty() or not _put_bytes(prior_path, shortened):
+		return false
+	var unavailable := Store.load_slot(1, folder, true, memo)
+	if unavailable.status != "corrupt" or unavailable.has("first_image") \
+			or FileAccess.get_file_as_bytes(prior_path) != shortened:
+		return false
+	# Test the memo's retention quota independently of archive validation.
+	memo.clear()
+	var half := PackedByteArray()
+	half.resize(Store.GalleryDecodeMemo.LIMIT / 2)
+	var beyond := half.duplicate()
+	beyond.append(0)
+	memo._remember("left-budget", [{"png": half}])
+	memo._remember("right-budget", [{"png": half}])
+	if memo._current_size + memo._earlier_size != Store.GalleryDecodeMemo.LIMIT:
+		return false
+	memo._remember("right-budget", [{"png": beyond}])
+	if memo._current_size != beyond.size() or not memo._for_copy("left-budget", 1).is_empty():
+		return false
+	memo._remember("right-half", [{"png": half}])
+	memo._remember("second-half", [{"png": half}])
+	if memo._current_size + memo._earlier_size != Store.GalleryDecodeMemo.LIMIT:
+		return false
+	memo._remember("over-budget", [{"png": beyond}])
+	if memo._earlier_size != 0 or not memo._for_copy("second-half", 1).is_empty():
+		return false
+	memo.clear()
+	if not memo._for_copy("over-budget", 1).is_empty() or not memo._for_copy("right-half", 1).is_empty():
+		return false
+	print("GSA_OTA_HIST01_TWO_COPY_DECODE_MEMO_PASS")
 	return true
 
 
