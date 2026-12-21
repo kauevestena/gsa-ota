@@ -42,6 +42,9 @@ grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 run landmark-occupation-drill.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/landmark_occupation_drill_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_LANDMARK_DRILL_PASS 9' "$evidence/landmark-occupation-drill.log"
 grep -Fxq GSA_OTA_LANDMARK_DRILL_KEYBOARD_PASS "$evidence/landmark-occupation-drill.log"
+run golden-egg-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/golden_egg_practice_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_GOLDEN_EGG_REPLAY_PASS 10' "$evidence/golden-egg-practice.log"
+grep -Fxq GSA_OTA_GOLDEN_EGG_PRACTICE_KEYBOARD_PASS "$evidence/golden-egg-practice.log"
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
