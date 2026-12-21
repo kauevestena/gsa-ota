@@ -7,7 +7,22 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
-const FLEET_TOPIC := 12
+const CITY_DETOUR_TOPIC := 12
+const FLEET_TOPIC := 13
+const Detours = preload("res://science/city_detour_reference.gd")
+const CITY_ROUTE_ROWS := [0, 2, 3]
+const CITY_TEXT := [
+	["Try the next closure",
+		"Main lane closed: the bypass connects both ends. Maximum event time in this example: %d physical seconds.",
+		"Only bridge closed: no detour. The event is refused.",
+		"An earlier event closed the main lane. Closing the bypass too leaves no route.",
+		"At %d s the marathon has ended, but the lane stays closed until the Trio ends at %d s."],
+	["Testar a próxima interdição",
+		"Via principal fechada: o desvio liga as duas pontas. Neste exemplo, o evento dura no máximo %d segundos reais.",
+		"Única ponte fechada: não há desvio. O evento é recusado.",
+		"Um evento anterior fechou a via principal. Fechar também o desvio deixa o trajeto sem saída.",
+		"Aos %d s, a maratona já acabou, mas a via fica fechada até o trio terminar aos %d s."],
+]
 const FLEET_CATALOG = preload("res://campaign/fleet_cosmetic_catalog.json")
 const FLEET_GROUPS := ["paint", "sticker", "horn"]
 const FLEET_GROUP_NAMES := [["Paints", "Stickers", "Horns"], ["Pinturas", "Adesivos", "Buzinas"]]
@@ -118,6 +133,9 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["City events and detours",
+			"Trio Elétrico, a street marathon and a pigeon flock can interrupt a route. Keep an open path for the survey.",
+			"These are prepared examples. They do not start an event, close a road, or plan an actual mission."],
 		["Original fleet catalog", "",
 			"Original reference prices only. Nothing to buy or equip here. Paints, stickers and horns do not change survey results."],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
@@ -159,6 +177,9 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["Eventos e desvios na cidade",
+			"Trio elétrico, maratona e bando de pombos podem interromper o caminho. Mantenha um trajeto livre para o levantamento.",
+			"São exemplos preparados. Não iniciam eventos, não fecham ruas nem planejam uma missão real."],
 		["Catálogo original da frota", "",
 			"Preços de referência. Aqui não se compra nem se equipa nada. Pinturas, adesivos e buzinas não alteram o levantamento."],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
@@ -171,6 +192,7 @@ var _language := 0
 var _forecast_step := -1
 var _parallax_step := -1
 var _sidewalk_step := -1
+var _city_step := -1
 
 
 func _ready() -> void:
@@ -230,6 +252,13 @@ func _present() -> void:
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
+	if _topic == CITY_DETOUR_TOPIC:
+		forecast.visible = true
+		forecast.text = CITY_TEXT[_language][0]
+		result.visible = _city_step >= 0
+		if result.visible:
+			result.text = _city_detour_result()
+		return
 	forecast.visible = _topic == RAIN_TOPIC or practice or sidewalk
 	var step := _parallax_step if practice else (_sidewalk_step if sidewalk else _forecast_step)
 	result.visible = forecast.visible and step >= 0
@@ -264,6 +293,26 @@ func _present() -> void:
 		result.text = LESSON_TEXT[_language][index] % clock
 
 
+func _city_detour_result() -> String:
+	var cases: Dictionary = Detours.CASES.data
+	var words: Array = CITY_TEXT[_language]
+	if _city_step < CITY_ROUTE_ROWS.size():
+		var choice: Dictionary = cases.route_cases[CITY_ROUTE_ROWS[_city_step]]
+		var route := Detours.candidate(cases.directed_segments, choice)
+		if _city_step == 0 and not route.is_empty():
+			return words[1] % int(route.duration_s)
+		if _city_step > 0 and route.is_empty():
+			return words[_city_step + 1]
+	else:
+		var overlap: Dictionary = cases.timing_cases[2]
+		var elapsed := float(overlap.elapsed_s)
+		var release := Detours.CAP_SECONDS
+		if Detours.after(overlap.events, elapsed).closures.size() == 1 and \
+				Detours.after(overlap.events, release).closures.is_empty():
+			return words[4] % [int(elapsed), int(release)]
+	return "Example unavailable" if _language == 0 else "Exemplo indisponível"
+
+
 func _fleet_catalog_lines() -> String:
 	var catalog: Dictionary = FLEET_CATALOG.data
 	var lines := PackedStringArray()
@@ -295,6 +344,8 @@ func _forecast_advance() -> void:
 		_sidewalk_step = posmod(_sidewalk_step + 1, SIDEWALK_CASES.size())
 	elif _topic == RAIN_TOPIC:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
+	elif _topic == CITY_DETOUR_TOPIC:
+		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
 	_present()
 
 

@@ -57,6 +57,11 @@ grep -Fxq 'GSA_OTA_ORIGINAL_BLOOPER_ALBUM_PASS 11' "$evidence/blooper-album.log"
 # Exact shared catalog b789ddd870ea7934ca2637ae5c02741aa41a69dc at shared 5711a58bf613cb01d9ba5a199e0f450fca9c55d2.
 printf '%s  %s\n' ee245c72a49fdd24b52bbd6ea3ae4693bc29292e6079fecf571c9c19980a1eb2 \
   "$root/game/campaign/fleet_cosmetic_catalog.json" | sha256sum -c -
+# Canonical Game Spec SHA: 70e496c653240e20b33fd13c4fe04667abf71e1c. No evidence image output.
+printf '%s  %s\n' 18fb13764001a83591da408db673519e792949cbe79e1415acab622ee2f0d0ef \
+  "$root/game/campaign/city_detour_cases.json" | sha256sum -c -
+run city-detour-reference.log "$godot" --headless --path "$root/game" --script res://tests/city_detour_reference_smoke.gd
+grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detour-reference.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"
@@ -65,6 +70,7 @@ grep -Fxq "GSA_OTA_GEOPEDIA_FACTIONS_PASS 5" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd

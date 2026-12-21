@@ -1,0 +1,253 @@
+{
+  "version": "0.1.0",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "directed_segments": {
+    "seg_entry": [
+      "seg_main",
+      "seg_detour_in"
+    ],
+    "seg_main": [
+      "seg_unique_bridge"
+    ],
+    "seg_detour_in": [
+      "seg_detour_out"
+    ],
+    "seg_detour_out": [
+      "seg_unique_bridge"
+    ],
+    "seg_unique_bridge": [
+      "seg_loop_back"
+    ],
+    "seg_loop_back": [
+      "seg_entry"
+    ]
+  },
+  "route_cases": [
+    {
+      "id": "trio-signposted-bypass",
+      "kind": "trio-eletrico",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_main"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 180,
+      "expected_route": [
+        "seg_entry",
+        "seg_detour_in",
+        "seg_detour_out",
+        "seg_unique_bridge",
+        "seg_loop_back"
+      ],
+      "warning_lead_s": 15,
+      "expected_duration_s": 120
+    },
+    {
+      "id": "pigeons-on-alternate-lane",
+      "kind": "pigeon-flock",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_detour_out"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 60,
+      "expected_route": [
+        "seg_entry",
+        "seg_main",
+        "seg_unique_bridge",
+        "seg_loop_back"
+      ],
+      "warning_lead_s": 15,
+      "expected_duration_s": 60
+    },
+    {
+      "id": "marathon-removes-only-bridge",
+      "kind": "street-marathon",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_unique_bridge"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 90,
+      "expected_route": null,
+      "warning_lead_s": null,
+      "expected_duration_s": null
+    },
+    {
+      "id": "combined-closures-cut-both-lanes",
+      "kind": "street-marathon",
+      "active_closures": [
+        "seg_main"
+      ],
+      "proposed_closures": [
+        "seg_detour_out"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 90,
+      "expected_route": null,
+      "warning_lead_s": null,
+      "expected_duration_s": null
+    },
+    {
+      "id": "entry-closed",
+      "kind": "trio-eletrico",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_entry"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 180,
+      "expected_route": null,
+      "warning_lead_s": null,
+      "expected_duration_s": null
+    },
+    {
+      "id": "goal-closed",
+      "kind": "pigeon-flock",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_loop_back"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_loop_back",
+      "requested_duration_s": 60,
+      "expected_route": null,
+      "warning_lead_s": null,
+      "expected_duration_s": null
+    },
+    {
+      "id": "already-at-an-open-destination",
+      "kind": "trio-eletrico",
+      "active_closures": [],
+      "proposed_closures": [
+        "seg_main"
+      ],
+      "entry": "seg_entry",
+      "destination": "seg_entry",
+      "requested_duration_s": 35,
+      "expected_route": [
+        "seg_entry"
+      ],
+      "warning_lead_s": 15,
+      "expected_duration_s": 35
+    }
+  ],
+  "timing_cases": [
+    {
+      "id": "just-before-cap",
+      "events": [
+        {
+          "id": "trio",
+          "duration_s": 120,
+          "closed": [
+            "seg_main"
+          ]
+        }
+      ],
+      "elapsed_s": 119.75,
+      "expected_active": [
+        "trio"
+      ],
+      "expected_closures": [
+        "seg_main"
+      ]
+    },
+    {
+      "id": "exact-cap",
+      "events": [
+        {
+          "id": "trio",
+          "duration_s": 120,
+          "closed": [
+            "seg_main"
+          ]
+        }
+      ],
+      "elapsed_s": 120,
+      "expected_active": [],
+      "expected_closures": []
+    },
+    {
+      "id": "same-segment-still-closed",
+      "events": [
+        {
+          "id": "trio",
+          "duration_s": 120,
+          "closed": [
+            "seg_main"
+          ]
+        },
+        {
+          "id": "marathon",
+          "duration_s": 90,
+          "closed": [
+            "seg_main"
+          ]
+        }
+      ],
+      "elapsed_s": 90,
+      "expected_active": [
+        "trio"
+      ],
+      "expected_closures": [
+        "seg_main"
+      ]
+    },
+    {
+      "id": "all-expired",
+      "events": [
+        {
+          "id": "trio",
+          "duration_s": 120,
+          "closed": [
+            "seg_main"
+          ]
+        },
+        {
+          "id": "marathon",
+          "duration_s": 90,
+          "closed": [
+            "seg_main"
+          ]
+        }
+      ],
+      "elapsed_s": 121,
+      "expected_active": [],
+      "expected_closures": []
+    }
+  ],
+  "calm_cases": [
+    {
+      "id": "ordinary",
+      "calm_contract": false,
+      "calm_city": false,
+      "elapsed_s": 21,
+      "spectacle_only": false,
+      "threat": true,
+      "hostile_stress": true
+    },
+    {
+      "id": "calm-contract",
+      "calm_contract": true,
+      "calm_city": false,
+      "elapsed_s": 21,
+      "spectacle_only": true,
+      "threat": false,
+      "hostile_stress": false
+    },
+    {
+      "id": "active-event-switch-to-calm",
+      "calm_contract": false,
+      "calm_city": true,
+      "elapsed_s": 21,
+      "spectacle_only": true,
+      "threat": false,
+      "hostile_stress": false
+    }
+  ]
+}
