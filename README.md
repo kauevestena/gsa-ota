@@ -10,6 +10,8 @@ The [original Gimbalina recovery fixture](https://github.com/kauevestena/gsa-spe
 
 The [original Blooper Album fixture](https://github.com/kauevestena/gsa-spec/blob/33e3fdad2a1bc8e9ef3c85b55e04f721f4246d74/specs/blooper-album.md) compares eleven prepared membership and replacement cases. It uses only IDs of already-masked thumbnails and does not capture, save or export images.
 
+In **Story briefing**, choose **Commerce Street dialogue** for the [original City Hall commission](https://github.com/kauevestena/gsa-spec/blob/27203b7909239229b739f7b14f62b4d6f57eaa9e/fixtures/hist-01-original-voices/0.1.0/catalog.json). Three lines in English and Portuguese cover the job, handcart setup and independent checks. This archive does not report inspection or delivery outcomes, write saves or change the Scout exercise.
+
 ## First runnable build
 
 When you switch between two recently viewed protected photo copies, the Office can reuse successful PNG decode results for unchanged bytes. Each copy is still read and checked, the displayed original is decoded again, and the two entries share a 4 MiB limit. This never changes the photographs, masks, or review status.

@@ -14,6 +14,7 @@ func _ready() -> void:
 	_back.pressed.connect(_leave)
 	$Center/Content/Recon.pressed.connect(_open_recon)
 	$Center/Content/ControlLesson.pressed.connect(_open_control_lesson)
+	$Center/Content/StoryExamples/FacadeDialogue.pressed.connect(_open_facade_dialogue)
 	$Center/Content/ReferenceOptions/RegionalNotes.pressed.connect(_open_regional_notes)
 	$Center/Content/ReferenceOptions/UniversityOffers.pressed.connect(_open_university_offers)
 	$Center/Content/ReferenceOptions/ProjectionCards.pressed.connect(_open_projection_cards)
@@ -68,6 +69,10 @@ func _open_recon() -> void:
 
 func _open_control_lesson() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_01_control_lesson.tscn")
+
+
+func _open_facade_dialogue() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_01_original_briefing.tscn")
 
 
 func _open_regional_notes() -> void:
