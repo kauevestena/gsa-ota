@@ -19,15 +19,29 @@ static var _prepared_font := false
 
 
 class CoverageGlyphPreparation extends Node:
+	const EMPTY_ROW := "A □□□□  B □□□□  C □□□□  ·  0/12 m²  ·  RMSE —  ·  0 Coords"
+	class Prepared extends RefCounted:
+		var seed: Dictionary = {}
+
 	var _font: Font
 	var _task := -1
+	var _target: WeakRef
+	var _prepared := Prepared.new()
+	var _locale: String
+	var _server_id := 0
+	var _font_changed := false
 
-	func _init(font: Font) -> void:
+	func _init(font: Font, coverage: Label) -> void:
 		_font = font
+		_target = weakref(coverage)
+		_locale = TranslationServer.get_locale()
 
 	func _ready() -> void:
 		var ts := TextServerManager.get_primary_interface()
-		_task = WorkerThreadPool.add_task(_shape_symbols.bind(ts, _font.get_rids()), false,
+		_server_id = ts.get_instance_id()
+		_font.changed.connect(_note_font_change)
+		var stock_shape := (_locale == "en" or _locale.begins_with("en_")) and _font.get_opentype_features().is_empty()
+		_task = WorkerThreadPool.add_task(_shape_symbols.bind(ts, _font.get_rids(), _prepared, stock_shape), false,
 			"Prepare Depot survey coverage symbols")
 		if _task < 0:
 			queue_free()
@@ -36,15 +50,46 @@ class CoverageGlyphPreparation extends Node:
 		if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
+			var target: Variant = _target.get_ref()
+			var font: Font = ThemeDB.get_default_theme().get_font("font", "Label")
+			if target != null and not _font_changed and font == _font \
+					and _locale == TranslationServer.get_locale() \
+					and _server_id == TextServerManager.get_primary_interface().get_instance_id() \
+					and not _prepared.seed.is_empty():
+				target.accept_prepared(EMPTY_ROW, _font, _prepared.seed)
 			queue_free()
 
-	static func _shape_symbols(ts: TextServer, fonts: Array[RID]) -> void:
+	func _note_font_change() -> void:
+		_font_changed = true
+
+	static func _shape_symbols(ts: TextServer, fonts: Array[RID], prepared: Prepared, prepare_full_row: bool) -> void:
 		# Keep the font resource alive on the main thread in the owning node.
 		# Only the TextServer and this private shaping RID are used here.
-		var rid := ts.create_shaped_text(TextServer.DIRECTION_LTR)
-		if ts.shaped_text_add_string(rid, "□■", fonts, FONT_SIZE):
-			ts.shaped_text_get_size(rid)
-		ts.free_rid(rid)
+		var row := ts.create_shaped_text(TextServer.DIRECTION_LTR)
+		# The trailing filled square keeps the original glyph warmup
+		# without taking a second shaping pass on the boarding worker.
+		var warm := EMPTY_ROW + " ■" if prepare_full_row else "□■"
+		if ts.shaped_text_add_string(row, warm, fonts, FONT_SIZE):
+			ts.shaped_text_get_size(row)
+			if not prepare_full_row:
+				ts.free_rid(row)
+				return
+			var seed := {}
+			var start := 0
+			for part: String in [EMPTY_ROW.substr(0, 8), EMPTY_ROW.substr(8, 8), EMPTY_ROW.substr(16, 6), EMPTY_ROW.substr(22)]:
+				var slice := ts.shaped_text_substr(row, start, part.length())
+				if not slice.is_valid():
+					seed.clear()
+					break
+				var entry := CoverageLine._read_shaped(ts, slice)
+				ts.free_rid(slice)
+				if entry[0].is_empty():
+					seed.clear()
+					break
+				seed[part] = entry
+				start += part.length()
+			prepared.seed = seed
+		ts.free_rid(row)
 
 
 class CoverageLine extends Label:
@@ -272,6 +317,13 @@ class CoverageLine extends Label:
 				if rid.is_valid() and rid not in _resume_seed_rids:
 					_resume_seed_rids.append(rid)
 
+	func accept_prepared(message: String, font: Font, prepared: Dictionary) -> void:
+		# The weak target must still be alive, and a prompt opened while the
+		# worker ran has already used the normal synchronous path.
+		if not _pieces.is_empty() or not _resume_seed.is_empty():
+			return
+		_remember_seed(message, font, TextServerManager.get_primary_interface(), prepared)
+
 	func reset() -> void:
 		_font = null
 		_last_row = ""
@@ -287,7 +339,7 @@ class CoverageLine extends Label:
 		line.add_string(text, font, FONT_SIZE)
 		return line
 
-	func _read_shaped(server: TextServer, rid: RID) -> Array:
+	static func _read_shaped(server: TextServer, rid: RID) -> Array:
 		var glyphs := server.shaped_text_get_glyphs(rid)
 		var width := 0.0
 		for glyph: Dictionary in glyphs:
@@ -351,7 +403,7 @@ func prepare_coverage_font() -> void:
 			or line.get_theme_color("font_shadow_color").a != 0.0:
 		return
 	_prepared_font = true
-	get_tree().root.add_child.call_deferred(CoverageGlyphPreparation.new(font))
+	get_tree().root.add_child.call_deferred(CoverageGlyphPreparation.new(font, _coverage))
 
 
 func show_status(message: String) -> void:

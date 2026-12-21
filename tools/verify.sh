@@ -108,6 +108,11 @@ grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_HIST03_ORIGINAL_BRIEF_PASS 8" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
+mkdir -p "$runtime/empty-prompt"
+touch "$runtime/empty-prompt/.ota-depot-test-marker"
+run survey-first-prompt-preflight.log env XDG_DATA_HOME="$runtime/empty-prompt" GSA_OTA_TEST_DATA="$runtime/empty-prompt" \
+  "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_empty_prompt_render_smoke.gd -- --preflight-only
+grep -Fxq 'GSA_OTA_HUD_FIRST_PROMPT_PREFLIGHT_PASS 2' "$evidence/survey-first-prompt-preflight.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd
 grep -Fxq GSA_OTA_STREET_DISPLAY_SETTINGS_PASS "$evidence/street-display-settings.log"
 run park-sprint-head.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_head_smoke.gd
