@@ -193,7 +193,7 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
 	# Only the gallery and a fresh offload can request workers.
 	# Other independent reads retain the single-decoder path.
-	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
+	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 4 \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
 	var candidates: Array[PackedByteArray] = []
 	for i in records.size():
