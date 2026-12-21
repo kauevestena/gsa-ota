@@ -105,6 +105,11 @@ func _initialize() -> void:
 		_fail("The rear wiper must stay in the lower glass of the parked wagon only")
 		return
 	print("GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4")
+	if not _parked_wagon_front_wipers(rows[depot], [4,4]) or not _parked_wagon_front_wipers(
+			Art.new()._surface_arrays(depot[0], depot[1], false), [0,0]):
+		_fail("The paired parked-variant wipers must stay low on the front glass")
+		return
+	print("GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -118,6 +123,33 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _parked_wagon_front_wipers(arrays: Array, expected: Array) -> bool:
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normal: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var halves := [0,0]
+	for triangle in range(0,indices.size(),3):
+		var matches := 0
+		var horizontal := 0.0
+		for corner in 3:
+			var index := indices[triangle + corner]
+			var point := vertices[index]
+			if point.y < .29 or point.y > .42 or absf(point.x) > .59 or normal[index].z > -.60:
+				continue
+			var plane := lerpf(-1.08,-.58,inverse_lerp(.274,.717,point.y))
+			var distance := plane - point.z
+			if distance < .0065 or distance > .0115:
+				continue
+			if not colors[index].is_equal_approx(Color("#424740")) and not colors[index].is_equal_approx(Color("#252b26")):
+				continue
+			matches += 1
+			horizontal += point.x
+		if matches == 3:
+			halves[0 if horizontal < 0.0 else 1] += 1
+	return halves == expected
 
 
 func _compact_roof_press_paint(arrays: Array, body: Color) -> bool:
@@ -439,7 +471,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
