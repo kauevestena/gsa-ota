@@ -717,6 +717,15 @@ jobs:
           persist-credentials: false
       - name: Match the original card unlock fixture byte for byte
         run: cmp game/campaign/projection_card_unlock_cases.json shared-projection-card-unlocks/fixtures/projection-card-unlock/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: ae459228f2c90344ae68d5d858d4612293832c7d
+          path: shared-gimbalina-recovery
+          sparse-checkout: fixtures/gimbalina-recovery
+          persist-credentials: false
+      - name: Match the original Gimbalina recovery fixture byte for byte
+        run: cmp game/campaign/gimbalina_recovery_cases.json shared-gimbalina-recovery/fixtures/gimbalina-recovery/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4

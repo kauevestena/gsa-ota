@@ -1,0 +1,326 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_prepared_gimbalina_recovery",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "rules": {
+    "startle_delta": {
+      "horn": 10,
+      "pothole": 15,
+      "dog": 20,
+      "fireworks": 25
+    },
+    "maximum_stress": 100,
+    "rest_per_s": 5,
+    "corn_points": 30,
+    "cooldown_s": 10,
+    "escape_hold_s": 5,
+    "epsilon": 1e-09
+  },
+  "cases": [
+    {
+      "id": "ordinary-rest-and-corn",
+      "initial": {
+        "stress": 0,
+        "cooldown_s": 0,
+        "max_hold_s": 0,
+        "fled": false,
+        "retreat_count": 0,
+        "injured": false
+      },
+      "steps": [
+        {
+          "id": "horn",
+          "op": "startle",
+          "kind": "horn",
+          "expected": {
+            "stress": 10,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "pothole",
+          "op": "startle",
+          "kind": "pothole",
+          "expected": {
+            "stress": 25,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "dog",
+          "op": "startle",
+          "kind": "dog",
+          "expected": {
+            "stress": 45,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "fireworks",
+          "op": "startle",
+          "kind": "fireworks",
+          "expected": {
+            "stress": 70,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "first-corn",
+          "op": "corn",
+          "expected": {
+            "stress": 40,
+            "cooldown_s": 10,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false,
+            "fed": true
+          }
+        },
+        {
+          "id": "second-corn-blocked",
+          "op": "corn",
+          "expected": {
+            "stress": 40,
+            "cooldown_s": 10,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false,
+            "fed": false
+          }
+        },
+        {
+          "id": "moving-counts-toward-cooldown",
+          "op": "tick",
+          "elapsed_s": 9.75,
+          "resting": false,
+          "expected": {
+            "stress": 40,
+            "cooldown_s": 0.25,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "still-in-cooldown",
+          "op": "corn",
+          "expected": {
+            "stress": 40,
+            "cooldown_s": 0.25,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false,
+            "fed": false
+          }
+        },
+        {
+          "id": "exact-cooldown-boundary",
+          "op": "tick",
+          "elapsed_s": 0.25,
+          "resting": false,
+          "expected": {
+            "stress": 40,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "second-corn-after-cooldown",
+          "op": "corn",
+          "expected": {
+            "stress": 10,
+            "cooldown_s": 10,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false,
+            "fed": true
+          }
+        },
+        {
+          "id": "rest-clears-ten-stress",
+          "op": "tick",
+          "elapsed_s": 2,
+          "resting": true,
+          "expected": {
+            "stress": 0,
+            "cooldown_s": 8,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        }
+      ]
+    },
+    {
+      "id": "interrupted-hold-and-safe-return",
+      "initial": {
+        "stress": 100,
+        "cooldown_s": 0,
+        "max_hold_s": 0,
+        "fled": false,
+        "retreat_count": 0,
+        "injured": false
+      },
+      "steps": [
+        {
+          "id": "nearly-five",
+          "op": "tick",
+          "elapsed_s": 4.75,
+          "resting": false,
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 4.75,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "rest-interrupts-hold",
+          "op": "tick",
+          "elapsed_s": 0.25,
+          "resting": true,
+          "expected": {
+            "stress": 98.75,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "horn",
+          "op": "startle",
+          "kind": "horn",
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "fresh-hold-is-not-cumulative",
+          "op": "tick",
+          "elapsed_s": 4.75,
+          "resting": false,
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 4.75,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "reload-mid-hold",
+          "op": "restore",
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 4.75,
+            "fled": false,
+            "retreat_count": 0,
+            "injured": false
+          }
+        },
+        {
+          "id": "escape-at-exact-five",
+          "op": "tick",
+          "elapsed_s": 0.25,
+          "resting": false,
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 5,
+            "fled": true,
+            "retreat_count": 1,
+            "injured": false
+          }
+        },
+        {
+          "id": "blocked-corn-while-away",
+          "op": "corn",
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 5,
+            "fled": true,
+            "retreat_count": 1,
+            "injured": false,
+            "fed": false
+          }
+        },
+        {
+          "id": "more-time-does-not-return-or-recount",
+          "op": "tick",
+          "elapsed_s": 10,
+          "resting": true,
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 5,
+            "fled": true,
+            "retreat_count": 1,
+            "injured": false
+          }
+        },
+        {
+          "id": "startle-while-away-is-a-no-op",
+          "op": "startle",
+          "kind": "dog",
+          "expected": {
+            "stress": 100,
+            "cooldown_s": 0,
+            "max_hold_s": 5,
+            "fled": true,
+            "retreat_count": 1,
+            "injured": false
+          }
+        },
+        {
+          "id": "office-returns-unharmed-and-keeps-count",
+          "op": "office",
+          "expected": {
+            "stress": 0,
+            "cooldown_s": 0,
+            "max_hold_s": 0,
+            "fled": false,
+            "retreat_count": 1,
+            "injured": false
+          }
+        }
+      ]
+    }
+  ]
+}
