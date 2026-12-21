@@ -88,6 +88,8 @@ grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2" "$evidence/geopedia.log"
+printf '%s  %s\n' 2e27539fdbbd6bb8b98ee9437111d990aa9bc9f92a7ecabde7aeedb84065f243 "$root/game/campaign/dispatch_payphone.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2" "$evidence/geopedia.log"

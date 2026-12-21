@@ -204,7 +204,7 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	for locale: String in ["pt-BR", "en-US"]:
 		var station: String = NewsCatalog.data.station[locale]
-		if not await _tabs_to("Forecast", 4 if locale == "pt-BR" else 2):
+		if not await _focus_by_keyboard("Forecast"):
 			return
 		for number in 3:
 			var bulletin: Dictionary = NewsCatalog.data.bulletins[number]
@@ -220,7 +220,7 @@ func _run() -> void:
 			if number < 2 or locale == "en-US":
 				await _key(KEY_ENTER)
 		if locale == "pt-BR":
-			if not await _tabs_to("Language", 3):
+			if not await _focus_by_keyboard("Language"):
 				return
 			await _key(KEY_ENTER)
 			if not panel.get_node("Explanation").text.contains(NewsCatalog.data.bulletins[2].text["en-US"]):
@@ -229,12 +229,41 @@ func _run() -> void:
 			if not await _tabs_to("Forecast", 2):
 				return
 			await _key(KEY_ENTER)
-			if not await _tabs_to("Language", 3):
+			if not await _focus_by_keyboard("Language"):
 				return
-	if not await _tabs_to("Language", 3):
+	if not await _focus_by_keyboard("Language"):
 		return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Previous", 3):
+	var phone: Dictionary = preload("res://campaign/dispatch_payphone.json").data
+	if phone.id != "dispatch_payphone" or phone.scope != "original_procedural_dispatch_reference_only":
+		_fail("Expected only the original archived dispatch labels")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	for locale: String in ["pt-BR", "en-US"]:
+		var archive: Dictionary = phone.localized[locale]
+		if not await _check(panel, archive.speaker, archive.beacon, archive.prompt, archive.unavailable, "", false):
+			return
+		var note: Label = panel.get_node("Note")
+		var related: Button = panel.get_node("RelatedArticle")
+		var required_note := "não aceitam contratos" if locale == "pt-BR" else "do not accept contracts"
+		if panel.get_node("Forecast").visible or result.visible or not note.text.contains(required_note) \
+				or not root.get_visible_rect().grow(-12).encloses(related.get_global_rect()):
+			_fail("The original payphone text must not display a live offer or overflow")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	var first: Dictionary = NewsCatalog.data.bulletins[0]
+	if not await _check(panel, NewsCatalog.data.station["pt-BR"] + " · Locutor Lucas",
+			first.headline["pt-BR"], first.text["pt-BR"], "", "", false):
+		return
+	print("GSA_OTA_GEOPEDIA_DISPATCH_PAYPHONE_PASS 2")
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	var historical_entry: Dictionary = MarksCatalog.data.article
