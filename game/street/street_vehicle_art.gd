@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55280
-const FLEET_BANK_SHA256 := "71c31d7061ea3a533116493781b9457f998d6c1d48cb67c0b1002ccd7909deed"
+const FLEET_BANK_PACKED_SIZE := 55318
+const FLEET_BANK_SHA256 := "9ae01ab9a7f61c543e1aa4867d81dc7dbfaec9ae15dc0bf749144de3ad9dea10"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1292,8 +1292,19 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 	if not hatch and not wagon:
 		# A broad stamped surround ties the low sedan lenses and plate
 		# together without turning the inset into another lamp.
-		_flat_panel(-0.365, 0.365, -0.026, 0.111, rear + 0.001, Color("#414744"), Vector3.BACK)
-		_flat_panel(-0.365, 0.365, 0.111, 0.133, rear + 0.001, Color("#6b7268"), Vector3.BACK)
+		# Let the recess darken beneath its upper trim while the lower face
+		# catches light. Same panel corners, normals, material and face count.
+		var panel_z := rear + 0.001
+		var lower := Color("#484e48")
+		var tucked := Color("#303733")
+		var rim_edge := Color("#797e71")
+		var rim_under := Color("#515951")
+		_tinted_quad([Vector3(-0.365, -0.026, panel_z), Vector3(0.365, -0.026, panel_z),
+			Vector3(0.365, 0.111, panel_z), Vector3(-0.365, 0.111, panel_z)],
+			PackedColorArray([lower, lower, tucked, tucked]), Vector3.BACK)
+		_tinted_quad([Vector3(-0.365, 0.111, panel_z), Vector3(0.365, 0.111, panel_z),
+			Vector3(0.365, 0.133, panel_z), Vector3(-0.365, 0.133, panel_z)],
+			PackedColorArray([rim_under, rim_under, rim_edge, rim_edge]), Vector3.BACK)
 	if hatch and not delivery:
 		# A satin molded liftgate panel bridges the original tail lamps.
 		# It stays within the old rear edge and behind the plate and pull.
