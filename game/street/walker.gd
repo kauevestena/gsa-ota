@@ -81,6 +81,7 @@ var _blocked_yaw := 0.0
 var _turn_look := 0.0
 var _turn_chest := 0.0
 var _turn_look_suppressed := false
+var _private_walk_gaze_enabled := false
 var _wall_arm := Vector2.ZERO
 var _pace_recovery := 0.0
 var _pace_pose_strength := 0.0
@@ -413,6 +414,12 @@ func _physics_process(delta: float) -> void:
 		_turn_look_suppressed = false
 	else:
 		_show_turn_look(travel_heading, before_facing, moving and is_on_floor() and not is_on_wall(), delta)
+		# Presentation audition only: the eyes can remain with the old view
+		# for an instant while the hips react to the input immediately.
+		var step_yaw := angle_difference(before_facing, _avatar.rotation.y)
+		if _private_walk_gaze_enabled and _turn_look_suppressed and _walk_reverse_age > 0.0 and _walk_reverse_age < 0.09:
+			var draw_weight := 1.0 - smoothstep(delta, 0.09, _walk_reverse_age)
+			_avatar.look_sideways(-signf(step_yaw) * 0.10 * draw_weight)
 	# Let the neck compensate for relaxed side-to-side weight transfer.
 	# Leave sharp cuts, wall glances and the boarding pose authoritative.
 	if is_on_floor() and not is_on_wall():
