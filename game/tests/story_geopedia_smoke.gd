@@ -6,6 +6,7 @@ const MentorCatalog = preload("res://campaign/campaign_mentor_voices.json")
 const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
 const RackCatalog = preload("res://campaign/mount_revision_reference.json")
+const Hist03Voices = preload("res://campaign/hist03_original_voices.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
@@ -66,7 +67,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/19":
+	if panel.get_node("Heading").text != "Geopédia · 6/20":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -124,11 +125,43 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
+	var sidewalk_archive: Dictionary = Hist03Voices.data
+	if sidewalk_archive.scope != "original_dialogue_only" or sidewalk_archive.mission_id != "HIST-03" \
+			or sidewalk_archive.source.original_revision != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4" \
+			or sidewalk_archive.beats.size() != 5 or sidewalk_archive.beats[4].previewable:
+		_fail("Original sidewalk mission dialogue source or completion gate changed")
+		return
+	for locale: String in ["pt-BR", "en-US"]:
+		var pt := locale == "pt-BR"
+		var speakers := ["Inspetora Bia" if pt else "Inspector Bia", "Dona Clara",
+			"Engenheiro Arnaldo" if pt else "Engineer Arnaldo", "Inspetora Bia" if pt else "Inspector Bia"]
+		var lines := []
+		for i in 4:
+			lines.append("%s: %s" % [speakers[i], sidewalk_archive.beats[i].text[locale]])
+		var title := "HIST-03 · Calçada acessível" if pt else "HIST-03 · Accessible sidewalk"
+		if not await _check(panel, title, lines[0], lines[1], lines[2], lines[3], false):
+			return
+		var note: String = panel.get_node("Note").text
+		var body: String = panel.get_node("Example").text + "\n" + panel.get_node("Explanation").text
+		if body != "\n".join(lines) or body.contains(sidewalk_archive.beats[4].text[locale]) \
+				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Note").get_global_rect()) \
+				or panel.get_node("Heading").text != "Geopédia · 20/20" \
+				or panel.get_node("Forecast").visible or result.visible:
+			_fail("Original sidewalk briefing must fit without exposing its earned delivery or controls")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Previous"):
+		return
+	print("GSA_OTA_HIST03_ORIGINAL_BRIEF_PASS 8")
+	await _key(KEY_ENTER)
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 19/19" or panel.get_node("Forecast").visible or result.visible:
-		_fail("The fleet catalog must be the last read-only page")
+	if panel.get_node("Heading").text != "Geopédia · 19/20" or panel.get_node("Forecast").visible or result.visible:
+		_fail("The fleet catalog must remain the nineteenth read-only page")
 		return
 	if not await _tabs_to("Language", 2):
 		return
@@ -552,7 +585,7 @@ func _check(panel: Node, title: String, one: String, two: String, three := "", f
 			"Navigation/Previous", "Navigation/Next", "Navigation/Language"]:
 		var item: Control = panel.get_node(name)
 		if not root.get_visible_rect().grow(-12).encloses(item.get_global_rect()):
-			return _fail("Geopédia panel text or control outside viewport: " + name)
+			return _fail("Geopédia %s panel %s outside viewport: %s vs %s" % [title, name, item.get_global_rect(), root.get_visible_rect()])
 	var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
 	if allow_capture and not capture.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
