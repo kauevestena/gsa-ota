@@ -110,6 +110,11 @@ func _initialize() -> void:
 		_fail("The paired parked-variant wipers must stay low on the front glass")
 		return
 	print("GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8")
+	var touring := Art.new()._surface_arrays(depot[0], depot[1], false)
+	if not _parked_wagon_front_openings(rows[depot], touring):
+		_fail("The parked estate needs its wider front glass on the original thin planes")
+		return
+	print("GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3")
 	var custom := [Art.Style.WAGON, Color("#7e456c"), false]
 	if not _exact_fresh_car(custom, Art.new()._surface_arrays(custom[0], custom[1], custom[2])):
 		_fail("A custom finish did not use procedural geometry")
@@ -123,6 +128,43 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
+
+
+func _parked_wagon_front_openings(parked: Array, ordinary: Array) -> bool:
+	var narrow := _wagon_opening_edges(parked)
+	var before := _wagon_opening_edges(ordinary)
+	# Each wide point occurs on the same unaltered front and side planes.
+	# Positive deltas describe glass gained inside the original silhouette.
+	var gain := Vector3(narrow.x - before.x, before.y - narrow.y, before.z - narrow.z)
+	print("Parked estate front opening gains (mm): ", gain * 1000.0)
+	return gain.x > 0.039 and gain.x < 0.050 \
+		and gain.y > 0.032 and gain.y < 0.045 and is_equal_approx(gain.y, gain.z)
+
+
+func _wagon_opening_edges(arrays: Array) -> Vector3:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var coords: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var bounds := Vector3(0.0, INF, INF)
+	var front: Array[Vector2] = []
+	var sides: Array[Vector2] = []
+	for corner in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]:
+		front.append(Art.Glass.texcoord(Art.Glass.Pane.FRONT, corner))
+		sides.append(Art.Glass.texcoord(Art.Glass.Pane.SIDE_FRONT, corner))
+	for i in vertices.size():
+		var at := vertices[i]
+		if front.has(coords[i]) and normals[i].z < -0.60:
+			if not is_equal_approx(at.z, lerpf(-1.08, -0.58, inverse_lerp(0.274, 0.717, at.y))):
+				return Vector3.INF
+			bounds.x = maxf(bounds.x, absf(at.x))
+		elif sides.has(coords[i]) and absf(normals[i].x) > 0.90:
+			if not is_equal_approx(absf(at.x), lerpf(0.764, 0.610, inverse_lerp(0.274, 0.717, at.y))):
+				return Vector3.INF
+			if at.x < 0.0:
+				bounds.y = minf(bounds.y, at.z)
+			else:
+				bounds.z = minf(bounds.z, at.z)
+	return bounds
 
 
 func _parked_wagon_front_wipers(arrays: Array, expected: Array) -> bool:
