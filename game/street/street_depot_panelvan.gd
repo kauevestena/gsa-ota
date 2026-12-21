@@ -288,7 +288,15 @@ func _van_ends() -> void:
 		# on the body paint. Remain inside the stock bumper depth.
 		_flat_panel(side * 0.435, side * 0.720, -0.041, 0.137, -1.934,
 			Color("#353d36"), Vector3.FORWARD)
-		_flat_panel(side * 0.464, side * 0.690, -0.011, 0.105, -1.936, Color("#e5dcb8"), Vector3.FORWARD)
+		# A lighter upper glass edge and a shaded lower reflector make the
+		# sealed beam read as unlit glass. No new faces or material.
+		var x0 := side * 0.464
+		var x1 := side * 0.690
+		var low := Color("#a9a89a")
+		var high := Color("#eee5c4")
+		_tinted_quad([Vector3(x0, -0.011, -1.936), Vector3(x1, -0.011, -1.936),
+			Vector3(x1, 0.105, -1.936), Vector3(x0, 0.105, -1.936)],
+			PackedColorArray([low, low, high, high]), Vector3.FORWARD)
 		# Period upright lenses sit against the sealed cargo doors.
 		# Keep the original opaque batch and both flat lens faces.
 		_rear_door_strip(side * 0.605, side * 0.704, 0.272, 0.465, Color("#a84132"))
