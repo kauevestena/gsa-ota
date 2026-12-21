@@ -228,3 +228,5 @@ Keep the compact hatchback’s existing sealed beams pale at the top and slightl
 When the surveyor reverses direction at a relaxed walk, carry the free arms through the brief loss of the old support instead of snapping them both to neutral. Keep the head, steps, contact solve and ordinary cornering unchanged.
 
 When a fully relaxed walk reverses on level ground, let the surveyor’s chest rise over the released step instead of popping upright. Keep the waist attached to the original pelvis, and leave the shoes, gaze direction, camera, and straight or quarter-turn walk unchanged.
+
+Seat the compact hatchback’s rear-facing mirror glass behind its dark rubber edge. Keep both original mirror outlines, the other cars, and the one opaque body surface unchanged. The glass is painted, not a live reflection.

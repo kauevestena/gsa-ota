@@ -11,9 +11,10 @@ const BODY_NAMES := ["TrafficHatchback", "TrafficSedan"]
 const HATCH_CORNER_TRIANGLES := 4
 const HATCH_RELEASE_TRIANGLES := 4
 const HATCH_LIFTGATE_TRIANGLES := 2
+const HATCH_MIRROR_BEZEL_TRIANGLES := 16
 const SEDAN_FRONT_WIPER_TRIANGLES := 8
 const SEDAN_REAR_PRESS_RETURN_TRIANGLES := 4
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES,
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES,
 	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
@@ -45,7 +46,7 @@ func _run() -> void:
 		if not _verify_delivery_front_bumper() or not _verify_delivery_short_cab() or \
 				not _verify_delivery_roof_shoulder() or not _verify_delivery_bonnet_press():
 			return
-		if not _verify_sedan_beam_depth():
+		if not _verify_compact_mirror_glass() or not _verify_sedan_beam_depth():
 			return
 		if not _verify_delivery_front_lens_tones() or not _verify_delivery_arch_returns() or not _verify_sedan_arch_tints():
 			return
@@ -99,6 +100,41 @@ func _run() -> void:
 		return
 	print("GSA_OTA_TRAFFIC_ART_PASS")
 	quit()
+
+
+func _verify_compact_mirror_glass() -> bool:
+	var bank := VehicleArt._read_fleet_bank(VehicleArt.FLEET_BANK_PATH)
+	var key := [VehicleArt.Style.HATCHBACK, Color("#815c50"), false]
+	if not bank.has(key):
+		return _fail("No packed stock hatchback to check")
+	var arrays: Array = bank[key]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var bezels := [0, 0]
+	var glazing := [0, 0]
+	for at in range(0, indices.size(), 3):
+		var match_face := true
+		var glass := true
+		var rim := true
+		var side := int(positions[indices[at]].x > 0)
+		for corner in 3:
+			var index := indices[at + corner]
+			var p := positions[index]
+			match_face = match_face and (p.x > 0) == bool(side) and absf(p.x) >= 0.80699 \
+				and p.y >= 0.29899 and p.y <= 0.40501 and p.z >= -0.877 and p.z <= -0.855
+			var plane := lerpf(-0.856, -0.872, inverse_lerp(0.807, 0.950, absf(p.x)))
+			glass = glass and absf(plane - p.z - 0.003) < 0.00002 \
+				and (colors[index].is_equal_approx(Color("#556663")) or colors[index].is_equal_approx(Color("#a6b0a2")))
+			rim = rim and colors[index].is_equal_approx(Color("#363d38"))
+		if match_face and glass:
+			glazing[side] += 1
+		elif match_face and rim:
+			bezels[side] += 1
+	if glazing != [2, 2] or bezels != [8, 8]:
+		return _fail("Both compact mirrors need recessed glass and a continuous opaque bezel")
+	print("GSA_OTA_HATCH_MIRROR_GLASS_PASS 2")
+	return true
 
 
 func _capture_oncoming_van() -> bool:
@@ -1878,14 +1914,30 @@ func _verify_door_mirrors(body: MeshInstance3D, hatch: bool) -> bool:
 	for side: float in [-1.0, 1.0]:
 		var glass := AABB()
 		var hits := 0
+		var rim_corners := {}
 		for index in vertices.size():
 			var point := vertices[index]
 			if point.x * side < 0.806 or point.x * side > 0.951 or absf(point.z - mount_z) >= 0.04:
+				continue
+			if hatch:
+				# The bezel must retain the complete outline of the original mirror.
+				# The new inset glass and its two rear faces are checked separately.
+				var on_rear := absf(point.z - lerpf(-0.856, -0.872,
+					inverse_lerp(0.807, 0.950, absf(point.x)))) < 0.00002
+				if on_rear and colors[index].is_equal_approx(Color("#363d38")):
+					rim_corners[point] = true
 				continue
 			if not colors[index].is_equal_approx(Color("#69716b")) or normals[index].dot(Vector3.BACK) < 0.98:
 				continue
 			glass = AABB(point, Vector3.ZERO) if hits == 0 else glass.expand(point)
 			hits += 1
+		if hatch:
+			var expected := [Vector3(0.807 * side, 0.299, -0.856), Vector3(0.950 * side, 0.317, -0.872),
+				Vector3(0.950 * side, 0.388, -0.872), Vector3(0.807 * side, 0.405, -0.856)]
+			if rim_corners.size() != 4 or not expected.all(func(p: Vector3) -> bool:
+					return rim_corners.keys().any(func(q: Vector3) -> bool: return p.is_equal_approx(q))):
+				return _fail("The compact bezel moved from the four original rear corners")
+			continue
 		if hits < 4 or hits > 6 or glass.size.x < 0.12 or glass.size.y < 0.10:
 			return _fail("The traffic mirror lost a rear-facing lens at the front door: %d vertices, %s" % [hits, glass.size])
 	print("GSA_OTA_TRAFFIC_MIRRORS_PASS")
