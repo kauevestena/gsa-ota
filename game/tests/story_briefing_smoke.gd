@@ -4,6 +4,8 @@ extends SceneTree
 
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
+const FACADE_DIALOGUE := "res://campaign/hist_01_original_briefing.tscn"
+const FACADE_ARCHIVE = preload("res://campaign/hist01_original_voices.json")
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const SIGNS_BRIEFING := "res://campaign/hist_04_reference_briefing.tscn"
@@ -72,7 +74,7 @@ func _run() -> void:
 		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
 			_fail("Briefing button outside the viewport: %s" % button.name)
 			return
-		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia", "SignsBriefing", "GoldenEggPractice", "GimbalinaPractice"]:
+		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia", "SignsBriefing", "GoldenEggPractice", "GimbalinaPractice", "FacadeDialogue"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_TAB)
@@ -111,6 +113,8 @@ func _run() -> void:
 		_fail("Scout didn't return to briefing")
 		return
 	print("GSA_OTA_HIST01_CONTROL_LESSON_PASS")
+	if not await _verify_facade_dialogue():
+		return
 	if not await _verify_regional_notes():
 		return
 	if not await _verify_university_board():
@@ -324,6 +328,58 @@ func _offers_match(seed: int, loop: String, ids: String, eligible: bool) -> bool
 	return panel.get_node("Offer").text.begins_with("Example seed %d · Loop %s" % [seed, loop]) \
 		and panel.get_node("Targets").text == "Survey segments: " + ids \
 		and panel.get_node("Eligibility").text.contains("fits this platform's level") == eligible
+
+
+func _verify_facade_dialogue() -> bool:
+	var before := DirAccess.get_files_at("user://")
+	var folders := DirAccess.get_directories_at("user://")
+	var entry: Button = current_scene.get_node("Center/Content/StoryExamples/FacadeDialogue")
+	for step in 12:
+		if entry.has_focus():
+			break
+		await _tap(KEY_TAB)
+	if not entry.has_focus():
+		_fail("Keyboard cannot reach the Commerce Street transcript")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(FACADE_DIALOGUE):
+		_fail("Could not open the original Commerce Street dialogue")
+		return false
+	var card := current_scene.get_node("Center/Content")
+	var names := [["Dona Clara", "Dona Clara", "Engineer Arnaldo"],
+		["Dona Clara", "Dona Clara", "Engenheiro Arnaldo"]]
+	if not card.get_node("Back").has_focus():
+		_fail("The archive must start on Back")
+		return false
+	for lang in 2:
+		await process_frame
+		var locale := "en-US" if lang == 0 else "pt-BR"
+		var fields := ["Proposal", "Preparation", "Discovery"]
+		for i in fields.size():
+			var row: Dictionary = FACADE_ARCHIVE.data.beats[i]
+			if row.display_gate != "briefing" or card.get_node(fields[i]).text != "%s: %s" % [names[lang][i], row.text[locale]]:
+				_fail("Original dialogue differs in " + locale)
+				return false
+		for child: Control in card.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
+					or child is BaseButton and child.name not in ["Language", "Back"] \
+					or child is Label and (str(child.text).contains(FACADE_ARCHIVE.data.beats[3].text[locale]) \
+					or str(child.text).contains(FACADE_ARCHIVE.data.beats[4].text[locale])):
+				_fail("Archive does not fit or reports an unearned story event")
+				return false
+		if lang == 0:
+			await _tap(KEY_TAB)
+			if not card.get_node("Language").has_focus():
+				_fail("Language must be reachable by keyboard")
+				return false
+			await _tap(KEY_ENTER)
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus() \
+			or DirAccess.get_files_at("user://") != before or DirAccess.get_directories_at("user://") != folders:
+		_fail("Archive return must leave saves and Story focus unchanged")
+		return false
+	print("GSA_OTA_HIST01_ORIGINAL_BRIEF_PASS 8")
+	return true
 
 
 func _verify_regional_notes() -> bool:
