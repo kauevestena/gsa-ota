@@ -66,6 +66,8 @@ printf '%s  %s\n' '430ca0253b64ee5842364d07e94379232c61fc5849cdae587712f4b6c9a65
   "$root/game/campaign/historical_geodesy_reference.json" | sha256sum -c -
 printf '%s  %s\n' '1000a7ed0ecc64366e7db5b8013ee280f47fb4eb494f4f3198c439c1e7179644' \
   "$root/game/campaign/orla_tropica_radio.json" | sha256sum -c -
+printf '%s  %s\n' 'd3b1dd70bca08655ea0133b5f40e722ac3f1219ea9ecbbb095cd446f903cfb8c' \
+  "$root/game/campaign/geopedia_time_sync.json" | sha256sum -c -
 run city-detour-reference.log "$godot" --headless --path "$root/game" --script res://tests/city_detour_reference_smoke.gd
 grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detour-reference.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
@@ -80,6 +82,7 @@ grep -Fxq "GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd
