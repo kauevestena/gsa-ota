@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 63113
-const TORSO_BANK_SHA256 := "92c344a620d50bb766202b34723bd2b6b9b40ca36828ac21c7960b07276f5946"
+const TORSO_BANK_PACKED_SIZE := 63365
+const TORSO_BANK_SHA256 := "4470f2f787fd086bf11cbc03d4c012a82143c31017f2f237a8457115a31c000c"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -749,8 +749,23 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 	_block(img, 13, 64, 22, 3, tape)
 	for x in [60, 83]:
 		_block(img, x, 27, 2, 35, tape)
-	_block(img, 71, 35, 2, 50, binding)
-	_block(img, 72, 36, 1, 8, stitch)
+	# A garment facing around the zip is wider than the seam itself.
+	# Narrow it between the pocket edges, then let it fold toward the
+	# hem. The worn fastener has a short pull, not a full-length shine.
+	for y in range(35, 85):
+		var width := 1.6 + 2.0 * smoothstep(51.0, 61.0, y)
+		var fold := (1.0 - smoothstep(72.0, 84.0, y)) * 0.20
+		for x in range(68, 77):
+			var offset := float(x) + 0.5 - (72.0 + fold)
+			var mask := 1.0 - smoothstep(width - 0.8, width + 0.6, absf(offset))
+			var edge := smoothstep(0.5, 2.9, absf(offset))
+			var lining := binding.lerp(canvas, (0.14 if offset > 0.0 else 0.48) + 0.22 * edge)
+			var stitch_hue := stitch.lerp(binding, 0.43)
+			if absf(offset) < 0.78:
+				lining = binding.lerp(stitch_hue, 0.29 if y % 3 == 0 else 0.10)
+			img.set_pixel(x, y, img.get_pixel(x, y).lerp(lining, mask))
+	_block(img, 71, 38, 2, 4, binding.darkened(0.10))
+	_block(img, 72, 38, 1, 3, Color("#b2a585"))
 	for pocket: Vector4 in FIELD_POCKETS:
 		if pocket.x == 24.0:
 			_field_notebook_pouch(img, pocket, canvas, binding, stitch)

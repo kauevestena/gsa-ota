@@ -30,6 +30,18 @@ func _initialize() -> void:
 		if expected != rows[key] or not _exact_texture(key, expected) or Wardrobe._torso_bank.has(key):
 			_fail("A stock torso differed by pixels, mips, ownership or cache consumption")
 			return
+		if key[2]:
+			var seam := authored.get_pixel(72, 68).get_luminance()
+			var roll := authored.get_pixel(74, 68).get_luminance()
+			var canvas := authored.get_pixel(80, 68).get_luminance()
+			var zip_pull := authored.get_pixel(72, 39).get_luminance()
+			var regular_zip := authored.get_pixel(72, 45).get_luminance()
+			var hem := authored.get_pixel(72, 85).get_luminance()
+			if roll - seam < 0.05 or canvas - roll < 0.15 or zip_pull - regular_zip < 0.23 \
+					or zip_pull > 0.70 or hem - seam < 0.17:
+				_fail("Vest fastening must have a matte fold, short pull and continuous hem")
+				return
+			print("GSA_OTA_FIELD_VEST_ZIP_FACING_PASS")
 		if key[1] == 0 and not key[2]:
 			# The tee remains lighter than the neckline and the jacket's
 			# near-side fold, but the exposed center should not read as a bib.
