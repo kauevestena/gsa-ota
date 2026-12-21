@@ -54,6 +54,8 @@ func _run() -> void:
 			return
 		if not _verify_delivery_windshield_tint() or not _verify_delivery_window_gaskets():
 			return
+		if not _verify_delivery_vent_window_scope():
+			return
 		if not _verify_delivery_cargo_panels() or not _verify_delivery_rear_panels() or \
 				not _verify_delivery_cargo_latch() or not _verify_delivery_slider_handles() or not _verify_delivery_front_wipers() \
 				or not _verify_delivery_steel_rims() or not _verify_delivery_rubber_guards() \
@@ -783,6 +785,49 @@ func _verify_delivery_window_gaskets() -> bool:
 		if hits != (4 if style == VehicleArt.Style.DELIVERY else 0):
 			return _fail("Only the four original rear-window triangles may sample the gasket.")
 	print("GSA_OTA_DELIVERY_WINDOW_GASKETS_PASS")
+	return true
+
+
+func _verify_delivery_vent_window_scope() -> bool:
+	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
+	var arrays := body.mesh.surface_get_arrays(0)
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var xyz := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var glass := Rect2(Vector2(66.0, 2.0), Vector2(28.0, 28.0))
+	var left := 0
+	var right := 0
+	for i in range(0, indices.size(), 3):
+		var count := 0
+		var side := signf(xyz[indices[i]].x)
+		for j in 3:
+			var at := indices[i + j]
+			var p := uv[at] * 128.0
+			if absf(normals[at].x) <= 0.98 or p.x < glass.position.x or p.x > glass.end.x \
+					or p.y < glass.position.y or p.y > glass.end.y:
+				continue
+			var from_front := (p.x - glass.position.x) / glass.size.x
+			if side < 0.0:
+				from_front = 1.0 - from_front
+			if signf(xyz[at].x) != side or \
+					(from_front < 0.5 and xyz[at].z > -0.40) or \
+					(from_front >= 0.5 and xyz[at].z < -0.10):
+				body.free()
+				return _fail("The vent divider must face the front on both side panes.")
+			count += 1
+		if count != 0 and count != 3:
+			body.free()
+			return _fail("The vent divider cannot cross a cab glass boundary.")
+		if count == 3:
+			if side < 0.0:
+				left += 1
+			else:
+				right += 1
+	body.free()
+	if left != 2 or right != 2:
+		return _fail("Exactly two original triangles per door may receive the vent divider.")
+	print("GSA_OTA_DELIVERY_VENT_SCOPE_PASS 4")
 	return true
 
 
