@@ -1,6 +1,7 @@
 extends SceneTree
 
 const NewsCatalog = preload("res://campaign/sao_datum_news.json")
+const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
@@ -60,7 +61,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/15":
+	if panel.get_node("Heading").text != "Geopédia · 6/16":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -121,7 +122,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 15/15" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 16/16" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -195,6 +196,27 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	if not await _tabs_to("Previous", 3):
+		return
+	await _key(KEY_ENTER)
+	var historical_entry: Dictionary = MarksCatalog.data.article
+	if MarksCatalog.data.entry_id != "geopedia_historical_geodesy" or MarksCatalog.data.scope != "read_only_reference":
+		_fail("Historical survey marks lost their original ID or read-only scope")
+		return
+	for locale: String in ["pt-BR", "en-US"]:
+		if not await _check(panel, historical_entry.title[locale], historical_entry.example[locale],
+				historical_entry.unit_effect[locale], historical_entry.model_limit[locale], "", false):
+			return
+		var note: String = panel.get_node("Note").text
+		var expected_note := "Não registra ocupação" if locale == "pt-BR" else "No occupation recorded"
+		if not note.contains(expected_note) or panel.get_node("Forecast").visible or result.visible:
+			_fail("Historical marks are a readable reference, not a new activity")
+			return
+		if locale == "pt-BR":
+			if not await _tabs_to("Language", 2):
+				return
+			await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
@@ -348,6 +370,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9")
 	print("GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4")
 	print("GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3")
+	print("GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")

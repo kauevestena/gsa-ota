@@ -82,3 +82,5 @@ The last Geopédia entry lists the original nine fleet paints, stickers and horn
 The City events and detours page directly before the fleet catalog replays four prepared route or expiry examples. It does not start events or close streets.
 
 The preceding Geopédia page presents the three original [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md) in English and Portuguese. It is a transcript, not a live broadcast or mission trigger.
+
+In Geopédia, use Previous four times from the first page to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.

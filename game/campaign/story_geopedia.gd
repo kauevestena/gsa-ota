@@ -7,9 +7,15 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
-const NEWS_TOPIC := 12
-const CITY_DETOUR_TOPIC := 13
-const FLEET_TOPIC := 14
+const MARKS_TOPIC := 12
+const NEWS_TOPIC := 13
+const CITY_DETOUR_TOPIC := 14
+const FLEET_TOPIC := 15
+const HISTORIC_MARKS = preload("res://campaign/historical_geodesy_reference.json")
+const MARKS_NOTE := [
+	"Read only. No occupation recorded or control certified.",
+	"Somente consulta. Não registra ocupação nem certifica o controle.",
+]
 const NEWS = preload("res://campaign/sao_datum_news.json")
 const NEWS_LANGUAGES := ["en-US", "pt-BR"]
 const NEWS_ANCHOR := ["Anchor Lucas", "Locutor Lucas"]
@@ -138,6 +144,7 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["City events and detours",
 			"Trio Elétrico, a street marathon and a pigeon flock can interrupt a route. Keep an open path for the survey.",
@@ -183,6 +190,7 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["Eventos e desvios na cidade",
 			"Trio elétrico, maratona e bando de pombos podem interromper o caminho. Mantenha um trajeto livre para o levantamento.",
@@ -254,6 +262,12 @@ func _present() -> void:
 		title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
 		example = bulletin.headline[locale]
 		explanation = bulletin.text[locale]
+	elif _topic == MARKS_TOPIC:
+		var historic_locale: String = NEWS_LANGUAGES[_language]
+		var article: Dictionary = HISTORIC_MARKS.data.article
+		title = article.title[historic_locale]
+		example = article.example[historic_locale]
+		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
 	_panel.get_node("Heading").text = "Geopédia · %d/%d" % [_topic + 1, pages.size() - 1]
 	_panel.get_node("Card").text = title
 	_panel.get_node("Example").text = example
@@ -262,7 +276,7 @@ func _present() -> void:
 	_panel.get_node("Navigation/Next").text = labels[1]
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
-	_panel.get_node("Note").text = labels[4]
+	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
