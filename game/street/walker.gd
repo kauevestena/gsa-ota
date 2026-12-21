@@ -43,6 +43,16 @@ var _walk_reverse_release: Array = [null, null]
 
 var _presented_pace_cut := false
 
+# Private visual replant prototype. The physics and contact solver are left
+# intact; this owns both visible ankles for one short relaxed reversal.
+var _relaxed_replant_age := -1.0
+var _relaxed_replant_direction := Vector3.ZERO
+var _relaxed_replant_support := -1
+var _relaxed_replant_anchor := Transform3D.IDENTITY
+var _relaxed_replant_start := Transform3D.IDENTITY
+var _relaxed_replant_plant := Transform3D.IDENTITY
+
+
 @onready var _camera: Camera3D = $"../Camera"
 @onready var _field_wagon: Node3D = get_node_or_null("../SurveyCar")
 var _avatar := StreetHuman.new()
@@ -113,6 +123,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_relaxed_replant_age = -1.0
 	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
 	_clear_wall_arm()
@@ -150,6 +161,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_relaxed_replant_age = -1.0
 	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
 	_clear_wall_arm()
@@ -274,6 +286,14 @@ func _physics_process(delta: float) -> void:
 		# travel. The collision body reacts to keys before any posing.
 		var facing := displacement if moving and is_on_floor() and is_on_wall() else movement
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-facing.x, -facing.z), minf(1.0, delta * 12.0))
+	var replant_eligible := target_mix == 1.0 and _relaxed_mix == 1.0 \
+		and _pace_recovery == 0.0 and moving and is_on_floor() and not is_on_wall() \
+		and _gait > 0.98 and get_floor_normal().y >= 0.98
+	if not replant_eligible or movement.dot(_relaxed_replant_direction) < 0.96:
+		_relaxed_replant_age = -1.0
+	if replant_eligible and _relaxed_replant_age < 0.0 and _held_before_pivot == 3 \
+			and absf(angle_difference(before_facing, atan2(-movement.x, -movement.z))) >= 2.65:
+		_begin_relaxed_replant(previous, movement, angle_difference(before_facing, _avatar.rotation.y))
 	_walk_reverse_release[0] = null
 	_walk_reverse_release[1] = null
 	if _relaxed_mix == 1.0 and _pace_recovery == 0.0 and moving and is_on_floor() \
@@ -385,7 +405,8 @@ func _physics_process(delta: float) -> void:
 
 	var clear_pace_cut := target_mix == 0.0 and _pace_recovery > 0.0 and _relaxed_mix == 0.0 \
 		and moving and is_on_floor() and not is_on_wall() and _gait > 0.98
-	if _walk_reverse_time > 0.0:
+	var using_replant := _relaxed_replant_age >= 0.0 and _present_relaxed_replant(delta)
+	if _walk_reverse_time > 0.0 and not using_replant:
 		_show_walk_reverse_release()
 	if clear_pace_cut and (alignment < 0.86 or _presented_pace_cut):
 		_presented_pace_cut = _show_quick_pace_release() or _presented_pace_cut
@@ -398,9 +419,9 @@ func _physics_process(delta: float) -> void:
 			_turn_contact_window = 0.62
 		elif _turn_contact_window > 0.0:
 			_turn_contact_window = maxf(0.0, _turn_contact_window - delta)
-		if _turn_contact_window > 0.0:
+		if _turn_contact_window > 0.0 and not using_replant:
 			_show_grounded_turn_sole()
-		if release_walk:
+		if release_walk and not using_replant:
 			_show_released_walk_arc(_display_walk_weight - jog_strength)
 	else:
 		_turn_contact_window = 0.0
@@ -416,6 +437,91 @@ func _physics_process(delta: float) -> void:
 		_release_pose_age[0] = 0
 		_release_pose_age[1] = 0
 	_update_field_idle(delta, moving)
+
+
+# Begin a visual transfer only if both original shoes are already down.
+# The first anchor stays at its previous world pose while the other replants.
+func _begin_relaxed_replant(pivot: Vector3, direction: Vector3, turned: float) -> void:
+	var floor_y := _avatar.global_position.y
+	for foot: Transform3D in _presented_shoes:
+		if absf(minf((foot * PACE_RELEASE_HEEL).y, (foot * PACE_RELEASE_TOE).y) - floor_y) > 0.008:
+			return
+	_relaxed_replant_direction = direction
+	var separation := _presented_shoes[0].origin - _presented_shoes[1].origin
+	_relaxed_replant_support = 0 if separation.dot(direction) > 0.0 else 1
+	_relaxed_replant_anchor = _presented_shoes[_relaxed_replant_support]
+	_relaxed_replant_start = _presented_shoes[1 - _relaxed_replant_support]
+	_relaxed_replant_plant = Transform3D(
+		Basis(Vector3.UP, signf(turned) * 1.35) * _relaxed_replant_start.basis,
+		Vector3(pivot.x, floor_y + StreetHuman.SOLE_HEIGHT, pivot.z))
+	_relaxed_replant_age = 0.0
+
+
+func _present_relaxed_replant(delta: float) -> bool:
+	const LAND := 4.0 / 60.0
+	const RETURN := 10.0 / 60.0
+	_relaxed_replant_age += delta
+	if _relaxed_replant_age >= LAND + RETURN:
+		_relaxed_replant_age = -1.0
+		return false
+	var support := _relaxed_replant_support
+	var moving := 1 - support
+	var anchor := _relaxed_replant_anchor
+	var other := _relaxed_replant_plant
+	if _relaxed_replant_age <= LAND + 0.0001:
+		var t := clampf(_relaxed_replant_age / LAND, 0.0, 1.0)
+		other = _relaxed_replant_start.interpolate_with(other, smoothstep(0.0, 1.0, t))
+		other.origin.y += 16.0 * t * t * (1.0 - t) * (1.0 - t) * 0.025
+	else:
+		var t := clampf((_relaxed_replant_age - LAND) / RETURN, 0.0, 1.0)
+		anchor = anchor.interpolate_with(_avatar._shoes[support].global_transform, smoothstep(0.0, 1.0, t))
+		anchor.origin.y += 16.0 * t * t * (1.0 - t) * (1.0 - t) * 0.037
+		other = other.interpolate_with(_avatar._shoes[moving].global_transform, smoothstep(0.22, 1.0, t))
+	var poses := [anchor, other] if support == 0 else [other, anchor]
+	var state := get_world_3d().direct_space_state
+	var ground := _avatar.global_position.y
+	for side in 2:
+		var pose: Transform3D = poses[side]
+		if _avatar._cut_display[side] or _avatar._display_heel_side == side:
+			_relaxed_replant_age = -1.0
+			return false
+		var heel := pose * PACE_RELEASE_HEEL
+		var toe := pose * PACE_RELEASE_TOE
+		var hf := _sole_floor(state, heel, ground)
+		var tf := _sole_floor(state, toe, ground)
+		if not is_finite(hf) or not is_finite(tf) or absf(hf - tf) > 0.018:
+			_relaxed_replant_age = -1.0
+			return false
+		pose.origin.y += maxf(0.0, maxf(hf - heel.y, tf - toe.y))
+		var rel := _avatar._leg_rig.to_local(pose.origin) - _avatar._hips[side].position
+		var reach := StreetHuman.THIGH + StreetHuman.SHIN - 0.002
+		if rel.length() > reach:
+			# Floor fitting can move this nominal pose past the exact IK sphere.
+			# Reproject tiny numerical errors only, without changing floor height.
+			var hip: Vector3 = _avatar._hips[side].global_position
+			var d := pose.origin - hip
+			var allowed := sqrt(maxf(0.0, (reach - 0.0001) * (reach - 0.0001) - d.y * d.y))
+			var xz := Vector2(d.x,d.z)
+			var adjustment := xz.limit_length(allowed) - xz
+			if adjustment.length() <= 0.001:
+				pose.origin += Vector3(adjustment.x, 0, adjustment.y)
+				var edge_h := pose * PACE_RELEASE_HEEL
+				var edge_t := pose * PACE_RELEASE_TOE
+				var new_h := _sole_floor(state, edge_h, ground)
+				var new_t := _sole_floor(state, edge_t, ground)
+				if not is_finite(new_h) or not is_finite(new_t) or absf(new_h - hf) > 0.0005 \
+						or absf(new_t - tf) > 0.0005:
+					_relaxed_replant_age = -1.0
+					return false
+				pose.origin.y += maxf(0.0, maxf(new_h - edge_h.y, new_t - edge_t.y))
+				rel = _avatar._leg_rig.to_local(pose.origin) - _avatar._hips[side].position
+		if rel.length() > reach or rel.y >= 0.0 or absf(atan2(rel.x, -rel.y)) > 0.35:
+			_relaxed_replant_age = -1.0
+			return false
+		poses[side] = pose
+	for side in 2:
+		_avatar.show_cut_releasing_shoe(side, poses[side])
+	return true
 
 
 # Smooth a nearly landed but unplanted boot during a sharp cut. The

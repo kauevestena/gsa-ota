@@ -175,6 +175,8 @@ run late-jog-pivot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --
 grep -Fxq GSA_OTA_LATE_JOG_PIVOT_PASS "$evidence/late-jog-pivot.log"
 run walk-reverse-release.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_release_smoke.gd
 grep -Fxq 'GSA_OTA_WALK_REVERSAL_DISPLAY_PASS 3' "$evidence/walk-reverse-release.log"
+run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_replant_smoke.gd
+grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd
 grep -Fxq GSA_OTA_RELEASED_JOG_SUPPORT_PASS "$evidence/released-jog-support.log"
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
