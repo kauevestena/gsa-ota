@@ -249,12 +249,14 @@ var _jog_toe_off_direction := Vector3.ZERO
 var _jog_toe_off_targets: Array = [null, null]
 # Isolated visual trial for an unplanted hard-reversal landing.
 var _private_flight_enabled := false
+var _private_flight_presentation: Array = []
 var _private_landing_time := 0.0
 var _private_landing_dir := Vector3.ZERO
 var _private_landing_side := -1
 
 
 func _physics_process(delta: float) -> void:
+	_private_flight_presentation = []
 	_held_before_pivot = int(_shoe_held[0]) | (int(_shoe_held[1]) << 1)
 	for side in 2:
 		_presented_shoes[side] = _avatar._shoes[side].global_transform
@@ -1236,6 +1238,7 @@ func _private_show_soft_landing(alignment: float) -> void:
 			continue
 		candidate.origin += _avatar._leg_rig.global_basis.y * lift
 		if _avatar.show_cut_releasing_shoe(side, candidate):
+			_private_flight_presentation = [side, candidate]
 			_private_landing_side = side
 			break
 

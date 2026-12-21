@@ -1,7 +1,7 @@
 name: Isolated unplanted jog rejoin witness
 on:
   push:
-    branches: [ditto/jog-flight-rejoin-native]
+    branches: [ditto/jog-flight-same-frame]
 permissions:
   contents: read
 jobs:
@@ -31,7 +31,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = f2204214b269df746072efeb86b111d220a57c04
+          test "$(git rev-parse HEAD^)" = 31ffc7496aef66748dfe977d02b04e5e5bc85701
           mkdir -p evidence "$RUNNER_TEMP"/office-import/{data,config,cache}
           git log -2 --format="%H %T" > evidence/revisions.log
           export XDG_DATA_HOME="$RUNNER_TEMP/office-import/data"
