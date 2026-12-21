@@ -1,0 +1,85 @@
+name: Isolated Depot directional shadow attribution
+on:
+  push:
+    branches: [ditto/depot-shadow-attribution]
+permissions:
+  contents: read
+jobs:
+  compare-directional-shadow:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/census-godot"
+          echo "GODOT=$RUNNER_TEMP/census-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare stock sunlight and a diagnostic without the sun shadow
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 64c09b00409b5d0dacea59cf9a36bb372d43d5ec
+          git log -2 --format="%H %T" > "$RUNNER_TEMP/revisions.log"
+          mkdir -p evidence "$RUNNER_TEMP/render-census"/{cache,config,import}
+          mv "$RUNNER_TEMP/revisions.log" evidence/
+          export XDG_CACHE_HOME="$RUNNER_TEMP/render-census/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/render-census/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/render-census/import"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          modes=(stock no-shadow stock no-shadow no-shadow stock)
+          for run in 0 1 2 3 4 5; do
+            # Warm both engine paths, then compare stock/off/off/stock on the same host.
+            d="$RUNNER_TEMP/render-census/run-$run"
+            mkdir -p "$d"; touch "$d/.ota-depot-test-marker"
+            export XDG_DATA_HOME="$d" GSA_OTA_TEST_DATA="$d" GSA_PRIVATE_RENDER_LIGHT_MODE="${modes[$run]}"
+            timeout 110s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy               --resolution 960x540 --fixed-fps 60 --path game --script res://tests/private_render_pass_census_route.gd               2>&1 | tee "evidence/run-$run.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/run-$run.log"; then exit 1; fi
+            grep -Fxq GSA_PRIVATE_NATIVE_PASS_CENSUS_ROUTE "evidence/run-$run.log"
+            grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "evidence/run-$run.log"
+            cp "$d/godot/app_userdata/GSA OTA/depot-quarter-survey.json" "evidence/save-$run.json"
+          done
+          python3 - <<'PYCODE'
+          import json
+          import pathlib
+          root=pathlib.Path("evidence")
+          saved=[]
+          census=[]
+          modes=["stock","no-shadow","stock","no-shadow","no-shadow","stock"]
+          for v in range(6):
+              d=json.loads((root/f"save-{v}.json").read_text())
+              d["contract"]=json.loads(d["contract"])
+              assert d["contract"]["settled"] is True and len(d["contract"]["observations"])==10
+              for obs in d["contract"]["observations"]:
+                  assert isinstance(obs.pop("time_s"),(int,float))
+              saved.append(d)
+              lines=(root/f"run-{v}.log").read_text().splitlines()
+              adapters=[json.loads(l.split(" ",1)[1]) for l in lines if l.startswith("GSA_PRIVATE_RENDER_BACKEND ")]
+              assert len(adapters)==1 and adapters[0]["method"]=="gl_compatibility"
+              assert adapters[0]["size"]=="(960, 540)" and adapters[0]["content_size"]=="(960, 540)" and adapters[0]["display"]!="headless"
+              assert f"GSA_PRIVATE_SUN_ATTRIBUTION_STATE {modes[v]} {str(modes[v]=='stock').lower()}" in lines
+              phases={r["phase"]:r for r in (json.loads(l.split(" ",1)[1]) for l in lines if l.startswith("GSA_PRIVATE_RENDER_PASS_CENSUS "))}
+              assert phases["drive"]["interframe_ms"]["n"]>=1200 and phases["first-F"]["interframe_ms"]["n"]>=2
+              assert phases["first-C"]["interframe_ms"]["n"]>=2 and phases["enter-and-board"]["interframe_ms"]["n"]>=100
+              census.append({"run":v,"warmup_only":v<2,"shadow_mode":modes[v],"backend":adapters[0],"phases":phases})
+          assert all(d==saved[0] for d in saved)
+          (root/"census.json").write_text(json.dumps(census,indent=2) + "\n")
+          print("GSA_PRIVATE_RENDER_SUN_SHADOW_ATTRIBUTION_MATCH 6")
+          PYCODE
+      - name: Retain isolated diagnostics and exact receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-depot-shadow-attribution
+          path: evidence/
