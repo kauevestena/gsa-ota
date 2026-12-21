@@ -66,13 +66,14 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 	var candidates: Array[String] = []
 	var pixel_size: Dictionary = {}
 	if Optics._valid_intrinsics(k):
+		var pinhole := _pinhole_coefficients(k)
 		for face: Dictionary in _faces:
 			var south: float = face.south_z
 			if from.z <= south:
 				continue
 			for cell: Dictionary in face.support_cells:
 				var center: Vector3 = cell.center
-				if not _inside(inverse * center, k):
+				if _review_pixel(inverse * center, k, pinhole).x < 0.0:
 					continue
 				var corners: PackedVector3Array = cell.corners
 				var inset: PackedVector3Array = cell.inset
@@ -87,7 +88,7 @@ func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dict
 				for corner in corners.size():
 					# Full corners must project into the frame. An inset ray tests
 					# opaque scene occlusion without sampling a shared cell edge.
-					var pixel := _pixel(inverse * corners[corner], k)
+					var pixel := _review_pixel(inverse * corners[corner], k, pinhole)
 					if not clear or pixel.x < 0.0 \
 							or _cell_blocked(from, inset[corner], possible):
 						clear = false
@@ -156,13 +157,14 @@ func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary
 	var from := optic_pose.origin
 	var inverse := optic_pose.affine_inverse()
 	var visible: Array[Dictionary] = []
+	var pinhole := _pinhole_coefficients(k)
 	for face: Dictionary in _faces:
 		var wall: AABB = face.wall
 		var mid := wall.get_center()
 		mid.z = wall.end.z
 		if from.z <= mid.z:
 			continue
-		var center_px := _pixel(inverse * mid, k)
+		var center_px := _review_pixel(inverse * mid, k, pinhole)
 		if center_px.x < 0.0:
 			continue
 		var delta := wall.size * 0.325  # 65% of each half dimension, like the original evaluator.
@@ -171,7 +173,7 @@ func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary
 		var clear := 0
 		for offset: Vector3 in offsets:
 			var target := mid + offset
-			if _inside(inverse * target, k) and first_blocker(from, target, face.id, true).is_empty():
+			if _review_pixel(inverse * target, k, pinhole).x >= 0.0 and first_blocker(from, target, face.id, true).is_empty():
 				clear += 1
 		if clear >= MIN_CLEAR_FACADE_RAYS:
 			visible.append({"id": face.id, "center_px": center_px, "clear_rays": clear})
@@ -213,27 +215,32 @@ func _boxes_for_ray(ray_bounds: AABB) -> PackedInt32Array:
 	return local
 
 
-func _inside(local_camera: Vector3, k: Dictionary) -> bool:
-	return _pixel(local_camera, k).x >= 0.0
-
-
 func _pixel(local_camera: Vector3, k: Dictionary) -> Vector2:
-	if -local_camera.z > MAX_FORWARD_M:
+	return _review_pixel(local_camera, k, _pinhole_coefficients(k))
+
+
+func _pinhole_coefficients(k: Dictionary) -> PackedFloat64Array:
+	# Hoist only the exact fields used by the current undistorted path.
+	# For a calibrated distorted lens, keep the original shared kernel.
+	if k.get("k1", 0.0) != 0.0 or k.get("k2", 0.0) != 0.0:
+		return PackedFloat64Array()
+	return PackedFloat64Array([k.cx, k.cy, k.fx, k.fy, k.width, k.height])
+
+
+func _review_pixel(at: Vector3, k: Dictionary, pinhole: PackedFloat64Array) -> Vector2:
+	var z: float = -at.z
+	if z > MAX_FORWARD_M:
 		return Vector2(-1, -1)
-	# The current Scout lens is undistorted. Stay in scalar binary64 until
-	# the original image-bound check, then return the same Vector2.
-	if k.get("k1", 0.0) == 0.0 and k.get("k2", 0.0) == 0.0:
-		var z: float = -local_camera.z
-		if z <= 0.0 or not local_camera.is_finite():
+	if not pinhole.is_empty():
+		# Match the original scalar binary64 calculation and the exact
+		# strict image bounds, before constructing a packed Vector2.
+		if z <= 0.0 or not at.is_finite():
 			return Vector2(-1, -1)
-		var x: float = local_camera.x / z
-		var y: float = -local_camera.y / z
-		# Extreme values use the kernel's full nonfinite/radial handling.
+		var x: float = at.x / z
+		var y: float = -at.y / z
 		if absf(x) < 1.0e100 and absf(y) < 1.0e100:
-			var u: float = k.cx + k.fx * x
-			var v: float = k.cy + k.fy * y
-			return Vector2(u, v) if Optics._inside(k, u, v) else Vector2(-1, -1)
-	var projected := Optics._project_known_intrinsics(k, local_camera.x, -local_camera.y, -local_camera.z)
-	if not projected.has("pixel"):
-		return Vector2(-1, -1)
-	return Vector2(projected.pixel[0], projected.pixel[1])
+			var u: float = pinhole[0] + pinhole[2] * x
+			var v: float = pinhole[1] + pinhole[3] * y
+			return Vector2(u, v) if u >= 0 and v >= 0 and u < pinhole[4] and v < pinhole[5] else Vector2(-1, -1)
+	var projected := Optics._project_known_intrinsics(k, at.x, -at.y, z)
+	return Vector2(projected.pixel[0], projected.pixel[1]) if projected.has("pixel") else Vector2(-1, -1)
