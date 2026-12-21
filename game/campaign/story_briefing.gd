@@ -18,7 +18,8 @@ func _ready() -> void:
 	$Center/Content/ReferenceOptions/UniversityOffers.pressed.connect(_open_university_offers)
 	$Center/Content/ReferenceOptions/ProjectionCards.pressed.connect(_open_projection_cards)
 	$Center/Content/ReferenceOptions/Geopedia.pressed.connect(_open_geopedia)
-	$Center/Content/SignsBriefing.pressed.connect(_open_signs_briefing)
+	$Center/Content/StoryExamples/SignsBriefing.pressed.connect(_open_signs_briefing)
+	$Center/Content/StoryExamples/GoldenEggPractice.pressed.connect(_open_golden_egg_practice)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -86,3 +87,7 @@ func _open_geopedia() -> void:
 
 func _open_signs_briefing() -> void:
 	get_tree().change_scene_to_file("res://campaign/hist_04_reference_briefing.tscn")
+
+
+func _open_golden_egg_practice() -> void:
+	get_tree().change_scene_to_file("res://campaign/golden_egg_practice.tscn")
