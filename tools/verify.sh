@@ -187,6 +187,8 @@ run late-jog-pivot.log "$godot" --headless --fixed-fps 60 --path "$root/game" --
 grep -Fxq GSA_OTA_LATE_JOG_PIVOT_PASS "$evidence/late-jog-pivot.log"
 run walk-reverse-release.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_release_smoke.gd
 grep -Fxq 'GSA_OTA_WALK_REVERSAL_DISPLAY_PASS 3' "$evidence/walk-reverse-release.log"
+run walk-reverse-arms.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_arms_smoke.gd
+grep -Fxq 'GSA_OTA_WALK_REVERSE_ARMS_PASS 6' "$evidence/walk-reverse-arms.log"
 run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_replant_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd
@@ -428,6 +430,7 @@ grep -Fxq "GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4" "$evidence/fleet-source-bank-
 grep -Fxq "GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
+grep -Fxq 'GSA_OTA_FLEET_BUILDER_LAZY_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_DISH_PASS' "$evidence/fleet-source-bank-smoke.log"

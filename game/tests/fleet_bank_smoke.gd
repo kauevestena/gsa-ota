@@ -24,6 +24,18 @@ func _initialize() -> void:
 		_fail("The fleet bank accepted damaged data")
 		return
 
+	# Healthy packed fleet entries never need the authored builder.
+	for key in rows:
+		if not _exact_fresh_car(key, rows[key]):
+			_fail("The packed stock fleet changed before procedural fallback")
+			return
+	if Art._fallback_builder != null or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd"):
+		_fail("Healthy stock fleet unexpectedly loaded the procedural builder")
+		return
+	Art._fleet_surfaces.clear()
+	Art._fleet_bank.clear()
+	Art._fleet_bank_checked = false
+
 	for key in rows:
 		var source := Art.new()._surface_arrays(key[0], key[1], key[2])
 		if var_to_bytes(source) != var_to_bytes(rows[key]) or not _exact_fresh_car(key, source) or Art._fleet_bank.has(key):
@@ -126,6 +138,10 @@ func _initialize() -> void:
 	if not _exact_fresh_car(stock, rows[stock]):
 		_fail("Unavailable fleet bank changed the stock fallback")
 		return
+	if Art._fallback_builder == null:
+		_fail("Missing and custom fleet entries must still load the procedural builder")
+		return
+	print("GSA_OTA_FLEET_BUILDER_LAZY_PASS ", rows.size())
 	print("GSA_OTA_FLEET_BANK_EXACT_PASS ", rows.size())
 	quit()
 
