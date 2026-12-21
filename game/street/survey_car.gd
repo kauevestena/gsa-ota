@@ -35,6 +35,8 @@ var occupied := false:
 		occupied = value
 		if not value:
 			_driver_roll = 0.0
+			_driver_forward_before = 0.0
+			_driver_brake_nod = 0.0
 			_capture_gesture_age = CAPTURE_GESTURE_SECONDS
 			_reverse_look = 0.0
 		if _driver != null:
@@ -57,6 +59,8 @@ var _road_wheels: Array[MeshInstance3D] = []
 var _road_wheel_angle := 0.0
 var _road_steer := PackedFloat32Array([0.0, 0.0])
 var _driver_roll := 0.0
+var _driver_forward_before := 0.0
+var _driver_brake_nod := 0.0
 var _reverse_look := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
@@ -861,6 +865,13 @@ func _physics_process(delta: float) -> void:
 			# Steering the wheel at rest or against a wall should not throw
 			# the body sideways. React only to actual yaw and travel.
 			var forward_speed := get_real_velocity().dot(-global_basis.z)
+			# A soft head follow-through for accepted forward braking only.
+			# Keep the wheel grips, seated legs, body, camera, and brake physics.
+			var slowdown := (_driver_forward_before - forward_speed) / delta
+			var braking := _brake_lamps_on and forward_speed >= 0.0 and _driver_forward_before > 0.8
+			var nod := smoothstep(3.8, 11.5, slowdown) if braking else 0.0
+			_driver_brake_nod = move_toward(_driver_brake_nod, nod, delta * (6.0 if braking else 3.8))
+			_driver_forward_before = forward_speed
 			# A blocked attempt to reverse is not a reason to twist in the seat.
 			var looking_back := smoothstep(0.30, 1.40, -forward_speed)
 			_reverse_look = move_toward(_reverse_look, looking_back, delta * 3.2)
@@ -961,7 +972,8 @@ func _update_wheel_pose(fit_seated_legs := false) -> void:
 	# Release the glance if the player immediately drives away.
 	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
 	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
-		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look, fit_seated_legs)
+		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look, fit_seated_legs,
+		_driver_brake_nod * (1.0 - _reverse_look) if _capture_gesture_age >= CAPTURE_GESTURE_SECONDS else 0.0)
 
 
 func _update_camera(delta: float) -> void:

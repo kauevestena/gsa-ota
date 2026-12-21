@@ -1,0 +1,63 @@
+name: Isolated seated surveyor braking pose
+on:
+  push:
+    branches: [ditto/driver-brake-nod-evidence]
+permissions:
+  contents: read
+jobs:
+  compare-brake-pose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 3
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/facing-godot"
+          echo "GODOT=$RUNNER_TEMP/facing-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare the original and the brake nod at normal game scale
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = e0bb94c8da162fa747f410a8014ea5c81dacb179
+          mkdir -p evidence "$RUNNER_TEMP/brake"/{config,cache,import}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/brake/config" XDG_CACHE_HOME="$RUNNER_TEMP/brake/cache"
+          export XDG_DATA_HOME="$RUNNER_TEMP/brake/import"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          for mode in stock candidate; do
+            rev=HEAD
+            if test "$mode" = stock; then rev=HEAD^; fi
+            for f in game/street/survey_car.gd game/street/street_human.gd; do git show "$rev:$f" > "$f"; done
+            for view in chase reverse-camera; do
+              folder="$PWD/evidence/$mode/$view"
+              export GSA_PRIVATE_DRIVER_RENDER_VIEW="$view" GSA_PRIVATE_DRIVER_BRAKE_PICTURES="$folder"
+              export XDG_DATA_HOME="$RUNNER_TEMP/brake/$mode-$view"
+              mkdir -p "$folder" "$XDG_DATA_HOME"
+              timeout 75s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" --display-driver x11                 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540                 --fixed-fps 60 --path game --script res://tests/private_driver_brake_nod.gd 2>&1 | tee "$folder/run.log"
+              if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$folder/run.log"; then exit 1; fi
+              grep -Fxq GSA_OTA_PRIVATE_DRIVER_BRAKE_ROUTE_PASS "$folder/run.log"
+              grep '^GSA_OTA_PRIVATE_DRIVER_BRAKE_TRACE ' "$folder/run.log" > "$folder/trace.txt"
+              for frame in 04 12 20; do test -s "$folder/brake-$frame.png"; done
+            done
+          done
+          for view in chase reverse-camera; do cmp "evidence/stock/$view/trace.txt" "evidence/candidate/$view/trace.txt"; done
+          echo GSA_OTA_PRIVATE_DRIVER_BRAKE_NATIVE_PASS
+      - name: Retain exact motion and full-size images
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-driver-brake-pose-native
+          path: evidence/
