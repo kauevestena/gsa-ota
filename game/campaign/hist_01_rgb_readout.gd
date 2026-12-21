@@ -55,12 +55,8 @@ static func measure(image: Image) -> Dictionary:
 
 static func _scan(raw: PackedByteArray, stride: int, first: int, last: int) -> Dictionary:
 	var start := first * stride
-	var red_low := raw[start]
-	var green_low := raw[start + 1]
-	var blue_low := raw[start + 2]
-	var red_high := red_low
-	var green_high := green_low
-	var blue_high := blue_low
+	var lower := Vector3i(raw[start], raw[start + 1], raw[start + 2])
+	var upper := lower
 	var black := 0
 	var white := 0
 	var any_255 := 0
@@ -70,18 +66,11 @@ static func _scan(raw: PackedByteArray, stride: int, first: int, last: int) -> D
 		var red := raw[offset]
 		var green := raw[offset + 1]
 		var blue := raw[offset + 2]
-		if red < red_low:
-			red_low = red
-		elif red > red_high:
-			red_high = red
-		if green < green_low:
-			green_low = green
-		elif green > green_high:
-			green_high = green
-		if blue < blue_low:
-			blue_low = blue
-		elif blue > blue_high:
-			blue_high = blue
+		# Integer vector operations reduce all three channels together.
+		# These are literal byte codes; no Color conversion is involved.
+		var sample := Vector3i(red, green, blue)
+		lower = lower.min(sample)
+		upper = upper.max(sample)
 		if red == 255 or green == 255 or blue == 255:
 			any_255 += 1
 			if (red & green & blue) == 255:
@@ -90,8 +79,8 @@ static func _scan(raw: PackedByteArray, stride: int, first: int, last: int) -> D
 			black += 1
 
 	return {
-		"pixels": last - first, "minimum_rgb8": [red_low, green_low, blue_low],
-		"maximum_rgb8": [red_high, green_high, blue_high],
+		"pixels": last - first, "minimum_rgb8": [lower.x, lower.y, lower.z],
+		"maximum_rgb8": [upper.x, upper.y, upper.z],
 		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
-		"uniform_codes": red_low == red_high and green_low == green_high and blue_low == blue_high,
+		"uniform_codes": lower == upper,
 	}
