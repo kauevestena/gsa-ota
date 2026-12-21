@@ -87,8 +87,10 @@ func _verify_pinhole_pixels() -> bool:
 			points.append(Vector3(rng.randf_range(-160,160),rng.randf_range(-120,120),-depth))
 			var x: float = -lens.cx/lens.fx if i % 2 == 0 else (lens.width-lens.cx)/lens.fx
 			points.append(Vector3(x*depth*(1+rng.randf_range(-0.000001,0.000001)),0,-depth))
+		var pinhole := g._pinhole_coefficients(lens)
 		for point: Vector3 in points:
-			if var_to_bytes(g._pixel(point,lens)) != var_to_bytes(_stock_pixel(point,lens)):
+			var original := var_to_bytes(_stock_pixel(point,lens))
+			if var_to_bytes(g._pixel(point,lens)) != original or var_to_bytes(g._review_pixel(point,lens,pinhole)) != original:
 				push_error("Changed projected pixel %s %s" % [point,lens])
 				return false
 			comparisons+=1
