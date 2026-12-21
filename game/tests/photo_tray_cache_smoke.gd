@@ -108,14 +108,19 @@ func _run() -> void:
 	var other_id: String = rows[2].metadata.capture_id
 	var other_texture: Texture2D = desk._tray_thumbs[other_id].texture
 	var masked_texture: Texture2D = textures.get_child(0).get_node("Image").texture
+	var saved_pixels := desk._mask_thumb.get("pixels") as Image
+	if not saved_pixels or saved_pixels.get_size() != Vector2i(320, 180) or desk._mask_thumb.has("texture"):
+		_fail("Only the small private CPU thumbnail may be retained for draft revisits.")
+		return
 	for _step in 4:
 		_send(desk, KEY_RIGHT)
 	_send(desk, KEY_LEFT)
 	var current: Texture2D = textures.get_child(0).get_node("Image").texture
-	if current == masked_texture or textures.get_child(2).get_node("Image").texture != other_texture \
+	if current == masked_texture or desk._mask_thumb.get("pixels") != saved_pixels \
+			or textures.get_child(2).get_node("Image").texture != other_texture \
 			or desk._tray_thumbs.has(rows[0].metadata.capture_id) \
 			or not _exact_page(desk, rows, desk._mask_draft.bounds):
-		_fail("Only unchanged neighbors can be reused when revisiting a draft page.")
+		_fail("The draft must keep fresh texture ownership and exact memoized pixels.")
 		return
 	# Replacing a neighbor's verified source with other bytes under the
 	# same ID must not serve its old texture, even with a draft active.
@@ -129,6 +134,33 @@ func _run() -> void:
 			or not _exact_page(desk, rows, desk._mask_draft.bounds):
 		_fail("Unmodified-neighbor caching reused a stale same-ID image.")
 		return
+	var original_masked: Dictionary = rows[0]
+	var substitute: Dictionary = original_masked.duplicate(true)
+	substitute.png = rows[5].png
+	substitute.metadata.png_sha256 = rows[5].metadata.png_sha256
+	rows[0] = substitute
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if textures.get_child(0).get_node("Caption").text.contains("MASK DRAFT") \
+			or not _exact_page(desk, rows, Rect2i()):
+		_fail("Replaced bytes did not invalidate the old derived mask.")
+		return
+	rows[0] = original_masked
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if not _exact_page(desk, rows, desk._mask_draft.bounds):
+		_fail("Rebinding the exact original should recover its own draft.")
+		return
+	var current_selection: Array = desk._mask_draft.selected_ids
+	desk._mask_draft.selected_ids = []
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if textures.get_child(0).get_node("Caption").text.contains("MASK DRAFT") \
+			or not _exact_page(desk, rows, Rect2i()):
+		_fail("The memo ignored changed selection membership.")
+		return
+	desk._mask_draft.selected_ids = current_selection
+	print("GSA_OTA_MASKED_TRAY_SCOPE_PASS 2")
 	desk._mask_draft.copy = "no-longer-this-copy"
 	_send(desk, KEY_RIGHT)
 	_send(desk, KEY_LEFT)
@@ -138,8 +170,8 @@ func _run() -> void:
 		_fail("A mismatched draft must not resurrect a cached derivative or cache its own source.")
 		return
 	_send(desk, KEY_K)
-	if not desk._tray_thumbs.is_empty():
-		_fail("Closing the masked tray must release its neighbor cache.")
+	if not desk._tray_thumbs.is_empty() or not desk._mask_thumb.is_empty():
+		_fail("Closing the masked tray must release both derived caches.")
 		return
 	print("GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
