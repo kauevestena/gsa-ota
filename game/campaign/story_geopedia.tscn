@@ -84,5 +84,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 
+[node name="RelatedArticle" type="Button" parent="Center/Content"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read trajectory drift article"
+
 [node name="StaticReadingPanel" type="Node" parent="."]
 script = ExtResource("2")

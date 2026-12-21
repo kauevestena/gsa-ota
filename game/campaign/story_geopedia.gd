@@ -23,6 +23,15 @@ const RACK_NOTE := [
 	"Prepared numbers only. No live calibration or survey check.",
 	"Valores didáticos. Não calibra sensores nem valida levantamentos.",
 ]
+const DRIFT_REFERENCE = preload("res://campaign/geopedia_trajectory_drift.json")
+const DRIFT_BUTTON := [
+	["Read trajectory drift article", "Return to time synchronization"],
+	["Ler artigo sobre deriva da trajetória", "Voltar à sincronização temporal"],
+]
+const DRIFT_NOTE := [
+	"This is a reference. It does not change a GNSS fix or approve a survey.",
+	"Somente consulta. Não altera uma solução GNSS nem aprova o levantamento.",
+]
 const TIMING_REFERENCE = preload("res://campaign/geopedia_time_sync.json")
 const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
@@ -269,6 +278,7 @@ var _topic := 0
 var _language := 0
 var _forecast_step := -1
 var _timing_article := false
+var _drift_article := false
 var _dmi_article := false
 var _helena_archive := false
 var _parallax_step := -1
@@ -284,6 +294,7 @@ func _ready() -> void:
 	_panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
+	_panel.get_node("RelatedArticle").pressed.connect(_toggle_drift_article)
 	_panel.get_node("Back").grab_focus()
 	_present()
 
@@ -298,9 +309,15 @@ func _toggle_language() -> void:
 	_present()
 
 
+func _toggle_drift_article() -> void:
+	if _topic == TIMING_TOPIC:
+		_drift_article = not _drift_article
+		_present()
+
+
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
-	_panel.add_theme_constant_override("separation", 8 if _topic == RACK_TOPIC and _dmi_article else 12)
+	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and _dmi_article) or _topic == TIMING_TOPIC else 12)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -378,6 +395,12 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == TIMING_TOPIC and _drift_article:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var drift: Dictionary = DRIFT_REFERENCE.data.article
+		title = drift.title[locale]
+		example = drift.example[locale]
+		explanation = "%s\n\n%s" % [drift.unit_effect[locale], drift.model_limit[locale]]
 	elif _topic == TIMING_TOPIC and _timing_article:
 		var timing_locale: String = NEWS_LANGUAGES[_language]
 		var timing: Dictionary = TIMING_REFERENCE.data.text[timing_locale]
@@ -397,8 +420,14 @@ func _present() -> void:
 		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
-	if _topic == TIMING_TOPIC and _timing_article:
+	if _topic == TIMING_TOPIC and _drift_article:
+		_panel.get_node("Note").text = DRIFT_NOTE[_language]
+	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
+	var related: Button = _panel.get_node("RelatedArticle")
+	related.visible = _topic == TIMING_TOPIC
+	if related.visible:
+		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
 	if _topic == HELENA_TOPIC and _helena_archive:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
@@ -415,7 +444,7 @@ func _present() -> void:
 		result.hide()
 		return
 	if _topic == TIMING_TOPIC:
-		forecast.visible = true
+		forecast.visible = not _drift_article
 		forecast.text = TIMING_BUTTON[_language][int(_timing_article)]
 		result.hide()
 		return
