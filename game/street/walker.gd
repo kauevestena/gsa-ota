@@ -237,6 +237,7 @@ func _step_jog_cut_arms(active: bool, alignment: float, wanted: float, delta: fl
 
 var _late_pivot_boot_mask := 0
 var _held_before_pivot := 0
+var _private_walk_rise_enabled := false
 var _release_pose_age := PackedInt32Array([0, 0])
 
 
@@ -1056,7 +1057,7 @@ func _player_cycle() -> float:
 
 
 func _walk_pose(distance: float, weight: float, display_arms := -1.0) -> void:
-	_avatar.walk(distance, weight, 0.0, 0.0, display_arms)
+	_avatar.walk(distance, weight, 0.0, 0.0, display_arms, display_arms if _private_walk_rise_enabled else -1.0)
 	if _cut_dip > 0.0:
 		_avatar._leg_rig.position.y -= _cut_dip
 		_avatar._body.position.y -= _cut_dip
