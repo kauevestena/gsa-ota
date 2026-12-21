@@ -207,11 +207,13 @@ func _build_site() -> void:
 		var cross := Vector3(-path.z, 0, path.x)
 		var center := (a + b) * 0.5
 		_strip(Vector3(span,0.008,4.8), center, yaw, lane)
+		var dashes: Array[Transform3D] = []
 		for side: float in [-1,1]:
 			_strip(Vector3(span,0.008,0.085), center + cross * 2.31 * side + Vector3.UP * 0.011, yaw, mint)
 			for dash in range(6, int(span) - 2, 8):
-				_strip(Vector3(0.78,0.008,0.10), a + path * dash + cross * 0.20 * side + Vector3.UP * 0.012,
-					yaw + 0.49 * side, white)
+				var at := a + path * dash + cross * 0.20 * side + Vector3.UP * 0.012
+				dashes.append(Transform3D(Basis(Vector3.UP, yaw + 0.49 * side), at))
+		_build_dash_batch(dashes, white)
 	for i in GATES.size():
 		var center := Vector3(GATES[i][0],0,-GATES[i][1])
 		var end := i == 0 or i == GATES.size() - 1
@@ -293,3 +295,19 @@ func _tree(at: Vector3, scale: float) -> void:
 func _strip(size: Vector3, at: Vector3, yaw: float, color: Material) -> void:
 	var strip := _art._box(self, size, at, color)
 	strip.rotation.y = yaw
+
+
+
+func _build_dash_batch(dashes: Array[Transform3D], color: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.78,0.008,0.10)
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = dashes.size()
+	for i in dashes.size():
+		batch.set_instance_transform(i, dashes[i])
+	var marks := MultiMeshInstance3D.new()
+	marks.multimesh = batch
+	marks.material_override = color
+	add_child(marks)

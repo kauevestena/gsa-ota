@@ -1,0 +1,86 @@
+name: Isolated Park Sprint stripe batch trial
+on:
+  push:
+    branches: [ditto/park-perf-stripe-trial]
+permissions:
+  contents: read
+jobs:
+  park-perf-census:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/bonnet-godot"
+          echo "GODOT=$RUNNER_TEMP/bonnet-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare stock and batched lane dashes without exporting images
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 21758a80a282d69e1f92a010bc2623eb8a411295
+          export XDG_CACHE_HOME="$RUNNER_TEMP/park-shared-cache"
+          mkdir -p "$XDG_CACHE_HOME"
+          timeout 45s "$GODOT" --headless --path game --editor --import
+          source=game/campaign/park_sprint_preview.gd
+          active=batch
+          n=0
+          for trial in stock:warm batch:warm batch:0 stock:0 stock:0 batch:0 stock:1 batch:1; do
+            mode=${trial%:*}
+            kind=${trial#*:}
+            if [[ "$mode" != "$active" ]]; then
+              if [[ "$mode" == batch ]]; then git show "HEAD:$source" > "$source"; else git show "HEAD^:$source" > "$source"; fi
+              active="$mode"
+            fi
+            for rgb in "$kind"; do
+              dir="$RUNNER_TEMP/park-trial-$n-$rgb"
+              mkdir -p "$dir"/{data,config}
+              export XDG_DATA_HOME="$dir/data" XDG_CONFIG_HOME="$dir/config"
+              export GSA_OTA_TEST_DATA="$XDG_DATA_HOME" GSA_OTA_COMPARE_FRAME_RGB="$rgb"
+              touch "$GSA_OTA_TEST_DATA/.ota-park-sprint-test-marker"
+              timeout 125s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+                --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+                --path game --script res://tests/private_park_performance_route.gd > "$dir/run.log" 2>&1 || {
+                  echo "Replay exited unsuccessfully ($mode, $rgb)."
+                  exit 1
+                }
+              if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$dir/run.log"; then exit 1; fi
+              grep -Fxq 'GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2' "$dir/run.log"
+              grep -Fxq 'GSA_OTA_PARK_UNTIMED_START_IDLE_PASS' "$dir/run.log"
+              if [[ "$rgb" == 0 ]]; then
+                echo "PARK_TRIAL_RUN $n $mode"
+                grep -E '^GSA_PRIVATE_RENDER_(BACKEND|PASS_CENSUS) ' "$dir/run.log"
+              elif [[ "$rgb" == 1 ]]; then
+                grep -E '^GSA_PRIVATE_FRAME_COMPARE ' "$dir/run.log" > "$RUNNER_TEMP/rgb-$mode.txt"
+              fi
+            done
+            n=$((n+1))
+          done
+          git diff --exit-code -- game/campaign/park_sprint_preview.gd
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import os
+          def read(mode):
+              p = Path(os.environ["RUNNER_TEMP"]) / ("rgb-" + mode + ".txt")
+              return [tuple(line.split()[1:]) for line in p.read_text().splitlines()]
+          before, after = read("stock"), read("batch")
+          assert len(before) == len(after) and len(before) >= 10
+          assert [tag for tag, _ in before] == [tag for tag, _ in after]
+          same = sum(b == a for (_, b), (_, a) in zip(before, after))
+          print(f"PARK_TRIAL_EXACT_RGB {same}/{len(before)}")
+          if same != len(before):
+              raise SystemExit(1)
+          PYTHON
