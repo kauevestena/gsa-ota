@@ -794,6 +794,8 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		_tinted_quad([Vector3(-0.510, 0.007, skin), Vector3(0.510, 0.007, skin),
 			Vector3(0.507, 0.180, skin), Vector3(-0.507, 0.180, skin)],
 			PackedColorArray([Color("#343b37"), Color("#343b37"), Color("#555a50"), Color("#555a50")]), Vector3.BACK)
+	if delivery:
+		_delivery_plate_socket(rear)
 	_flat_panel(-0.144, 0.144, -0.009, 0.072, rear + 0.003, Color("#aba997"), Vector3.BACK)
 	_flat_panel(-0.098, 0.098, 0.013, 0.027, rear + 0.005, Color("#535650"), Vector3.BACK)
 	if hatch and not delivery:
@@ -875,6 +877,28 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_delivery_tail_stack(side)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+func _delivery_plate_socket(rear: float) -> void:
+	# A molded recess frames the commercial plate without turning it
+	# into a lamp. It sits ahead of the apron and behind the old plate.
+	var outer := rear + 0.008
+	var inner := rear + 0.002
+	var a := Vector3(-0.236, -0.024, outer)
+	var b := Vector3(0.236, -0.024, outer)
+	var c := Vector3(0.213, 0.116, outer)
+	var d := Vector3(-0.213, 0.116, outer)
+	var e := Vector3(-0.179, -0.011, inner)
+	var f := Vector3(0.179, -0.011, inner)
+	var g := Vector3(0.173, 0.085, inner)
+	var h := Vector3(-0.173, 0.085, inner)
+	var surround := Color("#5d655c")
+	var reveal := Color("#313832")
+	_tinted_quad([a, b, f, e], PackedColorArray([surround, surround, reveal, reveal]), Vector3.BACK)
+	_tinted_quad([b, c, g, f], PackedColorArray([surround, surround, reveal, reveal]), Vector3.BACK)
+	_tinted_quad([c, d, h, g], PackedColorArray([surround, surround, reveal, reveal]), Vector3.BACK)
+	_tinted_quad([d, a, e, h], PackedColorArray([surround, surround, reveal, reveal]), Vector3.BACK)
+	_quad(e, f, g, h, reveal, Vector3.BACK)
 
 
 func _headlamp_tone(side: float, span: Vector2, heights: Vector2, z: float,
