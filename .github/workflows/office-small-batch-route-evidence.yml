@@ -1,0 +1,51 @@
+name: Measure small protected Office batches
+on:
+  push:
+    branches: [ditto/office-small-batch-route-evidence]
+permissions:
+  contents: read
+jobs:
+  native-small-batch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/bonnet-godot"
+          echo "GODOT=$RUNNER_TEMP/bonnet-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare exact protected batches made by the local Scout camera
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = caa44662abf1ed59716a2df8cfd64fefe7fdea8b
+          mkdir -p evidence "$RUNNER_TEMP/ota-small"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/ota-small/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/ota-small/config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/ota-small/cache"
+          timeout 50s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          timeout 180s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/private_small_batch_office.gd 2>&1 | tee evidence/native.log
+          grep -Fxq 'GSA_OTA_NATIVE_SMALL_BATCH_OFFICE_PASS 7' evidence/native.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/native.log; then exit 1; fi
+      - name: Retain timings and exact runtime receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-small-batch-route-evidence
+          path: evidence/
