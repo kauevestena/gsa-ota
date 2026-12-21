@@ -240,6 +240,10 @@ var _held_before_pivot := 0
 var _release_pose_age := PackedInt32Array([0, 0])
 
 
+var _private_toe_off_enabled := false
+var _private_toe_off_age := 0.0
+var _private_toe_off_candidates: Array = [null, null]
+
 func _physics_process(delta: float) -> void:
 	_held_before_pivot = int(_shoe_held[0]) | (int(_shoe_held[1]) << 1)
 	for side in 2:
@@ -306,6 +310,16 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk_reverse_time = 0.0
 	_walk_reverse_age = _walk_reverse_age + delta if _walk_reverse_time > 0.0 else 0.0
+	_private_toe_off_candidates = [null, null]
+	if _private_toe_off_enabled and _relaxed_mix == 0.0 and target_mix == 0.0 \
+			and _pace_recovery == 0.0 and moving and is_on_floor() and not is_on_wall() \
+			and _gait > 0.98 and get_floor_normal().y >= 0.98:
+		if _held_before_pivot in [1, 2] and absf(angle_difference(before_facing, atan2(-movement.x, -movement.z))) >= 2.65:
+			_private_toe_off_age = 0.10
+		else:
+			_private_toe_off_age = maxf(0.0, _private_toe_off_age - delta)
+	else:
+		_private_toe_off_age = 0.0
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
 	var travel_heading := 0.0
@@ -436,6 +450,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_release_pose_age[0] = 0
 		_release_pose_age[1] = 0
+	if _private_toe_off_age > 0.0:
+		_apply_private_toe_off()
 	_update_field_idle(delta, moving)
 
 
@@ -1144,6 +1160,10 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 				var early := smoothstep(lerpf(SUPPORT_RELEASE_PHASE, 0.49, widen), 1.0, phase / stance)
 				if early > release + 0.002:
 					_walk_reverse_release[side] = _planted_shoes[side].interpolate_with(nominal, early)
+			if _private_toe_off_age > 0.0 and alignment < 0.48 and (_held_before_pivot & (1 << side)) != 0:
+				var progress := smoothstep(0.35, 1.0, phase / stance)
+				if progress > release + 0.0001:
+					_private_toe_off_candidates[side] = [_planted_shoes[side].interpolate_with(nominal, progress), progress]
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
 
@@ -1207,3 +1227,22 @@ func _update_camera(delta: float, max_camera_speed := INF) -> void:
 	_camera.global_position = CameraClearance.resolve(
 		get_world_3d().direct_space_state, focus, ideal, eased, get_rid(), 0.22)
 	_camera.look_at(focus)
+
+
+func _apply_private_toe_off() -> void:
+	for side in 2:
+		var rec = _private_toe_off_candidates[side]
+		if rec == null or not _shoe_held[side] or _avatar._cut_display[side]:
+			continue
+		var pose: Transform3D = rec[0]
+		var w: float = rec[1]
+		var heel := pose * PACE_RELEASE_HEEL
+		var toe := pose * PACE_RELEASE_TOE
+		var ground := _avatar.global_position.y
+		var state := get_world_3d().direct_space_state
+		var h := _sole_floor(state, heel, ground)
+		var t := _sole_floor(state, toe, ground)
+		if not is_finite(h) or not is_finite(t) or absf(h-t) > 0.001:
+			continue
+		pose.origin.y += maxf(0.0, maxf(h-heel.y, t-toe.y)) + 0.030 * 4.0 * w * (1.0-w)
+		_avatar.show_cut_releasing_shoe(side, pose)
