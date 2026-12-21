@@ -194,6 +194,8 @@ run walk-reverse-release.log "$godot" --headless --fixed-fps 60 --path "$root/ga
 grep -Fxq 'GSA_OTA_WALK_REVERSAL_DISPLAY_PASS 3' "$evidence/walk-reverse-release.log"
 run walk-reverse-arms.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_arms_smoke.gd
 grep -Fxq 'GSA_OTA_WALK_REVERSE_ARMS_PASS 6' "$evidence/walk-reverse-arms.log"
+run walk-reverse-rise.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/walk_reverse_rise_smoke.gd
+grep -Fxq "GSA_OTA_WALK_REVERSE_RISE_PASS 6" "$evidence/walk-reverse-rise.log"
 run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_replant_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd

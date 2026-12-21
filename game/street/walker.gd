@@ -1056,7 +1056,9 @@ func _player_cycle() -> float:
 
 
 func _walk_pose(distance: float, weight: float, display_arms := -1.0) -> void:
-	_avatar.walk(distance, weight, 0.0, 0.0, display_arms)
+	# A relaxed reversal already eases the old support for the arms.
+	# Use the same brief release for visible chest height only.
+	_avatar.walk(distance, weight, 0.0, 0.0, display_arms, display_arms)
 	if _cut_dip > 0.0:
 		_avatar._leg_rig.position.y -= _cut_dip
 		_avatar._body.position.y -= _cut_dip

@@ -1136,7 +1136,7 @@ func route_gait(distance: float, route_length: float) -> Vector3:
 	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
 
 
-func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0, display_arms := -1.0) -> void:
+func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0, display_arms := -1.0, display_rise := -1.0) -> void:
 	# Two footfalls per cycle. During stance, the foot moves back in local
 	# coordinates by exactly the distance the person moves forward in world space.
 	var stride_length := 0.90 + float(variant % 5) * 0.025
@@ -1153,7 +1153,8 @@ func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.
 	var transfer := cos(TAU * (cycle - STANCE_FRACTION * 0.5))
 	_body.rotation.z = (0.008 + 0.047 * carriage * transfer) * amount
 	_body.rotation.y *= 1.42
-	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
+	var dip_per_weight := 0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))
+	var dip := dip_per_weight * amount
 	if not surveyor and outfit_id == "quilted vest" and route.y > 0.0:
 		# Rise over one loaded leg rather than staying in the same crouch.
 		# Keep both the two-foot transfer and the route-end pose untouched.
@@ -1163,7 +1164,10 @@ func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.
 		var full_stride := smoothstep(0.65, 1.30, from_endpoint) * smoothstep(0.70, 0.99, amount)
 		dip -= 0.026 * over_one_shoe * full_stride
 	var waist := Vector3.UP * HIP_HEIGHT
-	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
+	# The chest rises with the release instead of snapping above the pelvis.
+	# Keep the original leg drop; the waist skin stays anchored to it below.
+	var visible_dip := dip if display_rise < 0.0 else dip_per_weight * display_rise
+	_body.position = Vector3.DOWN * visible_dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
 	if not surveyor and (variant == 0 or variant == 1 or variant == 3 or variant == 4):
 		_leg_rig.position.z = 0.0
