@@ -397,14 +397,19 @@ func _show_roll_summary() -> void:
 	_roll_summary.show()
 
 
+var _private_offload_usec := -1
+
+
 func _protect_current_roll() -> void:
 	if _drive_intent() != Vector2.ZERO:
 		_status.text = "Stop the cart before protecting a copy."
 		return
+	var begin := Time.get_ticks_usec()
 	var records := []
 	for index in _roll.capture_count():
 		records.append(_roll.snapshot_at(index))
 	var reply: Dictionary = _custody_view.protect_local(records)
+	_private_offload_usec = Time.get_ticks_usec() - begin
 	match reply.status:
 		"protected":
 			_status.text = "Verified local copy %02d protected. The cart roll is unchanged." % reply.slot
