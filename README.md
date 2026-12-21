@@ -78,3 +78,5 @@ The preview keeps your fastest qualifying bicycle time locally, separate
 from campaign saves. It has no ambient traffic, contracts or Coords rewards.
 
 The last Geopédia entry lists the original nine fleet paints, stickers and horns in English and Portuguese. Prices are for reference only; the catalog does not buy or equip items.
+
+The City events and detours page directly before the fleet catalog replays four prepared route or expiry examples. It does not start events or close streets.

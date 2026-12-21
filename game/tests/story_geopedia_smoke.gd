@@ -58,7 +58,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/13":
+	if panel.get_node("Heading").text != "Geopédia · 6/14":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -119,7 +119,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 13/13" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 14/14" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -136,6 +136,28 @@ func _run() -> void:
 			return
 	await _key(KEY_ENTER)
 	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Eventos e desvios na cidade", "Trio elétrico", "não fecham ruas", "", "", false):
+		return
+	if result.visible or not panel.get_node("Forecast").visible or not await _tabs_to("Forecast", 4):
+		_fail("Prepared detour controls should start with no selected example.")
+		return
+	for detour_witness: String in ["120 segundos reais", "Única ponte fechada", "sem saída", "aos 120 s"]:
+		await _key(KEY_ENTER)
+		if not result.visible or not result.text.contains(detour_witness) \
+				or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
+			_fail("Detour example missing, incorrect or outside the page: " + detour_witness)
+			return
+	if not await _tabs_to("Language", 3):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "City events and detours", "street marathon", "do not start an event", "", "", false) \
+			or not result.text.contains("At 90 s") or not result.text.contains("at 120 s"):
+		_fail("Language change should retain the current detour example.")
+		return
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
@@ -287,6 +309,7 @@ func _run() -> void:
 	print("GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2")
 	print("GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9")
+	print("GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
