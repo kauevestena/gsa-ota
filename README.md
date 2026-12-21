@@ -47,6 +47,10 @@ The Depot survey HUD reuses shaped lines when QC or delivery changes only the me
 | Facade acquisition, QC, recollection and settlement (Gate B) | MTA uses real Lua services with simulated engine boundaries. | The headless shared replay reaches 6/12 m², rejects a blurred pass, recollects to 12/12 m² and preserves one 400-Coords payout across reload. |
 | Actual play | Requires an interactive MTA client. | Depot survey is keyboard-playable; an automated Godot route exercises both profiles and game restart. Human playtest pending. |
 
+### Old Center landmark occupation drill
+
+From **Story briefing → Regional landmarks**, choose **Landmark drill**. Use Tab and Enter to predict which prepared attempts qualify, then compare the distance, hold and repeat-visit outcomes in English or Portuguese. It uses the [original shared occupation cases](https://github.com/kauevestena/gsa-spec/tree/3ec96dc625d52d1d200b89d0eb7a32114886d7b8/fixtures/survey-landmark-occupation/0.1.0). The drill does not mark a place on the map, collect or occupy a landmark, unlock a history entry, credit Coords, or change progress. MTA's prepared command is `/gsalandmarkdrill` on `72adb42f2142dd62f3279142a5dfd3f6cb2361c1`.
+
 ### Projection cards
 
 From **Story briefing**, choose **Browse projection cards**. Previous and Next cycle through six original cards. Choose **Português** or **English** to change the language without changing cards. This [pinned shared reference](https://github.com/kauevestena/gsa-spec/blob/0561d28a1e606d7502e9708f30594ed0f656ab50/fixtures/projection-card-catalog/0.1.0/catalog.json) does not award a collectible, change any survey coordinate, or advance the campaign.

@@ -359,7 +359,7 @@ func _verify_regional_notes() -> bool:
 				return false
 		for button: BaseButton in regional.find_children("*", "BaseButton"):
 			if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing", "ViaductForm", "ViaductPanels"]:
+					or button.name not in ["Back", "BusBriefing", "TunnelBriefing", "RainBriefing", "SerraPractice", "WorksPractice", "FinaleBriefing", "ViaductForm", "ViaductPanels", "LandmarkDrill"]:
 				_fail("Regional button clipped or offers a progression action: " + str(button.name))
 				return false
 		if not await _verify_bus_briefing(close) or not await _verify_tunnel_briefing(close) \
