@@ -188,6 +188,8 @@ run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" -
 grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd
 grep -Fxq GSA_OTA_RELEASED_JOG_SUPPORT_PASS "$evidence/released-jog-support.log"
+run jog-toe-off.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_toe_off_smoke.gd
+grep -Fxq "GSA_OTA_JOG_TOE_OFF_SCOPE_PASS 6" "$evidence/jog-toe-off.log"
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq 'GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3' "$evidence/story-briefing.log"
