@@ -55,6 +55,11 @@ var _review_geometry_by_id: Dictionary = {}
 var _review_geometry_by_lens_pose: Dictionary = {}
 var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
+var _private_office_key_usec := -1
+var _private_use_sensor_lease := false
+var _private_sensor: SubViewport
+var _private_sensor_expiry: Timer
+
 var _prior_preview_index := -1
 var _prior_preview_texture: Texture2D
 var _pair_reference := -1
@@ -169,9 +174,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
+		var probe := Time.get_ticks_usec()
 		_office_idle_lease.release()
 		_custody_view.route_key(event)
 		_sync_recon_overlay_draw()
+		if event.physical_keycode == KEY_J:
+			_private_office_key_usec = Time.get_ticks_usec() - probe
 		return
 	if _roll_summary.visible:
 		get_viewport().set_input_as_handled()
@@ -470,28 +478,50 @@ func _take_photo() -> void:
 	_shot_pending = true
 	var pose := RawImage.optical_pose(_cart.global_position, _pitch_deg, _yaw_deg)
 	var trigger := Time.get_ticks_usec()
-	var sensor := SubViewport.new()
-	sensor.size = RawImage.IMAGE_SIZE
-	sensor.world_3d = get_world_3d()
-	sensor.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	sensor.gui_disable_input = true
-	add_child(sensor)
-
-	var optic := Camera3D.new()
-	optic.keep_aspect = Camera3D.KEEP_HEIGHT
-	optic.fov = RawImage.FOV_Y_DEG
-	optic.cull_mask = 1  # Actual world surfaces, without recon markers or cart.
-	sensor.add_child(optic)
+	var sensor := _private_sensor if _private_use_sensor_lease else null
+	var leased := is_instance_valid(sensor)
+	var optic: Camera3D
+	if leased:
+		_private_sensor_expiry.stop()
+		optic = sensor.get_child(0) as Camera3D
+	else:
+		sensor = SubViewport.new()
+		sensor.size = RawImage.IMAGE_SIZE
+		sensor.world_3d = get_world_3d()
+		sensor.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		sensor.gui_disable_input = true
+		add_child(sensor)
+		optic = Camera3D.new()
+		optic.keep_aspect = Camera3D.KEEP_HEIGHT
+		optic.fov = RawImage.FOV_Y_DEG
+		optic.cull_mask = 1
+		sensor.add_child(optic)
+		if _private_use_sensor_lease:
+			_private_sensor = sensor
+			_private_sensor_expiry = Timer.new()
+			_private_sensor_expiry.one_shot = true
+			_private_sensor_expiry.ignore_time_scale = true
+			sensor.add_child(_private_sensor_expiry)
+			_private_sensor_expiry.timeout.connect(_expire_private_sensor)
 	optic.global_transform = pose
 	optic.make_current()
 	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var submitted := Time.get_ticks_usec()
 	await RenderingServer.frame_post_draw
+	var rendered := Time.get_ticks_usec()
 	_restore_shutter_window()
 
 	var pixels := sensor.get_texture().get_image()
+	var readback := Time.get_ticks_usec()
 	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
-	sensor.queue_free()
+	var appended := Time.get_ticks_usec()
+	if _private_use_sensor_lease:
+		# UPDATE_ONCE is the same single cleared render as stock.
+		sensor.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_private_sensor_expiry.start(10.0)
+	else:
+		sensor.queue_free()
 	_shot_pending = false
 	if outcome == "full":
 		_report_full_roll()
@@ -502,12 +532,23 @@ func _take_photo() -> void:
 		var metadata := _roll.metadata_at(index)
 		var id: String = metadata.capture_id
 		var receipt := _photo_support.receipt(id, pose, metadata.intrinsics_px)
+		var framed := Time.get_ticks_usec()
 		receipt["facade_visibility_profile"] = PhotoSupport.FACADE_VISIBILITY_PROFILE
 		receipt["simulated_visible_facades"] = _photo_support.visible_facades(pose, metadata.intrinsics_px)
 		_support_receipts[id] = receipt
+		var visible := Time.get_ticks_usec()
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
+		var shown := Time.get_ticks_usec()
+		print("GSA_PRIVATE_SCOUT_SENSOR_REUSE ", JSON.stringify([_private_use_sensor_lease, leased, index, submitted-trigger, rendered-submitted, readback-rendered, appended-readback, framed-appended, visible-framed, shown-visible, shown-trigger]))
+
+
+func _expire_private_sensor() -> void:
+	if is_instance_valid(_private_sensor):
+		_private_sensor.queue_free()
+	_private_sensor = null
+	_private_sensor_expiry = null
 
 
 func _report_full_roll() -> void:
