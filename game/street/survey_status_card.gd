@@ -62,8 +62,10 @@ class CoverageLine extends Label:
 		if _pieces.is_empty():
 			# Shape the first complete row once, just as the Label did.
 			# Seed the cache by slicing its already shaped buffer.
+			var started := Time.get_ticks_usec()
 			var whole := _shape(message, font)
 			server.shaped_text_get_size(whole.get_rid())
+			print("GSA_PERF_PRIVATE full_font_shape_us=",Time.get_ticks_usec()-started)
 			var start := 0
 			var seed := {}
 			for part in parts:

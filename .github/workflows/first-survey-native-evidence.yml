@@ -1,0 +1,59 @@
+name: Isolated first survey native timing
+on:
+  push:
+    branches: [ditto/first-survey-native-evidence]
+permissions:
+  contents: read
+jobs:
+  paired-survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/perf-godot"
+          echo "GODOT=$RUNNER_TEMP/perf-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Interleave ordinary native survey routes
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 7bc04d645bb53e8aa742d9aa020cad46fc0842d9
+          mkdir -p evidence "$RUNNER_TEMP/import"/{data,config,cache} "$RUNNER_TEMP/shared-shaders"
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export MESA_SHADER_CACHE_DIR="$RUNNER_TEMP/shared-shaders"
+          export XDG_DATA_HOME="$RUNNER_TEMP/import/data" XDG_CONFIG_HOME="$RUNNER_TEMP/import/config" XDG_CACHE_HOME="$RUNNER_TEMP/import/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          i=0
+          for v in 0 0 1 1 0; do
+            i=$((i+1))
+            d="$RUNNER_TEMP/replay-$i"
+            mkdir -p "$d"/{data,config,cache}
+            touch "$d/data/.ota-depot-test-marker"
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
+            export GSA_OTA_TEST_DATA="$d/data" GSA_PRIVATE_WARM_FONT="$v"
+            timeout 95s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --path game --script res://tests/private_first_survey_perf.gd 2>&1 | tee "evidence/route-$i-$v.log"
+            grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "evidence/route-$i-$v.log"
+            ! grep -Eq 'SCRIPT ERROR|Parse Error' "evidence/route-$i-$v.log"
+          done
+          echo GSA_OTA_FIRST_SURVEY_NATIVE_DIAGNOSTIC_PASS
+      - name: Preserve raw timing evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-first-survey-native-timing
+          path: evidence/
