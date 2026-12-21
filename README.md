@@ -4,6 +4,8 @@ Standalone Godot implementation of GSA, an educational game about Mobile Mapping
 
 The original 2001 PlayStation 2 release of GTA III is the primary reference for the look and feel of GSA OTA, and achieving that presentation is the project's highest development priority. See the [look and feel spec](docs/look-and-feel.md) for what the first playable São Datum block must demonstrate and the [development handoff](docs/bootstrap.md) for the implementation order and shared MMS checks.
 
+The original projection-card claim and Geopédia recovery rules have a [shared prepared fixture](https://github.com/kauevestena/gsa-spec/blob/b5646714c0afbfa241f876b4a36e8feec60708fd/specs/projection-card-unlocks.md). The Story catalog remains read-only; the engine applies these rules only in conformance tests until live pickups and persistence are independently validated.
+
 ## First runnable build
 
 The title opens onto a walkable and drivable São Datum block with a vehicle-mounted facade survey. The separate Depot practice yard teaches the same capture and quality-control loop with a camera cart. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.

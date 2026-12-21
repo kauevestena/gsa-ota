@@ -1,0 +1,204 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_prepared_projection_card_unlock",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "card_entries": {
+    "card_mercator": "geopedia_card_mercator",
+    "card_robinson": "geopedia_card_robinson",
+    "card_gall_peters": "geopedia_card_gall_peters",
+    "card_utm": "geopedia_card_utm",
+    "card_lambert": "geopedia_card_lambert",
+    "card_stereographic": "geopedia_card_stereographic"
+  },
+  "initial": {
+    "claimed_ids": [],
+    "unlocked_ids": [
+      "geopedia_datum_projection"
+    ]
+  },
+  "cases": [
+    {
+      "id": "browse-catalog-is-read-only",
+      "op": "browse",
+      "card_id": "card_mercator",
+      "expected": {
+        "claimed_ids": [],
+        "unlocked_ids": [
+          "geopedia_datum_projection"
+        ]
+      }
+    },
+    {
+      "id": "closed-before-first-pickup",
+      "op": "pickup",
+      "card_id": "card_mercator",
+      "temporarily_blocked": true,
+      "expected": {
+        "claimed_ids": [],
+        "unlocked_ids": [
+          "geopedia_datum_projection"
+        ],
+        "accepted": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "new_entry": null,
+        "reason": "collectible.area_temporarily_blocked"
+      }
+    },
+    {
+      "id": "first-pickup-unlocks-entry",
+      "op": "pickup",
+      "card_id": "card_mercator",
+      "temporarily_blocked": false,
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_datum_projection"
+        ],
+        "accepted": true,
+        "duplicate": false,
+        "reward_coords": 0,
+        "new_entry": "geopedia_card_mercator",
+        "reason": null
+      }
+    },
+    {
+      "id": "restore-both-sets",
+      "op": "restore",
+      "claimed_ids": [
+        "card_mercator"
+      ],
+      "unlocked_ids": [
+        "geopedia_card_mercator",
+        "geopedia_datum_projection"
+      ],
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_datum_projection"
+        ]
+      }
+    },
+    {
+      "id": "repeat-after-normal-save",
+      "op": "pickup",
+      "card_id": "card_mercator",
+      "temporarily_blocked": false,
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_datum_projection"
+        ],
+        "accepted": true,
+        "duplicate": true,
+        "reward_coords": 0,
+        "new_entry": null,
+        "reason": "collectible.already_claimed"
+      }
+    },
+    {
+      "id": "restore-with-one-missing-entry",
+      "op": "restore",
+      "claimed_ids": [
+        "card_mercator"
+      ],
+      "unlocked_ids": [
+        "geopedia_datum_projection"
+      ],
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_datum_projection"
+        ]
+      }
+    },
+    {
+      "id": "blocked-repeat-does-not-repair",
+      "op": "pickup",
+      "card_id": "card_mercator",
+      "temporarily_blocked": true,
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_datum_projection"
+        ],
+        "accepted": false,
+        "duplicate": false,
+        "reward_coords": 0,
+        "new_entry": null,
+        "reason": "collectible.area_temporarily_blocked"
+      }
+    },
+    {
+      "id": "eligible-repeat-repairs-only-own-entry",
+      "op": "pickup",
+      "card_id": "card_mercator",
+      "temporarily_blocked": false,
+      "expected": {
+        "claimed_ids": [
+          "card_mercator"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_datum_projection"
+        ],
+        "accepted": true,
+        "duplicate": true,
+        "reward_coords": 0,
+        "new_entry": null,
+        "reason": "collectible.already_claimed"
+      }
+    },
+    {
+      "id": "another-card-has-its-own-entry",
+      "op": "pickup",
+      "card_id": "card_utm",
+      "temporarily_blocked": false,
+      "expected": {
+        "claimed_ids": [
+          "card_mercator",
+          "card_utm"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_card_utm",
+          "geopedia_datum_projection"
+        ],
+        "accepted": true,
+        "duplicate": false,
+        "reward_coords": 0,
+        "new_entry": "geopedia_card_utm",
+        "reason": null
+      }
+    },
+    {
+      "id": "browse-another-remains-read-only",
+      "op": "browse",
+      "card_id": "card_robinson",
+      "expected": {
+        "claimed_ids": [
+          "card_mercator",
+          "card_utm"
+        ],
+        "unlocked_ids": [
+          "geopedia_card_mercator",
+          "geopedia_card_utm",
+          "geopedia_datum_projection"
+        ]
+      }
+    }
+  ]
+}
