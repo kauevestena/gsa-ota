@@ -86,6 +86,7 @@ var _pace_recovery := 0.0
 var _pace_pose_strength := 0.0
 # Render-only continuation of the authored stride on a sharp ground cut.
 var _display_walk_weight := 0.0
+var _private_walk_arm_enabled := true
 var _pace_cut_smoothing := false
 var _pace_prior_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _in_stance := [false, false]
@@ -1055,8 +1056,8 @@ func _player_cycle() -> float:
 	return lerpf(StreetHuman.JOG_CYCLE_METRES, RELAXED_CYCLE, _pace_weight())
 
 
-func _walk_pose(distance: float, weight: float) -> void:
-	_avatar.walk(distance, weight)
+func _walk_pose(distance: float, weight: float, display_arms := -1.0) -> void:
+	_avatar.walk(distance, weight, 0.0, 0.0, display_arms)
 	if _cut_dip > 0.0:
 		_avatar._leg_rig.position.y -= _cut_dip
 		_avatar._body.position.y -= _cut_dip
@@ -1066,7 +1067,9 @@ func _sample_player_gait(weight: float) -> void:
 	if _relaxed_mix == 0.0:
 		_avatar.jog(_stride, weight, _cut_dip, _jog_cut_arms)
 	elif _relaxed_mix == 1.0:
-		_walk_pose(_stride, weight)
+		# Carry only the visible arm swing across the brief old support release.
+		var arms := _display_walk_weight if _private_walk_arm_enabled and _walk_reverse_time > 0.0 and _display_walk_weight > weight else -1.0
+		_walk_pose(_stride, weight, arms)
 	else:
 		# Blend at matched footfall phase, not between unrelated times.
 		# Ordinary jogging/walking don't need to allocate these pose arrays.
