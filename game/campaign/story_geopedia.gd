@@ -80,6 +80,15 @@ const MARKS_NOTE := [
 	"Read only. No occupation recorded or control certified.",
 	"Somente consulta. Não registra ocupação nem certifica o controle.",
 ]
+const DISPATCH_ARCHIVE = preload("res://campaign/dispatch_payphone.json")
+const DISPATCH_TEXT := [
+	["Read original payphone archive", "Return to São Datum News",
+		"Original street sign: %s", "Original prompt: %s", "Original no-offer message: %s",
+		"Archive only. These original keys do not accept contracts in this screen."],
+	["Ler arquivo original do orelhão", "Voltar ao Noticiário de São Datum",
+		"Placa original da rua: %s", "Comando original: %s", "Mensagem original sem oferta: %s",
+		"Somente consulta. As teclas originais não aceitam contratos nesta tela."],
+]
 const NEWS = preload("res://campaign/sao_datum_news.json")
 const NEWS_LANGUAGES := ["en-US", "pt-BR"]
 const NEWS_ANCHOR := ["Anchor Lucas", "Locutor Lucas"]
@@ -285,6 +294,7 @@ var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
 var _news_bulletin := 0
+var _dispatch_archive := false
 var _orla_program := 0
 
 
@@ -294,7 +304,7 @@ func _ready() -> void:
 	_panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
-	_panel.get_node("RelatedArticle").pressed.connect(_toggle_drift_article)
+	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
 	_panel.get_node("Back").grab_focus()
 	_present()
 
@@ -309,15 +319,18 @@ func _toggle_language() -> void:
 	_present()
 
 
-func _toggle_drift_article() -> void:
+func _toggle_related_article() -> void:
 	if _topic == TIMING_TOPIC:
 		_drift_article = not _drift_article
+		_present()
+	elif _topic == NEWS_TOPIC:
+		_dispatch_archive = not _dispatch_archive
 		_present()
 
 
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
-	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and _dmi_article) or _topic == TIMING_TOPIC else 12)
+	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and _dmi_article) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC else 12)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -365,10 +378,17 @@ func _present() -> void:
 		example = _fleet_catalog_lines()
 	elif _topic == NEWS_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
-		var bulletin: Dictionary = NEWS.data.bulletins[_news_bulletin]
-		title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
-		example = bulletin.headline[locale]
-		explanation = bulletin.text[locale]
+		if _dispatch_archive:
+			var archive: Dictionary = DISPATCH_ARCHIVE.data.localized[locale]
+			var labels_for_phone: Array = DISPATCH_TEXT[_language]
+			title = archive.speaker
+			example = labels_for_phone[2] % archive.beacon
+			explanation = "%s\n\n%s" % [labels_for_phone[3] % archive.prompt, labels_for_phone[4] % archive.unavailable]
+		else:
+			var bulletin: Dictionary = NEWS.data.bulletins[_news_bulletin]
+			title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
+			example = bulletin.headline[locale]
+			explanation = bulletin.text[locale]
 	elif _topic == MENTOR_TOPIC:
 		var cue_locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -425,9 +445,13 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC
-	if related.visible:
+	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC
+	if _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
+	elif _topic == NEWS_TOPIC:
+		related.text = DISPATCH_TEXT[_language][int(_dispatch_archive)]
+		if _dispatch_archive:
+			_panel.get_node("Note").text = DISPATCH_TEXT[_language][5]
 	if _topic == HELENA_TOPIC and _helena_archive:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
@@ -459,7 +483,7 @@ func _present() -> void:
 		result.hide()
 		return
 	if _topic == NEWS_TOPIC:
-		forecast.visible = true
+		forecast.visible = not _dispatch_archive
 		forecast.text = "%s (%d/%d)" % [NEWS_NEXT[_language], _news_bulletin + 1, NEWS.data.bulletins.size()]
 		result.hide()
 		return
