@@ -65,6 +65,11 @@ const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
 	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
 ]
+const GNSS_BASE = preload("res://campaign/geopedia_base_rtk_ppk.json")
+const GNSS_BASE_BUTTON := [
+	["Read original GNSS base lesson", "Return to Geodesy FM"],
+	["Ler explicação original sobre a base GNSS", "Voltar à Geodésia FM"],
+]
 const HELENA_TOPIC := 11
 const HELENA_ARCHIVE = preload("res://campaign/geodesy_fm_original.json")
 const HELENA_BUTTON := [
@@ -321,6 +326,7 @@ var _lidar_returns := false
 var _dmi_article := false
 var _bench_article := false
 var _helena_archive := false
+var _gnss_base := false
 var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
@@ -360,6 +366,9 @@ func _toggle_related_article() -> void:
 	elif _topic == TIMING_TOPIC:
 		_drift_article = not _drift_article
 		_present()
+	elif _topic == HELENA_TOPIC and not _helena_archive:
+		_gnss_base = not _gnss_base
+		_present()
 	elif _topic == NEWS_TOPIC:
 		_dispatch_archive = not _dispatch_archive
 		_present()
@@ -367,7 +376,11 @@ func _toggle_related_article() -> void:
 
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
-	_panel.add_theme_constant_override("separation", 8 if (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) else 12)
+	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
+	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
+		or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns)
+	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
+	_panel.add_theme_constant_override("separation", 2 if gnss_reading else (8 if compact else 12))
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -440,6 +453,12 @@ func _present() -> void:
 		title = ["São Datum campaign voices", "Vozes da campanha de São Datum"][_language]
 		example = lines[0]
 		explanation = "%s\n\n%s" % [lines[1], lines[2]]
+	elif _topic == HELENA_TOPIC and _gnss_base:
+		var gnss_locale: String = NEWS_LANGUAGES[_language]
+		var base: Dictionary = GNSS_BASE.data.article
+		title = base.title[gnss_locale]
+		example = base.example[gnss_locale]
+		explanation = "%s\n\n%s" % [base.unit_effect[gnss_locale], base.model_limit[gnss_locale]]
 	elif _topic == HELENA_TOPIC and _helena_archive:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var catalog: Dictionary = HELENA_ARCHIVE.data
@@ -501,13 +520,17 @@ func _present() -> void:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
-		or (_topic == RACK_TOPIC and not _dmi_article)
+		or (_topic == RACK_TOPIC and not _dmi_article) or (_topic == HELENA_TOPIC and not _helena_archive)
 	if _topic == RACK_TOPIC:
 		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
 	elif _topic == COVERAGE_TOPIC:
 		related.text = LIDAR_BUTTON[_language][int(_lidar_article)]
 		if _lidar_article:
 			_panel.get_node("Note").text = LIDAR_NOTE[_language]
+	elif _topic == HELENA_TOPIC:
+		related.text = GNSS_BASE_BUTTON[_language][int(_gnss_base)]
+		if _gnss_base:
+			_panel.get_node("Note").text = GNSS_BASE.data.shared_rule.notes[NEWS_LANGUAGES[_language]]
 	elif _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
 	elif _topic == NEWS_TOPIC:
@@ -542,7 +565,7 @@ func _present() -> void:
 		result.hide()
 		return
 	if _topic == HELENA_TOPIC:
-		forecast.visible = true
+		forecast.visible = not _gnss_base
 		forecast.text = HELENA_BUTTON[_language][int(_helena_archive)]
 		result.hide()
 		return
