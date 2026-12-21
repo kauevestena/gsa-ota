@@ -192,6 +192,8 @@ var _tail_heading_ready := false
 var _neck_rig: Skeleton3D
 var _neck_angles := Vector3.ZERO
 var _waist_rig: Skeleton3D
+var _satchel_bone := -1
+const SATCHEL_HINGE := Vector3(0.066, 1.088, -0.087)
 var _leg_rig := Node3D.new()
 var _ankles: Array[Node3D] = []
 var _display_heel_side := -1
@@ -997,6 +999,11 @@ static var _satchel_surface: Array = []
 
 
 func _commuter_satchel() -> void:
+	_satchel_bone = _waist_rig.get_bone_count()
+	_waist_rig.add_bone("SatchelSwing")
+	_waist_rig.set_bone_parent(_satchel_bone, 1)
+	_waist_rig.set_bone_rest(_satchel_bone, Transform3D(Basis.IDENTITY, SATCHEL_HINGE))
+	_waist_rig.reset_bone_pose(_satchel_bone)
 	if _satchel_surface.is_empty():
 		_satchel_surface = _commuter_satchel_arrays()
 	var canvas := _material(Color.WHITE)
@@ -1050,7 +1057,7 @@ func _commuter_satchel_arrays() -> Array:
 				var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
 				tone = tone.lerp(turned, flap * face)
 				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
-				_limb_weights(surface, bone_blend[layer])
+				_satchel_weights(surface, bone_blend[layer], layer)
 				surface.add_vertex(_satchel_point(rings[layer], angle, layer))
 	for row in [0, rings.size() - 1]:
 		var ring := rings[row]
@@ -1059,15 +1066,37 @@ func _commuter_satchel_arrays() -> Array:
 			if row == 0:
 				angles.reverse()
 			surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
-			_limb_weights(surface, bone_blend[row])
+			_satchel_weights(surface, bone_blend[row], row)
 			surface.add_vertex(Vector3(0.066 - 0.32 * ring.w, ring.x, -0.081 + 0.948 * ring.w))
 			for corner in angles:
 				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
-				_limb_weights(surface, bone_blend[row])
+				_satchel_weights(surface, bone_blend[row], row)
 				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0, row))
 	surface.generate_normals()
 	surface.index()
 	return surface.commit_to_arrays()
+
+
+func _satchel_weights(surface: SurfaceTool, lower: float, row: int) -> void:
+	# The top remains fixed. At neutral sway its chest and pelvis weights
+	# are exactly the existing split; just the hanging hem can lag.
+	var movable: float = [1.0, 0.90, 0.58, 0.28, 0.18, 0.0, 0.0][row]
+	var sway := lower * movable
+	surface.set_bones(PackedInt32Array([0, 1, 2, 0]))
+	surface.set_weights(PackedFloat32Array([1.0 - lower, lower - sway, sway, 0.0]))
+
+
+func move_satchel(distance: float, pace: float, hold: float) -> void:
+	if _satchel_bone < 0:
+		return
+	var cycle := TAU * distance / (0.925 * scale.x)
+	var motion := smoothstep(0.15, 0.85, pace) * (1.0 - hold)
+	# Outward only on the fore-aft axis: the pouch never swings into
+	# the chest. A small lag makes the hem follow the previous step.
+	var lateral := 0.13 * sin(cycle - 0.85) * motion
+	var outward := 0.077 * (1.0 + cos(2.0 * cycle - 0.85)) * motion
+	var direction := (Quaternion(Vector3.BACK, lateral) * Quaternion(Vector3.RIGHT, outward)).normalized()
+	_waist_rig.set_bone_pose_rotation(_satchel_bone, direction)
 
 
 func _satchel_point(ring: Vector4, theta: float, row: int) -> Vector3:

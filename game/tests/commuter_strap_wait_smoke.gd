@@ -4,6 +4,10 @@ extends SceneTree
 const Human = preload("res://street/street_human.gd")
 const Resident = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
+const BAG_WITNESSES := [88, 106, 216, 222, 224, 238, 254, 258, 260]
+var _native_satchel := "--native-satchel" in OS.get_cmdline_user_args()
+var _satchel_frames: Array[int] = []
+
 
 
 func _initialize() -> void:
@@ -24,6 +28,9 @@ func _fail(reason: String) -> void:
 
 
 func _run() -> void:
+	if _native_satchel and DisplayServer.get_name() == "headless":
+		_fail("The commuter bag comparison needs an actual renderer")
+		return
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
@@ -53,6 +60,8 @@ func _run() -> void:
 		await physics_frame
 		if root.get_camera_3d() != camera or not walker.is_on_floor():
 			_fail("The test left the ordinary walking camera or pavement.")
+			return
+		if _native_satchel and _tick in BAG_WITNESSES and not _compare_satchel_frame(model, camera, _tick):
 			return
 		var offset := walker.global_position - commuter.global_position
 		if held < 54:
@@ -101,6 +110,13 @@ func _run() -> void:
 			peak_free_hand * 1000.0, max_free_step * 1000.0])
 		return
 	print("GSA_OTA_COMMUTER_FREE_HAND_ACK_PASS")
+	if _native_satchel:
+		if not _satchel_frames.any(func(tick: int) -> bool: return tick < 150) \
+				or not _satchel_frames.any(func(tick: int) -> bool: return tick > 210):
+			_fail("Commuter bag motion did not read in both walking phases")
+			return
+		print("GSA_OTA_COMMUTER_SATCHEL_NATIVE_PASS 2")
+
 	var before := model.find_child("StreetSatchel", true, false) as MeshInstance3D
 	if before == null:
 		_fail("The ordinary commuter has no satchel surface.")
@@ -157,3 +173,57 @@ func _run() -> void:
 		return
 	print("GSA_OTA_COMMUTER_RETURN_GLANCE_PASS")
 	quit()
+
+func _compare_satchel_frame(model: Human, camera: Camera3D, tick: int) -> bool:
+	var bag := model.find_child("StreetSatchel", true, false) as MeshInstance3D
+	if bag == null:
+		_fail("Expected the commuter's original satchel")
+		return false
+	var rig := bag.get_node(bag.skeleton) as Skeleton3D
+	var bone := rig.find_bone("SatchelSwing")
+	if bone < 0:
+		_fail("Expected the satchel-only swing bone")
+		return false
+	var view := Vector2i(960, 540)
+	var center := camera.unproject_position(bag.to_global(Vector3(0.066, 1.0, -0.085)))
+	var crop := Rect2i(Vector2i(center).clamp(Vector2i.ZERO, view) - Vector2i(48, 39), Vector2i(96, 78))
+	if not Rect2i(Vector2i.ZERO, view).encloses(crop):
+		return true
+	# Freeze the scene; only the satchel bone differs in the middle draw.
+	# Neutral preserves the original skin split exactly.
+	var sway := rig.get_bone_pose_rotation(bone)
+	rig.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
+	rig.force_update_all_bone_transforms()
+	var neutral := _satchel_pixels(view)
+	rig.set_bone_pose_rotation(bone, sway)
+	rig.force_update_all_bone_transforms()
+	var moving := _satchel_pixels(view)
+	rig.set_bone_pose_rotation(bone, Quaternion.IDENTITY)
+	rig.force_update_all_bone_transforms()
+	var again := _satchel_pixels(view)
+	rig.set_bone_pose_rotation(bone, sway)
+	rig.force_update_all_bone_transforms()
+	if neutral.is_empty() or neutral != again or moving.size() != neutral.size():
+		_fail("The native satchel witness was not deterministic")
+		return false
+	var channels := neutral.size() / (view.x * view.y)
+	var noticeable := 0
+	for index in view.x * view.y:
+		var base := index * channels
+		var delta := maxi(absi(neutral[base] - moving[base]), maxi(absi(neutral[base + 1] - moving[base + 1]),
+			absi(neutral[base + 2] - moving[base + 2])))
+		if delta == 0:
+			continue
+		if not crop.has_point(Vector2i(index % view.x, index / view.x)):
+			_fail("Satchel rotation changed a visible pixel outside the body crop")
+			return false
+		noticeable += int(delta >= 10)
+	if noticeable >= 4:
+		_satchel_frames.append(tick)
+	return true
+
+
+func _satchel_pixels(view: Vector2i) -> PackedByteArray:
+	RenderingServer.force_draw(true, 0.0)
+	var frame := root.get_texture().get_image()
+	return frame.get_data() if frame != null and frame.get_size() == view else PackedByteArray()

@@ -490,6 +490,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 		position = _turn_path(leg, progress)
 		rotation.y = leg.heading + leg.turn_angle * progress
 		_turn_feet(pivot, leg, index)
+		_avatar.move_satchel(0.0, 0.0, 1.0)
 		return
 	var edge_time := minf(leg_time, leg.travel_time - leg_time)
 	var speed_ratio := clampf(edge_time / leg.ease_time, 0.0, 1.0) * travel_rate
@@ -517,6 +518,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	if variant == 1 and _ack_smile > 0.04:
 		var steady := (1.0 - smoothstep(0.12, 0.62, travel_rate))
 		_avatar.acknowledge_commuter_space(_ack_smile * steady)
+	_avatar.move_satchel(walked, speed_ratio, strap_pause)
 
 
 func _turn_progress(leg: WalkLeg, time: float) -> float:
