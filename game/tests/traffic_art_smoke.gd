@@ -1763,6 +1763,7 @@ func _verify_hatch_front(body: MeshInstance3D) -> bool:
 	var intake := AABB()
 	var points := 0
 	var lamps: Array[Dictionary] = [{}, {}]
+	var lower_reflectors: Array[Dictionary] = [{}, {}]
 	var corners: Array[Dictionary] = [{}, {}]
 	for i in verts.size():
 		var v := verts[i]
@@ -1772,12 +1773,21 @@ func _verify_hatch_front(body: MeshInstance3D) -> bool:
 			intake = AABB(v, Vector3.ZERO) if points == 0 else intake.expand(v)
 			points += 1
 		var side := 0 if v.x < 0.0 else 1
-		if absf(v.x) >= 0.40 and absf(v.x) <= 0.65 and colors[i].is_equal_approx(Color("#e5dbc0")):
-			lamps[side][v] = true
+		if (is_equal_approx(absf(v.x), 0.405) or is_equal_approx(absf(v.x), 0.644)) \
+				and is_equal_approx(v.z, -1.872):
+			if normals[i] != Vector3.FORWARD:
+				return _fail("Compact optical relief must not move or tilt either lens.")
+			if is_equal_approx(v.y, 0.102) and colors[i].is_equal_approx(Color("#e5dbc0")):
+				lamps[side][v] = true
+			elif is_equal_approx(v.y, 0.027) and colors[i].is_equal_approx(Color("#8f9992")):
+				lower_reflectors[side][v] = true
+			else:
+				return _fail("Compact lenses need pale glass above the shaded reflector.")
 		if absf(v.x) >= 0.64 and absf(v.x) <= 0.71 and colors[i].is_equal_approx(Color("#b47640")):
 			corners[side][v] = true
 	if points != 4 or not is_equal_approx(intake.size.x, 0.796) or not is_equal_approx(intake.size.y, 0.056) or \
-			intake.end.y > 0.034 or lamps[0].size() != 4 or lamps[1].size() != 4 or \
+			intake.end.y > 0.034 or lamps[0].size() != 2 or lamps[1].size() != 2 or \
+			lower_reflectors[0].size() != 2 or lower_reflectors[1].size() != 2 or \
 			corners[0].size() != 4 or corners[1].size() != 4:
 		return _fail("Hatch nose needs a separate low intake, twin headlamps and outboard indicators.")
 	var lip_low: Dictionary = {}
@@ -1818,6 +1828,7 @@ func _verify_hatch_front(body: MeshInstance3D) -> bool:
 	if wraps != Vector2i(2, 2) or indices.size() / 3 != SHELL_TRIANGLES[0]:
 		return _fail("The hatch needs exactly two wrap triangles per roadside corner on the original batch.")
 	print("Hatch nose: low %.3f x %.3f m intake; two outboard amber corners with four wrap triangles." % [intake.size.x, intake.size.y])
+	print("GSA_OTA_HATCH_LENS_RELIEF_PASS 4")
 	print("GSA_OTA_HATCH_FRONT_PASS")
 	return true
 

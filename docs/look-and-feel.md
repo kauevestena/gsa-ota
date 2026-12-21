@@ -222,3 +222,5 @@ At a sharp jogging reversal on clear level ground, let the loaded boot roll into
 When neither boot was planted at the start of a sharp jog reversal, soften the unplanted boot’s first approach to the ground. Keep the original contact or collision response and allow only a brief, reachable display adjustment. Check the straight run and the existing earlier planted toe-off as separate controls.
 
 On the moving parcel van, give each cargo side a short stamped upper slide guide above the freight mark. The dark channel and soft steel lip should separate in a normal walk-by in sun and shade. Keep the cargo mark, window, wheels, lamps, silhouette and motion unchanged.
+
+Keep the compact hatchback’s existing sealed beams pale at the top and slightly darker at the reflector below. Check both oncoming lights from the ordinary walking camera without changing either lamp’s shape, signal color, bumper, or car collision.
