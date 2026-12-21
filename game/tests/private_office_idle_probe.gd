@@ -186,7 +186,7 @@ func _measure_static_gallery(desk: Control) -> bool:
 		if cpu < 0 or used < 0 or p == null or p.get_size() != Vector2i(960, 540):
 			OS.low_processor_usage_mode = old_mode
 			OS.low_processor_usage_mode_sleep_usec = old_sleep
-			_fail("Native CPU/visual receipt unavailable")
+			_fail("Native CPU/visual receipt unavailable: tick=%d delta=%d frame=%s" % [cpu, used, "missing" if p == null else str(p.get_size())])
 			return false
 		var photo_digest := _digest(p.get_data())
 		var press := Time.get_ticks_usec()
@@ -218,7 +218,12 @@ func _digest(data: PackedByteArray) -> String:
 
 
 func _cpu_ticks() -> int:
-	var stat := FileAccess.get_file_as_string("/proc/self/stat")
+	# procfs reports file length zero. Read the live process's record
+	# through cat rather than Godot's regular-file whole-buffer fast path.
+	var output: Array = []
+	if OS.execute("/usr/bin/cat", ["/proc/%d/stat" % OS.get_process_id()], output) != 0 or output.size() != 1:
+		return -1
+	var stat: String = output[0]
 	var boundary := stat.rfind(")")
 	if boundary < 0:
 		return -1
