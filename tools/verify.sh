@@ -251,6 +251,8 @@ grep -Fxq 'GSA_OTA_SCOUT_PINHOLE_EXACT_PASS 24024' "$evidence/hist-01-photo-band
 grep -Fxq GSA_OTA_HIST01_PAVED_SETBACK_PASS "$evidence/hist-01-support.log"
 grep -Fxq 'GSA_OTA_HIST01_THREE_VIEW_ENCODING_PASS 3' "$evidence/hist-01-optics.log"
 grep -Fxq 'GSA_OTA_HIST01_CAMERA_CAPACITY_PASS 64' "$evidence/hist-01-optics.log"
+run live-three-view.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_live_preview_revisit_smoke.gd
+grep -Fxq 'GSA_OTA_HIST01_LIVE_THREE_VIEW_PASS 4' "$evidence/live-three-view.log"
 run hist-01-custody-write.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_custody_smoke.gd -- --write
 grep -Fxq GSA_OTA_HIST01_CUSTODY_WRITE_PASS "$evidence/hist-01-custody-write.log"
 run hist-01-custody-restore.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_custody_smoke.gd -- --restore

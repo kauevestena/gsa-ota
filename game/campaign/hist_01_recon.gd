@@ -57,6 +57,10 @@ var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
 var _prior_preview_index := -1
 var _prior_preview_texture: Texture2D
+# One additional 640 × 360 texture for back-and-forth review of three
+# photos, released on closing. Never used by the protected Office viewer.
+var _older_preview_index := -1
+var _older_preview_texture: Texture2D
 var _pair_reference := -1
 var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
@@ -194,6 +198,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_clear_pair_reference()
 				_prior_preview_index = -1
 				_prior_preview_texture = null
+				_older_preview_index = -1
+				_older_preview_texture = null
 				_photo_preview.hide()
 			elif event.keycode in [KEY_LEFT, KEY_RIGHT]:
 				var next := _viewing + (1 if event.keycode == KEY_RIGHT else -1)
@@ -529,14 +535,20 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 			image_control.texture = _pair_reference_texture
 		elif direct_pixels == null and index == _prior_preview_index and _prior_preview_texture != null:
 			image_control.texture = _prior_preview_texture
+		elif direct_pixels == null and index == _older_preview_index and _older_preview_texture != null:
+			image_control.texture = _older_preview_texture
 		else:
 			var pixels := direct_pixels if direct_pixels != null else _roll.image_at(index)
 			if pixels == null:
 				return
 			image_control.texture = ImageTexture.create_from_image(pixels)
-		# Only a successful selection in this visible, append-only roll
-		# can replace the one slot. Capture, pins and Office custody stay separate.
+		# Only successful selections in this open, append-only roll can
+		# replace its two slots. If the prior one is now displayed, keep
+		# the remaining older image rather than retaining a duplicate.
 		if _photo_preview.visible and index != _viewing and previous != null:
+			if index != _prior_preview_index:
+				_older_preview_index = _prior_preview_index
+				_older_preview_texture = _prior_preview_texture
 			_prior_preview_index = _viewing
 			_prior_preview_texture = previous
 	_viewing = index
