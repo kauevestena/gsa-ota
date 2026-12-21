@@ -84,7 +84,7 @@ func _restore_phase() -> bool:
 	print("GSA_OTA_HIST01_VALIDATED_FIRST_IMAGE_PASS")
 	if not _verify_display_worker_boundary():
 		return false
-	if not _verify_gallery_decode_memo():
+	if not _verify_gallery_decode_memo() or not _verify_offload_pinned_prefix():
 		return false
 	if not _cpu_affinity_gate():
 		push_error("Linux CPU affinity would start duplicate work on a single core")
@@ -262,6 +262,48 @@ func _verify_display_worker_boundary() -> bool:
 		return false
 	print("GSA_OTA_HIST01_BOUNDED_OFFLOAD_VALIDATION_PASS")
 	return DirAccess.remove_absolute(global) == OK
+
+
+func _verify_offload_pinned_prefix() -> bool:
+	var folder := FIXTURE + "/repeat-prefix-vault"
+	var memo := Store.GalleryDecodeMemo.new()
+	var full: Array = []
+	for i in 10:
+		var row: Dictionary = _fixture(135 + i)[0]
+		row.metadata.capture_id = "hist01-capture-%04d" % (i + 1)
+		row.metadata.session_started_monotonic_usec = 2000
+		row.metadata.trigger_monotonic_usec = 2000 + i
+		full.append(row)
+	var prefix := full.slice(0, 8)
+	var cold := Store.offload(prefix, folder, memo)
+	var first := Store.load_slot(1, folder, true)
+	if cold.status != "protected" or first.status != "verified" or memo._digest != first.digest \
+			or Store.offload(prefix, folder, memo).status != "already_protected":
+		return false
+	var wrong := full.duplicate(true)
+	wrong[4].png = wrong[4].png.slice(0, -12)
+	wrong[4].metadata.png_sha256 = _digest(wrong[4].png)
+	if Store.offload(wrong, folder, memo).status != "invalid" or memo._digest != first.digest:
+		return false
+	var changed := full.duplicate(true)
+	changed[7].metadata.privacy_status = "approved"
+	if Store.offload(changed, folder, memo).status != "invalid" or memo._digest != first.digest:
+		return false
+	var appended := Store.offload(full, folder, memo)
+	var second := Store.load_slot(2, folder, true)
+	if appended != {"status": "protected", "slot": 2} or second.status != "verified" \
+			or second.records != full or second.first_image.get_data() != first.first_image.get_data():
+		return false
+	var archive := folder + "/batch-02/raw-%s.bin" % second.digest
+	var exact := FileAccess.get_file_as_bytes(archive)
+	var damaged := exact.slice(0, -1)
+	if exact.is_empty() or not _put_bytes(archive, damaged) \
+			or Store.offload(full, folder, memo).status != "protected_copy_unreadable" \
+			or Store.load_slot(2, folder, true, memo).status != "corrupt" \
+			or FileAccess.get_file_as_bytes(archive) != damaged:
+		return false
+	print("GSA_OTA_HIST01_OFFLOAD_BYTE_PREFIX_PASS 10")
+	return true
 
 
 func _verify_gallery_decode_memo() -> bool:
