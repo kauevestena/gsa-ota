@@ -258,6 +258,25 @@ void fragment() {
 		vec3 tint = OUTPUT_IS_SRGB ? vec3(0.55, 0.60, 0.56) : vec3(0.265, 0.318, 0.274);
 		ALBEDO = mix(ALBEDO, tint, weight);
 	}
+	// A fixed triangular vent window beside the delivery cab's drop glass.
+	// Restrict the divider to the mirrored side-door glass tile. It adds
+	// no surface and leaves the original aperture and driver silhouette.
+	if (cargo_live_role && abs(cargo_original.w) > 0.98 &&
+			UV.x >= 66.0 / 128.0 && UV.x <= 94.0 / 128.0 &&
+			UV.y >= 2.0 / 128.0 && UV.y <= 30.0 / 128.0) {
+		vec2 pane = (UV * 128.0 - vec2(66.0, 2.0)) / 28.0;
+		float from_front = cargo_original.x > 0.0 ? pane.x : 1.0 - pane.x;
+		float seam = from_front - mix(0.21, 0.29, pane.y);
+		float footprint = fwidth(seam);
+		float aa = clamp(footprint, 0.001, 0.10);
+		float gasket = (1.0 - smoothstep(0.019, 0.019 + aa, abs(seam))) *
+			(1.0 - smoothstep(0.08, 0.17, footprint));
+		float edge = (1.0 - smoothstep(0.002, 0.008 + aa, abs(seam + 0.013))) *
+			(1.0 - smoothstep(0.02, 0.06, aa));
+		vec3 frame = OUTPUT_IS_SRGB ? vec3(0.17, 0.18, 0.16) : vec3(0.025, 0.027, 0.022);
+		ALBEDO = mix(ALBEDO, frame * (1.0 + 0.55 * edge), gasket * 0.84);
+		ROUGHNESS = mix(ROUGHNESS, 0.81, gasket);
+	}
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
 	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a)
