@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 685360
-const FLEET_BANK_PACKED_SIZE := 55518
-const FLEET_BANK_SHA256 := "0c353a8b0d637cd8b8aa1c09eac473e4b796bba762f271ce78569906fe626e0e"
+const FLEET_BANK_PACKED_SIZE := 55630
+const FLEET_BANK_SHA256 := "6760f079587b85b69dd78245a557777c2284d436fee10de416303362231becfb"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -1741,8 +1741,8 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 	elif parked_wagon:
 		# An aged painted dish and lighter pressed centre distinguish the
 		# civilian estate from the work van without extra hub geometry.
-		rim = Color("#727972")
-		cap = Color("#c9cbb9")
+		rim = Color("#81857a")
+		cap = Color("#b8b9a8")
 	var profiles := PackedVector2Array([Vector2(0.743, WHEEL_RADIUS),
 		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
 	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])
@@ -1764,6 +1764,14 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 				_tinted_quad([_circle(side, axle, p, a), _circle(side, axle, p, b),
 					_circle(side, axle, q, b), _circle(side, axle, q, a)],
 					PackedColorArray([outer, outer, inner, inner]), normal)
+			elif parked_wagon and row > 0:
+				# The painted dish sits inside the tire's rounded shoulder.
+				# Let the visible outer rubber catch light without turning
+				# the entire tire into a bright, flat ring.
+				var rubber := [Color("#4c4d46"), Color("#323831"), Color("#242923")]
+				_tinted_quad([_circle(side, axle, p, a), _circle(side, axle, p, b),
+					_circle(side, axle, q, b), _circle(side, axle, q, a)],
+					PackedColorArray([rubber[row - 1], rubber[row - 1], rubber[row], rubber[row]]), normal)
 			else:
 				_quad(_circle(side, axle, p, a), _circle(side, axle, p, b), _circle(side, axle, q, b),
 					_circle(side, axle, q, a), color, normal)
