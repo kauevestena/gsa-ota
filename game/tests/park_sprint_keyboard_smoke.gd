@@ -3,6 +3,8 @@ extends SceneTree
 const Rider = preload("res://campaign/park_sprint_bicycle.gd")
 const Score = preload("res://campaign/park_sprint.gd")
 const Records = preload("res://campaign/park_sprint_records.gd")
+const ParkArt = preload("res://campaign/park_bicycle_visual.gd")
+const Human = preload("res://street/street_human.gd")
 
 
 func _initialize() -> void:
@@ -186,6 +188,8 @@ func _run() -> void:
 	print("GSA_OTA_PARK_SPRINT_BEST_TIME_PASS")
 	print("GSA_OTA_PARK_RESULTS_IDLE_LIFECYCLE_PASS 2")
 	print("GSA_OTA_PARK_MISSED_CROSSING_READOUT_PASS")
+	if not _verify_rider_counterlean():
+		return
 	print("GSA_OTA_PARK_SPRINT_KEYBOARD_PASS 2")
 	quit()
 
@@ -201,6 +205,37 @@ func _user_files(path: String) -> Dictionary:
 			continue
 		files.merge(_user_files(path.path_join(folder)))
 	return files
+
+
+func _verify_rider_counterlean() -> bool:
+	var bike := ParkArt.new()
+	root.add_child(bike)
+	var pivot := Vector3.UP * Human.HIP_HEIGHT
+	var seat_local := bike.to_local(bike._rider._body.to_global(pivot))
+	var count := 0
+	for bank: float in [-0.53, -0.31, -0.16, 0.0, 0.16, 0.31, 0.53]:
+		for steer: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			for phase in 96:
+				var distance := 2.42 * float(phase) / 96.0
+				if not bike.pose(distance,steer,bank) or absf(bike._rider._body.rotation.z + 0.36 * bank) > 0.00001 \
+						or absf(bike._rider._head_pivot.rotation.z + 0.20 * bank) > 0.00001 \
+						or bike.to_local(bike._rider._body.to_global(pivot)).distance_to(seat_local) > 0.0001 \
+						or absf(bike.rotation.z + bike._hen_head.rotation.z) > 0.00001:
+					bike.queue_free()
+					_fail("Rider counterlean changed the saddle or Gimbalina's compensated bank")
+					return false
+				for side in 2:
+					var grip := bike._grips[side].global_position
+					var boot := bike._pedals[side].to_global(Vector3(0, Human.SOLE_HEIGHT + 0.008, 0.058))
+					if bike._rider.wheel_palm_position(side).distance_to(grip) > 0.0001 \
+							or bike._rider._ankles[side].global_position.distance_to(boot) > 0.0001:
+						bike.queue_free()
+						_fail("Rider counterlean lost a hand or pedal contact")
+						return false
+				count += 1
+	bike.queue_free()
+	print("GSA_OTA_PARK_RIDER_COUNTERLEAN_PASS ", count)
+	return true
 
 
 func _key(key: Key, down: bool) -> void:
