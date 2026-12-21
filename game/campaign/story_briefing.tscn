@@ -120,6 +120,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Golden Egg practice"
 
+[node name="GimbalinaPractice" type="Button" parent="Center/Content/StoryExamples"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Gimbalina recovery"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

@@ -50,6 +50,8 @@ run projection-card-claims.log "$godot" --headless --path "$root/game" --script 
 grep -Fxq 'GSA_OTA_ORIGINAL_PROJECTION_CARD_CLAIMS_PASS 10' "$evidence/projection-card-claims.log"
 run gimbalina-recovery.log "$godot" --headless --path "$root/game" --script res://tests/gimbalina_recovery_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_GIMBALINA_RECOVERY_PASS 21' "$evidence/gimbalina-recovery.log"
+run gimbalina-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/gimbalina_practice_smoke.gd
+grep -Fxq 'GSA_OTA_GIMBALINA_PRACTICE_KEYBOARD_PASS 21' "$evidence/gimbalina-practice.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"

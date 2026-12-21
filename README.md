@@ -60,6 +60,10 @@ From **Story briefing → Regional landmarks**, choose **Landmark drill**. Use T
 From **Story briefing**, choose **Browse projection cards**. Previous and Next cycle through six original cards. Choose **Português** or **English** to change the language without changing cards. This [pinned shared reference](https://github.com/kauevestena/gsa-spec/blob/0561d28a1e606d7502e9708f30594ed0f656ab50/fixtures/projection-card-catalog/0.1.0/catalog.json) does not award a collectible, change any survey coordinate, or advance the campaign.
 
 
+### Gimbalina recovery practice
+
+In **Story briefing**, choose **Gimbalina recovery**. The corn, safe retreat, and Office examples use the original prepared rules. Switch to **Português** for the Portuguese reference. Nothing is saved and the practice does not change Scout or Park Sprint.
+
 ### Gimbalina’s Park Sprint preview
 
 Open **Gimbalina’s Park Sprint** from Title for a separate bicycle practice.

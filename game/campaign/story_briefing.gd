@@ -20,6 +20,7 @@ func _ready() -> void:
 	$Center/Content/ReferenceOptions/Geopedia.pressed.connect(_open_geopedia)
 	$Center/Content/StoryExamples/SignsBriefing.pressed.connect(_open_signs_briefing)
 	$Center/Content/StoryExamples/GoldenEggPractice.pressed.connect(_open_golden_egg_practice)
+	$Center/Content/StoryExamples/GimbalinaPractice.pressed.connect(_open_gimbalina_practice)
 	_back.grab_focus()
 	_begin_idle_mode()
 
@@ -91,3 +92,7 @@ func _open_signs_briefing() -> void:
 
 func _open_golden_egg_practice() -> void:
 	get_tree().change_scene_to_file("res://campaign/golden_egg_practice.tscn")
+
+
+func _open_gimbalina_practice() -> void:
+	get_tree().change_scene_to_file("res://campaign/gimbalina_practice.tscn")

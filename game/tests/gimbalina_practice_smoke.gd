@@ -1,0 +1,82 @@
+extends SceneTree
+const Practice = preload("res://campaign/gimbalina_practice.gd")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	root.size = Vector2i(960, 540)
+	TranslationServer.set_locale("en")
+	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Practice.SOURCE))
+	var result := Practice.replay(fixture)
+	var count := 0
+	for example: Dictionary in fixture.cases:
+		var rows: Dictionary = result.get(example.id, {})
+		for row: Dictionary in example.steps:
+			var actual: Dictionary = rows.get(row.id, {})
+			if not _expect(actual.size() == row.expected.size(), row.id + " missing state"):
+				return
+			for key: String in row.expected:
+				if not _expect(actual.get(key) == row.expected[key], row.id + " changed " + key):
+					return
+			count += 1
+	if not _expect(count == 21, "Expected all 21 prepared states"):
+		return
+	var before := DirAccess.get_files_at("user://")
+	change_scene_to_file(Practice.BACK)
+	await scene_changed
+	await process_frame
+	var entry := current_scene.get_node("Center/Content/StoryExamples/GimbalinaPractice") as Button
+	if not _expect(await _focus(entry) and root.get_visible_rect().encloses(entry.get_global_rect()), "Story entry out of view"):
+		return
+	_key(KEY_ENTER)
+	await scene_changed
+	await process_frame
+	var card := current_scene.get_node("Center/Content") as Control
+	var example_label := card.get_node("Example") as Label
+	if not _expect("70 to 40" in example_label.text and "0.25 s" in example_label.text, "Corn boundary not displayed"):
+		return
+	for pair: Array in [["Options/Retreat", "5 consecutive seconds"], ["Options/Office", "unharmed at 0 stress"],
+			["Language", "volta ilesa"]]:
+		if not _expect(await _focus(card.get_node(pair[0])), "Control not reachable: " + pair[0]):
+			return
+		_key(KEY_ENTER)
+		await process_frame
+		if not _expect(pair[1] in example_label.text, "Incorrect result for " + pair[0]):
+			return
+	if not _expect(root.get_visible_rect().encloses(card.get_global_rect()), "Portuguese text overflowed"):
+		return
+	_key(KEY_ESCAPE)
+	await scene_changed
+	if not _expect(current_scene.scene_file_path == Practice.BACK and DirAccess.get_files_at("user://") == before, "Changed save or return route"):
+		return
+	print("GSA_OTA_GIMBALINA_PRACTICE_KEYBOARD_PASS 21")
+	quit()
+
+
+func _focus(target: Control) -> bool:
+	for attempt in 24:
+		if root.gui_get_focus_owner() == target:
+			return true
+		_key(KEY_TAB)
+		await process_frame
+	return false
+
+
+func _key(code: Key) -> void:
+	for pressed in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = pressed
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+
+
+func _expect(valid: bool, explanation: String) -> bool:
+	if not valid:
+		push_error(explanation)
+		quit(1)
+	return valid
