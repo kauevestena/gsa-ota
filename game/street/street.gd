@@ -600,6 +600,7 @@ func _tank_section(parent: Node3D, y: float, height: float,
 	geometry.mesh = mesh
 	geometry.material_override = material
 	geometry.position.y = y
+	geometry.set_meta(&"gsa_private_static_shadow_source", true)
 	parent.add_child(geometry)
 
 
@@ -1192,6 +1193,8 @@ func _flush_building_batch(building: Node3D) -> void:
 		geometry.material_override = bucket["mat"]
 		if not bucket["shadow"]:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		else:
+			geometry.set_meta(&"gsa_private_static_shadow_source", true)
 		building.add_child(geometry)
 	_batch_buckets.clear()
 
