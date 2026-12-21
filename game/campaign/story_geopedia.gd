@@ -34,6 +34,17 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const HIST03_VOICES_TOPIC := 19
+const HIST03_VOICES = preload("res://campaign/hist03_original_voices.json")
+const HIST03_NOTE := [
+	"Original briefing only. This does not start HIST-03, disclose checkpoint locations, or unlock anything.",
+	"Apenas briefing original. Não inicia o HIST-03, revela pontos de checagem nem desbloqueia nada.",
+]
+const HIST03_SPEAKERS := {
+	"inspetora_bia": ["Inspector Bia", "Inspetora Bia"],
+	"dona_clara": ["Dona Clara", "Dona Clara"],
+	"eng_arnaldo": ["Engineer Arnaldo", "Engenheiro Arnaldo"],
+}
 const MENTOR_TOPIC := 13
 const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
 const MENTOR_NOTE := [
@@ -189,6 +200,7 @@ const STRINGS := [
 			"These are prepared examples. They do not start an event, close a road, or plan an actual mission."],
 		["Original fleet catalog", "",
 			"Original reference prices only. Nothing to buy or equip here. Paints, stickers and horns do not change survey results."],
+		["HIST-03 · Accessible sidewalk", "", ""],
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -238,6 +250,7 @@ const STRINGS := [
 			"São exemplos preparados. Não iniciam eventos, não fecham ruas nem planejam uma missão real."],
 		["Catálogo original da frota", "",
 			"Preços de referência. Aqui não se compra nem se equipa nada. Pinturas, adesivos e buzinas não alteram o levantamento."],
+		["HIST-03 · Calçada acessível", "", ""],
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -303,6 +316,15 @@ func _present() -> void:
 		title = item[0]
 		example = item[1]
 		explanation = item[2]
+	elif _topic == HIST03_VOICES_TOPIC:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var lines: Array[String] = []
+		for beat: Dictionary in HIST03_VOICES.data.beats:
+			# The delivery line is earned in the playable mission, not in Geopédia.
+			if beat.previewable and HIST03_SPEAKERS.has(beat.speaker_id):
+				lines.append("%s: %s" % [HIST03_SPEAKERS[beat.speaker_id][_language], beat.text[locale]])
+		example = "\n".join(lines.slice(0, 2))
+		explanation = "\n".join(lines.slice(2))
 	elif _topic == FLEET_TOPIC:
 		example = _fleet_catalog_lines()
 	elif _topic == NEWS_TOPIC:
@@ -362,6 +384,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
 		_panel.get_node("Note").text = RACK_NOTE[_language]
+	if _topic == HIST03_VOICES_TOPIC:
+		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
