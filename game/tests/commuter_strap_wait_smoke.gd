@@ -117,6 +117,19 @@ func _run() -> void:
 			or bag.get_node_or_null(bag.skeleton) != fresh._waist_rig:
 		_fail("Satchel reuse changed its mesh or fresh skin binding.")
 		return
+	var shape := bag.mesh.surface_get_arrays(0)
+	var corners: PackedInt32Array = shape[Mesh.ARRAY_INDEX]
+	var points: PackedVector3Array = shape[Mesh.ARRAY_VERTEX]
+	var box := bag.mesh.get_aabb()
+	if corners.size() != 420 or box.size.x < 0.166 \
+			or not is_equal_approx(box.position.y, 0.914) or not is_equal_approx(box.end.y, 1.088):
+		_fail("The commuter satchel lost its packed side or moved the original hem.")
+		return
+	for point in points:
+		if not bag.custom_aabb.has_point(point):
+			_fail("The satchel left its clothing culling bounds.")
+			return
+	print("GSA_OTA_COMMUTER_PACKED_SATCHEL_PASS 140")
 	print("GSA_OTA_COMMUTER_SATCHEL_REENTRY_PASS")
 	print("GSA_OTA_COMMUTER_STRAP_WAIT_PASS %.1f mm hold, %.1f mm peak radial step." %
 		[held_reach * 1000.0, greatest_step * 1000.0])
