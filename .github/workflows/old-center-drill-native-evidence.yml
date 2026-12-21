@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Install the pinned official engine
         shell: bash
         run: |
@@ -30,9 +30,9 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 364fd7ad8db2a0450a81e136f3c228989f585756
+          test "$(git rev-parse HEAD~2)" = 364fd7ad8db2a0450a81e136f3c228989f585756
           mkdir -p evidence/screens "$RUNNER_TEMP/drill"/{data,config,cache}
-          git log -2 --format="%H %T" > evidence/revisions.log
+          git log -3 --format="%H %T" > evidence/revisions.log
           export XDG_DATA_HOME="$RUNNER_TEMP/drill/data" XDG_CONFIG_HOME="$RUNNER_TEMP/drill/config" XDG_CACHE_HOME="$RUNNER_TEMP/drill/cache"
           timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           GSA_PRIVATE_DRILL_PICTURES="$PWD/evidence/screens"             timeout 45s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60               --path game --script res://tests/private_landmark_drill_native.gd 2>&1 | tee evidence/native.log

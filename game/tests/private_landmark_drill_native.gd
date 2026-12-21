@@ -82,11 +82,16 @@ func _run() -> void:
 			_fail("Clipped prepared occupation control: " + str(child.name)); return
 	if DisplayServer.get_name() != "headless":
 		await _picture("repeat-pt")
+		card.get_node("Navigation/Previous").grab_focus()
 		for unused in 5:
-			scene._advance(-1)
-		scene._toggle_language()
+			await _tap(KEY_ENTER)
+		card.get_node("Navigation/Language").grab_focus()
+		await _tap(KEY_ENTER)
+		if scene._case != 2 or card.get_node("Feedback").text != "":
+			_fail("Native edge preview did not reset the answer"); return
 		await _picture("edge-unanswered-en")
-		scene._choose(true)
+		card.get_node("Answers/Yes").grab_focus()
+		await _tap(KEY_ENTER)
 		await _picture("edge-correct-en")
 	await _tap(KEY_ESCAPE)
 	if not await _wait(NOTES) or root.gui_get_focus_owner().name != "Back" or _files() != save_files:
