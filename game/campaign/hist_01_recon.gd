@@ -55,6 +55,10 @@ var _review_geometry_by_id: Dictionary = {}
 var _review_geometry_by_lens_pose: Dictionary = {}
 var _viewing := -1
 # One previous display texture, never a separate decoded image or raw record.
+var _private_office_key_usec := -1
+var _private_box_batches: Array[MultiMeshInstance3D] = []
+var _private_box_sources: Array[MeshInstance3D] = []
+var _private_box_mode := false
 var _prior_preview_index := -1
 var _prior_preview_texture: Texture2D
 var _pair_reference := -1
@@ -89,6 +93,7 @@ func _ready() -> void:
 	_build_route()
 	_build_office_marker()
 	_configure_photo_geometry()
+	_private_prepare_box_batches()
 	_build_cart()
 	_scout_pin.name = "ScoutPin"
 	_scout_pin.position = Vector2(16, $HUD/Revisit.offset_bottom + 2)
@@ -169,9 +174,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
+		var probe := Time.get_ticks_usec()
 		_office_idle_lease.release()
 		_custody_view.route_key(event)
 		_sync_recon_overlay_draw()
+		if event.physical_keycode == KEY_J:
+			_private_office_key_usec = Time.get_ticks_usec() - probe
 		return
 	if _roll_summary.visible:
 		get_viewport().set_input_as_handled()
@@ -486,11 +494,19 @@ func _take_photo() -> void:
 	optic.make_current()
 	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var submitted := Time.get_ticks_usec()
 	await RenderingServer.frame_post_draw
+	var rendered := Time.get_ticks_usec()
 	_restore_shutter_window()
 
 	var pixels := sensor.get_texture().get_image()
+	var readback := Time.get_ticks_usec()
+	var shot_draws := RenderingServer.viewport_get_render_info(sensor.get_viewport_rid(),
+		RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE,
+		RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)
+
 	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	var appended := Time.get_ticks_usec()
 	sensor.queue_free()
 	_shot_pending = false
 	if outcome == "full":
@@ -502,12 +518,16 @@ func _take_photo() -> void:
 		var metadata := _roll.metadata_at(index)
 		var id: String = metadata.capture_id
 		var receipt := _photo_support.receipt(id, pose, metadata.intrinsics_px)
+		var framed := Time.get_ticks_usec()
 		receipt["facade_visibility_profile"] = PhotoSupport.FACADE_VISIBILITY_PROFILE
 		receipt["simulated_visible_facades"] = _photo_support.visible_facades(pose, metadata.intrinsics_px)
 		_support_receipts[id] = receipt
+		var visible := Time.get_ticks_usec()
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
+		var shown := Time.get_ticks_usec()
+		print("GSA_PRIVATE_SCOUT_BOX_COST ", JSON.stringify([_private_box_mode, shot_draws, index, submitted-trigger, rendered-submitted, readback-rendered, appended-readback, framed-appended, visible-framed, shown-visible, shown-trigger]))
 
 
 func _report_full_roll() -> void:
@@ -956,6 +976,57 @@ func _build_route() -> void:
 		add_child(marker)
 		_signs.append(marker)
 		_box(self, Vector3(site.x, 0.005, -1.2), Vector3(0.9, 0.01, 0.14), Color("#dbbe77"))
+
+
+# Evidence-only: exact source boxes are still the scientific geometry.
+func _private_prepare_box_batches() -> void:
+	var cells: Dictionary = {}
+	for node in get_children():
+		if not node is MeshInstance3D or not node.mesh is BoxMesh or node.layers != 1:
+			continue
+		var box := node as MeshInstance3D
+		if not box.has_meta("photo_semantic_frontage"):
+			continue
+		var tile := floori((box.position.x - 15.0) / 40.0)
+		var key := "%d/%d/%d" % [box.mesh.get_instance_id(), box.material_override.get_instance_id(), tile]
+		if not cells.has(key):
+			cells[key] = []
+		cells[key].append(box)
+	for key: String in cells:
+		var group: Array = cells[key]
+		if group.size() < 2:
+			continue
+		var sample: MeshInstance3D = group[0]
+		var batch := MultiMeshInstance3D.new()
+		var mesh := MultiMesh.new()
+		mesh.transform_format = MultiMesh.TRANSFORM_3D
+		mesh.mesh = sample.mesh
+		mesh.instance_count = group.size()
+		batch.layers = sample.layers
+		batch.material_override = sample.material_override
+		batch.cast_shadow = sample.cast_shadow
+		batch.multimesh = mesh
+		var bounds := AABB()
+		for i in group.size():
+			var box: MeshInstance3D = group[i]
+			assert(box.transform.basis == Basis.IDENTITY and box.cast_shadow == sample.cast_shadow)
+			mesh.set_instance_transform(i, box.transform)
+			var extent := AABB(box.position - box.mesh.size * 0.5, box.mesh.size)
+			bounds = extent if i == 0 else bounds.merge(extent)
+			_private_box_sources.append(box)
+		mesh.custom_aabb = bounds
+		batch.hide()
+		add_child(batch)
+		_private_box_batches.append(batch)
+
+
+func _private_switch_box_batches(enabled: bool) -> void:
+	_private_box_mode = enabled
+	for source: MeshInstance3D in _private_box_sources:
+		source.visible = not enabled
+	for batch: MultiMeshInstance3D in _private_box_batches:
+		batch.visible = enabled
+	_mark_shutter_dirty()
 
 
 func _build_cart() -> void:
