@@ -1,0 +1,60 @@
+name: Isolated Scout upper facade draw comparison
+on:
+  push:
+    branches: [ditto/scout-upper-facade-exact-proof-v2]
+permissions:
+  contents: read
+jobs:
+  scout-upper-facade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/bonnet-godot"
+          echo "GODOT=$RUNNER_TEMP/bonnet-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare unchanged Scout views with fewer static draw calls
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 7b0dd84a93d75150a823a960212a09559df542d3
+          mkdir -p evidence "$RUNNER_TEMP"/office-import/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/office-import/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/office-import/config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/office-import/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import --quit 2>&1 | tee evidence/import.log
+          mapfile -t sets < <(python3 -c 'import os; a=sorted(os.sched_getaffinity(0)); print(a[0]); print(",".join(map(str,a[:2]))); print(",".join(map(str,a[-2:])))')
+          rep=0
+          for cpus in "${sets[@]}"; do
+            rep=$((rep+1))
+            printf 'GSA_OTA_TRAY_HYBRID_SHELL_CPUS %s\n' "$cpus"
+            cat /sys/fs/cgroup/cpu.max || true
+            taskset -c "$cpus" python3 -c 'import os; print("GSA_OTA_TRAY_HYBRID_INHERITED", sorted(os.sched_getaffinity(0)))'
+            root="$RUNNER_TEMP/office-probe-$rep"
+            mkdir -p "$root"/{data,config,cache}
+            export XDG_DATA_HOME="$root/data"
+            export XDG_CONFIG_HOME="$root/config"
+            export XDG_CACHE_HOME="$root/cache"
+            timeout 125s taskset -c "$cpus" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --path game --script res://tests/private_scout_upper_batches.gd 2>&1 | tee "evidence/run-$rep.log"
+            test "$(grep -Fc 'GSA_PRIVATE_SCOUT_BOX_COST [' "evidence/run-$rep.log")" = 25
+            test "$(grep -Fc 'GSA_PRIVATE_SCOUT_UPPER_FRAME [' "evidence/run-$rep.log")" = 25
+            grep -Fxq 'GSA_PRIVATE_SCOUT_UPPER_SCOPE_PASS 25' "evidence/run-$rep.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/run-$rep.log"; then exit 1; fi
+          done
