@@ -143,8 +143,8 @@ static var _forearm_samples: Dictionary = {}
 ## Exact CPU surface data only; each actor creates its own skin and mesh.
 const ARM_BANK_PATH := "res://street/arm_samples.zst"
 const ARM_BANK_RAW_SIZE := 202212
-const ARM_BANK_PACKED_SIZE := 15349
-const ARM_BANK_SHA256 := "1e11859bba55f8c5a89b1849c64d5e666b22bf407dd31a913b7ccbfb3f0ce8a0"
+const ARM_BANK_PACKED_SIZE := 15503
+const ARM_BANK_SHA256 := "dafee8e60f1f7d6ad13a7f8136828df826964db88471c142905b860d579a6c01"
 const ARM_BANK_SLEEVES := [Vector4i(0, 0, 0, 0), Vector4i(1, 0, 0, 0),
 	Vector4i(0, 1, 0, 0), Vector4i(0, 0, 1, 0), Vector4i(0, 0, 1, 1)]
 const ARM_BANK_FOREARMS := [[false, false, -1.0], [false, false, 1.0],
@@ -521,6 +521,12 @@ func _sleeve_arrays(short: bool, rolled: bool, track: bool, mirror: bool) -> Arr
 		Vector4(-0.033, 0.069, 0.072, 0.006), Vector4(0.012, 0.063, 0.065, 0.007),
 		Vector4(0.040, 0.050, 0.054, 0.008), Vector4(0.055, 0.033, 0.040, 0.009)])
 	sleeve_weights.append_array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	if rolled and not short and not track:
+		# The exposed cloth folds back over itself on the forearm. Keep
+		# the skin weld and arm weights, but give the roll a rounded lip
+		# and a recessed return before the unchanged elbow.
+		sleeve_rings[1] += Vector4(0.0, 0.012, 0.010, -0.002)
+		sleeve_rings[2] += Vector4(0.0, -0.002, -0.003, 0.0)
 	if track:
 		# Let the nylon balloon just above the ribbed cuff. The cuff,
 		# pinned shoulder rim and existing elbow weights do not move.
