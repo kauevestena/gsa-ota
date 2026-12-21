@@ -2,6 +2,7 @@ extends SceneTree
 
 const NewsCatalog = preload("res://campaign/sao_datum_news.json")
 const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
+const MentorCatalog = preload("res://campaign/campaign_mentor_voices.json")
 const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
@@ -63,7 +64,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/17":
+	if panel.get_node("Heading").text != "Geopédia · 6/18":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -124,7 +125,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 17/17" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 18/18" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -254,6 +255,34 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	if not await _focus_by_keyboard("Previous"):
+		return
+	await _key(KEY_ENTER)
+	var voices: Dictionary = MentorCatalog.data
+	if voices.scope != "read_only_campaign_cues" or voices.cues.size() != 3:
+		_fail("The mentor archive lost its read-only source")
+		return
+	for locale: String in ["pt-BR", "en-US"]:
+		var is_pt := locale == "pt-BR"
+		var title := "Vozes da campanha de São Datum" if is_pt else "São Datum campaign voices"
+		var speakers := ["Dona Clara", "Arnaldo", "Inspetora Bia" if is_pt else "Inspector Bia"]
+		var cue := []
+		for i in 3:
+			cue.append("%s: %s" % [speakers[i], voices.cues[i].text[locale]])
+		if not await _check(panel, title, cue[0], cue[1], cue[2], "", false):
+			return
+		if panel.get_node("Example").text != cue[0] \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [cue[1], cue[2]] \
+				or panel.get_node("Forecast").visible or result.visible \
+				or not panel.get_node("Note").text.contains("Não aceita" if is_pt else "No contract"):
+			_fail("Mentor dialogue changed or exposed an action")
+			return
+		if is_pt:
+			if not await _tabs_to("Language", 2):
+				return
+			await _key(KEY_ENTER)
+	print("GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3")
+	await _key(KEY_ENTER)
+	if not await _tabs_to("Previous", 2):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):

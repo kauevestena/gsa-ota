@@ -88,3 +88,5 @@ In Geopédia, use Previous four times from the first page to read the [original 
 From the first Geopédia page, use Previous five times to read DJ Sol’s three [Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archive, not audio playback or a live forecast.
 
 The **Time synchronization** page in **Story → Read Geopédia** now has **Read original article**, separate from the existing two-speed example. It preserves the [original bilingual article](https://github.com/kauevestena/gsa-spec/blob/a44aa26e330d5090b0a3e291a6d861ad05a7655a/specs/geopedia-survey-reference.md#time-synchronization--sincronização-temporal) and does not calibrate equipment or change survey or campaign state.
+
+From **Story → Read Geopédia**, choose **Previous** six times from the first page to read [the original campaign voices](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices). Dona Clara, Arnaldo and Inspector Bia’s three bilingual lines are read-only. The first five Previous shortcuts are unchanged.
