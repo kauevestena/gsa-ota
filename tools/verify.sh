@@ -193,6 +193,8 @@ run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/ga
 grep -Fxq GSA_OTA_RELEASED_JOG_SUPPORT_PASS "$evidence/released-jog-support.log"
 run jog-toe-off.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_toe_off_smoke.gd
 grep -Fxq "GSA_OTA_JOG_TOE_OFF_SCOPE_PASS 6" "$evidence/jog-toe-off.log"
+run jog-air-rejoin.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_air_rejoin_smoke.gd
+grep -Fxq "GSA_OTA_JOG_AIR_REJOIN_SCOPE_PASS 6" "$evidence/jog-air-rejoin.log"
 grep -Fxq GSA_OTA_GROUNDED_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq GSA_OTA_GROUNDED_QUARTER_TURN_FLOOR_PASS "$evidence/grounded-turn-floor.log"
 grep -Fxq 'GSA_OTA_HIST04_SIGNS_VOICES_BRIEF_PASS 3' "$evidence/story-briefing.log"

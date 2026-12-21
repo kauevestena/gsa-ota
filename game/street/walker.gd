@@ -247,6 +247,14 @@ const JOG_TOE_OFF_LIFT := 0.016
 var _jog_toe_off_time := 0.0
 var _jog_toe_off_direction := Vector3.ZERO
 var _jog_toe_off_targets: Array = [null, null]
+# Keep an airborne boot's visual landing continuous on an open hard reversal.
+# This is after the full foot solver and never adds a plant or delays steering.
+const AIR_REJOIN_WINDOW := 0.10
+const AIR_REJOIN_MAX_SHIFT := 0.145
+const AIR_REJOIN_MAX_LIFT := 0.024
+var _air_rejoin_time := 0.0
+var _air_rejoin_direction := Vector3.ZERO
+var _air_rejoin_side := -1
 
 
 func _physics_process(delta: float) -> void:
@@ -329,6 +337,19 @@ func _physics_process(delta: float) -> void:
 			_jog_toe_off_time = maxf(0.0, _jog_toe_off_time - delta)
 	else:
 		_jog_toe_off_time = 0.0
+	if target_mix == 0.0 and _relaxed_mix == 0.0 and _pace_recovery == 0.0 and moving \
+			and _gait > 0.98 and is_on_floor() and not is_on_wall() and get_floor_normal().y >= 0.98:
+		var reversal := absf(angle_difference(before_facing, atan2(-movement.x, -movement.z))) >= 2.65
+		if reversal and _held_before_pivot == 0 and _air_rejoin_time <= 0.0:
+			_air_rejoin_side = -1
+			_air_rejoin_time = AIR_REJOIN_WINDOW
+			_air_rejoin_direction = movement
+		elif movement.dot(_air_rejoin_direction) < 0.96:
+			_air_rejoin_time = 0.0
+		else:
+			_air_rejoin_time = maxf(0.0, _air_rejoin_time - delta)
+	else:
+		_air_rejoin_time = 0.0
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
 	var travel_heading := 0.0
@@ -461,6 +482,8 @@ func _physics_process(delta: float) -> void:
 		_release_pose_age[1] = 0
 	if _jog_toe_off_time > 0.0:
 		_show_jog_toe_off()
+	if _air_rejoin_time > 0.0 and _jog_toe_off_time <= 0.0:
+		_show_air_rejoin(alignment)
 	_update_field_idle(delta, moving)
 
 
@@ -1175,6 +1198,49 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 					_jog_toe_off_targets[side] = [_planted_shoes[side].interpolate_with(nominal, progress), progress]
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
+
+
+func _show_air_rejoin(alignment: float) -> void:
+	for side in 2:
+		if _air_rejoin_side >= 0 and _air_rejoin_side != side:
+			continue
+		if not _in_stance[side] or _shoe_held[side] or _avatar._cut_display[side] \
+				or _avatar._display_heel_side == side:
+			continue
+		var phase := fposmod(_stride / _player_cycle() + 0.5 * side, 1.0)
+		if phase > 0.165 or alignment > 0.70:
+			continue
+		var prior := _presented_shoes[side]
+		var raw := _avatar._shoes[side].global_transform
+		var delta := prior.origin - raw.origin
+		var edge_jump := maxf((raw * PACE_RELEASE_HEEL).distance_to(prior * PACE_RELEASE_HEEL),
+			(raw * PACE_RELEASE_TOE).distance_to(prior * PACE_RELEASE_TOE))
+		if _air_rejoin_side < 0 and edge_jump < 0.255:
+			continue
+		if raw.origin.distance_to(prior.origin) < 0.105:
+			continue
+		var candidate := raw
+		var release := smoothstep(0.0, 0.07, _air_rejoin_time)
+		var horizontal := Vector3(delta.x, 0.0, delta.z).limit_length(AIR_REJOIN_MAX_SHIFT * release)
+		candidate.origin += horizontal
+		var plane := _avatar.global_position.y
+		var heel := candidate * PACE_RELEASE_HEEL
+		var toe := candidate * PACE_RELEASE_TOE
+		var state := get_world_3d().direct_space_state
+		var floor_heel := _sole_floor(state, heel, plane)
+		var floor_toe := _sole_floor(state, toe, plane)
+		if not is_finite(floor_heel) or not is_finite(floor_toe) or absf(floor_heel - floor_toe) > 0.001:
+			continue
+		candidate.origin.y += maxf(0.0, maxf(floor_heel - heel.y, floor_toe - toe.y))
+		var off := _avatar._leg_rig.to_local(candidate.origin) - _avatar._hips[side].position
+		var reach := StreetHuman.THIGH + StreetHuman.SHIN - 0.003
+		var lift := maxf(0.0, -sqrt(maxf(0.0, reach * reach - off.x * off.x - off.z * off.z)) - off.y)
+		if lift > AIR_REJOIN_MAX_LIFT:
+			continue
+		candidate.origin += _avatar._leg_rig.global_basis.y * lift
+		if _avatar.show_cut_releasing_shoe(side, candidate):
+			_air_rejoin_side = side
+			break
 
 
 func _show_jog_toe_off() -> void:
