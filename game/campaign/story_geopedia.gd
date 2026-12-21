@@ -7,10 +7,13 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
-const MARKS_TOPIC := 12
-const NEWS_TOPIC := 13
-const CITY_DETOUR_TOPIC := 14
-const FLEET_TOPIC := 15
+const ORLA_TOPIC := 12
+const MARKS_TOPIC := 13
+const NEWS_TOPIC := 14
+const CITY_DETOUR_TOPIC := 15
+const FLEET_TOPIC := 16
+const ORLA = preload("res://campaign/orla_tropica_radio.json")
+const ORLA_NEXT := ["Next program", "Próximo programa"]
 const HISTORIC_MARKS = preload("res://campaign/historical_geodesy_reference.json")
 const MARKS_NOTE := [
 	"Read only. No occupation recorded or control certified.",
@@ -144,6 +147,7 @@ const STRINGS := [
 		["Gimbalina’s Park Sprint",
 			"Elias and Gimbalina take on a 200 m Central Park slalom. Cross three gates between the start and finish lines. The run-up does not count.",
 			"Keep both head angles within ±5° for at least 95% of samples. The original bicycle earns gold through 20 s or silver through 24 s. Quick runs pay no Coords."],
+		["", "", ""], # Original waterfront radio transcripts.
 		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["City events and detours",
@@ -190,6 +194,7 @@ const STRINGS := [
 		["Desafio da Gimbalina",
 			"Elias e Gimbalina encaram 200 m de slalom no Parque Central. São três portões entre a largada e a chegada. A aproximação não conta.",
 			"Mantenha os dois ângulos da cabeça dentro de ±5° em pelo menos 95% das amostras. Na bicicleta original, ouro até 20 s e prata até 24 s. A prova rápida não paga Coords."],
+		["", "", ""], # Original waterfront radio transcripts.
 		["", "", ""], # Original bilingual historical survey marks.
 		["", "", ""], # São Datum News, read from the pinned bilingual catalog.
 		["Eventos e desvios na cidade",
@@ -209,6 +214,7 @@ var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
 var _news_bulletin := 0
+var _orla_program := 0
 
 
 func _ready() -> void:
@@ -262,6 +268,12 @@ func _present() -> void:
 		title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
 		example = bulletin.headline[locale]
 		explanation = bulletin.text[locale]
+	elif _topic == ORLA_TOPIC:
+		var radio_locale: String = NEWS_LANGUAGES[_language]
+		var title_card: Dictionary = ORLA.data.programs[_orla_program]
+		title = "%s · DJ Sol" % ORLA.data.station[radio_locale]
+		example = title_card.heading[radio_locale]
+		explanation = title_card.transcript[radio_locale]
 	elif _topic == MARKS_TOPIC:
 		var historic_locale: String = NEWS_LANGUAGES[_language]
 		var article: Dictionary = HISTORIC_MARKS.data.article
@@ -277,10 +289,17 @@ func _present() -> void:
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
+	if _topic == ORLA_TOPIC:
+		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
+	if _topic == ORLA_TOPIC:
+		forecast.visible = true
+		forecast.text = "%s (%d/%d)" % [ORLA_NEXT[_language], _orla_program + 1, ORLA.data.programs.size()]
+		result.hide()
+		return
 	if _topic == NEWS_TOPIC:
 		forecast.visible = true
 		forecast.text = "%s (%d/%d)" % [NEWS_NEXT[_language], _news_bulletin + 1, NEWS.data.bulletins.size()]
@@ -382,6 +401,8 @@ func _forecast_advance() -> void:
 		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
 	elif _topic == NEWS_TOPIC:
 		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
+	elif _topic == ORLA_TOPIC:
+		_orla_program = posmod(_orla_program + 1, ORLA.data.programs.size())
 	_present()
 
 
