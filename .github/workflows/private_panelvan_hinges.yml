@@ -1,7 +1,7 @@
 name: Isolated parked utility van hinge witness
 on:
   push:
-    branches: [ditto/parked-van-hinge-native]
+    branches: [ditto/parked-van-hinge-teardown]
 permissions:
   contents: read
 jobs:
@@ -31,7 +31,7 @@ jobs:
           GODOT_SILENCE_ROOT_WARNING: "1"
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = da13305b755308af98bc52679528a4c06a2f5eff
+          test "$(git rev-parse HEAD^)" = b6d48e29ebc2e73dcf7b6d486fb3cf33366fa33b
           mkdir -p evidence "$RUNNER_TEMP"/office-import/{data,config,cache}
           git log -2 --format="%H %T" > evidence/revisions.log
           export XDG_DATA_HOME="$RUNNER_TEMP/office-import/data"
@@ -42,16 +42,16 @@ jobs:
           rep=0
           for cpus in "${sets[1]}"; do
             rep=$((rep+1))
-            printf 'GSA_PRIVATE_JOG_TOE_OFF_SHELL_CPUS %s\n' "$cpus"
+            printf 'GSA_PRIVATE_VAN_HINGE_SHELL_CPUS %s\n' "$cpus"
             cat /sys/fs/cgroup/cpu.max || true
-            taskset -c "$cpus" python3 -c 'import os; print("GSA_PRIVATE_JOG_TOE_OFF_INHERITED", sorted(os.sched_getaffinity(0)))'
+            taskset -c "$cpus" python3 -c 'import os; print("GSA_PRIVATE_VAN_HINGE_INHERITED", sorted(os.sched_getaffinity(0)))'
             root="$RUNNER_TEMP/office-probe-$rep"
             mkdir -p "$root"/{data,config,cache}
             export XDG_DATA_HOME="$root/data"
             export XDG_CONFIG_HOME="$root/config"
             export XDG_CACHE_HOME="$root/cache"
             timeout 245s taskset -c "$cpus" xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
-              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --verbose --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
               --path game --script res://tests/private_van_hinges_chase.gd 2>&1 | tee "evidence/run-$rep.log"
             grep -Fxq 'GSA_PRIVATE_VAN_HINGE_NATIVE_PASS 8' "evidence/run-$rep.log"
             if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/run-$rep.log"; then exit 1; fi

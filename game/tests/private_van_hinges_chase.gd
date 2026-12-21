@@ -72,6 +72,18 @@ func _run() -> void:
 		for each: Array in census[0]:
 			if each[0] < 4 or each[1] < 10:
 				return _fail("At least one hinge does not read from the normal distance")
+	# Exercise the normal leave-Street path so queued UI and vehicle audio
+	# teardown finish before a SceneTree quit. Do not carry detached A/B meshes.
+	stock = null
+	candidate = null
+	Van._van_samples.clear()
+	_key(KEY_ESCAPE, true)
+	await scene_changed
+	_key(KEY_ESCAPE, false)
+	if current_scene.scene_file_path != "res://Title.tscn":
+		return _fail("Ordinary Escape did not return to the title")
+	for i in 4:
+		await process_frame
 	print("GSA_PRIVATE_VAN_HINGE_NATIVE_PASS 8")
 	quit()
 
