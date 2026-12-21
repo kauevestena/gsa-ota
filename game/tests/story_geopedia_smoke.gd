@@ -5,6 +5,7 @@ const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
 const MentorCatalog = preload("res://campaign/campaign_mentor_voices.json")
 const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
+const DmiCatalog = preload("res://campaign/geopedia_dmi_zupt.json")
 const RackCatalog = preload("res://campaign/mount_revision_reference.json")
 const Hist03Voices = preload("res://campaign/hist03_original_voices.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
@@ -435,7 +436,9 @@ func _run() -> void:
 		var note: String = panel.get_node("Note").text
 		var details: String = panel.get_node("Explanation").text
 		var qc := "não é o RMSE" if is_pt else "not survey RMSE"
-		if result.visible or panel.get_node("Forecast").visible or not details.contains(qc) \
+		var dmi_label := "Ler artigo sobre DMI e velocidade zero" if is_pt else "Read DMI and zero-velocity article"
+		if result.visible or not panel.get_node("Forecast").visible \
+				or panel.get_node("Forecast").text != dmi_label or not details.contains(qc) \
 				or not details.contains("12 s") or not details.contains("25 s") or not details.contains("26 s") \
 				or not note.contains("Valores didáticos" if is_pt else "Prepared numbers"):
 			_fail("Rack lesson lost an authored boundary or gained a live action")
@@ -445,6 +448,35 @@ func _run() -> void:
 				return
 			await _key(KEY_ENTER)
 	print("GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4")
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	var dmi: Dictionary = DmiCatalog.data
+	if dmi.id != "geopedia.dmi_zupt" or dmi.scope != "original_reference_not_mission_gate":
+		_fail("Original DMI entry lost its archive scope")
+		return
+	for locale: String in ["en-US", "pt-BR"]:
+		var original: Dictionary = dmi.article
+		if not await _check(panel, original.title[locale], original.example[locale],
+				original.unit_effect[locale], original.model_limit[locale], "", false):
+			return
+		var limit := "does not record a portal stop" if locale == "en-US" else "não registra uma parada no túnel"
+		if result.visible or not panel.get_node("Note").text.contains(limit) \
+				or panel.get_node("Forecast").text not in ["Show camera mount history", "Mostrar histórico da montagem"]:
+			_fail("DMI article exposed a live action or lost its return")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Camera mount history", "24.999 s", "−0.35 m", "+0.25 m", "0.60 m", false):
+		return
+	if not await _focus_by_keyboard("Language"):
+		return
+	print("GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2")
+
 	await _key(KEY_ENTER)
 	if not await _focus_by_keyboard("Previous"):
 		return
