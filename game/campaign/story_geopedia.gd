@@ -4,6 +4,16 @@ extends Control
 const Frame = preload("res://science/map_frame.gd")
 const Rain = preload("res://science/drainage_rain_onset.gd")
 const Inventory = preload("res://science/drainage_ray_inventory.gd")
+const COVERAGE_TOPIC := 3
+const LIDAR_ARTICLE = preload("res://campaign/geopedia_lidar_occlusion.json")
+const LIDAR_BUTTON := [
+	["Read original LiDAR occlusion article", "Return to field coverage"],
+	["Ler artigo original sobre oclusão LiDAR", "Voltar à cobertura de campo"],
+]
+const LIDAR_NOTE := [
+	"Archive only. It does not record another pass or approve a survey.",
+	"Apenas consulta. Não registra outra passada nem aprova um levantamento.",
+]
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
@@ -288,6 +298,7 @@ var _language := 0
 var _forecast_step := -1
 var _timing_article := false
 var _drift_article := false
+var _lidar_article := false
 var _dmi_article := false
 var _helena_archive := false
 var _parallax_step := -1
@@ -320,7 +331,10 @@ func _toggle_language() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == TIMING_TOPIC:
+	if _topic == COVERAGE_TOPIC:
+		_lidar_article = not _lidar_article
+		_present()
+	elif _topic == TIMING_TOPIC:
 		_drift_article = not _drift_article
 		_present()
 	elif _topic == NEWS_TOPIC:
@@ -415,6 +429,12 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == COVERAGE_TOPIC and _lidar_article:
+		var lidar_locale: String = NEWS_LANGUAGES[_language]
+		var lidar: Dictionary = LIDAR_ARTICLE.data.article
+		title = lidar.title[lidar_locale]
+		example = lidar.example[lidar_locale]
+		explanation = "%s\n\n%s" % [lidar.unit_effect[lidar_locale], lidar.model_limit[lidar_locale]]
 	elif _topic == TIMING_TOPIC and _drift_article:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var drift: Dictionary = DRIFT_REFERENCE.data.article
@@ -445,8 +465,12 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC
-	if _topic == TIMING_TOPIC:
+	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == COVERAGE_TOPIC
+	if _topic == COVERAGE_TOPIC:
+		related.text = LIDAR_BUTTON[_language][int(_lidar_article)]
+		if _lidar_article:
+			_panel.get_node("Note").text = LIDAR_NOTE[_language]
+	elif _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
 	elif _topic == NEWS_TOPIC:
 		related.text = DISPATCH_TEXT[_language][int(_dispatch_archive)]

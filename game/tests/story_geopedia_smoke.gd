@@ -60,6 +60,34 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
 		return
+	var lidar_catalog: Dictionary = preload("res://campaign/geopedia_lidar_occlusion.json").data
+	if lidar_catalog.id != "geopedia.lidar_occlusion" or lidar_catalog.scope != "original_reference_not_mission_gate":
+		_fail("Expected original read-only LiDAR field advice")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	var lidar: Dictionary = lidar_catalog.article
+	for locale: String in ["en-US", "pt-BR"]:
+		if not await _check(panel, lidar.title[locale], lidar.example[locale], lidar.unit_effect[locale], lidar.model_limit[locale], "", false):
+			return
+		if panel.get_node("Example").text != lidar.example[locale] or panel.get_node("Forecast").visible \
+				or panel.get_node("ForecastResult").visible \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [lidar.unit_effect[locale], lidar.model_limit[locale]] \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+			_fail("LiDAR original text, read-only scope or keyboard layout changed")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Coverage & Field vs Official QC", cells, facades, "95%", "facade gate fails"):
+		return
+	if not await _focus_by_keyboard("Next"):
+		return
+	print("GSA_OTA_GEOPEDIA_LIDAR_OCCLUSION_PASS 2")
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
 			"Missing geometry is not zero overlap", "required strips only"):
