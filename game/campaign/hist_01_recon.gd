@@ -60,6 +60,7 @@ var _prior_preview_texture: Texture2D
 var _pair_reference := -1
 var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
+var _office_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
@@ -168,7 +169,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		if event.physical_keycode == KEY_S:
 			_release_s_before_driving = true
+		_office_idle_lease.release()
 		_custody_view.route_key(event)
+		_sync_recon_overlay_draw()
 		return
 	if _roll_summary.visible:
 		get_viewport().set_input_as_handled()
@@ -618,11 +621,13 @@ func _close_photo_pair() -> void:
 func _sync_recon_overlay_draw() -> void:
 	if not is_inside_tree():
 		_recon_overlay_draw_lease.release()
+		_office_idle_lease.release()
 		return
 	var viewport := get_viewport()
 	# Only mutually exclusive, opaque read-only overlays may suppress the world.
 	# A visible photo pair is eligible only while its parent preview is open.
 	if _scout_map.is_visible_in_tree():
+		_office_idle_lease.release()
 		# Scout owns the entire opaque canvas, but only when no other view
 		# or shutter could still need a world draw.
 		if viewport == get_tree().root and not _shot_pending \
@@ -652,8 +657,13 @@ func _sync_recon_overlay_draw() -> void:
 			and panel.get_global_transform_with_canvas().is_equal_approx(Transform2D.IDENTITY) \
 			and panel.get_global_rect().encloses(viewport.get_visible_rect()):
 		_recon_overlay_draw_lease.acquire(viewport)
+		if panel == _custody_view and _custody_view.is_static_office_photo() 				and DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty():
+			_office_idle_lease.acquire()
+		else:
+			_office_idle_lease.release()
 	else:
 		_recon_overlay_draw_lease.release()
+		_office_idle_lease.release()
 
 
 func _gallery_canvas_opaque() -> bool:
@@ -668,6 +678,7 @@ func _gallery_canvas_opaque() -> bool:
 func _exit_tree() -> void:
 	_restore_shutter_window()
 	_recon_overlay_draw_lease.release()
+	_office_idle_lease.release()
 
 
 func _update_photo_footer() -> void:
