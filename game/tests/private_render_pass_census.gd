@@ -37,6 +37,13 @@ func _draw() -> void:
 	_last = now
 
 
+func detach() -> void:
+	if RenderingServer.frame_post_draw.is_connected(_draw):
+		RenderingServer.frame_post_draw.disconnect(_draw)
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.viewport_set_measure_render_time(_viewport, false)
+
+
 func publish() -> void:
 	for name: String in _phases:
 		var values: Array = _phases[name]

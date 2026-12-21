@@ -145,6 +145,13 @@ func _run() -> void:
 		print("Survey completed after %.1f m driven under keyboard control." % _distance_m)
 		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
 		_render.publish()
+		_render.detach()
+		_render = null
+		if DisplayServer.get_name() != "headless":
+			_key(KEY_ESCAPE, true)
+			await scene_changed
+			_key(KEY_ESCAPE, false)
+			await _hold(18)
 		print("GSA_PRIVATE_NATIVE_PASS_CENSUS_ROUTE")
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
 		quit()
