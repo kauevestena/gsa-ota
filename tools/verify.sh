@@ -46,6 +46,8 @@ run golden-egg-practice.log "$godot" --headless --fixed-fps 60 --path "$root/gam
 grep -Fxq 'GSA_OTA_ORIGINAL_GOLDEN_EGG_REPLAY_PASS 10' "$evidence/golden-egg-practice.log"
 grep -Fxq GSA_OTA_GOLDEN_EGG_PRACTICE_KEYBOARD_PASS "$evidence/golden-egg-practice.log"
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
+run projection-card-claims.log "$godot" --headless --path "$root/game" --script res://tests/projection_card_claims_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_PROJECTION_CARD_CLAIMS_PASS 10' "$evidence/projection-card-claims.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"

@@ -708,6 +708,15 @@ jobs:
           persist-credentials: false
       - name: Match the original Golden Egg practice fixture byte for byte
         run: cmp game/campaign/golden_egg_ledger_cases.json shared-golden-egg-ledger/fixtures/golden-egg-ledger/0.1.0/cases.json
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: b5646714c0afbfa241f876b4a36e8feec60708fd
+          path: shared-projection-card-unlocks
+          sparse-checkout: fixtures/projection-card-unlock
+          persist-credentials: false
+      - name: Match the original card unlock fixture byte for byte
+        run: cmp game/campaign/projection_card_unlock_cases.json shared-projection-card-unlocks/fixtures/projection-card-unlock/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4
