@@ -41,7 +41,13 @@ class GalleryDecodeMemo:
 static func offload(records: Array, root: String = VAULT, memo: GalleryDecodeMemo = null) -> Dictionary:
 	if records.is_empty():
 		return {"status": "empty"}
-	if not _valid_records(records, [], true):
+	# A retry or append-only roll may contain the same PNGs as an already
+	# verified local copy. Reuse only the decoder verdict at exact byte
+	# equality; hash and validate every record, and verify disk independently.
+	var prior: Array[PackedByteArray] = []
+	if memo != null:
+		prior = memo._pngs
+	if not _valid_records(records, [], true, prior):
 		return {"status": "invalid"}
 	var bytes := var_to_bytes({"schema": SCHEMA, "records": records})
 	if bytes.size() > MAX_BATCH_BYTES:
@@ -212,7 +218,7 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 			image_digest = claimed
 		else:
 			var first_needed := i == 0 and not first.is_empty()
-			var already_decoded := not first_needed and not prior_decoded.is_empty() and png == prior_decoded[i]
+			var already_decoded := not first_needed and i < prior_decoded.size() and png == prior_decoded[i]
 			if not already_decoded and parallel:
 				candidates.append(png)
 			elif not already_decoded:
@@ -282,7 +288,9 @@ static func _check_distinct_images(candidates: Array[PackedByteArray], first: Ar
 	# two transient decoded images; publish only the first with a verified
 	# archive, never change the original PNGs or promote unvalidated data.
 	if candidates.is_empty():
-		return false
+		# An offload can have a prior exact verdict for every photo. A
+		# gallery read must still decode a fresh first image.
+		return first.is_empty()
 	if candidates.size() < 4:
 		for i in candidates.size():
 			var pixels := _verified_png_image(candidates[i])
