@@ -21,6 +21,7 @@ func make_van() -> StaticBody3D:
 			_utility_mirror(side)
 			for axle in AXLES:
 				_wheel(side, axle, false, true)
+		_rear_door_hinges()
 		_surface.index()
 		_van_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()
@@ -266,6 +267,22 @@ func _door_at(x: float, y: float) -> Vector3:
 func _rear_door_strip(left: float, right: float, bottom: float, top: float, tone: Color) -> void:
 	_quad(_door_at(left, bottom), _door_at(right, bottom),
 		_door_at(right, top), _door_at(left, top), tone, Vector3.BACK)
+
+
+# Narrow paint-worn steel hinge straps on the twin rear cargo doors.
+# Keep the tiny shapes on the existing door rake and behind the bumper.
+func _rear_door_hinges() -> void:
+	const WIDTH_START := 0.535
+	const WIDTH_END := 0.633
+	const HEIGHT := 0.048
+	for side: float in [-1.0, 1.0]:
+		var x0 := minf(side * WIDTH_START, side * WIDTH_END)
+		var x1 := maxf(side * WIDTH_START, side * WIDTH_END)
+		for y: float in [0.362, 0.722]:
+			_tinted_quad([_door_at(x0, y), _door_at(x1, y),
+				_door_at(x1, y + HEIGHT), _door_at(x0, y + HEIGHT)],
+				PackedColorArray([Color("#52584e"), Color("#555b50"),
+					Color("#99a087"), Color("#9ea38a")]), Vector3.BACK)
 
 
 func _side_point(point: Vector3, side: float) -> Vector3:

@@ -102,9 +102,9 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 802 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 810 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van must keep its envelope and keep the 798 existing faces plus four sealed-beam surround faces")
+		return _reject("Parked van must keep its envelope and keep the original 802 faces plus eight hinge faces")
 	if not _verify_utility_mirrors(arrays):
 		return false
 	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
@@ -119,10 +119,49 @@ func _verify_van(van: StaticBody3D) -> bool:
 		return false
 	if not _verify_cargo_press(body, arrays) or not _verify_slider(arrays):
 		return false
-	if not _verify_cargo_rear_surround(arrays):
+	if not _verify_cargo_rear_surround(arrays) or not _verify_rear_door_hinges(arrays):
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_rear_door_hinges(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	const PALETTE := ["52584e", "555b50", "99a087", "9ea38a"]
+	var faces := [0, 0, 0, 0]
+	var corners := [0, 0, 0, 0]
+	for start in range(0, indices.size(), 3):
+		var first := indices[start]
+		if colors[first].to_html(false) not in PALETTE:
+			continue
+		var hinge := int(points[first].x > 0.0) + 2 * int(points[first].y > 0.60)
+		var bottom := 0.722 if hinge >= 2 else 0.362
+		for i in 3:
+			var slot := indices[start + i]
+			var point := points[slot]
+			var x := absf(point.x)
+			var high := is_equal_approx(point.y, bottom + 0.048)
+			var far := is_equal_approx(x, 0.633)
+			var rake := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, point.y)) + 0.004
+			var matching := int(point.x > 0.0) + 2 * int(point.y > 0.60) == hinge
+			var right_vertex := far if point.x > 0.0 else not far
+			var palette_at := int(high) * 2 + int(right_vertex if not high else not right_vertex)
+			if not matching or not (far or is_equal_approx(x, 0.535)) \
+					or not (high or is_equal_approx(point.y, bottom)) \
+					or absf(point.z - rake) > 0.00001 or normals[slot].z < 0.99 \
+					or not uv[slot].is_equal_approx(Glass.SOLID_UV) \
+					or colors[slot].to_html(false) != PALETTE[palette_at]:
+				return _reject("Parked van hinge escaped its two-tone rear-door footprint")
+			corners[hinge] |= 1 << (int(high) * 2 + int(far))
+		faces[hinge] += 1
+	if faces != [2, 2, 2, 2] or corners != [15, 15, 15, 15]:
+		return _reject("Both cargo doors need two complete narrow hinge plates")
+	print("GSA_OTA_PARKED_VAN_REAR_HINGES_PASS 4")
 	return true
 
 
