@@ -391,7 +391,7 @@ func _verify_front_lens_seats(arrays: Array) -> bool:
 	for i in range(0, indices.size(), 3):
 		var first := indices[i]
 		var seal := colors[first].is_equal_approx(Color("#353d36"))
-		var lens := colors[first].is_equal_approx(Color("#e5dcb8")) and absf(points[first].z + 1.936) < 0.00001
+		var lens := absf(points[first].z + 1.936) < 0.00001 and absf(points[first].x) >= 0.463
 		if not seal and not lens:
 			continue
 		var side := -1 if points[first].x < 0.0 else 1
@@ -401,18 +401,21 @@ func _verify_front_lens_seats(arrays: Array) -> bool:
 			var k := indices[i + j]
 			var p := points[k]
 			var x := p.x * side
+			var expected_tint := Color("#353d36") if seal else (
+				Color("#a9a89a") if is_equal_approx(p.y, low.y) else Color("#eee5c4"))
 			if (not is_equal_approx(x, low.x) and not is_equal_approx(x, high.x)) \
 					or (not is_equal_approx(p.y, low.y) and not is_equal_approx(p.y, high.y)) \
 					or not is_equal_approx(p.z, low.z) or not normals[k].is_equal_approx(Vector3.FORWARD) \
-					or not uv[k].is_equal_approx(Glass.SOLID_UV) or not colors[k].is_equal_approx(colors[first]):
+					or not uv[k].is_equal_approx(Glass.SOLID_UV) or not colors[k].is_equal_approx(expected_tint):
 				return _reject("Parked van sealed-beam trim left its original front-light pocket")
 		if seal:
 			gaskets[0 if side < 0 else 1] += 1
 		else:
 			lenses[0 if side < 0 else 1] += 1
 	if gaskets != Vector2i(2, 2) or lenses != Vector2i(2, 2):
-		return _reject("Parked van needs four gasket faces with both unmodified lenses proud of the rubber")
+		return _reject("Parked van needs four gasket faces with both original lens quads proud of the rubber")
 	print("GSA_OTA_PANELVAN_FRONT_SEATS_PASS 4")
+	print("GSA_OTA_PARKED_VAN_LENS_TONE_PASS 4")
 	return true
 
 
