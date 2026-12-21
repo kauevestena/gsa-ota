@@ -5,6 +5,7 @@ const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
 const MentorCatalog = preload("res://campaign/campaign_mentor_voices.json")
 const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
+const RackCatalog = preload("res://campaign/mount_revision_reference.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
@@ -65,7 +66,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/18":
+	if panel.get_node("Heading").text != "Geopédia · 6/19":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -126,7 +127,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 18/18" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 19/19" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -383,6 +384,36 @@ func _run() -> void:
 		_fail("A read-only faction reference must not expose practice controls")
 		return
 	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	var rack: Dictionary = RackCatalog.data
+	if rack.scope != "prepared_reference_only" or rack.cases.size() != 4 \
+			or rack.cases[1].expected_revision != null or rack.component != "original_body_x_m":
+		_fail("Rack history lost its prepared scope or future-revision rejection")
+		return
+	for is_pt: bool in [true, false]:
+		var heading := "Histórico da montagem da câmera" if is_pt else "Camera mount history"
+		var until := "24,999 s" if is_pt else "24.999 s"
+		var moved := "−0,35 m" if is_pt else "−0.35 m"
+		var estimate := "+0,25 m" if is_pt else "+0.25 m"
+		var difference := "0,60 m" if is_pt else "0.60 m"
+		if not await _check(panel, heading, until, moved, estimate, difference, false):
+			return
+		var note: String = panel.get_node("Note").text
+		var details: String = panel.get_node("Explanation").text
+		var qc := "não é o RMSE" if is_pt else "not survey RMSE"
+		if result.visible or panel.get_node("Forecast").visible or not details.contains(qc) \
+				or not details.contains("12 s") or not details.contains("25 s") or not details.contains("26 s") \
+				or not note.contains("Valores didáticos" if is_pt else "Prepared numbers"):
+			_fail("Rack lesson lost an authored boundary or gained a live action")
+			return
+		if is_pt:
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+	print("GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4")
+	await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Sincronização temporal", "0,20 m para a frente a 10 m/s",

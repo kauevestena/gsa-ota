@@ -91,4 +91,6 @@ In **Story → Read Geopédia**, open **Geodesy FM** and choose **Read original 
 
 The **Time synchronization** page in **Story → Read Geopédia** now has **Read original article**, separate from the existing two-speed example. It preserves the [original bilingual article](https://github.com/kauevestena/gsa-spec/blob/a44aa26e330d5090b0a3e291a6d861ad05a7655a/specs/geopedia-survey-reference.md#time-synchronization--sincronização-temporal) and does not calibrate equipment or change survey or campaign state.
 
+The **Camera mount history** page follows **Time synchronization**. It shows [the original rack move](https://github.com/kauevestena/gsa-spec/blob/c26dfd37a378e07adbd4a8c69e06caa20196fc5f/specs/mount-revision-reference.md) without opening a workshop or changing a live estimate. The 12-second capture keeps its original revision and the later 0.60 m mount discrepancy is not a survey RMSE.
+
 From **Story → Read Geopédia**, choose **Previous** six times from the first page to read [the original campaign voices](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices). Dona Clara, Arnaldo and Inspector Bia’s three bilingual lines are read-only. The first five Previous shortcuts are unchanged.
