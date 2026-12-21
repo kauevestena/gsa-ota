@@ -48,6 +48,8 @@ grep -Fxq GSA_OTA_GOLDEN_EGG_PRACTICE_KEYBOARD_PASS "$evidence/golden-egg-practi
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
 run projection-card-claims.log "$godot" --headless --path "$root/game" --script res://tests/projection_card_claims_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_PROJECTION_CARD_CLAIMS_PASS 10' "$evidence/projection-card-claims.log"
+run gimbalina-recovery.log "$godot" --headless --path "$root/game" --script res://tests/gimbalina_recovery_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_GIMBALINA_RECOVERY_PASS 21' "$evidence/gimbalina-recovery.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"

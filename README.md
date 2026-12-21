@@ -6,6 +6,8 @@ The original 2001 PlayStation 2 release of GTA III is the primary reference for 
 
 The original projection-card claim and Geopédia recovery rules have a [shared prepared fixture](https://github.com/kauevestena/gsa-spec/blob/b5646714c0afbfa241f876b4a36e8feec60708fd/specs/projection-card-unlocks.md). The Story catalog remains read-only; the engine applies these rules only in conformance tests until live pickups and persistence are independently validated.
 
+The [original Gimbalina recovery fixture](https://github.com/kauevestena/gsa-spec/blob/ae459228f2c90344ae68d5d858d4612293832c7d/specs/gimbalina-recovery.md) checks 21 prepared stress, corn, safe retreat, and Office recovery cases. It does not change live Scout behavior, Park Sprint, inventory, or camera motion.
+
 ## First runnable build
 
 The title opens onto a walkable and drivable São Datum block with a vehicle-mounted facade survey. The separate Depot practice yard teaches the same capture and quality-control loop with a camera cart. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
