@@ -2,6 +2,7 @@ extends SceneTree
 
 const NewsCatalog = preload("res://campaign/sao_datum_news.json")
 const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
+const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
@@ -328,8 +329,36 @@ func _run() -> void:
 	if not await _check(panel, "Time synchronization", "0.20 m forward at 10 m/s",
 			"0.10 m at 5 m/s", "at either speed", "no usable pose"):
 		return
+	if not await _focus_by_keyboard("Forecast"):
+		return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Previous", 2):
+	var timing: Dictionary = TimingCatalog.data
+	if timing.article_id != "geopedia_time_sync" or timing.scope != "read_only_reference":
+		_fail("Expected the original read-only time synchronization article")
+		return
+	for locale: String in ["en-US", "pt-BR"]:
+		var original: Dictionary = timing.text[locale]
+		if not await _check(panel, original.title, original.example, original.unit_effect,
+				original.model_limit, "", false):
+			return
+		if panel.get_node("Note").text != timing.display_note[locale] or result.visible \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Forecast").get_global_rect()) \
+				or panel.get_node("Example").text != original.example \
+				or panel.get_node("Explanation").text != "%s\n\n%s" % [original.unit_effect, original.model_limit]:
+			_fail("Original timing article changed, overflowed, or exposed a live result")
+			return
+		if locale == "en-US":
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Forecast"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Sincronização temporal", "0,20 m para a frente a 10 m/s",
+			"0,10 m a 5 m/s", "nas duas velocidades", "não há pose utilizável", false):
+		return
+	print("GSA_OTA_GEOPEDIA_ORIGINAL_TIME_SYNC_PASS 2")
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Largura da Calçada e Altura da Guia", "plano horizontal", "não aprova"):

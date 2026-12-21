@@ -7,6 +7,12 @@ const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
+const TIMING_TOPIC := 8
+const TIMING_REFERENCE = preload("res://campaign/geopedia_time_sync.json")
+const TIMING_BUTTON := [
+	["Read original article", "Show two-speed example"],
+	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
+]
 const ORLA_TOPIC := 12
 const MARKS_TOPIC := 13
 const NEWS_TOPIC := 14
@@ -210,6 +216,7 @@ const STRINGS := [
 var _topic := 0
 var _language := 0
 var _forecast_step := -1
+var _timing_article := false
 var _parallax_step := -1
 var _sidewalk_step := -1
 var _city_step := -1
@@ -280,6 +287,12 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == TIMING_TOPIC and _timing_article:
+		var timing_locale: String = NEWS_LANGUAGES[_language]
+		var timing: Dictionary = TIMING_REFERENCE.data.text[timing_locale]
+		title = timing.title
+		example = timing.example
+		explanation = "%s\n\n%s" % [timing.unit_effect, timing.model_limit]
 	_panel.get_node("Heading").text = "Geopédia · %d/%d" % [_topic + 1, pages.size() - 1]
 	_panel.get_node("Card").text = title
 	_panel.get_node("Example").text = example
@@ -291,10 +304,17 @@ func _present() -> void:
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
 	if _topic == ORLA_TOPIC:
 		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
+	if _topic == TIMING_TOPIC and _timing_article:
+		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
+	if _topic == TIMING_TOPIC:
+		forecast.visible = true
+		forecast.text = TIMING_BUTTON[_language][int(_timing_article)]
+		result.hide()
+		return
 	if _topic == ORLA_TOPIC:
 		forecast.visible = true
 		forecast.text = "%s (%d/%d)" % [ORLA_NEXT[_language], _orla_program + 1, ORLA.data.programs.size()]
@@ -401,6 +421,8 @@ func _forecast_advance() -> void:
 		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
 	elif _topic == NEWS_TOPIC:
 		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
+	elif _topic == TIMING_TOPIC:
+		_timing_article = not _timing_article
 	elif _topic == ORLA_TOPIC:
 		_orla_program = posmod(_orla_program + 1, ORLA.data.programs.size())
 	_present()
