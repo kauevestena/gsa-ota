@@ -84,3 +84,5 @@ The City events and detours page directly before the fleet catalog replays four 
 The preceding Geopédia page presents the three original [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md) in English and Portuguese. It is a transcript, not a live broadcast or mission trigger.
 
 In Geopédia, use Previous four times from the first page to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
+
+From the first Geopédia page, use Previous five times to read DJ Sol’s three [Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archive, not audio playback or a live forecast.

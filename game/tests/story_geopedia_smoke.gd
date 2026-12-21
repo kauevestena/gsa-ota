@@ -2,6 +2,7 @@ extends SceneTree
 
 const NewsCatalog = preload("res://campaign/sao_datum_news.json")
 const MarksCatalog = preload("res://campaign/historical_geodesy_reference.json")
+const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
@@ -61,7 +62,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/16":
+	if panel.get_node("Heading").text != "Geopédia · 6/17":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -122,7 +123,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 16/16" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 17/17" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must be the last read-only page")
 		return
 	if not await _tabs_to("Language", 2):
@@ -217,6 +218,41 @@ func _run() -> void:
 			await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	if not await _tabs_to("Previous", 2):
+		return
+	await _key(KEY_ENTER)
+	var orla: Dictionary = OrlaCatalog.data
+	if orla.station_id != "radio_orla_tropica" or orla.speaker_id != "dj_sol" \
+			or orla.scope != "read_only_transcripts" or orla.programs.size() != 3:
+		_fail("The waterfront radio lost its original station or archive scope")
+		return
+	for locale: String in ["pt-BR", "en-US"]:
+		if not await _focus_by_keyboard("Forecast"):
+			return
+		for i in 3:
+			var show_item: Dictionary = orla.programs[i]
+			if not await _check(panel, orla.station[locale] + " · DJ Sol",
+					show_item.heading[locale], show_item.transcript[locale], "", "", false):
+				return
+			if result.visible or panel.get_node("Note").text != orla.archive_note[locale] \
+					or not panel.get_node("Forecast").text.ends_with("(%d/3)" % (i+1)):
+				_fail("Waterfront programs must remain archive-only and cycle")
+				return
+			if i < 2 or locale == "en-US":
+				await _key(KEY_ENTER)
+		if locale == "pt-BR":
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+			if panel.get_node("Explanation").text != orla.programs[2].transcript["en-US"]:
+				_fail("Switching language lost the waterfront program")
+				return
+			if not await _focus_by_keyboard("Forecast"):
+				return
+			await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Language"):
+		return
+	await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
@@ -371,6 +407,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4")
 	print("GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_HISTORICAL_MARKS_PASS 2")
+	print("GSA_OTA_ORLA_TROPICA_TRANSCRIPTS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_FORECAST_PASS 5")
 	print("GSA_OTA_STORY_GEOPEDIA_PASS")
 	print("GSA_OTA_GEOPEDIA_FIELD_COVERAGE_PASS")
@@ -435,3 +472,13 @@ func _fail(message: String) -> bool:
 	printerr(message)
 	quit(1)
 	return false
+
+
+
+func _focus_by_keyboard(target: String) -> bool:
+	for i in 8:
+		var owner := root.gui_get_focus_owner()
+		if owner != null and String(owner.name) == target:
+			return true
+		await _key(KEY_TAB)
+	return _fail("No keyboard focus for " + target)
