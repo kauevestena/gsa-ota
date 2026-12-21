@@ -478,6 +478,31 @@ func _run() -> void:
 			"calibrated separation", "zero-velocity observation", "alone does not prove", false):
 		return
 	print("GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3")
+	var gnss: Dictionary = preload("res://campaign/geopedia_base_rtk_ppk.json").data
+	if gnss.id != "geopedia.base_rtk_ppk" or gnss.scope != "original_reference_not_mission_gate":
+		_fail("Expected original read-only GNSS base text")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	for locale: String in ["en-US", "pt-BR"]:
+		var base: Dictionary = gnss.article
+		if not await _check(panel, base.title[locale], base.example[locale], base.unit_effect[locale], base.model_limit[locale], "", false):
+			return
+		if panel.get_node("Note").text != gnss.shared_rule.notes[locale] or result.visible or panel.get_node("Forecast").visible \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+			_fail("Original GNSS base lesson lost its shared timing note or keyboard viewport")
+			return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Geodesy FM · Professor Helena", "reflect GNSS signals",
+			"calibrated separation", "zero-velocity observation", "alone does not prove", false):
+		return
+	print("GSA_OTA_GEOPEDIA_GNSS_BASE_PASS 2")
 	if not await _focus_by_keyboard("Language"):
 		return
 	await _key(KEY_ENTER)
