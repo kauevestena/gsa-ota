@@ -207,11 +207,13 @@ func _build_site() -> void:
 		var cross := Vector3(-path.z, 0, path.x)
 		var center := (a + b) * 0.5
 		_strip(Vector3(span,0.008,4.8), center, yaw, lane)
+		var dashes: Array[Transform3D] = []
 		for side: float in [-1,1]:
 			_strip(Vector3(span,0.008,0.085), center + cross * 2.31 * side + Vector3.UP * 0.011, yaw, mint)
 			for dash in range(6, int(span) - 2, 8):
-				_strip(Vector3(0.78,0.008,0.10), a + path * dash + cross * 0.20 * side + Vector3.UP * 0.012,
-					yaw + 0.49 * side, white)
+				var at := a + path * dash + cross * 0.20 * side + Vector3.UP * 0.012
+				dashes.append(Transform3D(Basis(Vector3.UP, yaw + 0.49 * side), at))
+		_static_box_batch(Vector3(0.78,0.008,0.10), dashes, white)
 	for i in GATES.size():
 		var center := Vector3(GATES[i][0],0,-GATES[i][1])
 		var end := i == 0 or i == GATES.size() - 1
@@ -260,12 +262,19 @@ func _market_stall(at: Vector3, title: String, color: Color, wood: Material, ink
 	_art._box(self, Vector3(5.6,1.58,0.16), at + Vector3(0,1.78,1.53), cloth)
 	for x: float in [-2.63,2.63]:
 		_art._box(self, Vector3(0.14,1.63,0.14), at + Vector3(x,1.82,-1.40), ink)
-	for stripe in 9:
-		var offset := 0.64 * (stripe - 4)
-		var palette := cloth if stripe % 2 == 0 else canvas
-		var roof := _art._box(self, Vector3(0.64,0.12,4.17), at + Vector3(offset,2.64,-0.39), palette)
-		roof.rotation.x = -0.10
-		_art._box(self, Vector3(0.64,0.29,0.06), at + Vector3(offset,2.31,-2.43), palette)
+	# Preserve the original fabric strips and individual colors. Keep each
+	# awning local to its stall so the rest of the course can still cull it.
+	for band in 2:
+		var roofs: Array[Transform3D] = []
+		var hems: Array[Transform3D] = []
+		var palette := cloth if band == 0 else canvas
+		var tilt := Basis(Vector3.RIGHT, -0.10)
+		for stripe in range(band, 9, 2):
+			var offset := 0.64 * (stripe - 4)
+			roofs.append(Transform3D(tilt, at + Vector3(offset,2.64,-0.39)))
+			hems.append(Transform3D(Basis.IDENTITY, at + Vector3(offset,2.31,-2.43)))
+		_static_box_batch(Vector3(0.64,0.12,4.17), roofs, palette)
+		_static_box_batch(Vector3(0.64,0.29,0.06), hems, palette)
 	_art._box(self, Vector3(5.00,0.57,0.14), at + Vector3(0,2.94,-0.55), ink)
 	var label := Label3D.new()
 	label.text = title
@@ -293,3 +302,18 @@ func _tree(at: Vector3, scale: float) -> void:
 func _strip(size: Vector3, at: Vector3, yaw: float, color: Material) -> void:
 	var strip := _art._box(self, size, at, color)
 	strip.rotation.y = yaw
+
+
+func _static_box_batch(size: Vector3, transforms: Array[Transform3D], color: Material) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = transforms.size()
+	for i in transforms.size():
+		batch.set_instance_transform(i, transforms[i])
+	var marks := MultiMeshInstance3D.new()
+	marks.multimesh = batch
+	marks.material_override = color
+	add_child(marks)
