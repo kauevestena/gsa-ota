@@ -1,0 +1,68 @@
+name: Isolated sedan tail trim render comparison
+on:
+  push:
+    branches: [ditto/sedan-tail-render-evidence]
+permissions:
+  contents: read
+jobs:
+  compare-sedan-tail:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/sedan-godot"
+          echo "GODOT=$RUNNER_TEMP/sedan-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Render identical traffic at street walking distance
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 9be03400f98c4f8513de0d375f8dd6b744ef026e
+          mkdir -p evidence/{stock,candidate} "$RUNNER_TEMP/ota-sedan"/{data,config,cache}
+          git log -2 --format="%H %T" > evidence/revisions.log
+          export XDG_DATA_HOME="$RUNNER_TEMP/ota-sedan/data"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/ota-sedan/config"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/ota-sedan/cache"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          art=game/street/street_vehicle_art.gd
+          bank=game/street/fleet_surfaces.zst
+          for mode in stock candidate; do
+            rev=HEAD
+            if [[ "$mode" == stock ]]; then rev=HEAD^; fi
+            git show "$rev:$art" > "$art"
+            git show "$rev:$bank" > "$bank"
+            GSA_PRIVATE_EVIDENCE_SHOTS="$PWD/evidence/$mode" \
+              timeout 60s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT" \
+              --display-driver x11 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 \
+              --path game --script res://tests/private_sedan_tail_camera.gd 2>&1 | tee "evidence/$mode.log"
+            grep -Fxq 'GSA_OTA_PRIVATE_SEDAN_REAR_CAMERA_PASS 2' "evidence/$mode.log"
+            grep '^GSA_OTA_PRIVATE_SEDAN_REAR_FRAME ' "evidence/$mode.log" > "evidence/$mode-frames.txt"
+          done
+          cmp evidence/stock-frames.txt evidence/candidate-frames.txt
+          for light in sun low-light; do
+            if cmp -s "evidence/stock/$light.png" "evidence/candidate/$light.png"; then
+              echo "Rear trim change not visible under $light"; exit 1
+            fi
+          done
+          timeout 50s "$GODOT" --headless --fixed-fps 60 --path game --script res://tests/traffic_art_smoke.gd | tee evidence/traffic.log
+          grep -Fxq GSA_OTA_TRAFFIC_ART_PASS evidence/traffic.log
+          echo GSA_OTA_PRIVATE_SEDAN_NATIVE_REVIEW_PASS
+      - name: Save matched frames and render receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-sedan-tail-native
+          path: evidence/

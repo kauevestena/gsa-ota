@@ -1424,7 +1424,8 @@ func _verify_sedan_tail_panel(body: MeshInstance3D) -> bool:
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
-	var shades := PackedColorArray([Color("#414744"), Color("#6b7268")])
+	var shades := [PackedColorArray([Color("#484e48"), Color("#303733")]),
+		PackedColorArray([Color("#515951"), Color("#797e71")])]
 	var count := Vector2i.ZERO
 	var bounds := AABB()
 	var valid := false
@@ -1439,11 +1440,15 @@ func _verify_sedan_tail_panel(body: MeshInstance3D) -> bool:
 			var c := colors[k]
 			var match_tone := -1
 			for band in 2:
-				var expected := shades[band]
-				if Vector3(c.r,c.g,c.b).distance_to(Vector3(expected.r,expected.g,expected.b)) < 0.006:
-					match_tone = band
+				for expected: Color in shades[band]:
+					if Vector3(c.r,c.g,c.b).distance_to(Vector3(expected.r,expected.g,expected.b)) < 0.006:
+						match_tone = band
 			if match_tone < 0:
 				continue
+			var bottom := -0.026 if match_tone==0 else 0.111
+			var expected: Color = shades[match_tone][0 if absf(v.y-bottom)<0.0002 else 1]
+			if Vector3(c.r,c.g,c.b).distance_to(Vector3(expected.r,expected.g,expected.b)) >= 0.006:
+				return _fail("Sedan tail panel shade is inverted or missing")
 			if normals[k].z < 0.99 or c.a != 1.0 or tags[k] != Vector2(1, 0) or (strip >= 0 and strip != match_tone):
 				return _fail("Sedan trunk garnish must be opaque and must not act as a rear lamp.")
 			found += 1
