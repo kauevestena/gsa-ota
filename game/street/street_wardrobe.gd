@@ -20,8 +20,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 63304
-const TORSO_BANK_SHA256 := "559c4da465db5391c277275e3b5ec94ff0affbc59a69b0a2e5c894bf105d0e93"
+const TORSO_BANK_PACKED_SIZE := 64157
+const TORSO_BANK_SHA256 := "341652fe867ebb9a2288df257dfd137846f61f37d82a9da7eb9b34e99de05c58"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -956,23 +956,30 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 		_block(img, 71, y, 2, 2, base.lightened(0.31))
 	_chore_patch_pocket(img, 58, base, shade, -1.0)
 	_chore_patch_pocket(img, 77, base, shade, 1.0)
-	# The back is closed cloth, with a shallow shoulder yoke between seams.
-	for x in range(5, 43):
-		var y := 25 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
-		var strength := 0.19 * smoothstep(0.0, 6.0, float(mini(x - 5, 43 - x)))
-		for row in range(6, y - 1):
-			var grain := smoothstep(6.0, 15.0, float(row))
-			var cloth := img.get_pixel(x, row).darkened(strength * grain)
-			var shoulder_wear := smoothstep(5.0, 12.0, float(row)) * smoothstep(0.0, 9.0, float(mini(x - 5, 43 - x)))
-			var canvas := cloth.lerp(Color("#ae8267"), 0.72)
-			img.set_pixel(x, row, cloth.lerp(canvas, shoulder_wear * 0.72 * (1.0 - smoothstep(19.0, 24.0, float(row)))))
-		_block(img, x, y - 1, 1, 1, thread)
-		_block(img, x, y, 1, 1, shade)
+	# A separate, darker canvas panel spans the upper back. Its lower
+	# edge bends over the shoulder blades instead of crossing the back as
+	# a flat stripe. Fade around the armholes into unmodified sleeves.
+	var canvas_yoke := base.lerp(Color("#483a33"), 0.82)
+	for x in range(4, 45):
+		var edge := float(mini(x - 4, 44 - x))
+		var seam_y := 29 + roundi(5.0 * (1.0 - pow(absf(float(x - 24)) / 20.0, 1.5)))
+		var blend := smoothstep(0.0, 7.0, edge)
+		for row in range(5, seam_y + 4):
+			var height := float(row)
+			var pixel := img.get_pixel(x, row)
+			var cloth_edge := smoothstep(5.0, 10.0, height) * (1.0 - smoothstep(seam_y - 1.0, seam_y + 1.0, height))
+			var wear := 0.14 * smoothstep(5.0, 17.0, edge) * (1.0 - smoothstep(16.0, 28.0, height))
+			var canvas := canvas_yoke.lightened(wear + 0.014 * float((x * 3 + row) % 3))
+			var overlap := 1.0 - smoothstep(0.25, 2.1, absf(height - (seam_y + 1.1)))
+			var stitch := 1.0 - smoothstep(0.15, 1.1, absf(height - (seam_y - 1.8)))
+			var tone := pixel.lerp(canvas, blend * cloth_edge * 0.82)
+			tone = tone.lerp(facing, blend * overlap * 0.70)
+			img.set_pixel(x, row, tone.lerp(thread, blend * stitch * 0.31))
 
 	# A closed action pleat falls below the back yoke. It tapers into the
 	# cloth at mid-back, rather than reading as an opening at the hem.
-	for y in range(30, 72):
-		var fade := 1.0 - smoothstep(47.0, 71.0, y)
+	for y in range(35, 72):
+		var fade := smoothstep(34.0, 38.0, y) * (1.0 - smoothstep(47.0, 71.0, y))
 		var shift := 0.30 * smoothstep(35.0, 69.0, y)
 		for x in range(18, 31):
 			var distance := float(x - 24) - shift
