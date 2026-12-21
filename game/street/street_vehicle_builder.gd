@@ -25,7 +25,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
-		_side_mirror(side, hatch, wagon)
+		_side_mirror(side, hatch, wagon, style == Style.HATCHBACK)
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
@@ -43,7 +43,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	return _surface.commit_to_arrays()
 
 
-func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
+func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:
 	# Each mirror sits on the door line below the windscreen corner. It
 	# stays inside the existing wheel-width envelope and shares the batch.
 	var outer := Vector3.RIGHT * side
@@ -60,7 +60,10 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 	if wagon:
 		housing = Color("#8b9189")
 	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
-	_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)
+	if compact:
+		_compact_mirror_glass(back)
+	else:
+		_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)
 	_quad(front[1], back[1], back[2], front[2], housing, outer)
 	_quad(front[3], front[2], back[2], back[3], housing.lightened(0.10), Vector3.UP)
 	_quad(back[0], back[1], front[1], front[0], TRIM, Vector3.DOWN)
@@ -69,6 +72,21 @@ func _side_mirror(side: float, hatch: bool, wagon: bool) -> void:
 		Vector3(inner, 0.323, z + 0.045), Vector3(foot, 0.282, z + 0.045), TRIM, Vector3.UP)
 	_quad(Vector3(foot, 0.277, z - 0.020), Vector3(inner, 0.319, z - 0.020),
 		Vector3(inner, 0.319, z + 0.039), Vector3(foot, 0.277, z + 0.039), TRIM, Vector3.DOWN)
+
+
+# Preserve the original shell outline. The opaque glass sits just behind
+# a soft rubber edge, not a live reflection or an extra draw surface.
+func _compact_mirror_glass(shell: PackedVector3Array) -> void:
+	var glass := PackedVector3Array()
+	for corner in [Vector2(0.16, 0.17), Vector2(0.84, 0.17), Vector2(0.84, 0.83), Vector2(0.16, 0.83)]:
+		var bottom := shell[0].lerp(shell[1], corner.x)
+		var top := shell[3].lerp(shell[2], corner.x)
+		glass.append(bottom.lerp(top, corner.y) + Vector3.FORWARD * 0.003)
+	for index in 4:
+		var next := (index + 1) % 4
+		_quad(shell[index], shell[next], glass[next], glass[index], Color("#363d38"), Vector3.BACK)
+	_tinted_quad([glass[0], glass[1], glass[2], glass[3]], PackedColorArray([
+		Color("#556663"), Color("#556663"), Color("#a6b0a2"), Color("#a6b0a2")]), Vector3.BACK)
 
 
 func _delivery_cabin(cap_paint: Color) -> void:
