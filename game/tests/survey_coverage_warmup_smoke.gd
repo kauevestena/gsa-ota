@@ -54,8 +54,74 @@ func _run() -> void:
 	await process_frame
 	if revisit.text!=INITIAL or _count_workers()!=0:
 		_fail("Revisit lost its normal prompt or enqueued another worker"); return
+	revisit.queue_free()
+	await process_frame
+	if not await _check_prepared_row():
+		return
+	print("GSA_OTA_HUD_EMPTY_ROW_PREPARED_PASS 2")
 	print("GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS")
 	quit()
+
+
+func _wait_for_worker() -> bool:
+	await process_frame
+	for i in 300:
+		if _count_workers() == 0:
+			return true
+		OS.delay_msec(1)
+		await process_frame
+	_fail("The existing low-priority preparation worker did not finish")
+	return false
+
+
+func _check_prepared_row() -> bool:
+	var prior_locale := TranslationServer.get_locale()
+	TranslationServer.set_locale("en_US")
+	Card.CoverageLine._invalidate_seed()
+	Card._prepared_font = false
+	var english := Card.new()
+	root.add_child(english)
+	english.prepare_coverage_font()
+	if not await _wait_for_worker():
+		return false
+	var row := INITIAL.split("\n")[1]
+	if Card.CoverageLine._resume_seed_row != row or Card.CoverageLine._resume_seed.size() != 4:
+		_fail("Stock English worker did not offer the one complete empty row")
+		return false
+	english.show_status(INITIAL)
+	var prepared_runs = english._coverage._active.duplicate(true)
+	var measurements = [english._coverage._measured, english._coverage._ascent, english.text]
+	Card.CoverageLine._invalidate_seed()
+	var direct := Card.new()
+	root.add_child(direct)
+	direct.show_status(INITIAL)
+	if prepared_runs != direct._coverage._active or measurements != [
+			direct._coverage._measured, direct._coverage._ascent, direct.text]:
+		_fail("Prepared glyphs, widths, bearings, full text or baselines changed")
+		return false
+	english.queue_free()
+	direct.queue_free()
+	await process_frame
+
+	TranslationServer.set_locale("pt_BR")
+	Card.CoverageLine._invalidate_seed()
+	Card._prepared_font = false
+	var portuguese := Card.new()
+	root.add_child(portuguese)
+	portuguese.prepare_coverage_font()
+	if not await _wait_for_worker():
+		return false
+	if not Card.CoverageLine._resume_seed.is_empty():
+		_fail("Non-English stock locale incorrectly consumed the English prepared row")
+		return false
+	portuguese.show_status(INITIAL)
+	if portuguese.text != INITIAL:
+		_fail("The non-English fallback lost the real status text")
+		return false
+	portuguese.queue_free()
+	TranslationServer.set_locale(prior_locale)
+	await process_frame
+	return true
 
 func _fail(s: String) -> void:
 	push_error(s)

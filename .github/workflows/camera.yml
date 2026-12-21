@@ -1012,6 +1012,25 @@ jobs:
           set -euo pipefail
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Verify the first visible survey prompt matches foreground shaping
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d "$RUNNER_TEMP/ota-hud-first-prompt.XXXXXX")
+          mkdir -p "$runtime"/{cache,config,data}
+          touch "$runtime/data/.ota-depot-test-marker"
+          export XDG_DATA_HOME="$runtime/data" GSA_OTA_TEST_DATA="$runtime/data"
+          export XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          timeout 65s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/survey_empty_prompt_render_smoke.gd \
+            2>&1 | tee evidence/survey-first-prompt-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/survey-first-prompt-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HUD_FIRST_PROMPT_NATIVE_PASS 2' evidence/survey-first-prompt-render.log
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
