@@ -1,0 +1,59 @@
+name: Isolated Depot shadow caster attribution
+on:
+  push:
+    branches: [ditto/depot-dynamic-shadow-attribution]
+permissions:
+  contents: read
+jobs:
+  compare-shadow-casters:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Install the pinned official engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          a=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$a" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$a"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$a" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$a" -d "$RUNNER_TEMP/census-godot"
+          echo "GODOT=$RUNNER_TEMP/census-godot/${a%.zip}" >> "$GITHUB_ENV"
+      - name: Compare the stock renderer and three separately isolated caster classes
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+          GODOT_SILENCE_ROOT_WARNING: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = ee7529b104251511de3b47b1b246caa24d68f0b3
+          git log -2 --format="%H %T" > "$RUNNER_TEMP/revisions.log"
+          mkdir -p evidence "$RUNNER_TEMP/render-census"/{cache,config,import}
+          mv "$RUNNER_TEMP/revisions.log" evidence/
+          export XDG_CACHE_HOME="$RUNNER_TEMP/render-census/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/render-census/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/render-census/import"
+          timeout 45s "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          modes=(stock people vehicles structures stock people vehicles structures structures vehicles people stock)
+          for run in "${!modes[@]}"; do
+            # Warm all four paths before the mirrored same-host comparison.
+            d="$RUNNER_TEMP/render-census/run-$run"
+            mkdir -p "$d"; touch "$d/.ota-depot-test-marker"
+            export XDG_DATA_HOME="$d" GSA_OTA_TEST_DATA="$d" GSA_PRIVATE_RENDER_LIGHT_MODE="${modes[$run]}"
+            timeout 110s xvfb-run -a -s '-screen 0 960x540x24' "$GODOT"               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy               --resolution 960x540 --fixed-fps 60 --verbose --path game --script res://tests/private_render_pass_census_route.gd               2>&1 | tee "evidence/run-$run.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "evidence/run-$run.log"; then exit 1; fi
+            grep -Fxq GSA_PRIVATE_NATIVE_PASS_CENSUS_ROUTE "evidence/run-$run.log"
+            grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "evidence/run-$run.log"
+            cp "$d/godot/app_userdata/GSA OTA/depot-quarter-survey.json" "evidence/save-$run.json"
+          done
+          python3 tools/private_compare_shadow_casters.py "${modes[@]}"
+      - name: Retain private isolated diagnostics and exact receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-ota-depot-caster-attribution
+          path: evidence/
