@@ -240,6 +240,15 @@ var _held_before_pivot := 0
 var _release_pose_age := PackedInt32Array([0, 0])
 
 
+# An earlier visual toe-off for a sharp jogging reversal. Keep actual
+# foot plants, root and camera untouched; only the displayed shoe moves.
+const JOG_TOE_OFF_WINDOW := 0.10
+const JOG_TOE_OFF_LIFT := 0.016
+var _jog_toe_off_time := 0.0
+var _jog_toe_off_direction := Vector3.ZERO
+var _jog_toe_off_targets: Array = [null, null]
+
+
 func _physics_process(delta: float) -> void:
 	_held_before_pivot = int(_shoe_held[0]) | (int(_shoe_held[1]) << 1)
 	for side in 2:
@@ -306,6 +315,20 @@ func _physics_process(delta: float) -> void:
 	else:
 		_walk_reverse_time = 0.0
 	_walk_reverse_age = _walk_reverse_age + delta if _walk_reverse_time > 0.0 else 0.0
+	_jog_toe_off_targets[0] = null
+	_jog_toe_off_targets[1] = null
+	if _relaxed_mix == 0.0 and target_mix == 0.0 and _pace_recovery == 0.0 \
+			and moving and is_on_floor() and not is_on_wall() \
+			and _gait > 0.98 and get_floor_normal().y >= 0.98:
+		if _held_before_pivot in [1, 2] and absf(angle_difference(before_facing, atan2(-movement.x, -movement.z))) >= 2.65:
+			_jog_toe_off_time = JOG_TOE_OFF_WINDOW
+			_jog_toe_off_direction = movement
+		elif movement.dot(_jog_toe_off_direction) < 0.96:
+			_jog_toe_off_time = 0.0
+		else:
+			_jog_toe_off_time = maxf(0.0, _jog_toe_off_time - delta)
+	else:
+		_jog_toe_off_time = 0.0
 	var old_contact := _contact_index(_stride)
 	var alignment := 1.0
 	var travel_heading := 0.0
@@ -436,6 +459,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_release_pose_age[0] = 0
 		_release_pose_age[1] = 0
+	if _jog_toe_off_time > 0.0:
+		_show_jog_toe_off()
 	_update_field_idle(delta, moving)
 
 
@@ -1144,8 +1169,32 @@ func _keep_jog_contacts(moving_on_ground: bool, alignment: float, jog_strength: 
 				var early := smoothstep(lerpf(SUPPORT_RELEASE_PHASE, 0.49, widen), 1.0, phase / stance)
 				if early > release + 0.002:
 					_walk_reverse_release[side] = _planted_shoes[side].interpolate_with(nominal, early)
+			if _jog_toe_off_time > 0.0 and alignment < 0.48 and (_held_before_pivot & (1 << side)) != 0:
+				var progress := smoothstep(0.35, 1.0, phase / stance)
+				if progress > release + 0.0001:
+					_jog_toe_off_targets[side] = [_planted_shoes[side].interpolate_with(nominal, progress), progress]
 			if not _avatar.hold_jog_shoe(side, target):
 				_shoe_held[side] = _avatar.hold_jog_shoe(side, target.interpolate_with(nominal, 0.5))
+
+
+func _show_jog_toe_off() -> void:
+	for side in 2:
+		var entry = _jog_toe_off_targets[side]
+		if entry == null or not _shoe_held[side] or _avatar._cut_display[side]:
+			continue
+		var pose: Transform3D = entry[0]
+		var progress: float = entry[1]
+		var heel := pose * PACE_RELEASE_HEEL
+		var toe := pose * PACE_RELEASE_TOE
+		var floor_y := _avatar.global_position.y
+		var state := get_world_3d().direct_space_state
+		var heel_floor := _sole_floor(state, heel, floor_y)
+		var toe_floor := _sole_floor(state, toe, floor_y)
+		if not is_finite(heel_floor) or not is_finite(toe_floor) or absf(heel_floor - toe_floor) > 0.001:
+			continue
+		pose.origin.y += maxf(0.0, maxf(heel_floor - heel.y, toe_floor - toe.y))
+		pose.origin.y += JOG_TOE_OFF_LIFT * 4.0 * progress * (1.0 - progress)
+		_avatar.show_cut_releasing_shoe(side, pose)
 
 
 func _opening_pace_plant(side: int, target: Transform3D, delta: float) -> Transform3D:
