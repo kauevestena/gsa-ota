@@ -56,7 +56,10 @@ func _run() -> void:
 			var cuff := _wrist(sleeve, camera)
 			if witness_sides.has(side) or cuff.size.x * cuff.size.y < 35.0 or not root.get_visible_rect().grow(-8).encloses(cuff):
 				continue
-			var count := await _pixels(sleeve, old_texture, Rect2i(cuff.grow(6)))
+			var material := sleeve.material_override as StandardMaterial3D
+			if material == null or material.albedo_texture.get_image().get_data() != live_image.get_data():
+				return _fail("Live track sleeve is not using the verified baked swatch")
+			var count := await _pixels(sleeve, camera, old_texture, Rect2i(cuff.grow(6)), i, side)
 			if count < 0:
 				return _fail("Cuff comparison was unstable or changed pixels outside the wrist")
 			print("Track cuff %s %.2f m side %d: %d visible RGB pixels." % [band, distance, side, count])
@@ -112,33 +115,58 @@ func _scope(stock: Image, trial: Image) -> bool:
 	return changed == 448 and absf(old_mip.get_pixel(4, 23).get_luminance() - new_mip.get_pixel(4, 23).get_luminance()) >= 0.025
 
 
-func _pixels(sleeve: MeshInstance3D, old_texture: ImageTexture, crop: Rect2i) -> int:
+func _pixels(sleeve: MeshInstance3D, camera: Camera3D, old_texture: ImageTexture, crop: Rect2i,
+		tick: int, side: int) -> int:
 	var live := sleeve.material_override as StandardMaterial3D
 	var old := live.duplicate() as StandardMaterial3D
 	old.albedo_texture = old_texture
 	var anchor := sleeve.global_transform
+	var eye := camera.global_transform
 	paused = true
+	# Flush the actual skeleton queued by the last walking frame before
+	# swapping textures, without allowing the scene or camera to advance.
+	var rig := sleeve.get_node(sleeve.skeleton) as Skeleton3D
+	rig.force_update_all_bone_transforms()
 	RenderingServer.render_loop_enabled = true
+	await _draw()
 	sleeve.material_override = old
-	var a := await _draw()
+	var a := await _settled_draw()
 	sleeve.material_override = live
-	var b := await _draw()
+	var b := await _settled_draw()
 	sleeve.material_override = old
-	var aa := await _draw()
+	var aa := await _settled_draw()
 	sleeve.material_override = live
 	RenderingServer.render_loop_enabled = false
 	paused = false
-	if a.is_empty() or a != aa or a.size() != b.size() or not sleeve.global_transform.is_equal_approx(anchor):
+	if a.is_empty() or a != aa or a.size() != b.size() or sleeve.global_transform != anchor or camera.global_transform != eye:
+		print("GSA_OTA_TRACK_CUFF_UNSTABLE ", JSON.stringify([tick, side, a.size(), aa.size(), b.size(),
+			a == aa, sleeve.global_transform == anchor, camera.global_transform == eye]))
 		return -1
 	var count := 0
+	var outside := 0
+	var outside_bounds := Rect2i()
+	var changed := Rect2i()
+	var peak := 0
 	var channels := a.size() / (VIEW.x * VIEW.y)
 	for i in VIEW.x * VIEW.y:
 		var at := i * channels
 		var delta := maxi(absi(a[at] - b[at]), maxi(absi(a[at + 1] - b[at + 1]), absi(a[at + 2] - b[at + 2])))
-		if delta > 0 and not crop.has_point(Vector2i(i % VIEW.x, i / VIEW.x)):
-			return -1
+		if delta > 0:
+			var xy := Vector2i(i % VIEW.x, i / VIEW.x)
+			changed = Rect2i(xy, Vector2i.ONE) if changed == Rect2i() else changed.expand(xy)
+			peak = maxi(peak, delta)
+			if not crop.has_point(xy):
+				outside += 1
+				outside_bounds = Rect2i(xy, Vector2i.ONE) if outside_bounds == Rect2i() else outside_bounds.expand(xy)
 		count += int(delta >= 12)
-	return count
+	print("GSA_OTA_TRACK_CUFF_RGB_SCOPE ", JSON.stringify([tick, side, str(crop), str(changed),
+		count, peak, outside, str(outside_bounds)]))
+	return count if outside == 0 else -1
+
+
+func _settled_draw() -> PackedByteArray:
+	await _draw()
+	return await _draw()
 
 
 func _draw() -> PackedByteArray:
