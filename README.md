@@ -8,6 +8,8 @@ The original projection-card claim and Geopédia recovery rules have a [shared p
 
 The [original Gimbalina recovery fixture](https://github.com/kauevestena/gsa-spec/blob/ae459228f2c90344ae68d5d858d4612293832c7d/specs/gimbalina-recovery.md) checks 21 prepared stress, corn, safe retreat, and Office recovery cases. It does not change live Scout behavior, Park Sprint, inventory, or camera motion.
 
+The [original Blooper Album fixture](https://github.com/kauevestena/gsa-spec/blob/33e3fdad2a1bc8e9ef3c85b55e04f721f4246d74/specs/blooper-album.md) compares eleven prepared membership and replacement cases. It uses only IDs of already-masked thumbnails and does not capture, save or export images.
+
 ## First runnable build
 
 The title opens onto a walkable and drivable São Datum block with a vehicle-mounted facade survey. The separate Depot practice yard teaches the same capture and quality-control loop with a camera cart. No GTA installation or external assets are needed. The Open Theft Auto candidate has not been adopted or evaluated in this increment.
