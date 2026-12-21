@@ -51,8 +51,11 @@ func _ready() -> void:
 
 # Keep the prior result in the existing scene-local decode memo, not
 # in the archive or the field roll. Only successful validation primes it.
+var _private_offload_vault := Store.VAULT
+
+
 func protect_local(records: Array) -> Dictionary:
-	return Store.offload(records, Store.VAULT, _decode_memo)
+	return Store.offload(records, _private_offload_vault, _decode_memo)
 
 
 func open_local(require_verified: bool = false, from_office: bool = false) -> bool:

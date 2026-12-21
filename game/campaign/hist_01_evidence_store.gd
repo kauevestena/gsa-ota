@@ -11,6 +11,7 @@ const MAX_BATCH_BYTES := Roll.MAX_PNG_BYTES + 1024 * 1024
 const MAX_PHOTO_BYTES := 1024 * 1024
 const SCHEMA := "gsa-ota-hist01-protected-raw/1"
 const PNG_HEADER := [137, 80, 78, 71, 13, 10, 26, 10]
+static var _private_early_field_workers := false
 const PNG_END := [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]
 
 
@@ -199,7 +200,8 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
 	# Only the gallery and a fresh offload can request workers.
 	# Other independent reads retain the single-decoder path.
-	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
+	var worker_floor := 6 if allow_offload_workers and _private_early_field_workers else 8
+	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= worker_floor \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
 	var candidates: Array[PackedByteArray] = []
 	for i in records.size():
