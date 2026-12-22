@@ -33,6 +33,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_surface.set_uv2(Vector2.RIGHT)
 		if delivery:
 			_delivery_rubber_guard(side)
+	if style == Style.SEDAN:
+		_sedan_grille_louvers()
 	if taxi:
 		_taxi_lamp()
 		# Keep the stock sedan and roof-sign vertices intact as a prefix.
@@ -43,6 +45,28 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+# Three shallow folded louvers in the stock sedan carrier. Their tips
+# stay behind the bumper and inside the mouth, clear of the sealed beams.
+func _sedan_grille_louvers() -> void:
+	const BASE_Z := -1.9385
+	const TIPS_Z := -1.948
+	for band in 3:
+		var middle := 0.032 + band * 0.021
+		var span := 0.179 + band * 0.011
+		var top := middle + 0.008
+		var low := middle - 0.008
+		var face := PackedColorArray([Color("#303934"), Color("#303934"),
+			Color("#747d71"), Color("#747d71")])
+		var lip := PackedColorArray([Color("#252d28"), Color("#252d28"),
+			Color("#465044"), Color("#465044")])
+		_tinted_quad([Vector3(-span, middle, TIPS_Z), Vector3(span, middle, TIPS_Z),
+			Vector3(span + 0.004, top, BASE_Z), Vector3(-span - 0.004, top, BASE_Z)],
+			face, Vector3(0, 0.55, -1.0))
+		_tinted_quad([Vector3(-span - 0.004, low, BASE_Z), Vector3(span + 0.004, low, BASE_Z),
+			Vector3(span, middle, TIPS_Z), Vector3(-span, middle, TIPS_Z)],
+			lip, Vector3(0, -0.55, -1.0))
 
 
 # Small original rolled steel outlet under the apron, behind the bumper's
