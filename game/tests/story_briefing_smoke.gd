@@ -18,6 +18,7 @@ const VIADUCT_FORM := "res://campaign/hist_07_viaduct_height_form.tscn"
 const VIADUCT_PANELS := "res://campaign/hist_07_viaduct_panel_lesson.tscn"
 const ViaductPanels := preload("res://science/viaduct_underside_panels.gd")
 const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
+const FINALE_CARD = preload("res://campaign/hist11_original_briefing.json")
 const FINALE_PAD := "res://campaign/hist_11_pad_practice.tscn"
 const FinalePad = preload("res://campaign/hist_11_pad_practice.gd")
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
@@ -57,7 +58,7 @@ func _run() -> void:
 	if not await _wait_for(BRIEFING):
 		_fail("Title keyboard route did not open the briefing")
 		return
-	if "--bus-reference-only" in OS.get_cmdline_user_args():
+	if "--bus-reference-only" in OS.get_cmdline_user_args() or "--finale-locale-only" in OS.get_cmdline_user_args():
 		for stop in 3:
 			await _tap(KEY_TAB)
 		if root.gui_get_focus_owner().name != "RegionalNotes":
@@ -67,7 +68,10 @@ func _run() -> void:
 		if not await _wait_for(REGIONAL):
 			_fail("Regional notes did not open")
 			return
-		if await _verify_bus_briefing(KEY_ESCAPE):
+		if "--finale-locale-only" in OS.get_cmdline_user_args():
+			if await _verify_finale_briefing(KEY_ESCAPE):
+				quit()
+		elif await _verify_bus_briefing(KEY_ESCAPE):
 			quit()
 		return
 	var page := current_scene.get_node("Center/Content")
@@ -1197,6 +1201,56 @@ func _verify_rain_briefing(close: Key) -> bool:
 	return true
 
 
+func _check_original_finale_locales(card: Control) -> bool:
+	var fixture: Dictionary = FINALE_CARD.data
+	if fixture.mission != "HIST-11" or fixture.scope != "original_localized_briefing_only":
+		_fail("The original finale title and summary must be read-only")
+		return false
+	for i in 8:
+		if card.get_node("Practice/Language").has_focus():
+			break
+		await _tap(KEY_TAB)
+	if not card.get_node("Practice/Language").has_focus():
+		_fail("The original finale language switch is not keyboard reachable")
+		return false
+	var capture := OS.get_environment("GSA_OTA_FINALE_BRIEF_REVIEW")
+	for locale: String in ["en-US", "pt-BR"]:
+		var words: Dictionary = fixture.locales[locale]
+		var pt := locale == "pt-BR"
+		if card.get_node("Heading").text != "HIST-11 · " + words.title \
+				or card.get_node("Summary").text != words.summary \
+				or not card.get_node("Status").text.contains("Não jogável" if pt else "Not playable") \
+				or not card.get_node("Limit").text.contains("não inicia nem conclui" if pt else "does not start or complete"):
+			_fail("The original language or read-only finale note changed")
+			return false
+		await process_frame
+		for node: Control in card.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+				_fail("Clipped finale reference in " + locale + ": " + str(node.name))
+				return false
+		for button: BaseButton in card.find_children("*", "BaseButton"):
+			if button.name not in ["Back", "FinalePad", "FinaleOffice", "FinalePointView", "Language"] \
+					or not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
+				_fail("Unapproved finale control or clipped button: " + str(button.name))
+				return false
+		if not capture.is_empty():
+			if DisplayServer.get_name() == "headless":
+				_fail("The original finale screenshot needs a renderer")
+				return false
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("finale-brief-" + ("pt" if pt else "en") + ".png")) != OK:
+				_fail("Could not write the original finale briefing image")
+				return false
+		await _tap(KEY_ENTER)
+	for i in 8:
+		if card.get_node("Back").has_focus():
+			print("GSA_OTA_HIST11_ORIGINAL_LOCAL_BRIEF_PASS 2")
+			return true
+		await _tap(KEY_TAB)
+	_fail("Finale briefing navigation did not return to Back")
+	return false
+
+
 func _verify_finale_briefing(close: Key) -> bool:
 	var files := DirAccess.get_files_at("user://")
 	var directories := DirAccess.get_directories_at("user://")
@@ -1226,12 +1280,15 @@ func _verify_finale_briefing(close: Key) -> bool:
 			if not card.get_node(name).text.contains(phrase):
 				_fail("Missing original finale requirement: " + phrase)
 				return false
-	await process_frame
-	for node: Control in card.get_children():
-		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or (node is BaseButton and node.name not in ["Back", "FinalePad"]):
-			_fail("Clipped finale reference or unexpected mission control: " + str(node.name))
+	if not await _check_original_finale_locales(card):
+		return false
+	if "--finale-locale-only" in OS.get_cmdline_user_args():
+		await _tap(close)
+		if not await _wait_for(REGIONAL) or not current_scene.get_node("Center/Content/Back").has_focus() \
+				or files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+			_fail("The read-only finale locale switch changed state, files or Back focus")
 			return false
+		return true
 	await _tap(KEY_TAB)
 	if not card.get_node("Practice/FinalePad").has_focus():
 		_fail("The upload radius practice is not keyboard accessible")

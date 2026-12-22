@@ -177,6 +177,8 @@ grep -Fxq GSA_OTA_STATIC_READING_IDLE_SCOPE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_GHOST_ORIGINAL_VAN_GATE_PASS "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST11_ORIGINAL_LOCAL_BRIEF_PASS 2' "$evidence/story-briefing.log"
+printf '%s  %s\n' 655be5c9d7ae690aa21037b83ede9f5cdbb43ce79566fd309f44dfdc5cf622af "$root/game/campaign/hist11_original_briefing.json" | sha256sum -c -
 grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS "$evidence/story-briefing.log"

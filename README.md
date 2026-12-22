@@ -117,3 +117,6 @@ The Bus Corridor briefing under **Story → Regional landmark names** now uses t
 
 
 From **Story → Geopédia**, choose **Previous** from the first page to read the [original bilingual boresight article](https://github.com/kauevestena/gsa-spec/blob/a67496d45a1c7f2421d1fb7e9790a15d34ca9869/fixtures/geopedia-boresight/0.1.0/catalog.json). This read-only reference does not run the workshop or apply a calibration.
+
+
+Open **The Great Survey** under Story → Regional notes to read the [original English and Brazilian Portuguese briefing](https://github.com/kauevestena/gsa-spec/blob/c58f4057e4431675cf60493db046200618d7de5a/fixtures/hist-11-original-briefing/0.1.0/card.json). The reference and practice panels do not start or complete the finale.
