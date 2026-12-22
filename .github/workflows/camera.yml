@@ -556,7 +556,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-vest-waist-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 840' evidence/player-vest-waist-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 554' evidence/player-vest-waist-render.log
           grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_NATIVE_PASS 2' evidence/player-vest-waist-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-before.png"

@@ -528,9 +528,15 @@ static func _field_canvas(img: Image, shirt: Color, folded_waist: bool) -> void:
 			var side := absf(span)
 			var inset := 1.0 - smoothstep(0.73, 1.0, side)
 			var ridge := 79.0 - 3.0 * span + 1.5 * cos(PI * span)
+			var hip_pull := 77.0 - 0.64 * (x - 24.0)
+			var pull_weight := smoothstep(24.0, 33.0, x)
 			for y in range(60, 87):
 				var fabric := img.get_pixel(x, y)
-				var lower := smoothstep(60.0, 72.0, y) * (1.0 - smoothstep(82.0, 87.0, y))
+				# The lower bend sits below the side pull; retain both its
+				# shaded core and its upper catchlight around the hip.
+				var clear_pull := smoothstep(4.5, 8.0, absf(y - hip_pull))
+				var lower := smoothstep(68.0, 78.0, y) * (1.0 - smoothstep(82.0, 87.0, y))
+				lower *= lerpf(1.0, clear_pull, pull_weight)
 				var gather := 1.0 - smoothstep(0.6, 4.6, absf(float(y) - ridge))
 				var shoulder := 1.0 - smoothstep(0.25, 2.9, absf(float(y) - ridge + 3.8))
 				fabric = fabric.lerp(Color("#777360"), inset * lower * (0.18 + 0.10 * side))
