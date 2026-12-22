@@ -113,6 +113,8 @@ touch "$runtime/empty-prompt/.ota-depot-test-marker"
 run survey-first-prompt-preflight.log env XDG_DATA_HOME="$runtime/empty-prompt" GSA_OTA_TEST_DATA="$runtime/empty-prompt" \
   "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_empty_prompt_render_smoke.gd -- --preflight-only
 grep -Fxq 'GSA_OTA_HUD_FIRST_PROMPT_PREFLIGHT_PASS 2' "$evidence/survey-first-prompt-preflight.log"
+run survey-coverage-worker-exit.log "$godot" --headless --path "$root/game" --script res://tests/survey_coverage_worker_exit_smoke.gd
+grep -Fxq GSA_OTA_HUD_WORKER_EXIT_PASS "$evidence/survey-coverage-worker-exit.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd
 grep -Fxq GSA_OTA_STREET_DISPLAY_SETTINGS_PASS "$evidence/street-display-settings.log"
 run park-sprint-head.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_head_smoke.gd
