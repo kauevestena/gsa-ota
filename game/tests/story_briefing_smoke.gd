@@ -4,6 +4,7 @@ extends SceneTree
 
 const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
+const FACADE_TUTORIAL = preload("res://campaign/hist01_original_tutorial_labels.json")
 const FACADE_DIALOGUE := "res://campaign/hist_01_original_briefing.tscn"
 const FACADE_ARCHIVE = preload("res://campaign/hist01_original_voices.json")
 const FACADE_BRIEFING = preload("res://campaign/hist01_original_briefing.json")
@@ -390,8 +391,10 @@ func _verify_facade_dialogue() -> bool:
 				_fail("Original dialogue differs in " + locale)
 				return false
 		for child: Control in card.get_children():
+			if not child.visible:
+				continue
 			if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()) \
-					or child is BaseButton and child.name not in ["Language", "Back"] \
+					or child is BaseButton and child.name not in ["Language", "Procedure", "Back"] \
 					or child is Label and (str(child.text).contains(FACADE_ARCHIVE.data.beats[3].text[locale]) \
 					or str(child.text).contains(FACADE_ARCHIVE.data.beats[4].text[locale])):
 				_fail("Archive does not fit or reports an unearned story event")
@@ -403,6 +406,42 @@ func _verify_facade_dialogue() -> bool:
 			if root.get_texture().get_image().save_png(capture.path_join(shot)) != OK:
 				_fail("Could not preserve the Commerce Street briefing in " + locale)
 				return false
+		for j in 5:
+			if card.get_node("Procedure").has_focus():
+				break
+			await _tap(KEY_TAB)
+		if not card.get_node("Procedure").has_focus():
+			_fail("Original tutorial steps must be reachable by the same keyboard route")
+			return false
+		await _tap(KEY_ENTER)
+		var target_nodes := fields + ["ProcedureFinish"]
+		if card.get_node("Summary").visible:
+			_fail("Tutorial guidance must not be confused with the contract summary")
+			return false
+		for j in target_nodes.size():
+			var step: Label = card.get_node(target_nodes[j])
+			if not step.visible or step.text != FACADE_TUTORIAL.data.steps[j].text[locale] \
+					or not root.get_visible_rect().grow(-12).encloses(step.get_global_rect()):
+				_fail("Original tutorial step is clipped or differs in " + locale)
+				return false
+		if not capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var snapshot := "commerce-tutorial-en.png" if lang == 0 else "commerce-tutorial-pt.png"
+			if root.get_texture().get_image().save_png(capture.path_join(snapshot)) != OK:
+				_fail("Could not preserve the tutorial steps in " + locale)
+				return false
+		await _tap(KEY_ENTER)
+		if not card.get_node("Summary").visible or card.get_node("ProcedureFinish").visible \
+				or card.get_node("Proposal").text != "%s: %s" % [names[lang][0], FACADE_ARCHIVE.data.beats[0].text[locale]]:
+			_fail("Back to original dialogue did not restore the original content")
+			return false
+		for j in 5:
+			if card.get_node("Back").has_focus():
+				break
+			await _tap(KEY_TAB)
+		if not card.get_node("Back").has_focus():
+			_fail("Back must remain reachable from tutorial steps")
+			return false
 		if lang == 0:
 			await _tap(KEY_TAB)
 			if not card.get_node("Language").has_focus():
@@ -416,6 +455,7 @@ func _verify_facade_dialogue() -> bool:
 		return false
 	print("GSA_OTA_HIST01_ORIGINAL_BRIEF_PASS 8")
 	print("GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2")
+	print("GSA_OTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 2")
 	return true
 
 

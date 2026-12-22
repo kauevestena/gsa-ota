@@ -57,12 +57,22 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 18
 autowrap_mode = 3
 
+[node name="ProcedureFinish" type="Label" parent="Center/Content"]
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
 [node name="Limit" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
 autowrap_mode = 3
 
 [node name="Language" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="Procedure" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
 

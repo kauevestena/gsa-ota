@@ -103,6 +103,9 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2' evidence/hist-01-control-lesson.log
           test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-en.png"
           test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-pt.png"
+          grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 2' evidence/hist-01-control-lesson.log
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-en.png"
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-pt.png"
           grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
           grep -Fxq GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS evidence/hist-01-control-lesson.log
           grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10' evidence/hist-01-control-lesson.log

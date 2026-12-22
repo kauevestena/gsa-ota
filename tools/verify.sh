@@ -276,6 +276,7 @@ printf '%s  %s\n' 14338f50b3d609423d4156fab10970342a17e6c9c063bb3614402c65e49934
   "$root/game/campaign/hist01_original_voices.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_BRIEF_PASS 8' "$evidence/story-briefing.log"
 grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2' "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 2' "$evidence/story-briefing.log"
 printf '%s  %s\n' 7b3ed25166b1feaebe29d46e1f8d614ceae89970eb034d0b6ef0de6d20b1c68c "$root/game/campaign/hist01_original_briefing.json" | sha256sum -c -
 
 
