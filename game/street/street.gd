@@ -176,6 +176,12 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_TORSO_BANK_ACTIVE %d" % torso_rows)
+			var painter_path: String = StreetHuman.Wardrobe.PAINTER_PATH
+			if ResourceLoader.has_cached(painter_path) or not ResourceLoader.exists(painter_path, "Script"):
+				push_error("Expected the procedural wardrobe painter in the Linux package, unused by stock Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_WARDROBE_PAINTER_LAZY_PASS")
 		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
 			var headwear_source: Script = StreetHuman
 			var counts := StreetHuman.HeadwearBank.boot_probe_counts()
