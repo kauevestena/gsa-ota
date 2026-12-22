@@ -120,6 +120,8 @@ From **Story → Geopédia**, choose **Previous** from the first page to read th
 
 On the **Camera mount history** page, open **Read DMI and zero-velocity article** and then **Read IMU and inertial navigation** for the [original bilingual reference](https://github.com/kauevestena/gsa-spec/blob/f1c7d67b4b9235498ff4aacc979e3c57bfb5b811/fixtures/geopedia-imu-ins/0.1.0/catalog.json). It explains the teaching filter without changing the game's calibration or result.
 
+On **Sidewalk Width & Curb Height**, choose **Read RMSE and independent checks** for the [original bilingual reference](https://github.com/kauevestena/gsa-spec/blob/f1c7d67b4b9235498ff4aacc979e3c57bfb5b811/fixtures/geopedia-rmse/0.1.0/catalog.json). This reference does not run quality control; closing it returns to the example you were using.
+
 
 From Story → Regional notes → **Practise the Ghost Construction review**, open **Read the original bilingual briefing** for the [English and Brazilian Portuguese source text](https://github.com/kauevestena/gsa-spec/blob/c7fc19c2e775f79f38b8b6d2b4f3fdfcd32ce7db/fixtures/hist-10-original-briefing/0.1.0/card.json). Reading does not start the job or unlock the van.
 

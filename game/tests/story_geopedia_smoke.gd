@@ -7,6 +7,7 @@ const TimingCatalog = preload("res://campaign/geopedia_time_sync.json")
 const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
 const DmiCatalog = preload("res://campaign/geopedia_dmi_zupt.json")
 const ImuCatalog = preload("res://campaign/geopedia_imu_ins.json")
+const RmseCatalog = preload("res://campaign/geopedia_rmse.json")
 const RackCatalog = preload("res://campaign/mount_revision_reference.json")
 const Hist03Voices = preload("res://campaign/hist03_original_voices.json")
 const Hist03Briefing = preload("res://campaign/hist03_original_briefing.json")
@@ -21,6 +22,7 @@ var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
 var _boresight_only := "--boresight-only" in OS.get_cmdline_user_args()
 var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_args()
 var _imu_archive_only := "--imu-archive-only" in OS.get_cmdline_user_args()
+var _rmse_archive_only := "--rmse-archive-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
@@ -236,6 +238,8 @@ func _run() -> void:
 		args.remove_at(args.find("--drainage-brief-only"))
 	if _imu_archive_only:
 		args.remove_at(args.find("--imu-archive-only"))
+	if _rmse_archive_only:
+		args.remove_at(args.find("--rmse-archive-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -264,6 +268,14 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _rmse_archive_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 7:
+			await _key(KEY_ENTER)
+		if await _check_rmse_archive(panel, files, dirs):
+			quit()
 		return
 	if _imu_archive_only:
 		if not await _focus_by_keyboard("Next"):
@@ -1150,7 +1162,7 @@ func _run() -> void:
 				or not result.text.contains(marks[2]) or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
 			_fail("Incorrect sidewalk teaching result: " + result.text)
 			return
-	if not await _tabs_to("Language", 3):
+	if not await _tabs_to("RelatedArticle", 1) or not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Sidewalk Width and Curb Height", "horizontal plane", "does not approve") \
@@ -1163,7 +1175,8 @@ func _run() -> void:
 			_fail("Could not record sidewalk result")
 			return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("RelatedArticle", 1) \
+			or not await _tabs_to("Previous", 1):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Duas Vistas e Paralaxe", "mesma posição", "5°", "à frente"):
@@ -1240,6 +1253,52 @@ func _check(panel: Node, title: String, one: String, two: String, three := "", f
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join(title.validate_filename() + ".png")) != OK:
 			return _fail("Could not capture Geopédia panel")
+	return true
+
+
+func _check_rmse_archive(panel: VBoxContainer, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	var record: Dictionary = RmseCatalog.data
+	var article: Dictionary = record.article
+	var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+	var forecast := panel.get_node("Forecast") as Button
+	var result := panel.get_node("ForecastResult") as Label
+	if record.scope != "original_reference_not_mission_gate" or record.source.original_revision != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4":
+		return _fail("Original RMSE provenance changed")
+	if not await _focus_by_keyboard("Forecast"):
+		return false
+	await _key(KEY_ENTER)
+	for locale in ["en-US", "pt-BR"]:
+		var pt: bool = locale == "pt-BR"
+		var before_title: String = panel.get_node("Card").text
+		var before_button: String = forecast.text
+		var before_result: String = result.text
+		if not forecast.visible or not result.visible or before_result.is_empty() or not await _focus_by_keyboard("RelatedArticle"):
+			return _fail("The original width practice should be usable before reading")
+		await _key(KEY_ENTER)
+		if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale],
+				article.model_limit[locale], "", false):
+			return false
+		var note: String = panel.get_node("Note").text
+		if forecast.visible or result.visible or not note.contains("Não calcula resultado" if pt else "No survey result") \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+			return _fail("The RMSE archive exposed a live survey control or overflowed")
+		if not capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var filename := "rmse-archive-pt.png" if pt else "rmse-archive-en.png"
+			if root.get_texture().get_image().save_png(capture.path_join(filename)) != OK:
+				return _fail("Could not save the native RMSE review image")
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return false
+		await _key(KEY_ENTER)
+		if panel.get_node("Card").text != before_title or forecast.text != before_button \
+				or result.text != before_result or not forecast.visible or not result.visible:
+			return _fail("Returning from the archive changed the active width example")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+		return _fail("The RMSE archive changed player files")
+	print("GSA_OTA_GEOPEDIA_RMSE_ARCHIVE_PASS 2")
 	return true
 
 

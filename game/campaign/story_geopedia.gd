@@ -26,6 +26,15 @@ const RETURNS_NOTE := [
 const PARALLAX_TOPIC := 6
 const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
+const RMSE_ARCHIVE = preload("res://campaign/geopedia_rmse.json")
+const RMSE_TOGGLE := [
+	["Read RMSE and independent checks", "Back to width and curb-height practice"],
+	["Ler sobre RMSE e checagem independente", "Voltar à prática de largura e altura da guia"],
+]
+const RMSE_NOTE := [
+	"Original reference. No survey result or approval is calculated here.",
+	"Referência original. Não calcula resultado nem aprova levantamento.",
+]
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
 const FACTIONS_TOPIC := 10
@@ -480,6 +489,7 @@ var _helena_archive := false
 var _gnss_base := false
 var _parallax_step := -1
 var _sidewalk_step := -1
+var _rmse_article := false
 var _city_step := -1
 var _news_bulletin := 0
 var _dispatch_archive := false
@@ -535,6 +545,9 @@ func _toggle_related_article() -> void:
 		_present()
 	elif _topic == ORLA_TOPIC:
 		_local_radio_open = not _local_radio_open
+		_present()
+	elif _topic == SIDEWALK_TOPIC:
+		_rmse_article = not _rmse_article
 		_present()
 	elif _topic == HIST03_VOICES_TOPIC:
 		_hist03_summary = not _hist03_summary
@@ -601,6 +614,12 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == SIDEWALK_TOPIC and _rmse_article:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var original: Dictionary = RMSE_ARCHIVE.data.article
+		title = original.title[locale]
+		example = original.example[locale]
+		explanation = "%s\n\n%s" % [original.unit_effect[locale], original.model_limit[locale]]
 	elif _topic == BORESIGHT_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var article: Dictionary = BORESIGHT_ARCHIVE.data.article
@@ -828,12 +847,21 @@ func _present() -> void:
 		_panel.get_node("Note").text = BENCH_NOTE[_language] if _bench_article else (DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language])
 		if _dmi_article and _imu_article:
 			_panel.get_node("Note").text = IMU_NOTE[_language]
+	if _topic == SIDEWALK_TOPIC:
+		related.show()
+		related.text = RMSE_TOGGLE[_language][int(_rmse_article)]
+		if _rmse_article:
+			_panel.get_node("Note").text = RMSE_NOTE[_language]
 	if _topic == HIST03_VOICES_TOPIC:
 		related.show()
 		related.text = HIST03_SUMMARY_TOGGLE[_language][int(_hist03_summary)]
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == SIDEWALK_TOPIC and _rmse_article:
+		forecast.hide()
+		result.hide()
+		return
 	if _topic == RAIN_TOPIC and _hist02_briefing:
 		forecast.hide()
 		result.hide()
