@@ -87,6 +87,39 @@ func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStr
 	return true
 
 
+func _check_original_navigation_start(panel: Node, pt: bool, lines: PackedStringArray,
+		dirs: PackedStringArray, capture: String) -> bool:
+	var fixture: Dictionary = preload("res://campaign/original_navigation_initialization.json").data
+	if fixture.scope != "original_city_navigation_initialization_not_shared_rtk_or_mission" 			or int(fixture.earlier_fix_age_limit_ms) != 1000 or fixture.cases.size() != 4:
+		return _fail("Expected the exact original initialization example")
+	var states := ["waiting_velocity", "waiting_heading", "running", "waiting_velocity"]
+	for i in states.size():
+		if fixture.cases[i].status != states[i]:
+			return _fail("Unexpected initialization case")
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	var title := "Navegação: início da estimativa original" if pt else "Navigation: starting the original city estimate"
+	var span := "1,00 s" if pt else "1.00 s"
+	var stale := "1,01 s" if pt else "1.01 s"
+	var scope := "não obtém RTK fixo" if pt else "obtain an RTK fix"
+	if not await _check(panel, title, span, "[3, 1, 0] m/s", stale, "", false):
+		return false
+	if not panel.get_node("Note").text.contains(scope) or panel.get_node("ForecastResult").visible \
+			or not root.get_visible_rect().grow(-12).encloses(
+			panel.get_node("RelatedArticle").get_global_rect()) or lines != DirAccess.get_files_at("user://") 			or dirs != DirAccess.get_directories_at("user://"):
+		return _fail("Startup reading acted on save data or displayed a result")
+	if _navigation_only and not capture.is_empty():
+		if DisplayServer.get_name() == "headless":
+			return _fail("Native initialization screenshot needs a renderer")
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture.path_join("navigation-start-" + ("pt" if pt else "en") + ".png")) != OK:
+			return _fail("Could not save the original navigation startup example")
+	await _key(KEY_ENTER)
+	return await _check(panel, "Navegação: leitura do mapa original da cidade" if pt
+		else "Navigation: reading the original city map", "10 Hz", "600")
+
+
 func _check_original_navigation_map(panel: Node, files: PackedStringArray, dirs: PackedStringArray,
 		start_pt: bool) -> bool:
 	var result: Label = panel.get_node("ForecastResult")
@@ -117,6 +150,8 @@ func _check_original_navigation_map(panel: Node, files: PackedStringArray, dirs:
 			await RenderingServer.frame_post_draw
 			if root.get_texture().get_image().save_png(capture.path_join("navigation-map-" + ("pt" if pt else "en") + ".png")) != OK:
 				return _fail("Could not save the original navigation map reference")
+		if not await _check_original_navigation_start(panel, pt, files, dirs, capture):
+			return false
 		if not await _focus_by_keyboard("Language"):
 			return false
 		await _key(KEY_ENTER)
@@ -128,6 +163,7 @@ func _check_original_navigation_map(panel: Node, files: PackedStringArray, dirs:
 			drift.model_limit[locale], "", false):
 		return false
 	print("GSA_OTA_ORIGINAL_NAVIGATION_MAP_PASS 2")
+	print("GSA_OTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2")
 
 	return true
 

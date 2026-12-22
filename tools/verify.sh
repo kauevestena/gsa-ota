@@ -85,6 +85,8 @@ run city-detour-reference.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detour-reference.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_MAP_PASS 2' "$evidence/geopedia.log"
+grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2' "$evidence/geopedia.log"
+printf '%s  %s\n' 13c1829e46f9e030228b9979875fb61482efcf7b2847cb5404d7c8f285e3f41e "$root/game/campaign/original_navigation_initialization.json" | sha256sum -c -
 printf '%s  %s\n' a60b92af2b895eeed6787951bf9df8c34621a80a51720810c8cf83c2475af311 "$root/game/campaign/original_navigation_overlay.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2' "$evidence/geopedia.log"
 printf '%s  %s\n' 163638dba6740f34e96c0a992d0add1b71e9f37adb82b8704dd83de7c490ee18 "$root/game/campaign/original_lidar_preview_diagnostic.json" | sha256sum -c -
