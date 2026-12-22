@@ -11,6 +11,7 @@ const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const SIGNS_BRIEFING := "res://campaign/hist_04_reference_briefing.tscn"
 const SIGNS_ARCHIVE = preload("res://campaign/hist04_original_voices.json")
 const BUS_BRIEFING := "res://campaign/hist_05_reference_briefing.tscn"
+const BUS_CARD = preload("res://campaign/hist05_original_briefing.json")
 const TUNNEL_BRIEFING := "res://campaign/hist_06_reference_briefing.tscn"
 const RAIN_BRIEFING := "res://campaign/hist_08_reference_briefing.tscn"
 const VIADUCT_FORM := "res://campaign/hist_07_viaduct_height_form.tscn"
@@ -55,6 +56,19 @@ func _run() -> void:
 	await _tap(KEY_ENTER)
 	if not await _wait_for(BRIEFING):
 		_fail("Title keyboard route did not open the briefing")
+		return
+	if "--bus-reference-only" in OS.get_cmdline_user_args():
+		for stop in 3:
+			await _tap(KEY_TAB)
+		if root.gui_get_focus_owner().name != "RegionalNotes":
+			_fail("Regional notes must be reachable from Story")
+			return
+		await _tap(KEY_ENTER)
+		if not await _wait_for(REGIONAL):
+			_fail("Regional notes did not open")
+			return
+		if await _verify_bus_briefing(KEY_ESCAPE):
+			quit()
 		return
 	var page := current_scene.get_node("Center/Content")
 	if not page.get_node("Premise").text.contains("Gimbalina") or \
@@ -802,10 +816,17 @@ func _verify_bus_briefing(close: Key) -> bool:
 		_fail("The original elapsed contract clock must be distinct from repeating lane hours")
 		return false
 	for node: Control in card.get_children():
-		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()) \
-				or node is BaseButton and node.name not in ["Back", "BusLayout"]:
-			_fail("Clipped briefing or unexpected mission control: " + str(node.name))
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Clipped briefing control: " + str(node.name))
 			return false
+	for button: BaseButton in card.find_children("*", "BaseButton"):
+		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
+				or button.name not in ["Back", "BusLayout", "Language"]:
+			_fail("Clipped button or unexpected mission control: " + str(button.name))
+			return false
+	if card.get_node("Summary").text != BUS_CARD.data.locales["en-US"].summary:
+		_fail("Original English mission summary missing")
+		return false
 	var capture := OS.get_environment("GSA_OTA_BUS_BRIEF_REVIEW")
 	if not capture.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -813,7 +834,35 @@ func _verify_bus_briefing(close: Key) -> bool:
 			_fail("Bus Corridor briefing screenshot failed")
 			return false
 	await _tap(KEY_TAB)
-	if not card.get_node("BusLayout").has_focus():
+	await _tap(KEY_TAB)
+	if not card.get_node("Options/Language").has_focus():
+		_fail("Briefing language switch missing from keyboard order")
+		return false
+	await _tap(KEY_ENTER)
+	if card.get_node("Heading").text != "HIST-05 · " + BUS_CARD.data.locales["pt-BR"].title \
+			or card.get_node("Summary").text != BUS_CARD.data.locales["pt-BR"].summary \
+			or not card.get_node("Status").text.contains("Não jogável") \
+			or not card.get_node("Acquisition").text.contains("10h até antes das 16h") \
+			or not card.get_node("Acquisition").text.contains("após 36") \
+			or not card.get_node("Limit").text.contains("não libera nada"):
+		_fail("Portuguese briefing lost original content or read-only scope")
+		return false
+	for node: Control in card.get_children():
+		if not root.get_visible_rect().grow(-12).encloses(node.get_global_rect()):
+			_fail("Clipped Portuguese briefing: " + str(node.name))
+			return false
+	if not capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(capture.get_basename() + "-pt.png") != OK:
+			_fail("Could not capture the Portuguese bus briefing")
+			return false
+	await _tap(KEY_ENTER)
+	if card.get_node("Heading").text != "HIST-05 · " + BUS_CARD.data.locales["en-US"].title:
+		_fail("English was not restored in the same briefing")
+		return false
+	await _tap(KEY_TAB)
+	await _tap(KEY_TAB)
+	if not card.get_node("Options/BusLayout").has_focus():
 		_fail("Original lane layout is not keyboard reachable")
 		return false
 	await _tap(KEY_ENTER)
@@ -849,6 +898,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 	print("GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS")
 	print("GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4")
 	print("GSA_OTA_HIST05_REFERENCE_BRIEF_PASS")
+	print("GSA_OTA_HIST05_ORIGINAL_LOCAL_BRIEF_PASS 2")
 	return true
 
 
