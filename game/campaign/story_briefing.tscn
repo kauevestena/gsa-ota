@@ -32,8 +32,8 @@ text = "São Datum · Story briefing"
 
 [node name="Premise" type="Label" parent="Center/Content"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Elias Anacleto is a recent cartographic engineering graduate, out of work. He inherits a handcart and a hen named Gimbalina from his grandmother and puts the cart to work mapping São Datum."
+theme_override_font_sizes/font_size = 17
+text = "Jobless cartography graduate Elias Anacleto inherits a handcart and Gimbalina the hen from his grandmother. He maps São Datum, where outdated maps sustain land grabbing and clandestine construction."
 autowrap_mode = 3
 
 [node name="MissionTitle" type="Label" parent="Center/Content"]
