@@ -868,6 +868,8 @@ grep -Fxq 'GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_CARGO_PRESS_PASS' "$evidence/depot-panelvan.log"
+run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_PARKED_VAN_SATIN_FRAMING_PASS 2' "$evidence/parked-van-satin-framing.log"
 run survey-road-wheels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_road_wheel_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_ROAD_WHEELS_PASS' "$evidence/survey-road-wheels.log"
 grep -Fxq GSA_OTA_SURVEY_PRESSED_HUB_PASS "$evidence/survey-road-wheels.log"
