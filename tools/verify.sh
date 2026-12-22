@@ -37,6 +37,9 @@ run() {
 run import.log "$godot" --headless --path "$root/game" --editor --import
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
+run survey-later-panels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_later_panels_smoke.gd
+grep -Fxq 'GSA_OTA_LATER_PANEL_EXACT_PASS 6' "$evidence/survey-later-panels.log"
+
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 run landmark-occupation-drill.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/landmark_occupation_drill_smoke.gd

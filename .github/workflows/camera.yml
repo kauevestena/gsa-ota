@@ -1123,6 +1123,28 @@ jobs:
           set -euo pipefail
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Verify later survey coverage retains the exact visible HUD
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d "$RUNNER_TEMP/ota-later-panel.XXXXXX")
+          trap 'rm -rf "$runtime"' EXIT
+          mkdir -p "$runtime"/{cache,config,data}
+          test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          printf '%s\n' '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">' \
+            "<fontconfig><dir>/usr/share/fonts/truetype/dejavu</dir><cachedir>$runtime/cache</cachedir></fontconfig>" >"$runtime/fonts.conf"
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export FONTCONFIG_FILE="$runtime/fonts.conf"
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/survey_later_panels_smoke.gd \
+            2>&1 | tee evidence/survey-later-panels-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/survey-later-panels-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_LATER_PANEL_NATIVE_PASS 6' evidence/survey-later-panels-render.log
       - name: Verify the first visible survey prompt matches foreground shaping
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
