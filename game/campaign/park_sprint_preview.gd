@@ -31,6 +31,10 @@ var _terminal_results := false
 var _untimed_approach := true
 var _results_still_ticks := 0
 var _results_idle_panel: Node
+var _tree_leaf_mesh: SphereMesh
+var _tree_trunk: StandardMaterial3D
+var _tree_dark: StandardMaterial3D
+var _tree_light: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -235,6 +239,7 @@ func _build_site() -> void:
 		nameplate.position = center + Vector3.UP * (height - 0.15 if end else height + 0.20)
 		add_child(nameplate)
 		_lights.append(_art._box(self, Vector3(0.14,0.08,4.10), center + Vector3.UP * 0.055, accent))
+	_prepare_tree_assets()
 	# Original roadside stalls sit south of the timed corridor; the
 	# landmarks do not act as triggers or change the swept gates.
 	var wood := _art._paint(Color("#966f54"))
@@ -277,17 +282,31 @@ func _market_stall(at: Vector3, title: String, color: Color, wood: Material, ink
 	add_child(label)
 
 
+func _prepare_tree_assets() -> void:
+	_tree_trunk = _art._paint(Color("#615247"))
+	_tree_dark = _art._paint(Color("#596d51"))
+	_tree_light = _art._paint(Color("#6d805a"))
+	_tree_leaf_mesh = SphereMesh.new()
+	_tree_leaf_mesh.radius = 1.0
+	_tree_leaf_mesh.height = 2.0
+	_tree_leaf_mesh.radial_segments = 8
+	_tree_leaf_mesh.rings = 4
+
+
 func _tree(at: Vector3, scale: float) -> void:
-	var trunk := _art._paint(Color("#615247"))
-	var leaf_a := _art._paint(Color("#596d51"))
-	var leaf_b := _art._paint(Color("#6d805a"))
-	_art._tube(self, at, at + Vector3(0.12,3.3,0.08) * scale, 0.134 * scale, trunk)
-	_art._round(self, at + Vector3(0.10,3.40,0.02) * scale,
-		Vector3(1.72,1.27,1.48) * scale, leaf_a)
-	_art._round(self, at + Vector3(-0.58,3.85,-0.22) * scale,
-		Vector3(1.24,0.98,1.23) * scale, leaf_b)
-	_art._round(self, at + Vector3(0.94,3.62,0.18) * scale,
-		Vector3(1.14,0.90,1.11) * scale, leaf_a)
+	_art._tube(self, at, at + Vector3(0.12,3.3,0.08) * scale, 0.134 * scale, _tree_trunk)
+	_tree_leaf(at + Vector3(0.10,3.40,0.02) * scale, Vector3(1.72,1.27,1.48) * scale, _tree_dark)
+	_tree_leaf(at + Vector3(-0.58,3.85,-0.22) * scale, Vector3(1.24,0.98,1.23) * scale, _tree_light)
+	_tree_leaf(at + Vector3(0.94,3.62,0.18) * scale, Vector3(1.14,0.90,1.11) * scale, _tree_dark)
+
+
+func _tree_leaf(at: Vector3, radii: Vector3, tone: Material) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = _tree_leaf_mesh
+	part.material_override = tone
+	part.position = at
+	part.scale = radii
+	add_child(part)
 
 
 func _strip(size: Vector3, at: Vector3, yaw: float, color: Material) -> void:
