@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 701904
-const FLEET_BANK_PACKED_SIZE := 57567
-const FLEET_BANK_SHA256 := "8402c33fc0a5c2443bf01feacb25896565400381a0b9122864ed34f82902e344"
+const FLEET_BANK_RAW_SIZE := 701960
+const FLEET_BANK_PACKED_SIZE := 57590
+const FLEET_BANK_SHA256 := "9656257a8e02ec6fb90a0229968ebf8862774db4361ca224269d726d55939499"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -580,7 +580,8 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
 		# The compact's shared center pillar is satin black. Its outer
 		# pillars and glass opening keep their original paint and shape.
-		var post_tone := Color("#414641").lerp(rim_paint, 0.17)
+		var post_base := _paint if compact_post_end != 0 else rim_paint
+		var post_tone := Color("#414641").lerp(post_base, 0.17)
 		_quad(a, lower_a, upper_a, d, post_tone if compact_post_end < 0 else rim_paint, outward)
 		_quad(lower_b, b, c, upper_b, post_tone if compact_post_end > 0 else rim_paint, outward)
 		_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)

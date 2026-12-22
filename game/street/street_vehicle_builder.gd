@@ -469,7 +469,7 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			# Continue the notchback's rear-window rubber into the rear
 			# passenger frames. It is softer than black plastic, while the
 			# front doors keep their original painted window surrounds.
-			var rear_passenger_seal := Color("#4a5351").lerp(_paint, 0.25) if not hatch else Color.TRANSPARENT
+			var rear_passenger_seal := _compact_rear_side_frame() if hatch else Color("#4a5351").lerp(_paint, 0.25)
 			var first_frame := rear_passenger_seal if first == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
 			var second_frame := rear_passenger_seal if second == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
 			_window(a, mid, d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first,
@@ -517,6 +517,12 @@ func _sedan_cowl_wipers(sill: Vector3, header: Vector3) -> void:
 			low, high, 0.005, Color("#494d45"))
 		_front_wiper_strip(Vector2(x - 0.325, 0.408), Vector2(x + 0.052, 0.382), 0.027,
 			low, high, 0.0075, Color("#252b28"))
+
+
+func _compact_rear_side_frame() -> Color:
+	# The fixed rear side pane sits in a muted grey rubber ring, not
+	# the front door's painted steel. Retain a trace of the body tone.
+	return Color("#51534c").lerp(_paint, 0.22)
 
 
 func _compact_rear_wiper(bottom: Vector3, top: Vector3) -> void:
