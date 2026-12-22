@@ -438,7 +438,7 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank
 fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
-grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 64174' "$evidence/torso-atlas-bank.log"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 65082' "$evidence/torso-atlas-bank.log"
 run field-notebook-pouch.log timeout 30s "$godot" --headless --path "$root/game" \
   --script res://tests/field_notebook_pouch_smoke.gd
 grep -Fxq 'GSA_OTA_FIELD_NOTEBOOK_POUCH_PASS' "$evidence/field-notebook-pouch.log"
@@ -839,6 +839,10 @@ grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' "$evidence/resident-blink-rhyth
 grep -Fxq 'GSA_OTA_RESIDENT_BLINK_FRAMING_PASS 1' "$evidence/resident-blink-rhythm.log"
 run track-arm-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_arm_swing_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_ARM_FRAMING_PASS 2' "$evidence/track-arm-framing.log"
+run track-pocket-fold-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/track_pocket_fold_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_ATLAS_PASS 263' "$evidence/track-pocket-fold-framing.log"
+grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_FRAMING_PASS 2' "$evidence/track-pocket-fold-framing.log"
 run track-return-gaze.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_return_gaze_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_FRAME_PASS 2' "$evidence/track-return-gaze.log"
 grep -Fxq 'GSA_OTA_TRACK_PRIVATE_WAIT_GESTURE_PASS 2' "$evidence/pedestrian-corner.log"
