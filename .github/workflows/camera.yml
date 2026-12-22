@@ -436,6 +436,23 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_NATIVE_PASS 2' evidence/sedan-tire-flank-render.log
+      - name: Compare the dock worker's apron straps from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_strap_smoke.gd 2>&1 | tee evidence/dock-strap-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-strap-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_DOCK_STRAP_NATIVE_PASS 2' evidence/dock-strap-render.log
       - name: Compare the older resident's silver crown in two walking-camera views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
