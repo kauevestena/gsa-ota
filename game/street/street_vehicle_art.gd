@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 701184
-const FLEET_BANK_PACKED_SIZE := 57210
-const FLEET_BANK_SHA256 := "0410bb771c930003e4277571facd9fc18109255f5f7b55176713284616611b76"
+const FLEET_BANK_RAW_SIZE := 701904
+const FLEET_BANK_PACKED_SIZE := 57222
+const FLEET_BANK_SHA256 := "ae5b53d82c11bea94ce98cb36df8fe3f2818ee6616fbfc319bea3a65a23e4915"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
