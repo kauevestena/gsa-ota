@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -239,7 +239,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 				_pocket(img, 61, 42, 8, 15, shade, thread)
 				_pocket(img, 76, 42, 8, 15, shade, thread)
 			else:
-				_work_jacket(img, base, shade, thread)
+				_work_jacket(img, base, shade, thread, coat_blade_folds)
 		1:
 			_commuter_shell(img, base)
 			# Keep the bag and its fabric shadow above the jacket finish.
@@ -756,7 +756,7 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 			img.set_pixel(x, y, old.lerp(base.lerp(Color("#7f8a86"), 0.69), across * depth))
 
 
-static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
+static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color, blade_folds: bool) -> void:
 	# Separate the old jacket from its faded undershirt with a wide collar
 	# opening that still reads when the whole resident is only 65 px tall.
 	var shirt := Color("#899083")
@@ -810,6 +810,23 @@ static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -
 			var lip := 1.0 - smoothstep(0.55, 1.65, absf(distance + 2.25))
 			var grain := img.get_pixel(x, y)
 			img.set_pixel(x, y, grain.darkened(0.18 * fold * fade).lightened(0.13 * lip * fade))
+
+	if blade_folds:
+		# Canvas bows slightly beside each shoulder blade before falling
+		# away at the side seams. Keep the old yoke and center pleat exact.
+		for y in range(31, 69):
+			var height := smoothstep(30.0, 39.0, y) * (1.0 - smoothstep(52.0, 69.0, y))
+			for side: float in [-1.0, 1.0]:
+				for x in range(6, 42):
+					var across := side * (x + 0.5 - 24.0)
+					if across < 7.0 or across >= 17.0:
+						continue
+					var margin := smoothstep(7.0, 9.0, across) * (1.0 - smoothstep(14.0, 17.0, across))
+					var axis := lerpf(13.5, 10.0, smoothstep(33.0, 64.0, y)) + (0.4 if side > 0.0 else 0.0)
+					var fold := (1.0 - smoothstep(0.7, 3.8, absf(across - axis))) * margin * height
+					var fall := (1.0 - smoothstep(0.3, 3.1, absf(across - (axis + 2.7)))) * margin * height
+					var old := img.get_pixel(x, y)
+					img.set_pixel(x, y, old.lightened(0.14 * fold).darkened(0.18 * fall))
 
 
 static func _block(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
