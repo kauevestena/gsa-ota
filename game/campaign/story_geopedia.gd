@@ -85,6 +85,12 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const PRIVACY_TOPIC := 20
+const PRIVACY_ARCHIVE = preload("res://campaign/geopedia_privacy.json")
+const PRIVACY_NOTE := [
+	"Example: a fictional 3×2 thumbnail. Only (1,0) and (1,1), counted from zero, are darkened. The raw capture stays unchanged.",
+	"Exemplo: uma miniatura fictícia 3×2. Só (1,0) e (1,1), contados a partir de zero, são escurecidos. O registro bruto não muda.",
+]
 const HIST03_VOICES_TOPIC := 19
 const HIST03_VOICES = preload("res://campaign/hist03_original_voices.json")
 const HIST03_NOTE := [
@@ -261,6 +267,7 @@ const STRINGS := [
 		["Original fleet catalog", "",
 			"Original reference prices only. Nothing to buy or equip here. Paints, stickers and horns do not change survey results."],
 		["HIST-03 · Accessible sidewalk", "", ""],
+		["", "", ""], # Original privacy reference.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -311,6 +318,7 @@ const STRINGS := [
 		["Catálogo original da frota", "",
 			"Preços de referência. Aqui não se compra nem se equipa nada. Pinturas, adesivos e buzinas não alteram o levantamento."],
 		["HIST-03 · Calçada acessível", "", ""],
+		["", "", ""], # Original privacy reference.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -421,6 +429,12 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == PRIVACY_TOPIC:
+		var privacy_locale: String = NEWS_LANGUAGES[_language]
+		var privacy: Dictionary = PRIVACY_ARCHIVE.data.article
+		title = privacy.title[privacy_locale]
+		example = privacy.example[privacy_locale]
+		explanation = "%s\n\n%s" % [privacy.unit_effect[privacy_locale], privacy.model_limit[privacy_locale]]
 	elif _topic == HIST03_VOICES_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -510,6 +524,8 @@ func _present() -> void:
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
+	if _topic == PRIVACY_TOPIC:
+		_panel.get_node("Note").text = PRIVACY_NOTE[_language]
 	if _topic == ORLA_TOPIC:
 		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
