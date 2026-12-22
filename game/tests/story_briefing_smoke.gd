@@ -6,6 +6,7 @@ const TITLE := "res://Title.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 const FACADE_DIALOGUE := "res://campaign/hist_01_original_briefing.tscn"
 const FACADE_ARCHIVE = preload("res://campaign/hist01_original_voices.json")
+const FACADE_BRIEFING = preload("res://campaign/hist01_original_briefing.json")
 const LESSON := "res://campaign/hist_01_control_lesson.tscn"
 const REGIONAL := "res://campaign/regional_landmark_notes.tscn"
 const SIGNS_BRIEFING := "res://campaign/hist_04_reference_briefing.tscn"
@@ -378,6 +379,11 @@ func _verify_facade_dialogue() -> bool:
 		await process_frame
 		var locale := "en-US" if lang == 0 else "pt-BR"
 		var fields := ["Proposal", "Preparation", "Discovery"]
+		var original: Dictionary = FACADE_BRIEFING.data.locales[locale]
+		if card.get_node("Heading").text != "HIST-01 · " + original.title \
+				or card.get_node("Summary").text != original.summary:
+			_fail("Original Commerce Street title or summary differs in " + locale)
+			return false
 		for i in fields.size():
 			var row: Dictionary = FACADE_ARCHIVE.data.beats[i]
 			if row.display_gate != "briefing" or card.get_node(fields[i]).text != "%s: %s" % [names[lang][i], row.text[locale]]:
@@ -389,6 +395,13 @@ func _verify_facade_dialogue() -> bool:
 					or child is Label and (str(child.text).contains(FACADE_ARCHIVE.data.beats[3].text[locale]) \
 					or str(child.text).contains(FACADE_ARCHIVE.data.beats[4].text[locale])):
 				_fail("Archive does not fit or reports an unearned story event")
+				return false
+		var capture := OS.get_environment("GSA_OTA_COMMERCE_BRIEF_REVIEW")
+		if not capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var shot := "commerce-brief-en.png" if lang == 0 else "commerce-brief-pt.png"
+			if root.get_texture().get_image().save_png(capture.path_join(shot)) != OK:
+				_fail("Could not preserve the Commerce Street briefing in " + locale)
 				return false
 		if lang == 0:
 			await _tap(KEY_TAB)
@@ -402,6 +415,7 @@ func _verify_facade_dialogue() -> bool:
 		_fail("Archive return must leave saves and Story focus unchanged")
 		return false
 	print("GSA_OTA_HIST01_ORIGINAL_BRIEF_PASS 8")
+	print("GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2")
 	return true
 
 
