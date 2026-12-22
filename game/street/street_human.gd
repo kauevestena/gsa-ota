@@ -2652,8 +2652,8 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 		1:
 			_hair_shell(crown, [
 				Vector4(0.095, 0.084, 0.092, 0.002), Vector4(0.161, 0.088, 0.094, 0.005),
-				Vector4(0.213, 0.073, 0.086, 0.000), Vector4(0.234, 0.046, 0.048, -0.010),
-				Vector4(0.242, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
+				Vector4(0.202, 0.073, 0.085, 0.000), Vector4(0.224, 0.046, 0.050, -0.010),
+				Vector4(0.231, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
 		2:
 			_hair_shell(crown, [
 				Vector4(0.105, 0.080, 0.087, 0.004), Vector4(0.156, 0.082, 0.085, 0.005),
