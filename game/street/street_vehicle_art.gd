@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 701960
-const FLEET_BANK_PACKED_SIZE := 57578
-const FLEET_BANK_SHA256 := "536ad4ee8d10a9d2dc6039ec9ef880bee36282a8f77720e2a7a5a9a67f8455c3"
+const FLEET_BANK_RAW_SIZE := 704840
+const FLEET_BANK_PACKED_SIZE := 58013
+const FLEET_BANK_SHA256 := "c6cd1090efa7736afb41f545252643be9d65a0c9823e1ec4bed30d46deaa66e2"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -180,6 +180,9 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			if pressed_shoulder:
 				_shoulder_quad(belt_a, belt_b, shoulder_b, shoulder_a, sideways,
 					Vector2(press_a, press_b) * 0.15, hatch, has_door_skin)
+				if compact_sill and side < 0.0 and is_equal_approx(za, AXLES[1] + ARCH_RADIUS * 0.46) \
+						and is_equal_approx(zb, AXLES[1] + ARCH_RADIUS * 0.83):
+					_compact_filler_seam([belt_a, belt_b, shoulder_b, shoulder_a])
 			elif has_wagon_door:
 				var upper: Array[Vector3] = [belt_a, belt_b, shoulder_b, shoulder_a]
 				_surface.set_uv2(PAINT_TAG)
@@ -452,6 +455,39 @@ func _hood_crown(z: float, nose: float) -> float:
 
 func _shoulder_weight(z: float, nose: float, tail: float) -> float:
 	return smoothstep(nose, nose + 0.55, z) * (1.0 - smoothstep(tail - 0.42, tail, z))
+
+
+func _compact_filler_seam(panel: Array[Vector3]) -> void:
+	# The left-rear flap is pressed into the compact's existing rear
+	# quarter. Follow its two triangles, not the wheel cutout below them.
+	const HALF_EDGE := Vector2(0.43, 0.39)
+	const CENTER := Vector2(0.50, 0.52)
+	_surface.set_uv2(PAINT_TAG)
+	for i in 8:
+		var t := (float(i) + 0.5) * TAU / 8.0
+		var next := t + TAU / 8.0
+		var a := Vector2(cos(t), sin(t)) * HALF_EDGE
+		var b := Vector2(cos(next), sin(next)) * HALF_EDGE
+		var tones := PackedColorArray([_paint.darkened(0.36), _paint.darkened(0.36),
+			_paint.darkened(0.23), _paint.darkened(0.23)])
+		if sin(t) + sin(next) > 0.6:
+			tones[2] = _paint.lightened(0.15)
+			tones[3] = _paint.lightened(0.15)
+		_tinted_quad([_compact_flap_point(panel, CENTER + a),
+			_compact_flap_point(panel, CENTER + b),
+			_compact_flap_point(panel, CENTER + b * 0.83),
+			_compact_flap_point(panel, CENTER + a * 0.83)], tones, Vector3.LEFT)
+	_surface.set_uv2(SHELL_TAG)
+
+
+func _compact_flap_point(panel: Array[Vector3], uv: Vector2) -> Vector3:
+	var point: Vector3
+	if uv.x >= uv.y:
+		point = panel[0] * (1.0 - uv.x) + panel[1] * (uv.x - uv.y) + panel[2] * uv.y
+	else:
+		point = panel[0] * (1.0 - uv.y) + panel[2] * uv.x + panel[3] * (uv.y - uv.x)
+	# A tiny offset avoids z fighting; the shell and physical envelope stay.
+	return point + Vector3.LEFT * 0.0015
 
 
 func _shoulder_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
