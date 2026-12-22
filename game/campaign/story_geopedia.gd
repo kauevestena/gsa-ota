@@ -131,6 +131,12 @@ const EXPOSURE_TOPIC := 21
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
 const LIDAR_PREVIEW_TOPIC := 25
+const BORESIGHT_TOPIC := 26
+const BORESIGHT_ARCHIVE = preload("res://campaign/geopedia_boresight.json")
+const BORESIGHT_NOTE := [
+	"Normals to vertical planes have no vertical component. This example does not calibrate the mount.",
+	"As normais a planos verticais não têm componente vertical. O exemplo não calibra a montagem.",
+]
 const LIDAR_PREVIEW = preload("res://campaign/original_lidar_preview_diagnostic.json")
 const LIDAR_PREVIEW_TITLE := ["LiDAR: what the city preview counts", "LiDAR: o que a prévia da cidade conta"]
 const LIDAR_PREVIEW_RATES := ["Nominal / scheduled primary rays per second", "Raios primários nominais / programados por segundo"]
@@ -379,6 +385,7 @@ const STRINGS := [
 		["", "", ""], # Original workshop dialogue.
 		["", "", ""], # Original field activity dispatch.
 		["", "", ""], # Original LiDAR preview diagnostic.
+		["", "", ""], # Original boresight article.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -435,6 +442,7 @@ const STRINGS := [
 		["", "", ""], # Original workshop dialogue.
 		["", "", ""], # Original field activity dispatch.
 		["", "", ""], # Original LiDAR preview diagnostic.
+		["", "", ""], # Original boresight article.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -567,6 +575,12 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == BORESIGHT_TOPIC:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var article: Dictionary = BORESIGHT_ARCHIVE.data.article
+		title = article.title[locale]
+		example = article.example[locale]
+		explanation = "%s\n\n%s" % [article.unit_effect[locale], article.model_limit[locale]]
 	elif _topic == LIDAR_PREVIEW_TOPIC:
 		title = LIDAR_PREVIEW_TITLE[_language]
 		var lines := PackedStringArray([LIDAR_PREVIEW_RATES[_language]])
@@ -731,6 +745,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		_panel.get_node("Note").text = LIDAR_PREVIEW_NOTE[_language]
+	if _topic == BORESIGHT_TOPIC:
+		_panel.get_node("Note").text = BORESIGHT_NOTE[_language]
 	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
 		_panel.get_node("Note").text = ACTIVITY_ARCHIVE_NOTES[int(_topic == FIELD_DISPATCH_TOPIC)][_language]
 	if _topic == LEVER_ARM_TOPIC:
