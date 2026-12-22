@@ -1162,7 +1162,7 @@ func _run() -> void:
 				or not result.text.contains(marks[2]) or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
 			_fail("Incorrect sidewalk teaching result: " + result.text)
 			return
-	if not await _tabs_to("Language", 3):
+	if not await _tabs_to("RelatedArticle", 1) or not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Sidewalk Width and Curb Height", "horizontal plane", "does not approve") \
@@ -1175,7 +1175,8 @@ func _run() -> void:
 			_fail("Could not record sidewalk result")
 			return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("RelatedArticle", 1) \
+			or not await _tabs_to("Previous", 1):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Duas Vistas e Paralaxe", "mesma posição", "5°", "à frente"):
