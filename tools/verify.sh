@@ -135,6 +135,10 @@ printf '%s  %s\n' 225f8f60d5870197e4725250c6bf28d37378bd946a21392804d1da8af0a3c7
 printf '%s  %s\n' 7c120f3cfa7a97c95d7802a2c214f69491c8bc7e949b6a4bbf124ab886b818c4 \
   "$root/game/campaign/geopedia_dmi_zupt.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"
+run imu-archive.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
+  --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --imu-archive-only
+grep -Fxq 'GSA_OTA_GEOPEDIA_IMU_ARCHIVE_PASS 2' "$evidence/imu-archive.log"
+printf '%s  %s\n' a59214049b16cf75d3fd97c50306487a29b96cd0e06e0555079c8bca9848d168 "$root/game/campaign/geopedia_imu_ins.json" | sha256sum -c -
 run sidewalk-summary.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
   --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --sidewalk-summary-only
 grep -Fxq 'GSA_OTA_HIST03_ORIGINAL_LOCAL_SUMMARY_PASS 2' "$evidence/sidewalk-summary.log"

@@ -44,6 +44,15 @@ const BENCH_NOTE := [
 	"Exemplo em pose reservada: 1,20 px por eixo dá 1,697 px em 2D, acima de 1,50 px. A leitura não calibra a câmera.",
 ]
 const DMI_ARTICLE = preload("res://campaign/geopedia_dmi_zupt.json")
+const IMU_ARTICLE = preload("res://campaign/geopedia_imu_ins.json")
+const IMU_TOGGLE := [
+	["Read IMU and inertial navigation", "Back to DMI and zero-velocity"],
+	["Ler sobre IMU e navegação inercial", "Voltar a DMI e velocidade zero"],
+]
+const IMU_NOTE := [
+	"Original reference only. Reading does not apply calibration or change the survey.",
+	"Apenas referência original. A leitura não aplica calibração nem altera o levantamento.",
+]
 const DMI_TOGGLE := [
 	["Read DMI and zero-velocity article", "Show camera mount history"],
 	["Ler artigo sobre DMI e velocidade zero", "Mostrar histórico da montagem"],
@@ -465,6 +474,7 @@ var _navigation_start_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _dmi_article := false
+var _imu_article := false
 var _bench_article := false
 var _helena_archive := false
 var _gnss_base := false
@@ -502,6 +512,9 @@ func _toggle_language() -> void:
 func _toggle_related_article() -> void:
 	if _topic == RAIN_TOPIC:
 		_hist02_briefing = not _hist02_briefing
+		_present()
+	elif _topic == RACK_TOPIC and _dmi_article:
+		_imu_article = not _imu_article
 		_present()
 	elif _topic == RACK_TOPIC and not _dmi_article:
 		_bench_article = not _bench_article
@@ -545,6 +558,8 @@ func _present() -> void:
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
 	var spacing := 6 if _topic == HIST03_VOICES_TOPIC else (2 if gnss_reading else (8 if compact else 12))
+	if _topic == RACK_TOPIC and _dmi_article:
+		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
@@ -577,7 +592,7 @@ func _present() -> void:
 			explanation = "%s\n\n%s" % [bench.unit_effect[bench_locale], bench.model_limit[bench_locale]]
 		elif _dmi_article:
 			var locale: String = NEWS_LANGUAGES[_language]
-			var original: Dictionary = DMI_ARTICLE.data.article
+			var original: Dictionary = IMU_ARTICLE.data.article if _imu_article else DMI_ARTICLE.data.article
 			title = original.title[locale]
 			example = original.example[locale]
 			explanation = "%s\n\n%s" % [original.unit_effect[locale], original.model_limit[locale]]
@@ -782,13 +797,13 @@ func _present() -> void:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
-		or (_topic == RACK_TOPIC and not _dmi_article) or (_topic == HELENA_TOPIC and not _helena_archive)
+		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
 	if _topic == RAIN_TOPIC:
 		related.text = HIST02_TOGGLE[_language][int(_hist02_briefing)]
 		if _hist02_briefing:
 			_panel.get_node("Note").text = HIST02_NOTE[_language]
 	elif _topic == RACK_TOPIC:
-		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
+		related.text = IMU_TOGGLE[_language][int(_imu_article)] if _dmi_article else BENCH_TOGGLE[_language][int(_bench_article)]
 	elif _topic == COVERAGE_TOPIC:
 		related.text = LIDAR_BUTTON[_language][int(_lidar_article)]
 		if _lidar_article:
@@ -811,6 +826,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = HELENA_NOTE[_language]
 	if _topic == RACK_TOPIC:
 		_panel.get_node("Note").text = BENCH_NOTE[_language] if _bench_article else (DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language])
+		if _dmi_article and _imu_article:
+			_panel.get_node("Note").text = IMU_NOTE[_language]
 	if _topic == HIST03_VOICES_TOPIC:
 		related.show()
 		related.text = HIST03_SUMMARY_TOGGLE[_language][int(_hist03_summary)]
@@ -983,6 +1000,7 @@ func _forecast_advance() -> void:
 		if _bench_article:
 			return
 		_dmi_article = not _dmi_article
+		_imu_article = false
 		_present()
 		return
 
