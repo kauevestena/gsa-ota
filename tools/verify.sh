@@ -87,6 +87,9 @@ run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PRIVACY_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_ORIGINAL_ACTIVITY_ARCHIVES_PASS 4" "$evidence/geopedia.log"
+printf '%s  %s\n' a982d03c299fcffca12bb99114e6f94d12e01a508fbe45cc698fa42a65a3d3f9 "$root/game/campaign/original_workshop_cues.json" | sha256sum -c -
+printf '%s  %s\n' 0b487ea014f8fbc49dd04689fa8de584d928203ae183c478fb35459076d3b738 "$root/game/campaign/original_field_dispatch.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_ORIGINAL_LEVER_RETURN_PASS 2" "$evidence/geopedia.log"
 printf '%s  %s\n' b3878372cfc22b75c7429c0260446a24c6d878443ab56ae4c2651d25ed9ba53d "$root/game/campaign/geopedia_lever_arm.json" | sha256sum -c -
 printf '%s  %s\n' 20adc01d408dce1817bf0d6aa43dab73ba646b52784f0d7afa87c0e35eddb958 "$root/game/campaign/original_test_track_cue.json" | sha256sum -c -

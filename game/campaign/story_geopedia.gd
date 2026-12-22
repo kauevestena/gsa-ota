@@ -92,6 +92,21 @@ const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
 const EXPOSURE_TOPIC := 21
+const WORKSHOP_VOICES_TOPIC := 23
+const FIELD_DISPATCH_TOPIC := 24
+const WORKSHOP_VOICES = preload("res://campaign/original_workshop_cues.json")
+const FIELD_DISPATCH = preload("res://campaign/original_field_dispatch.json")
+const ACTIVITY_ARCHIVE_LABELS := [
+	["Engineer Arnaldo · Original workshop dialogue", "Engenheiro Arnaldo · Diálogo original na oficina"],
+	["Original field activity dispatch", "Orientações originais das atividades de campo"],
+]
+const FIELD_RADIO_LABELS := ["Radio Dispatch", "Rádio Despacho"]
+const ACTIVITY_ARCHIVE_NOTES := [
+	["Reading does not run calibration, switch modes, or make a payment.",
+		"A leitura não executa calibração, muda o modo nem faz pagamentos."],
+	["The five seconds are for a landmark, not the RTK fix timer. Reading starts neither.",
+		"Os cinco segundos são para o marco, não para a fixação RTK. A leitura não inicia nenhuma das duas atividades."],
+]
 const LEVER_ARM_TOPIC := 22
 const LEVER_ARM_ARCHIVE = preload("res://campaign/geopedia_lever_arm.json")
 const TEST_TRACK_CUE = preload("res://campaign/original_test_track_cue.json")
@@ -303,6 +318,8 @@ const STRINGS := [
 		["", "", ""], # Original privacy reference.
 		["", "", ""], # Original exposure reference.
 		["", "", ""], # Original lever-arm reference.
+		["", "", ""], # Original workshop dialogue.
+		["", "", ""], # Original field activity dispatch.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -356,6 +373,8 @@ const STRINGS := [
 		["", "", ""], # Original privacy reference.
 		["", "", ""], # Original exposure reference.
 		["", "", ""], # Original lever-arm reference.
+		["", "", ""], # Original workshop dialogue.
+		["", "", ""], # Original field activity dispatch.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -471,6 +490,16 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var is_field := _topic == FIELD_DISPATCH_TOPIC
+		var cues: Array = FIELD_DISPATCH.data.cues if is_field else WORKSHOP_VOICES.data.cues
+		title = ACTIVITY_ARCHIVE_LABELS[int(is_field)][_language]
+		example = cues[0].text[locale]
+		explanation = cues[1].text[locale]
+		if is_field:
+			example = "%s: %s" % [FIELD_RADIO_LABELS[_language], example]
+			explanation = "Dona Clara: %s" % explanation
 	elif _topic == LEVER_ARM_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var lever: Dictionary = LEVER_ARM_ARCHIVE.data.article
@@ -588,6 +617,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
+	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
+		_panel.get_node("Note").text = ACTIVITY_ARCHIVE_NOTES[int(_topic == FIELD_DISPATCH_TOPIC)][_language]
 	if _topic == LEVER_ARM_TOPIC:
 		_panel.get_node("Note").text = LEVER_ARM_NOTE[_language] % TEST_TRACK_CUE.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == PRIVACY_TOPIC:
