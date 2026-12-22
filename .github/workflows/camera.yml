@@ -1216,6 +1216,27 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_HUD_FIRST_PROMPT_NATIVE_PASS 2' evidence/survey-first-prompt-render.log
+      - name: Render the original LiDAR preview reference in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_GEOPEDIA_SCREEN="$PWD/evidence/geopedia"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_GEOPEDIA_SCREEN"
+          timeout 50s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/story_geopedia_smoke.gd \
+            -- "$PWD/shared-spec/fixtures/hist-01-image-coverage/0.1.0" --preview-only \
+            2>&1 | tee evidence/lidar-preview-render.log
+          grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2' evidence/lidar-preview-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/lidar-preview-render.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/lidar-preview-en.png"
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/lidar-preview-pt.png"
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

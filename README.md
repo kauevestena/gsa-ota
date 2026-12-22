@@ -87,9 +87,11 @@ The City events and detours page directly before the fleet catalog replays four 
 
 The **São Datum News** page presents the three original [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md) in English and Portuguese. It is a transcript, not a live broadcast or mission trigger.
 
-In Geopédia, use Previous five times from the first page to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
+In **Story → Read Geopédia**, choose **Previous** from the first page for the [original city LiDAR preview diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It separates scheduled primary rays from retained display points in English and Portuguese. No scanner runs, and no survey or save state changes.
 
-From the first Geopédia page, use Previous six times to read DJ Sol’s three [Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archive, not audio playback or a live forecast.
+In Geopédia, cycle to page 16 to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
+
+In Geopédia, cycle to page 15 to read DJ Sol’s three [Orla Trópica FM transcripts](https://github.com/kauevestena/gsa-spec/blob/d55e69a762606776a8aab8288791c716dc52a6f5/specs/orla-tropica-radio.md). This is a fictional archive, not audio playback or a live forecast.
 
 In **Story → Read Geopédia**, open **Geodesy FM** and choose **Read original broadcast** for [Professor Helena’s three original bilingual lines](https://github.com/kauevestena/gsa-spec/blob/831a809340c84a49c95b30358409a8b34c492c62/specs/gameplay.md#geodesy-fm--geodésia-fm). **Show field notes** brings back the existing explanations. This is text only and does not supply navigation observations.
 
@@ -97,9 +99,9 @@ The **Time synchronization** page in **Story → Read Geopédia** now has **Read
 
 The **Camera mount history** page follows **Time synchronization**. It shows [the original rack move](https://github.com/kauevestena/gsa-spec/blob/c26dfd37a378e07adbd4a8c69e06caa20196fc5f/specs/mount-revision-reference.md) without opening a workshop or changing a live estimate. The 12-second capture keeps its original revision and the later 0.60 m mount discrepancy is not a survey RMSE.
 
-For the original Accessible sidewalk dialogue, choose **Previous** from the first Geopédia page to open **HIST-03 · Accessible sidewalk**. The English and Portuguese [shared briefing](https://github.com/kauevestena/gsa-spec/blob/e732f4a384a8160c3b67a8519e2f4e164f04f797/fixtures/hist-03-original-voices/0.1.0/catalog.json) gives Bia, Dona Clara and Arnaldo their original lines; this is not a playable mission, and its delivery dialogue, checkpoint coordinates and unlocks are not shown. The optional University offer board is separate.
+For the original Accessible sidewalk dialogue, cycle to Geopédia page 20, **HIST-03 · Accessible sidewalk**. The English and Portuguese [shared briefing](https://github.com/kauevestena/gsa-spec/blob/e732f4a384a8160c3b67a8519e2f4e164f04f797/fixtures/hist-03-original-voices/0.1.0/catalog.json) gives Bia, Dona Clara and Arnaldo their original lines; this is not a playable mission, and its delivery dialogue, checkpoint coordinates and unlocks are not shown. The optional University offer board is separate.
 
-From **Story → Read Geopédia**, choose **Previous** seven times from the first page to read [the original campaign voices](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices). Dona Clara, Arnaldo and Inspector Bia’s three bilingual lines are read-only.
+In **Story → Read Geopédia**, cycle to page 14 to read [the original campaign voices](https://github.com/kauevestena/gsa-spec/blob/aae5800592fcef0e177ef2c4913d257b55d716ca/specs/gameplay.md#campaign-voices). Dona Clara, Arnaldo and Inspector Bia’s three bilingual lines are read-only.
 
 In **Story → Avenue Traffic Signs**, choose **Read original dialogue** to read the [four original briefing lines](https://github.com/kauevestena/gsa-spec/blob/72038632c26c6b6d6deb0ebe5654f9cadc57287a/fixtures/hist-04-original-voices/0.1.0/catalog.json) in English or Portuguese. The existing field briefing is unchanged. The archive does not show the earned delivery line, change spacing checks, or grant vehicle ownership or campaign progress.
 
