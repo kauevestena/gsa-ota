@@ -9,6 +9,7 @@ const DmiCatalog = preload("res://campaign/geopedia_dmi_zupt.json")
 const RackCatalog = preload("res://campaign/mount_revision_reference.json")
 const Hist03Voices = preload("res://campaign/hist03_original_voices.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
+const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
@@ -628,11 +629,16 @@ func _run() -> void:
 	if not await _check(panel, "Fictional factions of São Datum", "Crooked Benchmark Syndicate",
 			"EasyMap Inc.", "not a faction", "does not start an encounter"):
 		return
+	if not _dock_quote(panel, "en-US", "does not change your mode"):
+		return
 	for name: String in ["Cement Cartel", "Old Map Mob", "Flat Earth Society"]:
 		if not String(panel.get_node("Example").text).contains(name):
 			_fail("Missing original faction: " + name)
 			return
 	await _key(KEY_ENTER)
+	if not _dock_quote(panel, "pt-BR", "não muda o modo"):
+		return
+	print("GSA_OTA_GEOPEDIA_ORIGINAL_PORT_FOREMAN_PASS 2")
 	for name: String in ["Cartel do Cimento", "Máfia do Mapa Velho", "Sociedade da Terra Plana"]:
 		if not String(panel.get_node("Example").text).contains(name):
 			_fail("Falta uma facção original: " + name)
@@ -957,3 +963,13 @@ func _focus_by_keyboard(target: String) -> bool:
 			return true
 		await _key(KEY_TAB)
 	return _fail("No keyboard focus for " + target)
+
+func _dock_quote(panel: Control, locale: String, disclaimer: String) -> bool:
+	var note := panel.get_node("Note") as Label
+	if PortForemanCatalog.data.cue.speaker_id != "mestre_bastos" or not note.visible \
+			or not ("Mestre Bastos" in note.text and disclaimer in note.text
+				and PortForemanCatalog.data.cue.text[locale] in note.text) \
+			or not root.get_visible_rect().encloses(note.get_global_rect()):
+		_fail("Original dock dialogue changed or does not fit for " + locale)
+		return false
+	return true
