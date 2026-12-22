@@ -14,6 +14,7 @@ const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
 var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
+var _drainage_brief_only := "--drainage-brief-only" in OS.get_cmdline_user_args()
 var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
 
 
@@ -178,6 +179,8 @@ func _run() -> void:
 		args.remove_at(args.find("--preview-only"))
 	if _navigation_only:
 		args.remove_at(args.find("--navigation-only"))
+	if _drainage_brief_only:
+		args.remove_at(args.find("--drainage-brief-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -216,6 +219,17 @@ func _run() -> void:
 			return
 		await _key(KEY_ENTER)
 		if await _check_original_navigation_map(panel, files, dirs, false):
+			quit()
+		return
+	if _drainage_brief_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 5:
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("Forecast"):
+			return
+		await _key(KEY_ENTER)
+		if await _check_hist02_briefing(panel):
 			quit()
 		return
 	# The last archives are reachable through ordinary keyboard wrapping.
@@ -447,14 +461,18 @@ func _run() -> void:
 		if root.get_texture().get_image().save_png(render.path_join("forecast-example-pt.png")) != OK:
 			_fail("Could not record the forecast example")
 			return
-	if not await _tabs_to("Language", 3):
+	if not await _focus_by_keyboard("Language"):
 		return
 	await _key(KEY_ENTER)
 	if not result.text.begins_with("00:59: Before rain"):
 		_fail("Language change must retain the same forecast instant")
 		return
+	if not await _check_hist02_briefing(panel):
+		return
+	if not await _focus_by_keyboard("Language"):
+		return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if result.visible or panel.get_node("Forecast").visible:
@@ -1141,6 +1159,50 @@ func _check(panel: Node, title: String, one: String, two: String, three := "", f
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join(title.validate_filename() + ".png")) != OK:
 			return _fail("Could not capture Geopédia panel")
+	return true
+
+
+func _check_hist02_briefing(panel: VBoxContainer) -> bool:
+	const WITNESS = preload("res://campaign/hist02_original_voices.json")
+	var names := [["Engineer Arnaldo", "Dona Clara"], ["Engenheiro Arnaldo", "Dona Clara"]]
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	for language in 2:
+		var locale: String = ["en-US", "pt-BR"][language]
+		var visible_text: String = panel.get_node("Example").text + "\n" + panel.get_node("Explanation").text
+		var note: Label = panel.get_node("Note")
+		var card: Label = panel.get_node("Card")
+		var expected: Array[String] = []
+		for i in 3:
+			expected.append("%s: %s" % [names[language][int(i == 1)], WITNESS.data.beats[i].text[locale]])
+		if visible_text != "\n".join(expected) or not card.text.begins_with(["Lost storm drains", "Bueiros Perdidos"][language]) \
+				or not note.text.contains(["three hours", "três horas"][language]) \
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()) \
+				or not root.get_visible_rect().grow(-12).encloses(note.get_global_rect()) \
+				or files != DirAccess.get_files_at("user://") or directories != DirAccess.get_directories_at("user://"):
+			_fail("Original drainage preview must show only the three ungated cues")
+			return false
+		var render := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+		if not render.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(render.path_join(["hist02-brief-en.png", "hist02-brief-pt.png"][language])) != OK:
+				_fail("Could not record the drainage briefing")
+				return false
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	if not panel.get_node("ForecastResult").visible \
+			or not panel.get_node("ForecastResult").text.begins_with("00:59: Before rain"):
+		_fail("The original example clock must retain its selected instant")
+		return false
+	print("GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2")
 	return true
 
 
