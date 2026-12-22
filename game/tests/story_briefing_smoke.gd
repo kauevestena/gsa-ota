@@ -82,7 +82,10 @@ func _run() -> void:
 			quit()
 		return
 	var page := current_scene.get_node("Center/Content")
-	if not page.get_node("Premise").text.contains("Gimbalina") or \
+	var premise: String = page.get_node("Premise").text
+	if not premise.contains("Gimbalina") or not premise.contains("Elias Anacleto") or \
+			not premise.contains("grandmother") or not premise.contains("handcart") or \
+			not premise.contains("outdated maps sustain land grabbing and clandestine construction") or \
 			not page.get_node("MissionTitle").text.contains("HIST-01") or \
 			page.get_node("Client").text != "City Hall · Old Center" or \
 			page.get_node("Greeting").text != "Dona Clara: “Fresh coffee is brewed and contracts are posted.”" or \
@@ -176,6 +179,7 @@ func _run() -> void:
 			_fail("Could not return to title for the next practice route")
 			return
 	print("GSA_OTA_STORY_BRIEFING_PASS")
+	print("GSA_OTA_CAMPAIGN_PREMISE_PASS")
 	quit()
 
 
