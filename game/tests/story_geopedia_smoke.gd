@@ -14,6 +14,7 @@ const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
 var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
+var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
@@ -86,6 +87,51 @@ func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStr
 	return true
 
 
+func _check_original_navigation_map(panel: Node, files: PackedStringArray, dirs: PackedStringArray,
+		start_pt: bool) -> bool:
+	var result: Label = panel.get_node("ForecastResult")
+	var drift: Dictionary = preload("res://campaign/geopedia_trajectory_drift.json").data.article
+	if not await _focus_by_keyboard("Forecast"):
+		return false
+	await _key(KEY_ENTER)
+	var map_source: Dictionary = preload("res://campaign/original_navigation_overlay.json").data
+	if map_source.scope != "original_city_transient_navigation_display_not_product_or_mission":
+		_fail("The new navigation page must remain diagnostic only")
+		return false
+	for pt: bool in [start_pt, not start_pt]:
+		var title := "Navegação: leitura do mapa original da cidade" if pt else "Navigation: reading the original city map"
+		var times := "5,1 a 65,0 s" if pt else "5.1 to 65.0 s"
+		var hides := "não desliga os sensores" if pt else "does not stop the sensors"
+		if not await _check(panel, title, "10 Hz", str(int(map_source.limits.capacity)), times, hides, false):
+			return false
+		var toggle := panel.get_node("Forecast") as Button
+		if result.visible or not toggle.visible or not panel.get_node("Note").text.contains("±1σ") \
+				or not root.get_visible_rect().grow(-12).encloses(toggle.get_global_rect()) \
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			_fail("Map reading changed save data or exposed a live result")
+			return false
+		var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+		if _navigation_only and not capture.is_empty():
+			if DisplayServer.get_name() == "headless":
+				return _fail("Native navigation screenshots need a renderer")
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("navigation-map-" + ("pt" if pt else "en") + ".png")) != OK:
+				return _fail("Could not save the original navigation map reference")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Forecast"):
+		return false
+	await _key(KEY_ENTER)
+	var locale := "pt-BR" if start_pt else "en-US"
+	if not await _check(panel, drift.title[locale], drift.example[locale], drift.unit_effect[locale],
+			drift.model_limit[locale], "", false):
+		return false
+	print("GSA_OTA_ORIGINAL_NAVIGATION_MAP_PASS 2")
+
+	return true
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -94,6 +140,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if _preview_only:
 		args.remove_at(args.find("--preview-only"))
+	if _navigation_only:
+		args.remove_at(args.find("--navigation-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -122,6 +170,17 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _navigation_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 8:
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return
+		await _key(KEY_ENTER)
+		if await _check_original_navigation_map(panel, files, dirs, false):
+			quit()
 		return
 	# The last archives are reachable through ordinary keyboard wrapping.
 	if not await _focus_by_keyboard("Previous"):
@@ -924,14 +983,17 @@ func _run() -> void:
 		if not await _check(panel, drift.title[locale], drift.example[locale],
 				drift.unit_effect[locale], drift.model_limit[locale], "", false):
 			return
-		if panel.get_node("Example").text != drift.example[locale] or result.visible or panel.get_node("Forecast").visible \
+		if panel.get_node("Example").text != drift.example[locale] or result.visible or not panel.get_node("Forecast").visible \
 				or panel.get_node("Explanation").text != "%s\n\n%s" % [drift.unit_effect[locale], drift.model_limit[locale]] \
-				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()):
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()) \
+				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Forecast").get_global_rect()):
 			_fail("The drift page changed the original article or controls")
 			return
 		if not await _focus_by_keyboard("Language"):
 			return
 		await _key(KEY_ENTER)
+	if not await _check_original_navigation_map(panel, files, dirs, true):
+		return
 	if not await _focus_by_keyboard("RelatedArticle"):
 		return
 	await _key(KEY_ENTER)
