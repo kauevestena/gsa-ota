@@ -1224,11 +1224,11 @@ func _delivery_tail_stack(side: float) -> void:
 	red.a = 0.0
 	_delivery_tail_lens(side, 0.306, 0.524, red)
 	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
-	_delivery_tail_lens(side, 0.531, 0.664, Color("#c7834e"))
+	_delivery_tail_lens(side, 0.531, 0.664, Color("#c7834e"), true)
 	_surface.set_uv2(SHELL_TAG)
 
 
-func _delivery_tail_lens(side: float, lower: float, upper: float, tone: Color) -> void:
+func _delivery_tail_lens(side: float, lower: float, upper: float, tone: Color, amber := false) -> void:
 	var edge := PackedVector3Array()
 	for y: float in [lower, upper]:
 		var t := inverse_lerp(0.264, 0.860, y)
@@ -1236,10 +1236,24 @@ func _delivery_tail_lens(side: float, lower: float, upper: float, tone: Color) -
 	var bias := Vector3.BACK * 0.005
 	var inset := Vector3.LEFT * side * 0.125
 	var side_lip := Vector3.RIGHT * side * 0.003
-	_quad(edge[0] + inset + bias, edge[0] + bias, edge[1] + bias,
-		edge[1] + inset + bias, tone, Vector3.BACK)
-	_quad(edge[0] + bias, edge[0] + side_lip + Vector3.FORWARD * 0.096,
-		edge[1] + side_lip + Vector3.FORWARD * 0.096, edge[1] + bias, tone, Vector3.RIGHT * side)
+	var face := [edge[0] + inset + bias, edge[0] + bias, edge[1] + bias, edge[1] + inset + bias]
+	var turn := [edge[0] + bias, edge[0] + side_lip + Vector3.FORWARD * 0.096,
+		edge[1] + side_lip + Vector3.FORWARD * 0.096, edge[1] + bias]
+	if amber:
+		# Molded amber face, the brighter top lip turning into a duller
+		# return. Preserve the red brake lens and every light mask.
+		_delivery_amber_quad(face, tone, Vector3.BACK, false)
+		_delivery_amber_quad(turn, tone, Vector3.RIGHT * side, true)
+	else:
+		_quad(face[0], face[1], face[2], face[3], tone, Vector3.BACK)
+		_quad(turn[0], turn[1], turn[2], turn[3], tone, Vector3.RIGHT * side)
+
+
+func _delivery_amber_quad(points: Array, tone: Color, normal: Vector3, returned: bool) -> void:
+	var low := tone.darkened(0.22)
+	var high := tone.lightened(0.21)
+	var tints := PackedColorArray([low, low.darkened(0.06), high.darkened(0.23), high]) if returned 		else PackedColorArray([low, low.darkened(0.04), high.darkened(0.08), high])
+	_tinted_quad([points[0], points[1], points[2], points[3]], tints, normal)
 
 
 func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
