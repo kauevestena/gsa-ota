@@ -2790,7 +2790,7 @@ func _field_cap(parent: Node3D) -> void:
 	_attach_cached_cap(parent, _cap_surface_samples[&"field"], "PanelFieldCap")
 
 
-func _field_cap_arrays() -> Array:
+func _field_cap_arrays(washed_crown := true) -> Array:
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var profiles: Array[Vector4] = [
@@ -2819,7 +2819,13 @@ func _field_cap_arrays() -> Array:
 			var panel := panels[slice >> 1]
 			for vertex in [0, 1, 2, 0, 2, 3]:
 				shell.set_normal(normals[vertex])
-				shell.set_color(panel.darkened(0.17) if row == 0 and vertex <= 1 else panel)
+				var cloth := panel.darkened(0.17) if row == 0 and vertex <= 1 else panel
+				if washed_crown and corners[vertex].x > 0:
+					# The crown fades from the sewn band into washed canvas.
+					# Preserve differences between panels, but not hard blocks of shine.
+					var wear := [0.0, 0.22, 0.38, 0.51, 0.58][corners[vertex].x] as float
+					cloth = cloth.lerp(Color("#646858"), wear)
+				shell.set_color(cloth)
 				shell.add_vertex(points[vertex])
 	for slice in 12:
 		var angle := TAU * slice / 12.0
