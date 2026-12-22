@@ -1,7 +1,7 @@
 extends SceneTree
 ## Review the moving hatchback at an existing road bend from the ordinary camera.
 
-const HATCH_SPRUNG_TRIANGLES := 512 + 16 # Only the two mirror bezels add sprung triangles.
+const HATCH_SPRUNG_TRIANGLES := 512 + 16 + 30 # Mirror bezels and exhaust are attached to the sprung body.
 const HATCH_FIXED_TRIANGLES := 312
 const Ambient = preload("res://street/ambient_car.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")

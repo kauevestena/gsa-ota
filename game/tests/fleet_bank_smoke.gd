@@ -449,8 +449,8 @@ func _compact_wheel_arch_returns(arrays: Array) -> bool:
 		var c := tones[i]
 		if absf(p.x) >= .787 and absf(p.x) <= .796 and c.r < .34 and c.g < .30 and c.b < .27:
 			seen[(0 if p.z < 0.0 else 2) + (0 if p.x < 0.0 else 1)] = true
-	# Count the two liftgate faces and the two new eight-face mirror bezels.
-	return seen == [true, true, true, true] and faces.size() == (822 + 2 + 16) * 3
+	# Count the liftgate faces, mirror bezels and the separately checked outlet.
+	return seen == [true, true, true, true] and faces.size() == (822 + 2 + 16 + 30) * 3
 
 
 func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:
