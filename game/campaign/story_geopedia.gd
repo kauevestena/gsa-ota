@@ -28,6 +28,12 @@ const Sidewalk = preload("res://science/sidewalk_relative_checks.gd")
 const SIDEWALK_TOPIC := 7
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
+const FACTIONS_TOPIC := 10
+const PORT_FOREMAN = preload("res://campaign/port_foreman_cue.json")
+const PORT_FOREMAN_NOTE := [
+	"Original dock dialogue · Mestre Bastos\n%s\nReading does not change your mode or start an encounter.",
+	"Diálogo original no cais · Mestre Bastos\n%s\nA leitura não muda o modo nem inicia um encontro.",
+]
 const BENCH_ARTICLE = preload("res://campaign/geopedia_camera_calibration.json")
 const BENCH_TOGGLE := [
 	["Read original camera calibration article", "Return to camera mount history"],
@@ -563,6 +569,8 @@ func _present() -> void:
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
+	if _topic == FACTIONS_TOPIC:
+		_panel.get_node("Note").text = PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == PRIVACY_TOPIC:
