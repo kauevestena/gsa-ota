@@ -1,6 +1,8 @@
 extends "res://tests/sedan_rear_seal_smoke.gd"
 const STOCK_PAINT := Color("#815c50")
 var _out := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _native_diagnostics := {}
+var _best_raster := {}
 const SOUTH := [[KEY_S, 90], [KEY_NONE, 2280], [KEY_D, 125], [KEY_NONE, 2280], [KEY_D, 186], [KEY_NONE, 2280]]
 
 class Stock extends "res://street/street_vehicle_builder.gd":
@@ -125,11 +127,13 @@ func _run() -> void:
 				break
 		if command[0] != KEY_NONE: _key(command[0],false)
 	RenderingServer.render_loop_enabled = true
+	print("GSA_OTA_COMPACT_SILL_BLEND_FRAMING ", JSON.stringify(found))
 	if _census:
-		print("GSA_OTA_COMPACT_SILL_BLEND_FRAMING ", JSON.stringify(found))
 		if found.size() != 2:
 			return _fail("Need genuine sunlight and shade from paired normal routes")
 	else:
+		print("GSA_OTA_COMPACT_SILL_BLEND_DIAGNOSTICS ", JSON.stringify(_native_diagnostics))
+		print("GSA_OTA_COMPACT_SILL_BLEND_BEST_RASTER ", JSON.stringify(_best_raster))
 		if not hit.sun or not hit.shade:
 			return _fail("Need both native before/after frames with stable A/A")
 		var audio := actor._footsteps as AudioStreamPlayer3D
@@ -156,9 +160,25 @@ func _native(shell: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh, crop: Rec
 	shell.mesh = stock
 	var aa := _pixels()
 	shell.mesh = live
-	if a.size() != b.size() or a.is_empty() or a != aa:
+	var light: String = witness[1]
+	if not _native_diagnostics.has(light):
+		_native_diagnostics[light] = [0,0,0,0,0]
+	var stats: Array = _native_diagnostics[light]
+	stats[0] += 1
+	if a.is_empty() or a.size() != b.size() or a.size() != aa.size():
+		stats[1] += 1
+		return false
+	if a != aa:
+		stats[2] += 1
 		return false
 	var change := _scan(a, b, crop)
+	var rank := change.x if change.y == 0 else -change.y
+	if not _best_raster.has(light) or rank > _best_raster[light][0]:
+		_best_raster[light] = [rank, witness, str(change), str(crop)]
+	if change.y != 0:
+		stats[3] += 1
+	if change.x < 12 or change.z < 5:
+		stats[4] += 1
 	if change.x < 12 or change.y != 0 or change.z < 5:
 		return false
 	if not _out.is_empty():

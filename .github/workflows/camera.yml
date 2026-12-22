@@ -623,7 +623,7 @@ jobs:
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/compact_sill_blend_smoke.gd \
             2>&1 | tee evidence/compact-sill-blend-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/compact-sill-blend-render.log; then
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-sill-blend-render.log; then
             exit 1
           fi
           grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [6,6,' evidence/compact-sill-blend-render.log
