@@ -440,7 +440,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 692472 56788' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 692472 56850' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
@@ -448,6 +448,8 @@ grep -Fxq "GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4" "$evidence/fleet-source-bank-
 grep -Fxq "GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
+run taxi-lamp-scope.log "$godot" --headless --path "$root/game" --script res://tests/taxi_lamp_diffuser_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_TAXI_LAMP_SCOPE_PASS 28' "$evidence/taxi-lamp-scope.log"
 grep -Fxq 'GSA_OTA_FLEET_BUILDER_LAZY_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"

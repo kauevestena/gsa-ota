@@ -674,17 +674,23 @@ func _taxi_lamp() -> void:
 	var rear := -0.040
 	var half := 0.315
 	var cap := 0.259
-	var cream := Color("#ddd1ae")
-	var rim := Color("#565242")
-	_quad(Vector3(-half, lo, front), Vector3(half, lo, front), Vector3(cap, hi, front + 0.026),
-		Vector3(-cap, hi, front + 0.026), cream, Vector3.FORWARD)
-	_quad(Vector3(-half, lo, rear), Vector3(half, lo, rear), Vector3(cap, hi, rear - 0.026),
-		Vector3(-cap, hi, rear - 0.026), cream.darkened(0.05), Vector3.BACK)
+	# The same five faces now read as a warm translucent-looking diffuser
+	# on a dark mounting foot. No new light, geometry, texture or material.
+	var cream := Color("#e5d6ae")
+	var amber := Color("#aa804b")
+	var rim := Color("#64625b")
+	var base := Color("#3a3b35")
+	_tinted_quad([Vector3(-half, lo, front), Vector3(half, lo, front), Vector3(cap, hi, front + 0.026),
+		Vector3(-cap, hi, front + 0.026)], PackedColorArray([amber, amber, cream, cream]), Vector3.FORWARD)
+	_tinted_quad([Vector3(-half, lo, rear), Vector3(half, lo, rear), Vector3(cap, hi, rear - 0.026),
+		Vector3(-cap, hi, rear - 0.026)], PackedColorArray([amber.darkened(0.05), amber.darkened(0.05),
+			cream.darkened(0.05), cream.darkened(0.05)]), Vector3.BACK)
 	_quad(Vector3(-cap, hi, front + 0.026), Vector3(cap, hi, front + 0.026),
 		Vector3(cap, hi, rear - 0.026), Vector3(-cap, hi, rear - 0.026), cream, Vector3.UP)
 	for side: float in [-1.0, 1.0]:
-		_quad(Vector3(side * half, lo, front), Vector3(side * half, lo, rear),
-			Vector3(side * cap, hi, rear - 0.026), Vector3(side * cap, hi, front + 0.026), rim, Vector3.RIGHT * side)
+		_tinted_quad([Vector3(side * half, lo, front), Vector3(side * half, lo, rear),
+			Vector3(side * cap, hi, rear - 0.026), Vector3(side * cap, hi, front + 0.026)],
+			PackedColorArray([base, base, rim, rim]), Vector3.RIGHT * side)
 	for end: float in [-1.0, 1.0]:
 		var z := front if end < 0.0 else rear
 		var top := z - end * 0.026

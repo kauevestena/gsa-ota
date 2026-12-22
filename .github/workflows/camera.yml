@@ -385,6 +385,20 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_DELIVERY_PLATE_NATIVE_PASS 2' evidence/delivery-plate-pocket-render.log
+      - name: Verify the moving taxi sign from the ordinary walking route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/taxi_lamp_diffuser_smoke.gd 2>&1 | tee evidence/taxi-lamp-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/taxi-lamp-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_TAXI_LAMP_SCOPE_PASS 28' evidence/taxi-lamp-render.log
+          grep -Fxq 'GSA_OTA_TAXI_LAMP_NATIVE_PASS 2' evidence/taxi-lamp-render.log
       - name: Verify the moving sedan's rear window seal from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
