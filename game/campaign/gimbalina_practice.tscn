@@ -49,6 +49,15 @@ theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 layout_mode = 2
 autowrap_mode = 3
 
+[node name="SubtitleToggle" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="Subtitle" type="Label" parent="Center/Content"]
+visible = false
+layout_mode = 2
+autowrap_mode = 3
+
 [node name="Language" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
