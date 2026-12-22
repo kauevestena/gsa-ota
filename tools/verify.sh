@@ -129,6 +129,9 @@ printf '%s  %s\n' f04337ad6bda237923135b9eb737ae585ee26a8da8787de08d37632dd03bb2
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"
+grep -Fxq 'GSA_OTA_GEOPEDIA_BORESIGHT_ARCHIVE_PASS 2 2' "$evidence/geopedia.log"
+printf '%s  %s\n' 225f8f60d5870197e4725250c6bf28d37378bd946a21392804d1da8af0a3c7dd \
+  "$root/game/campaign/geopedia_boresight.json" | sha256sum -c -
 printf '%s  %s\n' 7c120f3cfa7a97c95d7802a2c214f69491c8bc7e949b6a4bbf124ab886b818c4 \
   "$root/game/campaign/geopedia_dmi_zupt.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"

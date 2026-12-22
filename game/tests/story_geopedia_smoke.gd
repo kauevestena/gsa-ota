@@ -16,11 +16,12 @@ const SCREEN := "res://campaign/story_geopedia.tscn"
 var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
 var _drainage_brief_only := "--drainage-brief-only" in OS.get_cmdline_user_args()
 var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
+var _boresight_only := "--boresight-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
 	var receipt: Dictionary = preload("res://campaign/original_field_dispatch.json").data if is_field 		else preload("res://campaign/original_workshop_cues.json").data
-	var heading := "Geopédia · %d/26" % (25 if is_field else 24)
+	var heading := "Geopédia · %d/27" % (25 if is_field else 24)
 	var ids := ["act_timetrial_dispatch", "act_landmark_occupy"] if is_field 		else ["act_workshop_arcade_assist", "act_workshop_technical_tune"]
 	var speakers := ["radio_dispatch", "dona_clara"] if is_field else ["eng_arnaldo", "eng_arnaldo"]
 	if receipt.cues.size() != 2:
@@ -51,6 +52,50 @@ func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArr
 	return true
 
 
+func _check_boresight(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	var catalog: Dictionary = preload("res://campaign/geopedia_boresight.json").data
+	var demo: Dictionary = catalog.teaching_example
+	if catalog.id != "geopedia.boresight" or catalog.scope != "original_reference_not_mission_gate" \
+			or demo.scope != "synthetic_normal_coverage_only_not_calibration" \
+			or absf(sin(float(demo.rotation_rad)) * float(demo.target_range_m) - float(demo.lateral_offset_m)) > 0.0000001 \
+			or demo.normal_sets.size() != 2:
+		return _fail("Missing the original boresight archive and its separate worked example")
+	for row: Dictionary in demo.normal_sets:
+		var normals: Array = row.normals_enu
+		var axes := Basis(Vector3(normals[0][0], normals[0][1], normals[0][2]),
+			Vector3(normals[1][0], normals[1][1], normals[1][2]),
+			Vector3(normals[2][0], normals[2][1], normals[2][2]))
+		var det := axes.determinant()
+		if absf(det * det / 27.0 - float(row.expected_determinant)) > 0.0000001:
+			return _fail("The normals no longer match the source rank witness")
+	var article: Dictionary = catalog.article
+	for locale: String in ["en-US", "pt-BR"]:
+		var pt := locale == "pt-BR"
+		if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale],
+				article.model_limit[locale], "", false):
+			return false
+		var note := panel.get_node("Note") as Label
+		if not note.text.contains("componente vertical" if pt else "vertical component") \
+				or not root.get_visible_rect().grow(-8).encloses(note.get_global_rect()) \
+				or panel.get_node("Heading").text != "Geopédia · 27/27" \
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
+				or panel.get_node("RelatedArticle").visible or files != DirAccess.get_files_at("user://") \
+				or dirs != DirAccess.get_directories_at("user://"):
+			return _fail("Boresight layout or read-only boundaries changed")
+		var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+		if _boresight_only and not capture.is_empty():
+			if DisplayServer.get_name() == "headless":
+				return _fail("Native boresight screenshots need a renderer")
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("boresight-" + ("pt" if pt else "en") + ".png")) != OK:
+				return _fail("Could not capture the boresight article")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	print("GSA_OTA_GEOPEDIA_BORESIGHT_ARCHIVE_PASS 2 2")
+	return true
+
+
 func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
 	var receipt: Dictionary = preload("res://campaign/original_lidar_preview_diagnostic.json").data
 	if receipt.scope != "original_city_display_preview_not_scientific_acquisition" \
@@ -66,7 +111,7 @@ func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStr
 		if not await _check(panel, title, example, cap, separation, "", false):
 			return false
 		var note := panel.get_node("Note") as Label
-		if panel.get_node("Heading").text != "Geopédia · 26/26" or not note.text.contains("FPS") \
+		if panel.get_node("Heading").text != "Geopédia · 26/27" or not note.text.contains("FPS") \
 				or not note.text.contains("8 de 32" if pt else "8 of 32") \
 				or not root.get_visible_rect().grow(-8).encloses(note.get_global_rect()) \
 				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
@@ -177,6 +222,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if _preview_only:
 		args.remove_at(args.find("--preview-only"))
+	if _boresight_only:
+		args.remove_at(args.find("--boresight-only"))
 	if _navigation_only:
 		args.remove_at(args.find("--navigation-only"))
 	if _drainage_brief_only:
@@ -236,6 +283,14 @@ func _run() -> void:
 	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
+	if not await _check_boresight(panel, files, dirs):
+		return
+	if _boresight_only:
+		quit()
+		return
+	if not await _focus_by_keyboard("Previous"):
+		return
+	await _key(KEY_ENTER)
 	if not await _check_lidar_preview(panel, files, dirs):
 		return
 	if _preview_only:
@@ -271,7 +326,7 @@ func _run() -> void:
 				article.unit_effect[locale], article.model_limit[locale], "", false):
 			return
 		var note := panel.get_node("Note") as Label
-		if "Geopédia · 23/26" != panel.get_node("Heading").text or not track.cue.text[locale] in note.text \
+		if "Geopédia · 23/27" != panel.get_node("Heading").text or not track.cue.text[locale] in note.text \
 				or not root.get_visible_rect().encloses(note.get_global_rect()) \
 				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
 				or panel.get_node("RelatedArticle").visible or files != DirAccess.get_files_at("user://"):
@@ -293,7 +348,7 @@ func _run() -> void:
 		if not await _check(panel, article.title[locale], article.example[locale],
 				article.unit_effect[locale], article.model_limit[locale], "", false):
 			return
-		if panel.get_node("Heading").text != "Geopédia · 22/26" or panel.get_node("Forecast").visible \
+		if panel.get_node("Heading").text != "Geopédia · 22/27" or panel.get_node("Forecast").visible \
 				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
 			_fail("Exposure reference disclosed controls or did not fit")
 			return
@@ -326,7 +381,7 @@ func _run() -> void:
 				row.unit_effect[locale], row.model_limit[locale], "", false):
 			return
 		var note: String = panel.get_node("Note").text
-		if panel.get_node("Heading").text != "Geopédia · 21/26" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
+		if panel.get_node("Heading").text != "Geopédia · 21/27" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
 				or demo.raw_source_changes != 0 or files != DirAccess.get_files_at("user://") \
 				or dirs != DirAccess.get_directories_at("user://") or panel.get_node("Forecast").visible \
 				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
@@ -348,7 +403,8 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
-	await _key(KEY_ENTER) # Step through the new final archive before wrapping.
+	await _key(KEY_ENTER) # Original LiDAR preview.
+	await _key(KEY_ENTER) # Boresight archive, then wrap.
 	if not await _check(panel, "São Datum Local Frame & Map Projections", "[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		return
 	if not await _focus_by_keyboard("Back"):
@@ -432,7 +488,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/26":
+	if panel.get_node("Heading").text != "Geopédia · 6/27":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -497,7 +553,8 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
-	await _key(KEY_ENTER) # Skip the LiDAR preview reference on this reverse route.
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER) # Step past boresight and the earlier archives to exposure.
 	if not await _check(panel, exposure.article.title["pt-BR"], exposure.article.example["pt-BR"],
 			exposure.article.model_limit["pt-BR"], "", "", false):
 		return
@@ -527,7 +584,7 @@ func _run() -> void:
 		if body != "\n".join(lines) or body.contains(sidewalk_archive.beats[4].text[locale]) \
 				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
 				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Note").get_global_rect()) \
-				or panel.get_node("Heading").text != "Geopédia · 20/26" \
+				or panel.get_node("Heading").text != "Geopédia · 20/27" \
 				or panel.get_node("Forecast").visible or result.visible:
 			_fail("Original sidewalk briefing must fit without exposing its earned delivery or controls")
 			return
@@ -541,7 +598,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 19/26" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 19/27" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must remain the nineteenth read-only page")
 		return
 	if not await _tabs_to("Language", 2):
