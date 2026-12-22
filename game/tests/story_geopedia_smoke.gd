@@ -49,6 +49,44 @@ func _run() -> void:
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
 		return
+	# The final reference is reachable as Previous from the first card.
+	if not await _focus_by_keyboard("Previous"):
+		return
+	await _key(KEY_ENTER)
+	var privacy: Dictionary = preload("res://campaign/geopedia_privacy.json").data
+	if privacy.id != "geopedia.privacy" or privacy.scope != "original_reference_not_mission_gate":
+		_fail("Expected the original read-only privacy reference")
+		return
+	var demo: Dictionary = privacy.teaching_example
+	for locale: String in ["en-US", "pt-BR"]:
+		var row: Dictionary = privacy.article
+		if not await _check(panel, row.title[locale], row.example[locale],
+				row.unit_effect[locale], row.model_limit[locale], "", false):
+			return
+		var note: String = panel.get_node("Note").text
+		if panel.get_node("Heading").text != "Geopédia · 21/21" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
+				or demo.raw_source_changes != 0 or files != DirAccess.get_files_at("user://") \
+				or dirs != DirAccess.get_directories_at("user://") or panel.get_node("Forecast").visible \
+				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
+			_fail("The read-only privacy example changed saves, layout, or command availability")
+			return
+		for index in demo.authorized_zero_based_pixels.size():
+			var box: Array = demo.authorized_zero_based_pixels[index]
+			if not note.contains("(%d,%d)" % [box[0], box[1]]) \
+					or box[1] * demo.width_px + box[0] != demo.expected_changed_indices[index]:
+				_fail("The privacy reference lost its exact thumbnail locations")
+				return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Next"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, "São Datum Local Frame & Map Projections", "[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
+		return
+	if not await _focus_by_keyboard("Back"):
+		return
+	print("GSA_OTA_GEOPEDIA_PRIVACY_PASS 2")
 	if not await _tabs_to("Next", 2):
 		return
 	await _key(KEY_ENTER)
@@ -127,7 +165,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/20":
+	if panel.get_node("Heading").text != "Geopédia · 6/21":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -185,6 +223,10 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
+	if not await _check(panel, privacy.article.title["pt-BR"], privacy.article.example["pt-BR"],
+			privacy.article.model_limit["pt-BR"], "", "", false):
+		return
+	await _key(KEY_ENTER)
 	var sidewalk_archive: Dictionary = Hist03Voices.data
 	if sidewalk_archive.scope != "original_dialogue_only" or sidewalk_archive.mission_id != "HIST-03" \
 			or sidewalk_archive.source.original_revision != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4" \
@@ -206,7 +248,7 @@ func _run() -> void:
 		if body != "\n".join(lines) or body.contains(sidewalk_archive.beats[4].text[locale]) \
 				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
 				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Note").get_global_rect()) \
-				or panel.get_node("Heading").text != "Geopédia · 20/20" \
+				or panel.get_node("Heading").text != "Geopédia · 20/21" \
 				or panel.get_node("Forecast").visible or result.visible:
 			_fail("Original sidewalk briefing must fit without exposing its earned delivery or controls")
 			return
@@ -220,7 +262,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 19/20" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 19/21" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must remain the nineteenth read-only page")
 		return
 	if not await _tabs_to("Language", 2):
