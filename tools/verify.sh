@@ -426,10 +426,14 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank
 fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
-grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 63782' "$evidence/torso-atlas-bank.log"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 64313' "$evidence/torso-atlas-bank.log"
 run field-notebook-pouch.log timeout 30s "$godot" --headless --path "$root/game" \
   --script res://tests/field_notebook_pouch_smoke.gd
 grep -Fxq 'GSA_OTA_FIELD_NOTEBOOK_POUCH_PASS' "$evidence/field-notebook-pouch.log"
+run player-vest-waist-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/player_vest_waist_finish_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 840' "$evidence/player-vest-waist-framing.log"
+grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_FRAMING_PASS 2' "$evidence/player-vest-waist-framing.log"
 cmp "$root/game/street/torso_atlases.zst" "$runtime/torso_atlases.zst"
 run torso-atlas-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/torso_atlas_bank_smoke.gd
 grep -Fxq 'GSA_OTA_TORSO_BANK_EXACT_PASS 6' "$evidence/torso-atlas-bank-smoke.log"

@@ -539,6 +539,29 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' evidence/resident-blink-rhythm-render.log
           grep -Fxq 'GSA_OTA_RESIDENT_BLINK_NATIVE_PASS 1' evidence/resident-blink-rhythm-render.log
+      - name: Compare the surveyor’s vest waist in sun and true shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/player_vest_waist_finish_smoke.gd \
+            2>&1 | tee evidence/player-vest-waist-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-vest-waist-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 840' evidence/player-vest-waist-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_NATIVE_PASS 2' evidence/player-vest-waist-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-after.png"
+          done
       - name: Verify the moving compact’s tailpipe in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

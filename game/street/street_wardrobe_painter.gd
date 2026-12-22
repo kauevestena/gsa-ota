@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -270,7 +270,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 		4:
 			_bound_quilt(img, base)
 	if surveyor:
-		_field_canvas(img, base)
+		_field_canvas(img, base, folded_waist)
 	img.generate_mipmaps()
 	return img
 
@@ -464,7 +464,7 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	_block(img, 72, 23, 2, 4, Color("#ad9d80"))
 
 
-static func _field_canvas(img: Image, shirt: Color) -> void:
+static func _field_canvas(img: Image, shirt: Color, folded_waist: bool) -> void:
 	# Read as two garments even when the torso is only a few dozen pixels
 	# tall. Paint the hem, side cutouts and open neck into the existing map.
 	# A dusty sand outer layer stays lighter than the sage work shirt
@@ -519,6 +519,23 @@ static func _field_canvas(img: Image, shirt: Color) -> void:
 			var fabric := img.get_pixel(x, y).lerp(Color("#a39b85"), 0.28 * fade)
 			img.set_pixel(x, y, fabric.lightened(0.058 * right * lit_edge)
 				.darkened(0.180 * left * left_dark + right * (0.195 * right_dark + 0.072 * right_echo)))
+	# Turn the rear waist away from its flat bright swatch. The cloth
+	# drapes around the body and gathers along an irregular lower seam.
+	# Leave the notebook flap, shoulder bindings, front and outer hem.
+	if folded_waist:
+		for x in range(7, 42):
+			var span := (float(x) - 24.0) / 17.0
+			var side := absf(span)
+			var inset := 1.0 - smoothstep(0.73, 1.0, side)
+			var ridge := 79.0 - 3.0 * span + 1.5 * cos(PI * span)
+			for y in range(60, 87):
+				var fabric := img.get_pixel(x, y)
+				var lower := smoothstep(60.0, 72.0, y) * (1.0 - smoothstep(82.0, 87.0, y))
+				var gather := 1.0 - smoothstep(0.6, 4.6, absf(float(y) - ridge))
+				var shoulder := 1.0 - smoothstep(0.25, 2.9, absf(float(y) - ridge + 3.8))
+				fabric = fabric.lerp(Color("#777360"), inset * lower * (0.18 + 0.10 * side))
+				img.set_pixel(x, y, fabric.darkened(0.115 * inset * gather * lower)
+					.lightened(0.022 * inset * shoulder * lower))
 	# A narrow grey shoulder yoke and a warm binding arc give the crew
 	# vest a recognisable rear collar without a large painted rectangle.
 	for x in range(13, 36):
