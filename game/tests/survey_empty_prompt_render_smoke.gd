@@ -85,6 +85,13 @@ func _run() -> void:
 		return _fail("Prepared versus foreground shaping changed the prompt, route map, or camera")
 	if not _preflight and (first.is_empty() or first != direct or direct != again):
 		return _fail("The first visible prompt is not pixel-identical to foreground shaping")
+	# Finish releasing the live Street scene while the render loop and
+	# worker pool are still available. All frame comparisons above stay exact.
+	unload_current_scene()
+	for i in 4:
+		await process_frame
+	if not _preflight:
+		await RenderingServer.frame_post_draw
 	print("GSA_OTA_HUD_FIRST_PROMPT_PREFLIGHT_PASS 2" if _preflight else "GSA_OTA_HUD_FIRST_PROMPT_NATIVE_PASS 2")
 	quit()
 

@@ -59,6 +59,14 @@ class CoverageGlyphPreparation extends Node:
 				target.accept_prepared(EMPTY_ROW, _font, _prepared.seed)
 			queue_free()
 
+	func _exit_tree() -> void:
+		# This worker lives under the persistent root, not the Street scene.
+		# On shutdown, join before the renderer frees its TextServer data.
+		# Boarding, drawing and normal scene changes never wait here.
+		if _task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_task)
+			_task = -1
+
 	func _note_font_change() -> void:
 		_font_changed = true
 
