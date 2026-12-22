@@ -112,6 +112,10 @@ class CoverageLine extends Label:
 	static var _resume_seed: Dictionary = {}
 	static var _resume_seed_context: Array = []
 	static var _resume_seed_rids: Array[RID] = []
+	var _panel_fonts: Array[RID] = []
+	var _panel_source: Array[String] = []
+	var _panel_context: Array = []
+	var _use_panel_fallback := true # The reference test disables this on a separate card.
 	var _grammar: RegEx
 	var _pieces: Dictionary = {}
 	var _active: Array[Array] = []
@@ -131,7 +135,7 @@ class CoverageLine extends Label:
 				or source.get_theme_constant("outline_size") != 0 \
 				or source.get_theme_color("font_shadow_color").a != 0.0:
 			return Vector2.ZERO
-		if _font != font:
+		if _font != font or (not _panel_fonts.is_empty() and _panel_context[1] != TranslationServer.get_locale()):
 			reset()
 			_font = font
 		if message == _last_row:
@@ -182,6 +186,16 @@ class CoverageLine extends Label:
 				# Only reuse a third-panel run after actual filled cells were shown.
 				if shaped.is_empty() and _seen_filled_row:
 					shaped = _shared_third_box_run(part, font, server)
+				if shaped.is_empty() and _use_panel_fallback and _seen_filled_row and _is_eligible_panel(part) \
+						and part.substr(2, 4).contains("■"):
+					# Defer even fallback inspection until a later panel needs it.
+					# Just remember the first capture's parts, already shaped below.
+					if not _panel_source.is_empty():
+						var sources := _panel_source
+						_panel_source = []
+						_learn_panels(sources, font, server)
+					if not _panel_fonts.is_empty():
+						shaped = _shape_open_led_panel(part, font, server)
 				if shaped.is_empty():
 					var line := _shape(part, font)
 					shaped = _read_shaped(server, line.get_rid())
@@ -201,6 +215,8 @@ class CoverageLine extends Label:
 		_last_row = message
 		if not _seen_filled_row:
 			_seen_filled_row = message.left(22).contains("■")
+			if _seen_filled_row and _use_panel_fallback:
+				_panel_source = parts
 		_measured = Vector2(ceilf(width), ceilf(_ascent + descent))
 		queue_redraw()
 		return _measured
@@ -291,6 +307,96 @@ class CoverageLine extends Label:
 		return [glyphs, maxf(prior[1], target[1]), maxf(prior[2], target[2]), width]
 
 
+
+	func _learn_panels(parts: Array[String], font: Font, server: TextServer) -> void:
+		var locale := TranslationServer.get_locale()
+		var base := font.get_rids()
+		if not OS.has_feature("linux") or (locale != "en" and not locale.begins_with("en_")) or base.size() != 1 \
+				or not server.has(base[0]) or server.font_get_name(base[0]) != "Open Sans SemiBold" or not font.get_opentype_features().is_empty():
+			return
+		var open_rid := RID()
+		var filled := RID()
+		var witness := ""
+		for part: String in parts:
+			# Learn only from a real open-led mixed panel after native shaping.
+			if not _is_eligible_panel(part) or part[2] != "□" or part.substr(2, 4).find("■") < 0:
+				continue
+			var glyphs: Array = _pieces[part][0]
+			if glyphs.size() != part.length():
+				continue
+			var start: int = glyphs[0].start
+			open_rid = RID()
+			filled = RID()
+			for i in glyphs.size():
+				var glyph: Dictionary = glyphs[i]
+				var rid: RID = glyph.font_rid
+				var is_cell := i >= 2 and i < 6
+				var open := is_cell and part[i] == "□"
+				var expected: RID = (open_rid if open else filled) if is_cell else base[0]
+				if glyph.repeat != 1 or glyph.start != start + i or glyph.end != start + i + 1 \
+						or glyph.font_size != FONT_SIZE or not rid.is_valid() or not server.has(rid) \
+						or (expected.is_valid() and rid != expected):
+					open_rid = RID()
+					filled = RID()
+					break
+				if is_cell and open:
+					open_rid = rid
+				elif is_cell:
+					filled = rid
+			if open_rid.is_valid() and filled.is_valid():
+				witness = part
+				break
+		if not open_rid.is_valid() or not filled.is_valid():
+			return
+		if [server.font_get_name(open_rid), server.font_get_name(filled)] not in [
+				["Carlito", "DejaVu Sans"], ["DejaVu Sans", "DejaVu Sans"],
+				["Liberation Mono", "Liberation Mono"], ["Noto Sans Mono", "Noto Sans Mono"]]:
+			return
+		_panel_fonts = base.duplicate()
+		for rid: RID in [open_rid, filled]:
+			if rid not in _panel_fonts:
+				_panel_fonts.append(rid)
+		_panel_context = [server.get_instance_id(), locale]
+		# Reject a Linux font configuration unless the exact fallback order
+		# reproduces the glyphs and metrics that the full native path showed.
+		if _shape_open_led_panel(witness, font, server) != _pieces[witness]:
+			_panel_fonts.clear()
+			_panel_context.clear()
+
+
+	func _shape_open_led_panel(part: String, font: Font, server: TextServer) -> Array:
+		# An open first cell can select a different fallback for the
+		# whole run than a filled first cell. Leave mixed filled-first
+		# strings entirely on the normal shaping path.
+		if not _is_eligible_panel(part) or not part.substr(2, 4).contains("■") \
+				or _panel_fonts.is_empty() or _font != font \
+				or _panel_context != [server.get_instance_id(), TranslationServer.get_locale()]:
+			return []
+		var rids := font.get_rids()
+		if rids.size() != 1 or rids[0] != _panel_fonts[0] or not font.get_opentype_features().is_empty():
+			return []
+		for rid in _panel_fonts:
+			if not server.has(rid):
+				return []
+		var handle := server.create_shaped_text(TextServer.DIRECTION_LTR)
+		if not server.shaped_text_add_string(handle, part, _panel_fonts, FONT_SIZE):
+			server.free_rid(handle)
+			return []
+		var result := _read_shaped(server, handle)
+		server.free_rid(handle)
+		return result
+
+	func _is_eligible_panel(part: String) -> bool:
+		if part.length() not in [6, 8] or part[0] not in "ABC" or part[1] != " ":
+			return false
+		var cells := part.substr(2, 4)
+		if cells[0] != "□" and cells != "■■■■":
+			return false
+		for cell: String in cells:
+			if cell not in "□■":
+				return false
+		return part.length() == 6 if part[0] == "C" else part.length() == 8 and part.substr(6) == "  "
+
 	static func _invalidate_seed() -> void:
 		_resume_seed_row = ""
 		_resume_seed_context.clear()
@@ -333,6 +439,9 @@ class CoverageLine extends Label:
 		_remember_seed(message, font, TextServerManager.get_primary_interface(), prepared)
 
 	func reset() -> void:
+		_panel_fonts.clear()
+		_panel_source.clear()
+		_panel_context.clear()
 		_font = null
 		_last_row = ""
 		_seen_filled_row = false
