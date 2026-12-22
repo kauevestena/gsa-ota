@@ -104,7 +104,16 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Practice the field-pad countdown"
 
-[node name="Back" type="Button" parent="Center/Content"]
+[node name="Footer" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="BriefingCard" type="Button" parent="Center/Content/Footer"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read the original bilingual briefing"
+
+[node name="Back" type="Button" parent="Center/Content/Footer"]
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to regional notes"
