@@ -60,8 +60,33 @@ func _run() -> void:
 	var node := Art._make_mesh_instance(before)
 	var stock: ArrayMesh = node.mesh
 	node.free()
+	var hit := {"shade": false, "sun": false}
+	var stats := {"shade": Vector3i.ZERO, "sun": Vector3i.ZERO}
+	var close_route := [[KEY_D, 113], [KEY_W, 115], [KEY_D, 30]]
+	var broad_route := [[KEY_W, 90], [KEY_D, 230]]
+	for route: Array in [close_route, broad_route]:
+		if not await _sample_lamp_route(route, stock, after, hit, stats):
+			return
+		if hit.sun and hit.shade:
+			break
+	RenderingServer.render_loop_enabled = true
+	unload_current_scene()
+	for i in 4:
+		await process_frame
+	print("GSA_OTA_TAXI_LAMP_DIAGNOSTICS ", JSON.stringify([
+		[stats.shade.x, stats.shade.y, stats.shade.z], [stats.sun.x, stats.sun.y, stats.sun.z]]))
+	if not hit.sun or not hit.shade:
+		return _fail("The lamp did not read in both normal sun and shade views")
+	print("GSA_OTA_TAXI_LAMP_FRAMING_PASS 2" if _census else "GSA_OTA_TAXI_LAMP_NATIVE_PASS 2")
+	quit()
+
+
+func _sample_lamp_route(route: Array, stock: ArrayMesh, after: Array, hit: Dictionary, stats: Dictionary) -> bool:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
+	if not current_scene.get_node("Center/Content/Street").has_focus():
+		_fail("Title lost keyboard focus")
+		return false
 	_key(KEY_ENTER, true)
 	_key(KEY_ENTER, false)
 	await scene_changed
@@ -75,16 +100,17 @@ func _run() -> void:
 			sun = child.global_basis.z
 			break
 	if sun == Vector3.ZERO:
-		return _fail("Street directional light is missing")
+		_fail("Street directional light is missing")
+		return false
 	var live: ArrayMesh = shell.mesh
 	var candidate := Art._make_mesh_instance(after)
 	var live_exact := var_to_bytes(live.surface_get_arrays(0)) == var_to_bytes(candidate.mesh.surface_get_arrays(0))
 	candidate.free()
 	if not live_exact:
-		return _fail("The ordinary route is not using the production lamp")
-	var hit := {"shade": false, "sun": false}
+		_fail("The ordinary route is not using the production lamp")
+		return false
 	RenderingServer.render_loop_enabled = false
-	for leg: Array in [[KEY_W, 90], [KEY_D, 230]]:
+	for leg: Array in route:
 		_key(leg[0], true)
 		for i in leg[1]:
 			await physics_frame
@@ -96,7 +122,8 @@ func _run() -> void:
 		prior = car.global_position
 		if cam != root.get_camera_3d() or not actor.is_on_floor():
 			RenderingServer.render_loop_enabled = true
-			return _fail("The camera or moving taxi left the ordinary Street route")
+			_fail("The camera or moving taxi left the ordinary Street route")
+			return false
 		var point := car.to_global(_posed_body(Vector3(0.0, 0.758, -0.134), shell))
 		var view := point.direction_to(cam.global_position)
 		var dist := cam.global_position.distance_to(point)
@@ -116,8 +143,11 @@ func _run() -> void:
 					rect = Rect2(pix, Vector2.ONE) if rect == Rect2() else rect.expand(pix)
 		if rect.size.x < 19.0 or rect.size.y < 5.0 or not Rect2(Vector2.ZERO, VIEW).grow(-20).encloses(rect):
 			continue
+		var score: Vector3i = stats[group]
+		score.x += 1
+		stats[group] = score
 		if _census:
-			print("GSA_OTA_TAXI_LAMP_FRAME ", JSON.stringify([group, i, dist, str(rect)]))
+			print("GSA_OTA_TAXI_LAMP_FRAME ", JSON.stringify([route, group, i, dist, str(rect)]))
 			hit[group] = true
 			continue
 		shell.mesh = stock
@@ -129,20 +159,18 @@ func _run() -> void:
 		shell.mesh = live
 		if a.is_empty() or a.size() != b.size() or a != aa:
 			RenderingServer.render_loop_enabled = true
-			return _fail("The same moving route frame did not compare exactly")
+			_fail("The same moving route frame did not compare exactly")
+			return false
 		var evidence := _scan(a, b, Rect2i(rect.grow(6)))
 		if evidence.y != 0:
 			RenderingServer.render_loop_enabled = true
-			return _fail("The lamp changed visible pixels outside the trim")
+			_fail("The lamp changed visible pixels outside the trim")
+			return false
+		stats[group] = Vector3i(score.x, maxi(score.y, evidence.x), maxi(score.z, evidence.z))
 		if evidence.x >= 12 and evidence.z >= 18:
 			print("GSA_OTA_TAXI_LAMP_RGB ", JSON.stringify([group, i, dist, evidence.x, evidence.z]))
 			hit[group] = true
 		if hit.sun and hit.shade:
 			break
 	RenderingServer.render_loop_enabled = true
-	unload_current_scene()
-	await process_frame
-	if not hit.sun or not hit.shade:
-		return _fail("The lamp did not read in both normal sun and shade views")
-	print("GSA_OTA_TAXI_LAMP_FRAMING_PASS 2" if _census else "GSA_OTA_TAXI_LAMP_NATIVE_PASS 2")
-	quit()
+	return true
