@@ -2723,7 +2723,7 @@ func _attach_cached_cap(parent: Node3D, arrays: Array, label: String) -> void:
 	cap.name = label
 
 
-func _dock_knit_arrays() -> Array:
+func _dock_knit_arrays(matte_cuff := true) -> Array:
 	# Let the cuff roll into a soft crown. One continuous shaded shell
 	# replaces the overlapping cap and band without adding triangles.
 	var rings: Array[Vector4] = [
@@ -2739,6 +2739,11 @@ func _dock_knit_arrays() -> Array:
 	var tones := PackedColorArray([Color("#454955"), Color("#707583"), Color("#8b8d96"),
 		Color("#686d7b"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
 		Color("#64636f"), Color("#615f6b")])
+	if matte_cuff:
+		# A low-contrast folded cuff reads as knit rather than a shiny band.
+		tones[1] = Color("#505866")
+		tones[2] = Color("#626b7a")
+		tones[3] = Color("#59616f")
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:

@@ -484,6 +484,9 @@ grep -Fxq 'GSA_OTA_DOCK_CANVAS_BIB_PASS' "$evidence/torso-atlas-bank-smoke.log"
 run dock-strap-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_strap_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_STRAP_SCOPE_PASS 226' "$evidence/dock-strap-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_STRAP_FRAMING_PASS 2' "$evidence/dock-strap-scope.log"
+run matte-knit-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/matte_knit_walk_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 36' "$evidence/matte-knit-scope.log"
+grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
 
 grep -Fxq 'GSA_OTA_WORK_JACKET_CREWNECK_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
