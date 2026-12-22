@@ -8,6 +8,23 @@ var _framing := "--framing-only" in OS.get_cmdline_user_args()
 func _run() -> void:
 	if DisplayServer.get_name() == "headless" and not _framing:
 		return _fail("The arm-swing comparison requires a renderer")
+	var accepted := await _observe_arms()
+	# The observation coroutine has returned, dropping its scene and render
+	# references. Leave the render callback before asking Godot to exit.
+	RenderingServer.render_loop_enabled = true
+	unload_current_scene()
+	for i in 4:
+		await process_frame
+	if not _framing:
+		await RenderingServer.frame_post_draw
+		await process_frame
+	if not accepted:
+		return _fail("Both sleeves must read during the ordinary walking pass")
+	print("GSA_OTA_TRACK_ARM_FRAMING_PASS 2" if _framing else "GSA_OTA_TRACK_ARM_NATIVE_PASS 2")
+	quit.call_deferred(0)
+
+
+func _observe_arms() -> bool:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	_key(KEY_ENTER, true)
@@ -18,7 +35,8 @@ func _run() -> void:
 	var model = resident.get_node("StreetHuman")
 	var camera := root.get_camera_3d()
 	if model.outfit_id != "track jacket":
-		return _fail("The live resident is not the track jacket")
+		printerr("The live resident is not the track jacket")
+		return false
 	RenderingServer.render_loop_enabled = false
 	var tick := 0
 	var hits := {}
@@ -82,11 +100,13 @@ func _run() -> void:
 				if raw_a.is_empty() or raw_a != raw_aa or raw_a.size() != raw_b.size() \
 						or walker.global_transform != actor_pose or camera.global_transform != camera_pose:
 					RenderingServer.render_loop_enabled = true
-					return _fail("The stock arm image or camera did not repeat exactly")
+					printerr("The stock arm image or camera did not repeat exactly")
+					return false
 				var changed := _local_pixels(raw_a, raw_b, Rect2i(comparison))
 				if changed < 0:
 					RenderingServer.render_loop_enabled = true
-					return _fail("The hand motion changed pixels outside the arm")
+					printerr("The hand motion changed pixels outside the arm")
+					return false
 				if changed >= 12:
 					hits[side] = true
 					print("GSA_OTA_TRACK_ARM_RGB ", JSON.stringify([tick, side, depth, changed]))
@@ -96,18 +116,7 @@ func _run() -> void:
 			_key(leg[0], false)
 		if hits.size() == 2:
 			break
-	RenderingServer.render_loop_enabled = true
-	unload_current_scene()
-	# Finish the main-loop teardown after leaving the sampled physics frame.
-	# The renderer needs its own frame to release the animated skin instances.
-	for i in 4:
-		await process_frame
-	if not _framing:
-		await RenderingServer.frame_post_draw
-	if hits.size() != 2:
-		return _fail("Both sleeves must read during the ordinary walking pass")
-	print("GSA_OTA_TRACK_ARM_FRAMING_PASS 2" if _framing else "GSA_OTA_TRACK_ARM_NATIVE_PASS 2")
-	quit()
+	return hits.size() == 2
 
 
 func _limb_bounds(shoulder: Node3D, camera: Camera3D) -> Rect2:
