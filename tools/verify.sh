@@ -863,6 +863,10 @@ run track-pocket-fold-framing.log "$godot" --headless --fixed-fps 60 --resolutio
   --script res://tests/track_pocket_fold_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_ATLAS_PASS 263' "$evidence/track-pocket-fold-framing.log"
 grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_FRAMING_PASS 2' "$evidence/track-pocket-fold-framing.log"
+run track-collar-lip-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/track_collar_lip_smoke.gd -- --framing-only
+grep -Fq 'GSA_OTA_TRACK_COLLAR_LIP_SCOPE [80,' "$evidence/track-collar-lip-framing.log"
+grep -Fxq 'GSA_OTA_TRACK_COLLAR_LIP_FRAMING_PASS 2' "$evidence/track-collar-lip-framing.log"
 run work-coat-fold-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/work_coat_blade_fold_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_ATLAS_PASS 572' "$evidence/work-coat-fold-framing.log"

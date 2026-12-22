@@ -2290,7 +2290,8 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var head_size := Vector3(head_profile.x, head_profile.y, 1.0)
 	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
 	var rim := Face.neck_rim(face_mesh.mesh)
-	var planes := _neck_join_surfaces(width, _head_pivot.position, head_size, rim)
+	var planes := _neck_join_surfaces(width, _head_pivot.position, head_size, rim,
+		not surveyor and outfit_id == "track jacket")
 	var neckline := _sampled_cloth_form(_body, collar, planes[0])
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
@@ -2299,10 +2300,10 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 
 
 func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
-		rim: Array[PackedVector3Array]) -> Array:
+		rim: Array[PackedVector3Array], track_collar := false) -> Array:
 	for prior in _neck_surfaces:
 		if (prior.width == width and prior.pivot == pivot and prior.size == head_size
-				and prior.rim == rim):
+				and prior.rim == rim and prior.track_collar == track_collar):
 			return prior.arrays
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -2311,13 +2312,41 @@ func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
 		Vector4(1.466, 0.067 * width, 0.058, 0.003),
 		Vector4(1.481, 0.060 * width, 0.052, 0.002),
 		Vector4(1.493, 0.054 * width, 0.047, 0.001)]
-	_append_profiles(surface, collar_rings, 10, PackedFloat32Array(), 3)
+	var relief := Callable(self, "_track_collar_lip") if track_collar else Callable()
+	_append_profiles(surface, collar_rings, 10, PackedFloat32Array(), 1 if track_collar else 3,
+		Vector3.ZERO, 0.0, PackedFloat32Array(), false, false, relief)
+	if track_collar:
+		_track_collar_top(surface, collar_rings[-1], Vector2(collar_rings[0].x, collar_rings[-1].x))
 	surface.index()
 	var arrays := [surface.commit_to_arrays(), _neck_bind_arrays(width, pivot, head_size, rim)]
 	if _neck_surfaces.size() >= NECK_SURFACE_LIMIT:
 		_neck_surfaces.pop_front()
-	_neck_surfaces.append({"width": width, "pivot": pivot, "size": head_size, "rim": rim, "arrays": arrays})
+	_neck_surfaces.append({"width": width, "pivot": pivot, "size": head_size, "rim": rim, "track_collar": track_collar, "arrays": arrays})
 	return arrays
+
+
+func _track_collar_lip(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
+	# Open the front of the rib-knit track collar without stretching the
+	# rest of the jacket or moving the neck seam and its skinning.
+	var front := smoothstep(0.25, 0.88, -sin(angle))
+	var upper := smoothstep(0.56, 1.0, inverse_lerp(bounds.x, bounds.y, point.y))
+	return point - Vector3.UP * (0.011 * front * upper)
+
+
+# Match the original cap UVs and winding. Close the lowered edge instead of
+# leaving the flat stock lid floating over the front collar opening.
+func _track_collar_top(surface: SurfaceTool, ring: Vector4, bounds: Vector2) -> void:
+	var center := Vector3(0, ring.x, ring.w)
+	for side in 10:
+		var a := TAU * side / 10
+		var b := TAU * (side + 1) / 10
+		var left := _track_collar_lip(_vertex(ring, a), a, bounds)
+		var right := _track_collar_lip(_vertex(ring, b), b, bounds)
+		var normal := (right - center).cross(left - center).normalized()
+		for point in [center, left, right]:
+			surface.set_normal(normal)
+			surface.set_uv(Vector2(0.50, 0.05))
+			surface.add_vertex(point)
 
 
 func _neck_bind_arrays(width: float, pivot: Vector3, head_size: Vector3,
