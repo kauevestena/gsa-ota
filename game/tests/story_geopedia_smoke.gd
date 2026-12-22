@@ -8,6 +8,7 @@ const HelenaCatalog = preload("res://campaign/geodesy_fm_original.json")
 const DmiCatalog = preload("res://campaign/geopedia_dmi_zupt.json")
 const RackCatalog = preload("res://campaign/mount_revision_reference.json")
 const Hist03Voices = preload("res://campaign/hist03_original_voices.json")
+const Hist03Briefing = preload("res://campaign/hist03_original_briefing.json")
 const OrlaCatalog = preload("res://campaign/orla_tropica_radio.json")
 const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 
@@ -17,6 +18,7 @@ var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
 var _drainage_brief_only := "--drainage-brief-only" in OS.get_cmdline_user_args()
 var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
 var _boresight_only := "--boresight-only" in OS.get_cmdline_user_args()
+var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
@@ -224,6 +226,8 @@ func _run() -> void:
 		args.remove_at(args.find("--preview-only"))
 	if _boresight_only:
 		args.remove_at(args.find("--boresight-only"))
+	if _sidewalk_summary_only:
+		args.remove_at(args.find("--sidewalk-summary-only"))
 	if _navigation_only:
 		args.remove_at(args.find("--navigation-only"))
 	if _drainage_brief_only:
@@ -256,6 +260,14 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _sidewalk_summary_only:
+		if not await _focus_by_keyboard("Previous"):
+			return
+		for topic in 8:
+			await _key(KEY_ENTER)
+		if await _check_original_sidewalk_summary(panel, files, dirs):
+			quit()
 		return
 	if _navigation_only:
 		if not await _focus_by_keyboard("Next"):
@@ -1216,6 +1228,54 @@ func _check(panel: Node, title: String, one: String, two: String, three := "", f
 		await RenderingServer.frame_post_draw
 		if root.get_texture().get_image().save_png(capture.path_join(title.validate_filename() + ".png")) != OK:
 			return _fail("Could not capture Geopédia panel")
+	return true
+
+
+func _check_original_sidewalk_summary(panel: VBoxContainer, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	var button := panel.get_node("RelatedArticle") as Button
+	var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+	var saved := Hist03Briefing.data as Dictionary
+	if saved.mission != "HIST-03" or saved.scope != "original_localized_briefing_only" \
+			or saved.original_revision != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4":
+		return _fail("Sidewalk briefing provenance changed")
+	for locale in ["en-US", "pt-BR"]:
+		var pt: bool = locale == "pt-BR"
+		var voice: String = Hist03Voices.data.beats[0].text[locale]
+		var second: String = Hist03Voices.data.beats[1].text[locale]
+		var earned: String = Hist03Voices.data.beats[4].text[locale]
+		var title := "HIST-03 · Calçada acessível" if pt else "HIST-03 · Accessible sidewalk"
+		if not await _check(panel, title, voice, second, "", "", false):
+			return false
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return false
+		await _key(KEY_ENTER)
+		var receipt: Dictionary = saved.locales[locale]
+		if not await _check(panel, receipt.title, receipt.summary, receipt.summary, "", "", false):
+			return false
+		var note: String = panel.get_node("Note").text
+		var body: String = panel.get_node("Example").text + panel.get_node("Explanation").text
+		if body != receipt.summary or body.contains(earned) \
+				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
+				or panel.get_node("Heading").text != "Geopédia · 20/27" \
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
+				or not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
+			return _fail("Sidewalk summary must fit and leave the delivery gate untouched")
+		if not capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var expected := "sidewalk-summary-pt.png" if pt else "sidewalk-summary-en.png"
+			if root.get_texture().get_image().save_png(capture.path_join(expected)) != OK:
+				return _fail("Could not preserve the localized Sidewalk receipt")
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return false
+		await _key(KEY_ENTER)
+		if not await _check(panel, title, voice, second, "", "", false):
+			return false
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+		return _fail("Reading the Sidewalk summary writes player files")
+	print("GSA_OTA_HIST03_ORIGINAL_LOCAL_SUMMARY_PASS 2")
 	return true
 
 
