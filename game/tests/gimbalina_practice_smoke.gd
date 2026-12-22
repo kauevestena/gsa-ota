@@ -38,6 +38,16 @@ func _run() -> void:
 	var example_label := card.get_node("Example") as Label
 	if not _expect("70 to 40" in example_label.text and "0.25 s" in example_label.text, "Corn boundary not displayed"):
 		return
+	var subtitle := card.get_node("Subtitle") as Label
+	var toggle := card.get_node("SubtitleToggle") as Button
+	if not _expect(not subtitle.visible and await _focus(toggle), "Subtitle must be optional and reachable"):
+		return
+	_key(KEY_ENTER)
+	await process_frame
+	if not _expect(subtitle.visible and subtitle.text.ends_with(Practice.VOICE.data.cue.text["en-US"])
+			and "read-only" in subtitle.text and "70 to 40" in example_label.text
+			and root.get_visible_rect().encloses(subtitle.get_global_rect()), "Original subtitle changed the corn example"):
+		return
 	for pair: Array in [["Options/Retreat", "5 consecutive seconds"], ["Options/Office", "unharmed at 0 stress"],
 			["Language", "volta ilesa"]]:
 		if not _expect(await _focus(card.get_node(pair[0])), "Control not reachable: " + pair[0]):
@@ -48,11 +58,19 @@ func _run() -> void:
 			return
 	if not _expect(root.get_visible_rect().encloses(card.get_global_rect()), "Portuguese text overflowed"):
 		return
+	if not _expect(subtitle.visible and subtitle.text.ends_with(Practice.VOICE.data.cue.text["pt-BR"])
+			and "somente leitura" in subtitle.text and await _focus(toggle), "Localized original subtitle missing"):
+		return
+	_key(KEY_ENTER)
+	await process_frame
+	if not _expect(not subtitle.visible and "volta ilesa" in example_label.text, "Hiding subtitle changed Office practice"):
+		return
 	_key(KEY_ESCAPE)
 	await scene_changed
 	if not _expect(current_scene.scene_file_path == Practice.BACK and DirAccess.get_files_at("user://") == before, "Changed save or return route"):
 		return
 	print("GSA_OTA_GIMBALINA_PRACTICE_KEYBOARD_PASS 21")
+	print("GSA_OTA_GIMBALINA_ORIGINAL_SUBTITLE_PASS 2")
 	quit()
 
 

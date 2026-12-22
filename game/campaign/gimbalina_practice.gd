@@ -2,6 +2,8 @@ extends Control
 ## Prepared examples, entirely separate from live Scout and Park Sprint.
 const State = preload("res://science/gimbalina_recovery.gd")
 const SOURCE := "res://campaign/gimbalina_recovery_cases.json"
+const RECOVERY = preload("res://campaign/gimbalina_recovery_cases.json")
+const VOICE = preload("res://campaign/gimbalina_voice.json")
 const BACK := "res://campaign/story_briefing.tscn"
 const EN := [
 	"Gimbalina recovery practice", "Corn", "Safe retreat", "Office recovery", "Português", "Back to Story",
@@ -21,6 +23,7 @@ const PT := [
 ]
 
 var _portuguese := false
+var _show_subtitle := false
 var _section := 0
 var _results: Dictionary = {}
 @onready var _content := $Center/Content
@@ -53,11 +56,12 @@ static func replay(suite: Dictionary) -> Dictionary:
 
 func _ready() -> void:
 	_portuguese = TranslationServer.get_locale().begins_with("pt")
-	var suite: Variant = JSON.parse_string(FileAccess.get_file_as_string(SOURCE))
+	var suite: Variant = RECOVERY.data
 	if suite is Dictionary:
 		_results = replay(suite)
 	for i in 3:
 		_content.get_node("Options").get_child(i).pressed.connect(_choose.bind(i))
+	_content.get_node("SubtitleToggle").pressed.connect(_toggle_subtitle)
 	_content.get_node("Language").pressed.connect(_language)
 	_content.get_node("Back").pressed.connect(_leave)
 	_content.get_node("Options/Corn").grab_focus()
@@ -66,6 +70,11 @@ func _ready() -> void:
 
 func _choose(value: int) -> void:
 	_section = value
+	_render()
+
+
+func _toggle_subtitle() -> void:
+	_show_subtitle = not _show_subtitle
 	_render()
 
 
@@ -101,6 +110,15 @@ func _render() -> void:
 			2:
 				text = copy[9] % [steps[row[1]].stress, steps[row[1]].retreat_count]
 	_content.get_node("Example").text = text
+	var subtitle := _content.get_node("Subtitle") as Label
+	var toggle := _content.get_node("SubtitleToggle") as Button
+	subtitle.visible = _show_subtitle
+	if _portuguese:
+		toggle.text = "Ocultar legenda original" if _show_subtitle else "Ler legenda original"
+		subtitle.text = "Roteiro original após o milho (somente leitura)\nGimbalina: " + VOICE.data.cue.text["pt-BR"]
+	else:
+		toggle.text = "Hide original subtitle" if _show_subtitle else "Read original subtitle"
+		subtitle.text = "Original script after a corn treat (read-only)\nGimbalina: " + VOICE.data.cue.text["en-US"]
 
 
 func _unhandled_input(event: InputEvent) -> void:

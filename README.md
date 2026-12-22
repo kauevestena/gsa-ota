@@ -68,7 +68,7 @@ From **Story briefing**, choose **Browse projection cards**. Previous and Next c
 
 ### Gimbalina recovery practice
 
-In **Story briefing**, choose **Gimbalina recovery**. The corn, safe retreat, and Office examples use the original prepared rules. Switch to **Português** for the Portuguese reference. Nothing is saved and the practice does not change Scout or Park Sprint.
+In **Story briefing**, choose **Gimbalina recovery**. The corn, safe retreat, and Office examples use the original prepared rules. Select **Read original subtitle** to read [Gimbalina’s original reaction after a corn treat](https://github.com/kauevestena/gsa-spec/blob/9ef41b30436ba28278b02d07e44d73d0a7bff18a/fixtures/gimbalina-voice/0.1.0/cue.json). Switch to **Português** to read it in Portuguese. Nothing is saved and the practice does not change Scout or Park Sprint.
 
 ### Gimbalina’s Park Sprint preview
 
