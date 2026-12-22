@@ -87,6 +87,9 @@ run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PRIVACY_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_ORIGINAL_LEVER_RETURN_PASS 2" "$evidence/geopedia.log"
+printf '%s  %s\n' b3878372cfc22b75c7429c0260446a24c6d878443ab56ae4c2651d25ed9ba53d "$root/game/campaign/geopedia_lever_arm.json" | sha256sum -c -
+printf '%s  %s\n' 20adc01d408dce1817bf0d6aa43dab73ba646b52784f0d7afa87c0e35eddb958 "$root/game/campaign/original_test_track_cue.json" | sha256sum -c -
 printf '%s  %s\n' b97bcf56db2a6bc5feb28ff341a0032261a006efabf7b989edf5a50142a1a101 "$root/game/campaign/geopedia_exposure.json" | sha256sum -c -
 printf '%s  %s\n' dba64bb10b40d67adbf40b00e17f33da8b9ce39d5427238149c56d8aeb995c7d "$root/game/campaign/original_radio_locales.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_ORIGINAL_RADIO_LOCALES_PASS 6' "$evidence/geopedia.log"
