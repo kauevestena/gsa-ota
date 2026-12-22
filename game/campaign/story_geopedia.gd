@@ -94,6 +94,18 @@ const FLEET_TOPIC := 18
 const EXPOSURE_TOPIC := 21
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
+const LIDAR_PREVIEW_TOPIC := 25
+const LIDAR_PREVIEW = preload("res://campaign/original_lidar_preview_diagnostic.json")
+const LIDAR_PREVIEW_TITLE := ["LiDAR: what the city preview counts", "LiDAR: o que a prévia da cidade conta"]
+const LIDAR_PREVIEW_RATES := ["Nominal / scheduled primary rays per second", "Raios primários nominais / programados por segundo"]
+const LIDAR_PREVIEW_LIMIT := [
+	"The display keeps up to %s preview points. Hiding the cloud pauses updates to that display buffer, not acquisition. Its existing points stay in the buffer.",
+	"A tela conserva até %s pontos da prévia. Ocultar a nuvem pausa a atualização do buffer de exibição, não a aquisição. Os pontos já presentes são mantidos.",
+]
+const LIDAR_PREVIEW_NOTE := [
+	"Van example: the preview selects 8 of 32 channels. These counts do not measure coverage, accepted returns, storage limits or FPS.",
+	"Exemplo da van: a prévia escolhe 8 de 32 canais. As contagens não medem cobertura, retornos aceitos, limite de armazenamento nem FPS.",
+]
 const WORKSHOP_VOICES = preload("res://campaign/original_workshop_cues.json")
 const FIELD_DISPATCH = preload("res://campaign/original_field_dispatch.json")
 const ACTIVITY_ARCHIVE_LABELS := [
@@ -320,6 +332,7 @@ const STRINGS := [
 		["", "", ""], # Original lever-arm reference.
 		["", "", ""], # Original workshop dialogue.
 		["", "", ""], # Original field activity dispatch.
+		["", "", ""], # Original LiDAR preview diagnostic.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -375,6 +388,7 @@ const STRINGS := [
 		["", "", ""], # Original lever-arm reference.
 		["", "", ""], # Original workshop dialogue.
 		["", "", ""], # Original field activity dispatch.
+		["", "", ""], # Original LiDAR preview diagnostic.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -443,11 +457,16 @@ func _toggle_related_article() -> void:
 		_present()
 
 
+func _preview_count(value: int) -> String:
+	var digits := str(value)
+	return digits.insert(digits.length() - 3, "," if _language == 0 else ".")
+
+
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
 	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
 	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
-		or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns)
+		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	_panel.add_theme_constant_override("separation", 2 if gnss_reading else (8 if compact else 12))
 	var pages: Array = STRINGS[_language]
@@ -490,6 +509,14 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == LIDAR_PREVIEW_TOPIC:
+		title = LIDAR_PREVIEW_TITLE[_language]
+		var lines := PackedStringArray([LIDAR_PREVIEW_RATES[_language]])
+		for profile: Dictionary in LIDAR_PREVIEW.data.profiles:
+			lines.append("%s L%d: %s / %s" % [String(profile.platform).capitalize(), int(profile.grade),
+				_preview_count(int(profile.nominal_primary_rays_s)), _preview_count(int(profile.scheduled_preview_primary_rays_s))])
+		example = "\n".join(lines)
+		explanation = LIDAR_PREVIEW_LIMIT[_language] % _preview_count(int(LIDAR_PREVIEW.data.display_capacity_points))
 	elif _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var is_field := _topic == FIELD_DISPATCH_TOPIC
@@ -617,6 +644,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
+	if _topic == LIDAR_PREVIEW_TOPIC:
+		_panel.get_node("Note").text = LIDAR_PREVIEW_NOTE[_language]
 	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
 		_panel.get_node("Note").text = ACTIVITY_ARCHIVE_NOTES[int(_topic == FIELD_DISPATCH_TOPIC)][_language]
 	if _topic == LEVER_ARM_TOPIC:

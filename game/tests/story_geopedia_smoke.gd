@@ -13,11 +13,12 @@ const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
+var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
 	var receipt: Dictionary = preload("res://campaign/original_field_dispatch.json").data if is_field 		else preload("res://campaign/original_workshop_cues.json").data
-	var heading := "Geopédia · %d/25" % (25 if is_field else 24)
+	var heading := "Geopédia · %d/26" % (25 if is_field else 24)
 	var ids := ["act_timetrial_dispatch", "act_landmark_occupy"] if is_field 		else ["act_workshop_arcade_assist", "act_workshop_technical_tune"]
 	var speakers := ["radio_dispatch", "dona_clara"] if is_field else ["eng_arnaldo", "eng_arnaldo"]
 	if receipt.cues.size() != 2:
@@ -48,12 +49,51 @@ func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArr
 	return true
 
 
+func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	var receipt: Dictionary = preload("res://campaign/original_lidar_preview_diagnostic.json").data
+	if receipt.scope != "original_city_display_preview_not_scientific_acquisition" \
+			or int(receipt.display_capacity_points) != 18000 or receipt.profiles.size() != 3:
+		_fail("Missing the original read-only technical tablet diagnostic")
+		return false
+	for pt: bool in [false, true]:
+		var sep := "." if pt else ","
+		var title := "LiDAR: o que a prévia da cidade conta" if pt else "LiDAR: what the city preview counts"
+		var example := "Kombi L4: 1%s000 / 1%s000\nPickup L5: 8%s000 / 4%s000\nVan L6: 16%s000 / 4%s000" % [sep, sep, sep, sep, sep, sep]
+		var cap := "18%s000" % sep
+		var separation := "não a aquisição" if pt else "not acquisition"
+		if not await _check(panel, title, example, cap, separation, "", false):
+			return false
+		var note := panel.get_node("Note") as Label
+		if panel.get_node("Heading").text != "Geopédia · 26/26" or not note.text.contains("FPS") \
+				or not note.text.contains("8 de 32" if pt else "8 of 32") \
+				or not root.get_visible_rect().grow(-8).encloses(note.get_global_rect()) \
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
+				or panel.get_node("RelatedArticle").visible or files != DirAccess.get_files_at("user://") \
+				or dirs != DirAccess.get_directories_at("user://"):
+			_fail("The read-only preview diagnostic has exposed controls, changed files, or clipped text")
+			return false
+		var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+		if _preview_only and not capture.is_empty():
+			if DisplayServer.get_name() == "headless":
+				return _fail("Native archive screenshots need a renderer")
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(capture.path_join("lidar-preview-" + ("pt" if pt else "en") + ".png")) != OK:
+				return _fail("Could not capture the preview diagnostic")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	print("GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2")
+	return true
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if _preview_only:
+		args.remove_at(args.find("--preview-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -83,7 +123,15 @@ func _run() -> void:
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
 		return
-	# The last five archives are reachable through ordinary keyboard wrapping.
+	# The last archives are reachable through ordinary keyboard wrapping.
+	if not await _focus_by_keyboard("Previous"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check_lidar_preview(panel, files, dirs):
+		return
+	if _preview_only:
+		quit()
+		return
 	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
@@ -114,7 +162,7 @@ func _run() -> void:
 				article.unit_effect[locale], article.model_limit[locale], "", false):
 			return
 		var note := panel.get_node("Note") as Label
-		if "Geopédia · 23/25" != panel.get_node("Heading").text or not track.cue.text[locale] in note.text \
+		if "Geopédia · 23/26" != panel.get_node("Heading").text or not track.cue.text[locale] in note.text \
 				or not root.get_visible_rect().encloses(note.get_global_rect()) \
 				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
 				or panel.get_node("RelatedArticle").visible or files != DirAccess.get_files_at("user://"):
@@ -136,7 +184,7 @@ func _run() -> void:
 		if not await _check(panel, article.title[locale], article.example[locale],
 				article.unit_effect[locale], article.model_limit[locale], "", false):
 			return
-		if panel.get_node("Heading").text != "Geopédia · 22/25" or panel.get_node("Forecast").visible \
+		if panel.get_node("Heading").text != "Geopédia · 22/26" or panel.get_node("Forecast").visible \
 				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
 			_fail("Exposure reference disclosed controls or did not fit")
 			return
@@ -169,7 +217,7 @@ func _run() -> void:
 				row.unit_effect[locale], row.model_limit[locale], "", false):
 			return
 		var note: String = panel.get_node("Note").text
-		if panel.get_node("Heading").text != "Geopédia · 21/25" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
+		if panel.get_node("Heading").text != "Geopédia · 21/26" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
 				or demo.raw_source_changes != 0 or files != DirAccess.get_files_at("user://") \
 				or dirs != DirAccess.get_directories_at("user://") or panel.get_node("Forecast").visible \
 				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
@@ -191,6 +239,7 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _key(KEY_ENTER) # Step through the new final archive before wrapping.
 	if not await _check(panel, "São Datum Local Frame & Map Projections", "[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		return
 	if not await _focus_by_keyboard("Back"):
@@ -274,7 +323,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/25":
+	if panel.get_node("Heading").text != "Geopédia · 6/26":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -335,6 +384,7 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
+	await _key(KEY_ENTER) # Skip the LiDAR preview reference on this reverse route.
 	if not await _check(panel, exposure.article.title["pt-BR"], exposure.article.example["pt-BR"],
 			exposure.article.model_limit["pt-BR"], "", "", false):
 		return
@@ -364,7 +414,7 @@ func _run() -> void:
 		if body != "\n".join(lines) or body.contains(sidewalk_archive.beats[4].text[locale]) \
 				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
 				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Note").get_global_rect()) \
-				or panel.get_node("Heading").text != "Geopédia · 20/25" \
+				or panel.get_node("Heading").text != "Geopédia · 20/26" \
 				or panel.get_node("Forecast").visible or result.visible:
 			_fail("Original sidewalk briefing must fit without exposing its earned delivery or controls")
 			return
@@ -378,7 +428,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 19/25" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 19/26" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must remain the nineteenth read-only page")
 		return
 	if not await _tabs_to("Language", 2):
