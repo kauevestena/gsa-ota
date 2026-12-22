@@ -21,6 +21,7 @@ const FINALE_BRIEFING := "res://campaign/hist_11_reference_briefing.tscn"
 const FINALE_CARD = preload("res://campaign/hist11_original_briefing.json")
 const FINALE_PAD := "res://campaign/hist_11_pad_practice.tscn"
 const FinalePad = preload("res://campaign/hist_11_pad_practice.gd")
+const WORKS_CARD = preload("res://campaign/hist10_original_briefing.json")
 const WORKS_PRACTICE := "res://campaign/hist_10_works_practice.tscn"
 const Works = preload("res://campaign/hist_10_works_practice.gd")
 const FieldPad = preload("res://campaign/hist_10_works_transfer.gd")
@@ -58,7 +59,8 @@ func _run() -> void:
 	if not await _wait_for(BRIEFING):
 		_fail("Title keyboard route did not open the briefing")
 		return
-	if "--bus-reference-only" in OS.get_cmdline_user_args() or "--finale-locale-only" in OS.get_cmdline_user_args():
+	if "--bus-reference-only" in OS.get_cmdline_user_args() or "--finale-locale-only" in OS.get_cmdline_user_args() \
+			or "--works-locale-only" in OS.get_cmdline_user_args():
 		for stop in 3:
 			await _tap(KEY_TAB)
 		if root.gui_get_focus_owner().name != "RegionalNotes":
@@ -70,6 +72,9 @@ func _run() -> void:
 			return
 		if "--finale-locale-only" in OS.get_cmdline_user_args():
 			if await _verify_finale_briefing(KEY_ESCAPE):
+				quit()
+		elif "--works-locale-only" in OS.get_cmdline_user_args():
+			if await _verify_works_locales():
 				quit()
 		elif await _verify_bus_briefing(KEY_ESCAPE):
 			quit()
@@ -608,6 +613,60 @@ func _verify_viaduct_panel_lesson(close: Key) -> bool:
 	return true
 
 
+func _verify_works_locales() -> bool:
+	var files := DirAccess.get_files_at("user://")
+	var directories := DirAccess.get_directories_at("user://")
+	for i in 5:
+		await _tap(KEY_TAB)
+	if root.gui_get_focus_owner().name != "WorksPractice":
+		_fail("No keyboard route to Ghost Construction")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(WORKS_PRACTICE):
+		_fail("Could not open Ghost Construction with the keyboard")
+		return false
+	await _tap(KEY_TAB, true)
+	if root.gui_get_focus_owner().name != "BriefingCard":
+		_fail("The original briefing card is not reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for(Works.BRIEFING):
+		_fail("Could not open the original briefing card")
+		return false
+	var page := current_scene.get_node("Center/Content")
+	var button: Control = page.get_node("Language")
+	if not button.has_focus():
+		_fail("The original briefing language switch has no focus")
+		return false
+	for i in 3:
+		var locale := "pt-BR" if i == 1 else "en-US"
+		var original: Dictionary = WORKS_CARD.data.locales[locale]
+		if page.get_node("Heading").text != "HIST-10 · " + original.title or page.get_node("Summary").text != original.summary:
+			_fail("Ghost Construction did not retain the original localized briefing")
+			return false
+		for part: Control in page.get_children():
+			if not root.get_visible_rect().grow(-12).encloses(part.get_global_rect()):
+				_fail("Bilingual worksite briefing item off screen: " + str(part.name))
+				return false
+		var destination := OS.get_environment("GSA_OTA_WORKS_BRIEFING_REVIEW")
+		if i < 2 and not destination.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(destination.path_join(
+					"works-brief-" + ("en" if i == 0 else "pt") + ".png")) != OK:
+				_fail("Could not capture the original worksite language")
+				return false
+		if i < 2:
+			await _tap(KEY_ENTER)
+			await process_frame
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(WORKS_PRACTICE) or files != DirAccess.get_files_at("user://") \
+			or directories != DirAccess.get_directories_at("user://"):
+		_fail("Reading the worksite briefing modified campaign storage")
+		return false
+	print("GSA_OTA_HIST10_ORIGINAL_LOCAL_BRIEF_PASS 2")
+	return true
+
+
 func _verify_works_practice(close: Key) -> bool:
 	var source := FileAccess.get_file_as_string(Works.DATA)
 	var suite: Variant = JSON.parse_string(source)
@@ -640,7 +699,7 @@ func _verify_works_practice(close: Key) -> bool:
 		if not root.get_visible_rect().grow(-12).encloses(child.get_global_rect()):
 			_fail("Worksite practice item outside the viewport: " + str(child.name))
 			return false
-	if not page.get_node("Back").has_focus() or not page.get_node("Practice").text.contains("cannot start HIST-10") \
+	if not page.get_node("Footer/Back").has_focus() or not page.get_node("Practice").text.contains("cannot start HIST-10") \
 			or not page.get_node("Consequence").text.contains("opens van purchase, not ownership") \
 			or not page.get_node("Consequence").text.contains("60 global reputation") \
 			or not page.get_node("Consequence").text.contains("60,000 Coords base price"):
@@ -710,7 +769,7 @@ func _verify_works_practice(close: Key) -> bool:
 			root.get_texture().get_image().save_png(output.path_join("works-height-practice.png"))
 	await _tap(KEY_TAB)
 	await _tap(close)
-	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Back").has_focus():
+	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Footer/Back").has_focus():
 		_fail("Height checks did not return to Office Back")
 		return false
 	print("GSA_OTA_PORT_WORKS_HEIGHT_PRACTICE_PASS")
@@ -725,7 +784,7 @@ func _verify_works_practice(close: Key) -> bool:
 		_fail("Field-pad countdown, layout, or evidence is incorrect")
 		return false
 	await _tap(close)
-	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Back").has_focus():
+	if not await _wait_for(WORKS_PRACTICE) or not current_scene.get_node("Center/Content/Footer/Back").has_focus():
 		_fail("Field-pad practice did not return to Office Back")
 		return false
 	print("GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13")

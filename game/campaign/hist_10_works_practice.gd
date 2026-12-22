@@ -1,6 +1,7 @@
 extends Control
 ## The original, prepared Office reference. This scene does not start a job.
 
+const BRIEFING := "res://campaign/hist_10_reference_briefing.tscn"
 const DATA := "res://campaign/hist_10_works_inputs.json"
 const FIELD_PAD := "res://campaign/hist_10_works_transfer.tscn"
 const HEIGHTS := "res://campaign/hist_10_works_height_practice.tscn"
@@ -19,10 +20,11 @@ var _cases := {}
 
 
 func _ready() -> void:
-	_page.get_node("Back").pressed.connect(_leave)
+	_page.get_node("Footer/Back").pressed.connect(_leave)
+	_page.get_node("Footer/BriefingCard").pressed.connect(func() -> void: get_tree().change_scene_to_file(BRIEFING))
 	_page.get_node("HeightChecks").pressed.connect(_open_heights)
 	_page.get_node("FieldPad").pressed.connect(func() -> void: get_tree().change_scene_to_file(FIELD_PAD))
-	_page.get_node("Back").grab_focus()
+	_page.get_node("Footer/Back").grab_focus()
 	var file := FileAccess.open(DATA, FileAccess.READ)
 	var data: Variant = null if file == null else JSON.parse_string(file.get_as_text())
 	if data is Dictionary and data.get("side_order") == SIDE_IDS and data.get("cases") is Array:
