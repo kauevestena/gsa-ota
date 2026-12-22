@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -266,7 +266,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 				_block(img, x, edge - 1, 1, 1, shade)
 				_block(img, x, edge, 1, 96 - edge, underlayer)
 		3:
-			_track_jacket(img, base)
+			_track_jacket(img, base, track_pocket_loft)
 		4:
 			_bound_quilt(img, base)
 	if surveyor:
@@ -621,7 +621,7 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 	_block(img, x, y, w, 2, thread)
 
 
-static func _track_jacket(img: Image, base: Color) -> void:
+static func _track_jacket(img: Image, base: Color, pocket_loft: bool) -> void:
 	# Split the aged nylon into shoulder and chest panels. Both chevrons
 	# meet at shoulder height on the side seams to avoid a broken band.
 	# Large warm panel against deep petrol nylon reads even in street shade.
@@ -665,6 +665,25 @@ static func _track_jacket(img: Image, base: Color) -> void:
 		_block(img, 80 + slope, y, 2, 1, binding)
 		_block(img, 64 - slope, y, 1, 1, base.lightened(0.18))
 		_block(img, 79 + slope, y, 1, 1, base.lightened(0.18))
+	if pocket_loft:
+		# The hand openings are folds in the nylon, not a pair of
+		# straight stripes. Keep the openings and shade their soft edges.
+		for y in range(61, 81):
+			var t := clampf(float(y - 64) / 12.0, 0.0, 1.0)
+			var fade := smoothstep(61.0, 67.0, y) * (1.0 - smoothstep(75.0, 80.0, y))
+			var opening := 10.5 + 5.0 * t
+			for x in range(49, 96):
+				# Keep each existing welt and its stitched edge intact.
+				var stitch := floori(float(y - 64) * 0.43)
+				if y >= 64 and y < 77 and ((x >= 62 - stitch and x <= 64 - stitch)
+						or (x >= 79 + stitch and x <= 81 + stitch)):
+					continue
+				var distance := absf(float(x) + 0.5 - 72.0) - opening
+				var lip := smoothstep(-5.8, -3.1, distance) * (1.0 - smoothstep(-2.0, -0.6, distance))
+				var inset := smoothstep(-1.3, 0.3, distance) * (1.0 - smoothstep(2.0, 4.2, distance))
+				var cloth := img.get_pixel(x, y)
+				img.set_pixel(x, y, cloth.lightened(0.12 * lip * fade).darkened(0.26 * inset * fade))
+
 
 
 static func _commuter_shell(img: Image, base: Color) -> void:
