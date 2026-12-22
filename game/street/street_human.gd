@@ -2741,9 +2741,9 @@ func _dock_knit_arrays(matte_cuff := true) -> Array:
 		Color("#64636f"), Color("#615f6b")])
 	if matte_cuff:
 		# A low-contrast folded cuff reads as knit rather than a shiny band.
-		tones[1] = Color("#505866")
-		tones[2] = Color("#626b7a")
-		tones[3] = Color("#59616f")
+		tones[1] = Color("#51637d")
+		tones[2] = Color("#6e8f9a")
+		tones[3] = Color("#526276")
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in rings.size() - 1:
