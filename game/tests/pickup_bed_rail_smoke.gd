@@ -20,6 +20,46 @@ func _run() -> void:
 	await super()
 
 
+func _street() -> void:
+	if current_scene != null and current_scene.scene_file_path == "res://street/street.tscn":
+		await _retire_review_audio(false)
+	await super()
+
+
+func _before_review_leaves_street() -> void:
+	_prior = null
+	await _retire_review_audio(true)
+
+
+func _retire_review_audio(after_drive: bool) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	# Let the native renderer's Dummy mixer catch up with the fixed-tick
+	# capture before freeing the two Street scenes. Do this only after
+	# recording each camera view and with movement keys already released.
+	var walker := current_scene.get_node("Walker")
+	var footsteps := walker._footsteps as AudioStreamPlayer3D
+	if footsteps != null:
+		var deadline := Time.get_ticks_msec() + 800
+		while footsteps.playing and Time.get_ticks_msec() < deadline:
+			OS.delay_msec(4)
+			await process_frame
+		if footsteps.playing:
+			_fail("The final walking playback did not retire before the next Street scene.")
+			return
+	var drive_audio := current_scene.get_node("VehicleAudio")
+	drive_audio.set_process(false)
+	for sound: AudioStreamPlayer in drive_audio.find_children("*", "AudioStreamPlayer", true, false):
+		sound.stop()
+	var grace := maxi(60, ceili(AudioServer.get_output_latency() * 2000.0))
+	var deadline := Time.get_ticks_msec() + grace
+	while Time.get_ticks_msec() < deadline:
+		OS.delay_msec(4)
+		await process_frame
+	if after_drive:
+		print("GSA_OTA_PICKUP_BED_RAIL_MIX_RETIRED_PASS")
+
+
 func _capture(label: String, minimum_width: float, center := PARKING) -> bool:
 	if not await super(label, minimum_width, center):
 		return false
