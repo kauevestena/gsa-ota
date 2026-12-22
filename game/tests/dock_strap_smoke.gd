@@ -6,6 +6,7 @@ const Wardrobe = preload("res://street/street_wardrobe.gd")
 const VIEW := Vector2i(960, 540)
 const ROUTE := [[KEY_D, 59], [KEY_W, 241], [0, 96], [KEY_A, 143], [KEY_W, 274], [0, 1024]]
 var _census := "--census-only" in OS.get_cmdline_user_args()
+var _raster_diagnostics := 0
 
 
 func _run() -> void:
@@ -25,8 +26,8 @@ func _run() -> void:
 	var camera := root.get_camera_3d()
 	if torso == null or model.outfit_id != "dock worker" or camera == null:
 		return _fail("The original dock worker or walking camera is missing")
-	var live := torso.get_active_material(0) as StandardMaterial3D
-	if live == null or live.albedo_texture == null:
+	var live := torso.material_override as StandardMaterial3D
+	if live == null or live.albedo_texture == null or torso.get_active_material(0) != live:
 		return _fail("Live apron texture is missing")
 	var base := Wardrobe.cloth_tone(model.jacket, 2, false)
 	var old_pixels := Painter._paint_torso(base, 2, false, false)
@@ -91,7 +92,7 @@ func _run() -> void:
 			_key(key, false)
 		if accepted:
 			break
-	torso.set_surface_override_material(0, null)
+	torso.material_override = live
 	RenderingServer.render_loop_enabled = true
 	unload_current_scene()
 	for i in 4:
@@ -106,14 +107,17 @@ func _run() -> void:
 
 func _draw_compare(mesh: MeshInstance3D, live: StandardMaterial3D, stock: StandardMaterial3D,
 		crop: Rect2i, label: String, tick: int) -> bool:
-	mesh.set_surface_override_material(0, stock)
+	mesh.material_override = stock
 	var a := _pixels()
-	mesh.set_surface_override_material(0, live)
+	mesh.material_override = live
 	var b := _pixels()
-	mesh.set_surface_override_material(0, stock)
+	mesh.material_override = stock
 	var aa := _pixels()
-	mesh.set_surface_override_material(0, live)
+	mesh.material_override = live
 	if a.is_empty() or a.size() != b.size() or a != aa:
+		if _raster_diagnostics < 12:
+			_raster_diagnostics += 1
+			print("GSA_OTA_DOCK_STRAP_REPEAT ", JSON.stringify([tick, label, a.size(), b.size(), a == aa]))
 		return false
 	var count := 0
 	var outside := 0
@@ -125,6 +129,9 @@ func _draw_compare(mesh: MeshInstance3D, live: StandardMaterial3D, stock: Standa
 			outside += 1
 		if delta >= 4:
 			count += 1
+	if _raster_diagnostics < 12:
+		_raster_diagnostics += 1
+		print("GSA_OTA_DOCK_STRAP_COMPARE ", JSON.stringify([tick, label, count, outside, str(crop)]))
 	if outside > 0:
 		printerr("Apron texture changed unrelated pixels: ", outside)
 		return false
