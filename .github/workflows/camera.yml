@@ -411,6 +411,23 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_SCOPE_PASS 30' evidence/compact-exhaust-render.log
           grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_NATIVE_PASS 2' evidence/compact-exhaust-render.log
+      - name: Verify the track resident’s gaze in a normal turnaround
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/track_return_gaze_smoke.gd 2>&1 | tee evidence/track-return-gaze.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/track-return-gaze.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_NATIVE_PASS 2' evidence/track-return-gaze.log
       - name: Verify the moving sedan's rear window seal from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
