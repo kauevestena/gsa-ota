@@ -49,10 +49,41 @@ func _run() -> void:
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
 		return
-	# The final reference is reachable as Previous from the first card.
+	# The last two archives are reachable through ordinary keyboard wrapping.
 	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
+	var exposure: Dictionary = preload("res://campaign/geopedia_exposure.json").data
+	if exposure.id != "geopedia.exposure_blur" or exposure.scope != "original_reference_not_mission_gate":
+		_fail("Expected the original exposure reference")
+		return
+	for locale: String in ["en-US", "pt-BR"]:
+		var article: Dictionary = exposure.article
+		if not await _check(panel, article.title[locale], article.example[locale],
+				article.unit_effect[locale], article.model_limit[locale], "", false):
+			return
+		if panel.get_node("Heading").text != "Geopédia · 22/22" or panel.get_node("Forecast").visible \
+				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
+			_fail("Exposure reference disclosed controls or did not fit")
+			return
+		var example: Dictionary = exposure.teaching_example
+		var note: String = panel.get_node("Note").text
+		for row: Dictionary in example.cases:
+			var blur := float(example.fx_px) * float(example.exposure_s) * float(row.eastward_mps) / float(example.forward_range_m)
+			var shown := "%.2f px" % blur
+			if locale == "pt-BR":
+				shown = shown.replace(".", ",")
+			if not note.contains(shown) or not note.contains("%d m/s" % row.eastward_mps) \
+					or not is_equal_approx(blur, row.expected_blur_px):
+				_fail("The fixed-exposure example changed")
+				return
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("Previous"):
+		return
+	await _key(KEY_ENTER)
+	print("GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2")
 	var privacy: Dictionary = preload("res://campaign/geopedia_privacy.json").data
 	if privacy.id != "geopedia.privacy" or privacy.scope != "original_reference_not_mission_gate":
 		_fail("Expected the original read-only privacy reference")
@@ -64,7 +95,7 @@ func _run() -> void:
 				row.unit_effect[locale], row.model_limit[locale], "", false):
 			return
 		var note: String = panel.get_node("Note").text
-		if panel.get_node("Heading").text != "Geopédia · 21/21" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
+		if panel.get_node("Heading").text != "Geopédia · 21/22" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
 				or demo.raw_source_changes != 0 or files != DirAccess.get_files_at("user://") \
 				or dirs != DirAccess.get_directories_at("user://") or panel.get_node("Forecast").visible \
 				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
@@ -81,6 +112,7 @@ func _run() -> void:
 		await _key(KEY_ENTER)
 	if not await _focus_by_keyboard("Next"):
 		return
+	await _key(KEY_ENTER)
 	await _key(KEY_ENTER)
 	if not await _check(panel, "São Datum Local Frame & Map Projections", "[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		return
@@ -165,7 +197,7 @@ func _run() -> void:
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
 			"shorter exposure", "rain alone does not"):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 6/21":
+	if panel.get_node("Heading").text != "Geopédia · 6/22":
 		_fail("Drainage rain reference should remain the sixth topic")
 		return
 	if not await _tabs_to("Language", 1):
@@ -223,6 +255,10 @@ func _run() -> void:
 	if not await _check(panel, "Frame Local de São Datum e Projeções", "[100.0, 200.0, 12.5]", "nem fuso UTM real"):
 		return
 	await _key(KEY_ENTER)
+	if not await _check(panel, exposure.article.title["pt-BR"], exposure.article.example["pt-BR"],
+			exposure.article.model_limit["pt-BR"], "", "", false):
+		return
+	await _key(KEY_ENTER)
 	if not await _check(panel, privacy.article.title["pt-BR"], privacy.article.example["pt-BR"],
 			privacy.article.model_limit["pt-BR"], "", "", false):
 		return
@@ -248,7 +284,7 @@ func _run() -> void:
 		if body != "\n".join(lines) or body.contains(sidewalk_archive.beats[4].text[locale]) \
 				or not note.contains("Não inicia o HIST-03" if pt else "does not start HIST-03") \
 				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("Note").get_global_rect()) \
-				or panel.get_node("Heading").text != "Geopédia · 20/21" \
+				or panel.get_node("Heading").text != "Geopédia · 20/22" \
 				or panel.get_node("Forecast").visible or result.visible:
 			_fail("Original sidewalk briefing must fit without exposing its earned delivery or controls")
 			return
@@ -262,7 +298,7 @@ func _run() -> void:
 	if not await _check(panel, "Catálogo original da frota", "Amarelo geodésico (padrão)",
 			"Cacarejo (45 Coords)", "Preços de referência", "não se compra nem se equipa", false):
 		return
-	if panel.get_node("Heading").text != "Geopédia · 19/21" or panel.get_node("Forecast").visible or result.visible:
+	if panel.get_node("Heading").text != "Geopédia · 19/22" or panel.get_node("Forecast").visible or result.visible:
 		_fail("The fleet catalog must remain the nineteenth read-only page")
 		return
 	if not await _tabs_to("Language", 2):

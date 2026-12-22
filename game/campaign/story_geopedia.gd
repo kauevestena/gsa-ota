@@ -85,6 +85,12 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const EXPOSURE_TOPIC := 21
+const EXPOSURE_ARCHIVE = preload("res://campaign/geopedia_exposure.json")
+const EXPOSURE_NOTE := [
+	"Shared facade example: 3.20 px at 30 m/s and 0.32 px at 3 m/s with 1/125 s exposure. The 2 px check applies only to this fixture.",
+	"Exemplo de fachada: 3,20 px a 30 m/s e 0,32 px a 3 m/s com exposição de 1/125 s. O limite de 2 px vale só neste exemplo.",
+]
 const PRIVACY_TOPIC := 20
 const PRIVACY_ARCHIVE = preload("res://campaign/geopedia_privacy.json")
 const PRIVACY_NOTE := [
@@ -268,6 +274,7 @@ const STRINGS := [
 			"Original reference prices only. Nothing to buy or equip here. Paints, stickers and horns do not change survey results."],
 		["HIST-03 · Accessible sidewalk", "", ""],
 		["", "", ""], # Original privacy reference.
+		["", "", ""], # Original exposure reference.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -319,6 +326,7 @@ const STRINGS := [
 			"Preços de referência. Aqui não se compra nem se equipa nada. Pinturas, adesivos e buzinas não alteram o levantamento."],
 		["HIST-03 · Calçada acessível", "", ""],
 		["", "", ""], # Original privacy reference.
+		["", "", ""], # Original exposure reference.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -429,6 +437,12 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == EXPOSURE_TOPIC:
+		var exposure_locale: String = NEWS_LANGUAGES[_language]
+		var exposure: Dictionary = EXPOSURE_ARCHIVE.data.article
+		title = exposure.title[exposure_locale]
+		example = exposure.example[exposure_locale]
+		explanation = "%s\n\n%s" % [exposure.unit_effect[exposure_locale], exposure.model_limit[exposure_locale]]
 	elif _topic == PRIVACY_TOPIC:
 		var privacy_locale: String = NEWS_LANGUAGES[_language]
 		var privacy: Dictionary = PRIVACY_ARCHIVE.data.article
@@ -524,6 +538,8 @@ func _present() -> void:
 	_panel.get_node("Navigation/Language").text = labels[2]
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
+	if _topic == EXPOSURE_TOPIC:
+		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == PRIVACY_TOPIC:
 		_panel.get_node("Note").text = PRIVACY_NOTE[_language]
 	if _topic == ORLA_TOPIC:
