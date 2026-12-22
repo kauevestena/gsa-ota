@@ -424,6 +424,31 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/parked-van-satin-$side-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/parked-van-satin-$side-after.png"
           done
+      - name: Compare the parked pickup bed rails from the walking and chase cameras
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --verbose --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/pickup_bed_rail_smoke.gd -- --short-review \
+            2>&1 | tee evidence/pickup-rail-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pickup-rail-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PICKUP_BED_RAIL_NATIVE_PASS 2' evidence/pickup-rail-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_BED_RAIL_MIX_RETIRED_PASS' evidence/pickup-rail-render.log
+          grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' evidence/pickup-rail-render.log
+          for view in walk chase; do
+            test -s "$GSA_OTA_STREET_CAPTURE/pickup-rail-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/pickup-rail-$view-after.png"
+          done
       - name: Verify the moving sedan grille in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

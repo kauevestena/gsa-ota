@@ -135,12 +135,18 @@ func _run() -> void:
 	print("Depot pickup drive %.3f m, minimum lane gap %.3f m, final car transform %s." %
 		[_distance_m, _minimum_lane_gap, car.global_transform])
 	physics_frame.disconnect(clearance_sample)
+	await _before_review_leaves_street()
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	if not _output.is_empty():
 		await RenderingServer.frame_post_draw
 	print("GSA_OTA_DEPOT_PICKUP_PASS")
 	quit()
+
+
+# Variants that exercise live audio may retire it while Street is still owned.
+func _before_review_leaves_street() -> void:
+	pass
 
 
 func _verify_pickup_wipers(pickup: StaticBody3D) -> bool:
