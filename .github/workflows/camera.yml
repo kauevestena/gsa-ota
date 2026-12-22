@@ -402,6 +402,23 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_SEDAN_GRILLE_LOUVERS_NATIVE_PASS 2' evidence/sedan-grille-louvers-render.log
+      - name: Verify the compact's passive rear reflectors in sun and shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/compact_bumper_reflectors_smoke.gd 2>&1 | tee evidence/compact-bumper-reflectors-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/compact-bumper-reflectors-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_NATIVE_PASS 2' evidence/compact-bumper-reflectors-render.log
       - name: Verify the track resident’s arm swing from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

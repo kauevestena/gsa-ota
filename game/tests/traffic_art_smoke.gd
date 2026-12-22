@@ -16,7 +16,8 @@ const SEDAN_FRONT_WIPER_TRIANGLES := 8
 const SEDAN_REAR_PRESS_RETURN_TRIANGLES := 4
 const SEDAN_GRILLE_LOUVER_TRIANGLES := 12
 const HATCH_EXHAUST_TRIANGLES := 30
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES,
+const HATCH_REFLECTOR_TRIANGLES := 4
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES,
 	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
@@ -1687,24 +1688,30 @@ func _verify_hatch_rear_apron(body: MeshInstance3D) -> bool:
 	var positions := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var triangles := 0
+	var inserts := 0
 	var returns := Vector2i.ZERO
 	for start in range(0, indices.size(), 3):
 		var inside := true
+		var reflector := true
 		var tip := Vector3.ZERO
 		for j in 3:
 			var v := positions[indices[start + j]]
 			if absf(v.x) > 0.757 or v.y < -0.158 or v.y > -0.037 or v.z < 1.721 or v.z > 1.849:
 				inside = false
 				break
+			reflector = reflector and absf(v.x) >= 0.40 and absf(v.x) <= 0.54 \
+				and v.y >= -0.127 and v.y <= -0.081 and v.z >= 1.838 and v.z <= 1.845
 			if v.z < 1.740:
 				tip = v
-		if inside:
+		if inside and reflector:
+			inserts += 1
+		elif inside:
 			triangles += 1
 			if tip.x < -0.73:
 				returns.x += 1
 			elif tip.x > 0.73:
 				returns.y += 1
-	if triangles != 4 or returns != Vector2i.ONE or indices.size() != SHELL_TRIANGLES[0] * 3:
+	if triangles != 4 or inserts != HATCH_REFLECTOR_TRIANGLES or returns != Vector2i.ONE or indices.size() != SHELL_TRIANGLES[0] * 3:
 		return _fail("Compact rear apron must retain its two corners within the exact hatch shell budget.")
 	print("GSA_OTA_HATCH_REAR_APRON_PASS")
 	return true

@@ -42,6 +42,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 			_taxi_flank_marks(panel[0], panel[1])
 		_taxi_mark_panels.clear()
 	if style == Style.HATCHBACK:
+		_compact_bumper_reflectors()
 		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
@@ -67,6 +68,19 @@ func _sedan_grille_louvers() -> void:
 		_tinted_quad([Vector3(-span - 0.004, low, BASE_Z), Vector3(span + 0.004, low, BASE_Z),
 			Vector3(span, middle, TIPS_Z), Vector3(-span, middle, TIPS_Z)],
 			lip, Vector3(0, -0.55, -1.0))
+
+
+# Two passive amber-red inserts follow the molded bumper's slope.
+# These are part of the opaque shell, not lamps or emissive material.
+func _compact_bumper_reflectors() -> void:
+	for side: float in [-1, 1]:
+		var low := Color("#682c29")
+		var lip := Color("#ae5950")
+		_tinted_quad([Vector3(side * 0.401, -0.126, 1.844),
+			Vector3(side * 0.535, -0.126, 1.844),
+			Vector3(side * 0.524, -0.082, 1.839),
+			Vector3(side * 0.414, -0.082, 1.839)],
+			PackedColorArray([low, low, lip, lip]), Vector3.BACK)
 
 
 # Small original rolled steel outlet under the apron, behind the bumper's
