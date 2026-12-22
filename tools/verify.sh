@@ -256,6 +256,8 @@ grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_BRIEF_PASS 8' "$evidence/story-briefing.log"
 
 
 grep -Fxq GSA_OTA_HIST05_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
+grep -Fxq 'GSA_OTA_HIST05_ORIGINAL_LOCAL_BRIEF_PASS 2' "$evidence/story-briefing.log"
+printf '%s  %s\n' e9ea315b7d87a818f7a6131e24c02c992dce5279140b19e6ec43ad4dd5e8f4cf "$root/game/campaign/hist05_original_briefing.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
