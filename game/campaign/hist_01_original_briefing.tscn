@@ -36,6 +36,12 @@ theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
 theme_override_font_sizes/font_size = 17
 autowrap_mode = 3
 
+[node name="Summary" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 3
+
 [node name="Proposal" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
