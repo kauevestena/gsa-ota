@@ -1232,7 +1232,7 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 					swept_side = maxf(swept_side, point.y)
 				elif point.x > 0.025:
 					opposite_side = maxf(opposite_side, point.y)
-			shaped = summit.x < -0.012 and high.y >= 0.254 and high.y < 0.265 and \
+			shaped = summit.x < -0.012 and high.y >= 0.242 and high.y < 0.253 and \
 				swept_side - opposite_side > 0.015 and silver.get_luminance() > 0.42 and \
 				front_temple > 0.141 and front_temple < 0.171
 			if shaped:
