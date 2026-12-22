@@ -294,6 +294,16 @@ const PARALLAX_TEXT := [
 ]
 # Original HIST-02 teaching case only; no game clock, save, or live weather API.
 const RAIN_TOPIC := 5
+const HIST02_VOICES = preload("res://campaign/hist02_original_voices.json")
+const HIST02_TITLE := ["Lost storm drains: original briefing", "Bueiros Perdidos: briefing original"]
+const HIST02_TOGGLE := [
+	["Read the original briefing", "Back to the example clock"],
+	["Ler o briefing original", "Voltar ao relógio do exemplo"],
+]
+const HIST02_NOTE := [
+	"Dialogue only. “Afternoon” is the original wording; in the clock example, rain starts three hours after acceptance. No mission starts here.",
+	"Apenas diálogo. “Tarde” é a fala original; no exemplo do relógio, a chuva começa três horas depois do aceite. Nenhuma missão é iniciada.",
+]
 const LESSON_ACCEPTED := 22 * 3600
 const LESSON_ONSET := LESSON_ACCEPTED + int(Rain.DELAY_GAME_SECONDS)
 const LESSON_DUE := LESSON_ACCEPTED + 6 * 3600
@@ -433,6 +443,7 @@ const STRINGS := [
 var _topic := 0
 var _language := 0
 var _forecast_step := -1
+var _hist02_briefing := false
 var _timing_article := false
 var _drift_article := false
 var _navigation_map_article := false
@@ -475,7 +486,10 @@ func _toggle_language() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == RACK_TOPIC and not _dmi_article:
+	if _topic == RAIN_TOPIC:
+		_hist02_briefing = not _hist02_briefing
+		_present()
+	elif _topic == RACK_TOPIC and not _dmi_article:
 		_bench_article = not _bench_article
 		_present()
 	elif _topic == COVERAGE_TOPIC:
@@ -509,7 +523,8 @@ func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
 	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
 	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
-		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns)
+		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) \
+		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	_panel.add_theme_constant_override("separation", 2 if gnss_reading else (8 if compact else 12))
 	var pages: Array = STRINGS[_language]
@@ -588,6 +603,15 @@ func _present() -> void:
 		title = privacy.title[privacy_locale]
 		example = privacy.example[privacy_locale]
 		explanation = "%s\n\n%s" % [privacy.unit_effect[privacy_locale], privacy.model_limit[privacy_locale]]
+	elif _topic == RAIN_TOPIC and _hist02_briefing:
+		var language: String = NEWS_LANGUAGES[_language]
+		var quotes: Array[String] = []
+		for beat: Dictionary in HIST02_VOICES.data.beats:
+			if beat.previewable and HIST03_SPEAKERS.has(beat.speaker_id):
+				quotes.append("%s: %s" % [HIST03_SPEAKERS[beat.speaker_id][_language], beat.text[language]])
+		title = HIST02_TITLE[_language]
+		example = "\n".join(quotes.slice(0, 2))
+		explanation = "\n".join(quotes.slice(2))
 	elif _topic == HIST03_VOICES_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -725,9 +749,13 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
+	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or (_topic == RACK_TOPIC and not _dmi_article) or (_topic == HELENA_TOPIC and not _helena_archive)
-	if _topic == RACK_TOPIC:
+	if _topic == RAIN_TOPIC:
+		related.text = HIST02_TOGGLE[_language][int(_hist02_briefing)]
+		if _hist02_briefing:
+			_panel.get_node("Note").text = HIST02_NOTE[_language]
+	elif _topic == RACK_TOPIC:
 		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
 	elif _topic == COVERAGE_TOPIC:
 		related.text = LIDAR_BUTTON[_language][int(_lidar_article)]
@@ -755,6 +783,10 @@ func _present() -> void:
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == RAIN_TOPIC and _hist02_briefing:
+		forecast.hide()
+		result.hide()
+		return
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
 	if _topic == COVERAGE_TOPIC:

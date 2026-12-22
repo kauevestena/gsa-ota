@@ -109,4 +109,6 @@ In **Story → Avenue Traffic Signs**, choose **Read original dialogue** to read
 
 From **Story briefing → Read Geopédia → Camera mount history**, choose **Read DMI and zero-velocity article**. The [original bilingual reference](https://github.com/kauevestena/gsa-spec/blob/8c360b327918d65c30bf0da68dbd4a8d31b2cb48/fixtures/geopedia-dmi-zupt/0.1.0/catalog.json) distinguishes wheel-speed observation from a sensor-confirmed stop. Reading it never records a stop, changes tunnel rules, or approves a survey.
 
+From **Rain and Camera Exposure**, **Read the original briefing** shows three [original bilingual storm-drain cues](https://github.com/kauevestena/gsa-spec/blob/ce6029dbe6cf89b38a48686592e7a643f8b880b0/fixtures/hist-02-original-voices/0.1.0/catalog.json). The gated Office correction and delivery are not previews, and the example clock resumes at the same step.
+
 In the original navigation map reading, **Read how the estimate starts** opens the [shared original startup example](https://github.com/kauevestena/gsa-spec/blob/d1ced6a5fb94e9698e5e394b20a51bccc763395d/specs/original-navigation-initialization.md). It shows why the estimate needs a current heading and two observed GNSS positions, including the 1.00/1.01 s boundary. Reading it starts no sensors and changes no saves or RTK timing.
