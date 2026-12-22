@@ -135,6 +135,10 @@ printf '%s  %s\n' 225f8f60d5870197e4725250c6bf28d37378bd946a21392804d1da8af0a3c7
 printf '%s  %s\n' 7c120f3cfa7a97c95d7802a2c214f69491c8bc7e949b6a4bbf124ab886b818c4 \
   "$root/game/campaign/geopedia_dmi_zupt.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"
+run sidewalk-summary.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
+  --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --sidewalk-summary-only
+grep -Fxq 'GSA_OTA_HIST03_ORIGINAL_LOCAL_SUMMARY_PASS 2' "$evidence/sidewalk-summary.log"
+printf '%s  %s\n' 7abb3446452de1215d78d14b587538fa8a0016bf53c0a03fd91f5249dafa2aa9 "$root/game/campaign/hist03_original_briefing.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_HIST03_ORIGINAL_BRIEF_PASS 8" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"

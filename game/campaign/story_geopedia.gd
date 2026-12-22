@@ -181,6 +181,11 @@ const PRIVACY_NOTE := [
 ]
 const HIST03_VOICES_TOPIC := 19
 const HIST03_VOICES = preload("res://campaign/hist03_original_voices.json")
+const HIST03_BRIEFING = preload("res://campaign/hist03_original_briefing.json")
+const HIST03_SUMMARY_TOGGLE := [
+	["Original contract summary", "Back to original dialogue"],
+	["Resumo original do contrato", "Voltar ao diálogo original"],
+]
 const HIST03_NOTE := [
 	"Original briefing only. This does not start HIST-03, disclose checkpoint locations, or unlock anything.",
 	"Apenas briefing original. Não inicia o HIST-03, revela pontos de checagem nem desbloqueia nada.",
@@ -452,6 +457,7 @@ var _topic := 0
 var _language := 0
 var _forecast_step := -1
 var _hist02_briefing := false
+var _hist03_summary := false
 var _timing_article := false
 var _drift_article := false
 var _navigation_map_article := false
@@ -517,6 +523,9 @@ func _toggle_related_article() -> void:
 	elif _topic == ORLA_TOPIC:
 		_local_radio_open = not _local_radio_open
 		_present()
+	elif _topic == HIST03_VOICES_TOPIC:
+		_hist03_summary = not _hist03_summary
+		_present()
 	elif _topic == NEWS_TOPIC:
 		_dispatch_archive = not _dispatch_archive
 		_present()
@@ -534,7 +543,9 @@ func _present() -> void:
 		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) \
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
-	_panel.add_theme_constant_override("separation", 2 if gnss_reading else (8 if compact else 12))
+	# Make space for the Sidewalk summary button without shrinking the dialogue.
+	var spacing := 6 if _topic == HIST03_VOICES_TOPIC else (2 if gnss_reading else (8 if compact else 12))
+	_panel.add_theme_constant_override("separation", spacing)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
 	var row: Array = STRINGS[_language][_topic]
@@ -626,6 +637,11 @@ func _present() -> void:
 		title = HIST02_TITLE[_language]
 		example = "\n".join(quotes.slice(0, 2))
 		explanation = "\n".join(quotes.slice(2))
+	elif _topic == HIST03_VOICES_TOPIC and _hist03_summary:
+		var receipt: Dictionary = HIST03_BRIEFING.data.locales[NEWS_LANGUAGES[_language]]
+		title = receipt.title
+		example = receipt.summary
+		explanation = ""
 	elif _topic == HIST03_VOICES_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -796,6 +812,8 @@ func _present() -> void:
 	if _topic == RACK_TOPIC:
 		_panel.get_node("Note").text = BENCH_NOTE[_language] if _bench_article else (DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language])
 	if _topic == HIST03_VOICES_TOPIC:
+		related.show()
+		related.text = HIST03_SUMMARY_TOGGLE[_language][int(_hist03_summary)]
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
