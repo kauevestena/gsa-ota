@@ -12,6 +12,8 @@ func _run() -> void:
 	# The observation coroutine has returned, dropping its scene and render
 	# references. Leave the render callback before asking Godot to exit.
 	RenderingServer.render_loop_enabled = true
+	if accepted and not _framing:
+		accepted = await _finish_footstep_mix()
 	unload_current_scene()
 	for i in 4:
 		await process_frame
@@ -22,6 +24,31 @@ func _run() -> void:
 		return _fail("Both sleeves must read during the ordinary walking pass")
 	print("GSA_OTA_TRACK_ARM_FRAMING_PASS 2" if _framing else "GSA_OTA_TRACK_ARM_NATIVE_PASS 2")
 	quit.call_deferred(0)
+
+
+func _finish_footstep_mix() -> bool:
+	var walker = current_scene.get_node("Walker")
+	var footsteps = walker._footsteps
+	if footsteps == null:
+		printerr("The native walk did not initialize footsteps")
+		return false
+	# Fixed simulation frames can run faster than the Dummy audio clock.
+	# Let the last one-shot finish before destroying its owning player.
+	var until := Time.get_ticks_msec() + 800
+	while footsteps.playing and Time.get_ticks_msec() < until:
+		OS.delay_msec(4)
+		await process_frame
+	if footsteps.playing:
+		printerr("The final walk step did not finish mixing")
+		return false
+	# Give the mixer a full real-time buffer to retire the completed playback.
+	var grace_ms := maxi(40, ceili(AudioServer.get_output_latency() * 2000.0))
+	var idle_until := Time.get_ticks_msec() + grace_ms
+	while Time.get_ticks_msec() < idle_until:
+		OS.delay_msec(4)
+		await process_frame
+	print("GSA_OTA_TRACK_ARM_MIX_RETIRED_PASS")
+	return true
 
 
 func _observe_arms() -> bool:
