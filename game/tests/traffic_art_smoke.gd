@@ -605,12 +605,14 @@ func _verify_delivery_utility_tail() -> bool:
 	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var masks := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
+	var upper_amber := [0.0, 0.0]
+	var lower_amber := [1.0, 1.0]
 	var faces := [Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO, Vector2i.ZERO]
-	var amber := Color("#c7834e")
 	for i in range(0, indices.size(), 3):
 		var k := indices[i]
 		var braking := colors[k].a < 0.01
-		if not braking and colors[k] != amber:
+		if not braking and (absf(masks[k].y) != 0.25 or vertices[k].z < 1.6):
 			continue
 		var side := signf(vertices[k].x)
 		var normal := normals[k]
@@ -621,17 +623,29 @@ func _verify_delivery_utility_tail() -> bool:
 		for j in 3:
 			var at := indices[i + j]
 			var p := vertices[at]
+			var rgb := colors[at]
+			var expected_mask := Vector2(1.0, 0.0 if braking else side * 0.25)
+			var correct_tag := masks[at] == expected_mask and (rgb == Color("#a3463600") if braking else rgb.a == 1.0)
 			if signf(p.x) != side or absf(p.x) < 0.55 or p.z < 1.63 or p.z > 1.78 or \
-					p.y < lower - 0.0001 or p.y > upper + 0.0001 or colors[at] != colors[k] or \
+					p.y < lower - 0.0001 or p.y > upper + 0.0001 or not correct_tag or \
 					not uv[at].is_equal_approx(Glass.SOLID_UV) or not (rear or side_return):
 				body.free()
-				return _fail("The moving delivery van needs upright wrapping lamps, with brake tags only on its red lenses.")
+				return _fail("Invalid delivery lamp vertex: %s." % [[braking, side, p, masks[at], expected_mask, rgb, normal, uv[at], correct_tag]])
+			if not braking:
+				var flank := int(side > 0.0)
+				if absf(p.y - upper) < 0.0001:
+					upper_amber[flank] = maxf(upper_amber[flank], rgb.r)
+				else:
+					lower_amber[flank] = minf(lower_amber[flank], rgb.r)
 		var slot := (0 if braking else 2) + (0 if side < 0.0 else 1)
 		faces[slot] += Vector2i(1, 0) if rear else Vector2i(0, 1)
 	body.free()
 	for count: Vector2i in faces:
 		if count != Vector2i(2, 2):
 			return _fail("Expected rear and side lens quads at both cargo corners, in both colors.")
+	for flank in 2:
+		if upper_amber[flank] - lower_amber[flank] < 0.17:
+			return _fail("The molded amber lens needs its visible top-to-bottom tint on both corners.")
 	print("Delivery utility tail: both red and amber stacks wrap the cargo corners.")
 	print("GSA_OTA_DELIVERY_UTILITY_TAIL_PASS")
 	return true

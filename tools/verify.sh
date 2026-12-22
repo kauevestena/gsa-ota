@@ -464,7 +464,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 701904 57475' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 701904 57567' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
@@ -527,6 +527,10 @@ run compact-front-plate.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq 'GSA_OTA_COMPACT_FRONT_PLATE_SCOPE_PASS 2' "$evidence/compact-front-plate.log"
 run delivery-plate-pocket.log "$godot" --headless --path "$root/game" --script res://tests/delivery_plate_pocket_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 840 10' "$evidence/delivery-plate-pocket.log"
+run delivery-amber-scope.log "$godot" --headless --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_DELIVERY_AMBER_SCOPE_PASS 24' "$evidence/delivery-amber-scope.log"
+run delivery-amber-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DELIVERY_AMBER_FRAMING_PASS 2' "$evidence/delivery-amber-framing.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"
