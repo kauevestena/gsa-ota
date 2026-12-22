@@ -368,6 +368,10 @@ cmp "$root/game/street/torso_geometry.zst" "$runtime/torso_geometry.zst"
 run headwear-bank.log "$godot" --headless --fixed-fps 30 --path "$root/game" \
   --script "$root/tools/generate_headwear_samples.gd" -- "$runtime/headwear_samples.zst" --verify-producer
 cmp "$root/game/street/headwear_samples.zst" "$runtime/headwear_samples.zst"
+run player-cap-wash-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/player_cap_wash_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_MESH_SCOPE 72' "$evidence/player-cap-wash-framing.log"
+grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_FRAMING_PASS 2' "$evidence/player-cap-wash-framing.log"
 run silver-crown-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/silver_crown_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SILVER_CROWN_FRAMING_PASS 2' "$evidence/silver-crown-scope.log"
 run eye-bank.log "$godot" --headless --path "$root/game" \
