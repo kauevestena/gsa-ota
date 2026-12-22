@@ -138,6 +138,10 @@ grep -Fxq 'GSA_OTA_GEOPEDIA_DMI_ZUPT_PASS 2' "$evidence/geopedia.log"
 run imu-archive.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
   --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --imu-archive-only
 grep -Fxq 'GSA_OTA_GEOPEDIA_IMU_ARCHIVE_PASS 2' "$evidence/imu-archive.log"
+run rmse-archive.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
+  --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --rmse-archive-only
+grep -Fxq 'GSA_OTA_GEOPEDIA_RMSE_ARCHIVE_PASS 2' "$evidence/rmse-archive.log"
+printf '%s  %s\n' 6aa620ee8086709e68c7f9c114d9339833376e8101904963fac0ade25cbeee5d "$root/game/campaign/geopedia_rmse.json" | sha256sum -c -
 printf '%s  %s\n' a59214049b16cf75d3fd97c50306487a29b96cd0e06e0555079c8bca9848d168 "$root/game/campaign/geopedia_imu_ins.json" | sha256sum -c -
 run sidewalk-summary.log "$godot" --headless --fixed-fps 60 --path "$root/game" \
   --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --sidewalk-summary-only
