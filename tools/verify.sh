@@ -485,7 +485,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 701960 57590' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 701960 57578' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
@@ -503,6 +503,10 @@ run compact-rear-flank-framing.log "$godot" --headless --fixed-fps 60 --resoluti
   --script res://tests/compact_rear_flank_smoke.gd -- --census-only
 grep -Fq 'GSA_OTA_COMPACT_REAR_FLANK_SCOPE [12,12,' "$evidence/compact-rear-flank-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_REAR_FLANK_FRAMING_PASS 2' "$evidence/compact-rear-flank-framing.log"
+run compact-sill-blend-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/compact_sill_blend_smoke.gd -- --census-only
+grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [6,6,' "$evidence/compact-sill-blend-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_SILL_BLEND_FRAMING_PASS 2' "$evidence/compact-sill-blend-framing.log"
 run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_bumper_reflectors_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"
 run sedan-grille-louvers-scope.log "$godot" --headless --path "$root/game" --script res://tests/sedan_grille_louvers_smoke.gd -- --geometry-only

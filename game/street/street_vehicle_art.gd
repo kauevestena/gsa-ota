@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 701960
-const FLEET_BANK_PACKED_SIZE := 57590
-const FLEET_BANK_SHA256 := "9656257a8e02ec6fb90a0229968ebf8862774db4361ca224269d726d55939499"
+const FLEET_BANK_PACKED_SIZE := 57578
+const FLEET_BANK_SHA256 := "0d481ecdc01fc244541ced61e7acf7099709f1f9fe06232d1194cf3620d645eb"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -333,11 +333,12 @@ func _compact_sill(sections: PackedVector3Array) -> void:
 				_rocker_dust(upper[i], Color("#9d8b73")))
 			var top_b := _compact_lower_paint(upper[i + 1].z, _rocker_dust(upper[i + 1], _paint.darkened(0.11)),
 				_rocker_dust(upper[i + 1], Color("#9d8b73")))
-			var mid := top_a.lerp(top_b, 0.5)
-			_triangle(upper[i], upper[i + 1], lower[i + 1], mid, outward,
-				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, mid.darkened(0.27))
-			_triangle(lower[i + 1], lower[i], upper[i], mid.darkened(0.27), outward,
-				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, mid)
+			# Keep the same fold geometry. Both triangles inherit the
+			# neighboring paint station, so a diagonal does not cut the sill.
+			_triangle(upper[i], upper[i + 1], lower[i + 1], top_a, outward,
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_b.darkened(0.27), top_b)
+			_triangle(lower[i + 1], lower[i], upper[i], top_b.darkened(0.27), outward,
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_a, top_a.darkened(0.27))
 		floor_edges.append(lower)
 	for i in range(stations.size() - 1):
 		_quad(floor_edges[0][i], floor_edges[1][i], floor_edges[1][i + 1], floor_edges[0][i + 1],
@@ -702,7 +703,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, paint: Color, outward
 
 
 func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector3,
-		ta := Glass.SOLID_UV, tb := Glass.SOLID_UV, tc := Glass.SOLID_UV, third_tint := Color.TRANSPARENT) -> void:
+		ta := Glass.SOLID_UV, tb := Glass.SOLID_UV, tc := Glass.SOLID_UV,
+		third_tint := Color.TRANSPARENT, second_tint := Color.TRANSPARENT) -> void:
 	var normal := (c - a).cross(b - a)
 	if normal.length_squared() < 0.0000000001:
 		return
@@ -711,7 +713,8 @@ func _triangle(a: Vector3, b: Vector3, c: Vector3, paint: Color, outward: Vector
 	var vertices := [a, b, c]
 	var coords := [ta, tb, tc]
 	for point in ([0, 1, 2] if facing else [0, 2, 1]):
-		_surface.set_color(third_tint if point == 2 and third_tint.a > 0.0 else paint)
+		var tint := third_tint if point == 2 else (second_tint if point == 1 else Color.TRANSPARENT)
+		_surface.set_color(tint if tint.a > 0.0 else paint)
 		_surface.set_normal(normal)
 		_surface.set_uv(coords[point])
 		_surface.add_vertex(vertices[point])
