@@ -1401,6 +1401,7 @@ func _check_original_sidewalk_summary(panel: VBoxContainer, files: PackedStringA
 
 
 func _check_hist02_briefing(panel: VBoxContainer) -> bool:
+	const SUMMARY = preload("res://campaign/hist02_original_briefing.json")
 	const WITNESS = preload("res://campaign/hist02_original_voices.json")
 	var names := [["Engineer Arnaldo", "Dona Clara"], ["Engenheiro Arnaldo", "Dona Clara"]]
 	var files := DirAccess.get_files_at("user://")
@@ -1416,7 +1417,10 @@ func _check_hist02_briefing(panel: VBoxContainer) -> bool:
 		var expected: Array[String] = []
 		for i in 3:
 			expected.append("%s: %s" % [names[language][int(i == 1)], WITNESS.data.beats[i].text[locale]])
-		if visible_text != "\n".join(expected) or not card.text.begins_with(["Lost storm drains", "Bueiros Perdidos"][language]) \
+		var summary := panel.get_node("ContractSummary") as Label
+		if not summary.visible or summary.text != SUMMARY.data.locales[locale].summary \
+				or not root.get_visible_rect().grow(-12).encloses(summary.get_global_rect()) \
+				or visible_text != "\n".join(expected) or not card.text.begins_with(["Lost storm drains", "Bueiros Perdidos"][language]) \
 				or not note.text.contains(["three hours", "três horas"][language]) \
 				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible \
 				or not root.get_visible_rect().grow(-12).encloses(panel.get_node("RelatedArticle").get_global_rect()) \
@@ -1436,11 +1440,12 @@ func _check_hist02_briefing(panel: VBoxContainer) -> bool:
 	if not await _focus_by_keyboard("RelatedArticle"):
 		return false
 	await _key(KEY_ENTER)
-	if not panel.get_node("ForecastResult").visible \
+	if panel.get_node("ContractSummary").visible or not panel.get_node("ForecastResult").visible \
 			or not panel.get_node("ForecastResult").text.begins_with("00:59: Before rain"):
 		_fail("The original example clock must retain its selected instant")
 		return false
 	print("GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2")
+	print("GSA_OTA_HIST02_ORIGINAL_LOCAL_SUMMARY_PASS 2")
 	return true
 
 

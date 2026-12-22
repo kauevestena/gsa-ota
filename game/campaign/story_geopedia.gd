@@ -323,6 +323,7 @@ const PARALLAX_TEXT := [
 ]
 # Original HIST-02 teaching case only; no game clock, save, or live weather API.
 const RAIN_TOPIC := 5
+const HIST02_SUMMARY = preload("res://campaign/hist02_original_briefing.json")
 const HIST02_VOICES = preload("res://campaign/hist02_original_voices.json")
 const HIST02_TITLE := ["Lost storm drains: original briefing", "Bueiros Perdidos: briefing original"]
 const HIST02_TOGGLE := [
@@ -330,8 +331,8 @@ const HIST02_TOGGLE := [
 	["Ler o briefing original", "Voltar ao relógio do exemplo"],
 ]
 const HIST02_NOTE := [
-	"Dialogue only. “Afternoon” is the original wording; in the clock example, rain starts three hours after acceptance. No mission starts here.",
-	"Apenas diálogo. “Tarde” é a fala original; no exemplo do relógio, a chuva começa três horas depois do aceite. Nenhuma missão é iniciada.",
+	"Original briefing. “Afternoon” is the original wording; in the clock example, rain starts three hours after acceptance. No mission starts here.",
+	"Briefing original. “Tarde” é a fala original; no exemplo do relógio, a chuva começa três horas depois do aceite. Nenhuma missão é iniciada.",
 ]
 const LESSON_ACCEPTED := 22 * 3600
 const LESSON_ONSET := LESSON_ACCEPTED + int(Rain.DELAY_GAME_SECONDS)
@@ -564,13 +565,16 @@ func _preview_count(value: int) -> String:
 
 func _present() -> void:
 	# Keep the longer bilingual archive within the original keyboard viewport.
+	var original_drainage := _topic == RAIN_TOPIC and _hist02_briefing
+	var summary := _panel.get_node("ContractSummary") as Label
+	summary.visible = original_drainage
 	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
 	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
 		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) \
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if _topic == HIST03_VOICES_TOPIC else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if _topic == HIST03_VOICES_TOPIC or original_drainage else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -669,6 +673,7 @@ func _present() -> void:
 			if beat.previewable and HIST03_SPEAKERS.has(beat.speaker_id):
 				quotes.append("%s: %s" % [HIST03_SPEAKERS[beat.speaker_id][_language], beat.text[language]])
 		title = HIST02_TITLE[_language]
+		summary.text = HIST02_SUMMARY.data.locales[language].summary
 		example = "\n".join(quotes.slice(0, 2))
 		explanation = "\n".join(quotes.slice(2))
 	elif _topic == HIST03_VOICES_TOPIC and _hist03_summary:

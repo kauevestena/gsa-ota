@@ -1490,6 +1490,7 @@ jobs:
             -- "$PWD/shared-spec/fixtures/hist-01-image-coverage/0.1.0" --drainage-brief-only \
             2>&1 | tee evidence/hist02-brief-render.log
           grep -Fxq 'GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2' evidence/hist02-brief-render.log
+          grep -Fxq 'GSA_OTA_HIST02_ORIGINAL_LOCAL_SUMMARY_PASS 2' evidence/hist02-brief-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist02-brief-render.log; then
             exit 1
           fi

@@ -92,6 +92,8 @@ grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2' "$evidence/geopedia.log"
 printf '%s  %s\n' 163638dba6740f34e96c0a992d0add1b71e9f37adb82b8704dd83de7c490ee18 "$root/game/campaign/original_lidar_preview_diagnostic.json" | sha256sum -c -
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2' "$evidence/geopedia.log"
+grep -Fxq 'GSA_OTA_HIST02_ORIGINAL_LOCAL_SUMMARY_PASS 2' "$evidence/geopedia.log"
+printf '%s  %s\n' 6206deaed1a60ebb66e6856cd7bc8cd571af3aa6b11eb93645ca64ffa045f9af "$root/game/campaign/hist02_original_briefing.json" | sha256sum -c -
 printf '%s  %s\n' 0ba5d4a7d46dbea6583813977c88a475291cb3d72e20c8ada8bbfc9907ba5343 "$root/game/campaign/hist02_original_voices.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEOPEDIA_PRIVACY_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2" "$evidence/geopedia.log"
