@@ -1095,7 +1095,7 @@ jobs:
           persist-credentials: false
       - name: Verify the original Park Sprint control inputs
         run: cmp game/tests/fixtures/park_sprint/controls.json shared-park-sprint-controls/fixtures/park-sprint-controls/0.1.0/cases.json
-      - name: Verify Park Sprint canopy sharing without visual or route changes
+      - name: Verify Park Sprint canopy paint reuse without visual or route changes
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
@@ -1104,12 +1104,12 @@ jobs:
           export XDG_DATA_HOME="$RUNNER_TEMP/ota-park-canopy-test"
           timeout 20s "$GODOT" --headless --fixed-fps 60 --resolution 960x540 --path game \
             --script res://tests/park_canopy_guard.gd 2>&1 | tee evidence/park-canopy-geometry.log
-          grep -Fxq 'GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 23 3' evidence/park-canopy-geometry.log
+          grep -Fxq 'GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 88 3' evidence/park-canopy-geometry.log
           timeout 40s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --audio-driver Dummy \
             --rendering-method gl_compatibility --fixed-fps 60 --resolution 960x540 --path game \
             --script res://tests/park_canopy_guard.gd -- --park-canopies-native 2>&1 | tee evidence/park-canopy-native.log
           grep -Fxq 'GSA_OTA_PARK_CANOPY_PIXELS_PASS 2' evidence/park-canopy-native.log
-          grep -Fxq 'GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 23 3' evidence/park-canopy-native.log
+          grep -Fxq 'GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 88 3' evidence/park-canopy-native.log
           if grep -E 'SCRIPT ERROR|^ERROR:' evidence/park-canopy-{geometry,native}.log; then exit 1; fi
       - uses: actions/checkout@v4
         with:

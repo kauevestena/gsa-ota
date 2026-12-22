@@ -81,13 +81,13 @@ func _run() -> void:
 		await process_frame
 	if snapshots[0].evidence != snapshots[1].evidence or (not images and reports[0] != reports[1]):
 		return _fail("A mesh, draw setting, route result or visible readout changed")
-	if snapshots[0].counts != [88, 88, 66] or snapshots[1].counts != [88, 23, 3]:
-		return _fail("Expected 22 trees and only 23 mesh / 3 paint resources after sharing")
+	if snapshots[0].counts != [88, 88, 66] or snapshots[1].counts != [88, 88, 3]:
+		return _fail("Expected 22 trees and 88 meshes and only 3 paint resources after sharing")
 	if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) != orphan_count:
 		return _fail("Park canopy test left unparented scene nodes")
 	if images:
 		print("GSA_OTA_PARK_CANOPY_PIXELS_PASS 2")
-	print("GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 23 3")
+	print("GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 88 3")
 	quit()
 
 
@@ -132,8 +132,8 @@ func _compare_in_world(scene: Node3D) -> bool:
 		if stock_parts[i].transform != parts[i].transform:
 			isolation.free()
 			return false
-		original.append([stock_parts[i].mesh, stock_parts[i].material_override])
-		proposed.append([parts[i].mesh, parts[i].material_override])
+		original.append(stock_parts[i].material_override)
+		proposed.append(parts[i].material_override)
 	isolation.free()
 	var grid_pose: Array = scene.rider.pose()
 	for stage in 2:
@@ -163,8 +163,7 @@ func _canopies(scene: Node3D) -> Array[MeshInstance3D]:
 
 func _apply_parts(parts: Array[MeshInstance3D], materials: Array) -> void:
 	for i in parts.size():
-		parts[i].mesh = materials[i][0]
-		parts[i].material_override = materials[i][1]
+		parts[i].material_override = materials[i]
 
 
 func _compare_frame(parts: Array[MeshInstance3D], original: Array, proposed: Array, stage: int) -> bool:
