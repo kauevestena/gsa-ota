@@ -611,6 +611,29 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-previous.png"
             test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-current.png"
           done
+      - name: Compare the moving work coat’s rear folds with the normal camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/work_coat_blade_fold_smoke.gd \
+            2>&1 | tee evidence/work-coat-fold-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/work-coat-fold-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_ATLAS_PASS 572' evidence/work-coat-fold-render.log
+          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_NATIVE_PASS 2' evidence/work-coat-fold-render.log
+          for angle in rear oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-previous.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-current.png"
+          done
       - name: Compare the surveyor’s cap crown in sun and true shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
