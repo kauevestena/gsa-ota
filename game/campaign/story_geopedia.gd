@@ -66,6 +66,24 @@ const DRIFT_NOTE := [
 	"This is a reference. It does not change a GNSS fix or approve a survey.",
 	"Somente consulta. Não altera uma solução GNSS nem aprova o levantamento.",
 ]
+const ORIGINAL_NAV_MAP = preload("res://campaign/original_navigation_overlay.json")
+const NAV_MAP_BUTTON := [
+	["Read original navigation map", "Return to trajectory drift"],
+	["Ler sobre o mapa original", "Voltar à deriva da trajetória"],
+]
+const NAV_MAP_TITLE := ["Navigation: reading the original city map", "Navegação: leitura do mapa original da cidade"]
+const NAV_MAP_EXAMPLE := [
+	"The triangle is the vehicle; the diamond is the estimate. At %d Hz, an initialized %d s example retains %d positions from %s to %s s.",
+	"O triângulo é o veículo; o losango é a estimativa. A %d Hz, o exemplo de %d s já inicializado conserva %d posições de %s a %s s.",
+]
+const NAV_MAP_LIMIT := [
+	"Hiding the trail does not stop the sensors. Reloading clears the temporary trail, not saved observations.",
+	"Ocultar o traçado não desliga os sensores. Recarregar limpa o traçado temporário, não as observações salvas.",
+]
+const NAV_MAP_NOTE := [
+	"The East/North ±1σ axes are marginal model uncertainty, not a confidence ellipse or measured error.",
+	"Os eixos Leste/Norte de ±1σ são incertezas marginais do modelo, não uma elipse de confiança nem erro medido.",
+]
 const TIMING_REFERENCE = preload("res://campaign/geopedia_time_sync.json")
 const TIMING_BUTTON := [
 	["Read original article", "Show two-speed example"],
@@ -399,6 +417,7 @@ var _language := 0
 var _forecast_step := -1
 var _timing_article := false
 var _drift_article := false
+var _navigation_map_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _dmi_article := false
@@ -445,6 +464,7 @@ func _toggle_related_article() -> void:
 		_present()
 	elif _topic == TIMING_TOPIC:
 		_drift_article = not _drift_article
+		_navigation_map_article = false
 		_present()
 	elif _topic == HELENA_TOPIC and not _helena_archive:
 		_gnss_base = not _gnss_base
@@ -619,6 +639,15 @@ func _present() -> void:
 		title = lidar.title[lidar_locale]
 		example = lidar.example[lidar_locale]
 		explanation = "%s\n\n%s" % [lidar.unit_effect[lidar_locale], lidar.model_limit[lidar_locale]]
+	elif _topic == TIMING_TOPIC and _drift_article and _navigation_map_article:
+		var limits: Dictionary = ORIGINAL_NAV_MAP.data.limits
+		var example_trace: Dictionary = ORIGINAL_NAV_MAP.data.cases[0]
+		title = NAV_MAP_TITLE[_language]
+		example = NAV_MAP_EXAMPLE[_language] % [roundi(1000.0 / float(limits.trail_interval_ms)),
+			roundi(float(example_trace.physical_duration_ms) / 1000.0), int(example_trace.retained_points),
+			_rack_number(float(example_trace.first_retained_ms) / 1000.0, "%.1f"),
+			_rack_number(float(example_trace.last_retained_ms) / 1000.0, "%.1f")]
+		explanation = NAV_MAP_LIMIT[_language]
 	elif _topic == TIMING_TOPIC and _drift_article:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var drift: Dictionary = DRIFT_REFERENCE.data.article
@@ -658,7 +687,7 @@ func _present() -> void:
 	if _topic == MENTOR_TOPIC:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _drift_article:
-		_panel.get_node("Note").text = DRIFT_NOTE[_language]
+		_panel.get_node("Note").text = NAV_MAP_NOTE[_language] if _navigation_map_article else DRIFT_NOTE[_language]
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
@@ -705,8 +734,9 @@ func _present() -> void:
 		result.hide()
 		return
 	if _topic == TIMING_TOPIC:
-		forecast.visible = not _drift_article
-		forecast.text = TIMING_BUTTON[_language][int(_timing_article)]
+		forecast.visible = true
+		forecast.text = NAV_MAP_BUTTON[_language][int(_navigation_map_article)] if _drift_article \
+			else TIMING_BUTTON[_language][int(_timing_article)]
 		result.hide()
 		return
 	if _topic == HELENA_TOPIC:
@@ -865,7 +895,10 @@ func _forecast_advance() -> void:
 	elif _topic == NEWS_TOPIC:
 		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
 	elif _topic == TIMING_TOPIC:
-		_timing_article = not _timing_article
+		if _drift_article:
+			_navigation_map_article = not _navigation_map_article
+		else:
+			_timing_article = not _timing_article
 	elif _topic == HELENA_TOPIC:
 		_helena_archive = not _helena_archive
 	elif _topic == ORLA_TOPIC:
