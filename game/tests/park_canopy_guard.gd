@@ -31,13 +31,12 @@ func _run() -> void:
 	var fixture: Variant = JSON.parse_string(FileAccess.get_file_as_string(Fixture))
 	if not fixture is Dictionary or fixture.traces.size() != 2:
 		return _fail("Missing original Park route fixture")
+	var orphan_count := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
 	var snapshots: Array = []
 	var reports: Array = []
-	var canvas: Array = []
-	var no_trees: PackedByteArray
 	var images := OS.get_cmdline_user_args().has("--park-canopies-native")
 	var test_data := "user://park-canopies-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
-	for lane in range(3 if images else 2):
+	for lane in 2:
 		var scene: Node3D = Candidate.new() if lane == 1 else Stock.new()
 		var receipt_path := test_data.path_join(str(lane))
 		scene._records = Records.new(receipt_path)
@@ -45,19 +44,9 @@ func _run() -> void:
 		snapshots.append(_meshes(scene))
 		await physics_frame
 		if images:
-			var starting_frame := await _capture(scene)
-			await physics_frame
-			_key(KEY_W, true)
-			for i in 67:
-				await physics_frame
-			_key(KEY_W, false)
-			var moving_frame := await _capture(scene)
-			canvas.append([starting_frame, moving_frame])
-			if lane == 2:
-				for part in scene.get_children():
-					if part is MeshInstance3D and part.material_override.albedo_color in TREE_PAINTS:
-						part.hide()
-				no_trees = await _capture(scene)
+			if lane == 1 and not await _compare_in_world(scene):
+				scene.free()
+				return _fail("Park canopy render did not preserve the same view")
 			scene.free()
 			await process_frame
 			continue
@@ -94,14 +83,9 @@ func _run() -> void:
 		return _fail("A mesh, draw setting, route result or visible readout changed")
 	if snapshots[0].counts != [88, 88, 66] or snapshots[1].counts != [88, 23, 3]:
 		return _fail("Expected 22 trees and only 23 mesh / 3 paint resources after sharing")
+	if Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) != orphan_count:
+		return _fail("Park canopy test left unparented scene nodes")
 	if images:
-		for frame in 2:
-			if canvas[0][frame].size() != 960 * 540 * 4:
-				return _fail("Expected a 960×540 RGBA viewport")
-			if canvas[0][frame] != canvas[2][frame] or canvas[0][frame] != canvas[1][frame]:
-				return _fail("Stock repeat or candidate frame differed at stage " + str(frame))
-		if canvas[0][0] == canvas[0][1] or no_trees == canvas[2][1]:
-			return _fail("The tested camera did not move or could not see the trees")
 		print("GSA_OTA_PARK_CANOPY_PIXELS_PASS 2")
 	print("GSA_OTA_PARK_CANOPY_RESOURCES_PASS 88 23 3")
 	quit()
@@ -127,13 +111,99 @@ func _meshes(scene: Node3D) -> Dictionary:
 	return {"evidence": evidence, "counts": [tree_parts, meshes.size(), paints.size()]}
 
 
-func _capture(scene: Node3D) -> PackedByteArray:
-	scene.set_physics_process(false)
+func _compare_in_world(scene: Node3D) -> bool:
+	# Keep one world, camera, HUD and set of instances. Comparing separate
+	# worlds mixes resource reuse with GPU instance and shadow allocation.
+	var stock := Stock.new()
+	stock._records = scene._records
+	var isolation := SubViewport.new()
+	isolation.own_world_3d = true
+	isolation.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	root.add_child(isolation)
+	isolation.add_child(stock)
+	var stock_parts := _canopies(stock)
+	var parts := _canopies(scene)
+	if parts.size() != 88 or stock_parts.size() != parts.size():
+		isolation.free()
+		return false
+	var original: Array = []
+	var proposed: Array = []
+	for i in parts.size():
+		if stock_parts[i].transform != parts[i].transform:
+			isolation.free()
+			return false
+		original.append([stock_parts[i].mesh, stock_parts[i].material_override])
+		proposed.append([parts[i].mesh, parts[i].material_override])
+	isolation.free()
+	var grid_pose: Array = scene.rider.pose()
+	for stage in 2:
+		if stage == 1:
+			_key(KEY_W, true)
+			for tick in 67:
+				await physics_frame
+			_key(KEY_W, false)
+			if absf(scene.rider.pose()[0] - grid_pose[0]) < 0.25:
+				return false
+		var moving := scene.is_physics_processing()
+		scene.set_physics_process(false)
+		var match_result := await _compare_frame(parts, original, proposed, stage)
+		scene.set_physics_process(moving)
+		if not match_result:
+			return false
+	return true
+
+
+func _canopies(scene: Node3D) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	for node in scene.get_children():
+		if node is MeshInstance3D and node.material_override.albedo_color in TREE_PAINTS:
+			result.append(node)
+	return result
+
+
+func _apply_parts(parts: Array[MeshInstance3D], materials: Array) -> void:
+	for i in parts.size():
+		parts[i].mesh = materials[i][0]
+		parts[i].material_override = materials[i][1]
+
+
+func _compare_frame(parts: Array[MeshInstance3D], original: Array, proposed: Array, stage: int) -> bool:
+	_apply_parts(parts, original)
+	var a := await _capture()
+	_apply_parts(parts, proposed)
+	var b := await _capture()
+	_apply_parts(parts, original)
+	var repeat := await _capture()
+	for part in parts:
+		part.hide()
+	var hidden := await _capture()
+	for part in parts:
+		part.show()
+	_apply_parts(parts, proposed)
+	if a.size() != 960 * 540 * 4 or a.size() != b.size() or a.size() != repeat.size() or a.size() != hidden.size():
+		printerr("Unexpected Park viewport size at stage ", stage)
+		return false
+	print("GSA_OTA_PARK_CANOPY_FRAME ", stage, " AA=", _mismatch(a, repeat),
+		" AB=", _mismatch(a, b), " visible=", _mismatch(a, hidden))
+	return a == repeat and a == b and a != hidden
+
+
+func _mismatch(a: PackedByteArray, b: PackedByteArray) -> int:
+	if a == b:
+		return 0
+	var count := 0
+	for offset in range(0, a.size(), 4):
+		if a[offset] != b[offset] or a[offset + 1] != b[offset + 1] \
+				or a[offset + 2] != b[offset + 2] or a[offset + 3] != b[offset + 3]:
+			count += 1
+	return count
+
+
+func _capture() -> PackedByteArray:
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var frame := root.get_texture().get_image()
 	frame.convert(Image.FORMAT_RGBA8)
-	scene.set_physics_process(true)
 	return frame.get_data()
 
 
