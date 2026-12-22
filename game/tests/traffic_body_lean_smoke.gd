@@ -1,7 +1,8 @@
 extends SceneTree
 ## Review the moving hatchback at an existing road bend from the ordinary camera.
 
-const HATCH_SPRUNG_TRIANGLES := 512 + 16 + 30 + 4 # Mirrors, exhaust and passive reflectors follow the sprung body.
+const HATCH_FUEL_SEAM_TRIANGLES := 16
+const HATCH_SPRUNG_TRIANGLES := 512 + 16 + 30 + 4 + HATCH_FUEL_SEAM_TRIANGLES # The added seam follows the body, not its wheels.
 const HATCH_FIXED_TRIANGLES := 312
 const Ambient = preload("res://street/ambient_car.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")
