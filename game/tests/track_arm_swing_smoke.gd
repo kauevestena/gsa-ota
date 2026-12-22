@@ -98,7 +98,12 @@ func _run() -> void:
 			break
 	RenderingServer.render_loop_enabled = true
 	unload_current_scene()
-	await process_frame
+	# Finish the main-loop teardown after leaving the sampled physics frame.
+	# The renderer needs its own frame to release the animated skin instances.
+	for i in 4:
+		await process_frame
+	if not _framing:
+		await RenderingServer.frame_post_draw
 	if hits.size() != 2:
 		return _fail("Both sleeves must read during the ordinary walking pass")
 	print("GSA_OTA_TRACK_ARM_FRAMING_PASS 2" if _framing else "GSA_OTA_TRACK_ARM_NATIVE_PASS 2")
