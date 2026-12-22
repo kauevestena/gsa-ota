@@ -120,6 +120,20 @@ const MENTOR_NAMES := [
 ]
 const ORLA = preload("res://campaign/orla_tropica_radio.json")
 const ORLA_NEXT := ["Next program", "Próximo programa"]
+const LOCAL_RADIO = preload("res://campaign/original_radio_locales.json")
+const LOCAL_RADIO_NEXT := ["Next station", "Próxima estação"]
+const LOCAL_RADIO_TOGGLE := [
+	["Original radio subtitles", "Back to the waterfront program"],
+	["Legendas originais de rádio", "Voltar ao programa da Orla"],
+]
+const LOCAL_RADIO_NOTES := [
+	["Original localized subtitles, separate from Helena’s campaign broadcast. No audio or survey changes.",
+		"The host corrects the fictional caller. The 2 km line does not change RTK eligibility or dwell.",
+		"Original localized subtitles. Reading them does not recalibrate the camera or start a survey."],
+	["Legendas originais localizadas, separadas da transmissão da Professora Helena. Não alteram áudio nem levantamentos.",
+		"O locutor corrige o ouvinte fictício. A fala dos 2 km não altera a elegibilidade nem o tempo RTK.",
+		"Legendas originais localizadas. Ler não recalibra a câmera nem inicia um levantamento."],
+]
 const HISTORIC_MARKS = preload("res://campaign/historical_geodesy_reference.json")
 const MARKS_NOTE := [
 	"Read only. No occupation recorded or control certified.",
@@ -349,6 +363,8 @@ var _city_step := -1
 var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
+var _local_radio_open := false
+var _local_radio_station := 0
 
 
 func _ready() -> void:
@@ -384,6 +400,9 @@ func _toggle_related_article() -> void:
 		_present()
 	elif _topic == HELENA_TOPIC and not _helena_archive:
 		_gnss_base = not _gnss_base
+		_present()
+	elif _topic == ORLA_TOPIC:
+		_local_radio_open = not _local_radio_open
 		_present()
 	elif _topic == NEWS_TOPIC:
 		_dispatch_archive = not _dispatch_archive
@@ -495,10 +514,16 @@ func _present() -> void:
 		explanation = "%s\n\n%s" % [catalog.cues[1].text[locale], catalog.cues[2].text[locale]]
 	elif _topic == ORLA_TOPIC:
 		var radio_locale: String = NEWS_LANGUAGES[_language]
-		var title_card: Dictionary = ORLA.data.programs[_orla_program]
-		title = "%s · DJ Sol" % ORLA.data.station[radio_locale]
-		example = title_card.heading[radio_locale]
-		explanation = title_card.transcript[radio_locale]
+		if _local_radio_open:
+			var station: Dictionary = LOCAL_RADIO.data.stations[_local_radio_station]
+			title = station.label.text[radio_locale]
+			example = station.cues[0].text[radio_locale]
+			explanation = "%s\n\n%s" % [station.cues[1].text[radio_locale], station.cues[2].text[radio_locale]]
+		else:
+			var title_card: Dictionary = ORLA.data.programs[_orla_program]
+			title = "%s · DJ Sol" % ORLA.data.station[radio_locale]
+			example = title_card.heading[radio_locale]
+			explanation = title_card.transcript[radio_locale]
 	elif _topic == MARKS_TOPIC:
 		var historic_locale: String = NEWS_LANGUAGES[_language]
 		var article: Dictionary = HISTORIC_MARKS.data.article
@@ -543,7 +568,8 @@ func _present() -> void:
 	if _topic == PRIVACY_TOPIC:
 		_panel.get_node("Note").text = PRIVACY_NOTE[_language]
 	if _topic == ORLA_TOPIC:
-		_panel.get_node("Note").text = ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
+		_panel.get_node("Note").text = LOCAL_RADIO_NOTES[_language][_local_radio_station] if _local_radio_open \
+			else ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _drift_article:
@@ -551,7 +577,7 @@ func _present() -> void:
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
-	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
+	related.visible = _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or (_topic == RACK_TOPIC and not _dmi_article) or (_topic == HELENA_TOPIC and not _helena_archive)
 	if _topic == RACK_TOPIC:
 		related.text = BENCH_TOGGLE[_language][int(_bench_article)]
@@ -565,6 +591,8 @@ func _present() -> void:
 			_panel.get_node("Note").text = GNSS_BASE.data.shared_rule.notes[NEWS_LANGUAGES[_language]]
 	elif _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
+	elif _topic == ORLA_TOPIC:
+		related.text = LOCAL_RADIO_TOGGLE[_language][int(_local_radio_open)]
 	elif _topic == NEWS_TOPIC:
 		related.text = DISPATCH_TEXT[_language][int(_dispatch_archive)]
 		if _dispatch_archive:
@@ -603,7 +631,10 @@ func _present() -> void:
 		return
 	if _topic == ORLA_TOPIC:
 		forecast.visible = true
-		forecast.text = "%s (%d/%d)" % [ORLA_NEXT[_language], _orla_program + 1, ORLA.data.programs.size()]
+		if _local_radio_open:
+			forecast.text = "%s (%d/%d)" % [LOCAL_RADIO_NEXT[_language], _local_radio_station + 1, LOCAL_RADIO.data.stations.size()]
+		else:
+			forecast.text = "%s (%d/%d)" % [ORLA_NEXT[_language], _orla_program + 1, ORLA.data.programs.size()]
 		result.hide()
 		return
 	if _topic == NEWS_TOPIC:
@@ -753,7 +784,10 @@ func _forecast_advance() -> void:
 	elif _topic == HELENA_TOPIC:
 		_helena_archive = not _helena_archive
 	elif _topic == ORLA_TOPIC:
-		_orla_program = posmod(_orla_program + 1, ORLA.data.programs.size())
+		if _local_radio_open:
+			_local_radio_station = posmod(_local_radio_station + 1, LOCAL_RADIO.data.stations.size())
+		else:
+			_orla_program = posmod(_orla_program + 1, ORLA.data.programs.size())
 	_present()
 
 
