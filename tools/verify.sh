@@ -808,6 +808,9 @@ grep -Eq '^GSA_OTA_WALL_SLEEVE_CLEAR_PASS (6[89]|7[0-2])$' "$evidence/wall-sleev
 run pedestrian-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pedestrian_corner_smoke.gd
 grep -Fxq 'GSA_OTA_TRACK_CORNER_SUPPORT_BLEND_PASS 2' "$evidence/pedestrian-corner.log"
 grep -Fxq 'GSA_OTA_RESIDENT_CORNER_PASS' "$evidence/pedestrian-corner.log"
+run resident-blink-rhythm.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/resident_blink_rhythm_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' "$evidence/resident-blink-rhythm.log"
+grep -Fxq 'GSA_OTA_RESIDENT_BLINK_FRAMING_PASS 1' "$evidence/resident-blink-rhythm.log"
 run track-arm-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_arm_swing_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_ARM_FRAMING_PASS 2' "$evidence/track-arm-framing.log"
 run track-return-gaze.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_return_gaze_smoke.gd -- --framing-only
