@@ -85,8 +85,11 @@ func _run() -> void:
 		return _fail("Prepared versus foreground shaping changed the prompt, route map, or camera")
 	if not _preflight and (first.is_empty() or first != direct or direct != again):
 		return _fail("The first visible prompt is not pixel-identical to foreground shaping")
-	# Finish releasing the live Street scene while the render loop and
-	# worker pool are still available. All frame comparisons above stay exact.
+	# Retire the occupied car's three audio loops only after all
+	# gameplay and image comparisons; the fixed-FPS test can otherwise
+	# unload the scene before the real-time audio device mixes its stop.
+	if not _preflight and not await _finish_vehicle_mix():
+		return _fail("The acquired Street scene could not drain vehicle audio")
 	unload_current_scene()
 	for i in 4:
 		await process_frame
@@ -94,6 +97,33 @@ func _run() -> void:
 		await RenderingServer.frame_post_draw
 	print("GSA_OTA_HUD_FIRST_PROMPT_PREFLIGHT_PASS 2" if _preflight else "GSA_OTA_HUD_FIRST_PROMPT_NATIVE_PASS 2")
 	quit()
+
+
+func _finish_vehicle_mix() -> bool:
+	var vehicle_audio := current_scene.get_node("VehicleAudio")
+	vehicle_audio.set_process(false)
+	var players: Array[AudioStreamPlayer] = []
+	for child: Node in vehicle_audio.get_children():
+		if child is AudioStreamPlayer:
+			players.append(child)
+	if players.size() != 3:
+		return false
+	var started := 0
+	for player in players:
+		started += int(player.playing)
+		player.stop()
+	if started != 3:
+		return false
+	var grace_ms := maxi(80, ceili(AudioServer.get_output_latency() * 3000.0))
+	var until := Time.get_ticks_msec() + grace_ms
+	while Time.get_ticks_msec() < until:
+		OS.delay_msec(4)
+		await process_frame
+	for player in players:
+		if player.playing:
+			return false
+	print("GSA_OTA_HUD_FIRST_PROMPT_MIX_RETIRED_PASS 3")
+	return true
 
 
 func _appearance(hud: Card, map: Control) -> Array:
