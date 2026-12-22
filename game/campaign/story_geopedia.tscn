@@ -33,6 +33,13 @@ theme_override_font_sizes/font_size = 25
 theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
 autowrap_mode = 3
 
+[node name="ContractSummary" type="Label" parent="Center/Content"]
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
 [node name="Example" type="Label" parent="Center/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
