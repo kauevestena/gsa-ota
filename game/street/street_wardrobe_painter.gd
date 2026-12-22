@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -258,7 +258,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
 					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
 				_block(img, x, seam, 1, 1, base.darkened(0.20))
-			_dock_work_apron(img)
+			_dock_work_apron(img, soft_straps)
 			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
 			for x in 96:
 				# Leave the loose undershirt's original visible hem.
@@ -275,7 +275,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 	return img
 
 
-static func _dock_work_apron(img: Image) -> void:
+static func _dock_work_apron(img: Image, soft_straps: bool) -> void:
 	var canvas := Color("#424950")
 	var thread := canvas.lightened(0.18)
 	var bib_canvas := Color("#806d53")
@@ -294,9 +294,12 @@ static func _dock_work_apron(img: Image) -> void:
 			var bib_width := lerpf(13.0, 20.0, smoothstep(32.0, 63.0, y))
 			var face := y >= bib_top and front <= bib_width
 			var rear := y >= 48 and absf(back) <= lerpf(7.0, 23.0, smoothstep(48.0, 63.0, y))
-			var strap_width := 2.7
-			var fore_strap := y <= 34 and absf(front - lerpf(13.0, 8.0, smoothstep(9.0, 32.0, y))) <= strap_width
-			if y >= waist or face or rear or fore_strap:
+			var strap_distance := front - lerpf(13.0, 8.0, smoothstep(9.0, 32.0, y))
+			var fore_strap := 0.0
+			if y <= 34:
+				fore_strap = 1.0 - smoothstep(1.7, 3.3, absf(strap_distance)) if soft_straps \
+					else float(absf(strap_distance) <= 2.7)
+			if y >= waist or face or rear or fore_strap > 0.0:
 				var yarn := float((x * 13 + y * 29 + x * y) % 19 - 9) / 510.0
 				var tone := canvas.lightened(maxf(0.0, yarn)).darkened(maxf(0.0, -yarn))
 				# The front is sewn as a lighter doubled work panel.
@@ -319,6 +322,11 @@ static func _dock_work_apron(img: Image) -> void:
 					var raised := (1.0 - smoothstep(0.0, 5.5, absf(y - (drag - 2.5)))) * strength
 					var tucked := (1.0 - smoothstep(0.0, 5.0, absf(y - (drag + 4.0)))) * strength
 					tone = tone.lightened(0.108 * raised).darkened(0.21 * tucked)
+				if soft_straps and fore_strap > 0.0 and not face and not rear and y < waist:
+					# Blend the two webbing shoulders into the tee instead of
+					# a full texel stair step. The binding and bib stay put.
+					var warp := smoothstep(0.0, 1.0, absf(strap_distance + 0.5))
+					tone = img.get_pixel(x, y).lerp(tone.lightened(0.10 * (1.0 - warp)), fore_strap)
 				img.set_pixel(x, y, tone)
 			if y < 55:
 				var under := img.get_pixel(x, y)
