@@ -373,13 +373,22 @@ func _pickup_pressed_roof(eaves: PackedVector3Array) -> void:
 				PackedColorArray([tones[start], tones[start + 1], tones[back + 1], tones[back]]), Vector3.UP)
 
 
+func _bed_rail_tones() -> PackedColorArray:
+	# The exposed outer lip is sun-faded; the cargo edge retains a
+	# darker cap. Keep the painted bedside, tailgate and open tub intact.
+	var exposed := Color("#82745d")
+	var inner := Color("#4c5149")
+	return PackedColorArray([exposed, exposed, inner, inner])
+
+
 func _pickup_bed() -> void:
 	# The actual cargo floor sits 28 cm below the rails. Contrasting steel
 	# ribs and the shut tailgate read from the unmodified chase camera.
 	for side: float in [-1.0, 1.0]:
-		_quad(Vector3(side * 0.866, RAIL_HEIGHT, BED_START), Vector3(side * 0.866, RAIL_HEIGHT, BED_END),
+		_tinted_quad([
+			Vector3(side * 0.866, RAIL_HEIGHT, BED_START), Vector3(side * 0.866, RAIL_HEIGHT, BED_END),
 			Vector3(side * 0.72, RAIL_HEIGHT, BED_END), Vector3(side * 0.72, RAIL_HEIGHT, BED_START),
-			OCHRE.lightened(0.08), Vector3.UP)
+		], _bed_rail_tones(), Vector3.UP)
 		_quad(Vector3(side * 0.72, RAIL_HEIGHT, BED_START), Vector3(side * 0.72, RAIL_HEIGHT, BED_END),
 			Vector3(side * 0.68, BED_FLOOR, BED_END), Vector3(side * 0.68, BED_FLOOR, BED_START),
 			BED.lightened(0.065), -side * Vector3.RIGHT)
