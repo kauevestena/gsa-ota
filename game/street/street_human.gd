@@ -2328,9 +2328,9 @@ func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
 func _track_collar_lip(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 	# Open the front of the rib-knit track collar without stretching the
 	# rest of the jacket or moving the neck seam and its skinning.
-	var front := smoothstep(0.25, 0.88, -sin(angle))
+	var front := smoothstep(0.12, 0.78, -sin(angle))
 	var upper := smoothstep(0.56, 1.0, inverse_lerp(bounds.x, bounds.y, point.y))
-	return point - Vector3.UP * (0.011 * front * upper)
+	return point - Vector3.UP * (0.015 * front * upper)
 
 
 # Match the original cap UVs and winding. Close the lowered edge instead of

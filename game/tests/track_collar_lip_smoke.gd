@@ -7,6 +7,7 @@ const ROUTES := [
 	[[KEY_D, 440], [KEY_W, 42], [0, 3900]],
 ]
 var _evidence_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+var _raster_attempts := {}
 var _hits := {"front": false, "oblique": false}
 
 
@@ -30,7 +31,7 @@ func _run() -> void:
 		if _hits.front and _hits.oblique:
 			break
 	if not _hits.front or not _hits.oblique:
-		return _fail("Need visible front and oblique track collar from the ordinary walking camera: " + str(_hits))
+		return _fail("Need visible front and oblique track collar from the ordinary walking camera: " + str(_hits) + "; best attempts: " + str(_raster_attempts))
 	print("GSA_OTA_TRACK_COLLAR_LIP_FRAMING_PASS 2" if _framing else "GSA_OTA_TRACK_COLLAR_LIP_NATIVE_PASS 2")
 	quit.call_deferred(0)
 
@@ -126,7 +127,7 @@ func _scope(stock: ArrayMesh, live: ArrayMesh) -> bool:
 				or a[Mesh.ARRAY_TEX_UV][ai[i]] != b[Mesh.ARRAY_TEX_UV][bi[i]]:
 			return _scope_error("Mesh axis, UV or normal changed outside its contract")
 		var dip := old.y - next.y
-		if dip < -0.0000001 or dip > 0.0111 or (dip > 0.0000001 and (old.z >= 0.0 or old.y < 1.46)):
+		if dip < -0.0000001 or dip > 0.0151 or (dip > 0.0000001 and (old.z >= 0.0 or old.y < 1.46)):
 			return _scope_error("Change escaped the upper front lip")
 		if dip > 0.0000001:
 			changed += 1
@@ -140,7 +141,7 @@ func _scope(stock: ArrayMesh, live: ArrayMesh) -> bool:
 			or not cap_boundary.keys().all(func(x: Vector3) -> bool: return strip_boundary.has(x)):
 		return _scope_error("Folded cloth cap is not closed")
 	print("GSA_OTA_TRACK_COLLAR_LIP_SCOPE ", JSON.stringify([ai.size()/3, changed, max_dip]))
-	return changed > 0 and max_dip >= 0.010
+	return changed > 0 and max_dip >= 0.014
 
 func _scope_error(reason: String) -> bool:
 	printerr(reason)
@@ -177,6 +178,9 @@ func _compare(mesh: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh,
 			changed += 1
 		peak = maxi(peak, delta)
 	if outside > 0 or changed < 12 or peak < 6:
+		var best: Array = _raster_attempts.get(label, [])
+		if best.is_empty() or outside < best[1] or (outside == best[1] and changed > best[0]):
+			_raster_attempts[label] = [changed, outside, peak, witness]
 		return false
 	if not _evidence_dir.is_empty():
 		if before.save_png(_evidence_dir.path_join("track-collar-" + label + "-previous.png")) != OK \
