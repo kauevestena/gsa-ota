@@ -181,6 +181,12 @@ const EYE_YAW_LIMIT := deg_to_rad(27.0)
 var _closed_lids: Array[MeshInstance3D] = []
 var _eye_line_y := 0.086
 const BLINK_SPACING := [4.25, 5.10, 4.63, 5.47, 3.86, 4.92]
+# Keep the original initial blink and average cadence. Later closures
+# alternate short and long pauses per resident, avoiding a metronome beat.
+const RESIDENT_BLINK_PHASES := [
+	[1.00, 1.79, 3.06], [1.00, 2.22, 3.15], [1.00, 1.72, 2.91],
+	[1.00, 2.17, 2.92], [0.91, 1.85, 3.19], [1.00, 2.14, 3.07],
+]
 const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
@@ -380,7 +386,23 @@ func _update_hair_tail(delta: float) -> void:
 
 
 func _blink_at(seconds: float) -> float:
-	var pulse := fposmod(seconds - FIRST_BLINK[face_id], BLINK_SPACING[face_id])
+	var spacing: float = BLINK_SPACING[face_id]
+	var offset: float = seconds - FIRST_BLINK[face_id]
+	var pulse := fposmod(offset, spacing)
+	if not surveyor and offset >= 0.0:
+		var phase := fposmod(offset, 4.0 * spacing)
+		var shape: Array = RESIDENT_BLINK_PHASES[face_id]
+		var late: float = shape[2] * spacing
+		var middle: float = shape[1] * spacing
+		var first: float = shape[0] * spacing
+		if phase >= late:
+			pulse = phase - late
+		elif phase >= middle:
+			pulse = phase - middle
+		elif phase >= first:
+			pulse = phase - first
+		else:
+			pulse = phase
 	if pulse < 0.066:
 		return smoothstep(0.0, 0.066, pulse)
 	if pulse <= 0.082:
