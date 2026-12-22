@@ -67,6 +67,24 @@ const DRIFT_NOTE := [
 	"Somente consulta. Não altera uma solução GNSS nem aprova o levantamento.",
 ]
 const ORIGINAL_NAV_MAP = preload("res://campaign/original_navigation_overlay.json")
+const ORIGINAL_NAV_START = preload("res://campaign/original_navigation_initialization.json")
+const NAV_START_BUTTON := [
+	["Read how the estimate starts", "Return to the original map"],
+	["Ler sobre o início da estimativa", "Voltar ao mapa original"],
+]
+const NAV_START_TITLE := ["Navigation: starting the original city estimate", "Navegação: início da estimativa original"]
+const NAV_START_EXAMPLE := [
+	"A current GNSS position and observed heading must share an epoch. In the prepared example, positions %s s apart give initial East/North/Up velocity [%d, %d, %d] m/s.",
+	"Posição GNSS disponível e rumo observado devem ter a mesma época. No exemplo, posições separadas por %s s dão velocidade inicial [%d, %d, %d] m/s em Leste/Norte/vertical.",
+]
+const NAV_START_LIMIT := [
+	"One fix alone cannot give velocity. A prior fix %s s old is too old here. With two fresh positions but no heading, the estimate still waits for heading.",
+	"Uma posição só não dá velocidade. Uma posição de %s s atrás é antiga demais. Com duas posições recentes mas sem rumo, a estimativa ainda espera o rumo.",
+]
+const NAV_START_NOTE := [
+	"Read-only example. It does not start sensors, obtain an RTK fix, or change the shared timer.",
+	"Exemplo de consulta. Não inicia sensores, não obtém RTK fixo nem altera o temporizador compartilhado.",
+]
 const NAV_MAP_BUTTON := [
 	["Read original navigation map", "Return to trajectory drift"],
 	["Ler sobre o mapa original", "Voltar à deriva da trajetória"],
@@ -418,6 +436,7 @@ var _forecast_step := -1
 var _timing_article := false
 var _drift_article := false
 var _navigation_map_article := false
+var _navigation_start_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _dmi_article := false
@@ -463,8 +482,12 @@ func _toggle_related_article() -> void:
 		_lidar_article = not _lidar_article
 		_present()
 	elif _topic == TIMING_TOPIC:
-		_drift_article = not _drift_article
-		_navigation_map_article = false
+		if _navigation_map_article:
+			_navigation_start_article = not _navigation_start_article
+		else:
+			_drift_article = not _drift_article
+			_navigation_map_article = false
+			_navigation_start_article = false
 		_present()
 	elif _topic == HELENA_TOPIC and not _helena_archive:
 		_gnss_base = not _gnss_base
@@ -639,6 +662,15 @@ func _present() -> void:
 		title = lidar.title[lidar_locale]
 		example = lidar.example[lidar_locale]
 		explanation = "%s\n\n%s" % [lidar.unit_effect[lidar_locale], lidar.model_limit[lidar_locale]]
+	elif _topic == TIMING_TOPIC and _drift_article and _navigation_map_article and _navigation_start_article:
+		var eligible: Dictionary = ORIGINAL_NAV_START.data.cases[2]
+		var stale: Dictionary = ORIGINAL_NAV_START.data.cases[3]
+		var dt := (float(eligible.current_fix.time_ms) - float(eligible.earlier_fix.time_ms)) / 1000.0
+		var old_dt := (float(stale.current_fix.time_ms) - float(stale.earlier_fix.time_ms)) / 1000.0
+		var v: Array = eligible.velocity_enu_mps
+		title = NAV_START_TITLE[_language]
+		example = NAV_START_EXAMPLE[_language] % [_rack_number(dt, "%.2f"), int(v[0]), int(v[1]), int(v[2])]
+		explanation = NAV_START_LIMIT[_language] % _rack_number(old_dt, "%.2f")
 	elif _topic == TIMING_TOPIC and _drift_article and _navigation_map_article:
 		var limits: Dictionary = ORIGINAL_NAV_MAP.data.limits
 		var example_trace: Dictionary = ORIGINAL_NAV_MAP.data.cases[0]
@@ -688,6 +720,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _drift_article:
 		_panel.get_node("Note").text = NAV_MAP_NOTE[_language] if _navigation_map_article else DRIFT_NOTE[_language]
+		if _navigation_start_article:
+			_panel.get_node("Note").text = NAV_START_NOTE[_language]
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
 	var related: Button = _panel.get_node("RelatedArticle")
@@ -705,6 +739,8 @@ func _present() -> void:
 			_panel.get_node("Note").text = GNSS_BASE.data.shared_rule.notes[NEWS_LANGUAGES[_language]]
 	elif _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
+		if _navigation_map_article:
+			related.text = NAV_START_BUTTON[_language][int(_navigation_start_article)]
 	elif _topic == ORLA_TOPIC:
 		related.text = LOCAL_RADIO_TOGGLE[_language][int(_local_radio_open)]
 	elif _topic == NEWS_TOPIC:
@@ -897,6 +933,7 @@ func _forecast_advance() -> void:
 	elif _topic == TIMING_TOPIC:
 		if _drift_article:
 			_navigation_map_article = not _navigation_map_article
+			_navigation_start_article = false
 		else:
 			_timing_article = not _timing_article
 	elif _topic == HELENA_TOPIC:

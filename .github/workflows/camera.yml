@@ -1325,6 +1325,9 @@ jobs:
           fi
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/navigation-map-en.png"
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/navigation-map-pt.png"
+          grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2' evidence/navigation-map-render.log
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/navigation-start-en.png"
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/navigation-start-pt.png"
       - name: Record the continuous driving and survey review route
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
