@@ -25,8 +25,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 701904
-const FLEET_BANK_PACKED_SIZE := 57222
-const FLEET_BANK_SHA256 := "ae5b53d82c11bea94ce98cb36df8fe3f2818ee6616fbfc319bea3a65a23e4915"
+const FLEET_BANK_PACKED_SIZE := 57475
+const FLEET_BANK_SHA256 := "edf87f970acdd83aa86a327eb9bcf2fd1710c336357f2fa1f8ce2309c8717751"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -658,8 +658,12 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 					_circle(side, axle, q, b), _circle(side, axle, q, a)],
 					PackedColorArray([outer, outer, inner, inner]), normal)
 			else:
-				_quad(_circle(side, axle, p, a), _circle(side, axle, p, b), _circle(side, axle, q, b),
-					_circle(side, axle, q, a), color, normal)
+				var points: Array[Vector3] = [_circle(side, axle, p, a), _circle(side, axle, p, b),
+					_circle(side, axle, q, b), _circle(side, axle, q, a)]
+				if sedan and row > 0:
+					_sedan_tire_flank(points, row, color, normal)
+				else:
+					_quad(points[0], points[1], points[2], points[3], color, normal)
 		var center := Vector3(side * 0.949, HUB_Y, axle)
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
 			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
@@ -667,6 +671,14 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 	for i in range(1, 9):
 		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / 10.0),
 			_circle(side, axle, profiles[0], TAU * (i + 1) / 10.0), TIRE, -outward)
+
+
+# A felt-gray tread edge feathered through sidewall toward the pressed-steel bead.
+# Leave the rolling tire envelope, hub, atlas and surface normals alone.
+func _sedan_tire_flank(points: Array[Vector3], row: int, _stock: Color, normal: Vector3) -> void:
+	var outer := Color("#42463f") if row == 1 else Color("#31352f")
+	var inner := Color("#31352f") if row == 1 else Color("#252724")
+	_tinted_quad(points, PackedColorArray([outer, outer, inner, inner]), normal)
 
 
 func _rim_uv(angle: float) -> Vector2:
