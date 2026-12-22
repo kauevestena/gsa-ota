@@ -92,6 +92,13 @@ const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
 const EXPOSURE_TOPIC := 21
+const LEVER_ARM_TOPIC := 22
+const LEVER_ARM_ARCHIVE = preload("res://campaign/geopedia_lever_arm.json")
+const TEST_TRACK_CUE = preload("res://campaign/original_test_track_cue.json")
+const LEVER_ARM_NOTE := [
+	"Engineer Arnaldo · Original dialogue\n%s\nA return pass alone does not prove the calibration is observable.",
+	"Engenheiro Arnaldo · Diálogo original\n%s\nUma passada de retorno não prova a observabilidade da calibração.",
+]
 const EXPOSURE_ARCHIVE = preload("res://campaign/geopedia_exposure.json")
 const EXPOSURE_NOTE := [
 	"Shared facade example: 3.20 px at 30 m/s and 0.32 px at 3 m/s with 1/125 s exposure. The 2 px check applies only to this fixture.",
@@ -295,6 +302,7 @@ const STRINGS := [
 		["HIST-03 · Accessible sidewalk", "", ""],
 		["", "", ""], # Original privacy reference.
 		["", "", ""], # Original exposure reference.
+		["", "", ""], # Original lever-arm reference.
 		["Previous", "Next", "Português", "Back to Story", "Reference only. No mission, reward, or progress changes."],
 	],
 	[
@@ -347,6 +355,7 @@ const STRINGS := [
 		["HIST-03 · Calçada acessível", "", ""],
 		["", "", ""], # Original privacy reference.
 		["", "", ""], # Original exposure reference.
+		["", "", ""], # Original lever-arm reference.
 		["Anterior", "Próxima", "English", "Voltar à história", "Somente consulta. Não altera missões, recompensas nem progresso."],
 	],
 ]
@@ -462,6 +471,12 @@ func _present() -> void:
 			title = item[0]
 			example = item[1]
 			explanation = item[2]
+	elif _topic == LEVER_ARM_TOPIC:
+		var locale: String = NEWS_LANGUAGES[_language]
+		var lever: Dictionary = LEVER_ARM_ARCHIVE.data.article
+		title = lever.title[locale]
+		example = lever.example[locale]
+		explanation = "%s\n\n%s" % [lever.unit_effect[locale], lever.model_limit[locale]]
 	elif _topic == EXPOSURE_TOPIC:
 		var exposure_locale: String = NEWS_LANGUAGES[_language]
 		var exposure: Dictionary = EXPOSURE_ARCHIVE.data.article
@@ -573,6 +588,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
+	if _topic == LEVER_ARM_TOPIC:
+		_panel.get_node("Note").text = LEVER_ARM_NOTE[_language] % TEST_TRACK_CUE.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == PRIVACY_TOPIC:
 		_panel.get_node("Note").text = PRIVACY_NOTE[_language]
 	if _topic == ORLA_TOPIC:
