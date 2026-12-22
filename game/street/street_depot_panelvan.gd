@@ -179,7 +179,13 @@ func _cargo_press(a: Vector3, b: Vector3, c: Vector3, d: Vector3, side: float) -
 		_triangle(_side_point(points[i], side), _side_point(points[next], side),
 			_side_point(points[4], side), COACH_PAINT, out,
 			Glass.parked_cargo_texcoord(local[i]), Glass.parked_cargo_texcoord(local[next]),
-			Glass.parked_cargo_texcoord(local[4]))
+			Glass.parked_cargo_texcoord(local[4]), _cargo_face_mid_tint())
+
+
+func _cargo_face_mid_tint() -> Color:
+	# A broad satin highlight on the stamped center, fading to the
+	# original paint at every seam. No additional texture, draw or vertex.
+	return Color("#a6ae9a")
 
 
 # Mark the kerb-side sliding cargo door on the pressed steel, not as
