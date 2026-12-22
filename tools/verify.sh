@@ -910,6 +910,10 @@ grep -Fxq 'GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_CARGO_PRESS_PASS' "$evidence/depot-panelvan.log"
 run pickup-rail-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pickup_bed_rail_smoke.gd
 grep -Fxq 'GSA_OTA_PICKUP_BED_RAIL_FRAMING_PASS 2' "$evidence/pickup-rail-framing.log"
+run pickup-rear-lens-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/pickup_rear_lens_smoke.gd -- --short-review
+grep -Fxq 'GSA_OTA_PICKUP_LENS_SCOPE [6, 6, 6, 6]' "$evidence/pickup-rear-lens-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_LENS_FRAMING_PASS 2' "$evidence/pickup-rear-lens-framing.log"
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/pickup-rail-framing.log"
 run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_PARKED_VAN_SATIN_FRAMING_PASS 2' "$evidence/parked-van-satin-framing.log"

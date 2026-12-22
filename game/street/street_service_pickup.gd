@@ -529,8 +529,22 @@ func _pickup_ends() -> void:
 			Vector3(side * 0.635, 0.124, -2.048), Vector3(side * 0.414, 0.124, -2.048)],
 			PackedColorArray([lens_shade, lens_shade, lens_crest, lens_crest]), Vector3.FORWARD)
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
-		_flat_panel(side * 0.627, side * 0.776, -0.036, 0.120, 2.046, Color("#a44f3d"), Vector3.BACK)
-		_flat_panel(side * 0.644, side * 0.777, 0.096, 0.147, 2.049, Color("#bb7c49"), Vector3.BACK)
+		_pickup_rear_lenses(side)
+
+
+func _pickup_rear_lenses(side: float) -> void:
+	# Darker lower edges and a pale upper shoulder suggest molded,
+	# unlit lenses. The original lens planes and atlas UVs stay put.
+	var red_shadow := Color("#74392f")
+	var red_lip := Color("#b8634e")
+	_tinted_quad([Vector3(side * 0.627, -0.036, 2.046), Vector3(side * 0.776, -0.036, 2.046),
+		Vector3(side * 0.776, 0.120, 2.046), Vector3(side * 0.627, 0.120, 2.046)],
+		PackedColorArray([red_shadow, red_shadow, red_lip, red_lip]), Vector3.BACK)
+	var amber_shadow := Color("#9f633d")
+	var amber_lip := Color("#c99855")
+	_tinted_quad([Vector3(side * 0.644, 0.096, 2.049), Vector3(side * 0.777, 0.096, 2.049),
+		Vector3(side * 0.777, 0.147, 2.049), Vector3(side * 0.644, 0.147, 2.049)],
+		PackedColorArray([amber_shadow, amber_shadow, amber_lip, amber_lip]), Vector3.BACK)
 
 
 # Dark rubber seats the unlit sealed beam in its metal fascia. The
