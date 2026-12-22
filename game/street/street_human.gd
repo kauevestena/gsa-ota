@@ -1891,6 +1891,13 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 			var trail := smoothstep(0.02, 0.89, step) * smoothstep(0.44, 0.94, amount)
 			_shoulders[side].rotation.z = home.z - 0.073 * trail
 			_shoulders[side].rotation.y = home.y + 0.062 * trail
+		if not surveyor and outfit_id == "track jacket":
+			# Let the forward hand follow a shallow outward arc rather
+			# than swinging in one vertical plane. Ease in after it
+			# passes the hip so the trailing sleeve and rest pose stay put.
+			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			var forward_swing := smoothstep(0.12, 0.82, -step) * smoothstep(0.48, 0.94, amount) if walking else 0.0
+			_shoulders[side].rotation.z = home.z + (-0.057 if side == 0 else 0.057) * forward_swing
 		if not surveyor and variant % WALK_STYLES.size() == 2:
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
