@@ -775,6 +775,8 @@ grep -Fxq 'GSA_OTA_TRACK_CORNER_SUPPORT_BLEND_PASS 2' "$evidence/pedestrian-corn
 grep -Fxq 'GSA_OTA_RESIDENT_CORNER_PASS' "$evidence/pedestrian-corner.log"
 run track-arm-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_arm_swing_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_ARM_FRAMING_PASS 2' "$evidence/track-arm-framing.log"
+run track-return-gaze.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_return_gaze_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_FRAME_PASS 2' "$evidence/track-return-gaze.log"
 grep -Fxq 'GSA_OTA_TRACK_PRIVATE_WAIT_GESTURE_PASS 2' "$evidence/pedestrian-corner.log"
 grep -Fxq 'GSA_OTA_RESIDENT_CACHED_ARCS_PASS 1200' "$evidence/pedestrian-corner.log"
 grep -Fxq 'GSA_OTA_TRACK_CORNER_BANK_PASS' "$evidence/pedestrian-corner.log"

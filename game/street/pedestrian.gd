@@ -47,6 +47,8 @@ var attention_target: CharacterBody3D
 var _glance_time := 0.0
 var _glance_yaw := 0.0
 var _glance_chest := 0.0
+var _turn_head_yaw := 0.0
+var _turn_eye_yaw := 0.0
 var _eye_yaw := 0.0
 var _notice_expression := 0.0
 var _noticed := false
@@ -378,8 +380,35 @@ func _physics_process(delta: float) -> void:
 	var chest_target := clampf(_glance_yaw * 0.30, -GLANCE_CHEST_LIMIT, GLANCE_CHEST_LIMIT) \
 		if attending and visible and _glance_time < _glance_duration() - 0.13 else 0.0
 	_glance_chest = move_toward(_glance_chest, chest_target, delta * 0.95)
-	_avatar.look_sideways(_glance_yaw - _avatar.applied_glance_chest, _eye_yaw, _notice_expression)
+	# Keep the return glance out of the attention state: a visitor
+	# appearing partway through the turn must not inherit its chest twist.
+	if variant == 3:
+		var returning := _track_return_look() if not attending and _yield_mark < 0.0 else Vector2.ZERO
+		var head_rate := 5.0 if attending else 2.5
+		_turn_head_yaw = move_toward(_turn_head_yaw, returning.x, delta * head_rate)
+		var residual := returning.y - _turn_head_yaw if returning.y != 0.0 else 0.0
+		_turn_eye_yaw = move_toward(_turn_eye_yaw, residual, delta * 12.0)
+	_avatar.look_sideways(_display_gaze_yaw() - _avatar.applied_glance_chest,
+		clampf(_eye_yaw + _turn_eye_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT), _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+func _display_gaze_yaw() -> float:
+	return clampf(_glance_yaw + _turn_head_yaw, -GLANCE_LIMIT, GLANCE_LIMIT) if variant == 3 else _glance_yaw
+
+
+func _track_return_look() -> Vector2:
+	if _legs.is_empty():
+		return Vector2.ZERO
+	var leg := _legs[_active_leg(_elapsed)]
+	if leg.corner_radius > 0.0 or absf(leg.turn_angle) <= deg_to_rad(165.0):
+		return Vector2.ZERO
+	# The eyes sight the exit first. The head follows the first change
+	# of support rather than trying to complete the turn before the feet.
+	var pivot := clampf((_elapsed - leg.starts_at - leg.travel_time) / leg.turn_time, 0.0, 1.0)
+	var eyes := smoothstep(0.015, 0.22, pivot) * (1.0 - smoothstep(0.29, 0.53, pivot))
+	var head := smoothstep(0.09, 0.32, pivot) * (1.0 - smoothstep(0.36, 0.61, pivot))
+	return Vector2(deg_to_rad(18.0) * head, deg_to_rad(32.0) * eyes) * signf(leg.turn_angle)
 
 
 func _glance_duration() -> float:
@@ -478,7 +507,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 		position = start
 		_avatar.stride(0.0, 0.0, 0.0)
 		_avatar.rest(_rest_clock, 1.0)
-		_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+		_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
 		return
 	var time := fposmod(elapsed, _cycle)
 	var index := _active_leg(time)
@@ -513,7 +542,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	# route speed makes the hand snap back if the visitor steps aside.
 	if _ack_smile > 0.0:
 		_avatar.offer_sidewalk_space(_ack_smile)
-	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
 	if variant == 1 and _ack_smile > 0.04:
 		var steady := (1.0 - smoothstep(0.12, 0.62, travel_rate))
 		_avatar.acknowledge_commuter_space(_ack_smile * steady)
@@ -576,7 +605,7 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 	var support := first if step == 1 else 1 - first
 	_avatar.turn_steps(pivot, soles[0], soles[1], support, load, leg.corner_radius > 0.0)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
-	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
 	if variant == 0 and support == 1 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
 		var free := 1.0 - smoothstep(0.03, 0.20, absf(_glance_chest))
 		_avatar.display_work_jacket_turn_release(pivot, signf(angle), free * load)
