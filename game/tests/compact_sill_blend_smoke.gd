@@ -199,6 +199,7 @@ func _scope_sill(before: Array, after: Array) -> bool:
 		_fail("Triangle count changed")
 		return false
 	var changed := Vector2i.ZERO
+	var lower := Vector2i.ZERO
 	var low := Vector3(INF,INF,INF)
 	var high := Vector3(-INF,-INF,-INF)
 	for i in old_ids.size():
@@ -219,8 +220,10 @@ func _scope_sill(before: Array, after: Array) -> bool:
 			_fail("The pressed sill paint crossed an original panel boundary")
 			return false
 		changed[int(v.x>0.0)] += 1
-	print("GSA_OTA_COMPACT_SILL_BLEND_SCOPE ",JSON.stringify([changed.x,changed.y,str(low),str(high)]))
-	if changed != Vector2i(6,6):
-		_fail("Only six triangle corners per side may change")
+		if v.y < -0.34:
+			lower[int(v.x > 0.0)] += 1
+	print("GSA_OTA_COMPACT_SILL_BLEND_SCOPE ",JSON.stringify([changed.x,changed.y,str(low),str(high),lower.x,lower.y]))
+	if changed != Vector2i(9,9) or lower != Vector2i(5,5):
+		_fail("Only the original five lower and four upper sill corners per side may change")
 		return false
 	return true

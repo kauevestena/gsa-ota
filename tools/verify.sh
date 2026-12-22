@@ -505,7 +505,7 @@ grep -Fq 'GSA_OTA_COMPACT_REAR_FLANK_SCOPE [12,12,' "$evidence/compact-rear-flan
 grep -Fxq 'GSA_OTA_COMPACT_REAR_FLANK_FRAMING_PASS 2' "$evidence/compact-rear-flank-framing.log"
 run compact-sill-blend-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_sill_blend_smoke.gd -- --census-only
-grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [6,6,' "$evidence/compact-sill-blend-framing.log"
+grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [9,9,' "$evidence/compact-sill-blend-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_SILL_BLEND_FRAMING_PASS 2' "$evidence/compact-sill-blend-framing.log"
 run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_bumper_reflectors_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"

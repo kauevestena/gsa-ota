@@ -626,7 +626,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-sill-blend-render.log; then
             exit 1
           fi
-          grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [6,6,' evidence/compact-sill-blend-render.log
+          grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [9,9,' evidence/compact-sill-blend-render.log
           grep -Fxq 'GSA_OTA_COMPACT_SILL_BLEND_NATIVE_PASS 2' evidence/compact-sill-blend-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/compact-sill-blend-$condition-before.png"

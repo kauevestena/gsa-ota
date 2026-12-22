@@ -26,7 +26,7 @@ const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 701960
 const FLEET_BANK_PACKED_SIZE := 57578
-const FLEET_BANK_SHA256 := "0d481ecdc01fc244541ced61e7acf7099709f1f9fe06232d1194cf3620d645eb"
+const FLEET_BANK_SHA256 := "536ad4ee8d10a9d2dc6039ec9ef880bee36282a8f77720e2a7a5a9a67f8455c3"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -334,11 +334,12 @@ func _compact_sill(sections: PackedVector3Array) -> void:
 			var top_b := _compact_lower_paint(upper[i + 1].z, _rocker_dust(upper[i + 1], _paint.darkened(0.11)),
 				_rocker_dust(upper[i + 1], Color("#9d8b73")))
 			# Keep the same fold geometry. Both triangles inherit the
-			# neighboring paint station, so a diagonal does not cut the sill.
+			# neighboring paint station. Shade the tucked edge more clearly
+			# than the outer skin, without drawing a line across the diagonal.
 			_triangle(upper[i], upper[i + 1], lower[i + 1], top_a, outward,
-				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_b.darkened(0.27), top_b)
-			_triangle(lower[i + 1], lower[i], upper[i], top_b.darkened(0.27), outward,
-				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_a, top_a.darkened(0.27))
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_b.darkened(0.45), top_b)
+			_triangle(lower[i + 1], lower[i], upper[i], top_b.darkened(0.45), outward,
+				Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV, top_a, top_a.darkened(0.45))
 		floor_edges.append(lower)
 	for i in range(stations.size() - 1):
 		_quad(floor_edges[0][i], floor_edges[1][i], floor_edges[1][i + 1], floor_edges[0][i + 1],
