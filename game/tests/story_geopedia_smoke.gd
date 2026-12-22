@@ -453,6 +453,38 @@ func _run() -> void:
 			if not await _focus_by_keyboard("Forecast"):
 				return
 			await _key(KEY_ENTER)
+	var short_radio: Dictionary = preload("res://campaign/original_radio_locales.json").data
+	if short_radio.scope != "read_only_localization_archive_not_campaign_broadcast" or short_radio.stations.size() != 3:
+		_fail("The short subtitles must stay distinct from the campaign station archive")
+		return
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	for locale: String in ["en-US", "pt-BR"]:
+		if not await _focus_by_keyboard("Forecast"):
+			return
+		for index in 3:
+			var station: Dictionary = short_radio.stations[index]
+			var line2: String = station.cues[1].text[locale]
+			var line3: String = station.cues[2].text[locale]
+			if not await _check(panel, station.label.text[locale], station.cues[0].text[locale], line2, line3, "", false):
+				return
+			if panel.get_node("Explanation").text != "%s\n\n%s" % [line2, line3] or result.visible \
+					or not panel.get_node("Forecast").text.ends_with("(%d/3)" % (index+1)) \
+					or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+				_fail("The localized subtitles changed their order, exposed a control, or changed saves")
+				return
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("Language"):
+			return
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return
+	await _key(KEY_ENTER)
+	if not await _check(panel, orla.station["en-US"] + " · DJ Sol",
+			orla.programs[0].heading["en-US"], orla.programs[0].transcript["en-US"], "", "", false):
+		return
+	print("GSA_OTA_ORIGINAL_RADIO_LOCALES_PASS 6")
 	if not await _focus_by_keyboard("Language"):
 		return
 	await _key(KEY_ENTER)

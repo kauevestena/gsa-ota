@@ -83,6 +83,8 @@ grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PRIVACY_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2" "$evidence/geopedia.log"
 printf '%s  %s\n' b97bcf56db2a6bc5feb28ff341a0032261a006efabf7b989edf5a50142a1a101 "$root/game/campaign/geopedia_exposure.json" | sha256sum -c -
+printf '%s  %s\n' dba64bb10b40d67adbf40b00e17f33da8b9ce39d5427238149c56d8aeb995c7d "$root/game/campaign/original_radio_locales.json" | sha256sum -c -
+grep -Fxq 'GSA_OTA_ORIGINAL_RADIO_LOCALES_PASS 6' "$evidence/geopedia.log"
 printf '%s  %s\n' a23ba7bf658fa0b67179247adc4d3ffdb93889edf5bb1776139899fd9941e96f "$root/game/campaign/geopedia_privacy.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
