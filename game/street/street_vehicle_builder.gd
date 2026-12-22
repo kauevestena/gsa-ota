@@ -39,8 +39,30 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		for panel in _taxi_mark_panels:
 			_taxi_flank_marks(panel[0], panel[1])
 		_taxi_mark_panels.clear()
+	if style == Style.HATCHBACK:
+		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+# Small original rolled steel outlet under the apron, behind the bumper's
+# existing furthest extent. The dark bore and rim share the opaque shell.
+func _compact_exhaust() -> void:
+	const SEGMENTS := 6
+	const CENTER := Vector3(-0.535, -0.216, 1.835)
+	var front := CENTER - Vector3.BACK * 0.096
+	var bore := CENTER - Vector3.BACK * 0.009
+	for i in SEGMENTS:
+		var a := TAU * float(i) / SEGMENTS
+		var b := TAU * float(i + 1) / SEGMENTS
+		var r0 := Vector3(cos(a) * 0.086, sin(a) * 0.039, 0.0)
+		var r1 := Vector3(cos(b) * 0.086, sin(b) * 0.039, 0.0)
+		var spoke := (r0 + r1).normalized()
+		var near := Color("#56594e").lightened(0.10 * maxf(0.0, spoke.y))
+		_quad(front + r0 * 0.82, front + r1 * 0.82, CENTER + r1, CENTER + r0, near, spoke)
+		var rim := Color("#86847a").lightened(0.13 * maxf(0.0, spoke.y))
+		_quad(CENTER + r0, CENTER + r1, bore + r1 * 0.69, bore + r0 * 0.69, rim, Vector3.BACK)
+		_triangle(bore, bore + r0 * 0.69, bore + r1 * 0.69, Color("#1a1c19"), Vector3.BACK)
 
 
 func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:
