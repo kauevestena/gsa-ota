@@ -397,10 +397,11 @@ jobs:
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
           timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/delivery_amber_lens_smoke.gd 2>&1 | tee evidence/delivery-amber-render.log
+            --fixed-fps 60 --verbose --path game --script res://tests/delivery_amber_lens_smoke.gd 2>&1 | tee evidence/delivery-amber-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/delivery-amber-render.log; then
             exit 1
           fi
+          grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NORMAL_EXIT_PASS' evidence/delivery-amber-render.log
           grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NATIVE_PASS 2' evidence/delivery-amber-render.log
       - name: Verify the parked van’s cargo finish from both normal walking approaches
         env:

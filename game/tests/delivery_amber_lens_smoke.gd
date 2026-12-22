@@ -80,15 +80,36 @@ func _run() -> void:
 				break
 		if _groups.sun and _groups.shade:
 			break
-	for code: Key in [KEY_W, KEY_A, KEY_D, KEY_SPACE]:
+	for code: Key in [KEY_W, KEY_A, KEY_D]:
 		_key(code, false)
 	_shell.mesh = _live
+	_stock = null
+	_live = null
+	# Follow the normal survey review shutdown: stop driving and go back
+	# through Title. Do not quit while the native vehicle loops are still
+	# retiring their audio-server playback references.
+	_key(KEY_SPACE, true)
+	for i in 85:
+		await physics_frame
+	_key(KEY_SPACE, false)
+	if absf((_actor as SurveyCar).speed) > 0.1:
+		return _fail("The survey car did not stop before leaving Street")
 	RenderingServer.render_loop_enabled = true
-	unload_current_scene()
-	for i in 4:
-		await process_frame
+	_key(KEY_ESCAPE, true)
+	await scene_changed
+	_key(KEY_ESCAPE, false)
+	if current_scene == null or current_scene.scene_file_path != "res://Title.tscn":
+		return _fail("The normal exit did not return to Title")
 	if not _census:
 		await RenderingServer.frame_post_draw
+		var quiet_until := Time.get_ticks_msec() + 180
+		while Time.get_ticks_msec() < quiet_until:
+			await process_frame
+	for i in 4:
+		await process_frame
+	if is_instance_valid(_actor) or is_instance_valid(_van) or is_instance_valid(_shell):
+		return _fail("Street retained the review actors after the normal exit")
+	print("GSA_OTA_DELIVERY_AMBER_NORMAL_EXIT_PASS")
 	if not _groups.sun or not _groups.shade:
 		return _fail("Need natural moving amber views in sun and shade: " + str(_groups))
 	print("GSA_OTA_DELIVERY_AMBER_FRAMING_PASS 2" if _census else "GSA_OTA_DELIVERY_AMBER_NATIVE_PASS 2")
