@@ -27,6 +27,18 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("vehicle_audio.process",Vector2i.ZERO)
+	counters["vehicle_audio.process"] = row + Vector2i(1,elapsed)
+
+
+func _private__process(delta: float) -> void:
 	if not _car.occupied:
 		if _engine.playing:
 			_engine.stop()

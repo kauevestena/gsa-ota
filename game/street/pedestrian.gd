@@ -183,6 +183,18 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("pedestrian.process",Vector2i.ZERO)
+	counters["pedestrian.process"] = row + Vector2i(1,elapsed)
+
+
+func _private__process(delta: float) -> void:
 	_rest_clock += delta
 	if _legs.is_empty():
 		_sample_pose(0.0)
@@ -336,6 +348,18 @@ func _corner_route_distance(leg: WalkLeg, target: Vector3, tolerance: float) -> 
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__physics_process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__physics_process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("pedestrian.physics_process",Vector2i.ZERO)
+	counters["pedestrian.physics_process"] = row + Vector2i(1,elapsed)
+
+
+func _private__physics_process(delta: float) -> void:
 	var yaw := 0.0
 	var nearby := false
 	var eye := global_position + Vector3.UP * 1.60

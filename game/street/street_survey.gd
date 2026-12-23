@@ -68,6 +68,18 @@ func _prepare_coverage_font() -> void:
 
 
 func _process(_delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__process(_delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__process(_delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("street_survey.process",Vector2i.ZERO)
+	counters["street_survey.process"] = row + Vector2i(1,elapsed)
+
+
+func _private__process(_delta: float) -> void:
 	_hud.visible = _car.occupied
 	_route_map.visible = _car.occupied and _job != null
 	if _job == null and _car.occupied:
@@ -75,6 +87,18 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__unhandled_key_input(event)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__unhandled_key_input(event)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("survey.input",Vector2i.ZERO)
+	counters["survey.input"] = row + Vector2i(1,elapsed)
+
+
+func _private__unhandled_key_input(event: InputEvent) -> void:
 	if not _car.occupied or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
@@ -135,6 +159,18 @@ func _shutter_click() -> AudioStreamWAV:
 
 
 func _refresh(status: String) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__refresh(status)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__refresh(status)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("survey.refresh",Vector2i.ZERO)
+	counters["survey.refresh"] = row + Vector2i(1,elapsed)
+
+
+func _private__refresh(status: String) -> void:
 	var state := _job.inspect()
 	var report: Dictionary = state.report
 	var product: Dictionary = state.product

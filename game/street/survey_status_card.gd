@@ -382,38 +382,39 @@ class CoverageLine extends Label:
 	# This path only reuses the two actual system fallback faces already
 	# seen in the stock Linux warmup. Other shapes and fonts stay native.
 	func _first_open_led(part: String, font: Font, server: TextServer) -> Array:
-		if _seen_filled_row or not _from_prepared or not _use_panel_fallback or part != "C □□■■" \
+		if _seen_filled_row or not _from_prepared or not _use_panel_fallback \
+				or not _is_eligible_panel(part) or not part.substr(2, 4).contains("■") \
 				or not OS.has_feature("linux") or not font.get_opentype_features().is_empty() \
 				or not _seed_is_current(CoverageGlyphPreparation.EMPTY_ROW, font, server):
 			return []
 		var ids := font.get_rids()
 		if ids.size() != 1 or not server.has(ids[0]) or server.font_get_name(ids[0]) != "Open Sans SemiBold":
 			return []
-		var prepared: Array = _pieces.get("C □□□□", [])
+		var seed := part.substr(0, 2) + "□□□□" + part.substr(6)
+		var prepared: Array = _pieces.get(seed, [])
 		if prepared.is_empty():
 			return []
 		var empty: Array = prepared[0]
-		if empty.size() != 6:
+		if empty.size() != part.length():
 			return []
 		var opening: RID = empty[2].font_rid
 		var filled := _resume_filled_face
 		if not server.has(opening) or not filled.is_valid() or not server.has(filled):
 			return []
-		# For now exercise only the exact known mixed Linux configuration.
+		# Only the exact known mixed Linux configuration, open-led cells
+		# or an entirely filled panel. Mixed filled-first rows stay native.
 		if server.font_get_name(opening) != "Carlito" or server.font_get_name(filled) != "DejaVu Sans":
 			return []
-		# Font.get_rids() can return its live cached array. Keep the exact
-		# font order local to this run, not on the process-wide theme.
 		var local_faces: Array[RID] = ids.duplicate()
 		for face: RID in [opening, filled]:
 			if face not in local_faces:
 				local_faces.append(face)
 		var result := _shape_with_faces(part, local_faces, server)
-		if result.is_empty() or result[0].size() != 6:
+		if result.is_empty() or result[0].size() != part.length():
 			return []
-		for i in 6:
+		for i in part.length():
 			var item: Dictionary = result[0][i]
-			var expected: RID = local_faces[0] if i < 2 else (opening if i < 4 else filled)
+			var expected: RID = local_faces[0] if i < 2 or i >= 6 else (opening if part[i] == "□" else filled)
 			if item.font_rid != expected or item.start != i or item.end != i + 1 or item.repeat != 1:
 				return []
 		return result
@@ -607,6 +608,18 @@ func _notification(what: int) -> void:
 
 
 func _layout_status() -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private_layout_status()
+		return
+	var begin := Time.get_ticks_usec()
+	_private_layout_status()
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("hud.layout",Vector2i.ZERO)
+	counters["hud.layout"] = row + Vector2i(1,elapsed)
+
+
+func _private_layout_status() -> void:
 	_layout_pending = false
 	var parts := text.split("\n")
 	# A different layout direction or extended translations can still use
@@ -678,3 +691,4 @@ func _fit(card_size: Vector2) -> void:
 	offset_right = LEFT + card_size.x
 	offset_top = BASE - card_size.y
 	offset_bottom = BASE
+
