@@ -2576,9 +2576,22 @@ func _head(hair_mat: Material) -> void:
 	if face_id == 2:
 		_glasses(head, face_triangles)
 	elif face_id == 3:
-		var stubble := _material(skin.lerp(hair, 0.45))
-		_face_line(head, PackedVector3Array(DOCK_STUBBLE_POINTS), DOCK_STUBBLE_WIDTH,
-			stubble, probe_for_mouth.call(), DOCK_STUBBLE_OFFSET)
+		# Shade the same fitted strip, tapering toward the cheeks and softening
+		# toward the lip. This adds neither a draw call nor moving geometry.
+		var probe: FaceSkinProbe = probe_for_mouth.call()
+		var arrays := _face_line_arrays(PackedVector3Array(DOCK_STUBBLE_POINTS),
+			DOCK_STUBBLE_WIDTH, probe, DOCK_STUBBLE_OFFSET)
+		var colors := PackedColorArray()
+		for at: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			var fade := 1.0 - smoothstep(0.006, 0.021, absf(at.x))
+			var lower_edge := 1.0 - smoothstep(0.034, 0.041, at.y)
+			colors.append(skin.lerp(hair, 0.21 + 0.25 * fade - 0.08 * lower_edge))
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var beard_paint := _material(Color.WHITE)
+		beard_paint.vertex_color_use_as_albedo = true
+		beard_paint.vertex_color_is_srgb = true
+		var mark := _attach_face_line(head, _stroke_mesh(arrays), beard_paint, probe)
+		mark.name = "DockStubble"
 
 
 func set_wait_smile(amount: float) -> void:
