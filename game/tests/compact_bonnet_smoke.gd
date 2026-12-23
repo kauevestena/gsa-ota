@@ -1,5 +1,6 @@
 extends "res://tests/sedan_rear_seal_smoke.gd"
 const STOCK_PAINT := Color("#815c50")
+var _seal := "--windshield-seal" in OS.get_cmdline_user_args()
 var _out := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _native_diagnostics := {}
 var _best_raster := {}
@@ -10,6 +11,16 @@ class Stock extends "res://street/street_vehicle_builder.gd":
 		_paint_quad(a, b, cb, ca, _paint.lightened(0.062), Vector3.UP)
 
 
+class StockSeal extends "res://street/street_vehicle_builder.gd":
+	func _compact_front_glass_rim(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+			lower_a: Vector3, lower_b: Vector3, upper_a: Vector3, upper_b: Vector3,
+			outward: Vector3, rim_paint: Color) -> void:
+		_quad(a, b, lower_b, lower_a, TRIM, outward)
+		_quad(a, lower_a, upper_a, d, rim_paint, outward)
+		_quad(lower_b, b, c, upper_b, rim_paint, outward)
+		_quad(upper_a, upper_b, c, d, rim_paint.lightened(0.047), outward)
+
+
 func _run() -> void:
 	var key := [Art.Style.HATCHBACK, STOCK_PAINT, false]
 	var bank := Art._read_fleet_bank(Art.FLEET_BANK_PATH)
@@ -17,12 +28,15 @@ func _run() -> void:
 		return _fail("Asset packet did not load")
 	var stock_mesh: ArrayMesh
 	for k: Array in bank:
-		var stock: Array = Stock.new()._surface_arrays(k[0], k[1], k[2])
+		var baseline: Art = StockSeal.new() if _seal else Stock.new()
+		var stock: Array = baseline._surface_arrays(k[0], k[1], k[2])
 		var actual: Array = bank[k]
 		if var_to_bytes(actual) != var_to_bytes(Art.new()._surface_arrays(k[0], k[1], k[2])):
 			return _fail("One exported bank surface changed relative to its authoring data")
 		if k == key:
-			if not _scope_bonnet(stock, actual): return
+			if _seal:
+				if not _scope_front_seal(stock, actual): return
+			elif not _scope_bonnet(stock, actual): return
 			var temp := Art._make_mesh_instance(stock)
 			stock_mesh = temp.mesh
 			temp.free()
@@ -77,16 +91,20 @@ func _run() -> void:
 			if eye.z > -2.0 or absf(eye.x) < 0.55:
 				continue
 			var side := signf(eye.x)
-			var out := car.global_basis.y
-			var center := car.to_global(_posed_body(Vector3(0.0, 0.24, -1.40), shell))
+			var out := car.global_basis * Vector3(0.0, 0.67, -0.74).normalized() if _seal else car.global_basis.y
+			var subject := Vector3(0.0, 0.52, -0.86) if _seal else Vector3(0.0, 0.24, -1.40)
+			var center := car.to_global(_posed_body(subject, shell))
 			var d := camera.global_position.distance_to(center)
 			if d < 4.0 or d > 11.0 or out.dot(center.direction_to(camera.global_position)) < 0.095: continue
 			if out.dot(sun) <= 0.16 or not _visible(center + out * 0.025, camera.global_position, car, actor): continue
 			var light := "sun" if _visible(center + out * 0.025, center + sun * 44.0, car, actor) else "shade"
 			var view := Rect2()
-			for x: float in [-0.86, 0.86]:
-				for y: float in [0.137, 0.307]:
-					for z: float in [-1.861, -0.879]:
+			var xs: Array = [-0.745, 0.745] if _seal else [-0.86, 0.86]
+			var ys: Array = [0.265, 0.744] if _seal else [0.137, 0.307]
+			var zs: Array = [-1.084, -0.655] if _seal else [-1.861, -0.879]
+			for x: float in xs:
+				for y: float in ys:
+					for z: float in zs:
 						var world := car.to_global(_posed_body(Vector3(x, y, z), shell))
 						if camera.is_position_behind(world): continue
 						var projected := camera.unproject_position(world)
@@ -126,7 +144,10 @@ func _run() -> void:
 		await process_frame
 	if not _census:
 		await RenderingServer.frame_post_draw
-	print("GSA_OTA_COMPACT_BONNET_FRAMING_PASS 2" if _census else "GSA_OTA_COMPACT_BONNET_NATIVE_PASS 2")
+	if _seal:
+		print("GSA_OTA_COMPACT_FRONT_SEAL_FRAMING_PASS 2" if _census else "GSA_OTA_COMPACT_FRONT_SEAL_NATIVE_PASS 2")
+	else:
+		print("GSA_OTA_COMPACT_BONNET_FRAMING_PASS 2" if _census else "GSA_OTA_COMPACT_BONNET_NATIVE_PASS 2")
 	quit()
 
 
@@ -162,18 +183,18 @@ func _native(shell: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh, crop: Rec
 	if not _out.is_empty():
 		var stride := a.size() / (VIEW.x * VIEW.y)
 		var format := Image.FORMAT_RGB8 if stride == 3 else Image.FORMAT_RGBA8
-		var name := _out.path_join("compact-bonnet-" + str(witness[1]))
+		var name := _out.path_join(("compact-front-seal-" if _seal else "compact-bonnet-") + str(witness[1]))
 		if Image.create_from_data(VIEW.x, VIEW.y, false, format, a).save_png(name + "-before.png") != OK 				or Image.create_from_data(VIEW.x, VIEW.y, false, format, b).save_png(name + "-after.png") != OK:
 			return false
 	witness.append_array([change.x, change.y, change.z])
-	print("GSA_OTA_COMPACT_BONNET_RASTER ", JSON.stringify(witness))
+	print("GSA_OTA_COMPACT_FRONT_SEAL_RASTER " if _seal else "GSA_OTA_COMPACT_BONNET_RASTER ", JSON.stringify(witness))
 	return true
 
 
 func _scope_bonnet(before: Array, after: Array) -> bool:
 	var a: PackedInt32Array = before[Mesh.ARRAY_INDEX]
 	var b: PackedInt32Array = after[Mesh.ARRAY_INDEX]
-	if a.size() != b.size() or a.size() != 3 * 890:
+	if a.size() != b.size() or a.size() != 3 * 896:
 		_fail("The bonnet must preserve compact triangle count")
 		return false
 	var changed := 0
@@ -203,8 +224,72 @@ func _scope_bonnet(before: Array, after: Array) -> bool:
 	if changed != 96 or lifted != 30 or not is_equal_approx(rise, 0.028):
 		_fail("Missing the bounded broad hood pressing")
 		return false
-	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 890")
+	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 896")
 	return true
+
+
+func _scope_front_seal(before: Array, after: Array) -> bool:
+	if before[Mesh.ARRAY_INDEX].size() != 2670 or after[Mesh.ARRAY_INDEX].size() != 2688:
+		_fail("The seal must subdivide only six existing rim triangles")
+		return false
+	var a := _tri_signatures(before)
+	var b := _tri_signatures(after)
+	var cut: Array = []
+	var replacement: Array = []
+	for tri in a:
+		if not b.has(tri):
+			cut.append(tri)
+		elif a[tri] != b[tri]:
+			_fail("An unchanged triangle has a different multiplicity")
+			return false
+	for tri in b:
+		if not a.has(tri):
+			replacement.append(tri)
+	if cut.size() != 6 or replacement.size() != 12:
+		_fail("The compact scope must be six replaced and twelve new triangles")
+		return false
+	var original := _rim_area(cut)
+	var covered := _rim_area(replacement)
+	if original <= 0.0 or covered <= 0.0 or not is_equal_approx(original, covered):
+		_fail("The modified glazing rim does not exactly cover the old front plane")
+		return false
+	print("GSA_OTA_COMPACT_FRONT_SEAL_SCOPE_PASS 6 12")
+	return true
+
+
+func _tri_signatures(mesh: Array) -> Dictionary:
+	var indices: PackedInt32Array = mesh[Mesh.ARRAY_INDEX]
+	var signature := {}
+	for offset in range(0, indices.size(), 3):
+		var tri := []
+		for i in range(offset, offset + 3):
+			var k := indices[i]
+			var corner := []
+			for channel in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
+				corner.append(mesh[channel][k])
+			tri.append(corner)
+		var key := var_to_bytes(tri)
+		signature[key] = int(signature.get(key, 0)) + 1
+	return signature
+
+
+func _rim_area(triangles: Array) -> float:
+	var area := 0.0
+	for bytes: PackedByteArray in triangles:
+		var tri: Array = bytes_to_var(bytes)
+		var normal: Vector3 = tri[0][1]
+		if normal.y <= 0.60 or normal.z >= -0.65:
+			return -1.0
+		for corner: Array in tri:
+			var v: Vector3 = corner[0]
+			if absf(v.x) > 0.735 or v.y < 0.269 or v.y > 0.740 or v.z < -1.0801 or v.z > -0.6599 \
+					or absf((v.z + 1.08) * 0.469 - (v.y - 0.27) * 0.42) >= 0.00001 \
+					or corner[3] != Art.Glass.SOLID_UV or corner[4] != Vector2.RIGHT:
+				return -1.0
+		var x: Vector3 = tri[1][0] - tri[0][0]
+		var y: Vector3 = tri[2][0] - tri[0][0]
+		area += x.cross(y).length() * 0.5
+	return area
 
 
 func _shape_signature(car: Node3D) -> Array:

@@ -483,8 +483,11 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			# Keep the outer steel profile and roof, but bring the estate's
 			# windscreen closer to its corners along the original plane.
 			var inset := 0.055 if parked_wagon and edge == 0 else 0.087
+			var compact_frame := 0
+			if hatch and not wagon:
+				compact_frame = COMPACT_FRONT_SEAL if edge == 0 else 2
 			_window(a, b, c, d, outward, inset, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
-				false, Vector2(-1.0, -1.0), 2 if hatch and not wagon and edge == 2 else 0, seal)
+				false, Vector2(-1.0, -1.0), compact_frame, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
 			if parked_wagon and edge == 2:

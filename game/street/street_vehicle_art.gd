@@ -6,6 +6,7 @@ enum Style { SEDAN, HATCHBACK, WAGON, DELIVERY }
 
 const Glass = preload("res://street/street_traffic_glass.gd")
 const Finish = preload("res://street/street_traffic_finish.gdshader")
+const COMPACT_FRONT_SEAL := 3
 
 const AXLES: Array[float] = [-1.2, 1.2]
 const HUB_Y := -0.33
@@ -24,9 +25,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 700976
-const FLEET_BANK_PACKED_SIZE := 58328
-const FLEET_BANK_SHA256 := "fa3cfda83f5790e076c0bc769630fd9545865e73bab344a2a7d181e0bee3565e"
+const FLEET_BANK_RAW_SIZE := 702056
+const FLEET_BANK_PACKED_SIZE := 58415
+const FLEET_BANK_SHA256 := "3f3f2a3cd9161148577326acd69760e2aba688e6e1376d73c59738f33382e2ef"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -635,6 +636,8 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_tinted_quad([a, lower_a, upper_a, d], PackedColorArray([rim_paint, joint, joint, header]), outward)
 		_tinted_quad([lower_b, b, c, upper_b], PackedColorArray([joint, rim_paint, header, joint]), outward)
 		_tinted_quad([upper_a, upper_b, c, d], PackedColorArray([joint, joint, header, header]), outward)
+	elif compact_aft == COMPACT_FRONT_SEAL:
+		_compact_front_glass_rim(a, b, c, d, lower_a, lower_b, upper_a, upper_b, outward, rim_paint)
 	else:
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
 		# The compact's shared center pillar is satin black. Its outer
@@ -659,6 +662,25 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	else:
 		_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
 		_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
+
+
+func _compact_front_glass_rim(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		lower_a: Vector3, lower_b: Vector3, upper_a: Vector3, upper_b: Vector3,
+		outward: Vector3, rim_paint: Color) -> void:
+	# Split the existing coplanar rim: dry rubber against the glass and
+	# unbroken painted steel to the body edge. The sill and glass stay.
+	_quad(a, b, lower_b, lower_a, TRIM, outward)
+	var sa := lower_a.lerp(a, 0.27)
+	var sb := lower_b.lerp(b, 0.27)
+	var sd := upper_a.lerp(d, 0.38)
+	var sc := upper_b.lerp(c, 0.38)
+	var rubber := Color("#333633").lerp(rim_paint, 0.18)
+	_quad(a, sa, sd, d, rim_paint, outward)
+	_quad(sa, lower_a, upper_a, sd, rubber, outward)
+	_quad(sb, b, c, sc, rim_paint, outward)
+	_quad(lower_b, sb, sc, upper_b, rubber, outward)
+	_quad(upper_a, upper_b, sc, sd, rubber, outward)
+	_quad(sd, sc, c, d, rim_paint.lightened(0.047), outward)
 
 
 func _compact_post_point(point: Vector3) -> Vector3:
