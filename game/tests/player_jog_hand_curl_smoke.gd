@@ -31,8 +31,11 @@ func _run() -> void:
 		var hand: MeshInstance3D = avatar.get("_shoulders")[hand_side].get_node("ForearmAndHand")
 		var rig: Skeleton3D = avatar.get("_arm_rigs")[hand_side]
 		rig.force_update_all_bone_transforms()
-		if not rig.get_bone_global_pose(3).is_equal_approx(rig.get_bone_global_rest(3)):
-			return _fail("Neutral hand did not inherit its original bind pose")
+		var forearm_skin := rig.get_bone_global_pose(1) * rig.get_bone_global_rest(1).affine_inverse()
+		var finger_skin := rig.get_bone_global_pose(3) * rig.get_bone_global_rest(3).affine_inverse()
+		if rig.get_bone_parent(3) != 1 or not rig.get_bone_pose(3).is_equal_approx(rig.get_bone_rest(3)) \
+				or not forearm_skin.is_equal_approx(finger_skin):
+			return _fail("Neutral fingers did not inherit exactly the forearm skin transform")
 		var arrays := hand.mesh.surface_get_arrays(0)
 		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]

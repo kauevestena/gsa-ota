@@ -2734,7 +2734,7 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("The continuous arm surface did not blend across the elbow")
 		if short and (cuff + StreetHuman.UPPER_ARM < 0.070 or sleeve.mesh.get_aabb().position.y < cuff - 0.001):
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
-		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
+		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0, model.player_jog_hands):
 			return false
 	if model.outfit_id == "work jacket":
 		print("GSA_OTA_WORK_COAT_ONE_CUFF_PASS")
@@ -2827,12 +2827,13 @@ func _verify_arm_profile_normals(sleeve: MeshInstance3D, forearm: MeshInstance3D
 	return true
 
 
-func _verify_hand_shape(hand: MeshInstance3D, side: float) -> bool:
+func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool) -> bool:
 	if hand.mesh.get_surface_count() != 1:
 		return _fail("Hand detail exceeded its single-surface budget")
 	var arrays := hand.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	# The five rounded end caps are different lengths and locations, not a
 	# texture painted onto a mitten. The thumb must mirror between the hands.
 	for tip: Vector3 in [
@@ -2841,7 +2842,18 @@ func _verify_hand_shape(hand: MeshInstance3D, side: float) -> bool:
 		Vector3(-side * 0.020, -0.576, -0.064)]:
 		var found := false
 		for i in points.size():
-			if points[i].distance_to(tip) < 0.0001 and weights[i * 4 + 1] > 0.999:
+			if points[i].distance_to(tip) >= 0.0001:
+				continue
+			var at := i * 4
+			if weights[at + 1] > 0.999:
+				found = true
+				break
+			# Only the player adds the forearm child. Count this exact
+			# influence with its parent, never a different bone.
+			if player_fingers and bones[at + 1] == 1 and bones[at + 2] == 3 \
+					and weights[at] == 0.0 and weights[at + 3] == 0.0 \
+					and weights[at + 2] > 0.0 \
+					and absf(weights[at + 1] + weights[at + 2] - 1.0) < 0.000001:
 				found = true
 				break
 		if not found:
