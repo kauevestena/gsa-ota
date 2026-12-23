@@ -163,8 +163,8 @@ const TROUSER_SAMPLE_LIMIT := 16
 static var _trouser_samples: Dictionary = {}
 const TROUSER_BANK_PATH := "res://street/trouser_samples.zst"
 const TROUSER_BANK_RAW_SIZE := 78548
-const TROUSER_BANK_PACKED_SIZE := 7373
-const TROUSER_BANK_SHA256 := "488224dae1b664691439c1af3312cec51f4dc73e1233da330fcd3379e7e98a1e"
+const TROUSER_BANK_PACKED_SIZE := 7833
+const TROUSER_BANK_SHA256 := "b5b6673b8e571e3bcf8b18fc206fc9d67d704ca43c232bf6f9321b8b212c98d6"
 # Two survey surfaces followed by the five unmirrored resident cuts.
 const TROUSER_BANK_DRAPE := [0.0, 0.0, 0.0, 1.0, 0.0, 0.52]
 static var _trouser_bank_checked := false
@@ -891,19 +891,23 @@ func _mirror_plain_trouser_samples(plain: Array) -> Array:
 	return result
 
 
-func _trouser_arrays(mirror: bool, collar: float, drape: float) -> Array:
+func _trouser_arrays(mirror: bool, collar: float, drape: float, dock_canvas := true) -> Array:
 	var hem := -THIGH - SHIN + collar - 0.012
 	var relief := _field_cargo_relief.bind(-1.0 if mirror else 1.0) if surveyor else Callable()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dock := dock_canvas and not surveyor and collar == Footwear.CUTS[3].z and drape == 1.0
+	# Canvas hangs off the calf and broad thigh, then tapers into the existing
+	# knee and ankle folds. Do not change rig joints, hem, or the other styles.
+	var cloth := 1.0 if dock else 0.0
 	_append_profiles(surface, [
 		Vector4(hem, 0.035, 0.041, -0.006),
 		Vector4(hem + 0.016, 0.046 + 0.022 * drape, 0.052 + 0.014 * drape, -0.006),
 		Vector4(hem + 0.047, 0.051 + 0.019 * drape, 0.055 + 0.012 * drape, 0.001 - 0.010 * drape),
-		Vector4(-0.635, 0.056 + 0.012 * drape, 0.061 + 0.006 * drape, 0.014),
-		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
+		Vector4(-0.635, 0.056 + 0.012 * drape + 0.008 * cloth, 0.061 + 0.006 * drape + 0.012 * cloth, 0.014 + 0.004 * cloth),
+		Vector4(-0.499, 0.062 + 0.005 * cloth, 0.064 + 0.006 * cloth, 0.009 + 0.003 * cloth), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
-		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
+		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071 + 0.006 * cloth, 0.076 + 0.010 * cloth, -0.004 + 0.004 * cloth),
 		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
 		Vector4(0.032, 0.050, 0.055, 0.004)],
 		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
