@@ -1,6 +1,7 @@
 extends Control
 ## Pinned original examples, for planning only. No campaign services or saves.
 const PRACTICE := "res://campaign/university_control_practice.tscn"
+const RELATIVE := "res://campaign/hist_03_relative_practice.tscn"
 const BRIEFING := "res://campaign/story_briefing.tscn"
 # Original GSA bb4b6fc (MVP generator); gsa-spec c364616 fixture
 # proc-calcadas-offers/0.2.0. One row per distinct target set, not a seed generator.
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_card.get_node("Options/Bicycle").pressed.connect(_select_platform.bind(1))
 	_card.get_node("Options/NextOffer").pressed.connect(_next_example)
 	_card.get_node("Practice").pressed.connect(_practice)
+	_card.get_node("RelativePractice").pressed.connect(_relative_practice)
 	_card.get_node("Back").pressed.connect(_leave)
 	_card.get_node("Back").grab_focus()
 	_show_offer()
@@ -65,3 +67,7 @@ func _leave() -> void:
 
 func _practice() -> void:
 	get_tree().change_scene_to_file(PRACTICE)
+
+
+func _relative_practice() -> void:
+	get_tree().change_scene_to_file(RELATIVE)

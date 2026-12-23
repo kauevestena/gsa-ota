@@ -20,7 +20,7 @@ anchor_bottom = 1.0
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(700, 0)
 layout_mode = 2
-theme_override_constants/separation = 9
+theme_override_constants/separation = 5
 
 [node name="Heading" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -37,7 +37,7 @@ text = "Rede de calçadas acessíveis · Old Center"
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
 autowrap_mode = 3
-text = "Compare two survey platforms and the all ten original segment selections. The University commission is optional and separate from HIST-03."
+text = "Compare two survey platforms and all ten original segment selections. The University commission is optional and separate from HIST-03."
 
 [node name="Offer" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -83,6 +83,11 @@ text = "Next example"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Practise adjusting a handcart photo"
+
+[node name="RelativePractice" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Practise HIST-03 relative checkpoints"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2

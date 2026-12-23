@@ -321,6 +321,10 @@ printf '%s  %s\n' ac81305d07c6ee4f109134c146f6e0baecce8ac77c9131ab3499e2f61f6e80
 run hist05-scope-practice.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/hist05_scope_practice_smoke.gd
 grep -Fxq 'GSA_OTA_BUS_INTERMEDIATE_FACE_SCOPE_PASS 2' "$evidence/hist05-scope-practice.log"
 grep -Fxq 'GSA_OTA_BUS_FACE_SCOPE_PRACTICE_PASS 2' "$evidence/hist05-scope-practice.log"
+# Exact shared fictional relative-check cases, not a campaign save.
+printf '%s  %s\n' 4fc34d2e0bce5ad9429876d9b754b74bd0c3fac75799df102743dcb425976c1d "$root/game/campaign/hist03_relative_cases.json" | sha256sum -c -
+run hist03-relative-practice.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/hist03_relative_practice_smoke.gd
+grep -Fxq 'GSA_OTA_HIST03_RELATIVE_PRACTICE_PASS 5 2' "$evidence/hist03-relative-practice.log"
 
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq "GSA_OTA_HIST06_ORIGINAL_SPEAKERS_PASS 3" "$evidence/story-briefing.log"
