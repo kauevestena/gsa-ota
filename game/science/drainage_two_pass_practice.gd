@@ -1,6 +1,6 @@
 extends RefCounted
 ## Isolated rehearsal using original HIST-02 layout and the shared two-view kernel.
-## All captures are prepared clear views. No weather, career, wallet or save APIs.
+## Prepared clear/rejected frames are explicit teaching samples. No weather, career, wallet or save APIs.
 const Camera := preload("res://science/camera_kernel.gd")
 const Inventory := preload("res://science/drainage_ray_inventory.gd")
 const K := {"width": 1280, "height": 720, "fx": 640.0, "fy": 640.0, "cx": 640.0, "cy": 360.0}
@@ -15,6 +15,7 @@ var _sequence := 0
 var _revision := 0
 var _review_revision := -1
 var _last_points: Dictionary = {}
+var _last_selection: Dictionary = {}
 
 
 func configure(layout: Dictionary, passes: Dictionary) -> bool:
@@ -45,9 +46,14 @@ func configure(layout: Dictionary, passes: Dictionary) -> bool:
 	return true
 
 
-func capture(feature_id: String, station: int) -> bool:
+func capture(feature_id: String, station: int, qualified := true) -> bool:
 	if not _targets.has(feature_id) or station < 0 or station >= _offsets.size() or _sequence >= MAX_PHOTOS:
 		return false
+	if not qualified:
+		_sequence += 1
+		_pending.append({"sample_id": "rehearsal-%03d" % _sequence, "feature_id": feature_id,
+			"qualified": false, "station": station})
+		return true
 	var target: Array = _targets[feature_id]
 	var offset: Array = _offsets[station]
 	var yaw := atan2(-float(offset[1]), -float(offset[0]))
@@ -84,13 +90,29 @@ func offload() -> int:
 	return moved
 
 
-func review() -> Dictionary:
-	var result := Inventory.reconstruct(_protected)
+func review(recipe := "all") -> Dictionary:
+	if recipe not in ["all", "prune-rejected"]:
+		return {"status": "invalid_recipe", "protected_revision": _revision, "points": {}}
+	# Review original immutable identities; the rejection verdict is a prepared
+	# teaching input, not inferred from the geometric reconstruction.
+	var valid: Array = []
+	for sample: Dictionary in _protected:
+		if sample.qualified:
+			valid.append(sample)
+	var selected: Array = valid if recipe == "prune-rejected" and not valid.is_empty() else _protected
+	var result := Inventory.reconstruct(selected)
 	if result.status != "ok":
 		return {"status": result.status, "protected_revision": _revision, "points": {}}
 	_last_points = result.points.duplicate(true)
 	_review_revision = _revision
-	return {"status": "ok", "protected_revision": _review_revision, "points": _last_points.duplicate(true)}
+	var selected_ids: Array[String] = []
+	for sample: Dictionary in selected:
+		selected_ids.append(sample.sample_id)
+	var fraction: Variant = float(valid.size()) / selected.size() if not selected.is_empty() else null
+	_last_selection = {"recipe": recipe, "selected_ids": selected_ids, "valid_count": valid.size(),
+		"fraction": fraction, "fraction_passed": fraction != null and fraction + 1e-12 >= 0.80 if fraction != null else null}
+	return {"status": "ok", "protected_revision": _review_revision, "points": _last_points.duplicate(true),
+		"selection": _last_selection.duplicate(true)}
 
 
 func target_ids() -> Array[String]:
@@ -116,7 +138,7 @@ func snapshot() -> Dictionary:
 	return {"photographed": photographed.size(), "pending": _pending.size(),
 		"protected": _protected.size(), "reviewed": _review_revision >= 0,
 		"review_current": _review_revision == _revision, "resolved_at_review": _last_points.size(),
-		"rows": rows, "remaining_capacity": MAX_PHOTOS - _sequence}
+		"rows": rows, "remaining_capacity": MAX_PHOTOS - _sequence, "selection": _last_selection.duplicate(true)}
 
 
 func reset() -> void:
@@ -126,3 +148,4 @@ func reset() -> void:
 	_revision = 0
 	_review_revision = -1
 	_last_points.clear()
+	_last_selection.clear()

@@ -53,6 +53,34 @@ func _initialize() -> void:
 	if rehearsal.capture(ids[0], 0) or rehearsal.snapshot().remaining_capacity != 0:
 		return _fail("Practice buffer not bounded")
 	print("GSA_OTA_HIST02_TWO_PASS_PRACTICE_PASS 12 36")
+	rehearsal.reset()
+	for i in 3:
+		if not rehearsal.capture(ids[0],0):
+			return _fail("Missing clear review sample")
+	if not rehearsal.capture(ids[0],0,false) or rehearsal.offload()!=4 or not rehearsal.capture(ids[0],1):
+		return _fail("Prepared rejected/offload sample missing")
+	var all:=rehearsal.review()
+	var pruned:=rehearsal.review("prune-rejected")
+	var again:=rehearsal.review()
+	if all.selection.fraction!=0.75 or all.selection.fraction_passed or pruned.selection.fraction!=1.0 or not pruned.selection.fraction_passed \
+			or all.selection!=again.selection or all.selection.selected_ids.size()!=4 or pruned.selection.selected_ids.size()!=3:
+		return _fail("Explicit recipe selection did not preserve default")
+	if not pruned.points.is_empty() or rehearsal.snapshot().protected!=4 or rehearsal.snapshot().pending!=1:
+		return _fail("Pending opposite view or pruning created geometry")
+	pruned.selection.selected_ids.clear()
+	if rehearsal.review("prune-rejected").selection.selected_ids.size()!=3:
+		return _fail("Returned selection mutated evidence")
+	rehearsal.reset()
+	if not rehearsal.capture(ids[0],0,false) or rehearsal.offload()!=1:
+		return _fail("Missing all-rejected case")
+	var no_valid:=rehearsal.review("prune-rejected")
+	if no_valid.selection.selected_ids.size()!=1 or no_valid.selection.fraction!=0.0 or no_valid.selection.fraction_passed:
+		return _fail("All-rejected set was treated as valid")
+	rehearsal.reset()
+	if rehearsal.review("prune-rejected").selection.fraction!=null:
+		return _fail("Unprotected empty review fabricated fraction")
+	print("GSA_OTA_HIST02_PRACTICE_RECIPE_PASS 3 4")
+
 	quit(0)
 
 

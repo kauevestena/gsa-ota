@@ -32,9 +32,11 @@ func _ready() -> void:
 	panel.get_node("Stations/First").pressed.connect(_select_station.bind(0))
 	panel.get_node("Stations/Opposite").pressed.connect(_select_station.bind(1))
 	panel.get_node("Actions/Capture").pressed.connect(_capture)
+	panel.get_node("Actions/Rejected").pressed.connect(_capture.bind(false))
 	panel.get_node("Actions/Next").pressed.connect(_select_next)
 	panel.get_node("Actions/Offload").pressed.connect(_offload)
 	panel.get_node("Actions/Review").pressed.connect(_review)
+	panel.get_node("Actions/Prune").pressed.connect(_review.bind("prune-rejected"))
 	panel.get_node("Navigation/Reset").pressed.connect(_reset)
 	panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
 	panel.get_node("Navigation/Back").pressed.connect(_back)
@@ -57,8 +59,8 @@ func _select_station(index: int) -> void:
 	_present()
 
 
-func _capture() -> void:
-	practice.capture(practice.target_ids()[target], station)
+func _capture(qualified := true) -> void:
+	practice.capture(practice.target_ids()[target], station, qualified)
 	_present()
 
 
@@ -67,8 +69,8 @@ func _offload() -> void:
 	_present()
 
 
-func _review() -> void:
-	practice.review()
+func _review(recipe := "all") -> void:
+	practice.review(recipe)
 	_present()
 
 
@@ -102,7 +104,7 @@ func _present() -> void:
 	var state := practice.snapshot()
 	panel.get_node("Heading").text = "Bueiros Perdidos · prática de duas passagens" if pt else "Lost Storm Drains · two-pass rehearsal"
 	panel.get_node("Instruction").text = ("Fotografe cada alvo de duas posições separadas, descarregue e revise no Escritório. A posição da câmera é estimada; a revisão usa apenas fotos protegidas." if pt else "Photograph each target from two separated positions, offload, then review in the Office. Camera positions are estimated; review uses protected photos only.")
-	panel.get_node("Scope").text = ("Exercício simulado de fotos nítidas; não inicia missão, chuva, pagamento nem compra da bicicleta." if pt else "Prepared clear-photo practice; no mission, rain, payment or bicycle purchase is triggered.")
+	panel.get_node("Scope").text = ("Fotos simuladas nítidas ou rejeitadas; sem missão, chuva, pagamento ou compra." if pt else "Prepared clear or rejected views; no mission, rain, payment or purchase.")
 	var target_label: String = "Bueiro" if pt else "Drain"
 	for i in _buttons.size():
 		var row: Dictionary = state.rows[ids[i]]
@@ -119,8 +121,11 @@ func _present() -> void:
 	panel.get_node("Actions/Capture").text = "Fotografar" if pt else "Capture photo"
 	panel.get_node("Actions/Next").text = "Próximo alvo" if pt else "Next target"
 	panel.get_node("Actions/Offload").text = "Descarregar" if pt else "Offload"
-	panel.get_node("Actions/Review").text = "Revisar no Escritório" if pt else "Office review"
+	panel.get_node("Actions/Review").text = "Revisar todas" if pt else "Review all"
+	panel.get_node("Actions/Rejected").text = "Foto rejeitada" if pt else "Rejected photo"
+	panel.get_node("Actions/Prune").text = "Omitir rejeitadas" if pt else "Prune rejected"
 	panel.get_node("Actions/Capture").disabled = state.remaining_capacity == 0
+	panel.get_node("Actions/Rejected").disabled = state.remaining_capacity == 0
 	panel.get_node("Status").text = (("Alvos fotografados %d/12 · fotos no dispositivo %d · protegidas %d" if pt else "Targets photographed %d/12 · photos on device %d · protected %d") % [state.photographed,state.pending,state.protected])
 	var report: String
 	if not state.reviewed:
@@ -131,6 +136,9 @@ func _present() -> void:
 		report = ("Alvos reconstruídos na última revisão: %d/12." if pt else "Reconstructed targets in the last review: %d/12.") % state.resolved_at_review
 		if state.resolved_at_review == 0:
 			report += " Outra foto da mesma posição não cria paralaxe." if pt else " Another photo at the same position does not create parallax."
+	if state.review_current and state.reviewed and not state.selection.is_empty() and state.selection.fraction != null:
+		var kept: int = state.selection.selected_ids.size()
+		report += ("\nSelecionadas: %d/%d utilizáveis (%.1f%%). Não aprova a missão." if pt else "\nSelected: %d/%d usable (%.1f%%). Not mission approval.") % [state.selection.valid_count, kept, 100.0 * state.selection.fraction]
 	panel.get_node("Report").text = report
 	panel.get_node("Capacity").text = (("Fotos restantes neste exercício: %d" if pt else "Photos remaining in this practice: %d") % state.remaining_capacity)
 	panel.get_node("Navigation/Reset").text = "Reiniciar exercício" if pt else "Reset practice"

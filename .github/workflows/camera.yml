@@ -2011,7 +2011,8 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_HIST02_DRAINAGE_PRACTICE_KEYBOARD_PASS 12 24' evidence/drain-two-pass-render.log
-          for pass in first both; do
+          grep -Fxq 'GSA_OTA_HIST02_PRACTICE_RECIPE_KEYBOARD_PASS 3 4' evidence/drain-two-pass-render.log
+          for pass in first both recipe; do
             for lang in en pt; do test -s "$GSA_OTA_STREET_CAPTURE/drain-practice-$pass-$lang.png"; done
           done
       - name: Render the original navigation map reference in both languages
