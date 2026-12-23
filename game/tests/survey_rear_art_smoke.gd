@@ -285,8 +285,14 @@ func _verify_quarter_shoulder(car: SurveyCar) -> bool:
 				blade_sides.y += 1
 	if wipers != 12 or blade_sides != Vector2i(6, 6):
 		return _fail("Keep two bounded six-triangle front wipers on the original shell")
-	if indices.size() - wipers * 3 > 380 * 3:
-		return _fail("The original opaque shell, excluding bounded wipers, exceeds its triangle budget")
+	var retainers := 0
+	for i in range(0,indices.size(),3):
+		if _is_cargo_tie_down(points[indices[i]],points[indices[i+1]],points[indices[i+2]]):
+			retainers += 1
+	if retainers != 20:
+		return _fail("The two cargo straps must contain exactly twenty bounded triangles")
+	if indices.size() - (wipers + retainers) * 3 > 380 * 3:
+		return _fail("The original opaque shell, excluding only bounded additions, exceeds its triangle budget")
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		var proxy := (body.mesh as ArrayMesh).shadow_mesh
 		if proxy == null or proxy.get_faces().size() != indices.size() - wipers * 3 - 6:
@@ -316,6 +322,16 @@ func _verify_quarter_shoulder(car: SurveyCar) -> bool:
 	print("Survey rear quarters: 159 mm turn-in, %d opaque shell triangles; latch and deck edges held." %
 		[int(indices.size() / 3)])
 	print("GSA_OTA_SURVEY_REAR_QUARTER_SHOULDER_PASS")
+	return true
+
+
+# Two narrow webbing strips conform to the original large case only.
+static func _is_cargo_tie_down(a: Vector3,b: Vector3,c: Vector3) -> bool:
+	var direction := signf(a.x + 0.315)
+	for v: Vector3 in [a,b,c]:
+		var p := v - Vector3(-0.315,0.303,0.943)
+		if absf(p.x - direction * 0.108) > 0.01701 or p.y < 0.00199 or p.y > 0.18101 or absf(p.z)>0.20701:
+			return false
 	return true
 
 

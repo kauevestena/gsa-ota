@@ -42,6 +42,8 @@ var occupied := false:
 const DEFAULT_BODY_PAINT := "#61755b"
 var body_paint := DEFAULT_BODY_PAINT
 var show_survey_mount := true
+# Internal art comparison control; the normal wagon always uses its straps.
+var _cargo_tie_downs := true
 @export var wait_for_depot_fleet_finish := false
 var speed := 0.0
 var steering_yaw_rate := 0.0
@@ -665,11 +667,11 @@ func _build_equipment_tray(mesh: SurfaceTool) -> void:
 	# sit behind the driver and never participate in mounting or collision.
 	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0, 0.282, 0.938)),
 		Vector3(1.23, 0.040, 0.53), Color("#303a37"))
-	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"), true)
+	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"), true, _cargo_tie_downs)
 	_equipment_case(mesh, Vector3(0.165, 0.303, 0.987), Vector3(0.29, 0.100, 0.25), Color("#827750"))
 
 
-func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Color, molded_lid := false) -> void:
+func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Color, molded_lid := false, tie_downs := true) -> void:
 	var bottom := _horizontal_octagon(size.x * 0.50, size.z * 0.50, 0.0, 0.043)
 	var seam := _horizontal_octagon(size.x * 0.50, size.z * 0.50, size.y * 0.67, 0.043)
 	var lid := _horizontal_octagon(size.x * 0.453, size.z * 0.447, size.y, 0.036)
@@ -696,6 +698,34 @@ func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Col
 	for side: float in [-1.0, 1.0]:
 		_rear_panel(mesh, base.x + side * size.x * 0.34 - 0.019, base.x + side * size.x * 0.34 + 0.019,
 			base.y + size.y * 0.56, base.y + size.y * 0.79, front, front, Color("#b1a590"))
+	if molded_lid and tie_downs:
+		# The field hard case is secured to the cargo tray by two webbing
+		# straps rather than loose equipment. Keep the original lid and
+		# handle, and add only the narrow folded strips to the existing mesh.
+		for side: float in [-1.0, 1.0]:
+			_case_tie_down(mesh, base, size, side * 0.108)
+
+
+func _case_tie_down(mesh: SurfaceTool, base: Vector3, size: Vector3, offset: float) -> void:
+	var seam_z := size.z * 0.50 + 0.002
+	var lid_z := size.z * 0.447
+	var seam_y := size.y * 0.67
+	var top := size.y + 0.002
+	var points := [
+		Vector2(-seam_z, 0.002), Vector2(-seam_z, seam_y),
+		Vector2(-lid_z, top), Vector2(lid_z, top),
+		Vector2(seam_z, seam_y), Vector2(seam_z, 0.002)]
+	var shades := [Color("#463e2c"), Color("#61573d"), Color("#75684c"),
+		Color("#61573d"), Color("#463e2c")]
+	var outward := [Vector3.FORWARD, Vector3(0,0.5,-0.5), Vector3.UP,
+		Vector3(0,0.5,0.5), Vector3.BACK]
+	for i in 5:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i+1]
+		_rear_quad(mesh, base + Vector3(offset-0.017,a.y,a.x),
+			base + Vector3(offset+0.017,a.y,a.x), base + Vector3(offset+0.017,b.y,b.x),
+			base + Vector3(offset-0.017,b.y,b.x), shades[i], outward[i])
+
 
 
 func _case_lid_face(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
@@ -1628,3 +1658,4 @@ func _part(center: Vector3, mesh: Mesh, color: String) -> MeshInstance3D:
 	part.material_override = _part_materials[color]
 	add_child(part)
 	return part
+
