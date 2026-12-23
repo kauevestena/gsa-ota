@@ -1191,7 +1191,7 @@ func _run() -> void:
 		if not result.visible or not result.text.begins_with(expected_pair[0]) 				or not result.text.contains(expected_pair[1]) 				or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
 			_fail("Wrong camera practice result: " + result.text)
 			return
-	if not await _tabs_to("Language", 3):
+	if not await _tabs_to("DrainagePractice", 1) or not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Two Views and Parallax", "same position", "5°", "in front") 			or not result.text.begins_with("Move 3 m sideways: 1/1"):
@@ -1203,7 +1203,7 @@ func _run() -> void:
 			_fail("Could not record the camera practice result")
 			return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Forecast", 2) or not await _tabs_to("Previous", 1):
+	if not await _tabs_to("Forecast", 2) or not await _tabs_to("DrainagePractice", 1) or not await _tabs_to("Previous", 1):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Chuva e Exposição da Câmera", "número de fotos", "fotos borradas") 			or not result.text.begins_with("00:59: Ainda não chove"):
