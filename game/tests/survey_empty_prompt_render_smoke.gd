@@ -3,6 +3,7 @@ extends "res://tests/drive_survey_smoke.gd"
 const Card = preload("res://street/survey_status_card.gd")
 const VIEW := Vector2i(960, 540)
 var _preflight := "--preflight-only" in OS.get_cmdline_user_args()
+var _first_capture := "--first-capture" in OS.get_cmdline_user_args()
 
 
 func _run() -> void:
@@ -48,6 +49,9 @@ func _run() -> void:
 	if not map.visible or not hud.visible or not "0/12 m²" in hud.text or "F  Accept" in hud.text \
 			or not DirAccess.get_files_at("user://").is_empty():
 		return _fail("The ordinary first F did not show the initial survey without writing a save")
+	if _first_capture:
+		await _check_first_capture(car, hud, map, seed)
+		return
 	var seeded := _appearance(hud, map)
 	if sample[0] == seeded[0] or seed.size() != 4:
 		return _fail("The first F did not consume the complete prepared row")
@@ -134,3 +138,82 @@ func _appearance(hud: Card, map: Control) -> Array:
 func _pixels() -> PackedByteArray:
 	var frame := root.get_texture().get_image()
 	return frame.get_data() if frame != null and frame.get_size() == VIEW else PackedByteArray()
+
+
+func _check_first_capture(car: SurveyCar, hud: Card, map: Control, seed: Dictionary) -> void:
+	var original_message := hud.text
+	var fallback_face: RID = Card.CoverageLine._resume_filled_face
+	if not hud._coverage._from_prepared or seed.size() != 4:
+		return _fail("The worker did not prepare the complete stock empty row")
+	for target: Vector2 in APPROACH:
+		if not await _drive_or_fail(car, target):
+			return
+	if not await _drive_or_fail(car, NEAR_VIEWS[0], true):
+		return
+	await _stop()
+	var theme_font := hud._lines[1].get_theme_font("font")
+	var theme_faces: Array[RID] = theme_font.get_rids().duplicate()
+	await _tap(KEY_C)
+	if theme_font.get_rids() != theme_faces:
+		return _fail("The first capture modified the shared theme font faces")
+	if not "C □□■■  ·  2/12 m²" in hud.text or not hud._coverage._pieces.has("C □□■■"):
+		return _fail("The first driven amber-mark capture did not show the actual mixed coverage row")
+	var slot := "user://depot-quarter-survey.json"
+	var digest := FileAccess.get_sha256(slot)
+	if digest.is_empty():
+		return _fail("The ordinary keyboard capture kept no survey record")
+	var visible_message := hud.text
+	var prepared := _appearance(hud, map)
+	var font := hud._lines[1].get_theme_font("font")
+	var camera := root.get_camera_3d()
+	var position := car.global_transform
+	var view := camera.global_transform
+	paused = true
+	var before := PackedByteArray()
+	if not _preflight:
+		await RenderingServer.frame_post_draw
+		before = _pixels()
+	Card.CoverageLine._invalidate_seed()
+	hud._coverage.reset()
+	hud.show_status(original_message)
+	hud.show_status(visible_message)
+	var native := _appearance(hud, map)
+	var after := PackedByteArray()
+	if not _preflight:
+		await RenderingServer.frame_post_draw
+		after = _pixels()
+	Card.CoverageLine._invalidate_seed()
+	hud._coverage.reset()
+	hud._coverage.accept_prepared(Card.CoverageGlyphPreparation.EMPTY_ROW, font, seed, fallback_face)
+	hud.show_status(original_message)
+	var server := TextServerManager.get_primary_interface()
+	var optimized: Array = hud._coverage._first_open_led("C □□■■", font, server)
+	if "--require-fallback-reuse" in OS.get_cmdline_user_args() and optimized.is_empty():
+		return _fail("The pinned fonts did not exercise reuse on the first amber capture")
+	if not optimized.is_empty():
+		var stock: TextLine = hud._coverage._shape("C □□■■", font)
+		if optimized != hud._coverage._read_shaped(server, stock.get_rid()):
+			return _fail("The actual reused font run differs from native first-capture shaping")
+		print("GSA_OTA_HUD_FIRST_CAPTURE_FALLBACK_REUSE_PASS")
+	hud.show_status(visible_message)
+	var repeated := _appearance(hud, map)
+	var again := PackedByteArray()
+	if not _preflight:
+		await RenderingServer.frame_post_draw
+		again = _pixels()
+	paused = false
+	if prepared != native or native != repeated or FileAccess.get_sha256(slot) != digest \
+			or not car.global_transform.is_equal_approx(position) \
+			or not camera.global_transform.is_equal_approx(view):
+		return _fail("Prepared first capture disagrees with foreground shaping, save or pose")
+	if not _preflight and (before.is_empty() or before != after or after != again):
+		return _fail("The first visible capture is not pixel-identical to foreground shaping")
+	if not _preflight and not await _finish_vehicle_mix():
+		return _fail("The acquired Street scene could not drain vehicle audio")
+	unload_current_scene()
+	for i in 4:
+		await process_frame
+	if not _preflight:
+		await RenderingServer.frame_post_draw
+	print("GSA_OTA_HUD_FIRST_CAPTURE_PREFLIGHT_PASS 2" if _preflight else "GSA_OTA_HUD_FIRST_CAPTURE_NATIVE_PASS 2")
+	quit()

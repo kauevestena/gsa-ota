@@ -22,6 +22,7 @@ class CoverageGlyphPreparation extends Node:
 	const EMPTY_ROW := "A □□□□  B □□□□  C □□□□  ·  0/12 m²  ·  RMSE —  ·  0 Coords"
 	class Prepared extends RefCounted:
 		var seed: Dictionary = {}
+		var filled_face := RID()
 
 	var _font: Font
 	var _task := -1
@@ -56,7 +57,7 @@ class CoverageGlyphPreparation extends Node:
 					and _locale == TranslationServer.get_locale() \
 					and _server_id == TextServerManager.get_primary_interface().get_instance_id() \
 					and not _prepared.seed.is_empty():
-				target.accept_prepared(EMPTY_ROW, _font, _prepared.seed)
+				target.accept_prepared(EMPTY_ROW, _font, _prepared.seed, _prepared.filled_face)
 			queue_free()
 
 	func _exit_tree() -> void:
@@ -97,6 +98,15 @@ class CoverageGlyphPreparation extends Node:
 				seed[part] = entry
 				start += part.length()
 			prepared.seed = seed
+			# The stock warmup already shaped the terminal filled square.
+			# Keep just its fallback face, without shaping extra text.
+			if OS.has_feature("linux") and not seed.is_empty():
+				var last := ts.shaped_text_substr(row, warm.length() - 1, 1)
+				if last.is_valid():
+					var one := ts.shaped_text_get_glyphs(last)
+					ts.free_rid(last)
+					if one.size() == 1 and one[0].repeat == 1 and one[0].font_rid.is_valid():
+						prepared.filled_face = one[0].font_rid
 		ts.free_rid(row)
 
 
@@ -112,9 +122,11 @@ class CoverageLine extends Label:
 	static var _resume_seed: Dictionary = {}
 	static var _resume_seed_context: Array = []
 	static var _resume_seed_rids: Array[RID] = []
+	static var _resume_filled_face := RID()
 	var _panel_fonts: Array[RID] = []
 	var _panel_source: Array[String] = []
 	var _panel_context: Array = []
+	var _from_prepared := false
 	var _use_panel_fallback := true # The reference test disables this on a separate card.
 	var _grammar: RegEx
 	var _pieces: Dictionary = {}
@@ -151,6 +163,7 @@ class CoverageLine extends Label:
 		var server := TextServerManager.get_primary_interface()
 		if _pieces.is_empty() and _seed_is_current(message, font, server):
 			_pieces = _resume_seed.duplicate()
+			_from_prepared = true
 		if _pieces.is_empty():
 			# Shape the first complete row once, just as the Label did.
 			# Seed the cache by slicing its already shaped buffer.
@@ -181,7 +194,9 @@ class CoverageLine extends Label:
 		var width := 0.0
 		for part in parts:
 			if not _pieces.has(part):
-				var shaped := _shared_box_run(part, font, server)
+				var shaped := _first_open_led(part, font, server)
+				if shaped.is_empty():
+					shaped = _shared_box_run(part, font, server)
 				# Let the first changed row follow the established capture path.
 				# Only reuse a third-panel run after actual filled cells were shown.
 				if shaped.is_empty() and _seen_filled_row:
@@ -364,6 +379,45 @@ class CoverageLine extends Label:
 			_panel_context.clear()
 
 
+	# This path only reuses the two actual system fallback faces already
+	# seen in the stock Linux warmup. Other shapes and fonts stay native.
+	func _first_open_led(part: String, font: Font, server: TextServer) -> Array:
+		if _seen_filled_row or not _from_prepared or not _use_panel_fallback or part != "C □□■■" \
+				or not OS.has_feature("linux") or not font.get_opentype_features().is_empty() \
+				or not _seed_is_current(CoverageGlyphPreparation.EMPTY_ROW, font, server):
+			return []
+		var ids := font.get_rids()
+		if ids.size() != 1 or not server.has(ids[0]) or server.font_get_name(ids[0]) != "Open Sans SemiBold":
+			return []
+		var prepared: Array = _pieces.get("C □□□□", [])
+		if prepared.is_empty():
+			return []
+		var empty: Array = prepared[0]
+		if empty.size() != 6:
+			return []
+		var opening: RID = empty[2].font_rid
+		var filled := _resume_filled_face
+		if not server.has(opening) or not filled.is_valid() or not server.has(filled):
+			return []
+		# For now exercise only the exact known mixed Linux configuration.
+		if server.font_get_name(opening) != "Carlito" or server.font_get_name(filled) != "DejaVu Sans":
+			return []
+		# Font.get_rids() can return its live cached array. Keep the exact
+		# font order local to this run, not on the process-wide theme.
+		var local_faces: Array[RID] = ids.duplicate()
+		for face: RID in [opening, filled]:
+			if face not in local_faces:
+				local_faces.append(face)
+		var result := _shape_with_faces(part, local_faces, server)
+		if result.is_empty() or result[0].size() != 6:
+			return []
+		for i in 6:
+			var item: Dictionary = result[0][i]
+			var expected: RID = local_faces[0] if i < 2 else (opening if i < 4 else filled)
+			if item.font_rid != expected or item.start != i or item.end != i + 1 or item.repeat != 1:
+				return []
+		return result
+
 	func _shape_open_led_panel(part: String, font: Font, server: TextServer) -> Array:
 		# An open first cell can select a different fallback for the
 		# whole run than a filled first cell. Leave mixed filled-first
@@ -378,8 +432,11 @@ class CoverageLine extends Label:
 		for rid in _panel_fonts:
 			if not server.has(rid):
 				return []
+		return _shape_with_faces(part, _panel_fonts, server)
+
+	func _shape_with_faces(part: String, fonts: Array[RID], server: TextServer) -> Array:
 		var handle := server.create_shaped_text(TextServer.DIRECTION_LTR)
-		if not server.shaped_text_add_string(handle, part, _panel_fonts, FONT_SIZE):
+		if not server.shaped_text_add_string(handle, part, fonts, FONT_SIZE):
 			server.free_rid(handle)
 			return []
 		var result := _read_shaped(server, handle)
@@ -402,6 +459,7 @@ class CoverageLine extends Label:
 		_resume_seed_context.clear()
 		_resume_seed_rids.clear()
 		_resume_seed.clear()
+		_resume_filled_face = RID()
 
 	func _seed_is_current(message: String, font: Font, server: TextServer) -> bool:
 		if _resume_seed_font != font or _resume_seed_row != message or _resume_seed_context != [
@@ -424,6 +482,7 @@ class CoverageLine extends Label:
 		_resume_seed_row = message
 		_resume_seed_context = [server.get_instance_id(), TranslationServer.get_locale()]
 		_resume_seed = seed.duplicate()
+		_resume_filled_face = RID()
 		_resume_seed_rids.clear()
 		for shaped: Array in seed.values():
 			for glyph: Dictionary in shaped[0]:
@@ -431,12 +490,17 @@ class CoverageLine extends Label:
 				if rid.is_valid() and rid not in _resume_seed_rids:
 					_resume_seed_rids.append(rid)
 
-	func accept_prepared(message: String, font: Font, prepared: Dictionary) -> void:
+	func accept_prepared(message: String, font: Font, prepared: Dictionary, filled_face := RID()) -> void:
 		# The weak target must still be alive, and a prompt opened while the
 		# worker ran has already used the normal synchronous path.
 		if not _pieces.is_empty() or not _resume_seed.is_empty():
 			return
-		_remember_seed(message, font, TextServerManager.get_primary_interface(), prepared)
+		var server := TextServerManager.get_primary_interface()
+		_remember_seed(message, font, server, prepared)
+		if filled_face.is_valid() and server.has(filled_face):
+			_resume_filled_face = filled_face
+			if filled_face not in _resume_seed_rids:
+				_resume_seed_rids.append(filled_face)
 
 	func reset() -> void:
 		_panel_fonts.clear()
@@ -445,6 +509,7 @@ class CoverageLine extends Label:
 		_font = null
 		_last_row = ""
 		_seen_filled_row = false
+		_from_prepared = false
 		_measured = Vector2.ZERO
 		_pieces.clear()
 		_active.clear()

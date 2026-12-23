@@ -159,6 +159,12 @@ touch "$runtime/empty-prompt/.ota-depot-test-marker"
 run survey-first-prompt-preflight.log env XDG_DATA_HOME="$runtime/empty-prompt" GSA_OTA_TEST_DATA="$runtime/empty-prompt" \
   "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_empty_prompt_render_smoke.gd -- --preflight-only
 grep -Fxq 'GSA_OTA_HUD_FIRST_PROMPT_PREFLIGHT_PASS 2' "$evidence/survey-first-prompt-preflight.log"
+mkdir -p "$runtime/first-capture"
+touch "$runtime/first-capture/.ota-depot-test-marker"
+run survey-first-capture-preflight.log env XDG_DATA_HOME="$runtime/first-capture" GSA_OTA_TEST_DATA="$runtime/first-capture" \
+  "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+    --script res://tests/survey_empty_prompt_render_smoke.gd -- --preflight-only --first-capture
+grep -Fxq 'GSA_OTA_HUD_FIRST_CAPTURE_PREFLIGHT_PASS 2' "$evidence/survey-first-capture-preflight.log"
 run survey-coverage-worker-exit.log "$godot" --headless --path "$root/game" --script res://tests/survey_coverage_worker_exit_smoke.gd
 grep -Fxq GSA_OTA_HUD_WORKER_EXIT_PASS "$evidence/survey-coverage-worker-exit.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd
