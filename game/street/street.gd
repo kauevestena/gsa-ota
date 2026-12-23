@@ -754,6 +754,11 @@ func _can_enter_car() -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(reach).is_empty()
 
 
+# The survey's optional font worker uses this to retire abandoned attempts.
+func is_entering_survey_car() -> bool:
+	return _boarding_side >= 0 and not _exiting_car
+
+
 func _change_vehicle() -> void:
 	if _boarding_side >= 0:
 		return

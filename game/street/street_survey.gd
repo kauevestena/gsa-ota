@@ -7,10 +7,12 @@ const StatusCard = preload("res://street/survey_status_card.gd")
 const STREET_ORIGIN := Vector3(-25.84, 0.33, 1.0)
 const SLOT := "user://depot-quarter-survey.json"
 const CONFIRM_SAMPLE_RATE := 22050
+const COVERAGE_WARMUP_DELAY_TICKS := 12
 # Cache only fixed samples; every entry still creates its own one-shot resource.
 static var _confirmation_pcm := PackedByteArray()
 
 var _job: Job
+var _coverage_warmup_attempt := 0
 var _hud := StatusCard.new()
 var _shutter := AudioStreamPlayer.new()
 var _route_map := SurveyMap.new()
@@ -43,8 +45,26 @@ func _ready() -> void:
 
 
 func _prepare_coverage_font() -> void:
-	if _job == null:
-		_hud.prepare_coverage_font()
+	if _job != null:
+		return
+	_coverage_warmup_attempt += 1
+	var attempt := _coverage_warmup_attempt
+	var tree := get_tree()
+	var street := get_parent()
+	var remaining := COVERAGE_WARMUP_DELAY_TICKS
+	# Leave the first boarding frames free of the existing font worker.
+	# Do not wait for it at the survey prompt, nor let an old attempt
+	# start it when the player leaves or switches to another approach.
+	while remaining > 0:
+		await tree.physics_frame
+		if not is_instance_valid(street) or not is_inside_tree() or _job != null \
+				or attempt != _coverage_warmup_attempt:
+			return
+		if not _car.occupied and not street.is_entering_survey_car():
+			return
+		if not tree.paused:
+			remaining -= 1
+	_hud.prepare_coverage_font()
 
 
 func _process(_delta: float) -> void:
