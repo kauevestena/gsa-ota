@@ -1367,7 +1367,7 @@ func _check_original_finale_locales(card: Control) -> bool:
 				_fail("Clipped finale reference in " + locale + ": " + str(node.name))
 				return false
 		for button: BaseButton in card.find_children("*", "BaseButton"):
-			if button.name not in ["Back", "FinalePad", "FinaleOffice", "FinalePointView", "Language"] \
+			if button.name not in ["Back", "FinalePad", "FinaleOffice", "FinalePointView", "Language", "FinaleFieldCues"] \
 					or not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
 				_fail("Unapproved finale control or clipped button: " + str(button.name))
 				return false

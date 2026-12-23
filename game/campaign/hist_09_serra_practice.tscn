@@ -85,6 +85,10 @@ text = "Browse original marks and pads"
 layout_mode = 2
 text = "Raw readings to Office"
 
+[node name="FieldCues" type="Button" parent="Center/Content/Reference"]
+layout_mode = 2
+text = "Original field cues"
+
 [node name="Review" type="Label" parent="Center/Content"]
 custom_minimum_size = Vector2(0, 98)
 layout_mode = 2

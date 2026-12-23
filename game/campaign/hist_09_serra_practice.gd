@@ -17,6 +17,7 @@ func _ready() -> void:
 	content.get_node("Actions/Back").pressed.connect(_leave)
 	content.get_node("Reference/Next").pressed.connect(_browse_layout)
 	content.get_node("Reference/Office").pressed.connect(_raw_to_office)
+	content.get_node("Reference/FieldCues").pressed.connect(_open_field_cues)
 	content.get_node("Actions/Agree").grab_focus()
 
 
@@ -90,6 +91,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_leave()
+
+
+func _open_field_cues() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_09_field_cue_archive.tscn")
 
 
 func _leave() -> void:
