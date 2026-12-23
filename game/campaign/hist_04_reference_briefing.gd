@@ -28,6 +28,7 @@ func _ready() -> void:
 		_field_brief[key] = _card.get_node(key).text
 	$Center/Content/ArchiveOptions/Original.pressed.connect(_toggle_archive)
 	$Center/Content/ArchiveOptions/Language.pressed.connect(_toggle_language)
+	$Center/Content/ArchiveOptions/OptionalSignPairs.pressed.connect(_open_briefing.bind("res://campaign/optional_sign_pair_practice.tscn"))
 
 
 func _toggle_archive() -> void:
@@ -43,6 +44,7 @@ func _toggle_language() -> void:
 func _present() -> void:
 	var opts := $Center/Content/ArchiveOptions
 	opts.get_node("Language").visible = _archive
+	opts.get_node("OptionalSignPairs").visible = not _archive
 	_card.get_node("Delivery").visible = not _archive
 	if not _archive:
 		for key: String in _field_brief:

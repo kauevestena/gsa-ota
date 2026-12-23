@@ -1140,11 +1140,16 @@ func _sign_focus(button: Button) -> bool:
 
 func _sign_archive_layout(card: Node) -> bool:
 	var bounds := root.get_visible_rect().grow(-12)
+	var archive_open: bool = card.get_node("ArchiveOptions/Language").visible
+	var optional: Button = card.get_node("ArchiveOptions/OptionalSignPairs")
+	if optional.visible == archive_open or optional.text != "Optional signage · 3D checks":
+		return false
+	var allowed := ["Original", "Language", "Back"] if archive_open else ["Original", "Back", "OptionalSignPairs"]
 	for item: Control in card.find_children("*", "Control", true, false):
 		if not item.is_visible_in_tree():
 			continue
 		if not bounds.encloses(item.get_global_rect()) \
-				or item is BaseButton and item.name not in ["Original", "Language", "Back"]:
+				or item is BaseButton and item.name not in allowed:
 			return false
 	return true
 

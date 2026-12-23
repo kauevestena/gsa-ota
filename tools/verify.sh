@@ -325,6 +325,10 @@ grep -Fxq 'GSA_OTA_BUS_FACE_SCOPE_PRACTICE_PASS 2' "$evidence/hist05-scope-pract
 printf '%s  %s\n' 4fc34d2e0bce5ad9429876d9b754b74bd0c3fac75799df102743dcb425976c1d "$root/game/campaign/hist03_relative_cases.json" | sha256sum -c -
 run hist03-relative-practice.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/hist03_relative_practice_smoke.gd
 grep -Fxq 'GSA_OTA_HIST03_RELATIVE_PRACTICE_PASS 5 2' "$evidence/hist03-relative-practice.log"
+# Exact fictional optional signage examples; not HIST-04 acceptance.
+printf '%s  %s\n' 2f7d4a09badee12019bf831e75b5118f663abf5f3c97505bf54014cb68be40c7 "$root/game/campaign/proc_placas_relative_pairs.json" | sha256sum -c -
+run optional-sign-pairs-practice.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/optional_sign_pair_practice_smoke.gd
+grep -Fxq 'GSA_OTA_OPTIONAL_SIGN_PAIRS_PASS 6 2' "$evidence/optional-sign-pairs-practice.log"
 
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq "GSA_OTA_HIST06_ORIGINAL_SPEAKERS_PASS 3" "$evidence/story-briefing.log"

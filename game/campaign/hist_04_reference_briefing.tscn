@@ -87,6 +87,10 @@ layout_mode = 2
 visible = false
 text = "Português"
 
+[node name="OptionalSignPairs" type="Button" parent="Center/Content/ArchiveOptions"]
+layout_mode = 2
+text = "Optional signage · 3D checks"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
