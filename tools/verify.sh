@@ -116,6 +116,10 @@ grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_PORT_FOREMAN_PASS 2" "$evidence/geopedia.lo
 printf '%s  %s\n' 57f1d3d8a81a6ec6294f282b2de0441e293e1a0c08f4cee2e108d66eda7ce091 "$root/game/campaign/port_foreman_cue.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2" "$evidence/geopedia.log"
+printf '%s  %s\n' a25565bfff0ebb7d88bdf4af8f344cdf56183c34ffe58e0ba514b49c0438e9b1 "$root/game/campaign/proc_parque_offers.json" | sha256sum -c -
+run park-photo-reference.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/park_photo_reference_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_PARK_PHOTO_REFERENCE_PASS 6 2' "$evidence/park-photo-reference.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_CITY_DETOURS_PASS 4" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_SAO_DATUM_NEWS_PASS 3" "$evidence/geopedia.log"

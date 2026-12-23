@@ -271,6 +271,26 @@ const CITY_TEXT := [
 		"Um evento anterior fechou a via principal. Fechar também o desvio deixa o trajeto sem saída.",
 		"Aos %d s, a maratona já acabou, mas a via fica fechada até o trio terminar aos %d s."],
 ]
+const PARK_SPRINT_TOPIC := 12
+const PARK_PHOTO = preload("res://campaign/proc_parque_offers.json")
+const PARK_PHOTO_LABELS := [
+	["Compare the separate park photo job", "Back to Gimbalina’s Park Sprint", "Next prepared review",
+		"An insurer’s calm photography job in Old Center. It is not the sprint.",
+		"Assigned benches: %s. Review evidence: %s.",
+		"Area %s%%, usable photos %s%%. %s",
+		"Prepared review passed.", "Prepared review did not pass.",
+		"Missing bench(es): %s.", "Area below 85%%.", "Usable photos below 80%%.",
+		"Privacy redaction missing.", "Delivery format invalid.",
+		"Practice only. Does not start or pay a contract."],
+	["Comparar com o trabalho fotográfico do parque", "Voltar ao Desafio da Gimbalina", "Próximo exemplo de CQ",
+		"Uma seguradora encomendou fotos no Centro Antigo, em rota tranquila. É separado do desafio.",
+		"Bancos designados: %s. Bancos no exemplo: %s.",
+		"Área %s%%, fotos válidas %s%%. %s",
+		"Exemplo aprovado.", "Exemplo reprovado.",
+		"Banco(s) faltante(s): %s.", "Área abaixo de 85%%.", "Fotos válidas abaixo de 80%%.",
+		"Falta mascaramento de privacidade.", "Formato de entrega inválido.",
+		"Apenas prática. Não inicia nem paga um contrato."],
+]
 const FLEET_CATALOG = preload("res://campaign/fleet_cosmetic_catalog.json")
 const FLEET_GROUPS := ["paint", "sticker", "horn"]
 const FLEET_GROUP_NAMES := [["Paints", "Stickers", "Horns"], ["Pinturas", "Adesivos", "Buzinas"]]
@@ -497,6 +517,8 @@ var _dispatch_archive := false
 var _orla_program := 0
 var _local_radio_open := false
 var _local_radio_station := 0
+var _park_photo_open := false
+var _park_photo_case := 0
 
 
 func _ready() -> void:
@@ -521,7 +543,10 @@ func _toggle_language() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == RAIN_TOPIC:
+	if _topic == PARK_SPRINT_TOPIC:
+		_park_photo_open = not _park_photo_open
+		_present()
+	elif _topic == RAIN_TOPIC:
 		_hist02_briefing = not _hist02_briefing
 		_present()
 	elif _topic == RACK_TOPIC and _dmi_article:
@@ -574,7 +599,7 @@ func _present() -> void:
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if _topic == HIST03_VOICES_TOPIC or original_drainage else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -600,6 +625,11 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
+	elif _topic == PARK_SPRINT_TOPIC and _park_photo_open:
+		var fixture: Dictionary = PARK_PHOTO.data
+		title = fixture.title[NEWS_LANGUAGES[_language]]
+		example = PARK_PHOTO_LABELS[_language][3]
+		explanation = _park_photo_example()
 	elif _topic == RACK_TOPIC:
 		if _bench_article:
 			var bench_locale: String = NEWS_LANGUAGES[_language]
@@ -861,8 +891,19 @@ func _present() -> void:
 		related.show()
 		related.text = HIST03_SUMMARY_TOGGLE[_language][int(_hist03_summary)]
 		_panel.get_node("Note").text = HIST03_NOTE[_language]
+	if _topic == PARK_SPRINT_TOPIC:
+		related.show()
+		related.text = PARK_PHOTO_LABELS[_language][int(_park_photo_open)]
+		if _park_photo_open:
+			_panel.get_node("Note").text = PARK_PHOTO_LABELS[_language][13]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == PARK_SPRINT_TOPIC:
+		forecast.visible = _park_photo_open
+		forecast.text = "%s (%d/%d)" % [PARK_PHOTO_LABELS[_language][2], _park_photo_case + 1,
+			PARK_PHOTO.data.city_review.size()]
+		result.hide()
+		return
 	if _topic == SIDEWALK_TOPIC and _rmse_article:
 		forecast.hide()
 		result.hide()
@@ -950,6 +991,50 @@ func _present() -> void:
 		result.text = LESSON_TEXT[_language][index] % clock
 
 
+static func _park_benches(ids: Array) -> String:
+	var labels := PackedStringArray()
+	for id: String in ids:
+		labels.append(id.right(2))
+	return ", ".join(labels)
+
+
+func _park_percentage(ratio: float) -> String:
+	var value := ratio * 100.0
+	if is_equal_approx(value, roundf(value)):
+		return str(int(roundf(value)))
+	var text := "%.1f" % value
+	return text.replace(".", ",") if _language == 1 else text
+
+
+func _park_photo_example() -> String:
+	var fixture: Dictionary = PARK_PHOTO.data
+	var texts: Array = PARK_PHOTO_LABELS[_language]
+	var review: Dictionary = fixture.city_review[_park_photo_case]
+	var required: Array = []
+	for offer: Dictionary in fixture.offers:
+		if offer.seed == fixture.review_offer_seed:
+			required = offer.target_ids
+			break
+	var missing: Array = []
+	for id: String in required:
+		if id not in review.covered_ids:
+			missing.append(id)
+	var rows := PackedStringArray([texts[4] % [_park_benches(required), _park_benches(review.covered_ids)],
+		texts[5] % [_park_percentage(review.area_fraction), _park_percentage(review.valid_fraction),
+			texts[6 if review.approved else 7]]])
+	if not missing.is_empty():
+		rows.append(texts[8] % _park_benches(missing))
+	if review.area_fraction < 0.85:
+		rows.append(texts[9].replace("%%", "%"))
+	if review.valid_fraction < 0.80:
+		rows.append(texts[10].replace("%%", "%"))
+	if not review.redacted:
+		rows.append(texts[11])
+	if not review.valid_format:
+		rows.append(texts[12])
+	return "\n".join(rows)
+
+
 func _city_detour_result() -> String:
 	var cases: Dictionary = Detours.CASES.data
 	var words: Array = CITY_TEXT[_language]
@@ -1025,6 +1110,10 @@ func _rack_revision_text() -> Array[String]:
 
 
 func _forecast_advance() -> void:
+	if _topic == PARK_SPRINT_TOPIC and _park_photo_open:
+		_park_photo_case = posmod(_park_photo_case + 1, PARK_PHOTO.data.city_review.size())
+		_present()
+		return
 	if _topic == COVERAGE_TOPIC and not _lidar_article:
 		_lidar_returns = not _lidar_returns
 		_present()
