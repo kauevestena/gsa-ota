@@ -194,7 +194,7 @@ func _native(shell: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh, crop: Rec
 func _scope_bonnet(before: Array, after: Array) -> bool:
 	var a: PackedInt32Array = before[Mesh.ARRAY_INDEX]
 	var b: PackedInt32Array = after[Mesh.ARRAY_INDEX]
-	if a.size() != b.size() or a.size() != 3 * 908:
+	if a.size() != b.size() or a.size() != 3 * 916:
 		_fail("The bonnet must preserve compact triangle count")
 		return false
 	var changed := 0
@@ -224,13 +224,13 @@ func _scope_bonnet(before: Array, after: Array) -> bool:
 	if changed != 96 or lifted != 30 or not is_equal_approx(rise, 0.028):
 		_fail("Missing the bounded broad hood pressing")
 		return false
-	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 908")
+	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 916")
 	return true
 
 
 func _scope_front_seal(before: Array, after: Array) -> bool:
 	# Both references retain the same twelve parked-wiper triangles.
-	if before[Mesh.ARRAY_INDEX].size() != (890 + 12) * 3 or after[Mesh.ARRAY_INDEX].size() != (896 + 12) * 3:
+	if before[Mesh.ARRAY_INDEX].size() != (890 + 12 + 8) * 3 or after[Mesh.ARRAY_INDEX].size() != (896 + 12 + 8) * 3:
 		_fail("The seal must subdivide only six existing rim triangles")
 		return false
 	var a := _tri_signatures(before)

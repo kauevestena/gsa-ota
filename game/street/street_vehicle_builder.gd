@@ -850,6 +850,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			Vector3(0.492, 0.105, front), Vector3(-0.492, 0.105, front)],
 			PackedColorArray([nose_cut, nose_cut, nose_top, nose_top]), Vector3.FORWARD + Vector3.UP * 0.12)
 		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
+		_compact_intake_ribs(front)
 	elif wagon:
 		_estate_intake(front)
 	else:
@@ -971,6 +972,25 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			_delivery_tail_stack(side)
 		else:
 			_tail_cluster(side, rear, hatch)
+
+
+# Two molded ribs inside the existing compact intake. Keep the lamp
+# modules, painted header and outside profile intact.
+func _compact_intake_ribs(front: float) -> void:
+	for spec in [Vector2(-0.010, 0.338), Vector2(0.010, 0.362)]:
+		var y: float = spec.x
+		var half: float = spec.y
+		var lip := front - 0.010
+		var recess := front - 0.005
+		var dark := Color("#333834")
+		var edge := Color("#656a61")
+		var inset := Color("#414841")
+		_tinted_quad([Vector3(-half, y, recess), Vector3(half, y, recess),
+			Vector3(half, y + 0.010, lip), Vector3(-half, y + 0.010, lip)],
+			PackedColorArray([dark, dark, edge, edge]), Vector3.FORWARD)
+		_tinted_quad([Vector3(-half, y + 0.010, lip), Vector3(half, y + 0.010, lip),
+			Vector3(half, y + 0.014, recess), Vector3(-half, y + 0.014, recess)],
+			PackedColorArray([edge, edge, inset, inset]), Vector3.FORWARD)
 
 
 func _delivery_plate_socket(rear: float) -> void:
