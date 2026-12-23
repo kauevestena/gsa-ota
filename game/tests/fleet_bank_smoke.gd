@@ -450,8 +450,10 @@ func _compact_wheel_arch_returns(arrays: Array) -> bool:
 		if absf(p.x) >= .787 and absf(p.x) <= .796 and c.r < .34 and c.g < .30 and c.b < .27:
 			seen[(0 if p.z < 0.0 else 2) + (0 if p.x < 0.0 else 1)] = true
 	# Count the liftgate, mirrors, outlet, reflector, fuel-door, windshield seal,
-	# front wipers and eight intake-rib triangles. The four arch crowns are unchanged.
-	return seen == [true, true, true, true] and faces.size() == (822 + 2 + 16 + 30 + 4 + 16 + 6 + 12 + 8) * 3
+	# front wipers, eight intake-rib triangles and 64 additional wheel faces
+	# (four wheels, two extra sectors, eight triangles per sector).
+	# The four arch crowns are unchanged; the separate wheel census checks their scope.
+	return seen == [true, true, true, true] and faces.size() == (822 + 2 + 16 + 30 + 4 + 16 + 6 + 12 + 8 + 64) * 3
 
 
 func _sedan_backlight_seal(arrays: Array, paint: Color) -> bool:

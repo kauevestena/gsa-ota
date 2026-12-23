@@ -25,9 +25,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 704984
-const FLEET_BANK_PACKED_SIZE := 58633
-const FLEET_BANK_SHA256 := "9a20d2466c7a2518c7090674f85a18b76a1647348f61f6a7a3d260d0d8a0f323"
+const FLEET_BANK_RAW_SIZE := 715160
+const FLEET_BANK_PACKED_SIZE := 63894
+const FLEET_BANK_SHA256 := "06f3f535f93f725188eb0e2b00e51ba8628a2938fde96d8412a11eb0271720d1"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -722,9 +722,12 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
 	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])
 	var outward := Vector3.RIGHT * side
-	for i in 10:
-		var a := TAU * float(i) / 10.0
-		var b := TAU * float(i + 1) / 10.0
+	# A twelve-sided compact rolling silhouette reads more circular at
+	# normal street distance while preserving its authored radial profile.
+	var segments := _wheel_segments(hatch, delivery)
+	for i in segments:
+		var a := TAU * float(i) / float(segments)
+		var b := TAU * float(i + 1) / float(segments)
 		var radial := Vector3(0, -cos((a + b) * 0.5), sin((a + b) * 0.5))
 		for row in range(profiles.size() - 1):
 			var p := profiles[row]
@@ -750,10 +753,13 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
 			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
 	var inner := _circle(side, axle, profiles[0], 0.0)
-	for i in range(1, 9):
-		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / 10.0),
-			_circle(side, axle, profiles[0], TAU * (i + 1) / 10.0), TIRE, -outward)
+	for i in range(1, segments - 1):
+		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / float(segments)),
+			_circle(side, axle, profiles[0], TAU * (i + 1) / float(segments)), TIRE, -outward)
 
+
+func _wheel_segments(_hatch: bool, _delivery: bool) -> int:
+	return 10
 
 # A felt-gray tread edge feathered through sidewall toward the pressed-steel bead.
 # Leave the rolling tire envelope, hub, atlas and surface normals alone.

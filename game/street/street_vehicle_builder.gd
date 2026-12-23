@@ -3,6 +3,12 @@ extends "res://street/street_vehicle_art.gd"
 var cargo_panel_patination := true
 
 
+# Only moving compact fleet bodywork changes; standalone pickup inherits
+# the original Art tessellation.
+func _wheel_segments(hatch: bool, delivery: bool) -> int:
+	return 12 if hatch and not delivery else 10
+
+
 func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	var engraved_wagon := style == Style.WAGON and styled_body
 	var taxi := style == Style.SEDAN and styled_body

@@ -7,7 +7,8 @@ const HATCH_FRONT_WIPER_TRIANGLES := 12
 const HATCH_INTAKE_RIB_TRIANGLES := 8
 const HATCH_SPRUNG_TRIANGLES := 512 + 16 + 30 + 4 + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES
 # The fuel seam and windshield seal belong to the sprung body, not its wheels.
-const HATCH_FIXED_TRIANGLES := 312
+# Four moving compact wheels each add two sectors of eight fixed faces.
+const HATCH_FIXED_TRIANGLES := 312 + 4 * 2 * 8
 const Ambient = preload("res://street/ambient_car.gd")
 var _capture := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock := "--baseline" in OS.get_cmdline_user_args()
