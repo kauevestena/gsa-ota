@@ -24,9 +24,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 704840
-const FLEET_BANK_PACKED_SIZE := 58013
-const FLEET_BANK_SHA256 := "c6cd1090efa7736afb41f545252643be9d65a0c9823e1ec4bed30d46deaa66e2"
+const FLEET_BANK_RAW_SIZE := 700976
+const FLEET_BANK_PACKED_SIZE := 58328
+const FLEET_BANK_SHA256 := "fa3cfda83f5790e076c0bc769630fd9545865e73bab344a2a7d181e0bee3565e"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -167,7 +167,9 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var sideways := Vector3.RIGHT * side
 			var shoulder_a := Vector3((a.x - press_width * press_a) * side, a.y, za)
 			var shoulder_b := Vector3((b.x - press_width * press_b) * side, b.y, zb)
-			if sedan_hood and zb <= -0.879:
+			if compact_sill and zb <= -0.879:
+				_compact_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
+			elif sedan_hood and zb <= -0.879:
 				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
 			elif delivery and za < -1.38:
 				_delivery_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
@@ -393,6 +395,25 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
 	_surface.set_uv2(SEDAN_BONNET_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
+	_surface.set_uv2(SHELL_TAG)
+
+
+# Compact hood: a softer stretched panel, not the sedan's stamped V.
+# The outer shoulder and the nose and glass joins stay at stock height.
+func _compact_bonnet(a: Vector3, b: Vector3, ca: Vector3, cb: Vector3, nose: float) -> void:
+	var fa := _hood_crown(a.z, nose)
+	var fb := _hood_crown(b.z, nose)
+	ca.y += 0.028 * fa
+	cb.y += 0.028 * fb
+	var stock := _paint.lightened(0.062)
+	var side := signf(a.x)
+	var na := Vector3(side * 0.19 * fa, 1.0, 0.0).normalized()
+	var nb := Vector3(side * 0.19 * fb, 1.0, 0.0).normalized()
+	_surface.set_uv2(PAINT_TAG)
+	_tinted_quad([a, b, cb, ca], PackedColorArray([
+		stock.darkened(0.13 * fa), stock.darkened(0.13 * fb),
+		stock.lightened(0.09 * fb), stock.lightened(0.09 * fa)]),
+		Vector3.UP, PackedVector2Array(), PackedVector3Array([na, nb, Vector3.UP, Vector3.UP]))
 	_surface.set_uv2(SHELL_TAG)
 
 
