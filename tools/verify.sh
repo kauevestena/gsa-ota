@@ -167,6 +167,21 @@ run survey-first-capture-preflight.log env XDG_DATA_HOME="$runtime/first-capture
 grep -Fxq 'GSA_OTA_HUD_FIRST_CAPTURE_PREFLIGHT_PASS 2' "$evidence/survey-first-capture-preflight.log"
 run survey-coverage-worker-exit.log "$godot" --headless --path "$root/game" --script res://tests/survey_coverage_worker_exit_smoke.gd
 grep -Fxq GSA_OTA_HUD_WORKER_EXIT_PASS "$evidence/survey-coverage-worker-exit.log"
+for locale in en pt; do
+  home="$runtime/boarding-font-$locale"
+  mkdir -p "$home"
+  run "boarding-font-$locale.log" env XDG_DATA_HOME="$home" \
+    "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+    --script res://tests/boarding_coverage_start_smoke.gd -- "--$locale"
+done
+grep -Fxq 'GSA_OTA_BOARDING_COVERAGE_DELAY_PASS en_US' "$evidence/boarding-font-en.log"
+grep -Fxq 'GSA_OTA_BOARDING_COVERAGE_DELAY_PASS pt_BR' "$evidence/boarding-font-pt.log"
+home="$runtime/boarding-font-late-cancel"
+mkdir -p "$home"
+run boarding-font-late-cancel.log env XDG_DATA_HOME="$home" \
+  "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/boarding_coverage_start_smoke.gd -- --late-cancel
+grep -Fxq 'GSA_OTA_BOARDING_COVERAGE_LATE_CANCEL_PASS en_US' "$evidence/boarding-font-late-cancel.log"
 run player-jog-hand-census.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/player_jog_hand_curl_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PLAYER_JOG_HAND_CENSUS_PASS' "$evidence/player-jog-hand-census.log"

@@ -1552,6 +1552,24 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_LATER_PANEL_NATIVE_PASS 6' evidence/survey-later-panels-render.log
+      - name: Confirm the survey prompt still opens after blocked and cancelled boarding
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d "$RUNNER_TEMP/ota-hud-boarding.XXXXXX")
+          trap 'rm -rf "$runtime"' EXIT
+          mkdir -p "$runtime"/{cache,config,data}
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          timeout 65s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/boarding_coverage_start_smoke.gd \
+            2>&1 | tee evidence/boarding-font-render.log
+          grep -Fxq 'GSA_OTA_BOARDING_COVERAGE_DELAY_PASS en_US' evidence/boarding-font-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/boarding-font-render.log; then
+            exit 1
+          fi
       - name: Verify the first visible survey prompt matches foreground shaping
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
