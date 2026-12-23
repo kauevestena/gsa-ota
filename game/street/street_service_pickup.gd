@@ -19,7 +19,7 @@ const BED_TUB_INSET := 0.530
 const PICKUP_ATLAS_BANK := "res://street/parked_pickup_atlas.zst"
 const PICKUP_ATLAS_BYTES := 65535
 const PICKUP_ATLAS_PACKED_BYTES := 10271
-const PICKUP_ATLAS_SOURCE := "9a5f598799d0122d4979461b6e4fe94b5a3971402b249c6def28ed24ad433973"
+const PICKUP_ATLAS_SOURCE := "b5ffab1b893fdd7a84a50202f7d3ee70cf4e3972fbc47618a5a0b8fce27ce9d7"
 const PICKUP_ATLAS_SAMPLE := "69d153477bb3c1a9cfbbe89c97fab0e266947cfc0b6f360cdc74dc888b14689d"
 
 static var _pickup_samples: Array = []
