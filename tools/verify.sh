@@ -111,6 +111,7 @@ printf '%s  %s\n' a23ba7bf658fa0b67179247adc4d3ffdb93889edf5bb1776139899fd9941e9
 grep -Fxq "GSA_OTA_GEOPEDIA_CAMERA_PARALLAX_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_FACTIONS_PASS 5" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_SHARED_FACTION_CATALOG_PASS 10" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEOPEDIA_ORIGINAL_PORT_FOREMAN_PASS 2" "$evidence/geopedia.log"
 printf '%s  %s\n' 57f1d3d8a81a6ec6294f282b2de0441e293e1a0c08f4cee2e108d66eda7ce091 "$root/game/campaign/port_foreman_cue.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3" "$evidence/geopedia.log"

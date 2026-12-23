@@ -958,6 +958,8 @@ func _run() -> void:
 	if not await _check(panel, "Facções fictícias de São Datum", "Sindicato do Marco Torto",
 			"MapaFácil S/A", "não é uma facção", "autorizar a coleta"):
 		return
+	if not _check_faction_catalog(panel, "pt-BR"):
+		return
 	if not await _tabs_to("Language", 2):
 		return
 	await _key(KEY_ENTER)
@@ -966,10 +968,8 @@ func _run() -> void:
 		return
 	if not _dock_quote(panel, "en-US", "does not change your mode"):
 		return
-	for name: String in ["Cement Cartel", "Old Map Mob", "Flat Earth Society"]:
-		if not String(panel.get_node("Example").text).contains(name):
-			_fail("Missing original faction: " + name)
-			return
+	if not _check_faction_catalog(panel, "en-US"):
+		return
 	await _key(KEY_ENTER)
 	if not _dock_quote(panel, "pt-BR", "não muda o modo"):
 		return
@@ -1221,6 +1221,7 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_SIDEWALK_RELATIVE_PASS 2")
 	print("GSA_OTA_GEOPEDIA_TIME_SYNC_PASS 2")
 	print("GSA_OTA_GEOPEDIA_FACTIONS_PASS 5")
+	print("GSA_OTA_SHARED_FACTION_CATALOG_PASS 10")
 	print("GSA_OTA_GEODESY_FM_TRANSCRIPTS_PASS 3")
 	print("GSA_OTA_GEOPEDIA_PARK_SPRINT_PASS 2")
 	print("GSA_OTA_GEOPEDIA_FLEET_REFERENCE_PASS 9")
@@ -1234,6 +1235,32 @@ func _run() -> void:
 	print("GSA_OTA_GEOPEDIA_OVERLAP_PASS")
 	print("GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS")
 	quit(0)
+
+
+# Immutable gsa-spec 2692a4e1ff13c31e7a83dafc731d33742b3cb0d3:
+# fixtures/sao-datum-faction-catalog/0.1.0/catalog.json.
+func _check_faction_catalog(panel: Node, locale: String) -> bool:
+	var path := "res://tests/fixtures/sao-datum-faction-catalog.json"
+	if FileAccess.get_sha256(path) != "fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f":
+		return _fail("Shared faction catalog differs from its pinned source")
+	var record: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var permission: Dictionary = record.neighborhood_permission
+	if permission.id != "neighborhood_association" or permission.faction \
+			or permission.scope != "applicable_contract_and_territory":
+		return _fail("Neighborhood permission must be separate and contract-specific")
+	var expected := PackedStringArray()
+	for entry: Dictionary in record.factions:
+		expected.append(entry.name[locale])
+	var listed: String = panel.get_node("Example").text
+	var explanation: String = panel.get_node("Explanation").text
+	if expected.size() != 5 or listed.split(" · ", false) != expected:
+		return _fail("Faction names or order differ from shared catalog: " + locale)
+	var permission_words := ["neighborhood association is not a faction", "relevant contract"] \
+			if locale == "en-US" else ["associação do bairro não é uma facção", "contrato correspondente"]
+	for words: String in permission_words:
+		if not explanation.contains(words):
+			return _fail("Faction panel lost the legitimate permission contact: " + locale)
+	return true
 
 
 func _check(panel: Node, title: String, one: String, two: String, three := "", four := "",
