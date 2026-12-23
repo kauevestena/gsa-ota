@@ -218,6 +218,12 @@ static func _read(folder: String, keep_first_image: bool = false, memo: GalleryD
 	var prior: Array[PackedByteArray] = []
 	if keep_first_image and memo != null:
 		prior = memo._for_copy(expected, body.records.size())
+		if prior.is_empty():
+			# Distinct append-only copies can share their verified PNG prefix.
+			# Reuse only the literal stream at the same index, exactly as offload.
+			# The first image, each claimed hash, every metadata field and
+			# the independently read outer archive are still checked anew.
+			prior = memo._pngs
 	if not _valid_records(body.records, first, false, prior):
 		return {"status": "corrupt"}
 	if keep_first_image and memo != null:
