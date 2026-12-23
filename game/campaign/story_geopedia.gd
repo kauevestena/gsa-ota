@@ -528,8 +528,18 @@ func _ready() -> void:
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
+	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
+	if get_tree().has_meta("drainage_practice_return"):
+		_language = int(bool(get_tree().get_meta("drainage_practice_return")))
+		get_tree().remove_meta("drainage_practice_return")
+		_topic = PARALLAX_TOPIC
 	_panel.get_node("Back").grab_focus()
 	_present()
+
+
+func _open_drainage_practice() -> void:
+	get_tree().set_meta("drainage_practice_language", _language == 1)
+	get_tree().change_scene_to_file("res://campaign/hist_02_two_pass_practice.tscn")
 
 
 func _move(step: int) -> void:
@@ -599,7 +609,7 @@ func _present() -> void:
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -849,6 +859,9 @@ func _present() -> void:
 			_panel.get_node("Note").text = NAV_START_NOTE[_language]
 	elif _topic == TIMING_TOPIC and _timing_article:
 		_panel.get_node("Note").text = TIMING_REFERENCE.data.display_note[NEWS_LANGUAGES[_language]]
+	var practice_button: Button = _panel.get_node("DrainagePractice")
+	practice_button.visible = _topic == PARALLAX_TOPIC
+	practice_button.text = "Praticar 12 bueiros em duas passagens" if _language == 1 else "Practice all 12 drains in two passes"
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
