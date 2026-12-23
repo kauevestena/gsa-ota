@@ -258,6 +258,27 @@ func _verify_display_worker_boundary() -> bool:
 		elif review.status != "verified" or review.records != records or review.first_image == null \
 				or review.first_image.get_data() != first.get_data() or receipt.status != "protected":
 			return false
+	# A valid but different PNG may claim an earlier digest. Both can be
+	# scheduled before workers finish; literal inequality must never
+	# become a duplicate verdict, even with an exact prior decode memo.
+	var memo := Store.GalleryDecodeMemo.new()
+	var seeded := Store.load_slot(1, offload_root, true, memo)
+	if seeded.status != "verified":
+		return false
+	for index in [1, 8]:
+		var mismatched: Array = records.duplicate(true)
+		mismatched[index].metadata.png_sha256 = records[0].metadata.png_sha256
+		var forged := var_to_bytes({"schema": Store.SCHEMA, "records": mismatched})
+		var forged_path := folder.path_join("raw-%s.bin" % _digest(forged))
+		if not _put_bytes(forged_path, forged):
+			return false
+		var verdict := Store._read(global, true, memo)
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(forged_path)) != OK \
+				or verdict.status != "corrupt" or verdict.has("first_image") \
+				or Store.offload(mismatched, offload_root, memo).status != "invalid" \
+				or memo._digest != seeded.digest:
+			return false
+	print("GSA_OTA_HIST01_PARALLEL_HASH_EXACT_PASS 2")
 	var readback := Store.load_slot(1, offload_root)
 	if readback.status != "verified" or readback.records != records \
 			or Store.offload(records, offload_root).status != "already_protected":
