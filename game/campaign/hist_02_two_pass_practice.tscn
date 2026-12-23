@@ -62,6 +62,9 @@ theme_override_constants/separation = 8
 [node name="Capture" type="Button" parent="Center/Content/Actions"]
 layout_mode = 2
 
+[node name="Rejected" type="Button" parent="Center/Content/Actions"]
+layout_mode = 2
+
 [node name="Next" type="Button" parent="Center/Content/Actions"]
 layout_mode = 2
 
@@ -69,6 +72,9 @@ layout_mode = 2
 layout_mode = 2
 
 [node name="Review" type="Button" parent="Center/Content/Actions"]
+layout_mode = 2
+
+[node name="Prune" type="Button" parent="Center/Content/Actions"]
 layout_mode = 2
 
 [node name="Status" type="Label" parent="Center/Content"]

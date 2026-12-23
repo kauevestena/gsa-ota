@@ -72,6 +72,28 @@ func _run() -> void:
 		return _fail("Practice created persistent data")
 	if not await _press(card.get_node("Navigation/Reset")) or not card.get_node("Status").text.contains("0/12"):
 		return _fail("Reset did not clear exercise")
+	for i in 3:
+		if not await _press(card.get_node("Actions/Capture")):
+			return _fail("Cannot record clear practice view")
+	if not await _press(card.get_node("Actions/Rejected")) or not await _press(card.get_node("Actions/Offload")):
+		return _fail("Cannot offload rejected sample")
+	if not await _press(card.get_node("Stations/Opposite")) or not await _press(card.get_node("Actions/Capture")):
+		return _fail("Cannot prepare pending opposite view")
+	if not await _press(card.get_node("Actions/Review")) or not card.get_node("Report").text.contains("3/4 usable (75.0%)"):
+		return _fail("Default review fraction did not retain rejected sample")
+	if not await _press(card.get_node("Actions/Prune")) or not card.get_node("Report").text.contains("3/3 usable (100.0%)") \
+			or not card.get_node("Report").text.contains("0/12") or not _fits(card):
+		return _fail("Pruning created geometry or changed protected scope")
+	await _capture("drain-practice-recipe-en")
+	if not await _press(card.get_node("Navigation/Language")) or not card.get_node("Report").text.contains("3/3 utilizáveis (100.0%)") or not _fits(card):
+		return _fail("Portuguese recipe report changed the evidence")
+	await _capture("drain-practice-recipe-pt")
+	if not await _press(card.get_node("Navigation/Language")) or not await _press(card.get_node("Actions/Review")) \
+			or not card.get_node("Report").text.contains("3/4 usable (75.0%)"):
+		return _fail("Returning to all did not restore default fraction")
+	if not await _press(card.get_node("Navigation/Reset")):
+		return _fail("Cannot reset recipe exercise")
+	print("GSA_OTA_HIST02_PRACTICE_RECIPE_KEYBOARD_PASS 3 4")
 	if not practice_only:
 		if not await _press(card.get_node("Navigation/Language")) or not await _press(card.get_node("Navigation/Back")):
 			return _fail("Cannot return to Geopédia")
