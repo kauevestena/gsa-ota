@@ -639,6 +639,9 @@ run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" 
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"
 run sedan-grille-louvers-scope.log "$godot" --headless --path "$root/game" --script res://tests/sedan_grille_louvers_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_GRILLE_LOUVERS_SCOPE_PASS 12' "$evidence/sedan-grille-louvers-scope.log"
+run sedan-front-weatherseal-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_front_weatherseal_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SEDAN_FRONT_WEATHERSEAL_SCOPE_PASS 2 6 9' "$evidence/sedan-front-weatherseal-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_FRONT_WEATHERSEAL_FRAMING_PASS 2' "$evidence/sedan-front-weatherseal-framing.log"
 grep -Fxq 'GSA_OTA_FLEET_BUILDER_LAZY_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"
