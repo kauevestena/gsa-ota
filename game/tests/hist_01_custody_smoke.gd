@@ -463,6 +463,41 @@ func _verify_large_copy_prefix_memo() -> bool:
 	if Store.load_slot(1, folder, true, memo).records != records:
 		return false
 	print("GSA_OTA_HIST01_LARGE_COPY_PREFIX_MEMO_PASS 3")
+	# Two different large protected copies share literal PNGs at the same
+	# positions. They cannot both fit in the existing memo quota, and
+	# neither a valid archive digest nor reused bytes can grant QC status.
+	var shorter: Array = records.slice(0, records.size() - 1)
+	var shorter_size := 0
+	for row: Dictionary in shorter:
+		shorter_size += row.png.size()
+	if shorter_size <= Store.GalleryDecodeMemo.LIMIT or Store.offload(shorter, folder).status != "protected":
+		return false
+	var second := Store.load_slot(2, folder, true, memo)
+	if second.status != "verified" or second.records != shorter or second.digest == loaded.digest \
+			or second.first_image.get_data() != first.get_data() or memo._earlier_size != 0 \
+			or not memo._for_copy(loaded.digest, records.size()).is_empty():
+		return false
+	second.first_image.fill(Color.MAGENTA)
+	var again := Store.load_slot(1, folder, true, memo)
+	if again.status != "verified" or again.records != records or again.first_image.get_data() != first.get_data() \
+			or again.digest != loaded.digest or memo._earlier_size + memo._current_size > Store.GalleryDecodeMemo.LIMIT:
+		return false
+	# Outer-valid rival copy, same literal cached PNGs, incompatible
+	# metadata: a prior decoder verdict must not accept it.
+	for bad in ["status", "hash"]:
+		var rival: Array = shorter.duplicate(true)
+		if bad == "status":
+			rival[1].metadata.qc_status = "approved"
+		else:
+			rival[1].metadata.png_sha256 = rival[0].metadata.png_sha256
+		var encoded := var_to_bytes({"schema": Store.SCHEMA, "records": rival})
+		var suspect := ProjectSettings.globalize_path(FIXTURE + "/cross-copy-bad-" + bad)
+		if DirAccess.make_dir_recursive_absolute(suspect) != OK \
+				or not _put_bytes(suspect.path_join(Store._payload_name(_digest(encoded))), encoded) \
+				or Store._read(suspect, true, memo).status != "corrupt" \
+				or memo._digest != loaded.digest:
+			return false
+	print("GSA_OTA_HIST01_CROSS_COPY_PREFIX_PASS 2")
 	return true
 
 
