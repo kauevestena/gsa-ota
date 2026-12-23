@@ -21,7 +21,10 @@ const HATCH_FUEL_SEAM_TRIANGLES := 16
 const HATCH_FRONT_GLASS_SEAL_TRIANGLES := 6 # Twelve rim faces replace six without changing the windshield opening.
 const HATCH_FRONT_WIPER_TRIANGLES := 12
 const HATCH_INTAKE_RIB_TRIANGLES := 8
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES,
+const HATCH_WHEEL_SEGMENTS := 12
+const STOCK_WHEEL_SEGMENTS := 10
+const HATCH_WHEEL_TRIANGLES := 4 * (HATCH_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES,
 	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
@@ -1191,7 +1194,7 @@ func _verify_art(car: CharacterBody3D, side: int) -> bool:
 	var body := car.get_node_or_null(BODY_NAMES[side]) as MeshInstance3D
 	if body == null or body.mesh.get_surface_count() != 1 or 			car.find_children("*", "MeshInstance3D", true, false).size() != 1:
 		return _fail("Use only one batched surface for each traffic silhouette")
-	if not _verify_paint_finish(body) or not _verify_glass(body) or not _verify_door_panels(body, side == 0):
+	if not _verify_paint_finish(body) or not _verify_glass(body, side == 0) or not _verify_door_panels(body, side == 0):
 		return false
 	if side == 0 and (not _verify_hatch_crown(body) or not _verify_hatch_front(body) or
 			not _verify_hatch_bumper(body) or not _verify_compact_sill(body) or not _verify_compact_rub_strip(body) or
@@ -1334,8 +1337,8 @@ func _verify_steel_hubs(body: MeshInstance3D, hatch: bool) -> bool:
 	if sectors.size() != 4:
 		return _fail("All four hub faces must stay on the original mesh.")
 	for count in sectors.values():
-		if count != 30:
-			return _fail("Each hub must keep ten original fan triangles.")
+		if count != 3 * (HATCH_WHEEL_SEGMENTS if hatch else STOCK_WHEEL_SEGMENTS):
+			return _fail("Each hub must keep its exact authored fan triangle count.")
 	print("GSA_OTA_COMPACT_STEEL_HUBS_PASS" if hatch else "GSA_OTA_SEDAN_STEEL_HUBS_PASS")
 	return true
 
@@ -2377,7 +2380,7 @@ func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) 
 	return true
 
 
-func _verify_glass(body: MeshInstance3D) -> bool:
+func _verify_glass(body: MeshInstance3D, hatch: bool) -> bool:
 	var paint := body.material_override as ShaderMaterial
 	if paint == null or paint.next_pass != null or paint.get_shader_parameter(&"albedo_atlas") != Glass.atlas():
 		return _fail("Traffic paint must use the shared one-pass atlas")
@@ -2411,8 +2414,8 @@ func _verify_glass(body: MeshInstance3D) -> bool:
 		if painted != 0 and painted != 3:
 			return _fail("A rim coordinate leaks onto a static body triangle")
 		rim_triangles += int(painted == 3)
-	if rim_triangles != 40:
-		return _fail("Exactly four ten-sided hub faces must map to the spinning stamp")
+	if rim_triangles != 4 * (HATCH_WHEEL_SEGMENTS if hatch else STOCK_WHEEL_SEGMENTS):
+		return _fail("Exactly four authored hub fans must map to the spinning stamp")
 	if glass_vertices < 24 or seen_panes.size() != 4:
 		return _fail("Windscreen, backlight and both side pane treatments must remain mapped")
 	var cabin := atlas.get_pixel(11, 17).get_luminance()
