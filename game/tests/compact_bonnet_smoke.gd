@@ -229,7 +229,8 @@ func _scope_bonnet(before: Array, after: Array) -> bool:
 
 
 func _scope_front_seal(before: Array, after: Array) -> bool:
-	if before[Mesh.ARRAY_INDEX].size() != 2670 or after[Mesh.ARRAY_INDEX].size() != 2688:
+	# Both references retain the same twelve parked-wiper triangles.
+	if before[Mesh.ARRAY_INDEX].size() != (890 + 12) * 3 or after[Mesh.ARRAY_INDEX].size() != (896 + 12) * 3:
 		_fail("The seal must subdivide only six existing rim triangles")
 		return false
 	var a := _tri_signatures(before)
