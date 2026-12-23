@@ -39,6 +39,7 @@ func make_pickup() -> StaticBody3D:
 			for axle in AXLES:
 				_wheel(side, axle, true)
 		_pickup_wipers()
+		_pickup_fuel_flap()
 		_surface.index()
 		_pickup_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()
@@ -505,6 +506,37 @@ func _chest_catch(x: float, lower: float, upper: float, width: float,
 	_quad(Vector3(x - width * 0.5, lower, low_z), Vector3(x + width * 0.5, lower, low_z),
 		Vector3(x + width * 0.5, upper, high_z), Vector3(x - width * 0.5, upper, high_z),
 		tint, Vector3.BACK)
+
+
+# A single stamped fuel filler lid on the driver-side bed wall just ahead
+# of the rear arch. The dark seal and narrow painted edge sit within 3 mm
+# of the existing flat body. Keep both wheel openings and collision unchanged.
+func _pickup_fuel_flap() -> void:
+	var outline := PackedVector2Array([
+		Vector2(0.468, 0.095), Vector2(0.652, 0.095),
+		Vector2(0.664, 0.107), Vector2(0.664, 0.211),
+		Vector2(0.652, 0.223), Vector2(0.468, 0.223),
+		Vector2(0.456, 0.211), Vector2(0.456, 0.107)])
+	var edge := PackedVector3Array()
+	var inset := PackedVector3Array()
+	for q in outline:
+		edge.append(Vector3(-0.8673, q.y, q.x))
+		var inner := q.lerp(Vector2(0.560, 0.159), 0.14)
+		inset.append(Vector3(-0.869, inner.y, inner.x))
+	for i in outline.size():
+		var next := (i + 1) % outline.size()
+		var outer_tone := OCHRE.darkened(0.50 if i < 3 else 0.38)
+		var inner_tone := OCHRE.darkened(0.20 if i < 3 else 0.05)
+		_tinted_quad([edge[i], edge[next], inset[next], inset[i]],
+			PackedColorArray([outer_tone, outer_tone, inner_tone, inner_tone]), Vector3.LEFT)
+	for i in range(1, inset.size() - 1):
+		var a := inset[0]
+		var b := inset[i]
+		var c := inset[i + 1]
+		var tone := OCHRE.lightened(0.055 * smoothstep(0.106, 0.213, a.y))
+		_triangle(a, b, c, tone, Vector3.LEFT, Glass.SOLID_UV, Glass.SOLID_UV, Glass.SOLID_UV,
+			OCHRE.lightened(0.055 * smoothstep(0.106, 0.213, c.y)),
+			OCHRE.lightened(0.055 * smoothstep(0.106, 0.213, b.y)))
 
 
 func _pickup_ends() -> void:
