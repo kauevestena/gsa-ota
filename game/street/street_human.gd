@@ -89,6 +89,11 @@ var skin := Color("#a67f61")
 var hair := Color("#392f2b")
 var variant := 0
 var surveyor := false
+# Only the playable Street walker uses the independent distal hand pose.
+var player_jog_hands := false
+const JOG_KNUCKLE_Y := -0.555
+const JOG_FINGER_BONE := 3
+var _jog_finger_weight := 0.0
 var outfit_id := ""
 var face_id := -1
 var headwear_id := ""
@@ -429,6 +434,12 @@ func _pose_eyelids(closure: float) -> void:
 func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float, track: bool) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	rig.add_bone("ShoulderSeam")
+	if player_jog_hands:
+		rig.add_bone("FingerCurl")
+		rig.set_bone_parent(JOG_FINGER_BONE, 1)
+		rig.set_bone_rest(JOG_FINGER_BONE,
+			Transform3D(Basis.IDENTITY, Vector3(0.0, JOG_KNUCKLE_Y + UPPER_ARM, 0.0)))
+		rig.reset_bone_pose(JOG_FINGER_BONE)
 	var short := not surveyor and variant == 2
 	# A working coat has one sleeve pushed back away from the palm.
 	var rolled := surveyor or variant == 4 or (outfit_id == "work jacket" and side < 0.0)
@@ -447,9 +458,46 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		if samples.is_empty():
 			samples = _forearm_arrays(short, rolled, side)
 		_keep_arm_samples(_forearm_samples, skin_key, samples)
-	var skin_mesh := _sampled_cloth_form(shoulder, complexion, _forearm_samples[skin_key])
+	var skin_samples: Array = _forearm_samples[skin_key]
+	if player_jog_hands:
+		skin_samples = _jog_finger_weights(skin_samples)
+	var skin_mesh := _sampled_cloth_form(shoulder, complexion, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+# Copy only two influence channels. The palm, sleeve, rest geometry,
+# indices, normals, UVs and the shared forearm bank remain unchanged.
+func _jog_finger_weights(stock: Array) -> Array:
+	var result := stock.duplicate()
+	var bones: PackedInt32Array = stock[Mesh.ARRAY_BONES].duplicate()
+	var weights: PackedFloat32Array = stock[Mesh.ARRAY_WEIGHTS].duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var weight := smoothstep(-JOG_KNUCKLE_Y, 0.606, -vertices[i].y)
+		if weight <= 0.0:
+			continue
+		var at := i * 4
+		if bones[at + 1] != 1 or weights[at + 1] != 1.0:
+			continue
+		bones[at + 2] = JOG_FINGER_BONE
+		# Godot packs these channels into 16-bit weights. Complement in
+		# that integer domain so the neutral pose keeps unit total weight.
+		var quantized := clampi(roundi(weight * 65535.0), 1, 65535)
+		weights[at + 1] = (65535.0 - float(quantized) + 0.2) / 65535.0
+		weights[at + 2] = minf(1.0, (float(quantized) + 0.2) / 65535.0)
+	result[Mesh.ARRAY_BONES] = bones
+	result[Mesh.ARRAY_WEIGHTS] = weights
+	return result
+
+
+func set_jog_fingers(amount: float) -> void:
+	if not player_jog_hands or is_equal_approx(amount, _jog_finger_weight):
+		return
+	_jog_finger_weight = amount
+	for side in 2:
+		var bend := (1.0 if side == 0 else -1.0) * 0.48 * amount
+		_arm_rigs[side].set_bone_pose_rotation(JOG_FINGER_BONE, Quaternion(Vector3.BACK, bend))
 
 
 static func _read_arm_bank(path: String) -> Array:

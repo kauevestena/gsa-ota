@@ -112,6 +112,7 @@ func _ready() -> void:
 	add_child(collision)
 	_avatar.name = "StreetHuman"
 	_avatar.surveyor = true
+	_avatar.player_jog_hands = true
 	_avatar.position.y = -0.90
 	add_child(_avatar)
 	if DisplayServer.get_name() != "headless":
@@ -123,6 +124,7 @@ func _ready() -> void:
 
 
 func set_riding(riding: bool) -> void:
+	_avatar.set_jog_fingers(0.0)
 	_relaxed_replant_age = -1.0
 	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
@@ -161,6 +163,7 @@ func can_stand_at(target: Vector3, vehicle: RID) -> bool:
 
 
 func start_door_approach() -> void:
+	_avatar.set_jog_fingers(0.0)
 	_relaxed_replant_age = -1.0
 	_display_stop_load = 0.0
 	_turn_contact_window = 0.0
@@ -1080,6 +1083,8 @@ func _sample_player_gait(weight: float) -> void:
 		_walk_pose(phase * RELAXED_CYCLE, weight)
 		var walking := _avatar.entry_pose()
 		_avatar.apply_entry_pose(running, walking, _pace_weight())
+	# Set just the grip after pose blending; no shoulder or gait state changes.
+	_avatar.set_jog_fingers(smoothstep(0.24, 0.84, weight) * (1.0 - _pace_weight()))
 
 
 func _finish_pace_shoes(delta: float, alignment: float) -> void:
