@@ -90,3 +90,7 @@ text = "View original lane layout"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Português"
+
+[node name="BusScope" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+text = "Practice the image fraction"
