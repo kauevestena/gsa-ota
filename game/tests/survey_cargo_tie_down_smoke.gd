@@ -53,8 +53,7 @@ func _run() -> void:
 	await _wait(35)
 	RenderingServer.render_loop_enabled=false
 	var camera:=root.get_camera_3d()
-	if not _compare(body,live,stock,camera,scoped,"parked"):
-		return
+	var parked_ok := _compare(body,live,stock,camera,scoped,"parked")
 	_key(KEY_S,true)
 	await _wait(18)
 	_key(KEY_D,true)
@@ -62,9 +61,11 @@ func _run() -> void:
 	_key(KEY_S,false)
 	_key(KEY_D,false)
 	await _wait(12)
-	if not _compare(body,live,stock,camera,scoped,"reverse"):
-		return
+	var reverse_ok := _compare(body,live,stock,camera,scoped,"reverse")
 	RenderingServer.render_loop_enabled=true
+	if not parked_ok or not reverse_ok:
+		_fail("Need localized visible cargo strap detail in both ordinary views")
+		return
 	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_FRAMING_PASS 2" if _census else "GSA_OTA_SURVEY_CARGO_TIE_DOWN_NATIVE_PASS 2")
 	quit()
 
@@ -92,18 +93,23 @@ func _compare(body: MeshInstance3D,live: ArrayMesh,stock: ArrayMesh,camera: Came
 	var crop:=Rect2i(rect.grow(4))
 	var changed:=0
 	var outside:=0
+	var outside_samples: Array = []
 	for i in VIEW.x*VIEW.y:
 		var off:=i*channels
 		var delta:=maxi(absi(bytes_a[off]-bytes_b[off]),maxi(absi(bytes_a[off+1]-bytes_b[off+1]),absi(bytes_a[off+2]-bytes_b[off+2])))
-		if delta>0 and not crop.has_point(Vector2i(i%VIEW.x,i/VIEW.x)): outside+=1
+		if delta>0 and not crop.has_point(Vector2i(i%VIEW.x,i/VIEW.x)):
+			outside+=1
+			if outside_samples.size()<16:
+				outside_samples.append([i%VIEW.x, i/VIEW.x, delta])
 		if delta>=4:changed+=1
-	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_RASTER ",label," ",changed," ",outside)
-	if outside!=0 or changed<8:
-		return _fail("Need localized visible cargo strap detail")
+	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_RASTER ",label," ",changed," ",outside,
+		" crop=",crop," outside_samples=",JSON.stringify(outside_samples))
+	# Preserve both views even on a rejected comparison; do not change
+	# the strict original acceptance criteria.
 	if not _output.is_empty():
 		if a.save_png(_output.path_join("survey-cargo-strap-"+label+"-before.png"))!=OK or b.save_png(_output.path_join("survey-cargo-strap-"+label+"-after.png"))!=OK:
 			return _fail("Could not preserve cargo evidence")
-	return true
+	return outside==0 and changed>=8
 
 func _image() -> Image:
 	RenderingServer.force_draw(true,0.0)
