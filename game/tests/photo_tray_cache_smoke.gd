@@ -4,12 +4,16 @@ extends SceneTree
 const Desk = preload("res://campaign/hist_01_custody_view.tscn")
 const SRC_SIZE := Vector2i(640, 360)
 const MASK := preload("res://campaign/hist_01_mask_preview.gd")
+const Store := preload("res://campaign/hist_01_evidence_store.gd")
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
+	var one_cpu := "--expect-one-cpu" in OS.get_cmdline_user_args()
+	if one_cpu and (not OS.has_feature("linux") or Store._can_split_gallery_decode()):
+		return _fail("Expected one allowed Linux CPU for thumbnail replay")
 	var desk := Desk.instantiate()
 	root.add_child(desk)
 	var rows: Array = []
@@ -178,6 +182,8 @@ func _run() -> void:
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9")
 	print("GSA_OTA_PHOTO_TRAY_CACHE_PASS")
+	if one_cpu:
+		print("GSA_OTA_PHOTO_TRAY_SINGLE_CPU_PASS")
 	quit()
 
 
@@ -211,3 +217,4 @@ func _send(desk: Node, key: Key) -> void:
 func _fail(message: String) -> void:
 	push_error(message)
 	quit(1)
+

@@ -409,6 +409,22 @@ grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS "$evidence/photo-tray-cache.log"
+# Exercise the one-allowed-CPU fallback on Linux without changing any
+# visual, privacy or custody assertions from the ordinary replay.
+if [[ "$(uname -s)" == Linux ]]; then
+  single_cpu=$(awk '/^Cpus_allowed_list:/ {split($2,a,/[,-]/); print a[1]; exit}' /proc/self/status)
+  [[ "$single_cpu" =~ ^[0-9]+$ ]]
+  run photo-tray-single-cpu.log taskset -c "$single_cpu" "$godot" --headless --path "$root/game" \
+    --script res://tests/photo_tray_cache_smoke.gd -- --expect-one-cpu
+  grep -Fxq GSA_OTA_PHOTO_TRAY_SINGLE_CPU_PASS "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS "$evidence/photo-tray-single-cpu.log"
+fi
+
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \
   "$godot" --headless --fixed-fps 60 --audio-driver Dummy --path "$root/game" --script res://tests/training_delivery_smoke.gd
