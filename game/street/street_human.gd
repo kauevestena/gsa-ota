@@ -461,9 +461,35 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var skin_samples: Array = _forearm_samples[skin_key]
 	if player_jog_hands:
 		skin_samples = _jog_finger_weights(skin_samples)
-	var skin_mesh := _sampled_cloth_form(shoulder, complexion, skin_samples)
+	var skin_material := complexion
+	if not surveyor and outfit_id == "dock worker":
+		skin_samples = _dock_glove_samples(skin_samples, side)
+		var glove_skin := complexion.duplicate() as StandardMaterial3D
+		glove_skin.vertex_color_use_as_albedo = true
+		glove_skin.vertex_color_is_srgb = true
+		skin_material = glove_skin
+	var skin_mesh := _sampled_cloth_form(shoulder, skin_material, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+# The dock worker has worn, fingerless canvas grips. Only diffuse pigment
+# changes on the existing hand surface. Keep the wrist, distal fingertips,
+# hand shapes, arm weights, material count and baked forearm arrays intact.
+static func _dock_glove_samples(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var amount := smoothstep(0.474, 0.505, reach) * (1.0 - smoothstep(0.553, 0.576, reach))
+		var back := smoothstep(-0.25, 0.65, normals[i].x * side)
+		var canvas := Color("#66665f").lerp(Color("#93918a"), back)
+		colors[i] = Color.WHITE.lerp(canvas, amount)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
 
 
 # Copy only two influence channels. The palm, sleeve, rest geometry,
