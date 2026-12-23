@@ -1,5 +1,6 @@
 extends "res://street/street_vehicle_art.gd"
 ## Authored fleet geometry for explicit builds and bank misses.
+var cargo_panel_patination := true
 
 
 func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
@@ -353,7 +354,18 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		# The pressed rear door panels sit in a body-coloured frame.
 		# Use the same faded cargo finish, with the door split intact.
 		panel = _paint.lerp(Color("#bab29c"), 0.69)
-	_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
+	if cargo_panel_patination and absf(outward.x) > 0.9:
+		# A shallow weathered gradient within the pressed steel cargo recess:
+		# the upper paint catches the light while the lower panel retains
+		# its dustier base. Retain the freight mark and all pressed edges.
+		var lower := panel.lerp(Color("#8a816d"), 0.22)
+		var upper := panel.lightened(0.11)
+		lower.a = panel.a
+		upper.a = panel.a
+		_tinted_quad([rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset],
+			PackedColorArray([lower, lower, upper, upper]), outward)
+	else:
+		_quad(rim_a + inset, rim_b + inset, rim_c + inset, rim_d + inset, panel, outward)
 	if absf(outward.x) > 0.9:
 		_slider_guide(rim_d + inset, rim_c + inset, d, c, outward)
 	if absf(outward.x) > 0.9:

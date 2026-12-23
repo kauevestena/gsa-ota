@@ -1091,6 +1091,8 @@ func _verify_delivery_slide_guide() -> bool:
 func _verify_delivery_cargo_panels() -> bool:
 	var paint := Color("#8a9986")
 	var panel := paint.lerp(Color("#b9b2a2"), 0.63)
+	var lower := panel.lerp(Color("#8a816d"), 0.22)
+	var upper := panel.lightened(0.11)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
 	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES) * 3:
@@ -1111,8 +1113,13 @@ func _verify_delivery_cargo_panels() -> bool:
 		for j in 3:
 			var k := indices[i + j]
 			var c := colors[k]
-			if maxf(absf(c.r - panel.r), maxf(absf(c.g - panel.g), absf(c.b - panel.b))) > 1.0 / 255.0 or c.a != 1.0:
+			var low_delta := maxf(absf(c.r - lower.r), maxf(absf(c.g - lower.g), absf(c.b - lower.b)))
+			var high_delta := maxf(absf(c.r - upper.r), maxf(absf(c.g - upper.g), absf(c.b - upper.b)))
+			if minf(low_delta, high_delta) > 1.0 / 255.0 or c.a != 1.0:
 				continue
+			if (vertex[k].y < 0.60 and low_delta > 1.0 / 255.0) or (vertex[k].y >= 0.60 and high_delta > 1.0 / 255.0):
+				body.free()
+				return _fail("The original cargo press needs a darker lower edge and lighter upper edge.")
 			found += 1
 			side = 0 if vertex[k].x < 0.0 else 1
 			highest[side] = maxf(highest[side], vertex[k].y)
