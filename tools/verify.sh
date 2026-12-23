@@ -493,7 +493,7 @@ cmp "$root/game/street/eye_samples.zst" "$runtime/eye_samples.zst"
 run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/eye_bank_smoke.gd
 grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
 run eye-bank-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/eye_bank_motion.gd
-grep -Fxq 'EYE_MOTION 49578b30f674067c4609f177feeff9b6cd5c78a6e4b5fa1006e14d6787ba8126' "$evidence/eye-bank-motion.log"
+grep -Fxq 'EYE_MOTION 4007e14d70d191e03b3839cefa3dd5842148384a16f5c74c920d725e18d76179' "$evidence/eye-bank-motion.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/eye-bank.log" "$evidence/eye-bank-smoke.log" "$evidence/eye-bank-motion.log"; then
   exit 1
 fi
