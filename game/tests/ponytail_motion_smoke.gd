@@ -28,6 +28,19 @@ func _run() -> void:
 	var captured_turn := false
 	var tail_mesh := tail.get_child(0) as MeshInstance3D
 	var hair_points := tail_mesh.mesh.get_faces()
+	var shade_arrays := tail_mesh.mesh.surface_get_arrays(0)
+	var shade_colors: PackedColorArray = shade_arrays[Mesh.ARRAY_COLOR]
+	var changed := 0
+	var minimum := 1.0
+	for color in shade_colors:
+		if color != Color.WHITE:
+			changed += 1
+			minimum = minf(minimum, color.b)
+	if hair_points.size() != 300 or changed != 66 or minimum > 0.85 or not tail_mesh.material_override.vertex_color_use_as_albedo:
+		push_error("Tied hair lost the localized pigment variation")
+		quit(1)
+		return
+	print("GSA_OTA_TIED_HAIR_PIGMENT_SCOPE_PASS 66 100")
 	var anchor := tail.position
 	var tip := Vector3(0.0, -0.187, 0.011)
 	var motion_px := 0.0
@@ -74,8 +87,12 @@ func _run() -> void:
 		if pixels > 1.7 and rear_or_profile and \
 				((turning and not captured_turn) or (not turning and not captured_walk)):
 			if not capture.is_empty():
-				await RenderingServer.frame_post_draw
 				var shot := "tail-turn.png" if turning else "tail-walk.png"
+				if not await _compare_tied_hair(tail_mesh,camera,capture,shot):
+					push_error("Tied hair pigment did not stay local in the ordinary view")
+					quit(1)
+					return
+				await RenderingServer.frame_post_draw
 				if root.get_texture().get_image().save_png(capture.path_join(shot)) != OK:
 					push_error("Could not save the ordinary-camera hair pose")
 					quit(1)
@@ -99,5 +116,49 @@ func _run() -> void:
 		push_error("Tied hair failed to settle once the resident stopped")
 		quit(1)
 		return
+	if not capture.is_empty():
+		print("GSA_OTA_TIED_HAIR_PIGMENT_NATIVE_PASS 2")
 	print("GSA_OTA_FREE_PONYTAIL_PASS")
 	quit()
+
+# Hold the actual walking-camera pose for a matched material-only pair.
+func _compare_tied_hair(mesh: MeshInstance3D,camera: Camera3D,folder: String,shot: String) -> bool:
+	var paint := mesh.material_override as StandardMaterial3D
+	var bounds := Rect2()
+	var first := true
+	for point: Vector3 in mesh.mesh.get_faces():
+		var pixel := camera.unproject_position(mesh.to_global(point))
+		if first:
+			bounds = Rect2(pixel,Vector2.ZERO)
+			first = false
+		else:
+			bounds = bounds.expand(pixel)
+	bounds = bounds.grow(3.0)
+	var was_paused := paused
+	paused = true
+	paint.vertex_color_use_as_albedo = false
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var old := root.get_texture().get_image()
+	paint.vertex_color_use_as_albedo = true
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var new := root.get_texture().get_image()
+	paused = was_paused
+	if old == null or new == null or old.get_size() != new.get_size():
+		return false
+	var inside := 0
+	var outside := 0
+	for y in old.get_height():
+		for x in old.get_width():
+			if old.get_pixel(x,y) == new.get_pixel(x,y):
+				continue
+			if bounds.has_point(Vector2(x,y)):
+				inside += 1
+			else:
+				outside += 1
+	var prefix := shot.trim_suffix(".png")
+	if old.save_png(folder.path_join(prefix+"-pigment-before.png")) != OK or new.save_png(folder.path_join(prefix+"-pigment-after.png")) != OK:
+		return false
+	print("GSA_OTA_TIED_HAIR_PIGMENT_COMPARE ",prefix," ",inside," ",outside)
+	return inside >= 3 and outside == 0

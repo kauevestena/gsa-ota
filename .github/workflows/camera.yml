@@ -1467,6 +1467,8 @@ jobs:
             --fixed-fps 60 --resolution 960x540 --path game --script res://tests/ponytail_motion_smoke.gd \
             2>&1 | tee evidence/ponytail-motion-render.log
           grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' evidence/ponytail-motion-render.log
+          grep -Fxq 'GSA_OTA_TIED_HAIR_PIGMENT_SCOPE_PASS 66 100' evidence/ponytail-motion-render.log
+          grep -Fxq 'GSA_OTA_TIED_HAIR_PIGMENT_NATIVE_PASS 2' evidence/ponytail-motion-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/ponytail-motion-render.log; then
             exit 1
           fi
