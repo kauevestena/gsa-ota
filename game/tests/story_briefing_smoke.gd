@@ -942,7 +942,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 			return false
 	for button: BaseButton in card.find_children("*", "BaseButton"):
 		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-				or button.name not in ["Back", "BusLayout", "Language"]:
+				or button.name not in ["Back", "BusLayout", "Language", "BusScope"]:
 			_fail("Clipped button or unexpected mission control: " + str(button.name))
 			return false
 	if card.get_node("Summary").text != BUS_CARD.data.locales["en-US"].summary:
@@ -982,6 +982,18 @@ func _verify_bus_briefing(close: Key) -> bool:
 		_fail("English was not restored in the same briefing")
 		return false
 	await _tap(KEY_TAB)
+	if not card.get_node("Options/BusScope").has_focus():
+		_fail("Read-only image fraction exercise is not keyboard reachable")
+		return false
+	await _tap(KEY_ENTER)
+	if not await _wait_for("res://campaign/hist_05_scope_practice.tscn"):
+		_fail("Image fraction exercise did not open")
+		return false
+	await _tap(KEY_ESCAPE)
+	if not await _wait_for(BUS_BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+		_fail("Image fraction practice did not restore the parent briefing")
+		return false
+	card = current_scene.get_node("Center/Content")
 	await _tap(KEY_TAB)
 	if not card.get_node("Options/BusLayout").has_focus():
 		_fail("Original lane layout is not keyboard reachable")

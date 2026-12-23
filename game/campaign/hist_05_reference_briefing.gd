@@ -11,6 +11,7 @@ const PORTUGUESE := {
 	"Limit": "Mestre Bastos: Na campanha original, a aprovação permite comprar a Kombi com 20 de reputação na Prefeitura. Este briefing não é a entrega completa do corredor e não libera nada.",
 	"Back": "Voltar às notas regionais",
 	"BusLayout": "Ver traçado original da faixa",
+	"BusScope": "Praticar fração de imagens",
 }
 
 @onready var _card: VBoxContainer = $Center/Content
@@ -22,6 +23,7 @@ func _ready() -> void:
 	for key: String in PORTUGUESE:
 		_english[key] = _card.find_child(key, true, false).text
 	_card.get_node("Options/Language").pressed.connect(_toggle_language)
+	_card.get_node("Options/BusScope").pressed.connect(_open_briefing.bind("res://campaign/hist_05_scope_practice.tscn"))
 	_present()
 
 func _toggle_language() -> void:
@@ -35,3 +37,4 @@ func _present() -> void:
 	_card.get_node("Options/Language").text = "English" if _pt else "Português"
 	for key: String in PORTUGUESE:
 		_card.find_child(key, true, false).text = PORTUGUESE[key] if _pt else _english[key]
+

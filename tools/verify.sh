@@ -315,6 +315,13 @@ grep -Fxq 'GSA_OTA_HIST05_ORIGINAL_LOCAL_BRIEF_PASS 2' "$evidence/story-briefing
 printf '%s  %s\n' e9ea315b7d87a818f7a6131e24c02c992dce5279140b19e6ec43ad4dd5e8f4cf "$root/game/campaign/hist05_original_briefing.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_HIST05_REFERENCE_VOICES_PASS 4' "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST05_DELIVERY_CLOCK_BRIEF_PASS "$evidence/story-briefing.log"
+# Exact shared synthetic face-scope inputs and independently stored answers.
+printf '%s  %s\n' a71d20d20bc800512ba1b645e2e790f0d12b982928dc07caa918933b5d0f176c "$root/game/campaign/hist05_scope_inputs.json" | sha256sum -c -
+printf '%s  %s\n' ac81305d07c6ee4f109134c146f6e0baecce8ac77c9131ab3499e2f61f6e80b6 "$root/game/tests/hist05_scope_expected.json" | sha256sum -c -
+run hist05-scope-practice.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/hist05_scope_practice_smoke.gd
+grep -Fxq 'GSA_OTA_BUS_INTERMEDIATE_FACE_SCOPE_PASS 2' "$evidence/hist05-scope-practice.log"
+grep -Fxq 'GSA_OTA_BUS_FACE_SCOPE_PRACTICE_PASS 2' "$evidence/hist05-scope-practice.log"
+
 grep -Fxq GSA_OTA_HIST06_REFERENCE_BRIEF_PASS "$evidence/story-briefing.log"
 grep -Fxq "GSA_OTA_HIST06_ORIGINAL_SPEAKERS_PASS 3" "$evidence/story-briefing.log"
 run hist-08-original-ranges.log "$godot" --headless --path "$root/game" --script res://tests/hist08_original_range_practice.gd
