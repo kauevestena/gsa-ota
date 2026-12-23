@@ -40,6 +40,9 @@ cmp "$root/game/street/torso_geometry.zst" "$work/torso_geometry.zst"
     --script "$root/tools/generate_headwear_samples.gd" -- "$work/headwear_samples.zst" --verify-producer
 cmp "$root/game/street/headwear_samples.zst" "$work/headwear_samples.zst"
 "$godot" --headless --path "$root/game" \
+    --script "$root/tools/generate_vehicle_atlases.gd" -- "$work/vehicle_atlases.zst"
+cmp "$root/game/street/vehicle_atlases.zst" "$work/vehicle_atlases.zst"
+"$godot" --headless --path "$root/game" \
     --script "$root/tools/generate_fleet_surfaces.gd" -- "$work/fleet_surfaces.zst"
 cmp "$root/game/street/fleet_surfaces.zst" "$work/fleet_surfaces.zst"
 "$godot" --headless --path "$root/game" --export-release "Linux Playtest" "$package/gsa-ota.x86_64"
@@ -69,12 +72,14 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
     grep -Fxq 'GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3' "$work/title.log"
     grep -Fxq GSA_OTA_PACKAGED_VIADUCT_GRID_PASS "$work/title.log"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank \
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-vehicle-atlas-bank --verify-grain-bank \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
     grep -Fxq 'GSA_OTA_WARDROBE_PAINTER_LAZY_PASS' "$work/street.log"
     grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
+    grep -Fxq 'GSA_OTA_VEHICLE_ATLAS_AUTHOR_LAZY_PASS 4' "$work/street.log"
+    grep -Fxq 'GSA_OTA_VEHICLE_ATLAS_AUTHOR_FALLBACK_PASS 4' "$work/street.log"
     grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
     # Measure a cold keyboard entry in a standalone native run without
     # enabling bank probes (their explicit regeneration would skew timing).

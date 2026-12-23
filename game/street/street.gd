@@ -192,6 +192,39 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
+		if OS.get_cmdline_user_args().has("--verify-vehicle-atlas-bank"):
+			var atlas: Script = load("res://street/street_traffic_glass.gd")
+			if (atlas == null or not OS.has_feature("template") or atlas.has_source_code()
+					or not atlas._bank_checked or atlas._bank_slots != 15 or not atlas._bank_data.is_empty()):
+				push_error("Expected four baked vehicle atlases in source-less Street")
+				get_tree().quit(1)
+				return
+			var atlas_path: String = atlas.ATLAS_AUTHOR_PATH
+			if ResourceLoader.has_cached(atlas_path) or not ResourceLoader.exists(atlas_path,"Script"):
+				push_error("Expected packaged vehicle atlas author, unused by ordinary Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_VEHICLE_ATLAS_AUTHOR_LAZY_PASS 4")
+			# Only the explicit smoke reaches this fallback. Source regeneration
+			# also checks exact bytes of the independent authored bank.
+			var painter: Script = load(atlas_path)
+			if painter == null or not painter.can_instantiate():
+				push_error("Packaged vehicle atlas author cannot load")
+				get_tree().quit(1)
+				return
+			var empty: ImageTexture = painter._paint_empty()
+			var authored := [painter._with_sedan_sill(painter._legacy_moving_image()),
+				empty.get_image(),painter._paint_panelvan(empty.get_image()).get_image(),
+				painter._paint_front().get_image()]
+			var baked := [atlas.atlas(),atlas.empty_cabin_atlas(),atlas.parked_panelvan_atlas(),atlas.front_cabin()]
+			for i in authored.size():
+				var image: Image = baked[i].get_image()
+				if (authored[i].get_size() != image.get_size() or authored[i].get_format() != image.get_format()
+						or authored[i].has_mipmaps() != image.has_mipmaps() or authored[i].get_data() != image.get_data()):
+					push_error("Packaged procedural vehicle atlas differs at slot %d" % i)
+					get_tree().quit(1)
+					return
+			print("GSA_OTA_VEHICLE_ATLAS_AUTHOR_FALLBACK_PASS 4")
 		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
 			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
 				push_error("Expected the exact street-grain bank in the Linux package")
