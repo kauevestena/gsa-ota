@@ -839,6 +839,18 @@ func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__physics_process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__physics_process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("survey_car.physics_process",Vector2i.ZERO)
+	counters["survey_car.physics_process"] = row + Vector2i(1,elapsed)
+
+
+func _private__physics_process(delta: float) -> void:
 	steering_yaw_rate = 0.0
 	var heading_before := rotation.y
 	if occupied:

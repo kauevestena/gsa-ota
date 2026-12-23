@@ -23,7 +23,10 @@ func _ready() -> void:
 		_loading_status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	$Center/Content/Ordinary.pressed.connect(_start.bind("ordinary"))
 	$Center/Content/Calm.pressed.connect(_start.bind("calm"))
-	if OS.get_cmdline_user_args().has("--boot-smoke"):
+	if OS.get_cmdline_user_args().has("--private-simulation-timing"):
+		var diagnostic: Node = load("res://diagnostics/simulation_timing.gd").new()
+		get_tree().root.add_child.call_deferred(diagnostic)
+	elif OS.get_cmdline_user_args().has("--boot-smoke"):
 		if $Center/Content/GameTitle.text != "GSA OTA":
 			get_tree().quit(1)
 			return

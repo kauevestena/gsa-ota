@@ -29,6 +29,18 @@ func configure(vehicles: Array[Node3D]) -> void:
 
 
 func _process(_delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__process(_delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__process(_delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("street_contact_shadows.process",Vector2i.ZERO)
+	counters["street_contact_shadows.process"] = row + Vector2i(1,elapsed)
+
+
+func _private__process(_delta: float) -> void:
 	refresh_contacts(false)
 
 

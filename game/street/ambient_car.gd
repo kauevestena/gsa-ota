@@ -52,6 +52,18 @@ func _build_visual() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__physics_process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__physics_process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("ambient_car.physics_process",Vector2i.ZERO)
+	counters["ambient_car.physics_process"] = row + Vector2i(1,elapsed)
+
+
+func _private__physics_process(delta: float) -> void:
 	var next := fposmod(_distance + SPEED * delta, _route_length)
 	var point := _sample(next)
 	_sample_corner_signal(delta,point)

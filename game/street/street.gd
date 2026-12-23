@@ -720,6 +720,18 @@ func _street_light(point: Vector3) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__physics_process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__physics_process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("street.physics_process",Vector2i.ZERO)
+	counters["street.physics_process"] = row + Vector2i(1,elapsed)
+
+
+func _private__physics_process(delta: float) -> void:
 	_boarding_blocked_hint = maxf(0.0, _boarding_blocked_hint - delta)
 	if _vehicle_toggle_requested:
 		_vehicle_toggle_requested = false

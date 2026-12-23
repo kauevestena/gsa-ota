@@ -607,6 +607,18 @@ func _notification(what: int) -> void:
 
 
 func _layout_status() -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private_layout_status()
+		return
+	var begin := Time.get_ticks_usec()
+	_private_layout_status()
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("hud.layout",Vector2i.ZERO)
+	counters["hud.layout"] = row + Vector2i(1,elapsed)
+
+
+func _private_layout_status() -> void:
 	_layout_pending = false
 	var parts := text.split("\n")
 	# A different layout direction or extended translations can still use

@@ -261,6 +261,18 @@ var _air_rejoin_side := -1
 
 
 func _physics_process(delta: float) -> void:
+	if not is_inside_tree() or not get_tree().has_meta("private_sim_timing"):
+		_private__physics_process(delta)
+		return
+	var begin := Time.get_ticks_usec()
+	_private__physics_process(delta)
+	var elapsed := Time.get_ticks_usec() - begin
+	var counters: Dictionary = get_tree().get_meta("private_sim_timing")
+	var row: Vector2i = counters.get("walker.physics_process",Vector2i.ZERO)
+	counters["walker.physics_process"] = row + Vector2i(1,elapsed)
+
+
+func _private__physics_process(delta: float) -> void:
 	_held_before_pivot = int(_shoe_held[0]) | (int(_shoe_held[1]) << 1)
 	for side in 2:
 		_presented_shoes[side] = _avatar._shoes[side].global_transform
