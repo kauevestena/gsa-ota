@@ -38,6 +38,8 @@ on:
       - 'game/street/street_grain.zst'
       # Also verify the exported build when its East-side camera evidence changes.
       - 'game/tests/street_cast_east_review.gd*'
+      # The faction witness also checks this exact package revision.
+      - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
   push:
     branches: [main]
@@ -77,6 +79,8 @@ on:
       - 'game/street/street_grain.zst'
       # Also verify the exported build when its East-side camera evidence changes.
       - 'game/tests/street_cast_east_review.gd*'
+      # The faction witness also checks this exact package revision.
+      - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
 
 permissions:
@@ -108,6 +112,9 @@ jobs:
               --output "$inputs/GODOT-$name.txt" "$source/$name.txt"
           done
           echo "GODOT=$inputs/${editor%.zip}" >> "$GITHUB_ENV"
+      - name: Check the pinned faction test fixture
+        shell: bash
+        run: printf '%s  %s\n' 'fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f' 'game/tests/fixtures/sao-datum-faction-catalog.json' | sha256sum --check
       - name: Export and boot the standalone package
         run: bash tools/export_linux_playtest.sh "$RUNNER_TEMP/godot-playtest" "$RUNNER_TEMP/ota-playtest"
       - name: Upload the Linux playtest package
