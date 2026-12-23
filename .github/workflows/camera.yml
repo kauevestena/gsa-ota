@@ -2029,6 +2029,27 @@ jobs:
           grep -Fxq 'GSA_OTA_BUS_SCOPE_PRACTICE_VISIBLE_PASS 2' evidence/bus-scope-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/bus-scope-english.png"
           test -s "$GSA_OTA_STREET_CAPTURE/bus-scope-portuguese.png"
+      - name: Render the shared relative sidewalk checkpoints in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 75s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist03_relative_practice_smoke.gd \
+            -- --render 2>&1 | tee evidence/sidewalk-relative-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/sidewalk-relative-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HIST03_RELATIVE_PRACTICE_PASS 5 2' evidence/sidewalk-relative-render.log
+          grep -Fxq 'GSA_OTA_HIST03_RELATIVE_PRACTICE_NATIVE_PASS 2' evidence/sidewalk-relative-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/sidewalk-relative-en.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/sidewalk-relative-pt.png"
       - name: Render the original Great Survey briefing in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
