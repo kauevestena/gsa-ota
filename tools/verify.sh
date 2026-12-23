@@ -547,6 +547,10 @@ grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
 run dock-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_jaw_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' "$evidence/dock-jaw-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_JAW_FRAMING_PASS 2' "$evidence/dock-jaw-scope.log"
+run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 35' "$evidence/commuter-midface-scope.log"
+grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_FRAMING_PASS 2' "$evidence/commuter-midface-scope.log"
+
 
 grep -Fxq 'GSA_OTA_WORK_JACKET_CREWNECK_PASS' "$evidence/torso-atlas-bank-smoke.log"
 grep -Fxq 'GSA_OTA_WORK_COAT_CANVAS_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
