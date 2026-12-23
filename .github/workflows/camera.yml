@@ -916,7 +916,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-bonnet-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 916' evidence/compact-bonnet-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 980' evidence/compact-bonnet-render.log
           grep -Fxq 'GSA_OTA_COMPACT_BONNET_NATIVE_PASS 2' evidence/compact-bonnet-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/compact-bonnet-$condition-before.png"

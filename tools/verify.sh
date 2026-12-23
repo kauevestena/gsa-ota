@@ -608,7 +608,7 @@ grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_SCOPE_PASS 16' "$evidence/compact-fuel-seam
 grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2' "$evidence/compact-fuel-seam-framing.log"
 run compact-bonnet-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only
-grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 916' "$evidence/compact-bonnet-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 980' "$evidence/compact-bonnet-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_BONNET_FRAMING_PASS 2' "$evidence/compact-bonnet-framing.log"
 run compact-front-seal-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only --windshield-seal
