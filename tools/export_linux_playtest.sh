@@ -76,9 +76,16 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq 'GSA_OTA_WARDROBE_PAINTER_LAZY_PASS' "$work/street.log"
     grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
     grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
+    # Measure a cold keyboard entry in a standalone native run without
+    # enabling bank probes (their explicit regeneration would skew timing).
+    timeout 20s ./gsa-ota.x86_64 --headless --fixed-fps 60 --resolution 960x540 -- --boot-street-smoke --measure-street-entry \
+        2>&1 | tee "$work/street-timing.log"
+    grep -Fxq GSA_OTA_STREET_READY "$work/street-timing.log"
+    awk '/^GSA_OTA_STREET_ENTRY_TIMING_US / { n++; if (NF != 5 || $2 !~ /^[0-9]+$/ || $3 !~ /^[0-9]+$/ || $4 !~ /^[0-9]+$/ || $5 !~ /^[0-9]+$/ || $2+$3+$4 != $5 || $5 <= 0) bad=1 } END { exit (n!=1 || bad) }' "$work/street-timing.log"
+    echo GSA_OTA_STREET_ENTRY_TIMING_PASS
     timeout 20s ./gsa-ota.x86_64 --headless -- --boot-park-sprint-smoke 2>&1 | tee "$work/park.log"
     grep -Fxq GSA_OTA_PACKAGED_PARK_SPRINT_PASS "$work/park.log"
-    if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log" "$work/park.log"; then
+    if grep -E 'SCRIPT ERROR:|(^|[[:space:]])ERROR:' "$work/title.log" "$work/street.log" "$work/street-timing.log" "$work/park.log"; then
         exit 1
     fi
 )
