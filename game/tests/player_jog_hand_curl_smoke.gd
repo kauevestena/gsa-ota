@@ -2,6 +2,7 @@ extends SceneTree
 ## Exercise ordinary Street jogging and relaxed walking through keyboard input.
 const VIEW := Vector2i(960, 540)
 var _census := "--census-only" in OS.get_cmdline_user_args()
+var _raster_diagnostics: Array = []
 
 
 func _initialize() -> void:
@@ -59,10 +60,11 @@ func _run() -> void:
 		peak = maxf(peak, projection[0])
 		samples += 1
 		if not _census and not filmed and projection[0] >= 1.6:
-			filmed = _compare(avatar, projection[1], projection[2])
+			filmed = await _compare(actor, avatar, camera, projection[1], projection[2], i)
 	if peak < 1.6 or samples < 12 or actor.position.distance_to(start) < 3.0:
 		return _fail("Not enough visible fingertip travel in the live jog: %s" % peak)
 	if not _census and not filmed:
+		print("GSA_OTA_PLAYER_JOG_HAND_DIAGNOSTICS ", JSON.stringify(_raster_diagnostics))
 		return _fail("No stable normal-camera image shows the fingertips relaxing")
 	_key(KEY_SHIFT, true)
 	for i in 54:
@@ -151,28 +153,38 @@ func _inside(mask: Array[Rect2i], point: Vector2i) -> bool:
 	return false
 
 
-func _compare(avatar: Node, hands: Array[Rect2i], cast_shadows: Array[Rect2i]) -> bool:
+func _compare(actor: CharacterBody3D, avatar: Node, camera: Camera3D,
+		hands: Array[Rect2i], cast_shadows: Array[Rect2i], tick: int) -> bool:
 	var amount: float = avatar.get("_jog_finger_weight")
-	avatar.set_jog_fingers(0.0)
-	_force_pose(avatar)
-	var a := _pixels()
-	avatar.set_jog_fingers(amount)
-	_force_pose(avatar)
-	var b := _pixels()
-	avatar.set_jog_fingers(0.0)
-	_force_pose(avatar)
-	var aa := _pixels()
-	avatar.set_jog_fingers(amount)
-	_force_pose(avatar)
-	if a.is_empty() or a != aa or a.size() != b.size():
+	var actor_pose := actor.global_transform
+	var viewpoint := camera.global_transform
+	# The keyboard route selects the real pose/camera before pausing.
+	# Let the renderer upload each deferred skin update before reading RGB.
+	paused = true
+	var a := await _rendered_pose(avatar, 0.0)
+	var b := await _rendered_pose(avatar, amount)
+	var aa := await _rendered_pose(avatar, 0.0)
+	await _rendered_pose(avatar, amount)
+	var fixed := actor.global_transform.is_equal_approx(actor_pose) \
+		and camera.global_transform.is_equal_approx(viewpoint)
+	paused = false
+	var out := OS.get_environment("GSA_OTA_STREET_CAPTURE")
+	if a.is_empty() or a.size() != b.size() or a.size() != aa.size():
+		_raster_diagnostics.append([tick, "readback", a.size(), b.size(), aa.size()])
 		return false
 	var stride := a.size() / (VIEW.x * VIEW.y)
 	if stride != 3 and stride != 4:
+		_raster_diagnostics.append([tick, "format", stride])
 		return false
 	var inside := 0
+	var outside := 0
+	var shadow := 0
 	var energy := 0
+	var repeat_changes := 0
 	for i in VIEW.x * VIEW.y:
 		var at := i * stride
+		if a[at] != aa[at] or a[at+1] != aa[at+1] or a[at+2] != aa[at+2]:
+			repeat_changes += 1
 		var delta := maxi(absi(a[at]-b[at]),maxi(absi(a[at+1]-b[at+1]),absi(a[at+2]-b[at+2])))
 		if delta <= 2:
 			continue
@@ -180,29 +192,41 @@ func _compare(avatar: Node, hands: Array[Rect2i], cast_shadows: Array[Rect2i]) -
 		if _inside(hands, point):
 			inside += 1
 			energy = maxi(energy, delta)
-		elif not _inside(cast_shadows, point):
-			return false
-	if inside < 6 or energy < 8:
+		elif _inside(cast_shadows, point):
+			shadow += 1
+		else:
+			outside += 1
+	_raster_diagnostics.append([tick, fixed, repeat_changes, inside, energy, shadow, outside,
+		str(hands), str(cast_shadows)])
+	if not fixed or a != aa or outside != 0 or inside < 6 or energy < 8:
+		if not out.is_empty():
+			_save_raster(a, stride, out.path_join("jog-hand-debug-%d-neutral.png" % tick))
+			_save_raster(b, stride, out.path_join("jog-hand-debug-%d-relaxed.png" % tick))
 		return false
-	var out := OS.get_environment("GSA_OTA_STREET_CAPTURE")
-	if not out.is_empty():
-		var format := Image.FORMAT_RGB8 if stride == 3 else Image.FORMAT_RGBA8
-		if Image.create_from_data(VIEW.x, VIEW.y, false, format, a).save_png(out.path_join("jog-hands-neutral.png")) != OK \
-				or Image.create_from_data(VIEW.x, VIEW.y, false, format, b).save_png(out.path_join("jog-hands-relaxed.png")) != OK:
-			return false
-	print("GSA_OTA_PLAYER_JOG_HAND_RASTER ", JSON.stringify([inside, energy]))
+	if not out.is_empty() and (not _save_raster(a, stride, out.path_join("jog-hands-neutral.png")) \
+			or not _save_raster(b, stride, out.path_join("jog-hands-relaxed.png"))):
+		return false
+	print("GSA_OTA_PLAYER_JOG_HAND_RASTER ", JSON.stringify([inside, energy, shadow, outside, tick]))
 	return true
+
+
+func _rendered_pose(avatar: Node, amount: float) -> PackedByteArray:
+	avatar.set_jog_fingers(amount)
+	_force_pose(avatar)
+	await process_frame
+	await RenderingServer.frame_post_draw
+	var im := root.get_texture().get_image()
+	return im.get_data() if im != null and im.get_size() == VIEW else PackedByteArray()
+
+
+func _save_raster(bytes: PackedByteArray, stride: int, path: String) -> bool:
+	var format := Image.FORMAT_RGB8 if stride == 3 else Image.FORMAT_RGBA8
+	return Image.create_from_data(VIEW.x, VIEW.y, false, format, bytes).save_png(path) == OK
 
 
 func _force_pose(avatar: Node) -> void:
 	for rig: Skeleton3D in avatar.get("_arm_rigs"):
 		rig.force_update_all_bone_transforms()
-
-
-func _pixels() -> PackedByteArray:
-	RenderingServer.force_draw(true, 0.0)
-	var im := root.get_texture().get_image()
-	return im.get_data() if im != null and im.get_size() == VIEW else PackedByteArray()
 
 
 func _key(code: Key, down: bool) -> void:
