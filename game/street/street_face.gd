@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22708
-const FACE_BANK_SHA256 := "df67ff1d8abef363583aa5bcf52a9c4d0bb4b30337daddf67b5fba4ac3e9b012"
+const FACE_BANK_PACKED_SIZE := 22750
+const FACE_BANK_SHA256 := "ff76190ed75009c61f375b880cba50e94efd1e5adae2c1ca9c0b603761e100d5"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -125,10 +125,10 @@ static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
 
 
 static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true) -> Array:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface)
+	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface, older_brow)
 	var points: PackedVector3Array = samples.points
 	var normals: PackedVector3Array = samples.normals
 	var pigments: PackedColorArray = samples.pigments
@@ -154,7 +154,7 @@ static func _painted_shell(jaw: float, nose: float, character: int, complexion: 
 
 
 static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true) -> Dictionary:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true) -> Dictionary:
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -195,7 +195,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
 				across = across.normalized() + (p - below).normalized()
 			normals[idx] = across.cross(tangent).normalized()
-			pigments[idx] = _complexion(p, angle, character, complexion, dock_jaw_pigment, commuter_midface)
+			pigments[idx] = _complexion(p, angle, character, complexion, dock_jaw_pigment, commuter_midface, older_brow)
 	var cap := points.slice(sample_count - SEGMENTS)
 	var crown := rings[-1]
 	return {"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
@@ -289,7 +289,7 @@ static func _fit_nape_samples(scalp: PackedVector3Array, hair: Color, skin: Colo
 
 
 static func _complexion(p: Vector3, angle: float, character: int, base: Color,
-		dock_jaw_pigment := true, commuter_midface := true) -> Color:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true) -> Color:
 	# Small amounts of original diffuse pigment. Blend down to the exact neck
 	# swatch at the open rim, so movement cannot reveal a colored jaw seam.
 	var front := smoothstep(0.18, 0.82, -sin(angle)) * smoothstep(-0.010, 0.036, p.y)
@@ -337,6 +337,19 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		skin_tone = skin_tone.darkened(shade).lerp(warm_bridge, front * ridge * 0.24)
 		# Keep the combined pigment within the existing complexion limit,
 		# leaving a margin for the mesh's quantized vertex colors.
+		var offset := Vector3(skin_tone.r - base.r, skin_tone.g - base.g, skin_tone.b - base.b)
+		if offset.length() > 0.079:
+			skin_tone = base.lerp(skin_tone, 0.079 / offset.length())
+	if older_brow and character == OLDER_RESIDENT and p.y > 0.085 and p.y < 0.149 and p.z < -0.04 \
+			and absf(p.x) < 0.067:
+		# A broad recessed orbital / temple pigment, not lines painted
+		# across the forehead. Preserve the gaze attachments and hairline.
+		var brow := _soft_peak(absf(p.x), 0.037, 0.027) * _soft_peak(p.y, 0.105, 0.018)
+		var temple := _soft_peak(absf(p.x), 0.057, 0.018) * _soft_peak(p.y, 0.124, 0.022)
+		var center := _soft_peak(p.x, 0.0, 0.026) * _soft_peak(p.y, 0.130, 0.023)
+		var daylight := Color(clampf(base.r + 0.11, 0.0, 1.0),clampf(base.g + 0.075,0.0,1.0),clampf(base.b + 0.04,0.0,1.0),base.a)
+		skin_tone = skin_tone.darkened(front * (brow * 0.17 + temple * 0.095)).lerp(daylight, front * center * 0.26)
+		# Respect the inherited complexion bound after vertex-color quantization.
 		var offset := Vector3(skin_tone.r - base.r, skin_tone.g - base.g, skin_tone.b - base.b)
 		if offset.length() > 0.079:
 			skin_tone = base.lerp(skin_tone, 0.079 / offset.length())
