@@ -39,9 +39,34 @@ func _ready() -> void:
 			load("res://street/street_torso_bank.gd").begin_boot_probe()
 		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
 			load("res://street/street_headwear_bank.gd").begin_boot_probe()
-		_open_street.call_deferred()
+		if OS.get_cmdline_user_args().has("--measure-street-entry"):
+			_measure_keyboard_entry.call_deferred()
+		else:
+			_open_street.call_deferred()
 	else:
 		_begin_title_idle()
+
+
+# Only the explicit native benchmark exercises this path. The normal
+# button handler remains the production entrypoint; no preloading.
+func _measure_keyboard_entry() -> void:
+	var tree := get_tree()
+	await tree.process_frame
+	if not $Center/Content/Street.has_focus() or ResourceLoader.has_cached("res://street/street.tscn"):
+		push_error("Expected cold focused Street entry")
+		tree.quit(1)
+		return
+	var key := InputEventKey.new()
+	key.keycode = KEY_ENTER
+	key.physical_keycode = KEY_ENTER
+	key.pressed = true
+	tree.set_meta("gsa_street_measure_start_us", Time.get_ticks_usec())
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	key = key.duplicate()
+	key.pressed = false
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 
 
 # Run only in the explicit package smoke. Exercise the shipped scene and data
@@ -135,7 +160,17 @@ func _open_street() -> void:
 		# Present only submitted canvas changes, without advancing physics
 		# or the global MovieWriter/audio block timeline.
 		RenderingServer.force_draw(true, 0.0)
-	get_tree().change_scene_to_file("res://street/street.tscn")
+	var tree := get_tree()
+	var measuring := tree.has_meta("gsa_street_measure_start_us")
+	if measuring:
+		tree.set_meta("gsa_street_measure_open_us", Time.get_ticks_usec())
+	var error := tree.change_scene_to_file("res://street/street.tscn")
+	if measuring:
+		if error != OK:
+			push_error("Street entry failed during explicit benchmark")
+			tree.quit(1)
+			return
+		tree.set_meta("gsa_street_measure_submit_us", Time.get_ticks_usec())
 
 
 func _open_story_briefing() -> void:

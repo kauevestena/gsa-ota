@@ -198,6 +198,18 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15")
+		if OS.get_cmdline_user_args().has("--measure-street-entry"):
+			var tree := get_tree()
+			var start_us: int = tree.get_meta("gsa_street_measure_start_us", -1)
+			var open_us: int = tree.get_meta("gsa_street_measure_open_us", -1)
+			var submit_us: int = tree.get_meta("gsa_street_measure_submit_us", -1)
+			var ready_us := Time.get_ticks_usec()
+			if start_us < 0 or open_us < start_us or submit_us < open_us or ready_us < submit_us:
+				push_error("Invalid Street benchmark timestamps")
+				tree.quit(1)
+				return
+			print("GSA_OTA_STREET_ENTRY_TIMING_US %d %d %d %d" % [
+				open_us - start_us, submit_us - open_us, ready_us - submit_us, ready_us - start_us])
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 
