@@ -369,6 +369,12 @@ run hist-02-delivery-qc.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq 'GSA_OTA_HIST02_DELIVERY_BOUNDARIES_PASS 10' "$evidence/hist-02-delivery-qc.log"
 run hist-02-observed-rays.log "$godot" --headless --path "$root/game" --script res://tests/drainage_ray_inventory_smoke.gd
 grep -Fxq 'GSA_OTA_HIST02_OBSERVED_RAY_INVENTORY_PASS 12' "$evidence/hist-02-observed-rays.log"
+cmp "$root/game/campaign/hist02_practice_layout.json" "$root/game/tests/fixtures/hist-02-drainage-layout/layout.json"
+cmp "$root/game/campaign/hist02_practice_passes.json" "$root/game/tests/fixtures/hist-02-two-pass/passes.json"
+run hist-02-two-pass-practice.log "$godot" --headless --path "$root/game" --script res://tests/drainage_two_pass_practice_smoke.gd
+grep -Fxq 'GSA_OTA_HIST02_TWO_PASS_PRACTICE_PASS 12 36' "$evidence/hist-02-two-pass-practice.log"
+run hist-02-two-pass-keyboard.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/drainage_two_pass_practice_keyboard_smoke.gd
+grep -Fxq 'GSA_OTA_HIST02_DRAINAGE_PRACTICE_KEYBOARD_PASS 12 24' "$evidence/hist-02-two-pass-keyboard.log"
 run hist-09-boundary-pair.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist09_boundary_pair_smoke.gd -- "$spec/fixtures/hist-09-boundary-pair/0.1.0"
 grep -Fxq 'GSA_OTA_HIST09_BOUNDARY_PAIR_PASS 6' "$evidence/hist-09-boundary-pair.log"

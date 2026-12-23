@@ -30,6 +30,8 @@ func _ready() -> void:
 		print("GSA_OTA_TITLE_READY")
 		if OS.get_cmdline_user_args().has("--verify-viaduct-lesson"):
 			_verify_packaged_viaduct.call_deferred()
+		elif OS.get_cmdline_user_args().has("--verify-drainage-practice"):
+			_verify_packaged_drainage_practice.call_deferred()
 		else:
 			get_tree().quit()
 	elif OS.get_cmdline_user_args().has("--boot-park-sprint-smoke"):
@@ -71,6 +73,42 @@ func _measure_keyboard_entry() -> void:
 
 # Run only in the explicit package smoke. Exercise the shipped scene and data
 # together because loose source-tree JSON can hide a missing export include.
+func _verify_packaged_drainage_practice() -> void:
+	var lesson: PackedScene = load("res://campaign/hist_02_two_pass_practice.tscn")
+	if lesson == null:
+		push_error("Drainage practice missing from export")
+		get_tree().quit(1)
+		return
+	var probe := lesson.instantiate()
+	add_child(probe)
+	var practice: Variant = probe.get("practice")
+	if practice == null:
+		remove_child(probe)
+		probe.free()
+		push_error("Drainage practice service missing from export")
+		get_tree().quit(1)
+		return
+	var source: Script = practice.get_script()
+	var okay := OS.has_feature("template") and not source.has_source_code()
+	var ids: Array[String] = practice.target_ids()
+	okay = okay and ids.size() == 12
+	for id in ids:
+		okay = okay and practice.capture(id, 0)
+	okay = okay and practice.offload() == 12 and practice.review().points.is_empty()
+	for id in ids:
+		okay = okay and practice.capture(id, 1)
+	okay = okay and practice.review().points.is_empty() and practice.offload() == 12
+	okay = okay and practice.review().points.size() == 12
+	remove_child(probe)
+	probe.free()
+	if not okay:
+		push_error("Packaged drainage two-pass custody failed")
+		get_tree().quit(1)
+		return
+	print("GSA_OTA_HIST02_DRAINAGE_PRACTICE_PACKAGED_PASS 12")
+	get_tree().quit()
+
+
 func _verify_packaged_viaduct() -> void:
 	var lesson: PackedScene = load("res://campaign/hist_07_viaduct_panel_lesson.tscn")
 	if lesson == null:
