@@ -899,6 +899,30 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/compact-intake-ribs-$condition-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/compact-intake-ribs-$condition-after.png"
           done
+      - name: Compare the delivery van pressed cargo panel in sun and shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/delivery_cargo_paint_smoke.gd \
+            2>&1 | tee evidence/van-cargo-paint-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/van-cargo-paint-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_VAN_CARGO_PAINT_SCOPE_PASS 8 12 1' evidence/van-cargo-paint-render.log
+          grep -Fxq 'GSA_OTA_VAN_CARGO_PAINT_NATIVE_PASS 2' evidence/van-cargo-paint-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/van-cargo-paint-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/van-cargo-paint-$condition-after.png"
+          done
       - name: Verify the moving compact’s tailpipe in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'
