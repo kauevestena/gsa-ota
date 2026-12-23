@@ -127,7 +127,7 @@ func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:
 	if wagon:
 		housing = Color("#8b9189")
 	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
-	if compact:
+	if compact or (not hatch and not wagon):
 		_compact_mirror_glass(back)
 	else:
 		_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)

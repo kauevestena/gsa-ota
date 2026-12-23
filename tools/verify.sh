@@ -593,7 +593,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 715160 63931' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 720472 64202' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run compact-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_wheel_silhouette_smoke.gd -- --census-only
@@ -655,6 +655,9 @@ grep -Fxq 'GSA_OTA_SEDAN_GRILLE_LOUVERS_SCOPE_PASS 12' "$evidence/sedan-grille-l
 run sedan-front-weatherseal-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_front_weatherseal_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_FRONT_WEATHERSEAL_SCOPE_PASS 2 6 9' "$evidence/sedan-front-weatherseal-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_FRONT_WEATHERSEAL_FRAMING_PASS 2' "$evidence/sedan-front-weatherseal-framing.log"
+run sedan-mirror-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_mirror_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SEDAN_MIRROR_SCOPE_PASS 2 4 20' "$evidence/sedan-mirror-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_MIRROR_FRAMING_PASS 2' "$evidence/sedan-mirror-framing.log"
 grep -Fxq 'GSA_OTA_FLEET_BUILDER_LAZY_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_PERIOD_TAXI_PASS "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq GSA_OTA_DEPOT_TAXI_FLANK_MARKS_PASS "$evidence/fleet-source-bank-smoke.log"
