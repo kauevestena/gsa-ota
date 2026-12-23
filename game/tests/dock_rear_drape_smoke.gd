@@ -2,7 +2,12 @@ extends "res://tests/track_arm_swing_smoke.gd"
 ## Compare the dock worker’s rear workwear folds from ordinary rear walking views.
 const Painter = preload("res://street/street_wardrobe_painter.gd")
 const Wardrobe = preload("res://street/street_wardrobe.gd")
-const ROUTES := [[[KEY_D,59],[KEY_W,241],[0,96],[KEY_A,143],[KEY_W,274],[0,1600]]]
+# Walk around the dock resident before their ordinary turn, rather than
+# relying on the two distant frames during the first stationary handoff.
+const ROUTES := [
+	[[KEY_D,59],[KEY_W,241],[0,96],[KEY_A,143],[KEY_W,274],[0,55],[KEY_D,70],[0,1600]],
+	[[KEY_D,59],[KEY_W,241],[0,96],[KEY_A,143],[KEY_W,274],[0,55],[KEY_D,50],[0,1600]]
+]
 var _evidence_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _hits := {"rear": false, "oblique": false}
 
@@ -129,6 +134,7 @@ func _compare(mesh: MeshInstance3D, stock: StandardMaterial3D, live: StandardMat
 	var a := before.get_data()
 	var b := after.get_data()
 	if a.is_empty() or a.size() != b.size() or a != repeat.get_data():
+		print("GSA_OTA_DOCK_REAR_DRAPE_REPEAT_UNSTABLE ", JSON.stringify(witness))
 		return false
 	var changed := 0
 	var outside := 0
@@ -144,6 +150,7 @@ func _compare(mesh: MeshInstance3D, stock: StandardMaterial3D, live: StandardMat
 		if delta >= 4:
 			changed += 1
 		peak = maxi(peak, delta)
+	print("GSA_OTA_DOCK_REAR_DRAPE_ATTEMPT ", JSON.stringify(witness + [changed, outside, peak]))
 	if outside > 0 or changed < 18 or peak < 7:
 		return false
 	if not _evidence_dir.is_empty():
