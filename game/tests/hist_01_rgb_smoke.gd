@@ -71,12 +71,16 @@ func _initialize() -> void:
 		printerr("RGB split missed or duplicated a pixel.")
 		quit(1)
 		return
-	raw[-1] = 254
-	var invalid := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, raw)
-	if not RGB.measure(invalid).is_empty():
-		printerr("RGB split accepted a nonopaque final pixel.")
-		quit(1)
-		return
+	# Refuse nonopaque bytes on either side of the threaded boundary,
+	# including the first and final pixels.
+	for pixel in [0, (count >> 1) - 1, count >> 1, count - 1]:
+		raw[pixel * 4 + 3] = 254
+		var invalid := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, raw)
+		if not RGB.measure(invalid).is_empty() or invalid.get_data() != raw:
+			printerr("RGB split accepted or changed a nonopaque pixel at ", pixel)
+			quit(1)
+			return
+		raw[pixel * 4 + 3] = 255
 	# Preserve independent channel extrema and exact equality counts
 	# across the threaded split and both supported packed formats.
 	var mixed := PackedByteArray()
