@@ -965,6 +965,7 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46' evidence/traffic-driver-volume-render.log
+          grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_PICKUP_ATLAS_EXACT_PASS' evidence/traffic-driver-volume-render.log
           grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_NATIVE_PASS 2' evidence/traffic-driver-volume-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/traffic-driver-volume-$condition-before.png"

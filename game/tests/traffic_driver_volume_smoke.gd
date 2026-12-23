@@ -1,6 +1,7 @@
 extends SceneTree
 const VIEW:=Vector2i(960,540)
 const Glass=preload("res://street/street_traffic_glass.gd")
+const Pickup=preload("res://street/street_service_pickup.gd")
 var _census: bool="--framing-only" in OS.get_cmdline_user_args()
 var _evidence:=OS.get_environment("GSA_OTA_STREET_CAPTURE")
 const SOUTH:=[[KEY_S,90],[0,2280],[KEY_D,125],[0,2280],[KEY_D,186],[0,2280]]
@@ -52,6 +53,13 @@ func run() -> void:
 		for y in 19:
 			if new_atlas.get_pixel(x,y)!=new_cabin.get_pixel(x,y):
 				return fail("Shared front and dedicated upper pane differ")
+	var coarse:=stock_atlas.get_mipmap_offset(4)
+	if stock_atlas.get_data().slice(coarse)!=new_atlas.get_data().slice(coarse):
+		return fail("Shared distant driver mip levels changed")
+	var pickup:=Pickup._build_pickup_atlas_bytes(new_atlas)
+	if sha(pickup)!="69d153477bb3c1a9cfbbe89c97fab0e266947cfc0b6f360cdc74dc888b14689d" or Pickup._read_pickup_atlas(new_atlas)!=pickup:
+		return fail("Parked pickup original atlas and baked bytes changed")
+	print("GSA_OTA_TRAFFIC_DRIVER_PICKUP_ATLAS_EXACT_PASS")
 	print("GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46")
 	if not _census and DisplayServer.get_name()=="headless": return fail("Native renderer required")
 	var stock_texture:=ImageTexture.create_from_image(stock_atlas)

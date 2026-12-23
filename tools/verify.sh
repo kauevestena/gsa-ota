@@ -597,6 +597,7 @@ grep -Fxq 'GSA_OTA_VAN_CARGO_PAINT_FRAMING_PASS 2' "$evidence/van-cargo-paint-fr
 run traffic-driver-volume-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/traffic_driver_volume_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46' "$evidence/traffic-driver-volume-framing.log"
+grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_PICKUP_ATLAS_EXACT_PASS' "$evidence/traffic-driver-volume-framing.log"
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_FRAMING_PASS 2' "$evidence/traffic-driver-volume-framing.log"
 run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_bumper_reflectors_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"

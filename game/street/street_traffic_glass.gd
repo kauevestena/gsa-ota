@@ -79,7 +79,7 @@ static func _legacy_moving_image(driver_volume := true) -> Image:
 		for y in CELL_SIZE:
 			for x in CELL_SIZE:
 				var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / CELL_SIZE
-				paint.set_pixel(pane * CELL_SIZE + x, y, _color(pane, point, false, false, false, driver_volume))
+				paint.set_pixel(pane * CELL_SIZE + x, y, _color(pane, point, false, false, false, false))
 	# Extend the final row into the unused band to keep white out of pane mipmaps.
 	paint.blit_rect(paint, Rect2i(0, CELL_SIZE - 1, ATLAS_SIZE, 1), Vector2i(0, CELL_SIZE))
 	for y in range(CELL_SIZE + 1, CELL_SIZE * 2):
@@ -103,7 +103,32 @@ static func _legacy_moving_image(driver_volume := true) -> Image:
 			paint.set_pixel(int(HOOD_START.x) + x, int(HOOD_START.y) + y, Color(shade, shade, shade))
 	paint.fill_rect(NEUTRAL_SWATCH, Color.WHITE)
 	paint.generate_mipmaps()
+	if driver_volume:
+		paint = _moving_driver_detail(paint)
 	return _with_delivery_gasket(paint)
+
+
+# The shared atlas also supplies parked derivatives. Preserve its original
+# distant mixed levels; only fine front-pane texels acquire driver volume.
+static func _moving_driver_detail(legacy: Image) -> Image:
+	var detail := legacy.duplicate() as Image
+	detail.clear_mipmaps()
+	for y in range(14, 25):
+		for x in range(8, 15):
+			var uv := (Vector2(x,y) + Vector2.ONE * .5) / CELL_SIZE
+			detail.set_pixel(x, y, _color(Pane.FRONT, uv, false, false, false, true))
+	detail.generate_mipmaps()
+	var original := legacy.get_data()
+	var painted := detail.get_data()
+	for level in 4:
+		var offset := legacy.get_mipmap_offset(level)
+		var side := ATLAS_SIZE >> level
+		var pane_size := CELL_SIZE >> level
+		for y in pane_size:
+			var start := offset + y * side * 3
+			for channel in pane_size * 3:
+				original[start + channel] = painted[start + channel]
+	return Image.create_from_data(ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, original)
 
 
 static func _with_sedan_sill(legacy: Image) -> Image:
