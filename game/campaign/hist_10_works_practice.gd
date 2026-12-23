@@ -22,6 +22,7 @@ var _cases := {}
 func _ready() -> void:
 	_page.get_node("Footer/Back").pressed.connect(_leave)
 	_page.get_node("Footer/BriefingCard").pressed.connect(func() -> void: get_tree().change_scene_to_file(BRIEFING))
+	_page.get_node("Footer/FieldCues").pressed.connect(func() -> void: get_tree().change_scene_to_file("res://campaign/hist_10_field_cue_archive.tscn"))
 	_page.get_node("HeightChecks").pressed.connect(_open_heights)
 	_page.get_node("FieldPad").pressed.connect(func() -> void: get_tree().change_scene_to_file(FIELD_PAD))
 	_page.get_node("Footer/Back").grab_focus()

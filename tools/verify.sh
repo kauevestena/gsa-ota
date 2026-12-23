@@ -225,6 +225,12 @@ run works-briefing.log "$godot" --headless --resolution 960x540 --fixed-fps 60 -
 grep -Fxq 'GSA_OTA_HIST10_ORIGINAL_LOCAL_BRIEF_PASS 2' "$evidence/works-briefing.log"
 printf '%s  %s\n' 1243ecba2f143c9029490b746e6da7305fc6891f8f32c34ed4ed6048e81b6779 "$root/game/campaign/hist10_original_briefing.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_HIST11_ORIGINAL_LOCAL_BRIEF_PASS 2' "$evidence/story-briefing.log"
+run serra-field-cues.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/serra_field_cue_archive_smoke.gd
+grep -Fxq 'GSA_OTA_HIST09_FIELD_CUE_ARCHIVE_PASS 14 2' "$evidence/serra-field-cues.log"
+run works-field-cues.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/works_field_cue_archive_smoke.gd
+grep -Fxq 'GSA_OTA_HIST10_FIELD_CUE_ARCHIVE_PASS 15 2' "$evidence/works-field-cues.log"
+run finale-field-cues.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/finale_field_cue_archive_smoke.gd
+grep -Fxq 'GSA_OTA_HIST11_FIELD_CUE_ARCHIVE_PASS 14 2' "$evidence/finale-field-cues.log"
 printf '%s  %s\n' 655be5c9d7ae690aa21037b83ede9f5cdbb43ce79566fd309f44dfdc5cf622af "$root/game/campaign/hist11_original_briefing.json" | sha256sum -c -
 grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS "$evidence/story-briefing.log"

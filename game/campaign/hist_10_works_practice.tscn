@@ -108,6 +108,11 @@ text = "Practice the field-pad countdown"
 layout_mode = 2
 theme_override_constants/separation = 12
 
+[node name="FieldCues" type="Button" parent="Center/Content/Footer"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Original field cues"
+
 [node name="BriefingCard" type="Button" parent="Center/Content/Footer"]
 layout_mode = 2
 size_flags_horizontal = 0

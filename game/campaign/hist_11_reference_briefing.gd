@@ -13,6 +13,7 @@ const PORTUGUESE := {
 	"FinalePad": "Praticar o raio de descarregamento",
 	"FinaleOffice": "Praticar a revisão no escritório",
 	"FinalePointView": "Prévia da visualização de pontos",
+	"FinaleFieldCues": "Avisos originais de campo e escritório",
 }
 
 @onready var _card: VBoxContainer = $Center/Content
@@ -25,6 +26,7 @@ func _ready() -> void:
 	for key: String in PORTUGUESE:
 		_english[key] = _card.find_child(key, true, false).text
 	_card.get_node("Practice/Language").pressed.connect(_toggle_language)
+	_card.get_node("FinaleFieldCues").pressed.connect(_open_field_cues)
 	_present()
 
 
@@ -40,3 +42,7 @@ func _present() -> void:
 	_card.get_node("Practice/Language").text = "English" if _pt else "Português"
 	for key: String in PORTUGUESE:
 		_card.find_child(key, true, false).text = PORTUGUESE[key] if _pt else _english[key]
+
+
+func _open_field_cues() -> void:
+	get_tree().change_scene_to_file("res://campaign/hist_11_field_cue_archive.tscn")
