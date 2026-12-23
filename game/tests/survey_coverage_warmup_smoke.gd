@@ -89,6 +89,8 @@ func _check_prepared_row() -> bool:
 		_fail("Stock English worker did not offer the one complete empty row")
 		return false
 	english.show_status(INITIAL)
+	if not _check_first_panels(english):
+		return false
 	var prepared_runs = english._coverage._active.duplicate(true)
 	var measurements = [english._coverage._measured, english._coverage._ascent, english.text]
 	Card.CoverageLine._invalidate_seed()
@@ -121,6 +123,46 @@ func _check_prepared_row() -> bool:
 	portuguese.queue_free()
 	TranslationServer.set_locale(prior_locale)
 	await process_frame
+	return true
+
+
+# All supported first-filled panel patterns must preserve the complete
+# TextServer glyph record, bearings and metrics. Mixed filled-first
+# patterns and other platform/font stacks retain the ordinary path.
+func _check_first_panels(card: Card) -> bool:
+	var coverage=card._coverage
+	var font: Font=card._lines[1].get_theme_font("font")
+	var server:=TextServerManager.get_primary_interface()
+	var filled: RID=coverage._resume_filled_face
+	var open: RID=coverage._pieces["C □□□□"][0][2].font_rid
+	var base:=font.get_rids()
+	var supported:=OS.has_feature("linux") and base.size()==1 and server.has(open) and filled.is_valid() and server.has(filled) \
+		and server.font_get_name(base[0])=="Open Sans SemiBold" and server.font_get_name(open)=="Carlito" \
+		and server.font_get_name(filled)=="DejaVu Sans" and font.get_opentype_features().is_empty()
+	var checks:=0
+	for panel: String in ["A","B","C"]:
+		for mask in 16:
+			var cells:=""
+			for bit in 4:
+				cells+="■" if mask & (1 << bit) else "□"
+			var part:=panel+" "+cells+("" if panel=="C" else "  ")
+			var actual: Array=coverage._first_open_led(part,font,server)
+			var allowed: bool=cells.contains("■") and (cells[0]=="□" or cells=="■■■■")
+			if not allowed or not supported:
+				if not actual.is_empty():
+					_fail("Unexpected first-panel shortcut outside the validated fallback stack")
+					return false
+			else:
+				var reference: TextLine=coverage._shape(part,font)
+				var expected: Array=coverage._read_shaped(server,reference.get_rid())
+				if actual!=expected:
+					_fail("First-panel glyph or metric mismatch: "+part)
+					return false
+			checks+=int(allowed)
+	if checks!=24:
+		_fail("Unexpected count of first panel patterns")
+		return false
+	print("GSA_OTA_HUD_FIRST_PANEL_RUN_PASS 24")
 	return true
 
 func _fail(s: String) -> void:

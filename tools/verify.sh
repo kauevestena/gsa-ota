@@ -158,6 +158,9 @@ printf '%s  %s\n' 7abb3446452de1215d78d14b587538fa8a0016bf53c0a03fd91f5249dafa2a
 grep -Fxq "GSA_OTA_HIST03_ORIGINAL_BRIEF_PASS 8" "$evidence/geopedia.log"
 run survey-coverage-warmup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_coverage_warmup_smoke.gd
 grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_PASS "$evidence/survey-coverage-warmup.log"
+if ! grep -Fxq GSA_OTA_SURVEY_COVERAGE_WARMUP_LOW_CPU_PASS "$evidence/survey-coverage-warmup.log"; then
+  grep -Fxq 'GSA_OTA_HUD_FIRST_PANEL_RUN_PASS 24' "$evidence/survey-coverage-warmup.log"
+fi
 mkdir -p "$runtime/empty-prompt"
 touch "$runtime/empty-prompt/.ota-depot-test-marker"
 run survey-first-prompt-preflight.log env XDG_DATA_HOME="$runtime/empty-prompt" GSA_OTA_TEST_DATA="$runtime/empty-prompt" \
