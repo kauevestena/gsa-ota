@@ -459,6 +459,7 @@ func _verify_equipment_tray(car: CharacterBody3D) -> bool:
 		return _fail("Stowed equipment must share the original opaque body batch")
 	var faces := shell.mesh.get_faces()
 	var cases := [0, 0]
+	var straps := [0, 0]
 	for i in range(0, faces.size(), 3):
 		var contained := true
 		var side := 0 if faces[i].x < 0.0 else 1
@@ -468,9 +469,27 @@ func _verify_equipment_tray(car: CharacterBody3D) -> bool:
 					or (0 if p.x < 0.0 else 1) != side:
 				contained = false
 				break
-		cases[side] += int(contained)
-	if cases != [46, 46]:
-		return _fail("The two shaped equipment cases must fit below and inside the rear glass: %s" % [cases])
+		if not contained:
+			continue
+		# Count the two new narrow webbing strips separately; the
+		# original 46 triangles per case remain exact.
+		var strap_side := 0 if faces[i].x < -0.315 else 1
+		var strap_x := -0.315 + (-0.108 if strap_side == 0 else 0.108)
+		var is_strap := side == 0
+		for corner in 3:
+			var p := faces[i + corner]
+			if absf(p.x - strap_x) > 0.01701 or p.y < 0.30499 or p.y > 0.48401 or absf(p.z - 0.943) > 0.20701:
+				is_strap = false
+				break
+		if is_strap:
+			if (faces[i+1]-faces[i]).cross(faces[i+2]-faces[i]).length_squared() < 1e-10:
+				return _fail("Degenerate cargo strap face")
+			straps[strap_side] += 1
+		else:
+			cases[side] += 1
+	if cases != [46, 46] or straps != [10, 10]:
+		return _fail("The two original cases and two narrow straps must fit below and inside the rear glass: %s, %s" % [cases,straps])
+	print("GSA_OTA_SURVEY_CARGO_TRAY_STRAPS_PASS 10 10")
 	if car.find_children("*", "CollisionShape3D", false, false).size() != 1:
 		return _fail("Stowed visual gear must not change collision")
 	print("Survey rear tray: two 46-triangle equipment cases in one body surface.")
