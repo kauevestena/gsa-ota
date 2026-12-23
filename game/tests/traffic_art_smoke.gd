@@ -12,6 +12,7 @@ const HATCH_CORNER_TRIANGLES := 4
 const HATCH_RELEASE_TRIANGLES := 4
 const HATCH_LIFTGATE_TRIANGLES := 2
 const HATCH_MIRROR_BEZEL_TRIANGLES := 16
+const SEDAN_MIRROR_BEZEL_TRIANGLES := 16 # Twenty inset rear faces replace four flat faces.
 const SEDAN_FRONT_WIPER_TRIANGLES := 8
 const SEDAN_REAR_PRESS_RETURN_TRIANGLES := 4
 const SEDAN_GRILLE_LOUVER_TRIANGLES := 12
@@ -25,7 +26,7 @@ const HATCH_WHEEL_SEGMENTS := 12
 const STOCK_WHEEL_SEGMENTS := 10
 const HATCH_WHEEL_TRIANGLES := 4 * (HATCH_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
 const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES,
-	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES]
+	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const DELIVERY_SLIDE_GUIDE_TRIANGLES := 8
@@ -1948,36 +1949,47 @@ func _verify_door_mirrors(body: MeshInstance3D, hatch: bool) -> bool:
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
 	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var mount_z := -0.889 if hatch else -0.866
+	var inner := 0.807 if hatch else 0.824
 	for side: float in [-1.0, 1.0]:
-		var glass := AABB()
-		var hits := 0
+		# Keep all four original rear corners for both styles, rather than
+		# treating the intentionally inset glass as the exterior shell.
+		var expected := PackedVector3Array([Vector3(inner * side, 0.299, mount_z + 0.033),
+			Vector3(0.950 * side, 0.317, mount_z + 0.017),
+			Vector3(0.950 * side, 0.388, mount_z + 0.017),
+			Vector3(inner * side, 0.405, mount_z + 0.033)])
+		var lens := PackedVector3Array()
+		for uv in [Vector2(0.16, 0.17), Vector2(0.84, 0.17), Vector2(0.84, 0.83), Vector2(0.16, 0.83)]:
+			lens.append(expected[0].lerp(expected[1], uv.x).lerp(expected[3].lerp(expected[2], uv.x), uv.y)
+				+ Vector3.FORWARD * 0.003)
 		var rim_corners := {}
+		var lens_corners := {}
+		var lens_indices := {}
 		for index in vertices.size():
 			var point := vertices[index]
-			if point.x * side < 0.806 or point.x * side > 0.951 or absf(point.z - mount_z) >= 0.04:
+			if point.x * side < inner - 0.001 or point.x * side > 0.951 or absf(point.z - mount_z) >= 0.04:
 				continue
-			if hatch:
-				# The bezel must retain the complete outline of the original mirror.
-				# The new inset glass and its two rear faces are checked separately.
-				var on_rear := absf(point.z - lerpf(-0.856, -0.872,
-					inverse_lerp(0.807, 0.950, absf(point.x)))) < 0.00002
-				if on_rear and colors[index].is_equal_approx(Color("#363d38")):
-					rim_corners[point] = true
-				continue
-			if not colors[index].is_equal_approx(Color("#69716b")) or normals[index].dot(Vector3.BACK) < 0.98:
-				continue
-			glass = AABB(point, Vector3.ZERO) if hits == 0 else glass.expand(point)
-			hits += 1
-		if hatch:
-			var expected := [Vector3(0.807 * side, 0.299, -0.856), Vector3(0.950 * side, 0.317, -0.872),
-				Vector3(0.950 * side, 0.388, -0.872), Vector3(0.807 * side, 0.405, -0.856)]
-			if rim_corners.size() != 4 or not expected.all(func(p: Vector3) -> bool:
-					return rim_corners.keys().any(func(q: Vector3) -> bool: return p.is_equal_approx(q))):
-				return _fail("The compact bezel moved from the four original rear corners")
-			continue
-		if hits < 4 or hits > 6 or glass.size.x < 0.12 or glass.size.y < 0.10:
-			return _fail("The traffic mirror lost a rear-facing lens at the front door: %d vertices, %s" % [hits, glass.size])
+			if colors[index].is_equal_approx(Color("#363d38")):
+				for corner in expected.size():
+					if expected[corner].is_equal_approx(point):
+						rim_corners[corner] = true
+			for corner in lens.size():
+				var color := Color("#556663") if corner < 2 else Color("#a6b0a2")
+				if lens[corner].is_equal_approx(point) and colors[index].is_equal_approx(color) and \
+						normals[index].dot(Vector3.BACK) >= 0.98:
+					lens_corners[corner] = true
+					lens_indices[index] = corner
+		if rim_corners.size() != 4:
+			return _fail("The traffic mirror bezel moved from the four original rear corners")
+		if lens_corners.size() != 4:
+			return _fail("The traffic mirror lost a rear-facing inset lens corner: %d/4" % lens_corners.size())
+		var glass_faces := 0
+		for i in range(0, indices.size(), 3):
+			if lens_indices.has(indices[i]) and lens_indices.has(indices[i + 1]) and lens_indices.has(indices[i + 2]):
+				glass_faces += 1
+		if glass_faces != 2:
+			return _fail("The traffic mirror lost its two rear-facing glass triangles: %d" % glass_faces)
 	print("GSA_OTA_TRAFFIC_MIRRORS_PASS")
 	return true
 
