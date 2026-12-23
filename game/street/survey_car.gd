@@ -42,6 +42,8 @@ var occupied := false:
 const DEFAULT_BODY_PAINT := "#61755b"
 var body_paint := DEFAULT_BODY_PAINT
 var show_survey_mount := true
+# Internal art comparison control; the normal wagon always uses its straps.
+var _cargo_tie_downs := true
 @export var wait_for_depot_fleet_finish := false
 var speed := 0.0
 var steering_yaw_rate := 0.0
@@ -665,7 +667,7 @@ func _build_equipment_tray(mesh: SurfaceTool) -> void:
 	# sit behind the driver and never participate in mounting or collision.
 	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0, 0.282, 0.938)),
 		Vector3(1.23, 0.040, 0.53), Color("#303a37"))
-	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"), true)
+	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"), true, _cargo_tie_downs)
 	_equipment_case(mesh, Vector3(0.165, 0.303, 0.987), Vector3(0.29, 0.100, 0.25), Color("#827750"))
 
 

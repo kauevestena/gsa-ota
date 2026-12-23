@@ -25,24 +25,50 @@ func _run() -> void:
 	if scoped.size()!=60 or stock_indices.size()!=indices.size()-60:
 		_fail("Cargo retainer geometry boundary differs")
 		return
-	var stock:=ArrayMesh.new()
-	arrays[Mesh.ARRAY_INDEX]=stock_indices
-	stock.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	if live.shadow_mesh!=null:
-		var shadow_arr:=live.shadow_mesh.surface_get_arrays(0)
-		var shadow_v: PackedVector3Array=shadow_arr[Mesh.ARRAY_VERTEX]
-		var shadow_i: PackedInt32Array=shadow_arr[Mesh.ARRAY_INDEX]
-		var shadow_keep:=PackedInt32Array()
-		for i in range(0,shadow_i.size(),3):
-			if not _is_cargo_tie_down(shadow_v[shadow_i[i]],shadow_v[shadow_i[i+1]],shadow_v[shadow_i[i+2]]):
-				for k in 3:shadow_keep.append(shadow_i[i+k])
-		if shadow_i.size()-shadow_keep.size()!=60:
+	# Build the unstrapped control through the original production SurfaceTool
+	# path. Re-encoding every already-packed vertex normal in a filtered mesh
+	# can perturb unrelated roof/glass pixels by a single code value.
+	var stock_car := SurveyCar.new()
+	stock_car.body_paint = car.body_paint
+	stock_car.wait_for_depot_fleet_finish = true
+	stock_car._cargo_tie_downs = false
+	current_scene.add_child(stock_car)
+	var stock := stock_car.get_node("SurveyBodyShell").mesh as ArrayMesh
+	stock_car.free()
+	if stock.get_aabb() != live.get_aabb():
+		_fail("Unstrapped case changed the body envelope")
+		return
+	var original := stock.surface_get_arrays(0)
+	var original_indices: PackedInt32Array = original[Mesh.ARRAY_INDEX]
+	if original_indices.size() != stock_indices.size():
+		_fail("Unstrapped body triangle count differs")
+		return
+	for i in original_indices.size():
+		for attr in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR]:
+			if original[attr][original_indices[i]] != arrays[attr][stock_indices[i]]:
+				_fail("Original body face attribute differs")
+				return
+	if live.shadow_mesh != null:
+		if stock.shadow_mesh == null:
+			_fail("Original body shadow proxy missing")
+			return
+		var shadow_arr := live.shadow_mesh.surface_get_arrays(0)
+		var shadow_v: PackedVector3Array = shadow_arr[Mesh.ARRAY_VERTEX]
+		var shadow_i: PackedInt32Array = shadow_arr[Mesh.ARRAY_INDEX]
+		var shadow_keep := PackedInt32Array()
+		for i in range(0, shadow_i.size(), 3):
+			if not _is_cargo_tie_down(shadow_v[shadow_i[i]], shadow_v[shadow_i[i+1]], shadow_v[shadow_i[i+2]]):
+				for k in 3: shadow_keep.append(shadow_i[i+k])
+		var prior := stock.shadow_mesh.surface_get_arrays(0)
+		var prior_i: PackedInt32Array = prior[Mesh.ARRAY_INDEX]
+		if shadow_i.size()-shadow_keep.size()!=60 or prior_i.size()!=shadow_keep.size():
 			_fail("Shadow geometry lost bounded strap faces")
 			return
-		shadow_arr[Mesh.ARRAY_INDEX]=shadow_keep
-		var proxy:=ArrayMesh.new()
-		proxy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,shadow_arr)
-		stock.shadow_mesh=proxy
+		for i in prior_i.size():
+			if prior[Mesh.ARRAY_VERTEX][prior_i[i]] != shadow_v[shadow_keep[i]]:
+				_fail("Original shadow face differs")
+				return
+	print("GSA_OTA_SURVEY_CARGO_ORIGINAL_BODY_CONTROL_PASS")
 	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_SCOPE_PASS 20")
 	_key(KEY_E,true)
 	await _wait(2)
