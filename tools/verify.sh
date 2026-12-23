@@ -548,7 +548,7 @@ run dock-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 -
 grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' "$evidence/dock-jaw-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_JAW_FRAMING_PASS 2' "$evidence/dock-jaw-scope.log"
 run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
-grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 35' "$evidence/commuter-midface-scope.log"
+grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31' "$evidence/commuter-midface-scope.log"
 grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_FRAMING_PASS 2' "$evidence/commuter-midface-scope.log"
 
 
@@ -608,7 +608,7 @@ grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_SCOPE_PASS 16' "$evidence/compact-fuel-seam
 grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2' "$evidence/compact-fuel-seam-framing.log"
 run compact-bonnet-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only
-grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 980' "$evidence/compact-bonnet-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 916' "$evidence/compact-bonnet-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_BONNET_FRAMING_PASS 2' "$evidence/compact-bonnet-framing.log"
 run compact-front-seal-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only --windshield-seal

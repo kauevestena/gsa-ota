@@ -14,7 +14,7 @@ const ROUTE := [[KEY_D, 600], [KEY_W, 90], [0, 1300]]
 func _run() -> void:
 	if not _scope():
 		return _fail("Commuter midface scope did not preserve all six cast profiles")
-	print("GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 35")
+	print("GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31")
 	if _scope_only:
 		quit()
 		return
@@ -195,6 +195,6 @@ func _scope() -> bool:
 				return false
 			changed += 1
 			maximum = maxf(maximum, absf(a.r - b.r) * 255.0)
-		if changed != 35 or maximum < 15.0:
+		if changed != 31 or maximum < 15.0:
 			return false
 	return true

@@ -19,7 +19,7 @@ const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
 const FACE_BANK_PACKED_SIZE := 22708
-const FACE_BANK_SHA256 := "b02fb65936c822cd0745f5475ee7f2420bd101b81c9d68080e38c0d29bf7cb76"
+const FACE_BANK_SHA256 := "df67ff1d8abef363583aa5bcf52a9c4d0bb4b30337daddf67b5fba4ac3e9b012"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -328,9 +328,18 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		var wing := _soft_peak(absf(p.x), 0.020, 0.016) * _soft_peak(p.y, 0.058, 0.016)
 		var under_eye := _soft_peak(absf(p.x), 0.041, 0.017) * _soft_peak(p.y, 0.068, 0.013)
 		var ridge := _soft_peak(p.x, 0.0, 0.018) * _soft_peak(p.y, 0.077, 0.022)
+		# Leave the existing warm cheek blush intact. New tone belongs
+		# on the bridge and sockets, not across the cheekbone.
+		if p.y >= 0.042 and p.y <= 0.061 and absf(p.x) >= 0.030:
+			return skin_tone
 		var shade := front * (wing * 0.15 + under_eye * 0.085)
 		var warm_bridge := Color(clampf(base.r + 0.15, 0.0, 1.0), clampf(base.g + 0.075, 0.0, 1.0), base.b * 1.035, base.a)
 		skin_tone = skin_tone.darkened(shade).lerp(warm_bridge, front * ridge * 0.24)
+		# Keep the combined pigment within the existing complexion limit,
+		# leaving a margin for the mesh's quantized vertex colors.
+		var offset := Vector3(skin_tone.r - base.r, skin_tone.g - base.g, skin_tone.b - base.b)
+		if offset.length() > 0.079:
+			skin_tone = base.lerp(skin_tone, 0.079 / offset.length())
 	return skin_tone
 
 
