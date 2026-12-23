@@ -43,6 +43,8 @@ on:
       # The faction witness also checks this exact package revision.
       - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
+      # Keep the exact exported-package gate on replay-font acquisition changes.
+      - 'tools/download_replay_carlito.sh'
   push:
     branches: [main]
     paths:
@@ -86,6 +88,8 @@ on:
       # The faction witness also checks this exact package revision.
       - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
+      # Keep the exact exported-package gate on replay-font acquisition changes.
+      - 'tools/download_replay_carlito.sh'
 
 permissions:
   contents: read
