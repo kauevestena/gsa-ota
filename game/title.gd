@@ -164,7 +164,48 @@ func _open_street() -> void:
 	var measuring := tree.has_meta("gsa_street_measure_start_us")
 	if measuring:
 		tree.set_meta("gsa_street_measure_open_us", Time.get_ticks_usec())
-	var error := tree.change_scene_to_file("res://street/street.tscn")
+	var error: Error
+	if measuring and OS.get_cmdline_user_args().has("--measure-street-stages"):
+		# Benchmark-only equivalent of Godot 4.7.2 SceneTree::change_scene_to_file.
+		# Default ResourceLoader cache behavior, same main-thread instantiate and submit.
+		var probe_path := ""
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--measure-street-dependency="):
+				probe_path = arg.trim_prefix("--measure-street-dependency=")
+		var held: Resource
+		if not probe_path.is_empty():
+			const ALLOWED := ["res://street/street_human.gd", "res://street/survey_car.gd",
+				"res://street/walker.gd", "res://street/street_vehicle_art.gd", "res://street/street_face.gd",
+				"res://street/street_wardrobe.gd", "res://street/street_survey.gd"]
+			if not probe_path in ALLOWED or ResourceLoader.has_cached(probe_path):
+				push_error("Expected uncached allowlisted diagnostic resource")
+				tree.quit(1)
+				return
+			held = ResourceLoader.load(probe_path)
+			if held == null:
+				push_error("Diagnostic dependency load failed")
+				tree.quit(1)
+				return
+		var dependency_done_us := Time.get_ticks_usec()
+		var packed: PackedScene = ResourceLoader.load("res://street/street.tscn")
+		var loaded_us := Time.get_ticks_usec()
+		tree.set_meta("gsa_street_dependency_probe_path", probe_path if not probe_path.is_empty() else "none")
+		tree.set_meta("gsa_street_dependency_probe_done_us", dependency_done_us)
+		if packed == null:
+			push_error("Street stage probe could not load scene")
+			tree.quit(1)
+			return
+		var node := packed.instantiate()
+		var instantiated_us := Time.get_ticks_usec()
+		if node == null or node.scene_file_path != "res://street/street.tscn":
+			push_error("Street stage probe could not instantiate exact scene")
+			tree.quit(1)
+			return
+		error = tree.change_scene_to_node(node)
+		tree.set_meta("gsa_street_measure_load_us", loaded_us)
+		tree.set_meta("gsa_street_measure_instance_us", instantiated_us)
+	else:
+		error = tree.change_scene_to_file("res://street/street.tscn")
 	if measuring:
 		if error != OK:
 			push_error("Street entry failed during explicit benchmark")

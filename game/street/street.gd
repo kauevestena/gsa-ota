@@ -210,6 +210,24 @@ func _ready() -> void:
 				return
 			print("GSA_OTA_STREET_ENTRY_TIMING_US %d %d %d %d" % [
 				open_us - start_us, submit_us - open_us, ready_us - submit_us, ready_us - start_us])
+			if OS.get_cmdline_user_args().has("--measure-street-stages"):
+				var loaded_us: int = tree.get_meta("gsa_street_measure_load_us", -1)
+				var instantiated_us: int = tree.get_meta("gsa_street_measure_instance_us", -1)
+				if loaded_us < open_us or instantiated_us < loaded_us or submit_us < instantiated_us:
+					push_error("Invalid split Street stage timestamps")
+					tree.quit(1)
+					return
+				print("GSA_OTA_STREET_ENTRY_STAGES_US %d %d %d %d %d %d" % [
+					open_us - start_us, loaded_us - open_us, instantiated_us - loaded_us,
+					submit_us - instantiated_us, ready_us - submit_us, ready_us - start_us])
+				var dependency_done_us: int = tree.get_meta("gsa_street_dependency_probe_done_us", -1)
+				var dependency_path: String = tree.get_meta("gsa_street_dependency_probe_path", "")
+				if dependency_done_us < open_us or dependency_done_us > loaded_us or dependency_path.is_empty():
+					push_error("Invalid dependency probe time")
+					tree.quit(1)
+					return
+				print("GSA_OTA_STREET_DEPENDENCY_US %s %d %d %d" % [
+					dependency_path, dependency_done_us - open_us, loaded_us - dependency_done_us, loaded_us - open_us])
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 
