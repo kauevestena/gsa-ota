@@ -7,6 +7,7 @@ enum Style { SEDAN, HATCHBACK, WAGON, DELIVERY }
 const Glass = preload("res://street/street_traffic_glass.gd")
 const Finish = preload("res://street/street_traffic_finish.gdshader")
 const COMPACT_FRONT_SEAL := 3
+const SEDAN_FRONT_SEAL := 4
 
 const AXLES: Array[float] = [-1.2, 1.2]
 const HUB_Y := -0.33
@@ -26,8 +27,8 @@ static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
 const FLEET_BANK_RAW_SIZE := 715160
-const FLEET_BANK_PACKED_SIZE := 63894
-const FLEET_BANK_SHA256 := "06f3f535f93f725188eb0e2b00e51ba8628a2938fde96d8412a11eb0271720d1"
+const FLEET_BANK_PACKED_SIZE := 63931
+const FLEET_BANK_SHA256 := "5a97181236f5d34ef027d6bdce4ec9b5961ddff642d65b6da12e85b0ffb740c9"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -638,6 +639,8 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_tinted_quad([upper_a, upper_b, c, d], PackedColorArray([joint, joint, header, header]), outward)
 	elif compact_aft == COMPACT_FRONT_SEAL:
 		_compact_front_glass_rim(a, b, c, d, lower_a, lower_b, upper_a, upper_b, outward, rim_paint)
+	elif compact_aft == SEDAN_FRONT_SEAL:
+		_sedan_front_glass_rim(a, b, c, d, lower_a, lower_b, upper_a, upper_b, outward, rim_paint)
 	else:
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
 		# The compact's shared center pillar is satin black. Its outer
@@ -662,6 +665,22 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	else:
 		_triangle(lower_a, lower_b, upper_b, Color.WHITE, outward, ta, tb, tc)
 		_triangle(lower_a, upper_b, upper_a, Color.WHITE, outward, ta, tc, td)
+
+
+# The sedan retains painted front pillars and the stock glass plane.
+# Feather a matte weather seal into the original six surrounding faces.
+func _sedan_front_glass_rim(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+		lower_a: Vector3, lower_b: Vector3, upper_a: Vector3, upper_b: Vector3,
+		outward: Vector3, rim_paint: Color) -> void:
+	_quad(a, b, lower_b, lower_a, TRIM, outward)
+	var rubber := Color("#343d38").lerp(rim_paint, 0.18)
+	var header := rim_paint.lightened(0.047)
+	_tinted_quad([a, lower_a, upper_a, d],
+		PackedColorArray([rim_paint, rubber, rubber, rim_paint]), outward)
+	_tinted_quad([lower_b, b, c, upper_b],
+		PackedColorArray([rubber, rim_paint, rim_paint, rubber]), outward)
+	_tinted_quad([upper_a, upper_b, c, d],
+		PackedColorArray([rubber, rubber, header, header]), outward)
 
 
 func _compact_front_glass_rim(a: Vector3, b: Vector3, c: Vector3, d: Vector3,

@@ -504,6 +504,8 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			var compact_frame := 0
 			if hatch and not wagon:
 				compact_frame = COMPACT_FRONT_SEAL if edge == 0 else 2
+			elif not hatch and not wagon and edge == 0:
+				compact_frame = SEDAN_FRONT_SEAL
 			_window(a, b, c, d, outward, inset, Glass.Pane.REAR if edge == 2 else Glass.Pane.FRONT,
 				false, Vector2(-1.0, -1.0), compact_frame, seal)
 			if hatch and not wagon and edge == 2:
