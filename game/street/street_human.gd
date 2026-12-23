@@ -137,9 +137,9 @@ static var _iris_samples: Dictionary = {}
 ## Preserve the original fit and clips, not render resources or pose state.
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
 const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
-const EYE_BANK_RAW_SIZE := 206068
-const EYE_BANK_SIZE := 29942
-const EYE_BANK_SHA := "0672fff48018cb847ff15f3d0aa138a1789caab4ace8f7222442da8bf28ce920"
+const EYE_BANK_RAW_SIZE := 207148
+const EYE_BANK_SIZE := 30566
+const EYE_BANK_SHA := "5e020e0daecd27fe983b645bf2a38c5fd9bcc00e27835bc451e2bfa5b9382ad4"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
@@ -3511,14 +3511,19 @@ func _round_iris(at: Vector2, lid_triangles: PackedVector3Array, prepared: Varia
 	return mesh
 
 
-func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -> Array:
+func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array, reference_radius := Vector2.ZERO) -> Array:
 	# Clip the pupil to each lid facet and reuse that facet's exact depth.
 	# Independently fitting it to the skin below makes the two meshes cross
 	# at grazing angles, breaking one round mark into scattered pixels.
 	var pupil := PackedVector2Array()
+	# The surveyor's visible iris is wider than the former pupil-sized mark.
+	# Keep the aperture and fitted lid facets unchanged.
+	var radius := Vector2(0.0034, 0.00285) if face_id == 0 else Vector2(0.0024, 0.00212)
+	if reference_radius != Vector2.ZERO:
+		radius = reference_radius
 	for i in 8:
 		var angle := TAU * float(i) / 8.0
-		pupil.append((at + Vector2(0.0024 * cos(angle), 0.00212 * sin(angle))) * 1000.0)
+		pupil.append((at + Vector2(radius.x * cos(angle), radius.y * sin(angle))) * 1000.0)
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(0, lid_triangles.size(), 3):

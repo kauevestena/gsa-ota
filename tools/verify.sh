@@ -584,6 +584,9 @@ grep -Fxq 'GSA_OTA_OLDER_BROW_FRAMING_PASS 2' "$evidence/older-brow-scope.log"
 run surveyor-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/surveyor_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_SCOPE_PASS 31' "$evidence/surveyor-midface-scope.log"
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_FRAMING_PASS 2' "$evidence/surveyor-midface-scope.log"
+run surveyor-iris-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/surveyor_iris_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SURVEYOR_IRIS_SCOPE_PASS 10' "$evidence/surveyor-iris-scope.log"
+grep -Fxq 'GSA_OTA_SURVEYOR_IRIS_FRAMING_PASS 2' "$evidence/surveyor-iris-scope.log"
 
 
 grep -Fxq 'GSA_OTA_WORK_JACKET_CREWNECK_PASS' "$evidence/torso-atlas-bank-smoke.log"
