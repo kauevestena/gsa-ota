@@ -322,7 +322,12 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		decoded[index] = _decode_thumbnail(sources[index], masks[index], originals[index])
 	if sources.size() == 1:
 		task.call(0)
-	elif sources.size() >= 3 and _mask_draft.is_empty() and Store._can_split_gallery_decode():
+	elif not Store._can_split_gallery_decode():
+		# A process confined to one allowed CPU cannot overlap thumbnail
+		# work; avoid scheduling two workers on that same CPU.
+		for index in sources.size():
+			task.call(index)
+	elif sources.size() >= 3 and _mask_draft.is_empty():
 		# Split independent raw decodes between the caller and one worker.
 		# The verified raw images are only accessed through detached copies.
 		# Keep ordering, texture creation and the cache on the caller.
@@ -638,3 +643,4 @@ func _show_rgb() -> void:
 		"All RGB triplets identical." if _measurement.uniform_codes else "RGB values vary across this frame.",
 		"These are pixel codes, not exposure, clipping or a photo-quality result.",
 	])
+
