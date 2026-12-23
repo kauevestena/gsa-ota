@@ -111,7 +111,7 @@ func _check_prepared_row() -> bool:
 	portuguese.prepare_coverage_font()
 	if not await _wait_for_worker():
 		return false
-	if not Card.CoverageLine._resume_seed.is_empty():
+	if not Card.CoverageLine._resume_seed.is_empty() or Card.CoverageLine._resume_filled_face.is_valid():
 		_fail("Non-English stock locale incorrectly consumed the English prepared row")
 		return false
 	portuguese.show_status(INITIAL)
