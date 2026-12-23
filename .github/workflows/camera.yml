@@ -799,11 +799,34 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-bonnet-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 890' evidence/compact-bonnet-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 896' evidence/compact-bonnet-render.log
           grep -Fxq 'GSA_OTA_COMPACT_BONNET_NATIVE_PASS 2' evidence/compact-bonnet-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/compact-bonnet-$condition-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/compact-bonnet-$condition-after.png"
+          done
+      - name: Verify the compact windshield seal from ordinary front-quarter views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/compact_bonnet_smoke.gd -- --windshield-seal \
+            2>&1 | tee evidence/compact-front-seal-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-front-seal-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_COMPACT_FRONT_SEAL_SCOPE_PASS 6 12' evidence/compact-front-seal-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_FRONT_SEAL_NATIVE_PASS 2' evidence/compact-front-seal-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/compact-front-seal-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/compact-front-seal-$condition-after.png"
           done
       - name: Verify the moving compact’s tailpipe in sun and shade
         env:
