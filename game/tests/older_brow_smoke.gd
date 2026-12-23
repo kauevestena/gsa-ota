@@ -85,11 +85,11 @@ func _run() -> void:
 			var mode := "front" if incidence >= 0.80 else "oblique"
 			var rect := _jaw_rect(camera, shell, focus.values())
 			var outer := _jaw_rect(camera, shell, touched.values())
-			if not root.get_visible_rect().grow(-8).encloses(outer):
+			if rect.size.y <= 4.0 or rect.size.x <= 9.0 or not root.get_visible_rect().grow(-8).encloses(outer):
 				continue
 			var size := rect.get_area()
 			if not found.has(mode) or size > found[mode][0]:
-				if not _census and not accepted.has(mode) and rect.size.y > 4.0 and rect.size.x > 9.0:
+				if not _census and not accepted.has(mode):
 					if _draw_compare(shell, live, stock_mesh, shell.material_override, shell.material_override,
 							Rect2i(outer.grow(3)), mode, tick):
 						accepted[mode] = true

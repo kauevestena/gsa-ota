@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22750
-const FACE_BANK_SHA256 := "ff76190ed75009c61f375b880cba50e94efd1e5adae2c1ca9c0b603761e100d5"
+const FACE_BANK_PACKED_SIZE := 22744
+const FACE_BANK_SHA256 := "b5aca5c7bb38e206783027dbfb18223390370632d9636b068ac264115e8dafcd"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -348,7 +348,7 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		var temple := _soft_peak(absf(p.x), 0.057, 0.018) * _soft_peak(p.y, 0.124, 0.022)
 		var center := _soft_peak(p.x, 0.0, 0.026) * _soft_peak(p.y, 0.130, 0.023)
 		var daylight := Color(clampf(base.r + 0.11, 0.0, 1.0),clampf(base.g + 0.075,0.0,1.0),clampf(base.b + 0.04,0.0,1.0),base.a)
-		skin_tone = skin_tone.darkened(front * (brow * 0.17 + temple * 0.095)).lerp(daylight, front * center * 0.26)
+		skin_tone = skin_tone.darkened(front * (brow * 0.19 + temple * 0.18)).lerp(daylight, front * center * 0.65)
 		# Respect the inherited complexion bound after vertex-color quantization.
 		var offset := Vector3(skin_tone.r - base.r, skin_tone.g - base.g, skin_tone.b - base.b)
 		if offset.length() > 0.079:
