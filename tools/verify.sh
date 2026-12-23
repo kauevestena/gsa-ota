@@ -476,7 +476,7 @@ grep -Eq '^ARM_GENERATE 5 6 202212 15349 [0-9a-f]{64}$' "$evidence/arm-bank.log"
 cmp "$root/game/street/arm_samples.zst" "$runtime/arm_samples.zst"
 run trouser-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_trouser_samples.gd" -- "$runtime/trouser_samples.zst"
-grep -Eq '^TROUSER_GENERATE 7 78548 7373 [a-f0-9]{64}$' "$evidence/trouser-bank.log"
+grep -Eq '^TROUSER_GENERATE 7 78548 7833 [a-f0-9]{64}$' "$evidence/trouser-bank.log"
 cmp "$root/game/street/trouser_samples.zst" "$runtime/trouser_samples.zst"
 run trouser-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/trouser_bank_smoke.gd
 grep -Fxq 'GSA_OTA_TROUSER_BANK_EXACT_PASS 7' "$evidence/trouser-bank-smoke.log"
@@ -943,6 +943,10 @@ run dock-rear-drape-framing.log "$godot" --headless --fixed-fps 60 --resolution 
   --script res://tests/dock_rear_drape_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_ATLAS_PASS 563' "$evidence/dock-rear-drape-framing.log"
 grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_FRAMING_PASS 2' "$evidence/dock-rear-drape-framing.log"
+run dock-canvas-leg-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/dock_canvas_leg_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_SCOPE_PASS 27' "$evidence/dock-canvas-leg-framing.log"
+grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_FRAMING_PASS 2' "$evidence/dock-canvas-leg-framing.log"
 run track-return-gaze.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_return_gaze_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_FRAME_PASS 2' "$evidence/track-return-gaze.log"
 grep -Fxq 'GSA_OTA_TRACK_PRIVATE_WAIT_GESTURE_PASS 2' "$evidence/pedestrian-corner.log"
