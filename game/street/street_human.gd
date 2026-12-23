@@ -2783,7 +2783,30 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 			_form(_hair_tail, Vector3(0.005, 0, 0.103) - tie, [
 				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
 				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
-				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
+				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10, PackedFloat32Array(), 3, false, Callable(), PackedFloat32Array(), true)
+
+
+# The tied locks share the same original rigid profile, joints and shadows.
+# A soft longitudinal pigment variation, rather than extra protruding strips,
+# lets the tail read as gathered strands from the ordinary rear camera.
+func _tied_hair_paint(arrays: Array) -> Array:
+	arrays = arrays.duplicate()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(points.size())
+	for i in points.size():
+		var point := points[i]
+		var normal := normals[i]
+		var theta := atan2(normal.z, normal.x)
+		# The very top and tip stay integrated with the old silhouette. Let
+		# neighboring strands drift slightly as the lock bends downwards.
+		var taper := smoothstep(-0.095, -0.062, point.y) * (1.0 - smoothstep(0.052, 0.099, point.y))
+		var strand := 0.5 + 0.5 * cos(3.0 * theta + 3.0 * point.y)
+		var strength := 0.16 * taper * strand * smoothstep(0.12, 0.76, Vector2(normal.x, normal.z).length())
+		colors[i] = Color(1.0 - strength, 1.0 - strength * 1.06, 1.0 - strength * 1.12, 1.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
 
 
 func _dock_knit_cap(parent: Node3D) -> void:
@@ -3636,7 +3659,7 @@ func _material(color: Color) -> StandardMaterial3D:
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
-		relief := Callable(), atlas_rows := PackedFloat32Array()) -> MeshInstance3D:
+		relief := Callable(), atlas_rows := PackedFloat32Array(), tied_hair_paint := false) -> MeshInstance3D:
 	# The waist and ponytail forms have only authored profile inputs.
 	# Keep shaped or skinned alternatives on the regular construction path.
 	if not skin_weights.is_empty() or relief.is_valid() or not atlas_rows.is_empty():
@@ -3658,7 +3681,14 @@ func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 	var part := MeshInstance3D.new()
 	part.position = offset
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _rigid_form_samples[key])
+	var arrays: Array = _rigid_form_samples[key]
+	if tied_hair_paint:
+		arrays = _tied_hair_paint(arrays)
+		var paint := material.duplicate() as StandardMaterial3D
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		material = paint
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	part.mesh = mesh
 	part.material_override = material
 	parent.add_child(part)

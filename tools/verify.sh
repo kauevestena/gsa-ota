@@ -1028,6 +1028,7 @@ run commuter-strap-gaze.log "$godot" --headless --fixed-fps 60 --path "$root/gam
 grep -Fxq 'GSA_OTA_COMMUTER_STRAP_GAZE_PASS' "$evidence/commuter-strap-gaze.log"
 run ponytail-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/ponytail_motion_smoke.gd
 grep -Fxq 'GSA_OTA_FREE_PONYTAIL_PASS' "$evidence/ponytail-motion.log"
+grep -Fxq 'GSA_OTA_TIED_HAIR_PIGMENT_SCOPE_PASS 66 100' "$evidence/ponytail-motion.log"
 run street-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_survey_smoke.gd
 run survey-status-layout.log "$godot" --headless --path "$root/game" --script res://tests/survey_status_layout_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_STATUS_LAYOUT_PASS' "$evidence/survey-status-layout.log"
