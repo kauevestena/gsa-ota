@@ -167,6 +167,9 @@ run survey-first-capture-preflight.log env XDG_DATA_HOME="$runtime/first-capture
 grep -Fxq 'GSA_OTA_HUD_FIRST_CAPTURE_PREFLIGHT_PASS 2' "$evidence/survey-first-capture-preflight.log"
 run survey-coverage-worker-exit.log "$godot" --headless --path "$root/game" --script res://tests/survey_coverage_worker_exit_smoke.gd
 grep -Fxq GSA_OTA_HUD_WORKER_EXIT_PASS "$evidence/survey-coverage-worker-exit.log"
+run player-jog-hand-census.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/player_jog_hand_curl_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PLAYER_JOG_HAND_CENSUS_PASS' "$evidence/player-jog-hand-census.log"
 run street-display-settings.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_display_settings_smoke.gd
 grep -Fxq GSA_OTA_STREET_DISPLAY_SETTINGS_PASS "$evidence/street-display-settings.log"
 run park-sprint-head.log "$godot" --headless --path "$root/game" --script res://tests/park_sprint_head_smoke.gd
