@@ -31,8 +31,8 @@ const TORSO_CACHE_LIMIT := 8
 static var _torso_patterns: Array[Dictionary] = []
 const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
 const TORSO_BANK_RAW_SIZE := 221480
-const TORSO_BANK_PACKED_SIZE := 66987
-const TORSO_BANK_SHA256 := "af826969945b798669f68515c1e2dae582a26fd859d34a26c243bf88cd22b5d9"
+const TORSO_BANK_PACKED_SIZE := 68312
+const TORSO_BANK_SHA256 := "2f9ea27541ec91dc3c3795d42c8f749288d50ca67116d6b68a99153ffa6325f1"
 const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
 static var _torso_bank_checked := false
 static var _torso_bank: Dictionary = {}
@@ -257,3 +257,4 @@ static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
 # The original art diagnostic compares generated grain with the baked atlas.
 static func _torso_grain_image(base: Color) -> Image:
 	return _procedural_painter()._torso_grain_image(base)
+

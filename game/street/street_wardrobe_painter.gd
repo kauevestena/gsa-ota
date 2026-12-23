@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -258,7 +258,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
 					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
 				_block(img, x, seam, 1, 1, base.darkened(0.20))
-			_dock_work_apron(img, soft_straps)
+			_dock_work_apron(img, soft_straps, dock_rear_drape)
 			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
 			for x in 96:
 				# Leave the loose undershirt's original visible hem.
@@ -275,7 +275,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 	return img
 
 
-static func _dock_work_apron(img: Image, soft_straps: bool) -> void:
+static func _dock_work_apron(img: Image, soft_straps: bool, rear_drape: bool) -> void:
 	var canvas := Color("#424950")
 	var thread := canvas.lightened(0.18)
 	var bib_canvas := Color("#806d53")
@@ -322,6 +322,16 @@ static func _dock_work_apron(img: Image, soft_straps: bool) -> void:
 					var raised := (1.0 - smoothstep(0.0, 5.5, absf(y - (drag - 2.5)))) * strength
 					var tucked := (1.0 - smoothstep(0.0, 5.0, absf(y - (drag + 4.0)))) * strength
 					tone = tone.lightened(0.108 * raised).darkened(0.21 * tucked)
+				# Weight of the rear work apron hangs from the side ties:
+				# two shallow diagonal folds only below the webbing and
+				# above the separate undershirt hem. Preserve seams.
+				if rear_drape and rear and y >= 64 and y < 87 and absf(back) < 19.0:
+					var drape := smoothstep(64.0, 69.0, y) * (1.0 - smoothstep(80.0, 87.0, y))
+					drape *= 1.0 - smoothstep(13.0, 19.0, absf(back))
+					var diagonal := 75.5 - 0.33 * back + 1.4 * sin(back * 0.16)
+					var raise := (1.0 - smoothstep(0.0, 5.5, absf(y - (diagonal - 3.4)))) * drape
+					var hollow := (1.0 - smoothstep(0.0, 5.0, absf(y - (diagonal + 3.0)))) * drape
+					tone = tone.lightened(0.145 * raise).darkened(0.225 * hollow)
 				if soft_straps and fore_strap > 0.0 and not face and not rear and y < waist:
 					# Blend the two webbing shoulders into the tee instead of
 					# a full texel stair step. The binding and bib stay put.
@@ -853,3 +863,4 @@ static func _chore_patch_pocket(img: Image, x: int, canvas: Color,
 			if row >= 11:
 				tone = tone.lerp(seam, 0.40 * float(row - 10))
 			img.set_pixel(x + col, 45 + row, tone)
+
