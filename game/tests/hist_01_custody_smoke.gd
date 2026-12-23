@@ -86,6 +86,8 @@ func _restore_phase() -> bool:
 		return false
 	if not _verify_gallery_decode_memo() or not _verify_two_copy_memo() or not _verify_offload_pinned_prefix():
 		return false
+	if not _verify_large_copy_prefix_memo():
+		return false
 	if not _cpu_affinity_gate():
 		push_error("Linux CPU affinity would start duplicate work on a single core")
 		return false
@@ -368,6 +370,78 @@ func _verify_two_copy_memo() -> bool:
 	if not memo._for_copy("over-budget", 1).is_empty() or not memo._for_copy("right-half", 1).is_empty():
 		return false
 	print("GSA_OTA_HIST01_TWO_COPY_DECODE_MEMO_PASS")
+	return true
+
+
+# A large exact copy may retain a prefix of independently validated PNG
+# byte streams under the existing 4 MiB quota. It must never retain an
+# omitted stream, accept a forged record, or reuse a first-display image.
+func _verify_large_copy_prefix_memo() -> bool:
+	var folder := FIXTURE + "/large-prefix-vault"
+	var memo := Store.GalleryDecodeMemo.new()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 508733
+	var noise := PackedByteArray()
+	noise.resize(Sensor.IMAGE_SIZE.x * Sensor.IMAGE_SIZE.y * 3)
+	for i in range(0, noise.size(), 3):
+		var word := rng.randi()
+		noise[i] = word & 255
+		noise[i + 1] = (word >> 8) & 255
+		noise[i + 2] = (word >> 16) & 255
+	var image := Image.create_from_data(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, Image.FORMAT_RGB8, noise)
+	var pose := Sensor.optical_pose(Vector3(20.125, 0, 0), 0.0)
+	var records := []
+	var total := 0
+	for i in 9:
+		image.set_pixel(0, 0, Color8(i, 255 - i, 12 + i))
+		var row: Dictionary = Sensor.from_render(image, pose, "facade_01", 1000 + i,
+			"hist01-capture-%04d" % (i + 1), 100).snapshot()
+		total += row.png.size()
+		records.append(row)
+	if total <= Store.GalleryDecodeMemo.LIMIT or Store.offload(records, folder, memo).status != "protected":
+		return false
+	var prior := memo._pngs
+	var retained := prior.size()
+	var bytes := 0
+	for i in retained:
+		if prior[i] != records[i].png:
+			return false
+		bytes += prior[i].size()
+	if retained < 2 or retained >= records.size() or bytes != memo._current_size \
+			or bytes > Store.GalleryDecodeMemo.LIMIT \
+			or bytes + records[retained].png.size() <= Store.GalleryDecodeMemo.LIMIT \
+			or memo._earlier_size + bytes > Store.GalleryDecodeMemo.LIMIT:
+		return false
+	var loaded := Store.load_slot(1, folder, true, memo)
+	var first := Image.new()
+	if first.load_png_from_buffer(records[0].png) != OK or loaded.status != "verified" \
+			or loaded.records != records or loaded.first_image.get_data() != first.get_data() \
+			or memo._for_copy(loaded.digest, records.size()) != prior \
+			or not memo._for_copy(loaded.digest, retained).is_empty():
+		return false
+	loaded.first_image.fill(Color.GREEN)
+	var reopened := Store.load_slot(1, folder, true, memo)
+	if reopened.status != "verified" or reopened.first_image.get_data() != first.get_data():
+		return false
+	# Exact bytes and claimed SHA must still be validated for both a cached
+	# index and an omitted index, even in a forged outer-valid container.
+	for index in [1, retained, records.size() - 1]:
+		var broken: Array = records.duplicate(true)
+		broken[index].png = broken[index].png.slice(0, -12)
+		broken[index].metadata.png_sha256 = _digest(broken[index].png)
+		var empty: Array[Image] = []
+		if Store._valid_records(broken, empty, true, memo._pngs):
+			return false
+		var payload := var_to_bytes({"schema": Store.SCHEMA, "records": broken})
+		var suspect := ProjectSettings.globalize_path(FIXTURE + "/large-prefix-bad-%d" % index)
+		if DirAccess.make_dir_recursive_absolute(suspect) != OK \
+				or not _put_bytes(suspect.path_join(Store._payload_name(_digest(payload))), payload) \
+				or Store._read(suspect, true, memo).status != "corrupt" \
+				or memo._digest != loaded.digest:
+			return false
+	if Store.load_slot(1, folder, true, memo).records != records:
+		return false
+	print("GSA_OTA_HIST01_LARGE_COPY_PREFIX_MEMO_PASS 3")
 	return true
 
 

@@ -22,50 +22,62 @@ class GalleryDecodeMemo:
 	var _digest := ""
 	var _pngs: Array[PackedByteArray] = []
 	var _current_size := 0
+	var _current_count := 0
 	var _earlier_digest := ""
 	var _earlier_size := 0
+	var _earlier_count := 0
 	var _earlier: Array[PackedByteArray] = []
 
 	func clear() -> void:
 		_digest = ""
 		_pngs.clear()
 		_current_size = 0
+		_current_count = 0
 		_earlier_digest = ""
 		_earlier_size = 0
+		_earlier_count = 0
 		_earlier.clear()
 
 	func _for_copy(digest: String, count: int) -> Array[PackedByteArray]:
-		if digest == _digest and count == _pngs.size():
+		if digest == _digest and count == _current_count:
 			return _pngs
-		if digest == _earlier_digest and count == _earlier.size():
+		if digest == _earlier_digest and count == _earlier_count:
 			return _earlier
 		return []
 
+	# A verified batch larger than the memo's byte budget can still
+	# retain a literal prefix. Never reuse a verdict for omitted bytes.
 	func _remember(digest: String, records: Array) -> void:
+		var prefix: Array[PackedByteArray] = []
 		var total := 0
 		for entry: Dictionary in records:
+			if entry.png.size() > LIMIT - total:
+				break
 			total += entry.png.size()
-		if total > LIMIT:
+			prefix.append(entry.png)
+		if prefix.is_empty():
 			clear()
 			return
 		if digest != _digest:
 			if total + _current_size <= LIMIT:
 				_earlier_digest = _digest
 				_earlier_size = _current_size
+				_earlier_count = _current_count
 				_earlier = _pngs
 			else:
 				_earlier_digest = ""
 				_earlier_size = 0
+				_earlier_count = 0
 				_earlier = []
 		elif total + _earlier_size > LIMIT:
 			_earlier_digest = ""
 			_earlier_size = 0
+			_earlier_count = 0
 			_earlier = []
-		_pngs = []
-		for entry: Dictionary in records:
-			_pngs.append(entry.png)
+		_pngs = prefix
 		_digest = digest
 		_current_size = total
+		_current_count = records.size()
 
 
 static func offload(records: Array, root: String = VAULT, memo: GalleryDecodeMemo = null) -> Dictionary:
