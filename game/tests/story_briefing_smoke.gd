@@ -254,9 +254,13 @@ func _verify_university_board() -> bool:
 	if not _offers_match(8, "A", "01, 02, 03, 04", true):
 		_fail("Seed 8 changed its four targets")
 		return false
-	await _tap(KEY_TAB)
-	await _tap(KEY_TAB)
-	await _tap(KEY_TAB)
+	# Preserve all existing keyboard controls while explicitly visiting the new practice button.
+	for control: String in ["Practice", "RelativePractice", "Back", "Handcart"]:
+		await _tap(KEY_TAB)
+		var selected := root.gui_get_focus_owner()
+		if selected == null or selected.name != control:
+			_fail("University offer navigation lost a keyboard control: " + control)
+			return false
 	await _tap(KEY_ENTER)
 	if not _offers_match(8, "A", "01, 02, 03, 04", false):
 		_fail("Handcart should not fit original seed 8")
