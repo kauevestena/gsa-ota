@@ -876,7 +876,7 @@ func _run() -> void:
 		if root.get_texture().get_image().save_png(render.path_join("park-sprint-pt.png")) != OK:
 			_fail("Could not record the Portuguese Park Sprint entry")
 			return
-	if not await _tabs_to("Previous", 2):
+	if not await _tabs_to("Previous", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Geodésia FM · Professora Helena", "refletir sinais GNSS",
