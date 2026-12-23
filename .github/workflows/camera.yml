@@ -587,7 +587,7 @@ jobs:
           timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/dock_jaw_smoke.gd 2>&1 | tee evidence/dock-jaw-render.log
-          grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 44' evidence/dock-jaw-render.log
+          grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' evidence/dock-jaw-render.log
           grep -Fxq 'GSA_OTA_DOCK_JAW_NATIVE_PASS 2' evidence/dock-jaw-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-jaw-render.log; then
             exit 1

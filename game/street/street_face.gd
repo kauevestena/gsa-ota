@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22702
-const FACE_BANK_SHA256 := "c54d2c15aa9c36560c046acd754e581bdf58fd0477755ba64780e864c3c71b87"
+const FACE_BANK_PACKED_SIZE := 22704
+const FACE_BANK_SHA256 := "114bc7b1a49fb367a4367cdd3fa440b74507a00205a53051943e7a1e8733bfcf"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -310,13 +310,14 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		var smile_fold := _soft_peak(absf(p.x), fold_x, 0.010) * _soft_peak(p.y, 0.029, 0.012)
 		age_shade = front * (lower_lid * 0.071 + smile_fold * 0.064)
 	var skin_tone := base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066 + age_shade)
-	if dock_jaw_pigment and character == 3 and p.y > 0.0 and p.y < 0.059 and p.z < 0.0:
+	if dock_jaw_pigment and character == 3 and p.y > 0.0 and p.y < 0.059 and p.z < 0.0 \
+			and (p.y < 0.0419 or absf(p.x) < 0.027 or absf(p.x) > 0.062):
 		# Muted cool pigment across the same dockworker's chin and lower jaw.
 		# Keep the neck swatch and lip motion; no extra layer or silhouette.
 		var chin := _soft_peak(absf(p.x), 0.022, 0.041) * _soft_peak(p.y, 0.023, 0.025)
 		var lower_cheek := _soft_peak(absf(p.x), 0.047, 0.021) * _soft_peak(p.y, 0.040, 0.019)
 		var cool := Color(base.r * 0.82, base.g * 0.91, base.b * 0.96, base.a)
-		var pigment := clampf(front * (chin * 0.78 + lower_cheek * 0.37), 0.0, 0.80)
+		var pigment := clampf(front * (chin * 0.67 + lower_cheek * 0.28), 0.0, 0.68)
 		if pigment > 0.0:
 			skin_tone = skin_tone.lerp(cool, pigment)
 	return skin_tone

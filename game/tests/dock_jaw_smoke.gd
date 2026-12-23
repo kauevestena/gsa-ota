@@ -14,7 +14,7 @@ const ROUTE := [[KEY_D, 59], [KEY_W, 241], [0, 96], [KEY_A, 143], [KEY_W, 274], 
 func _run() -> void:
 	if not _scope():
 		return _fail("Dock jaw scope did not preserve all six cast profiles")
-	print("GSA_OTA_DOCK_JAW_SCOPE_PASS 44")
+	print("GSA_OTA_DOCK_JAW_SCOPE_PASS 36")
 	if _scope_only:
 		quit()
 		return
@@ -195,6 +195,6 @@ func _scope() -> bool:
 				return false
 			changed += 1
 			maximum = maxf(maximum, (a.r - b.r) * 255.0)
-		if changed != 44 or maximum < 20.0:
+		if changed != 36 or maximum < 15.0:
 			return false
 	return true
