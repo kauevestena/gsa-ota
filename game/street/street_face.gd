@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22686
-const FACE_BANK_SHA256 := "69aa6ef705240daef0317165eb0dcf7869ae5fe82690f51933bd1da29154e36d"
+const FACE_BANK_PACKED_SIZE := 22704
+const FACE_BANK_SHA256 := "114bc7b1a49fb367a4367cdd3fa440b74507a00205a53051943e7a1e8733bfcf"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -124,10 +124,11 @@ static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
 	return resource
 
 
-static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color) -> Array:
+static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
+		dock_jaw_pigment := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var samples := _surface_samples(jaw, nose, character, complexion)
+	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment)
 	var points: PackedVector3Array = samples.points
 	var normals: PackedVector3Array = samples.normals
 	var pigments: PackedColorArray = samples.pigments
@@ -152,7 +153,8 @@ static func _painted_shell(jaw: float, nose: float, character: int, complexion: 
 	return builder.commit_to_arrays()
 
 
-static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
+static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color,
+		dock_jaw_pigment := true) -> Dictionary:
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -193,7 +195,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
 				across = across.normalized() + (p - below).normalized()
 			normals[idx] = across.cross(tangent).normalized()
-			pigments[idx] = _complexion(p, angle, character, complexion)
+			pigments[idx] = _complexion(p, angle, character, complexion, dock_jaw_pigment)
 	var cap := points.slice(sample_count - SEGMENTS)
 	var crown := rings[-1]
 	return {"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
@@ -286,7 +288,8 @@ static func _fit_nape_samples(scalp: PackedVector3Array, hair: Color, skin: Colo
 	return mesh.commit_to_arrays()
 
 
-static func _complexion(p: Vector3, angle: float, character: int, base: Color) -> Color:
+static func _complexion(p: Vector3, angle: float, character: int, base: Color,
+		dock_jaw_pigment := true) -> Color:
 	# Small amounts of original diffuse pigment. Blend down to the exact neck
 	# swatch at the open rim, so movement cannot reveal a colored jaw seam.
 	var front := smoothstep(0.18, 0.82, -sin(angle)) * smoothstep(-0.010, 0.036, p.y)
@@ -306,7 +309,18 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color) -
 		var fold_x := lerpf(0.038, 0.022, smoothstep(0.024, 0.054, p.y))
 		var smile_fold := _soft_peak(absf(p.x), fold_x, 0.010) * _soft_peak(p.y, 0.029, 0.012)
 		age_shade = front * (lower_lid * 0.071 + smile_fold * 0.064)
-	return base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066 + age_shade)
+	var skin_tone := base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066 + age_shade)
+	if dock_jaw_pigment and character == 3 and p.y > 0.0 and p.y < 0.059 and p.z < 0.0 \
+			and (p.y < 0.0419 or absf(p.x) < 0.027 or absf(p.x) > 0.062):
+		# Muted cool pigment across the same dockworker's chin and lower jaw.
+		# Keep the neck swatch and lip motion; no extra layer or silhouette.
+		var chin := _soft_peak(absf(p.x), 0.022, 0.041) * _soft_peak(p.y, 0.023, 0.025)
+		var lower_cheek := _soft_peak(absf(p.x), 0.047, 0.021) * _soft_peak(p.y, 0.040, 0.019)
+		var cool := Color(base.r * 0.82, base.g * 0.91, base.b * 0.96, base.a)
+		var pigment := clampf(front * (chin * 0.67 + lower_cheek * 0.28), 0.0, 0.68)
+		if pigment > 0.0:
+			skin_tone = skin_tone.lerp(cool, pigment)
+	return skin_tone
 
 
 static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
