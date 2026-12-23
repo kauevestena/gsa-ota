@@ -1811,10 +1811,11 @@ jobs:
           runtime=$(mktemp -d "$RUNNER_TEMP/ota-hud-first-capture.XXXXXX")
           trap 'rm -rf "$runtime"' EXIT
           mkdir -p "$runtime"/{cache,config,data,faces}
+          bash tools/test_download_replay_carlito.sh | tee evidence/replay-carlito-acquisition.log
+          grep -Fxq 'GSA_OTA_REPLAY_CARLITO_ACQUISITION_PASS 5' evidence/replay-carlito-acquisition.log
           carlito=/usr/share/fonts/truetype/crosextra/Carlito-Regular.ttf
           if [[ ! -r "$carlito" ]]; then
-            (cd "$runtime" && apt-get download fonts-crosextra-carlito=20230309-2)
-            dpkg-deb -x "$runtime"/fonts-crosextra-carlito_*.deb "$runtime/pkg"
+            bash tools/download_replay_carlito.sh "$runtime"
             carlito="$runtime/pkg$carlito"
           fi
           dejavu=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
