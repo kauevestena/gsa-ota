@@ -192,6 +192,25 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
+			var author_path: String = StreetHuman.HeadwearBank.AUTHOR_PATH
+			if ResourceLoader.has_cached(author_path) or not ResourceLoader.exists(author_path, "Script"):
+				push_error("Expected the procedural headwear author in the Linux package, unused by stock Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_HEADWEAR_AUTHOR_LAZY_PASS")
+			# Only this explicit export witness loads the fallback; stock gameplay
+			# must reach the lazy marker first. Compare its compiled outputs.
+			var author: Script = load(author_path)
+			if author == null or not author.can_instantiate():
+				push_error("Packaged headwear author cannot load")
+				get_tree().quit(1)
+				return
+			if (var_to_bytes(author._dock_knit_arrays()) != var_to_bytes(StreetHuman._cap_surface_samples[&"knit"])
+					or var_to_bytes(author._field_cap_arrays()) != var_to_bytes(StreetHuman._cap_surface_samples[&"field"])):
+				push_error("Packaged headwear fallback changed the baked caps")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_HEADWEAR_AUTHOR_FALLBACK_PASS 2")
 		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
 			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
 				push_error("Expected the exact street-grain bank in the Linux package")

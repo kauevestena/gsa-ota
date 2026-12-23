@@ -3,11 +3,12 @@ extends RefCounted
 ## creates its own mesh/materials and maintains the original texture cache.
 
 const PATH := "res://street/headwear_samples.zst"
+const AUTHOR_PATH := "res://street/street_headwear_author.gd"
 const VERSION := "GSA_STREET_HEADWEAR_V1"
 const RAW_BYTES := 103956
 const BYTES := 42207
 const CHECKSUM := "e5510fd3fcb97401175ca80ad3cc207a544200fe68298bc53a5bad3595c325b0"
-const PRODUCER := "a68431fff581bcea21ebd14fc26658f737595be594ad3404b945e22be06ae56f"
+const PRODUCER := "b86c8e7bf072785b9d6253299950c65c2c5a0954d52d2bad92e36c491bc0f8e1"
 const SHELLS := 4
 const CAPS := 2
 const MAPS := 4
@@ -47,6 +48,11 @@ static func producer_fingerprint(human: Script, face: Script) -> String:
 		return ""
 	if not _add_region(digest, face.get_source_code(), "\nstatic func horizontal_bands(", "\nstatic func field_nape("):
 		return ""
+	# Fingerprint the complete lazy author without parsing it on bank hits.
+	var author := FileAccess.get_file_as_string(AUTHOR_PATH)
+	if author.is_empty():
+		return ""
+	digest.update(author.to_utf8_buffer())
 	return digest.finish().hex_encode()
 
 
