@@ -236,14 +236,18 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 	var payload_bytes := 0
 	var session: Variant = null
 	var previous := -1
-	# Exact bytes already hashed in this read. In the worker path, every
-	# distinct byte sequence still has to pass native image decoding.
+	# Literal byte sequences already hashed or queued for verification in
+	# this read. Scheduled digest claims are not accepted before worker completion.
 	var hashed_pngs: Dictionary[String, PackedByteArray] = {}
 	# Only the gallery and a fresh offload can request workers.
 	# Other independent reads retain the single-decoder path.
 	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
+	# First offload keeps its existing serial hashing and parallel decode.
+	# Only gallery reopen benefits from combining their independent work.
+	var parallel_hash := parallel and not first.is_empty()
 	var candidates: Array[PackedByteArray] = []
+	var hash_candidates: Array[Dictionary] = []
 	for i in records.size():
 		var entry: Variant = records[i]
 		if not entry is Dictionary or not entry.get("metadata") is Dictionary \
@@ -261,17 +265,28 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 		else:
 			var first_needed := i == 0 and not first.is_empty()
 			var already_decoded := not first_needed and i < prior_decoded.size() and png == prior_decoded[i]
-			if not already_decoded and parallel:
-				candidates.append(png)
-			elif not already_decoded:
-				var pixels := _verified_png_image(png)
-				if pixels == null:
+			if parallel_hash:
+				# Queue the exact bytes and claimed fingerprint. Every distinct
+				# scheduled byte sequence is still hashed, even when its decoder
+				# verdict may be reused. No success is returned before all jobs.
+				if not claimed is String or claimed.is_empty():
 					return false
-				if i == 0 and not first.is_empty():
-					first[0] = pixels
-			image_digest = _sha256(png)
-			if not image_digest.is_empty() and claimed == image_digest:
-				hashed_pngs[image_digest] = png
+				hash_candidates.append({"png": png, "claimed": claimed, "decode": not already_decoded,
+					"first": first_needed})
+				image_digest = claimed
+				hashed_pngs[claimed] = png
+			else:
+				if not already_decoded and parallel:
+					candidates.append(png)
+				elif not already_decoded:
+					var pixels := _verified_png_image(png)
+					if pixels == null:
+						return false
+					if i == 0 and not first.is_empty():
+						first[0] = pixels
+				image_digest = _sha256(png)
+				if not image_digest.is_empty() and claimed == image_digest:
+					hashed_pngs[image_digest] = png
 		if m.get("schema") != "gsa-ota-hist01-raw-image/2" or m.get("contract_id") != "contract_hist_01" \
 				or m.get("camera_profile") != Sensor.PROFILE or m.get("intrinsics_px") != Sensor.optics() \
 				or not _valid_pose(m.get("pose")) or m.get("png_sha256") != image_digest \
@@ -288,6 +303,8 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 		if m.session_started_monotonic_usec != session or m.trigger_monotonic_usec < maxi(session, previous):
 			return false
 		previous = m.trigger_monotonic_usec
+	if parallel_hash:
+		return _check_hash_and_decode(hash_candidates, first)
 	return not parallel or _check_distinct_images(candidates, first)
 
 
@@ -355,6 +372,40 @@ static func _check_distinct_images(candidates: Array[PackedByteArray], first: Ar
 	if false in accepted:
 		return false
 	if keep_first:
+		first[0] = first_pixels[0]
+		return first[0] != null
+	return true
+
+
+static func _check_hash_and_decode(candidates: Array[Dictionary], first: Array[Image]) -> bool:
+	# Hash each independent candidate on the same two-worker budget as
+	# its decode. Only a fresh first image can be returned to the gallery.
+	if candidates.is_empty():
+		return first.is_empty()
+	var accepted: Array[bool] = []
+	accepted.resize(candidates.size())
+	var first_pixels: Array[Image] = [null]
+	var verify := func(i: int) -> void:
+		var row: Dictionary = candidates[i]
+		if _sha256(row.png) != row.claimed:
+			accepted[i] = false
+			return
+		if row.decode:
+			var pixels := _verified_png_image(row.png)
+			accepted[i] = pixels != null
+			if row.first:
+				first_pixels[0] = pixels
+		else:
+			accepted[i] = true
+	if candidates.size() < 4:
+		for i in candidates.size():
+			verify.call(i)
+	else:
+		var job := WorkerThreadPool.add_group_task(verify, candidates.size(), 2)
+		WorkerThreadPool.wait_for_group_task_completion(job)
+	if false in accepted:
+		return false
+	if not first.is_empty():
 		first[0] = first_pixels[0]
 		return first[0] != null
 	return true
