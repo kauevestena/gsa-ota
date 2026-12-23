@@ -490,12 +490,31 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 				false, Vector2(-1.0, -1.0), compact_frame, seal)
 			if hatch and not wagon and edge == 2:
 				_compact_rear_wiper(a, d)
+			if hatch and not wagon and edge == 0:
+				_compact_front_wipers(a, d)
 			if parked_wagon and edge == 2:
 				_estate_rear_wiper(a, d)
 			if parked_wagon and edge == 0:
 				_estate_cowl_wipers(a, d)
 			if not hatch and not wagon and edge == 0:
 				_sedan_cowl_wipers(a, d)
+
+
+func _compact_front_wipers(sill: Vector3, header: Vector3) -> void:
+	# Park the compact's short unequal blades along the newly sealed
+	# lower windscreen. Both arms and blades follow the stock rake.
+	var rail := Vector2(sill.y, sill.z)
+	var eave := Vector2(header.y, header.z)
+	for side in 2:
+		var x := -0.16 if side == 0 else 0.46
+		var length := 0.39 if side == 0 else 0.44
+		var heel := Vector2(x, 0.327)
+		var tip := Vector2(x - 0.071, 0.402 if side == 0 else 0.389)
+		_front_wiper_strip(heel - Vector2(0.026, 0.0), heel + Vector2(0.027, 0.0), 0.023,
+			rail, eave, 0.006, Color("#373b33"))
+		_front_wiper_strip(heel, tip, 0.021, rail, eave, 0.009, Color("#555950"))
+		_front_wiper_strip(tip - Vector2(length * 0.73, -0.016), tip + Vector2(length * 0.27, -0.006),
+			0.027, rail, eave, 0.012, Color("#252b26"))
 
 
 func _estate_cowl_wipers(sill: Vector3, header: Vector3) -> void:

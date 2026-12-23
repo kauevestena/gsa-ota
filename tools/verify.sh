@@ -524,7 +524,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 702056 58415' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 703992 58746' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
@@ -552,12 +552,16 @@ grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_SCOPE_PASS 16' "$evidence/compact-fuel-seam
 grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2' "$evidence/compact-fuel-seam-framing.log"
 run compact-bonnet-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only
-grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 896' "$evidence/compact-bonnet-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 908' "$evidence/compact-bonnet-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_BONNET_FRAMING_PASS 2' "$evidence/compact-bonnet-framing.log"
 run compact-front-seal-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_bonnet_smoke.gd -- --census-only --windshield-seal
 grep -Fxq 'GSA_OTA_COMPACT_FRONT_SEAL_SCOPE_PASS 6 12' "$evidence/compact-front-seal-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_FRONT_SEAL_FRAMING_PASS 2' "$evidence/compact-front-seal-framing.log"
+run compact-front-wipers-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/compact_front_wipers_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMPACT_FRONT_WIPERS_SCOPE_PASS 12' "$evidence/compact-front-wipers-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_FRONT_WIPERS_FRAMING_PASS 2' "$evidence/compact-front-wipers-framing.log"
 run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_bumper_reflectors_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"
 run sedan-grille-louvers-scope.log "$godot" --headless --path "$root/game" --script res://tests/sedan_grille_louvers_smoke.gd -- --geometry-only
