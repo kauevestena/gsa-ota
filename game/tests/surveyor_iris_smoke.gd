@@ -3,7 +3,7 @@ extends "res://tests/street_cast_review.gd"
 const Human = preload("res://street/street_human.gd")
 const VIEW := Vector2i(960, 540)
 const OLD_RADIUS := Vector2(0.0024, 0.00212)
-const NEW_RADIUS := Vector2(0.0034, 0.00285)
+const NEW_RADIUS := Vector2(0.0032, 0.0025)
 const ROUTE := [[[KEY_S],55],[[],25],[[KEY_S,KEY_D],45],[[],30],[[KEY_A],30],[[],20],[[KEY_S],55],[[],30]]
 var _scope_only := "--geometry-only" in OS.get_cmdline_user_args()
 var _census := "--census-only" in OS.get_cmdline_user_args()

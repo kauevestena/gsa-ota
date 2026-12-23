@@ -137,9 +137,9 @@ static var _iris_samples: Dictionary = {}
 ## Preserve the original fit and clips, not render resources or pose state.
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
 const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
-const EYE_BANK_RAW_SIZE := 207148
-const EYE_BANK_SIZE := 30566
-const EYE_BANK_SHA := "5e020e0daecd27fe983b645bf2a38c5fd9bcc00e27835bc451e2bfa5b9382ad4"
+const EYE_BANK_RAW_SIZE := 206596
+const EYE_BANK_SIZE := 30271
+const EYE_BANK_SHA := "606104ecaced5a590b92c8c77f358f2a0c4df3f666c0c5ad742974b9754adae6"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
@@ -3518,7 +3518,7 @@ func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array, r
 	var pupil := PackedVector2Array()
 	# The surveyor's visible iris is wider than the former pupil-sized mark.
 	# Keep the aperture and fitted lid facets unchanged.
-	var radius := Vector2(0.0034, 0.00285) if face_id == 0 else Vector2(0.0024, 0.00212)
+	var radius := Vector2(0.0032, 0.0025) if face_id == 0 else Vector2(0.0024, 0.00212)
 	if reference_radius != Vector2.ZERO:
 		radius = reference_radius
 	for i in 8:
