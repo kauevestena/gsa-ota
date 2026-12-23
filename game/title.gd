@@ -164,7 +164,27 @@ func _open_street() -> void:
 	var measuring := tree.has_meta("gsa_street_measure_start_us")
 	if measuring:
 		tree.set_meta("gsa_street_measure_open_us", Time.get_ticks_usec())
-	var error := tree.change_scene_to_file("res://street/street.tscn")
+	var error: Error
+	if measuring and OS.get_cmdline_user_args().has("--measure-street-stages"):
+		# Benchmark-only equivalent of Godot 4.7.2 SceneTree::change_scene_to_file.
+		# Default ResourceLoader cache behavior, same main-thread instantiate and submit.
+		var packed: PackedScene = ResourceLoader.load("res://street/street.tscn")
+		var loaded_us := Time.get_ticks_usec()
+		if packed == null:
+			push_error("Street stage probe could not load scene")
+			tree.quit(1)
+			return
+		var node := packed.instantiate()
+		var instantiated_us := Time.get_ticks_usec()
+		if node == null or node.scene_file_path != "res://street/street.tscn":
+			push_error("Street stage probe could not instantiate exact scene")
+			tree.quit(1)
+			return
+		error = tree.change_scene_to_node(node)
+		tree.set_meta("gsa_street_measure_load_us", loaded_us)
+		tree.set_meta("gsa_street_measure_instance_us", instantiated_us)
+	else:
+		error = tree.change_scene_to_file("res://street/street.tscn")
 	if measuring:
 		if error != OK:
 			push_error("Street entry failed during explicit benchmark")
