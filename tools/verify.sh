@@ -441,6 +441,11 @@ grep -Fxq "GSA_OTA_HIST01_PARALLEL_HASH_EXACT_PASS 2" "$evidence/hist-01-custody
 run hist-01-rgb.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_rgb_smoke.gd
 grep -Fxq 'GSA_OTA_HIST01_OPAQUE_RGBA_REDUCTION_PASS 13' "$evidence/hist-01-rgb.log"
 grep -Fxq GSA_OTA_HIST01_RGB_CODES_PASS "$evidence/hist-01-rgb.log"
+mkdir -p "$runtime/retake-rgb/data" "$runtime/retake-rgb/config" "$runtime/retake-rgb/cache" "$runtime/retake-raw/data" "$runtime/retake-raw/config" "$runtime/retake-raw/cache"
+run hist-01-retake-rgb.log env XDG_DATA_HOME="$runtime/retake-rgb/data" XDG_CONFIG_HOME="$runtime/retake-rgb/config" XDG_CACHE_HOME="$runtime/retake-rgb/cache" "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_rgb_retake_cache_smoke.gd
+grep -Fxq 'GSA_OTA_HIST01_RGB_RETAKE_CACHE_SCOPE_PASS 3 2' "$evidence/hist-01-retake-rgb.log"
+run hist-01-retake-raw.log env XDG_DATA_HOME="$runtime/retake-raw/data" XDG_CONFIG_HOME="$runtime/retake-raw/config" XDG_CACHE_HOME="$runtime/retake-raw/cache" "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_office_retake_raw_smoke.gd
+grep -Fxq 'GSA_OTA_HIST01_OFFICE_RETAKE_RAW_SCOPE_PASS 3' "$evidence/hist-01-retake-raw.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd
 grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-cache.log"
 grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-cache.log"
