@@ -135,6 +135,8 @@ printf '%s  %s\n' 76cf0e5a7ef50b21274ce922dad6be39b7fa403bdd8a25a6c2f541157ff385
 printf '%s  %s\n' b30236b9db5aa291d9591237c49c9f2b52ab644a47d776609aa776e74d8ba944 "$root/game/campaign/geopedia_lidar_returns.json" | sha256sum -c -
 printf '%s  %s\n' f04337ad6bda237923135b9eb737ae585ee26a8da8787de08d37632dd03bb2e0 "$root/game/campaign/geopedia_base_rtk_ppk.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_GEOPEDIA_BORESIGHT_ARCHIVE_PASS 2 2' "$evidence/geopedia.log"

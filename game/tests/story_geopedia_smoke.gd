@@ -23,6 +23,7 @@ var _boresight_only := "--boresight-only" in OS.get_cmdline_user_args()
 var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_args()
 var _imu_archive_only := "--imu-archive-only" in OS.get_cmdline_user_args()
 var _rmse_archive_only := "--rmse-archive-only" in OS.get_cmdline_user_args()
+var _mentor_response_only := "--mentor-response-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
@@ -240,6 +241,8 @@ func _run() -> void:
 		args.remove_at(args.find("--imu-archive-only"))
 	if _rmse_archive_only:
 		args.remove_at(args.find("--rmse-archive-only"))
+	if _mentor_response_only:
+		args.remove_at(args.find("--mentor-response-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -268,6 +271,14 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _mentor_response_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 13:
+			await _key(KEY_ENTER)
+		if await _check_mentor_response_archive(panel, files, dirs, OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")):
+			quit()
 		return
 	if _rmse_archive_only:
 		if not await _focus_by_keyboard("Next"):
@@ -851,8 +862,12 @@ func _run() -> void:
 				return
 			await _key(KEY_ENTER)
 	print("GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3")
+	if not await _check_mentor_response_archive(panel, files, dirs, render):
+		return
+	if not await _focus_by_keyboard("Language"):
+		return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Previous", 2):
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Desafio da Gimbalina", "200 m", "±5°", "95%", "não paga Coords"):
@@ -1473,6 +1488,64 @@ func _check_hist02_briefing(panel: VBoxContainer) -> bool:
 		return false
 	print("GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2")
 	print("GSA_OTA_HIST02_ORIGINAL_LOCAL_SUMMARY_PASS 2")
+	return true
+
+
+func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs: PackedStringArray, render: String) -> bool:
+	var result: Label = panel.get_node("ForecastResult")
+	var responses: Dictionary = preload("res://campaign/original_campaign_response_voices.json").data
+	if responses.version != "0.1.1" or responses.scope != "original_recording_cues_not_live_failure_or_variant_state" or responses.missions.size() != 11:
+		_fail("Original campaign response archive changed")
+		return false
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	for locale: String in ["en-US", "pt-BR"]:
+		var response_pt := locale == "pt-BR"
+		for i in 11:
+			var response_row: Dictionary = responses.missions[i]
+			var response_names := ["Inspetora Bia" if response_pt else "Inspector Bia", "Engenheiro Arnaldo" if response_pt else "Engineer Arnaldo", "Dona Clara"]
+			var response_lines: Array[String] = []
+			var slug: String = response_row.mission_id.to_lower().replace("-", "_")
+			var ids := [slug + "_on_fail_" + slug, slug + "_on_rework_" + slug, slug + "_calm_calm_intro"]
+			for j in 3:
+				if response_row.cues[j].id != ids[j]:
+					_fail("Original generated recording identity changed")
+					return false
+				response_lines.append("%s: %s" % [response_names[j], response_row.cues[j].text[locale]])
+			var response_title := "%s · %s" % [response_row.mission_id, "Respostas originais da missão" if response_pt else "Original mission responses"]
+			if not await _check(panel, response_title, response_lines[0], response_lines[1], response_lines[2], "", false):
+				return false
+			if panel.get_node("Example").text != response_lines[0] \
+					or panel.get_node("Explanation").text != "%s\n\n%s" % [response_lines[1], response_lines[2]] \
+					or not panel.get_node("Note").text.contains("não é o estado atual" if response_pt else "not live mission status") \
+					or not panel.get_node("Forecast").text.ends_with("(%d/11)" % (i+1)) \
+					or result.visible or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+				_fail("Response preview order, scope, or save boundary changed")
+				return false
+			for control in ["Note", "Forecast", "RelatedArticle"]:
+				if not root.get_visible_rect().grow(-12).encloses(panel.get_node(control).get_global_rect()):
+					_fail("Response preview outside viewport")
+					return false
+			if i == 3 and not render.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(render.path_join("mentor-responses-" + ("pt" if response_pt else "en") + ".png")) != OK:
+					_fail("Could not record the mission responses")
+					return false
+			if not await _focus_by_keyboard("Forecast"):
+				return false
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	if panel.get_node("Forecast").visible or not panel.get_node("Card").text.contains("São Datum campaign voices"):
+		_fail("Could not return to the original mentor archive")
+		return false
+	print("GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2")
+	print("GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33")
 	return true
 
 

@@ -215,6 +215,10 @@ const HIST03_SPEAKERS := {
 }
 const MENTOR_TOPIC := 13
 const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
+const RESPONSE_CATALOG = preload("res://campaign/original_campaign_response_voices.json")
+const RESPONSE_TOGGLE := [["Original mission responses", "Back to campaign voices"], ["Respostas originais das missões", "Voltar às vozes da campanha"]]
+const RESPONSE_NEXT := ["Next mission", "Próxima missão"]
+const RESPONSE_NOTE := ["Original recording preview, not live mission status. No failure, Calm Route, reward or delivery is triggered.", "Prévia de gravação original, não é o estado atual. Não aciona reprovação, Rota Calma, recompensa nem entrega."]
 const MENTOR_NOTE := [
 	"Original dialogue only. No contract, calibration, or survey approval.",
 	"Diálogo original. Não aceita contrato, calibra equipamento nem aprova levantamento.",
@@ -515,6 +519,8 @@ var _city_step := -1
 var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
+var _mentor_responses := false
+var _mentor_mission := 0
 var _local_radio_open := false
 var _local_radio_station := 0
 var _park_photo_open := false
@@ -579,6 +585,9 @@ func _toggle_related_article() -> void:
 	elif _topic == HELENA_TOPIC and not _helena_archive:
 		_gnss_base = not _gnss_base
 		_present()
+	elif _topic == MENTOR_TOPIC:
+		_mentor_responses = not _mentor_responses
+		_present()
 	elif _topic == ORLA_TOPIC:
 		_local_radio_open = not _local_radio_open
 		_present()
@@ -609,7 +618,7 @@ func _present() -> void:
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -745,6 +754,15 @@ func _present() -> void:
 			title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
 			example = bulletin.headline[locale]
 			explanation = bulletin.text[locale]
+	elif _topic == MENTOR_TOPIC and _mentor_responses:
+		var cue_locale: String = NEWS_LANGUAGES[_language]
+		var mission: Dictionary = RESPONSE_CATALOG.data.missions[_mentor_mission]
+		var lines: Array[String] = []
+		for cue: Dictionary in mission.cues:
+			lines.append("%s: %s" % [HIST03_SPEAKERS[cue.speaker_id][_language], cue.text[cue_locale]])
+		title = "%s · %s" % [mission.mission_id, ["Original mission responses", "Respostas originais da missão"][_language]]
+		example = lines[0]
+		explanation = "%s\n\n%s" % [lines[1], lines[2]]
 	elif _topic == MENTOR_TOPIC:
 		var cue_locale: String = NEWS_LANGUAGES[_language]
 		var lines: Array[String] = []
@@ -852,7 +870,7 @@ func _present() -> void:
 		_panel.get_node("Note").text = LOCAL_RADIO_NOTES[_language][_local_radio_station] if _local_radio_open \
 			else ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
-		_panel.get_node("Note").text = MENTOR_NOTE[_language]
+		_panel.get_node("Note").text = RESPONSE_NOTE[_language] if _mentor_responses else MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _drift_article:
 		_panel.get_node("Note").text = NAV_MAP_NOTE[_language] if _navigation_map_article else DRIFT_NOTE[_language]
 		if _navigation_start_article:
@@ -865,7 +883,10 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
-	if _topic == RAIN_TOPIC:
+	if _topic == MENTOR_TOPIC:
+		related.show()
+		related.text = RESPONSE_TOGGLE[_language][int(_mentor_responses)]
+	elif _topic == RAIN_TOPIC:
 		related.text = HIST02_TOGGLE[_language][int(_hist02_briefing)]
 		if _hist02_briefing:
 			_panel.get_node("Note").text = HIST02_NOTE[_language]
@@ -911,6 +932,11 @@ func _present() -> void:
 			_panel.get_node("Note").text = PARK_PHOTO_LABELS[_language][13]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == MENTOR_TOPIC:
+		forecast.visible = _mentor_responses
+		forecast.text = "%s (%d/%d)" % [RESPONSE_NEXT[_language], _mentor_mission + 1, RESPONSE_CATALOG.data.missions.size()]
+		result.hide()
+		return
 	if _topic == PARK_SPRINT_TOPIC:
 		forecast.visible = _park_photo_open
 		forecast.text = "%s (%d/%d)" % [PARK_PHOTO_LABELS[_language][2], _park_photo_case + 1,
@@ -1147,6 +1173,8 @@ func _forecast_advance() -> void:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	elif _topic == CITY_DETOUR_TOPIC:
 		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
+	elif _topic == MENTOR_TOPIC and _mentor_responses:
+		_mentor_mission = posmod(_mentor_mission + 1, RESPONSE_CATALOG.data.missions.size())
 	elif _topic == NEWS_TOPIC:
 		_news_bulletin = posmod(_news_bulletin + 1, NEWS.data.bulletins.size())
 	elif _topic == TIMING_TOPIC:
