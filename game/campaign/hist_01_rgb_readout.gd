@@ -122,7 +122,7 @@ static func _scan_rgb(raw: PackedByteArray, first: int, last: int) -> Dictionary
 		"uniform_codes": lower == upper,
 	}
 
-static func _scan_words(words: PackedInt32Array, first: int, last: int) -> Dictionary:
+static func _scan_words_full(words: PackedInt32Array, first: int, last: int) -> Dictionary:
 	var lower := Vector3i(255, 255, 255)
 	var upper := Vector3i.ZERO
 	var black := 0
@@ -156,3 +156,49 @@ static func _scan_words(words: PackedInt32Array, first: int, last: int) -> Dicti
 		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
 		"uniform_codes": lower == upper,
 	}
+
+# Renderer images commonly contain repeated adjacent RGB codes. Probe only
+# to choose a scan strategy; both paths inspect every distinct value exactly.
+# A previously processed opaque, nonsaturated, nonblack word has already
+# contributed its extrema and has no count contribution, so matching that
+# exact word is safe to skip even when a special pixel occurred between them.
+static func _scan_words(words: PackedInt32Array, first: int, last: int) -> Dictionary:
+	if last-first < 4096:
+		return _scan_words_full(words,first,last)
+	var repeated:=0
+	for j in range(first+1,first+512):
+		if words[j]==words[j-1]:
+			repeated+=1
+	var midpoint: int=first+((last-first)>>1)
+	for j in range(midpoint+1,midpoint+512):
+		if words[j]==words[j-1]:
+			repeated+=1
+	if repeated<350:
+		return _scan_words_full(words,first,last)
+	var lower:=Vector3i(255,255,255)
+	var upper:=Vector3i.ZERO
+	var black:=0
+	var white:=0
+	var any_255:=0
+	var previous_ordinary := 0x100000000 # Outside the signed 32-bit word domain.
+	for i in range(first,last):
+		var word:=words[i]
+		if word==previous_ordinary:
+			continue
+		if (word>>24)!=-1:
+			return {}
+		var sample:=Vector3i(word&255,(word>>8)&255,(word>>16)&255)
+		lower=lower.min(sample)
+		upper=upper.max(sample)
+		if word==-1:
+			white+=1
+			any_255+=1
+		elif ((~word-0x00010101)&word&0x00808080)!=0:
+			any_255+=1
+		elif word==-16777216:
+			black+=1
+		else:
+			previous_ordinary=word
+	return {"pixels":last-first,"minimum_rgb8":[lower.x,lower.y,lower.z],
+		"maximum_rgb8":[upper.x,upper.y,upper.z],"all_channels_zero":black,
+		"all_channels_255":white,"any_channel_255":any_255,"uniform_codes":lower==upper}
