@@ -29,7 +29,8 @@ func _initialize() -> void:
 		if not _exact_fresh_car(key, rows[key]):
 			_fail("The packed stock fleet changed before procedural fallback")
 			return
-	if Art._fallback_builder != null or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd"):
+	if (Art._fallback_builder != null or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd")
+			or ResourceLoader.has_cached("res://street/street_vehicle_procedural.gd")):
 		_fail("Healthy stock fleet unexpectedly loaded the procedural builder")
 		return
 	Art._fleet_surfaces.clear()
@@ -138,7 +139,7 @@ func _initialize() -> void:
 	if not _exact_fresh_car(stock, rows[stock]):
 		_fail("Unavailable fleet bank changed the stock fallback")
 		return
-	if Art._fallback_builder == null:
+	if Art._fallback_builder == null or not ResourceLoader.has_cached("res://street/street_vehicle_procedural.gd"):
 		_fail("Missing and custom fleet entries must still load the procedural builder")
 		return
 	print("GSA_OTA_FLEET_BUILDER_LAZY_PASS ", rows.size())

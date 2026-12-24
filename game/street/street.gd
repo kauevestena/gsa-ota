@@ -195,6 +195,10 @@ func _ready() -> void:
 			if (not OS.has_feature("template")
 					or ResourceLoader.has_cached(ParkedFactory.PICKUP_AUTHOR)
 					or ResourceLoader.has_cached(ParkedFactory.VAN_AUTHOR)
+					or ResourceLoader.has_cached(ParkedFactory.Bank.PROCEDURAL_SOURCE)
+					or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd")
+					or not ResourceLoader.exists(ParkedFactory.Bank.PROCEDURAL_SOURCE, "Script")
+					or not ResourceLoader.exists("res://street/street_vehicle_builder.gd", "Script")
 					or not ResourceLoader.exists(ParkedFactory.PICKUP_AUTHOR, "Script")
 					or not ResourceLoader.exists(ParkedFactory.VAN_AUTHOR, "Script")
 					or ParkedFactory._pickup_cache.is_empty() or ParkedFactory._van_cache.is_empty()):

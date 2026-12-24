@@ -6,7 +6,9 @@ func _initialize() -> void:
 func _run() -> void:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
-	if ResourceLoader.has_cached(Factory.PICKUP_AUTHOR) or ResourceLoader.has_cached(Factory.VAN_AUTHOR):
+	if (ResourceLoader.has_cached(Factory.PICKUP_AUTHOR) or ResourceLoader.has_cached(Factory.VAN_AUTHOR)
+			or ResourceLoader.has_cached(Factory.Bank.PROCEDURAL_SOURCE)
+			or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd")):
 		return _fail("Title unexpectedly loaded a parked author")
 	if not current_scene.get_node("Center/Content/Street").has_focus():
 		return _fail("Street must have ordinary title focus")
@@ -22,12 +24,16 @@ func _run() -> void:
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
 	await scene_changed
-	if ResourceLoader.has_cached(Factory.PICKUP_AUTHOR) or ResourceLoader.has_cached(Factory.VAN_AUTHOR):
+	if (ResourceLoader.has_cached(Factory.PICKUP_AUTHOR) or ResourceLoader.has_cached(Factory.VAN_AUTHOR)
+			or ResourceLoader.has_cached(Factory.Bank.PROCEDURAL_SOURCE)
+			or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd")):
 		return _fail("Stock Street must not load parked author scripts")
 	if not Factory.read_pickup("res://street/missing_pickup_samples.zst").is_empty() or not Factory.read_van("res://street/missing_van_samples.zst").is_empty():
 		return _fail("Missing bank did not fail closed")
 	var pickup_script := load(Factory.PICKUP_AUTHOR) as Script
 	var van_script := load(Factory.VAN_AUTHOR) as Script
+	if not ResourceLoader.has_cached(Factory.Bank.PROCEDURAL_SOURCE):
+		return _fail("Explicit authors must acquire the shared procedural script")
 	var pickup: StaticBody3D = pickup_script.new().make_pickup()
 	var van: StaticBody3D = van_script.new().make_van()
 	var a := Factory.read_pickup()
