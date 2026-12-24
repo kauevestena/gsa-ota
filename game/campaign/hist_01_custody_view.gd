@@ -356,6 +356,14 @@ func _tray_raw_cacheable(entry: Dictionary) -> bool:
 
 func _thumbnail_original(entry: Dictionary) -> Image:
 	if not _from_office:
+		# Recon retains only the currently displayed verified image. A detached
+		# copy can feed its single selected tray thumbnail without a second
+		# PNG decode. Leave the parallel multi-input path exactly as before.
+		if _tray_sources.size() == 1 and _visible_pixels != null and not _digest.is_empty() \
+				and _photo >= 0 and _photo < _records.size():
+			var displayed: Dictionary = _records[_photo]
+			if displayed.metadata.capture_id == entry.metadata.capture_id and displayed.png == entry.png:
+				return _visible_pixels.duplicate() as Image
 		return null
 	var cached := _raw_revisits.get(entry.metadata.capture_id, {}) as Dictionary
 	if cached.is_empty() or cached.png != entry.png:
