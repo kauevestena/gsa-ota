@@ -137,6 +137,14 @@ printf '%s  %s\n' a6263ac485d962e445f831782320717c82bf608e2496fdc4199130d9e6dfda
 printf '%s  %s\n' 76cf0e5a7ef50b21274ce922dad6be39b7fa403bdd8a25a6c2f541157ff38598 "$root/game/campaign/geopedia_camera_calibration.json" | sha256sum -c -
 printf '%s  %s\n' b30236b9db5aa291d9591237c49c9f2b52ab644a47d776609aa776e74d8ba944 "$root/game/campaign/geopedia_lidar_returns.json" | sha256sum -c -
 printf '%s  %s\n' f04337ad6bda237923135b9eb737ae585ee26a8da8787de08d37632dd03bb2e0 "$root/game/campaign/geopedia_base_rtk_ppk.json" | sha256sum -c -
+printf '%s  %s\n' 9f566c613d0767eb8c109aa9f41d7fda12c2d564056ae562fa8bca3b6ebb2878 "$root/game/science/original_dgnss_base_rental.json" | sha256sum -c -
+printf '%s  %s\n' 441718f9110249a230e20fe1c788fa48001ee2d2f36550aee0dcc9e7b73082ad "$root/game/science/original_dgnss_rover_gates.json" | sha256sum -c -
+printf '%s  %s\n' b5f6238b3fef6e0337f34fa3ab360b3bb50f2e4b3572e91529a57a069c8164c8 "$root/game/science/original_ppk_preflight.json" | sha256sum -c -
+printf '%s  %s\n' 36e9fb5ddbcfdf968e74a1a64716fffa9f142be499fbe50425206476f2a5df74 "$root/game/science/original_ppk_control_gate.json" | sha256sum -c -
+run original-differential-reference.log "$godot" --headless --path "$root/game" --script res://tests/original_differential_reference_smoke.gd
+run differential-geopedia.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/differential_geopedia_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_DIFFERENTIAL_REFERENCE_PASS 23 14 20 14' "$evidence/original-differential-reference.log"
+grep -Fxq 'GSA_OTA_DIFFERENTIAL_GEOPEDIA_PASS 8' "$evidence/differential-geopedia.log"
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33" "$evidence/geopedia.log"
