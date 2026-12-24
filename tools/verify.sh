@@ -52,6 +52,9 @@ grep -Fxq GSA_OTA_GOLDEN_EGG_PRACTICE_KEYBOARD_PASS "$evidence/golden-egg-practi
 run projection-cards.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_projection_cards_smoke.gd
 run projection-card-claims.log "$godot" --headless --path "$root/game" --script res://tests/projection_card_claims_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_PROJECTION_CARD_CLAIMS_PASS 10' "$evidence/projection-card-claims.log"
+printf '%s  %s\n' 91490e4a3ad727b5c0dba9a360ccc5511bfff1ee61fdf15ef9d6250146ed8d60 "$root/game/campaign/original_collectible_coordinates.json" | sha256sum -c -
+run original-collectible-coordinates.log "$godot" --headless --path "$root/game" --script res://tests/original_collectible_coordinates_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_COLLECTIBLE_COORDINATES_PASS 8 6 7 40' "$evidence/original-collectible-coordinates.log"
 run gimbalina-recovery.log "$godot" --headless --path "$root/game" --script res://tests/gimbalina_recovery_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_GIMBALINA_RECOVERY_PASS 21' "$evidence/gimbalina-recovery.log"
 run gimbalina-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/gimbalina_practice_smoke.gd
