@@ -41,14 +41,26 @@ func _run()->void:
 	for route in [[[0,3200]],[[KEY_W,610],[0,3000]]]:
 		if not await _capture_outlet(route,stock,current,hit):
 			return _fail("Sedan exhaust went outside the intended rendered surface")
+		# Exit via the same user-visible Street -> Title transition as the
+		# existing delivery-lens test, and let audio playback retire in real
+		# time. Fast fixed-FPS frames alone do not drain native audio refs.
+		var street_id:=current_scene.get_instance_id()
 		RenderingServer.render_loop_enabled=true
-		unload_current_scene()
+		_key(KEY_ESCAPE,true)
+		await scene_changed
+		_key(KEY_ESCAPE,false)
+		if current_scene==null or current_scene.scene_file_path!="res://Title.tscn":
+			return _fail("Normal exit did not return to Title")
+		if not _census:
+			await RenderingServer.frame_post_draw
+			var quiet_until:=Time.get_ticks_msec()+300
+			while Time.get_ticks_msec()<quiet_until:
+				await process_frame
 		for i in 4:await process_frame
-		if not _census:await RenderingServer.frame_post_draw
+		if is_instance_id_valid(street_id):
+			return _fail("Street remained alive after normal exit")
 	if not hit.sun or not hit.shade:return _fail("Need both true-sun and true-shade ordinary views")
-	# Release the test-owned mesh references and let rendering callbacks unwind
-	# before requesting shutdown. In native mode the last await above resumes
-	# inside frame_post_draw; quitting there can leave pending frame objects.
+	# Release test-owned mesh references after both normal exits.
 	stock = null
 	current = null
 	bank.clear()
