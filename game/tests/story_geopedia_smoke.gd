@@ -141,6 +141,61 @@ func _check_lidar_preview(panel: Node, files: PackedStringArray, dirs: PackedStr
 	return true
 
 
+func _check_l4_fan(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	if FileAccess.get_sha256("res://campaign/original_l4_facade_fan.json") != "0fa0111351a5c6b664822b994de3b80f808b7a2b1f0f5fdf310ebae671d3b59f":
+		return _fail("D-14 fan fixture differs from pinned gsa-spec #272")
+	var d: Dictionary = preload("res://campaign/original_l4_facade_fan.json").data
+	var Fan = preload("res://science/original_l4_fan.gd")
+	var rays: Array = Fan.pattern()
+	if d.decision != "D-14" or rays.size() != d.profile.samples_per_line or Fan.LINES_PER_SECOND != d.profile.lines_per_s or Fan.RANGE_M != d.profile.range_m or Fan.RANGE_SIGMA_M != d.profile.range_sigma_m or not Fan.beam(-1).is_empty() or not Fan.beam(100).is_empty():
+		return _fail("Canonical L4 profile changed")
+	for i in rays.size():
+		var row: Dictionary = rays[i]
+		var a := (float(i)/99.0-0.5)*PI
+		var expected := [cos(-0.15)*cos(a),cos(-0.15)*sin(a),sin(-0.15)]
+		if absf(row.azimuth_rad-a)>1e-12 or row.elevation_rad != -0.15:
+			return _fail("Canonical original L4 angles changed")
+		for axis in 3:
+			if absf(row.direction_lidar[axis]-expected[axis])>1e-12:
+				return _fail("Canonical original L4 direction changed")
+	for row: Dictionary in d.prepared_rays:
+		for axis in 3:
+			if absf(rays[int(row.sample_index)].direction_lidar[axis]-row.direction_lidar[axis])>1e-12:
+				return _fail("D-14 fixture direction mismatch")
+	var ground: Dictionary = d.sample_ground
+	var g: PackedFloat64Array = rays[int(ground.sample_index)].direction_lidar
+	var r := float(ground.sensor_height_m)/-g[2]
+	if absf(r-ground.expected_range_m)>1e-12 or absf(r*g[0]-ground.expected_forward_m)>1e-12:
+		return _fail("Original floor intersection changed")
+	var wall: Dictionary = d.sample_facade
+	var v: PackedFloat64Array = rays[int(wall.sample_index)].direction_lidar
+	var w := float(wall.facade_y_m-wall.sensor_y_m)/v[1]
+	if absf(w-wall.expected_range_m)>1e-12:
+		return _fail("Original façade intersection changed")
+	if not await _focus_by_keyboard("L4FanDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	for pt: bool in [false,true]:
+		if not await _check(panel, "Leque Canônico do L4 Voltado às Fachadas" if pt else "Canonical L4 Façade-Facing Fan",
+				"−90°", "+90°", "−0,15 rad" if pt else "−0.15 rad", "4,05 m" if pt else "4.05 m"):
+			return false
+		if not panel.get_node("Note").text.contains("D-14") or panel.get_node("Heading").text != "Geopédia · 26/27" \
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible \
+				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("L4FanDiagnostic").get_global_rect()) \
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			return _fail("L4 fan reference changed progress, controls or viewport")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("L4FanDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	if panel.get_node("Card").text != "LiDAR: what the city preview counts":
+		return _fail("Did not return to original preview")
+	print("GSA_OTA_CANONICAL_L4_FACADE_FAN_PASS 100 6 2")
+	return true
+
+
 func _check_original_navigation_start(panel: Node, pt: bool, lines: PackedStringArray,
 		dirs: PackedStringArray, capture: String) -> bool:
 	var fixture: Dictionary = preload("res://campaign/original_navigation_initialization.json").data
@@ -354,7 +409,7 @@ func _run() -> void:
 	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
-	if not await _check_lidar_preview(panel, files, dirs):
+	if not await _check_lidar_preview(panel, files, dirs) or not await _check_l4_fan(panel, files, dirs):
 		return
 	if _preview_only:
 		quit()

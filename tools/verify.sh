@@ -104,7 +104,9 @@ grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2' "$evidence/geope
 printf '%s  %s\n' 13c1829e46f9e030228b9979875fb61482efcf7b2847cb5404d7c8f285e3f41e "$root/game/campaign/original_navigation_initialization.json" | sha256sum -c -
 printf '%s  %s\n' a60b92af2b895eeed6787951bf9df8c34621a80a51720810c8cf83c2475af311 "$root/game/campaign/original_navigation_overlay.json" | sha256sum -c -
 grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2' "$evidence/geopedia.log"
+grep -Fxq 'GSA_OTA_CANONICAL_L4_FACADE_FAN_PASS 100 6 2' "$evidence/geopedia.log"
 printf '%s  %s\n' 163638dba6740f34e96c0a992d0add1b71e9f37adb82b8704dd83de7c490ee18 "$root/game/campaign/original_lidar_preview_diagnostic.json" | sha256sum -c -
+printf '%s  %s\n' '0fa0111351a5c6b664822b994de3b80f808b7a2b1f0f5fdf310ebae671d3b59f' "$root/game/campaign/original_l4_facade_fan.json" | sha256sum -c -
 grep -Fxq GSA_OTA_GEOPEDIA_DRAINAGE_RAIN_PASS "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_HIST02_BRIEFING_PASS 3 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_HIST02_ORIGINAL_LOCAL_SUMMARY_PASS 2' "$evidence/geopedia.log"
