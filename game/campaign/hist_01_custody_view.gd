@@ -524,13 +524,23 @@ func _raw_image(entry: Dictionary, verified_pixels: Image = null) -> Dictionary:
 			return cached
 		_raw_revisits.erase(id)
 		_raw_recent.erase(id)
-	var pixels := verified_pixels
-	if pixels == null:
-		pixels = Image.new()
-		if pixels.load_png_from_buffer(entry.png) != OK:
-			return {}
-	var texture := ImageTexture.create_from_image(pixels)
-	var result := {"texture":texture,"pixels":pixels}
+	var result := {}
+	if _from_office:
+		# Exact retakes can share the immutable decoded image/texture
+		# within this verified Office copy, but each ID retains its own
+		# cache key; masks always operate on a detached copy of the image.
+		for prior_id in _raw_recent:
+			var prior: Dictionary = _raw_revisits[prior_id]
+			if prior.png == entry.png:
+				result = {"texture": prior.texture, "pixels": prior.pixels}
+				break
+	if result.is_empty():
+		var pixels := verified_pixels
+		if pixels == null:
+			pixels = Image.new()
+			if pixels.load_png_from_buffer(entry.png) != OK:
+				return {}
+		result = {"texture": ImageTexture.create_from_image(pixels), "pixels": pixels}
 	if _from_office:
 		if _raw_recent.size() >= RAW_REVISIT_LIMIT:
 			_raw_revisits.erase(_raw_recent.pop_front())
@@ -609,11 +619,16 @@ func _show_rgb() -> void:
 	if _cached_rgb.is_empty():
 		var stored: Dictionary = _records[_photo]
 		var metadata: Dictionary = stored.metadata
-		var key: String = metadata.capture_id + "|" + metadata.png_sha256
-		if not _digest.is_empty() and _rgb_by_capture.has(key):
+		# Pixel reductions are content-only. Within this verified copy,
+		# different capture IDs may carry the exact same PNG. Keep their
+		# provenance and selection separate; match actual bytes as well
+		# as the declared checksum before reusing a derived result.
+		var key: String = metadata.png_sha256
+		var cached: Dictionary = _rgb_by_capture.get(key, {})
+		if not _digest.is_empty() and not cached.is_empty() and cached.png == stored.png:
 			_rgb_recent.erase(key)
 			_rgb_recent.append(key)
-			_cached_rgb = _rgb_by_capture[key]
+			_cached_rgb = cached.measurement
 		else:
 			# The Office already holds the current verified raw image for
 			# previews. Reading its bytes does not alter it or use a mask draft.
@@ -624,9 +639,11 @@ func _show_rgb() -> void:
 					return
 			_cached_rgb = Readout.measure(pixels)
 			if not _digest.is_empty() and not _cached_rgb.is_empty():
+				# A mismatched byte entry never survives under the same key.
+				_rgb_recent.erase(key)
 				if _rgb_recent.size() >= RGB_REVISIT_LIMIT:
 					_rgb_by_capture.erase(_rgb_recent.pop_front())
-				_rgb_by_capture[key] = _cached_rgb
+				_rgb_by_capture[key] = {"png": stored.png, "measurement": _cached_rgb}
 				_rgb_recent.append(key)
 	if _cached_rgb.is_empty():
 		return
