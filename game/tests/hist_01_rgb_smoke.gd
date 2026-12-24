@@ -104,6 +104,45 @@ func _initialize() -> void:
 		printerr("Packed RGB reduction mixed channel extrema or changed the source.")
 		quit(1)
 		return
+	# Test the same independently known extrema and counts as opaque RGBA,
+	# including the odd threaded split. Preserve the exact packed byte input.
+	var mixed_alpha := PackedByteArray()
+	mixed_alpha.resize(count * 4)
+	for i in count:
+		for channel in 3:
+			mixed_alpha[i * 4 + channel] = mixed[i * 3 + channel]
+		mixed_alpha[i * 4 + 3] = 255
+	var rgba_mixed := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, mixed_alpha)
+	if RGB.measure(rgba_mixed) != exact_mixed or rgba_mixed.get_data() != mixed_alpha:
+		printerr("Packed opaque RGBA reduction mixed channel extrema or changed the source.")
+		quit(1)
+		return
+	for pixel in [0, (count >> 1) - 1, count >> 1, count - 1]:
+		for alpha in [0, 1, 254]:
+			var rejected := mixed_alpha.duplicate()
+			rejected[pixel * 4 + 3] = alpha
+			var invalid := Image.create_from_data(319, 255, false, Image.FORMAT_RGBA8, rejected)
+			if not RGB.measure(invalid).is_empty() or invalid.get_data() != rejected:
+				printerr("Opaque RGBA reduction accepted or changed a nonopaque pixel.")
+				quit(1)
+				return
+	# The zero-byte reduction must not misclassify near-boundary bytes
+	# through a borrow from an adjacent channel, including exact 254.
+	var boundary := PackedByteArray()
+	for red in [0, 1, 127, 128, 254, 255]:
+		for green in [0, 1, 127, 128, 254, 255]:
+			for blue in [0, 1, 127, 128, 254, 255]:
+				boundary.append_array(PackedByteArray([red, green, blue, 255]))
+	var boundary_image := Image.create_from_data(18, 12, false, Image.FORMAT_RGBA8, boundary)
+	var boundary_expected := {"pixels": 216, "minimum_rgb8": [0, 0, 0],
+		"maximum_rgb8": [255, 255, 255], "all_channels_zero": 1,
+		"all_channels_255": 1, "any_channel_255": 91, "uniform_codes": false}
+	if RGB.measure(boundary_image) != boundary_expected or boundary_image.get_data() != boundary:
+		printerr("Packed RGB byte boundary reduction changed exact channel counts.")
+		quit(1)
+		return
+	print("GSA_OTA_HIST01_RGBA_BYTE_BOUNDARIES_PASS 216")
+	print("GSA_OTA_HIST01_OPAQUE_RGBA_REDUCTION_PASS 13")
 	print("GSA_OTA_HIST01_MIXED_RGB_REDUCTION_PASS")
 	print("GSA_OTA_HIST01_RGB_CODES_PASS")
 	quit()
