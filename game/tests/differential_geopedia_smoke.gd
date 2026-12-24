@@ -53,7 +53,7 @@ func _run() -> void:
 	if not _check(panel, "Base, DGNSS, RTK and PPK", "ten seconds", "", false): return
 	if not await _focus("RelatedArticle"): return
 	await _key(KEY_ENTER)
-	if panel.get_node("DifferentialExamples").visible: return _bad("Worked examples escaped the base article")
+	if panel.get_node("Navigation/DifferentialExamples").visible: return _bad("Worked examples escaped the base article")
 	await _key(KEY_ESCAPE)
 	if not await _scene(STORY): return
 	assert(files == DirAccess.get_files_at("user://") and dirs == DirAccess.get_directories_at("user://"))
@@ -63,15 +63,15 @@ func _run() -> void:
 	quit()
 
 func _check(panel: Node, title: String, phrase: String, explanation: String, worked: bool) -> bool:
-	var button: Control = panel.get_node("DifferentialExamples")
+	var button: Control = panel.get_node("Navigation/DifferentialExamples")
 	var text: String = panel.get_node("Example").text + "\n" + panel.get_node("Explanation").text + "\n" + panel.get_node("Note").text
 	if panel.get_node("Card").text != title or not phrase in text or (not explanation.is_empty() and not explanation in text):
 		return _bad("Wrong article: " + title + " / " + text)
 	if not button.visible or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible:
 		return _bad("Unexpected forecast or missing examples button")
-	for n in ["Heading", "Card", "Example", "Explanation", "Note", "Navigation", "Back", "RelatedArticle", "DifferentialExamples"]:
+	for n in ["Heading", "Card", "Example", "Explanation", "Note", "Navigation", "Back", "RelatedArticle", "Navigation/DifferentialExamples"]:
 		var control: Control = panel.get_node(n)
-		if not root.get_visible_rect().grow(-8).encloses(control.get_global_rect()):
+		if not root.get_visible_rect().grow(-12).encloses(control.get_global_rect()):
 			return _bad("Article outside viewport: " + n + " " + str(control.get_global_rect()))
 	if worked and not ("Prepared original model examples only" in text or "Exemplos preparados do modelo original" in text):
 		return _bad("Missing read-only note")

@@ -74,6 +74,12 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Português"
 
+[node name="DifferentialExamples" type="Button" parent="Center/Content/Navigation"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Worked DGNSS / PPK examples"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0
@@ -96,12 +102,6 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Read trajectory drift article"
-
-[node name="DifferentialExamples" type="Button" parent="Center/Content"]
-visible = false
-layout_mode = 2
-size_flags_horizontal = 0
-text = "Worked DGNSS / PPK examples"
 
 [node name="DrainagePractice" type="Button" parent="Center/Content"]
 visible = false

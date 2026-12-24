@@ -548,7 +548,7 @@ func _ready() -> void:
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
-	_panel.get_node("DifferentialExamples").pressed.connect(_advance_differential_example)
+	_panel.get_node("Navigation/DifferentialExamples").pressed.connect(_advance_differential_example)
 	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
 	if get_tree().has_meta("drainage_practice_return"):
 		_language = int(bool(get_tree().get_meta("drainage_practice_return")))
@@ -901,7 +901,7 @@ func _present() -> void:
 	var practice_button: Button = _panel.get_node("DrainagePractice")
 	practice_button.visible = _topic == PARALLAX_TOPIC
 	practice_button.text = "Praticar 12 bueiros em duas passagens" if _language == 1 else "Practice all 12 drains in two passes"
-	var differential: Button = _panel.get_node("DifferentialExamples")
+	var differential: Button = _panel.get_node("Navigation/DifferentialExamples")
 	differential.visible = gnss_reading
 	differential.text = DIFFERENTIAL_BUTTON[_language][_differential_page]
 	var related: Button = _panel.get_node("RelatedArticle")
