@@ -581,6 +581,9 @@ grep -Fxq 'GSA_OTA_DOCK_GLOVE_FRAMING_PASS 2' "$evidence/dock-glove-framing.log"
 run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31' "$evidence/commuter-midface-scope.log"
 grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_FRAMING_PASS 2' "$evidence/commuter-midface-scope.log"
+run track-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_midface_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_TRACK_MIDFACE_SCOPE_PASS 31' "$evidence/track-midface-scope.log"
+grep -Fxq 'GSA_OTA_TRACK_MIDFACE_FRAMING_PASS 2' "$evidence/track-midface-scope.log"
 run older-brow-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_brow_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' "$evidence/older-brow-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_BROW_FRAMING_PASS 2' "$evidence/older-brow-scope.log"
