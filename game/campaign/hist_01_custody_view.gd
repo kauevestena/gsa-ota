@@ -243,7 +243,8 @@ func _render_input_page() -> void:
 	var pages := ceili(float(_tray_sources.size()) / TRAY_PAGE_SIZE)
 	if page != _tray_page:
 		_tray_page = page
-		var prepared := _prepare_tray_page(page)
+		var checked_masks := {}
+		var prepared := _prepare_tray_page(page, checked_masks)
 		for slot in TRAY_PAGE_SIZE:
 			var tile: Control = $InputTray/Tiles.get_child(slot)
 			var image: TextureRect = tile.get_node("Image")
@@ -258,7 +259,7 @@ func _render_input_page() -> void:
 				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
 				continue
 			var entry: Dictionary = _records[pick.index]
-			var using_draft := _mask_applies(entry)
+			var using_draft: bool = checked_masks[slot] if checked_masks.has(slot) else _mask_applies(entry)
 			image.texture = _tray_thumbnail(entry, using_draft, prepared.get(slot), prepared.has(slot))
 			if image.texture == null:
 				caption.text = "#%s · Unavailable" % pick.capture_id.right(4)
@@ -272,7 +273,7 @@ func _render_input_page() -> void:
 
 # Workers build only private CPU-side Images from immutable byte snapshots.
 # Keep ordered LRU and texture uploads on the main thread.
-func _prepare_tray_page(page: int) -> Dictionary:
+func _prepare_tray_page(page: int, checked_masks: Dictionary = {}) -> Dictionary:
 	if _tray_sources.size() - page * TRAY_PAGE_SIZE < 2 or OS.has_feature("web") \
 			or OS.get_processor_count() < 2 or not Thread.is_main_thread():
 		return {}
@@ -296,9 +297,12 @@ func _prepare_tray_page(page: int) -> Dictionary:
 		var cacheable := _tray_raw_cacheable(entry)
 		if cacheable and cached.get("png") == png:
 			continue
-		if not cacheable and not _mask_thumb.is_empty() \
-				and entry.metadata.capture_id == _mask_draft.get("capture_id") \
-				and _mask_applies(entry) and _matching_mask_thumb(entry):
+		# One exact proof per matching entry and synchronous page render.
+		# It never survives a page render, selection/copy switch or mutation.
+		var using_draft := not cacheable and _mask_applies(entry)
+		if not cacheable:
+			checked_masks[slot] = using_draft
+		if using_draft and _matching_mask_thumb(entry):
 			continue
 		slots.append(slot)
 		# Fixed camera retakes can have byte-identical PNGs. Share only
@@ -309,7 +313,7 @@ func _prepare_tray_page(page: int) -> Dictionary:
 			same = sources.size()
 			sources.append(png)
 			entries.append(entry)
-			masks.append(_mask_draft.bounds if _mask_applies(entry) else Rect2i())
+			masks.append(_mask_draft.bounds if using_draft else Rect2i())
 		decode_indices.append(same)
 	if slots.size() < 2:
 		return {}
