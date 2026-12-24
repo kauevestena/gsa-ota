@@ -655,7 +655,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 750952 65703' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 761128 65272' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run compact-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_wheel_silhouette_smoke.gd -- --census-only
@@ -773,7 +773,7 @@ grep -Fxq 'GSA_OTA_COMPACT_HEATER_SCOPE_PASS 2' "$evidence/compact-rear-heater.l
 run compact-front-plate.log "$godot" --headless --path "$root/game" --script res://tests/compact_front_plate_smoke.gd
 grep -Fxq 'GSA_OTA_COMPACT_FRONT_PLATE_SCOPE_PASS 2' "$evidence/compact-front-plate.log"
 run delivery-plate-pocket.log "$godot" --headless --path "$root/game" --script res://tests/delivery_plate_pocket_smoke.gd -- --geometry-only
-grep -Fxq 'GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 840 10' "$evidence/delivery-plate-pocket.log"
+grep -Fxq 'GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 904 10' "$evidence/delivery-plate-pocket.log"
 run delivery-amber-scope.log "$godot" --headless --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_SCOPE_PASS 24' "$evidence/delivery-amber-scope.log"
 run delivery-amber-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --census-only
