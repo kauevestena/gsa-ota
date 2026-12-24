@@ -1106,6 +1106,9 @@ grep -Fxq 'GSA_OTA_PICKUP_PLATE_FRAMING_PASS 2' "$evidence/pickup-plate-framing.
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/pickup-rail-framing.log"
 run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_PARKED_VAN_SATIN_FRAMING_PASS 2' "$evidence/parked-van-satin-framing.log"
+run parked-van-lens-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/van_rear_lens_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_SCOPE_PASS 24' "$evidence/parked-van-lens-framing.log"
+grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_FRAMING_PASS 2' "$evidence/parked-van-lens-framing.log"
 run survey-road-wheels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_road_wheel_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_ROAD_WHEELS_PASS' "$evidence/survey-road-wheels.log"
 grep -Fxq GSA_OTA_SURVEY_PRESSED_HUB_PASS "$evidence/survey-road-wheels.log"

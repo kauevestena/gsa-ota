@@ -468,16 +468,18 @@ func _verify_upright_lenses(arrays: Array) -> bool:
 	for start in range(0, ix.size(), 3):
 		var first := ix[start]
 		var paint := colors[first].to_html(false)
-		if paint not in ["a84132", "be8a4f"]:
+		if paint not in ["773c31", "c05c4a", "95663c", "d7aa65"]:
 			continue
 		var side := -1 if points[first].x < 0.0 else 1
-		var amber := int(paint == "be8a4f")
+		var amber := int(paint in ["95663c", "d7aa65"])
 		var y_limits := Vector2(0.472, 0.523) if amber else Vector2(0.272, 0.465)
 		for corner in 3:
 			var at := ix[start+corner]
 			var g := points[at]
 			var expected_z := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, g.y)) + 0.004
-			if (colors[at].to_html(false) != paint or signf(g.x) != side
+			var expected_tint := (Color("#95663c") if absf(g.y-y_limits.x)<0.0001 else Color("#d7aa65")) if amber \
+				else (Color("#773c31") if absf(g.y-y_limits.x)<0.0001 else Color("#c05c4a"))
+			if (not colors[at].is_equal_approx(expected_tint) or signf(g.x) != side
 					or minf(absf(absf(g.x)-0.605),absf(absf(g.x)-0.704)) > 0.0001
 					or minf(absf(g.y-y_limits.x),absf(g.y-y_limits.y)) > 0.0001
 					or absf(g.z-expected_z) > 0.0001 or normals[at].z < 0.99):
