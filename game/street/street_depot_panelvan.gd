@@ -1,4 +1,4 @@
-extends "res://street/street_vehicle_art.gd"
+extends "res://street/street_vehicle_procedural.gd"
 ## Small original delivery van. The steel cargo body keeps it recognisable
 ## even with the front glass turned away from the camera.
 

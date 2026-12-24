@@ -1,4 +1,4 @@
-extends "res://street/street_vehicle_art.gd"
+extends "res://street/street_vehicle_procedural.gd"
 ## Original parked compact service pickup. Its open cargo bed, shorter cab
 ## and static collision distinguish it from the moving street cars.
 

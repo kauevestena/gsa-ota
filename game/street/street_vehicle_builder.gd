@@ -1,4 +1,4 @@
-extends "res://street/street_vehicle_art.gd"
+extends "res://street/street_vehicle_procedural.gd"
 ## Authored fleet geometry for explicit builds and bank misses.
 var cargo_panel_patination := true
 
