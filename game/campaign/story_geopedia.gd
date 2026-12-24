@@ -126,6 +126,19 @@ const TIMING_BUTTON := [
 	["Ler verbete original", "Mostrar exemplo com duas velocidades"],
 ]
 const GNSS_BASE = preload("res://campaign/geopedia_base_rtk_ppk.json")
+const DIFFERENTIAL = preload("res://science/original_differential_reference.gd")
+const DGNSS_RENTAL = preload("res://science/original_dgnss_base_rental.json")
+const DGNSS_ROVER = preload("res://science/original_dgnss_rover_gates.json")
+const PPK_PREFLIGHT = preload("res://science/original_ppk_preflight.json")
+const PPK_CONTROL = preload("res://science/original_ppk_control_gate.json")
+const DIFFERENTIAL_BUTTON := [
+	["Worked DGNSS / PPK examples", "Next: rover range", "Next: PPK log and sigma", "Next: independent controls", "Return to original base lesson"],
+	["Exemplos DGNSS / PPK", "Próximo: alcance do rover", "Próximo: log e sigma PPK", "Próximo: controles independentes", "Voltar à explicação original da base"],
+]
+const DIFFERENTIAL_NOTE := [
+	"Prepared original model examples only. No base is rented, observation corrected, trajectory smoothed or mission completed.",
+	"Exemplos preparados do modelo original. Não aluga base, corrige observação, suaviza trajetória nem conclui missão.",
+]
 const GNSS_BASE_BUTTON := [
 	["Read original GNSS base lesson", "Return to Geodesy FM"],
 	["Ler explicação original sobre a base GNSS", "Voltar à Geodésia FM"],
@@ -512,6 +525,7 @@ var _imu_article := false
 var _bench_article := false
 var _helena_archive := false
 var _gnss_base := false
+var _differential_page := 0
 var _parallax_step := -1
 var _sidewalk_step := -1
 var _rmse_article := false
@@ -534,6 +548,7 @@ func _ready() -> void:
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
+	_panel.get_node("DifferentialExamples").pressed.connect(_advance_differential_example)
 	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
 	if get_tree().has_meta("drainage_practice_return"):
 		_language = int(bool(get_tree().get_meta("drainage_practice_return")))
@@ -584,6 +599,7 @@ func _toggle_related_article() -> void:
 		_present()
 	elif _topic == HELENA_TOPIC and not _helena_archive:
 		_gnss_base = not _gnss_base
+		_differential_page = 0
 		_present()
 	elif _topic == MENTOR_TOPIC:
 		_mentor_responses = not _mentor_responses
@@ -777,6 +793,11 @@ func _present() -> void:
 		title = base.title[gnss_locale]
 		example = base.example[gnss_locale]
 		explanation = "%s\n\n%s" % [base.unit_effect[gnss_locale], base.model_limit[gnss_locale]]
+		if _differential_page > 0:
+			var worked := _differential_example()
+			title = worked[0]
+			example = worked[1]
+			explanation = worked[2]
 	elif _topic == HELENA_TOPIC and _helena_archive:
 		var locale: String = NEWS_LANGUAGES[_language]
 		var catalog: Dictionary = HELENA_ARCHIVE.data
@@ -880,6 +901,9 @@ func _present() -> void:
 	var practice_button: Button = _panel.get_node("DrainagePractice")
 	practice_button.visible = _topic == PARALLAX_TOPIC
 	practice_button.text = "Praticar 12 bueiros em duas passagens" if _language == 1 else "Practice all 12 drains in two passes"
+	var differential: Button = _panel.get_node("DifferentialExamples")
+	differential.visible = gnss_reading
+	differential.text = DIFFERENTIAL_BUTTON[_language][_differential_page]
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
@@ -899,7 +923,7 @@ func _present() -> void:
 	elif _topic == HELENA_TOPIC:
 		related.text = GNSS_BASE_BUTTON[_language][int(_gnss_base)]
 		if _gnss_base:
-			_panel.get_node("Note").text = GNSS_BASE.data.shared_rule.notes[NEWS_LANGUAGES[_language]]
+			_panel.get_node("Note").text = DIFFERENTIAL_NOTE[_language] if _differential_page > 0 else GNSS_BASE.data.shared_rule.notes[NEWS_LANGUAGES[_language]]
 	elif _topic == TIMING_TOPIC:
 		related.text = DRIFT_BUTTON[_language][int(_drift_article)]
 		if _navigation_map_article:
@@ -1146,6 +1170,66 @@ func _rack_revision_text() -> Array[String]:
 		"Aos %d s, o suporte A tem braço de alavanca de %s m no eixo X do veículo, não no Leste do mapa." % [initial.effective_s, mount_a],
 		"A captura aos %d s mantém a revisão do suporte A. O suporte B não tem montagem aos %s s. A partir de %d s, o valor físico é %s m, mas a estimativa antiga é %s m. Aos %d s, a diferença de %s m não é o RMSE do levantamento." % [
 			first.sample_s, before_move, moved.effective_s, mount_b, estimate, later.sample_s, difference]]
+
+
+func _advance_differential_example() -> void:
+	if _topic != HELENA_TOPIC or not _gnss_base:
+		return
+	_differential_page = posmod(_differential_page + 1, 5)
+	_present()
+
+
+func _differential_example() -> Array[String]:
+	if _differential_page == 1:
+		var ordinary := DIFFERENTIAL.rental(DGNSS_RENTAL.data.rental_cases[0])
+		var calm49 := DIFFERENTIAL.rental(DGNSS_RENTAL.data.rental_cases[4])
+		var calm50 := DIFFERENTIAL.rental(DGNSS_RENTAL.data.rental_cases[5])
+		var c: Dictionary = DGNSS_RENTAL.data.correction_example
+		var delta := DIFFERENTIAL.base_correction(c.known_position_enu, c.measured_position_enu)
+		var east := _rack_number(delta[0], "%+.2f")
+		var north := _rack_number(delta[1], "%+.2f")
+		var up := _rack_number(delta[2], "%+.2f")
+		if _language == 0:
+			return ["DGNSS · base rental and recording",
+				"Normal fee: %d Coords. Optional Calm subsidy: balance 49 pays %d; balance 50 pays %d." % [ordinary.effective_fee_coords, calm49.effective_fee_coords, calm50.effective_fee_coords],
+				"Renting and recording require separate checks. Base openness 0.8 meets the minimum. Known minus measured ENU gives (%s, %s, %s) m; missing observations remain missing." % [east, north, up]]
+		return ["DGNSS · aluguel e registro da base",
+			"Preço normal: %d Coords. Subsídio opcional no modo Calmo: saldo 49 paga %d; saldo 50 paga %d." % [ordinary.effective_fee_coords, calm49.effective_fee_coords, calm50.effective_fee_coords],
+			"Aluguel e registro têm verificações distintas. Abertura de céu 0,8 atende ao mínimo. ENU conhecido menos medido dá (%s, %s, %s) m; observações ausentes continuam ausentes." % [east, north, up]]
+	if _differential_page == 2:
+		var mark: Dictionary = DGNSS_ROVER.data.prepared_mark
+		var gate := DIFFERENTIAL.rover_gate(mark, mark.mark_id, DGNSS_ROVER.data.cases[1])
+		var sigma := _rack_number(gate.residual_sigma_m, "%.2f")
+		if _language == 0:
+			return ["DGNSS · rover range and fallback",
+				"3 km East, 4 km North: %d m horizontal baseline; modeled residual sigma %s m." % [gate.baseline_m, sigma],
+				"Exactly 10 km is eligible; farther is not. A missing base correction prevents differential correction even inside range. The original observation is retained on fallback; local multipath remains."]
+		return ["DGNSS · alcance e retorno do rover",
+			"3 km Leste, 4 km Norte: linha de base horizontal de %d m; sigma residual modelado de %s m." % [gate.baseline_m, sigma],
+			"Exatamente 10 km é elegível; acima disso, não. Se falta correção da base, não há correção diferencial mesmo dentro do alcance. A observação original é preservada; o multipath local permanece."]
+	if _differential_page == 4:
+		var agree := DIFFERENTIAL.control_gate(PPK_CONTROL.data.cases[6])
+		var disagree := DIFFERENTIAL.control_gate(PPK_CONTROL.data.cases[5])
+		var a := _rack_number(agree.mahalanobis_distance, "%.3f")
+		var b := _rack_number(disagree.mahalanobis_distance, "%.3f")
+		if _language == 0:
+			return ["PPK · independent controls and checks",
+				"E/N covariance +0.8 m², unit variances: (2, 2, 0) m gives D %s; (2, −2, 0) m gives D %s." % [a, b],
+				"The second fails. Reject if any axis exceeds 3 sigma OR joint D exceeds 3.76. Independent CQ checkpoints never enter the adjustment."]
+		return ["PPK · controles e checagens independentes",
+			"Covariância E/N +0,8 m², variâncias unitárias: (2, 2, 0) m dá D %s; (2, −2, 0) m dá D %s." % [a, b],
+			"O segundo falha. Rejeita se qualquer eixo excede 3 sigmas OU D conjunto excede 3,76. Checkpoints independentes não entram no ajuste."]
+	var code: float = DIFFERENTIAL.ppk_sigma(PPK_PREFLIGHT.data.sigma_cases[0])
+	var phase: float = DIFFERENTIAL.ppk_sigma(PPK_PREFLIGHT.data.sigma_cases[1])
+	var code_text := _rack_number(code, "%.5f")
+	var phase_text := _rack_number(phase, "%.5f")
+	if _language == 0:
+		return ["PPK · log preflight and modeled sigma",
+			"At 5 km and openness 0.8: code sigma %s m; phase sigma %s m." % [code_text, phase_text],
+			"PPK needs a base log and at least one eligible matched epoch. The base log must cover the available rover span to within 2 s; longer logs are fine. Missing logs keep the original forward trajectory. These are model terms, not measured accuracy."]
+	return ["PPK · verificação do log e sigma modelado",
+		"A 5 km e abertura 0,8: sigma de código %s m; de fase %s m." % [code_text, phase_text],
+		"PPK requer log da base e ao menos uma época elegível com correção. O log da base deve cobrir o intervalo disponível do rover a até 2 s; logs mais longos servem. Sem log, mantém-se a trajetória original. São termos do modelo, não acurácia medida."]
 
 
 func _forecast_advance() -> void:
