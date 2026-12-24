@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://street/street.gd" id="1"]
 [ext_resource type="Script" path="res://street/walker.gd" id="2"]
@@ -10,6 +10,8 @@
 [ext_resource type="Script" path="res://street/vehicle_audio.gd" id="5"]
 
 [ext_resource type="Script" path="res://street/outer_blocks.gd" id="6"]
+
+[ext_resource type="Script" path="res://street/street_radio.gd" id="7"]
 
 [node name="SaoDatum" type="Node3D"]
 script = ExtResource("1")
@@ -58,3 +60,6 @@ script = ExtResource("5")
 
 [node name="OuterBlocks" type="Node3D" parent="."]
 script = ExtResource("6")
+
+[node name="StreetRadio" type="Node" parent="."]
+script = ExtResource("7")
