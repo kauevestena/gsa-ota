@@ -18,8 +18,8 @@ static var _samples: Dictionary = {}
 const STREET_SOLE_HEIGHT := 0.068
 const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
 const SAMPLE_BANK_RAW_SIZE := 136664
-const SAMPLE_BANK_PACKED_SIZE := 27273
-const SAMPLE_BANK_SHA256 := "c2dbc7c9c0ee5d7837ba3a16d3405cc4faabed29a3246b57350d4e0a65fe23b9"
+const SAMPLE_BANK_PACKED_SIZE := 27450
+const SAMPLE_BANK_SHA256 := "ba843694a2d1e132c16b3d04a34197e7e3b0fc4a71f7cac912e7b77537be7021"
 static var _sample_bank_checked := false
 static var _sample_bank: Array = []
 
@@ -77,7 +77,7 @@ static func _read_bank() -> Array:
 	return packet
 
 
-static func _build_arrays(style: int, side: float, sole_height: float) -> Array:
+static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true) -> Array:
 	var cut: Vector4 = CUTS[style]
 	var body := Color(PANELS[style])
 	var sole := Color(SOLES[style])
@@ -126,6 +126,19 @@ static func _build_arrays(style: int, side: float, sole_height: float) -> Array:
 					tint = tint.lerp(Color("#655347"), maxf(toe * 0.82, heel * 0.65))
 				elif ring == 6:
 					tint = tint.lerp(Color("#6a5847"), 0.66 + 0.10 * toe)
+			if style == 4 and runner_panels and ring >= 4 and ring <= 6:
+				# Low-top trainer: a rubber toe bumper, woven side quarters
+				# and darker heel counter. The sole and contact positions
+				# stay exact; this is color on the existing upper.
+				var toe := smoothstep(0.25, 0.88, -sin(angle))
+				var heel := smoothstep(0.30, 0.92, sin(angle))
+				var flank := smoothstep(0.40, 0.94, absf(cos(angle)))
+				if ring == 4:
+					tint = tint.lerp(Color("#35434b"), maxf(toe * 0.83, heel * 0.76))
+				elif ring == 5:
+					tint = tint.lerp(Color("#738891"), flank * 0.72).lerp(Color("#3e4b52"), heel * 0.82)
+				else:
+					tint = tint.lerp(Color("#657780"), flank * 0.55).lerp(Color("#36424b"), heel * 0.78)
 			tint_row.append(tint)
 		positions.append(point_row)
 		tangents.append(tangent_row)
