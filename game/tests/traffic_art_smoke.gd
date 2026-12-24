@@ -24,10 +24,12 @@ const HATCH_FRONT_GLASS_SEAL_TRIANGLES := 6 # Twelve rim faces replace six witho
 const HATCH_FRONT_WIPER_TRIANGLES := 12
 const HATCH_INTAKE_RIB_TRIANGLES := 8
 const HATCH_WHEEL_SEGMENTS := 12
+const SEDAN_WHEEL_SEGMENTS := 12
 const STOCK_WHEEL_SEGMENTS := 10
 const HATCH_WHEEL_TRIANGLES := 4 * (HATCH_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
+const SEDAN_WHEEL_TRIANGLES := 4 * (SEDAN_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
 const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES,
-	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES + SEDAN_EXHAUST_TRIANGLES]
+	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES + SEDAN_EXHAUST_TRIANGLES + SEDAN_WHEEL_TRIANGLES]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const DELIVERY_SLIDE_GUIDE_TRIANGLES := 8
@@ -1339,7 +1341,7 @@ func _verify_steel_hubs(body: MeshInstance3D, hatch: bool) -> bool:
 	if sectors.size() != 4:
 		return _fail("All four hub faces must stay on the original mesh.")
 	for count in sectors.values():
-		if count != 3 * (HATCH_WHEEL_SEGMENTS if hatch else STOCK_WHEEL_SEGMENTS):
+		if count != 3 * (HATCH_WHEEL_SEGMENTS if hatch else SEDAN_WHEEL_SEGMENTS):
 			return _fail("Each hub must keep its exact authored fan triangle count.")
 	print("GSA_OTA_COMPACT_STEEL_HUBS_PASS" if hatch else "GSA_OTA_SEDAN_STEEL_HUBS_PASS")
 	return true
@@ -2427,7 +2429,7 @@ func _verify_glass(body: MeshInstance3D, hatch: bool) -> bool:
 		if painted != 0 and painted != 3:
 			return _fail("A rim coordinate leaks onto a static body triangle")
 		rim_triangles += int(painted == 3)
-	if rim_triangles != 4 * (HATCH_WHEEL_SEGMENTS if hatch else STOCK_WHEEL_SEGMENTS):
+	if rim_triangles != 4 * (HATCH_WHEEL_SEGMENTS if hatch else SEDAN_WHEEL_SEGMENTS):
 		return _fail("Exactly four authored hub fans must map to the spinning stamp")
 	if glass_vertices < 24 or seen_panes.size() != 4:
 		return _fail("Windscreen, backlight and both side pane treatments must remain mapped")
