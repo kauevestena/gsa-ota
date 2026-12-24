@@ -40,17 +40,17 @@ static func mesh_pair(character: int, skin: Color) -> ArrayMesh:
 	return mesh
 
 
-static func _paired_arrays(character: int, skin: Color) -> Array:
+static func _paired_arrays(character: int, skin: Color, dock_pigment := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side: float in [-1.0, 1.0]:
-		_append_shell(builder, side, character, skin)
+		_append_shell(builder, side, character, skin, dock_pigment)
 	builder.generate_normals()
 	builder.index()
 	return builder.commit_to_arrays()
 
 
-static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color) -> void:
+static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color, dock_pigment := true) -> void:
 	var profile: Vector4 = PROFILES[character]
 	var rings: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
@@ -72,7 +72,17 @@ static func _append_shell(builder: SurfaceTool, side: float, character: int, ski
 			ring.append(Vector3(side * reach, 0.063 + height, center + depth))
 			var warmth := [0.0, 0.12, 0.19, 0.26][row] as float
 			var shade := [0.0, 0.01, 0.0, 0.14][row] as float
-			tint.append(skin.lerp(Color("#b77966"), warmth).darkened(shade * (1.0 - 0.65 * lobe)))
+			var color := skin.lerp(Color("#b77966"), warmth).darkened(shade * (1.0 - 0.65 * lobe))
+			if dock_pigment and character == 3:
+				# Exposed helix catches reflected light; the recessed concha
+				# stays darker. The inboard junction and lobe are unchanged.
+				if row == 2:
+					var upper := smoothstep(-0.009, 0.021, p.x)
+					color=color.lightened(0.095*upper*(1.0-lobe))
+				elif row == 3:
+					var bowl := smoothstep(-0.016,0.008,p.x)*(1.0-0.55*lobe)
+					color=color.darkened(0.13*bowl)
+			tint.append(color)
 		rings.append(ring)
 		tones.append(tint)
 
@@ -93,6 +103,8 @@ static func _append_shell(builder: SurfaceTool, side: float, character: int, ski
 		var outer: bool = row != 0
 		var center := Vector3(side * (0.074 if outer else 0.062), 0.063, -0.004 if outer else 0.002)
 		var color := skin.lerp(Color("#bc826c"), 0.32).darkened(0.19) if outer else skin
+		if outer and dock_pigment and character == 3:
+			color=color.darkened(0.085)
 		for i in OUTLINE.size():
 			var j := (i + 1) % OUTLINE.size()
 			builder.set_color(color)
