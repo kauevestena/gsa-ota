@@ -78,7 +78,7 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
     grep -Fxq 'GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3' "$work/title.log"
     grep -Fxq GSA_OTA_PACKAGED_VIADUCT_GRID_PASS "$work/title.log"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank --verify-parked-geometry-bank \
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank --verify-parked-geometry-bank --verify-vehicle-atlas-lazy \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
@@ -86,6 +86,7 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq 'GSA_OTA_HEADWEAR_BANK_ACTIVE 4 2 4' "$work/street.log"
     grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
     grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_BANK_LAZY_PASS 2' "$work/street.log"
+    grep -Fxq 'GSA_OTA_VEHICLE_ATLAS_PACKAGED_LAZY_PASS' "$work/street.log"
     # Measure a cold keyboard entry in a standalone native run without
     # enabling bank probes (their explicit regeneration would skew timing).
     timeout 20s ./gsa-ota.x86_64 --headless --fixed-fps 60 --resolution 960x540 -- --boot-street-smoke --measure-street-entry \
