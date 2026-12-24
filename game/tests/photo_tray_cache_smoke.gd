@@ -149,6 +149,18 @@ func _run() -> void:
 			or not _exact_page(desk, rows, Rect2i()):
 		_fail("Replaced bytes did not invalidate the old derived mask.")
 		return
+	# A stale declared checksum with replaced actual PNG bytes cannot
+	# satisfy the page-local mask proof, even after a cached draft.
+	var stale_checksum := original_masked.duplicate(true)
+	stale_checksum.png = rows[5].png
+	rows[0] = stale_checksum
+	_send(desk, KEY_RIGHT)
+	_send(desk, KEY_LEFT)
+	if textures.get_child(0).get_node("Caption").text.contains("MASK DRAFT") \
+			or desk._tray_thumbs.has(rows[0].metadata.capture_id) \
+			or not _exact_page(desk, rows, Rect2i()):
+		_fail("Actual PNG bytes must still be hashed on a new page.")
+		return
 	rows[0] = original_masked
 	_send(desk, KEY_RIGHT)
 	_send(desk, KEY_LEFT)
