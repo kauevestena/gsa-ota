@@ -95,6 +95,19 @@ func _run() -> void:
 	# End this stand-alone screenshot witness with an orderly scene
 	# teardown. The temporary mesh controls and live scene must be
 	# released while the rendering and glyph services are still alive.
+	# The game's three existing vehicle loops stop on scene exit. A
+	# fixed-fps screenshot witness can otherwise quit before the real
+	# audio mixer releases its playback references (Godot #76745).
+	# Observe weak references only: do not keep a playback alive ourselves.
+	var playbacks: Array[WeakRef] = []
+	for child in current_scene.get_node("VehicleAudio").get_children():
+		if child is AudioStreamPlayer and child.playing:
+			var playback: AudioStreamPlayback = child.get_stream_playback()
+			if playback != null:
+				playbacks.append(weakref(playback))
+	if not _census and playbacks.size() != 3:
+		_fail("Expected all three ordinary vehicle audio playbacks during the native route.")
+		return
 	stock = null
 	live = null
 	unload_current_scene()
@@ -103,9 +116,27 @@ func _run() -> void:
 	if current_scene != null:
 		_fail("Cargo witness did not release the Street scene.")
 		return
+	# Permit the real audio thread to finish and pump AudioServer updates;
+	# simulated fixed-fps frames alone do not guarantee a mixer cycle.
+	var deadline := Time.get_ticks_msec() + 2000
+	while _live_playbacks(playbacks) > 0 and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if _live_playbacks(playbacks) != 0:
+		_fail("Vehicle playback references survived the bounded audio drain.")
+		return
+	print("GSA_OTA_SURVEY_CARGO_AUDIO_DRAIN_PASS ", playbacks.size())
 	print("GSA_OTA_SURVEY_CARGO_TEARDOWN_PASS")
 	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_FRAMING_PASS 2" if _census else "GSA_OTA_SURVEY_CARGO_TIE_DOWN_NATIVE_PASS 2")
 	quit()
+
+func _live_playbacks(playbacks: Array[WeakRef]) -> int:
+	var remaining := 0
+	for playback in playbacks:
+		if playback.get_ref() != null:
+			remaining += 1
+	return remaining
+
 
 func _compare(body: MeshInstance3D,live: ArrayMesh,stock: ArrayMesh,camera: Camera3D,scoped: Array[Vector3],label: String)->bool:
 	var rect:=Rect2(camera.unproject_position(body.to_global(scoped[0])),Vector2.ZERO)
