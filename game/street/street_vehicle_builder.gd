@@ -41,6 +41,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		if delivery:
 			_delivery_rubber_guard(side)
 	if style == Style.SEDAN:
+		_sedan_exhaust()
 		_sedan_grille_louvers()
 	if taxi:
 		_taxi_lamp()
@@ -108,6 +109,25 @@ func _compact_exhaust() -> void:
 		var rim := Color("#86847a").lightened(0.13 * maxf(0.0, spoke.y))
 		_quad(CENTER + r0, CENTER + r1, bore + r1 * 0.69, bore + r0 * 0.69, rim, Vector3.BACK)
 		_triangle(bore, bore + r0 * 0.69, bore + r1 * 0.69, Color("#1a1c19"), Vector3.BACK)
+
+# The longer notchback has a narrower rolled steel outlet, recessed behind
+# the original bumper, sharing the opaque body batch.
+func _sedan_exhaust() -> void:
+	const CENTER := Vector3(-0.555, -0.216, 1.925)
+	const SEGMENTS := 6
+	var front := CENTER - Vector3.BACK * 0.112
+	var bore := CENTER - Vector3.BACK * 0.012
+	for i in SEGMENTS:
+		var a := TAU * float(i) / SEGMENTS
+		var b := TAU * float(i + 1) / SEGMENTS
+		var r0 := Vector3(cos(a) * 0.063, sin(a) * 0.041, 0.0)
+		var r1 := Vector3(cos(b) * 0.063, sin(b) * 0.041, 0.0)
+		var spoke := (r0 + r1).normalized()
+		var side := Color("#575b53").lightened(0.12 * maxf(0.0,spoke.y))
+		_quad(front+r0*0.79,front+r1*0.79,CENTER+r1,CENTER+r0,side,spoke)
+		var rim := Color("#92928a").lightened(0.12*maxf(0.0,spoke.y))
+		_quad(CENTER+r0,CENTER+r1,bore+r1*0.71,bore+r0*0.71,rim,Vector3.BACK)
+		_triangle(bore,bore+r0*0.71,bore+r1*0.71,Color("#1d211e"),Vector3.BACK)
 
 
 func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:

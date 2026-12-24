@@ -645,6 +645,9 @@ grep -Fxq "GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3" "$evidence/fleet-source-bank
 grep -Fxq 'GSA_OTA_FLEET_BANK_EXACT_PASS 5' "$evidence/fleet-source-bank-smoke.log"
 run compact-exhaust-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_exhaust_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_SCOPE_PASS 30' "$evidence/compact-exhaust-scope.log"
+run sedan-exhaust-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_exhaust_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SEDAN_EXHAUST_SCOPE_PASS 30 30' "$evidence/sedan-exhaust-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_EXHAUST_FRAMING_PASS 2' "$evidence/sedan-exhaust-framing.log"
 run compact-rear-flank-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_rear_flank_smoke.gd -- --census-only
 grep -Fq 'GSA_OTA_COMPACT_REAR_FLANK_SCOPE [12,12,' "$evidence/compact-rear-flank-framing.log"
