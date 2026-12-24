@@ -40,6 +40,7 @@ func make_pickup() -> StaticBody3D:
 				_wheel(side, axle, true)
 		_pickup_wipers()
 		_pickup_fuel_flap()
+		_pickup_plate_marks()
 		_surface.index()
 		_pickup_samples = _surface.commit_to_arrays()
 	var mesh := ArrayMesh.new()
@@ -562,6 +563,41 @@ func _pickup_ends() -> void:
 			PackedColorArray([lens_shade, lens_shade, lens_crest, lens_crest]), Vector3.FORWARD)
 		_flat_panel(side * 0.653, side * 0.693, 0.014, 0.108, -2.049, Color("#c28b52"), Vector3.FORWARD)
 		_pickup_rear_lenses(side)
+
+
+# Fictional São Datum fleet mark. Reuse the opaque body batch and the
+# exact original rear plate instead of adding a texture or a draw node.
+func _pickup_plate_marks() -> void:
+	var letters := [
+		["111","100","111","001","111"], # S
+		["110","101","101","101","110"], # D
+		["101","101","111","001","001"], # 4
+		["110","001","111","100","111"], # 2
+	]
+	const CELL_X := 0.0128
+	const CELL_Y := 0.0086
+	const START_X := -0.1024
+	const TOP_Y := 0.010
+	const DEPTH := 2.050
+	var ink := Color("#4b4e43")
+	for glyph in letters.size():
+		var x := START_X + glyph * CELL_X * 4.0 + (CELL_X if glyph >= 2 else 0.0)
+		for row in 5:
+			var bits: String = letters[glyph][row]
+			var column := 0
+			while column < 3:
+				if bits[column] != "1":
+					column += 1
+					continue
+				var first := column
+				while column < 3 and bits[column] == "1":
+					column += 1
+				_flat_panel(x + CELL_X * first, x + CELL_X * column,
+					TOP_Y - CELL_Y * (row + 1), TOP_Y - CELL_Y * row, DEPTH, ink, Vector3.BACK)
+	# Two dark steel fasteners remain within the stock plate face.
+	for side: float in [-1.0, 1.0]:
+		_flat_panel(side * 0.121 - 0.004, side * 0.121 + 0.004, 0.011, 0.017,
+			DEPTH, Color("#76786b"), Vector3.BACK)
 
 
 func _pickup_rear_lenses(side: float) -> void:

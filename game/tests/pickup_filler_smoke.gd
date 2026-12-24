@@ -7,6 +7,7 @@ const CORNERS := [Vector3(-0.869, 0.095, 0.456), Vector3(-0.869, 0.095, 0.664),
 const ROUTE := [[KEY_D,545], [KEY_W,190], [KEY_A,45], [KEY_NONE,150]]
 const ORIGINAL_TRIANGLES := 866
 const ADDED_TRIANGLES := 22
+const PLATE_TRIANGLES := 54
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _census := DisplayServer.get_name() == "headless"
 
@@ -106,17 +107,22 @@ func _scope(a: ArrayMesh, b: ArrayMesh) -> bool:
 	var y:=b.surface_get_arrays(0)
 	var xi: PackedInt32Array=x[Mesh.ARRAY_INDEX]
 	var yi: PackedInt32Array=y[Mesh.ARRAY_INDEX]
-	if xi.size()!=ORIGINAL_TRIANGLES*3 or yi.size()!=(ORIGINAL_TRIANGLES+ADDED_TRIANGLES)*3:
+	if xi.size()!=(ORIGINAL_TRIANGLES+PLATE_TRIANGLES)*3 or yi.size()!=(ORIGINAL_TRIANGLES+ADDED_TRIANGLES+PLATE_TRIANGLES)*3:
 		return false
-	for i in xi.size():
+	for i in ORIGINAL_TRIANGLES*3:
 		for attr in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
 			if x[attr][xi[i]]!=y[attr][yi[i]]:
 				return false
-	for i in range(xi.size(),yi.size()):
+	for i in range(ORIGINAL_TRIANGLES*3,(ORIGINAL_TRIANGLES+ADDED_TRIANGLES)*3):
 		var p: Vector3=y[Mesh.ARRAY_VERTEX][yi[i]]
 		var n: Vector3=y[Mesh.ARRAY_NORMAL][yi[i]]
 		if p.x < -0.8691 or p.x > -0.8672 or p.y < 0.0949 or p.y > 0.2231 or p.z < 0.4559 or p.z > 0.6641 or n.dot(Vector3.LEFT) <= 0.90:
 			return false
+	# The separate plate increment is identical in stock and live filler views.
+	for i in range(ORIGINAL_TRIANGLES*3,xi.size()):
+		for attr in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
+			if x[attr][xi[i]]!=y[attr][yi[i+ADDED_TRIANGLES*3]]:
+				return false
 	return true
 
 func _pixels() -> PackedByteArray:
