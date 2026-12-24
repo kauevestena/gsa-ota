@@ -55,10 +55,48 @@ func _run()->void:
 	RenderingServer.render_loop_enabled=true
 	if not reached or _views.size()!=2:
 		_fail("Need both ordinary chase-camera rear-lens views: "+str(_views));return
-	print("GSA_OTA_VAN_REAR_LENSES_FRAMING_PASS 2" if _framing else "GSA_OTA_VAN_REAR_LENSES_NATIVE_PASS 2")
-	unload_current_scene()
+	# Collect only weak references to the existing live audio streams.
+	# Fixed-FPS driving can otherwise quit before the real audio mixer
+	# releases the playback objects (same guard as the cargo witness).
+	var playbacks: Array[WeakRef] = []
+	for child in current_scene.get_node("VehicleAudio").get_children():
+		if child is AudioStreamPlayer and child.playing:
+			var playback: AudioStreamPlayback = child.get_stream_playback()
+			if playback != null:
+				playbacks.append(weakref(playback))
+	if not _framing and playbacks.size() != 3:
+		return _fail("Expected the three ordinary vehicle audio playbacks")
+	# The comparison is complete; stop and leave using ordinary controls.
+	sample = Callable()
+	_before = null
+	_after = null
+	old_atlas = null
+	_key(KEY_SPACE,true)
+	for i in 85:await physics_frame
+	_key(KEY_SPACE,false)
+	if absf(car.speed)>0.1:return _fail("Survey car did not stop before leaving")
+	var street_id:=current_scene.get_instance_id()
+	_key(KEY_ESCAPE,true)
+	await scene_changed
+	_key(KEY_ESCAPE,false)
+	if current_scene==null or current_scene.scene_file_path!="res://Title.tscn":
+		return _fail("Normal exit did not return to Title")
 	for i in 4:await process_frame
-	quit()
+	if is_instance_id_valid(street_id):return _fail("Street scene survived normal exit")
+	var deadline:=Time.get_ticks_msec()+2000
+	while _remaining_playbacks(playbacks)>0 and Time.get_ticks_msec()<deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if _remaining_playbacks(playbacks)!=0:return _fail("Vehicle playback references survived the bounded audio drain")
+	print("GSA_OTA_VAN_REAR_LENSES_AUDIO_DRAIN_PASS ",playbacks.size())
+	print("GSA_OTA_VAN_REAR_LENSES_FRAMING_PASS 2" if _framing else "GSA_OTA_VAN_REAR_LENSES_NATIVE_PASS 2")
+	quit.call_deferred()
+
+func _remaining_playbacks(playbacks:Array[WeakRef])->int:
+	var n:=0
+	for playback in playbacks:
+		if playback.get_ref()!=null:n+=1
+	return n
 
 func _scope()->bool:
 	if _before.get_aabb()!=_after.get_aabb() or _before.get_faces()!=_after.get_faces():return false
