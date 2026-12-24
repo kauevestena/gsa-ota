@@ -26,9 +26,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 761128
-const FLEET_BANK_PACKED_SIZE := 65272
-const FLEET_BANK_SHA256 := "fc0f437dff55da99ca57598185c6f6feefd45fa15362e5a8181bfc998a148854"
+const FLEET_BANK_RAW_SIZE := 771304
+const FLEET_BANK_PACKED_SIZE := 61976
+const FLEET_BANK_SHA256 := "d66cb965556e6cfb1bf222a8d64e25677861e5fe3c9b879dbaf9633b5aa2c7c4"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -743,7 +743,8 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 	var outward := Vector3.RIGHT * side
 	# A twelve-sided stock moving fleet rolling silhouette reads more circular at
 	# normal street distance while preserving its authored radial profile.
-	var segments := 12 if (sedan and _sedan_round_wheels()) or (delivery and _delivery_round_wheels()) else _wheel_segments(hatch, delivery)
+	var segments := 12 if (sedan and _sedan_round_wheels()) or (delivery and _delivery_round_wheels()) \
+		or (parked_wagon and _parked_wagon_round_wheels()) else _wheel_segments(hatch, delivery)
 	for i in segments:
 		var a := TAU * float(i) / float(segments)
 		var b := TAU * float(i + 1) / float(segments)
@@ -786,6 +787,10 @@ func _sedan_round_wheels() -> bool:
 
 
 func _delivery_round_wheels() -> bool:
+	return false
+
+
+func _parked_wagon_round_wheels() -> bool:
 	return false
 
 # A felt-gray tread edge feathered through sidewall toward the pressed-steel bead.

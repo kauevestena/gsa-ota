@@ -850,8 +850,8 @@ func _verify_wagon() -> bool:
 		if not found:
 			_fail("Wagon roof needs a pressed centre without moving its glass joins")
 			return false
-	if art.mesh.get_surface_count() != 1 or faces.size() != (844 + 28 + 4 + 8) * 3:
-		_fail("The wagon must retain one surface: its shell, 28 carrier faces, and twelve wiper faces (four rear, eight front)")
+	if art.mesh.get_surface_count() != 1 or faces.size() != (844 + 28 + 4 + 8 + 64) * 3:
+		_fail("The wagon must retain one surface: its shell, 28 carrier faces, twelve wiper faces and 64 extra wheel-sector faces")
 		return false
 	var roof_rear := -INF
 	for v in faces:

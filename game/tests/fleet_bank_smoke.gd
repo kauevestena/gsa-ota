@@ -533,7 +533,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
@@ -590,7 +590,7 @@ func _depot_wagon_rim(arrays: Array) -> bool:
 			if matched != 3 or centres != 1:
 				return false
 			count += 1
-	return count == 40
+	return count == 48
 
 
 func _exact_fresh_car(key: Array, expected: Array) -> bool:
