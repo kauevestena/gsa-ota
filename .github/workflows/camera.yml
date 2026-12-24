@@ -1064,15 +1064,35 @@ jobs:
           mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
           timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/van_rear_lens_smoke.gd 2>&1 | tee evidence/parked-van-lens-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/parked-van-lens-render.log; then
+            --fixed-fps 60 --verbose --path game --script res://tests/van_rear_lens_smoke.gd 2>&1 | tee evidence/parked-van-lens-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/parked-van-lens-render.log; then
             exit 1
           fi
           grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_SCOPE_PASS 24' evidence/parked-van-lens-render.log
           grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_NATIVE_PASS 2' evidence/parked-van-lens-render.log
+          grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_AUDIO_DRAIN_PASS 3' evidence/parked-van-lens-render.log
           for side in far near; do
             test -s "$GSA_OTA_STREET_CAPTURE/parked-van-lens-$side-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/parked-van-lens-$side-after.png"
+          done
+          reference="$GSA_OTA_STREET_CAPTURE"
+          for rep in 2 3; do
+            export XDG_DATA_HOME="$runtime/data-$rep" XDG_CONFIG_HOME="$runtime/config-$rep" XDG_CACHE_HOME="$runtime/cache-$rep"
+            export GSA_OTA_STREET_CAPTURE="$runtime/capture-$rep"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+            log="evidence/parked-van-lens-repeat-$rep.log"
+            timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+              --fixed-fps 60 --verbose --path game --script res://tests/van_rear_lens_smoke.gd 2>&1 | tee "$log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$log"; then exit 1; fi
+            grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_SCOPE_PASS 24' "$log"
+            grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_NATIVE_PASS 2' "$log"
+            grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_AUDIO_DRAIN_PASS 3' "$log"
+            for view in far near; do
+              for state in before after; do
+                cmp "$reference/parked-van-lens-$view-$state.png" "$GSA_OTA_STREET_CAPTURE/parked-van-lens-$view-$state.png"
+              done
+            done
           done
       - name: Compare the parked pickup bed rails from the walking and chase cameras
         env:
