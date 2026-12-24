@@ -628,6 +628,10 @@ run field-sleeve-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_SCOPE_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_FRAMING_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_AUDIO_DRAIN_PASS 0' "$evidence/field-sleeve-scope.log"
+run neck-art-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/neck_art_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_NECK_ART_CAST_SCOPE_PASS 6 864' "$evidence/neck-art-scope.log"
+grep -Fxq 'GSA_OTA_NECK_ART_SCOPE_PASS 144' "$evidence/neck-art-scope.log"
+grep -Fxq 'GSA_OTA_NECK_ART_FRAMING_PASS 2' "$evidence/neck-art-scope.log"
 grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"

@@ -2376,7 +2376,11 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var neckline := _sampled_cloth_form(_body, collar, planes[0])
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
-	var neck := _sampled_cloth_form(_body, complexion, planes[1])
+	# Only the neck uses these original baked skin multipliers. Keep the
+	# face and arm materials exactly as before, and the shared bind geometry.
+	var neck_skin := complexion.duplicate() as StandardMaterial3D
+	neck_skin.vertex_color_use_as_albedo = true
+	var neck := _sampled_cloth_form(_body, neck_skin, planes[1])
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 
 
@@ -2448,6 +2452,7 @@ func _neck_bind_arrays(width: float, pivot: Vector3, head_size: Vector3,
 	corner_indices.fill(-1)
 	var mesh_points := PackedVector3Array()
 	var mesh_normals := PackedVector3Array()
+	var mesh_colors := PackedColorArray()
 	var mesh_bones := PackedInt32Array()
 	var mesh_weights := PackedFloat32Array()
 	var mesh_indices := PackedInt32Array()
@@ -2467,6 +2472,14 @@ func _neck_bind_arrays(width: float, pivot: Vector3, head_size: Vector3,
 					corner_indices[i] = mesh_points.size()
 					mesh_points.append(neck_points[i])
 					mesh_normals.append(normals[i])
+					# A subdued collar-contact shadow and the two lateral
+					# muscle hollows fade completely at the face join.
+					# No painted seam at the rotating head or geometry change.
+					var angle := TAU * float(step) / Face.SEGMENTS
+					var collar_shadow: float = [0.22, 0.19, 0.17, 0.09, 0.025, 0.0][level]
+					var side_hollow: float = absf(sin(2.0 * angle)) * [0.0, 0.025, 0.045, 0.055, 0.022, 0.0][level]
+					var shade: float = 1.0 - collar_shadow - side_hollow
+					mesh_colors.append(Color(shade, shade, shade, 1.0))
 					mesh_bones.append_array(bones)
 					mesh_weights.append_array(weights[level])
 				mesh_indices.append(corner_indices[i])
@@ -2474,6 +2487,7 @@ func _neck_bind_arrays(width: float, pivot: Vector3, head_size: Vector3,
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = mesh_points
 	arrays[Mesh.ARRAY_NORMAL] = mesh_normals
+	arrays[Mesh.ARRAY_COLOR] = mesh_colors
 	arrays[Mesh.ARRAY_BONES] = mesh_bones
 	arrays[Mesh.ARRAY_WEIGHTS] = mesh_weights
 	arrays[Mesh.ARRAY_INDEX] = mesh_indices
