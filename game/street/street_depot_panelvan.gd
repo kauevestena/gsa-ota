@@ -322,5 +322,15 @@ func _van_ends() -> void:
 			PackedColorArray([low, low, high, high]), Vector3.FORWARD)
 		# Period upright lenses sit against the sealed cargo doors.
 		# Keep the original opaque batch and both flat lens faces.
-		_rear_door_strip(side * 0.605, side * 0.704, 0.272, 0.465, Color("#a84132"))
-		_rear_door_strip(side * 0.605, side * 0.704, 0.472, 0.523, Color("#be8a4f"))
+		_rear_lens_tone(side)
+
+
+func _rear_lens_tone(side: float) -> void:
+	# The original unlit lenses are molded plastic: dark lower glass,
+	# softly lit upper reflector edges. Keep the existing shapes and UVs.
+	_tinted_quad([_door_at(side * 0.605, 0.272), _door_at(side * 0.704, 0.272),
+		_door_at(side * 0.704, 0.465), _door_at(side * 0.605, 0.465)],
+		PackedColorArray([Color("#773c31"), Color("#773c31"), Color("#c05c4a"), Color("#c05c4a")]), Vector3.BACK)
+	_tinted_quad([_door_at(side * 0.605, 0.472), _door_at(side * 0.704, 0.472),
+		_door_at(side * 0.704, 0.523), _door_at(side * 0.605, 0.523)],
+		PackedColorArray([Color("#95663c"), Color("#95663c"), Color("#d7aa65"), Color("#d7aa65")]), Vector3.BACK)
