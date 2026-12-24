@@ -74,7 +74,7 @@ func _initialize() -> void:
 	if not _delivery_tire_shoulder(rows[van]):
 		_fail("The three shoulder tones must stay on the original four tires")
 		return
-	print("GSA_OTA_DELIVERY_TIRE_SHOULDER_PASS 120")
+	print("GSA_OTA_DELIVERY_TIRE_SHOULDER_PASS 144")
 
 	var sedan_paint := Color("#667782")
 	var sedan := [Art.Style.SEDAN, sedan_paint, false]
@@ -649,7 +649,7 @@ func _delivery_tire_shoulder(data: Array) -> bool:
 	var positions := {}
 	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
-	var bands := {Color("#464941"): 0, Color("#2b302c"): 0, Color("#292b26"): 0}
+	var bands := {Color("#464941"): {}, Color("#2b302c"): {}, Color("#292b26"): {}}
 	for i in vertices.size():
 		var paint := colors[i]
 		if not bands.has(paint):
@@ -658,7 +658,7 @@ func _delivery_tire_shoulder(data: Array) -> bool:
 		var axle_expected: float = {Color("#464941"): 0.892, Color("#2b302c"): 0.932, Color("#292b26"): 0.941}[paint]
 		if not is_equal_approx(absf(vertex.x), axle_expected):
 			return false
-		bands[paint] += 1
+		bands[paint][vertex] = true
 		positions[vertex] = true
-	return positions.size() == 120 and bands[Color("#464941")] > 0 \
-		and bands[Color("#2b302c")] > 0 and bands[Color("#292b26")] > 0
+	return positions.size() == 144 and bands[Color("#464941")].size() == 48 \
+		and bands[Color("#2b302c")].size() == 48 and bands[Color("#292b26")].size() == 48
