@@ -94,6 +94,17 @@ func scope() -> bool:
 			model.free()
 			return false
 		var mat := neck.material_override as StandardMaterial3D
+		# The existing plain forearm meshes are white (or have no color attribute).
+		# Dock gloves already use their own colored material; leave them separate.
+		for arm: MeshInstance3D in model.find_children("ForearmAndHand", "MeshInstance3D", true, false):
+			if arm.material_override != mat:
+				continue
+			var arm_colors: Variant = arm.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+			if arm_colors != null:
+				for color: Color in arm_colors:
+					if color != Color.WHITE:
+						model.free()
+						return false
 		var arr := neck.mesh.surface_get_arrays(0)
 		var colors: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 		var points: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]

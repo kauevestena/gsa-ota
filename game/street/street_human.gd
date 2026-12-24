@@ -281,6 +281,8 @@ func _ready() -> void:
 	shoes.vertex_color_is_srgb = true
 	shoes.resource_name = Footwear.LABELS[shoe_style]
 	var complexion := _material(skin)
+	# Forearm samples use default white vertex modulation; the neck adds its own colors.
+	complexion.vertex_color_use_as_albedo = true
 	var hair_mat := _material(hair)
 	var collar := _material(cloth_tone.lightened(0.052))
 	var profile: Vector4 = BODY_PROFILES[0 if surveyor else variant % 5 + 1]
@@ -2376,11 +2378,9 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var neckline := _sampled_cloth_form(_body, collar, planes[0])
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
-	# Only the neck uses these original baked skin multipliers. Keep the
-	# face and arm materials exactly as before, and the shared bind geometry.
-	var neck_skin := complexion.duplicate() as StandardMaterial3D
-	neck_skin.vertex_color_use_as_albedo = true
-	var neck := _sampled_cloth_form(_body, neck_skin, planes[1])
+	# Reuse the original skin material RID; the neck alone has nonwhite
+	# vertex colors here. No extra material changes the ordering of overlapping meshes.
+	var neck := _sampled_cloth_form(_body, complexion, planes[1])
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 
 
