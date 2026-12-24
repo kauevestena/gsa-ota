@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/linux-playtest.yml'
+      - '.github/workflows/camera.yml'
       - 'game/export_presets.cfg'
       - 'game/project.godot'
       - 'game/Title.tscn'
@@ -49,6 +50,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/linux-playtest.yml'
+      - '.github/workflows/camera.yml'
       - 'game/export_presets.cfg'
       - 'game/project.godot'
       - 'game/Title.tscn'
