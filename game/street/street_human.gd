@@ -252,7 +252,11 @@ func _ready() -> void:
 	var cloth := _material(cloth_tone)
 	var track := not surveyor and top_style == 3
 	var workwear := not surveyor and top_style == 2
-	if track or workwear:
+	if surveyor:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.field_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif track or workwear:
 		cloth.albedo_color = Color.WHITE
 		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone) if track else Wardrobe.dock_sleeve_texture(cloth_tone)
 		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

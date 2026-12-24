@@ -24,6 +24,8 @@ func _initialize() -> void:
 	colors[["track", track]] = Wardrobe._paint_track_sleeve(track).get_data()
 	var coat := Color("#795445")
 	colors[["coat", coat]] = Wardrobe._paint_coat_sleeve(coat).get_data()
+	var field_sleeve := Wardrobe.cloth_tone(Color.WHITE, 0, true)
+	colors[["field", field_sleeve]] = Wardrobe._paint_field_sleeve(field_sleeve).get_data()
 	var raw := var_to_bytes(colors)
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
 	var file := FileAccess.open(args[0], FileAccess.WRITE)

@@ -7,7 +7,7 @@ const CORRUPT := "user://walkwear-bank-corrupt.zst"
 
 func _initialize() -> void:
 	var rows := Wardrobe._read_walkwear(Wardrobe.WALKWEAR_PATH)
-	if rows.size() != 9 or not Wardrobe._read_walkwear(MISSING).is_empty():
+	if rows.size() != 10 or not Wardrobe._read_walkwear(MISSING).is_empty():
 		_fail("Incorrect walkwear bank inventory or missing-file response")
 		return
 	var data := FileAccess.get_file_as_bytes(Wardrobe.WALKWEAR_PATH)
@@ -62,10 +62,19 @@ func _initialize() -> void:
 				_fail("The coat must keep a muted worn bend and a separate turned cuff")
 				return
 			print("GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS")
+		if key[0] == "field":
+			var cuff := expected.get_pixel(24, 45).get_luminance()
+			var lip := expected.get_pixel(24, 43).get_luminance()
+			var crease := expected.get_pixel(5, 37).get_luminance()
+			var ridge := expected.get_pixel(5, 32).get_luminance()
+			if cuff - lip < 0.12 or ridge - crease < 0.09:
+				_fail("Field sleeve needs a folded cuff and local compression ridge")
+				return
+			print("GSA_OTA_FIELD_SLEEVE_FABRIC_PASS")
 		if expected.get_data() != rows[key] or not _exact(key, expected) or Wardrobe._walkwear.has(key):
 			_fail("Walkwear image, mip chain, cache identity or consumption differed")
 			return
-	var custom := [["coat", Color("#775145")], ["dock", Color("#714235")], ["track", Color("#644886")],
+	var custom := [["field", Color("#5e6343")], ["coat", Color("#775145")], ["dock", Color("#714235")], ["track", Color("#644886")],
 		["trousers", Color("#524678"), 3, false, Color("#996752")],
 		["trousers", Color("#524678"), 3, false, Color.TRANSPARENT]]
 	# Same palette but different shorts treatment must remain distinct.
@@ -77,13 +86,15 @@ func _initialize() -> void:
 	Wardrobe._dock_sleeves.clear()
 	Wardrobe._track_sleeves.clear()
 	Wardrobe._coat_sleeves.clear()
+	Wardrobe._field_sleeves.clear()
 	Wardrobe._walkwear = Wardrobe._read_walkwear(MISSING)
 	Wardrobe._walkwear_checked = true
 	for key in rows:
 		if not _exact(key, _paint(key)):
 			_fail("Absent bank changed an original swatch")
 			return
-	print("GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9")
+	print("GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9") # All nine historical entries were checked above.
+	print("GSA_OTA_FIELD_SLEEVE_BANK_EXACT_PASS 10")
 	quit()
 
 
@@ -125,6 +136,7 @@ func _paint(key: Array) -> Image:
 		"dock": return Wardrobe._paint_dock_sleeve(key[1])
 		"track": return Wardrobe._paint_track_sleeve(key[1])
 		"coat": return Wardrobe._paint_coat_sleeve(key[1])
+		"field": return Wardrobe._paint_field_sleeve(key[1])
 		_: return Wardrobe._paint_trousers(key[1], key[2], key[3], key[4])
 
 
@@ -133,6 +145,7 @@ func _texture(key: Array) -> ImageTexture:
 		"dock": return Wardrobe.dock_sleeve_texture(key[1])
 		"track": return Wardrobe.track_sleeve_texture(key[1])
 		"coat": return Wardrobe.coat_sleeve_texture(key[1])
+		"field": return Wardrobe.field_sleeve_texture(key[1])
 		_: return Wardrobe.trouser_texture(key[1], key[2], key[3], key[4])
 
 
@@ -147,3 +160,4 @@ func _exact(key: Array, expected: Image) -> bool:
 func _fail(reason: String) -> void:
 	push_error(reason)
 	quit(1)
+

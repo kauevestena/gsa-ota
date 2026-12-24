@@ -864,3 +864,28 @@ static func _chore_patch_pocket(img: Image, x: int, canvas: Color,
 				tone = tone.lerp(seam, 0.40 * float(row - 10))
 			img.set_pixel(x + col, 45 + row, tone)
 
+
+
+# Olive twill on the surveyor's original rolled sleeve: a narrow turned
+# cuff, a tapered rearward elbow fold and a faint longitudinal seam.
+static func _paint_field_sleeve(base: Color) -> Image:
+	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
+	for y in 48:
+		for x in 48:
+			var seam := float(mini(x, 47 - x))
+			var grain := float((x * 17 + y * 11 + x * y) % 11 - 5) * 0.002
+			var wrap := TAU * float(x) / 48.0
+			var fold_center := 30.0 + 3.0 * cos(wrap)
+			var across := 1.0 - smoothstep(7.0, 21.0, seam)
+			var ridge := (1.0 - smoothstep(1.0, 5.5, absf(float(y) - fold_center))) * across
+			var hollow := (1.0 - smoothstep(0.5, 3.0, absf(float(y) - fold_center - 4.5))) * across
+			var tone := base.lightened(0.13 * ridge).darkened(0.16 * hollow)
+			var sewn := (1.0 - smoothstep(0.0, 2.4, seam)) * (1.0 - smoothstep(36.0, 42.0, y))
+			tone = tone.darkened(0.15 * sewn)
+			if y == 43 or y == 47:
+				tone = base.darkened(0.22)
+			elif y >= 44:
+				tone = base.lightened(0.14)
+			img.set_pixel(x, y, tone.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
+	img.generate_mipmaps()
+	return img
