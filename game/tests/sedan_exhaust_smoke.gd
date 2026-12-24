@@ -46,8 +46,16 @@ func _run()->void:
 		for i in 4:await process_frame
 		if not _census:await RenderingServer.frame_post_draw
 	if not hit.sun or not hit.shade:return _fail("Need both true-sun and true-shade ordinary views")
+	# Release the test-owned mesh references and let rendering callbacks unwind
+	# before requesting shutdown. In native mode the last await above resumes
+	# inside frame_post_draw; quitting there can leave pending frame objects.
+	stock = null
+	current = null
+	bank.clear()
+	for i in 8:
+		await process_frame
 	print("GSA_OTA_SEDAN_EXHAUST_FRAMING_PASS 2" if _census else "GSA_OTA_SEDAN_EXHAUST_NATIVE_PASS 2")
-	quit()
+	quit.call_deferred()
 
 func _capture_outlet(route:Array,stock:ArrayMesh,wanted:ArrayMesh,hit:Dictionary)->bool:
 	change_scene_to_file("res://Title.tscn");await scene_changed
