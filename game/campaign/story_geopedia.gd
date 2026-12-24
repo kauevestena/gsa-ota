@@ -6,6 +6,9 @@ const Rain = preload("res://science/drainage_rain_onset.gd")
 const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const COVERAGE_TOPIC := 3
 const OVERLAP_TOPIC := 4
+const RIG_OVERLAP_REFERENCE = preload("res://campaign/original_camera_rig_overlap_summary.json")
+const RIG_OVERLAP_TOGGLE := [["Read original rig overlap examples", "Return to frame overlap"], ["Ler exemplos originais de sobreposição", "Voltar à sobreposição"]]
+const RIG_OVERLAP_NOTE := ["Prepared diagnostic only. Missing is not measured zero; the original summary is not mission acceptance.", "Somente diagnóstico preparado. Ausente não é zero medido; o resumo original não aprova missão."]
 const ENTRY_RIG_REFERENCE = preload("res://campaign/original_entry_platform_camera_rigs.json")
 const ENTRY_RIG_TOGGLE := [["Read original entry camera rigs", "Return to frame overlap"], ["Ler configurações originais das câmeras", "Voltar à sobreposição"]]
 const ENTRY_RIG_NOTE := ["Reference only. It does not install equipment, capture photos, consume storage or approve a survey.", "Somente consulta. Não instala equipamento, captura fotos, consome armazenamento nem aprova levantamento."]
@@ -528,6 +531,7 @@ var _drift_article := false
 var _navigation_map_article := false
 var _navigation_start_article := false
 var _entry_rig_article := false
+var _rig_overlap_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _dmi_article := false
@@ -561,6 +565,7 @@ func _ready() -> void:
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
+	_panel.get_node("RigOverlapDiagnostic").pressed.connect(_toggle_rig_overlap)
 	_panel.get_node("Navigation/DifferentialExamples").pressed.connect(_advance_differential_example)
 	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
 	if get_tree().has_meta("drainage_practice_return"):
@@ -583,6 +588,13 @@ func _move(step: int) -> void:
 
 func _toggle_language() -> void:
 	_language = 1 - _language
+	_present()
+
+
+func _toggle_rig_overlap() -> void:
+	if _topic != OVERLAP_TOPIC or _entry_rig_article:
+		return
+	_rig_overlap_article = not _rig_overlap_article
 	_present()
 
 
@@ -653,7 +665,7 @@ func _present() -> void:
 	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
 	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
 		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) \
-		or (_topic == RAIN_TOPIC and _hist02_briefing) or (_topic == OVERLAP_TOPIC and _entry_rig_article)
+		or (_topic == RAIN_TOPIC and _hist02_briefing) or (_topic == OVERLAP_TOPIC and (_entry_rig_article or _rig_overlap_article))
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
@@ -855,6 +867,24 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == OVERLAP_TOPIC and _rig_overlap_article:
+		var rows: Array = RIG_OVERLAP_REFERENCE.data.cases
+		var good: Dictionary = rows[0]
+		var bad: Dictionary = rows[1]
+		var missing: Dictionary = rows[2]
+		var zero: Dictionary = rows[5]
+		var percent := func(value: float) -> int: return roundi(value * 100.0)
+		var numbers := [percent.call(good.expected_pair_overlap[0]), percent.call(good.expected_pair_overlap[1]),
+			percent.call(good.expected_original_mean), percent.call(bad.expected_pair_overlap[0]),
+			percent.call(bad.expected_pair_overlap[1]), percent.call(bad.expected_original_mean)]
+		if _language == 0:
+			title = "Original Rig Overlap Diagnostic"
+			example = "Pairs %d%% / %d%%: mean %d%%, passes.\nPairs %d%% / %d%%: mean %d%%, fails; one pair is below 60%%." % numbers
+			explanation = "%d%% / missing: mean %d%%, original summary passes but evidence is incomplete. Two missing pairs or one sample give no measurable pair; disjoint geometry measures %d%%. All three fail the original summary." % [percent.call(missing.expected_pair_overlap[0]), percent.call(missing.expected_original_mean), percent.call(zero.expected_pair_overlap[0])]
+		else:
+			title = "Diagnóstico Original de Sobreposição"
+			example = "Pares %d%% / %d%%: média %d%%, passa.\nPares %d%% / %d%%: média %d%%, falha; um par está abaixo de 60%%." % numbers
+			explanation = "%d%% / ausente: média %d%%, resumo original passa, mas a evidência é incompleta. Dois pares ausentes ou uma amostra não dão par mensurável; geometrias disjuntas medem %d%%. Os três falham no resumo original." % [percent.call(missing.expected_pair_overlap[0]), percent.call(missing.expected_original_mean), percent.call(zero.expected_pair_overlap[0])]
 	elif _topic == OVERLAP_TOPIC and _entry_rig_article:
 		var reference: Dictionary = ENTRY_RIG_REFERENCE.data
 		var modes: Array = reference.cases
@@ -952,8 +982,13 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
+	var diagnostic: Button = _panel.get_node("RigOverlapDiagnostic")
+	diagnostic.visible = _topic == OVERLAP_TOPIC and not _entry_rig_article
+	diagnostic.text = RIG_OVERLAP_TOGGLE[_language][int(_rig_overlap_article)]
 	if _topic == OVERLAP_TOPIC:
-		related.show()
+		related.visible = not _rig_overlap_article
+		if _rig_overlap_article:
+			_panel.get_node("Note").text = RIG_OVERLAP_NOTE[_language]
 		related.text = ENTRY_RIG_TOGGLE[_language][int(_entry_rig_article)]
 		if _entry_rig_article:
 			_panel.get_node("Note").text = ENTRY_RIG_NOTE[_language]

@@ -280,7 +280,7 @@ func _run() -> void:
 			return
 		for topic in 4:
 			await _key(KEY_ENTER)
-		if not await _check_entry_rig(panel, files, dirs):
+		if not await _check_entry_rig(panel, files, dirs) or not await _check_rig_overlap(panel, files, dirs):
 			return
 		await _key(KEY_ESCAPE)
 		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
@@ -547,7 +547,7 @@ func _run() -> void:
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
 			"Missing geometry is not zero overlap", "required strips only"):
 		return
-	if not await _check_entry_rig(panel, files, dirs):
+	if not await _check_entry_rig(panel, files, dirs) or not await _check_rig_overlap(panel, files, dirs):
 		return
 	if not await _focus_by_keyboard("Next"):
 		return
@@ -1307,6 +1307,68 @@ func _check_entry_rig(panel: Node, files: PackedStringArray, dirs: PackedStringA
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint"):
 		return false
 	print("GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2")
+	return true
+
+
+func _check_rig_overlap(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	if FileAccess.get_sha256("res://campaign/original_camera_rig_overlap_summary.json") != "4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9":
+		return _fail("Original rig diagnostic fixture differs from pinned gsa-spec #269")
+	var fixture: Dictionary = preload("res://campaign/original_camera_rig_overlap_summary.json").data
+	if fixture.scope != "original_diagnostic_summary_not_mission_gate" or fixture.cases.size() != 6:
+		return _fail("Original rig diagnostic scope changed")
+	for row: Dictionary in fixture.cases:
+		var footprints: Array = row.footprints_enu_m
+		var measured := 0
+		var absent := 0
+		var sum := 0.0
+		var passes := true
+		for i in range(1, footprints.size()):
+			var a = footprints[i-1]
+			var b = footprints[i]
+			if a == null or b == null:
+				absent += 1
+				if row.expected_pair_overlap[i-1] != null:
+					return _fail("Missing pair must not become measured zero")
+				continue
+			var area := maxf(0.0, minf(a[2], b[2]) - maxf(a[0], b[0])) * maxf(0.0, minf(a[3], b[3]) - maxf(a[1], b[1]))
+			var denom := maxf((a[2]-a[0])*(a[3]-a[1]), (b[2]-b[0])*(b[3]-b[1]))
+			var overlap := area / denom
+			if not is_equal_approx(overlap, row.expected_pair_overlap[i-1]):
+				return _fail("Original prepared pair overlap changed")
+			measured += 1
+			sum += overlap
+			passes = passes and overlap >= fixture.minimum_overlap
+		if not is_equal_approx(sum / measured if measured > 0 else 0.0, row.expected_original_mean) \
+				or (measured > 0 and passes) != row.expected_original_summary_pass or absent != row.expected_missing_pair_count:
+			return _fail("Original per-sensor diagnostic changed")
+	if not await _focus_by_keyboard("RigOverlapDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	for pt: bool in [false, true]:
+		if not await _check(panel, "Diagnóstico Original de Sobreposição" if pt else "Original Rig Overlap Diagnostic",
+				"90% / 60%", "90% / 50%", "90% / ausente" if pt else "90% / missing", "0%"):
+			return false
+		var examples: String = panel.get_node("Example").text
+		var explanation: String = panel.get_node("Explanation").text
+		if not examples.contains("média 75%, passa" if pt else "mean 75%, passes") \
+				or not examples.contains("média 70%, falha" if pt else "mean 70%, fails") \
+				or not explanation.contains("evidência é incompleta" if pt else "evidence is incomplete"):
+			return _fail("The diagnostic must distinguish mean, pair failure and incomplete evidence")
+		if (not panel.get_node("Note").text.contains("não aprova missão" if pt else "not mission acceptance")
+				or panel.get_node("RelatedArticle").visible or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible
+				or panel.get_node("Heading").text != "Geopédia · 5/27"
+				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("RigOverlapDiagnostic").get_global_rect())
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://")):
+			return _fail("Overlap diagnostic changed state or exceeded viewport")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RigOverlapDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint"):
+		return false
+	print("GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2")
 	return true
 
 
