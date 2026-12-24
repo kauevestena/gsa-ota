@@ -18,8 +18,8 @@ var _decode_memo := Store.GalleryDecodeMemo.new()
 var _batch := 0
 var _photo := 0
 var _records: Array = []
-# The visible image and at most two already viewed originals share one
-# verified Office copy; the draft preview always masks a duplicate.
+# Retain only the currently displayed verified image in Recon; Office
+# additionally has its existing two-entry revisit cache. Mask a detached copy.
 var _visible_pixels: Image
 var _raw_revisits: Dictionary[String, Dictionary] = {}
 var _raw_recent: Array[String] = []
@@ -502,8 +502,9 @@ func _show_photo(index: int, verified_pixels: Image = null) -> void:
 		_update_selection()
 		return
 	$Image.texture = image.texture
-	if _from_office:
-		_visible_pixels = image.pixels
+	# The displayed texture was just made from these verified source pixels.
+	# Keep one source image for RGB and temporary masking in either view.
+	_visible_pixels = image.pixels
 	var metadata: Dictionary = entry.metadata
 	$Batch.text = "Copy %02d · %s · photo %d / %d" % [_slots[_batch], _digest.left(10), index + 1, _records.size()]
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))
@@ -630,7 +631,7 @@ func _show_rgb() -> void:
 			_rgb_recent.append(key)
 			_cached_rgb = cached.measurement
 		else:
-			# The Office already holds the current verified raw image for
+			# The gallery already holds the current verified raw image for
 			# previews. Reading its bytes does not alter it or use a mask draft.
 			var pixels := _visible_pixels
 			if pixels == null:
