@@ -3094,6 +3094,13 @@ static func _hair_map(style: int) -> ImageTexture:
 		var texture := ImageTexture.create_from_image(baked)
 		_hair_maps[style] = texture
 		return texture
+	var paint := _paint_hair_map(style)
+	var texture := ImageTexture.create_from_image(paint)
+	_hair_maps[style] = texture
+	return texture
+
+
+static func _paint_hair_map(style: int, close_crop_finish := true) -> Image:
 	# Original directional paint, one 64×32 shared map per cut. Integer
 	# angular frequencies wrap; the tiny crown tip fades to a single tone.
 	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)
@@ -3120,12 +3127,21 @@ static func _hair_map(style: int) -> ImageTexture:
 				4: # Gathered toward the tie at the back.
 					var gathered := theta + (0.45 - 0.38 * v) * sin(theta - PI * 0.5)
 					grain = 0.076 * cos(9.0 * gathered - 3.0 * v) 						+ 0.037 * cos(16.0 * gathered + 1.0)
+			if style == 3 and close_crop_finish:
+				# Keep the exact fitted hairline and silhouette. A soft
+				# clipper fade at the temples/nape contrasts the short,
+				# slightly darker crown instead of reading as one cap.
+				var temple := smoothstep(0.22,0.92,absf(cos(theta)))
+				var nape := smoothstep(0.15,0.92,sin(theta))
+				var lower := 1.0 - smoothstep(0.06,0.46,v)
+				var crown := smoothstep(0.30,0.68,v)
+				grain += lower * (0.15 * temple + 0.065 * nape)
+				grain -= crown * 0.075
+				grain += 0.045 * sin(12.0*theta + 14.0*v) * smoothstep(0.12,0.50,v)
 			var value := 0.82 + fade * (grain + 0.032 * cos(2.0 * theta - 3.0 * v) + 0.022 * cos(31.0 * theta + 9.0 * v))
 			paint.set_pixel(x, y, Color(value, value, value))
 	paint.generate_mipmaps()
-	var texture := ImageTexture.create_from_image(paint)
-	_hair_maps[style] = texture
-	return texture
+	return paint
 
 
 func _crop_vertex(height: float, theta: float, row: int, scalp_bands: Dictionary[int, PackedVector3Array]) -> Vector3:
