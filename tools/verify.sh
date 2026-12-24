@@ -40,6 +40,9 @@ grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
 run survey-later-panels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_later_panels_smoke.gd
 grep -Fxq 'GSA_OTA_LATER_PANEL_EXACT_PASS 6' "$evidence/survey-later-panels.log"
 
+run street-radio.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_radio_smoke.gd
+grep -Fxq GSA_OTA_STREET_RADIO_PASS "$evidence/street-radio.log"
+
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_CAMPAIGN_PREMISE_PASS "$evidence/story-briefing.log"

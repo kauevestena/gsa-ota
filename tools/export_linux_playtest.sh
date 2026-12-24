@@ -56,7 +56,9 @@ Open a terminal here and run ./gsa-ota.x86_64. No Godot or GTA installation is r
 Choose Explore the Depot Quarter. Use WASD to jog or drive; hold Shift to walk. Press E
 to enter or exit the survey car at a stop, Space to brake, and Esc to return. Hold R to look behind the
 car. In the car, F starts or resumes the survey, C captures, Q checks quality, and
-Enter delivers.
+Enter delivers. Press J to cycle the three original local radio stations or Radio Off;
+[ and ] adjust music volume. Radio is silent unless appropriately licensed Ogg Vorbis
+recordings are supplied locally; no music is included. See the repository README for filenames.
 
 Choose Gimbalina’s Park Sprint for a separate bicycle practice.
 W/S pedal or reverse, A/D steer, Space brakes, R retries, and Esc returns to Title.
