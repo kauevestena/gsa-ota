@@ -463,6 +463,8 @@ grep -Fxq 'GSA_OTA_HIST01_OFFICE_RETAKE_RAW_SCOPE_PASS 3' "$evidence/hist-01-ret
 mkdir -p "$runtime/recon-visible/data" "$runtime/recon-visible/config" "$runtime/recon-visible/cache"
 run recon-visible-pixels.log env XDG_DATA_HOME="$runtime/recon-visible/data" XDG_CONFIG_HOME="$runtime/recon-visible/config" XDG_CACHE_HOME="$runtime/recon-visible/cache" "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/recon_visible_pixels_smoke.gd
 grep -Fxq 'GSA_OTA_RECON_VISIBLE_PIXELS_PASS 4 2' "$evidence/recon-visible-pixels.log"
+run recon-single-tray.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/recon_single_tray_smoke.gd
+grep -Fxq 'GSA_OTA_RECON_SINGLE_TRAY_PASS 3' "$evidence/recon-single-tray.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd
 grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-cache.log"
 grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-cache.log"
