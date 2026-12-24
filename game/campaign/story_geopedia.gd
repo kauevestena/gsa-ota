@@ -5,6 +5,10 @@ const Frame = preload("res://science/map_frame.gd")
 const Rain = preload("res://science/drainage_rain_onset.gd")
 const Inventory = preload("res://science/drainage_ray_inventory.gd")
 const COVERAGE_TOPIC := 3
+const OVERLAP_TOPIC := 4
+const ENTRY_RIG_REFERENCE = preload("res://campaign/original_entry_platform_camera_rigs.json")
+const ENTRY_RIG_TOGGLE := [["Read original entry camera rigs", "Return to frame overlap"], ["Ler configurações originais das câmeras", "Voltar à sobreposição"]]
+const ENTRY_RIG_NOTE := ["Reference only. It does not install equipment, capture photos, consume storage or approve a survey.", "Somente consulta. Não instala equipamento, captura fotos, consome armazenamento nem aprova levantamento."]
 const LIDAR_ARTICLE = preload("res://campaign/geopedia_lidar_occlusion.json")
 const LIDAR_BUTTON := [
 	["Read original LiDAR occlusion article", "Return to field coverage"],
@@ -523,6 +527,7 @@ var _timing_article := false
 var _drift_article := false
 var _navigation_map_article := false
 var _navigation_start_article := false
+var _entry_rig_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _dmi_article := false
@@ -597,6 +602,9 @@ func _toggle_related_article() -> void:
 	elif _topic == RACK_TOPIC and not _dmi_article:
 		_bench_article = not _bench_article
 		_present()
+	elif _topic == OVERLAP_TOPIC:
+		_entry_rig_article = not _entry_rig_article
+		_present()
 	elif _topic == COVERAGE_TOPIC:
 		_lidar_article = not _lidar_article
 		_present()
@@ -645,7 +653,7 @@ func _present() -> void:
 	var gnss_reading := _topic == HELENA_TOPIC and _gnss_base
 	var compact := (_topic == RACK_TOPIC and (_dmi_article or _bench_article)) or _topic == TIMING_TOPIC \
 		or _topic == NEWS_TOPIC or _topic == LIDAR_PREVIEW_TOPIC or (_topic == COVERAGE_TOPIC and _lidar_returns) \
-		or (_topic == RAIN_TOPIC and _hist02_briefing)
+		or (_topic == RAIN_TOPIC and _hist02_briefing) or (_topic == OVERLAP_TOPIC and _entry_rig_article)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
@@ -847,6 +855,18 @@ func _present() -> void:
 		title = article.title[historic_locale]
 		example = article.example[historic_locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[historic_locale], article.model_limit[historic_locale]]
+	elif _topic == OVERLAP_TOPIC and _entry_rig_article:
+		var reference: Dictionary = ENTRY_RIG_REFERENCE.data
+		var modes: Array = reference.cases
+		var rate := int(reference.common.rate_hz)
+		if _language == 0:
+			title = "Original Entry Camera Rigs"
+			example = "Walking/cart: one forward camera, %d units. Bicycle: helmet camera, %d m range, %d units. Scooter: front and rear cameras, %d units." % [modes[0].storage_capacity_units, modes[2].sensors[0].range_m, modes[2].storage_capacity_units, modes[3].storage_capacity_units]
+			explanation = "Each camera runs at %d Hz. Four prepared polls give %d samples for one camera or %d for the scooter. The rear camera looks backward; front and rear lever arms are +0.65 m and −0.65 m in body X." % [rate, modes[0].expected_samples, modes[3].expected_samples]
+		else:
+			title = "Configurações Originais das Câmeras"
+			example = "A pé/carrinho: uma câmera frontal, %d unidades. Bicicleta: câmera no capacete, alcance %d m, %d unidades. Scooter: câmeras dianteira e traseira, %d unidades." % [modes[0].storage_capacity_units, modes[2].sensors[0].range_m, modes[2].storage_capacity_units, modes[3].storage_capacity_units]
+			explanation = "Cada câmera opera a %d Hz. Quatro instantes preparados dão %d amostras para uma câmera ou %d para a scooter. A traseira olha para trás; os braços são +0,65 m e −0,65 m no eixo X do veículo." % [rate, modes[0].expected_samples, modes[3].expected_samples]
 	elif _topic == COVERAGE_TOPIC and _lidar_returns:
 		var returns_locale: String = NEWS_LANGUAGES[_language]
 		var returns: Dictionary = LIDAR_RETURNS.data.article
@@ -932,7 +952,12 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
-	if _topic == FACTIONS_TOPIC:
+	if _topic == OVERLAP_TOPIC:
+		related.show()
+		related.text = ENTRY_RIG_TOGGLE[_language][int(_entry_rig_article)]
+		if _entry_rig_article:
+			_panel.get_node("Note").text = ENTRY_RIG_NOTE[_language]
+	elif _topic == FACTIONS_TOPIC:
 		related.show()
 		related.text = FACTION_TOGGLE[_language][int(_faction_open)]
 	elif _topic == MENTOR_TOPIC:
