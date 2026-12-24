@@ -2436,11 +2436,14 @@ jobs:
             -- "$PWD/shared-spec/fixtures/hist-01-image-coverage/0.1.0" --preview-only \
             2>&1 | tee evidence/lidar-preview-render.log
           grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_PREVIEW_PASS 2' evidence/lidar-preview-render.log
+          grep -Fxq 'GSA_OTA_CANONICAL_L4_FACADE_FAN_PASS 100 6 2' evidence/lidar-preview-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/lidar-preview-render.log; then
             exit 1
           fi
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/lidar-preview-en.png"
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/lidar-preview-pt.png"
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/Canonical L4 Façade-Facing Fan.png"
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/Leque Canônico do L4 Voltado às Fachadas.png"
       - name: Render the original entry-platform camera rig lesson
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

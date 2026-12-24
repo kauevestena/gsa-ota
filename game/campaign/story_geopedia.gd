@@ -180,6 +180,9 @@ const BORESIGHT_NOTE := [
 	"Normals to vertical planes have no vertical component. This example does not calibrate the mount.",
 	"As normais a planos verticais não têm componente vertical. O exemplo não calibra a montagem.",
 ]
+const L4_FAN_REFERENCE = preload("res://campaign/original_l4_facade_fan.json")
+const L4_FAN_TOGGLE := [["Read canonical L4 scan geometry", "Return to LiDAR preview"], ["Ler geometria canônica do L4", "Voltar à prévia LiDAR"]]
+const L4_FAN_NOTE := ["Original L4 geometry (D-14). This reference does not run a scanner or change mission acceptance.", "Geometria original do L4 (D-14). A referência não opera scanner nem altera aprovação de missão."]
 const LIDAR_PREVIEW = preload("res://campaign/original_lidar_preview_diagnostic.json")
 const LIDAR_PREVIEW_TITLE := ["LiDAR: what the city preview counts", "LiDAR: o que a prévia da cidade conta"]
 const LIDAR_PREVIEW_RATES := ["Nominal / scheduled primary rays per second", "Raios primários nominais / programados por segundo"]
@@ -534,6 +537,7 @@ var _entry_rig_article := false
 var _rig_overlap_article := false
 var _lidar_article := false
 var _lidar_returns := false
+var _l4_fan_article := false
 var _dmi_article := false
 var _imu_article := false
 var _bench_article := false
@@ -566,6 +570,7 @@ func _ready() -> void:
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
 	_panel.get_node("RigOverlapDiagnostic").pressed.connect(_toggle_rig_overlap)
+	_panel.get_node("L4FanDiagnostic").pressed.connect(_toggle_l4_fan)
 	_panel.get_node("Navigation/DifferentialExamples").pressed.connect(_advance_differential_example)
 	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
 	if get_tree().has_meta("drainage_practice_return"):
@@ -588,6 +593,13 @@ func _move(step: int) -> void:
 
 func _toggle_language() -> void:
 	_language = 1 - _language
+	_present()
+
+
+func _toggle_l4_fan() -> void:
+	if _topic != LIDAR_PREVIEW_TOPIC:
+		return
+	_l4_fan_article = not _l4_fan_article
 	_present()
 
 
@@ -669,6 +681,8 @@ func _present() -> void:
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	if _topic == LIDAR_PREVIEW_TOPIC:
+		spacing = 5
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -740,6 +754,20 @@ func _present() -> void:
 		title = article.title[locale]
 		example = article.example[locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[locale], article.model_limit[locale]]
+	elif _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
+		var fan_record: Dictionary = L4_FAN_REFERENCE.data
+		var ground: Dictionary = fan_record.sample_ground
+		var wall: Dictionary = fan_record.sample_facade
+		var forward := "%.2f" % ground.expected_forward_m
+		var wall_range := "%.2f" % wall.expected_range_m
+		if _language == 0:
+			title = "Canonical L4 Façade-Facing Fan"
+			example = "%d rays per line, %d lines/s. Azimuth −90° to +90°, elevation −0.15 rad (about 8.6° below horizontal). Sensor axes: X forward, Y left, Z up." % [fan_record.profile.samples_per_line,fan_record.profile.lines_per_s]
+			explanation = "At 2 m height, the near-front ray hits level ground about %s m forward. A left-side façade 4 m away is reached at range %s m. This is the original façade-facing fan, not a downward profiler." % [forward,wall_range]
+		else:
+			title = "Leque Canônico do L4 Voltado às Fachadas"
+			example = "%d raios por linha, %d linhas/s. Azimute −90° a +90°, elevação −0,15 rad (cerca de 8,6° abaixo da horizontal). Eixos: X frente, Y esquerda, Z cima." % [fan_record.profile.samples_per_line,fan_record.profile.lines_per_s]
+			explanation = "A 2 m de altura, o raio quase frontal atinge o solo a cerca de %s m à frente. A fachada esquerda a 4 m é atingida a %s m de alcance. É o leque original para fachadas, não um perfilador voltado para baixo." % [forward.replace(".",","),wall_range.replace(".",",")]
 	elif _topic == LIDAR_PREVIEW_TOPIC:
 		title = LIDAR_PREVIEW_TITLE[_language]
 		var lines := PackedStringArray([LIDAR_PREVIEW_RATES[_language]])
@@ -953,7 +981,7 @@ func _present() -> void:
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
-		_panel.get_node("Note").text = LIDAR_PREVIEW_NOTE[_language]
+		_panel.get_node("Note").text = L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language]
 	if _topic == BORESIGHT_TOPIC:
 		_panel.get_node("Note").text = BORESIGHT_NOTE[_language]
 	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
@@ -982,6 +1010,9 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
+	var l4_diagnostic: Button = _panel.get_node("L4FanDiagnostic")
+	l4_diagnostic.visible = _topic == LIDAR_PREVIEW_TOPIC
+	l4_diagnostic.text = L4_FAN_TOGGLE[_language][int(_l4_fan_article)]
 	var diagnostic: Button = _panel.get_node("RigOverlapDiagnostic")
 	diagnostic.visible = _topic == OVERLAP_TOPIC and not _entry_rig_article
 	diagnostic.text = RIG_OVERLAP_TOGGLE[_language][int(_rig_overlap_article)]
