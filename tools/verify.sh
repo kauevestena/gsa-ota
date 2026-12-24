@@ -611,6 +611,12 @@ grep -Fxq 'GSA_OTA_COMMUTER_STORM_COLLAR_PASS' "$evidence/torso-atlas-bank-smoke
 grep -Fxq 'GSA_OTA_COMMUTER_STORM_YOKE_PASS' "$evidence/torso-atlas-bank-smoke.log"
 run walkwear-swatches.log "$godot" --headless --path "$root/game" --script res://tests/walkwear_swatches_smoke.gd
 grep -Fxq 'GSA_OTA_WALKWEAR_SWATCHES_EXACT_PASS 9' "$evidence/walkwear-swatches.log"
+grep -Fxq 'GSA_OTA_FIELD_SLEEVE_BANK_EXACT_PASS 10' "$evidence/walkwear-swatches.log"
+grep -Fxq 'GSA_OTA_FIELD_SLEEVE_FABRIC_PASS' "$evidence/walkwear-swatches.log"
+run field-sleeve-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/field_sleeve_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_FIELD_SLEEVE_SCOPE_PASS 2' "$evidence/field-sleeve-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SLEEVE_FRAMING_PASS 2' "$evidence/field-sleeve-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SLEEVE_AUDIO_DRAIN_PASS 0' "$evidence/field-sleeve-scope.log"
 grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
