@@ -16,6 +16,7 @@ const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
+var _entry_rig_only := "--entry-rig-only" in OS.get_cmdline_user_args()
 var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
 var _drainage_brief_only := "--drainage-brief-only" in OS.get_cmdline_user_args()
 var _navigation_only := "--navigation-only" in OS.get_cmdline_user_args()
@@ -227,6 +228,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if _entry_rig_only:
+		args.remove_at(args.find("--entry-rig-only"))
 	if _preview_only:
 		args.remove_at(args.find("--preview-only"))
 	if _boresight_only:
@@ -271,6 +274,19 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _entry_rig_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 4:
+			await _key(KEY_ENTER)
+		if not await _check_entry_rig(panel, files, dirs):
+			return
+		await _key(KEY_ESCAPE)
+		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			_fail("Entry rig reference changed save after returning")
+			return
+		quit()
 		return
 	if _mentor_response_only:
 		if not await _focus_by_keyboard("Next"):
@@ -530,6 +546,10 @@ func _run() -> void:
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint",
 			"Missing geometry is not zero overlap", "required strips only"):
+		return
+	if not await _check_entry_rig(panel, files, dirs):
+		return
+	if not await _focus_by_keyboard("Next"):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Rain and Camera Exposure", "22:00", "01:00",
@@ -1255,6 +1275,41 @@ func _run() -> void:
 
 # Immutable gsa-spec 2692a4e1ff13c31e7a83dafc731d33742b3cb0d3:
 # fixtures/sao-datum-faction-catalog/0.1.0/catalog.json.
+func _check_entry_rig(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	var rig_reference: Dictionary = preload("res://campaign/original_entry_platform_camera_rigs.json").data
+	if rig_reference.source.original_revision != "bb4b6fc15fde66c893e6b1059a47b3425388e0f4" or rig_reference.cases.size() != 4:
+		return _fail("Missing pinned entry rig reference")
+	var counts: Array = []
+	for row: Dictionary in rig_reference.cases:
+		counts.append(int(row.expected_samples))
+	if counts != [4,4,4,8] or rig_reference.cases[3].sensors[1].forward_body != [-1.0,0.0,0.0]:
+		return _fail("Original entry rig samples or rear orientation changed")
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	for pt: bool in [false, true]:
+		if not await _check(panel, "Configurações Originais das Câmeras" if pt else "Original Entry Camera Rigs",
+				"200 unidades" if pt else "200 units", "90 m", "8 para a scooter" if pt else "8 for the scooter",
+				"−0,65 m" if pt else "−0.65 m"):
+			return false
+		if (not panel.get_node("Note").text.contains("Não instala equipamento" if pt else "does not install equipment")
+				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible
+				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("RelatedArticle").get_global_rect())
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://")):
+			_fail("Camera rig reference changed state or exceeded viewport")
+			return false
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("RelatedArticle"):
+		return false
+	await _key(KEY_ENTER)
+	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint"):
+		return false
+	print("GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2")
+	return true
+
+
 func _check_faction_catalog(panel: Node, locale: String) -> bool:
 	var path := "res://tests/fixtures/sao-datum-faction-catalog.json"
 	if FileAccess.get_sha256(path) != "fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f":
