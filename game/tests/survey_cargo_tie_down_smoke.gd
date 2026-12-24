@@ -92,6 +92,18 @@ func _run() -> void:
 	if not parked_ok or not reverse_ok:
 		_fail("Need localized visible cargo strap detail in both ordinary views")
 		return
+	# End this stand-alone screenshot witness with an orderly scene
+	# teardown. The temporary mesh controls and live scene must be
+	# released while the rendering and glyph services are still alive.
+	stock = null
+	live = null
+	unload_current_scene()
+	for frame in 4:
+		await process_frame
+	if current_scene != null:
+		_fail("Cargo witness did not release the Street scene.")
+		return
+	print("GSA_OTA_SURVEY_CARGO_TEARDOWN_PASS")
 	print("GSA_OTA_SURVEY_CARGO_TIE_DOWN_FRAMING_PASS 2" if _census else "GSA_OTA_SURVEY_CARGO_TIE_DOWN_NATIVE_PASS 2")
 	quit()
 

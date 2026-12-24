@@ -19,7 +19,8 @@ const PICKUP_REAR_STEP_EXTRA_TRIANGLES := 6
 const PICKUP_WIPER_TRIANGLES := 8
 const PICKUP_LAMP_SEAL_TRIANGLES := 16
 const PICKUP_FUEL_FLAP_TRIANGLES := 22
-const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES + PICKUP_WIPER_TRIANGLES + PICKUP_LAMP_SEAL_TRIANGLES + PICKUP_FUEL_FLAP_TRIANGLES
+const PICKUP_PLATE_TRIANGLES := 54
+const PICKUP_TRIANGLES := PICKUP_BODY_TRIANGLES + PICKUP_MIRROR_TRIANGLES + PICKUP_WHEEL_TUB_TRIANGLES + PICKUP_CAB_GUARD_TRIANGLES + PICKUP_REAR_STEP_EXTRA_TRIANGLES + PICKUP_WIPER_TRIANGLES + PICKUP_LAMP_SEAL_TRIANGLES + PICKUP_FUEL_FLAP_TRIANGLES + PICKUP_PLATE_TRIANGLES
 
 var _stock := "--baseline" in OS.get_cmdline_user_args()
 var _short_review := "--short-review" in OS.get_cmdline_user_args()
@@ -153,7 +154,7 @@ func _before_review_leaves_street() -> void:
 func _verify_pickup_wipers(pickup: StaticBody3D) -> bool:
 	var shell := pickup.get_node("ServicePickupBody") as MeshInstance3D
 	var faces := shell.mesh.get_faces()
-	var first := faces.size() - (PICKUP_WIPER_TRIANGLES + PICKUP_FUEL_FLAP_TRIANGLES) * 3
+	var first := faces.size() - (PICKUP_WIPER_TRIANGLES + PICKUP_FUEL_FLAP_TRIANGLES + PICKUP_PLATE_TRIANGLES) * 3
 	var means := [0.0, 0.0]
 	for i in PICKUP_WIPER_TRIANGLES * 3:
 		var p := faces[first + i]

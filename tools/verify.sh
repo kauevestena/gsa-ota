@@ -1047,6 +1047,7 @@ grep -Fxq 'GSA_OTA_SURVEY_REAR_GARNISH_LIP_PASS' "$evidence/survey-rear-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_HARD_CASE_LID_PASS' "$evidence/survey-rear-art.log"
 run survey-cargo-strap-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/survey_cargo_tie_down_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SURVEY_CARGO_TIE_DOWN_SCOPE_PASS 20' "$evidence/survey-cargo-strap-scope.log"
+grep -Fxq 'GSA_OTA_SURVEY_CARGO_TEARDOWN_PASS' "$evidence/survey-cargo-strap-scope.log"
 grep -Fxq 'GSA_OTA_SURVEY_CARGO_TIE_DOWN_FRAMING_PASS 2' "$evidence/survey-cargo-strap-scope.log"
 run survey-door-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_door_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-art.log"
@@ -1085,6 +1086,9 @@ grep -Fxq 'GSA_OTA_PICKUP_LENS_FRAMING_PASS 2' "$evidence/pickup-rear-lens-frami
 run pickup-filler-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_filler_smoke.gd
 grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 866 888' "$evidence/pickup-filler-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_FILLER_FRAMING_PASS 2' "$evidence/pickup-filler-framing.log"
+run pickup-plate-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_plate_smoke.gd -- --short-review
+grep -Fxq 'GSA_OTA_PICKUP_PLATE_SCOPE_PASS 888 942' "$evidence/pickup-plate-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_PLATE_FRAMING_PASS 2' "$evidence/pickup-plate-framing.log"
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/pickup-rail-framing.log"
 run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_PARKED_VAN_SATIN_FRAMING_PASS 2' "$evidence/parked-van-satin-framing.log"
