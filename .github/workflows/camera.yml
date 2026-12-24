@@ -375,6 +375,536 @@ jobs:
           fi
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-delivery-livery-shade.png"
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-delivery-livery-sun.png"
+      - name: Compare the dock worker's apron straps from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_strap_smoke.gd 2>&1 | tee evidence/dock-strap-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-strap-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_DOCK_STRAP_NATIVE_PASS 2' evidence/dock-strap-render.log
+      - name: Verify the dock worker's matte-knit cuff from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/matte_knit_walk_smoke.gd 2>&1 | tee evidence/matte-knit-render.log
+          grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 36' evidence/matte-knit-render.log
+          grep -Fxq 'GSA_OTA_MATTE_KNIT_NATIVE_PASS 2' evidence/matte-knit-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/matte-knit-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/matte-knit-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/matte-knit-$view-after.png"
+          done
+      - name: Compare the dock worker's jaw pigment from two walking-camera views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_jaw_smoke.gd 2>&1 | tee evidence/dock-jaw-render.log
+          grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' evidence/dock-jaw-render.log
+          grep -Fxq 'GSA_OTA_DOCK_JAW_NATIVE_PASS 2' evidence/dock-jaw-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-jaw-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-jaw-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-jaw-$view-after.png"
+          done
+      - name: Compare the commuter's natural midface pigment from two walking-camera views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/commuter_midface_smoke.gd 2>&1 | tee evidence/commuter-midface-render.log
+          grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31' evidence/commuter-midface-render.log
+          grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_NATIVE_PASS 2' evidence/commuter-midface-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/commuter-midface-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/commuter-midface-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/commuter-midface-$view-after.png"
+          done
+      - name: Compare the dock worker’s fingerless gloves from normal walking views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_glove_smoke.gd 2>&1 | tee evidence/dock-glove-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-glove-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_DOCK_GLOVE_SCOPE_PASS 164 164' evidence/dock-glove-render.log
+          grep -Fxq 'GSA_OTA_DOCK_GLOVE_NATIVE_PASS 2' evidence/dock-glove-render.log
+          for view in front rear; do
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-glove-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-glove-$view-after.png"
+          done
+      - name: Verify the older resident brow and temple in ordinary front and oblique views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/older_brow_smoke.gd 2>&1 | tee evidence/older-brow-render.log
+          grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' evidence/older-brow-render.log
+          grep -Fxq 'GSA_OTA_OLDER_BROW_NATIVE_PASS 2' evidence/older-brow-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/older-brow-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/older-brow-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/older-brow-$view-after.png"
+          done
+      - name: Compare the player's natural midface in ordinary front and oblique views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/surveyor_midface_smoke.gd 2>&1 | tee evidence/surveyor-midface-render.log
+          grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_SCOPE_PASS 31' evidence/surveyor-midface-render.log
+          grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_NATIVE_PASS 2' evidence/surveyor-midface-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/surveyor-midface-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/surveyor-midface-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/surveyor-midface-$view-after.png"
+          done
+      - name: Compare the older resident's silver crown in two walking-camera views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/silver_crown_smoke.gd 2>&1 | tee evidence/silver-crown-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/silver-crown-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SILVER_CROWN_NATIVE_PASS 2' evidence/silver-crown-render.log
+      - name: Verify the track resident’s arm swing from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --verbose --fixed-fps 60 --path game --script res://tests/track_arm_swing_smoke.gd 2>&1 | tee evidence/track-arm-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/track-arm-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_TRACK_ARM_NATIVE_PASS 2' evidence/track-arm-render.log
+      - name: Compare a resident blink at ordinary walking-camera distance
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/resident_blink_rhythm_smoke.gd 2>&1 | tee evidence/resident-blink-rhythm-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/resident-blink-rhythm-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' evidence/resident-blink-rhythm-render.log
+          grep -Fxq 'GSA_OTA_RESIDENT_BLINK_NATIVE_PASS 1' evidence/resident-blink-rhythm-render.log
+      - name: Compare the surveyor’s vest waist in sun and true shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/player_vest_waist_finish_smoke.gd \
+            2>&1 | tee evidence/player-vest-waist-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-vest-waist-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 554' evidence/player-vest-waist-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_NATIVE_PASS 2' evidence/player-vest-waist-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-after.png"
+          done
+      - name: Compare the moving track jacket’s folded pockets with the normal camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/track_pocket_fold_smoke.gd \
+            2>&1 | tee evidence/track-pocket-fold-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/track-pocket-fold-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_ATLAS_PASS 263' evidence/track-pocket-fold-render.log
+          grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_NATIVE_PASS 2' evidence/track-pocket-fold-render.log
+          for angle in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-previous.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-current.png"
+          done
+      - name: Compare the moving work coat’s rear folds with the normal camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/work_coat_blade_fold_smoke.gd \
+            2>&1 | tee evidence/work-coat-fold-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/work-coat-fold-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_ATLAS_PASS 572' evidence/work-coat-fold-render.log
+          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_NATIVE_PASS 2' evidence/work-coat-fold-render.log
+          for angle in rear oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-previous.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-current.png"
+          done
+      - name: Compare rear dock apron folds with the normal walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_rear_drape_smoke.gd \
+            2>&1 | tee evidence/dock-rear-drape-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-rear-drape-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_ATLAS_PASS 563' evidence/dock-rear-drape-render.log
+          grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_NATIVE_PASS 2' evidence/dock-rear-drape-render.log
+          for angle in rear oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-rear-drape-$angle-previous.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-rear-drape-$angle-current.png"
+          done
+      - name: Verify the dock worker's canvas trouser silhouette from ordinary walking views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/dock_canvas_leg_smoke.gd \
+            2>&1 | tee evidence/dock-canvas-leg-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-canvas-leg-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_SCOPE_PASS 27' evidence/dock-canvas-leg-render.log
+          grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_NATIVE_PASS 2' evidence/dock-canvas-leg-render.log
+          for angle in rear oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-canvas-leg-$angle-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/dock-canvas-leg-$angle-after.png"
+          done
+      - name: Compare the surveyor’s cap crown in sun and true shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/player_cap_wash_smoke.gd \
+            2>&1 | tee evidence/player-cap-wash-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-cap-wash-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_MESH_SCOPE 72' evidence/player-cap-wash-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_NATIVE_PASS 2' evidence/player-cap-wash-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/player-cap-wash-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/player-cap-wash-$condition-after.png"
+          done
+      - name: Verify the moving compact’s tailpipe in sun and shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/compact_exhaust_smoke.gd 2>&1 | tee evidence/compact-exhaust-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/compact-exhaust-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_SCOPE_PASS 30' evidence/compact-exhaust-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_NATIVE_PASS 2' evidence/compact-exhaust-render.log
+      - name: Verify the track resident’s gaze in a normal turnaround
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/track_return_gaze_smoke.gd 2>&1 | tee evidence/track-return-gaze.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/track-return-gaze.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_NATIVE_PASS 2' evidence/track-return-gaze.log
+      - name: Verify the moving sedan's rear window seal from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/sedan_rear_seal_smoke.gd 2>&1 | tee evidence/sedan-rear-seal-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/sedan-rear-seal-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SEDAN_REAR_SEAL_SCOPE_PASS 2' evidence/sedan-rear-seal-render.log
+          grep -Fxq 'GSA_OTA_SEDAN_REAR_SEAL_NATIVE_PASS 2' evidence/sedan-rear-seal-render.log
+      - name: Verify and render survey-car entry from both sides
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/entry_motion_smoke.gd \
+            2>&1 | tee evidence/entry-motion-render.log
+          grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' evidence/entry-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/entry-motion-render.log; then
+            exit 1
+          fi
+          for side in 0 1; do
+            for pose in handle open transfer seat; do
+              test -s "$GSA_OTA_STREET_CAPTURE/entry-$side-$pose.png"
+            done
+          done
+      - name: Verify and render survey-car exit from both sides
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/exit_motion_smoke.gd \
+            2>&1 | tee evidence/exit-motion-render.log
+          grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' evidence/exit-motion-render.log
+          grep -Fxq 'GSA_OTA_EXIT_BOTH_DOORS_BLOCKED_PASS' evidence/exit-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/exit-motion-render.log; then
+            exit 1
+          fi
+          for side in 0 1; do
+            for pose in 0 1 2; do
+              test -s "$GSA_OTA_STREET_CAPTURE/exit-$side-$pose.png"
+            done
+          done
+      - name: Record continuous pedestrian motion from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          # A full 60 fps software recording can exceed 110 seconds on a busy runner.
+          # Keep the same scene, frames, resolution, and acceptance gates.
+          timeout 165s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --write-movie "$runtime/cast.avi" --path game --script res://tests/street_cast_motion.gd \
+            2>&1 | tee evidence/street-cast-motion-render.log
+          grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' evidence/street-cast-motion-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-motion-render.log; then
+            exit 1
+          fi
+          ffmpeg -hide_banner -loglevel error -i "$runtime/cast.avi" -map 0:v:0 -an \
+            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart \
+            evidence/street/street-cast-motion.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate:format=duration \
+            -of compact evidence/street/street-cast-motion.mp4 | tee -a evidence/street-cast-motion-render.log
+          grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
+          awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
+            evidence/street-cast-motion-render.log
+      - name: Capture two East-side residents from the normal walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/street_cast_east_review.gd 2>&1 | tee evidence/street-cast-east-review.log
+          grep -Fxq 'GSA_OTA_EAST_CAST_WALKING_VIEW_PASS 2' evidence/street-cast-east-review.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-east-review.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_STREET_CAPTURE/east-crossbody-commuter.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/east-quilted-vest.png"
+      - name: Record the surveyor jogging along a facade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --write-movie "$runtime/wall-jog.avi" --path game --script res://tests/walk_wall_gait_smoke.gd \
+            2>&1 | tee evidence/walk-wall-gait-render.log
+          grep -Fxq 'GSA_OTA_WALL_JOG_PASS' evidence/walk-wall-gait-render.log
+          grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' evidence/walk-wall-gait-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/walk-wall-gait-render.log; then
+            exit 1
+          fi
+          ffmpeg -hide_banner -loglevel error -i "$runtime/wall-jog.avi" -map 0:v:0 -map 0:a:0 \
+            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -c:a aac -b:a 96k \
+            -movflags +faststart evidence/street/walk-wall-gait.mp4
+          ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate:format=duration \
+            -of compact evidence/street/walk-wall-gait.mp4 | tee -a evidence/walk-wall-gait-render.log
+          test -s evidence/street/walk-wall-gait.mp4
+      - name: Preserve conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ota-character-evidence
+          path: evidence/
+          if-no-files-found: ignore
+
+  vehicle-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Import the Godot project for rendered checks
+        shell: bash
+        run: |
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log; then
+            exit 1
+          fi
+      - name: Install character replay dependencies if needed
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/street
+          bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
+          grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
       - name: Verify the moving delivery plate in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -625,161 +1155,6 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_NATIVE_PASS 2' evidence/sedan-tire-flank-render.log
-      - name: Compare the dock worker's apron straps from the walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/dock_strap_smoke.gd 2>&1 | tee evidence/dock-strap-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-strap-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_DOCK_STRAP_NATIVE_PASS 2' evidence/dock-strap-render.log
-      - name: Verify the dock worker's matte-knit cuff from the walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/matte_knit_walk_smoke.gd 2>&1 | tee evidence/matte-knit-render.log
-          grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 36' evidence/matte-knit-render.log
-          grep -Fxq 'GSA_OTA_MATTE_KNIT_NATIVE_PASS 2' evidence/matte-knit-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/matte-knit-render.log; then
-            exit 1
-          fi
-          for view in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/matte-knit-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/matte-knit-$view-after.png"
-          done
-      - name: Compare the dock worker's jaw pigment from two walking-camera views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/dock_jaw_smoke.gd 2>&1 | tee evidence/dock-jaw-render.log
-          grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' evidence/dock-jaw-render.log
-          grep -Fxq 'GSA_OTA_DOCK_JAW_NATIVE_PASS 2' evidence/dock-jaw-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/dock-jaw-render.log; then
-            exit 1
-          fi
-          for view in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-jaw-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-jaw-$view-after.png"
-          done
-      - name: Compare the commuter's natural midface pigment from two walking-camera views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/commuter_midface_smoke.gd 2>&1 | tee evidence/commuter-midface-render.log
-          grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31' evidence/commuter-midface-render.log
-          grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_NATIVE_PASS 2' evidence/commuter-midface-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/commuter-midface-render.log; then
-            exit 1
-          fi
-          for view in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/commuter-midface-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/commuter-midface-$view-after.png"
-          done
-      - name: Compare the dock worker’s fingerless gloves from normal walking views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/dock_glove_smoke.gd 2>&1 | tee evidence/dock-glove-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-glove-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_DOCK_GLOVE_SCOPE_PASS 164 164' evidence/dock-glove-render.log
-          grep -Fxq 'GSA_OTA_DOCK_GLOVE_NATIVE_PASS 2' evidence/dock-glove-render.log
-          for view in front rear; do
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-glove-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-glove-$view-after.png"
-          done
-      - name: Verify the older resident brow and temple in ordinary front and oblique views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/older_brow_smoke.gd 2>&1 | tee evidence/older-brow-render.log
-          grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' evidence/older-brow-render.log
-          grep -Fxq 'GSA_OTA_OLDER_BROW_NATIVE_PASS 2' evidence/older-brow-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/older-brow-render.log; then
-            exit 1
-          fi
-          for view in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/older-brow-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/older-brow-$view-after.png"
-          done
-      - name: Compare the player's natural midface in ordinary front and oblique views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/surveyor_midface_smoke.gd 2>&1 | tee evidence/surveyor-midface-render.log
-          grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_SCOPE_PASS 31' evidence/surveyor-midface-render.log
-          grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_NATIVE_PASS 2' evidence/surveyor-midface-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/surveyor-midface-render.log; then
-            exit 1
-          fi
-          for view in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/surveyor-midface-$view-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/surveyor-midface-$view-after.png"
-          done
       - name: Compare secured survey equipment through the ordinary chase camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -804,170 +1179,6 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/survey-cargo-strap-$view-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/survey-cargo-strap-$view-after.png"
           done
-      - name: Compare the older resident's silver crown in two walking-camera views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/silver_crown_smoke.gd 2>&1 | tee evidence/silver-crown-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/silver-crown-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_SILVER_CROWN_NATIVE_PASS 2' evidence/silver-crown-render.log
-      - name: Verify the track resident’s arm swing from the walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --verbose --fixed-fps 60 --path game --script res://tests/track_arm_swing_smoke.gd 2>&1 | tee evidence/track-arm-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/track-arm-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_TRACK_ARM_NATIVE_PASS 2' evidence/track-arm-render.log
-      - name: Compare a resident blink at ordinary walking-camera distance
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/resident_blink_rhythm_smoke.gd 2>&1 | tee evidence/resident-blink-rhythm-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/resident-blink-rhythm-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' evidence/resident-blink-rhythm-render.log
-          grep -Fxq 'GSA_OTA_RESIDENT_BLINK_NATIVE_PASS 1' evidence/resident-blink-rhythm-render.log
-      - name: Compare the surveyor’s vest waist in sun and true shade
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/player_vest_waist_finish_smoke.gd \
-            2>&1 | tee evidence/player-vest-waist-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-vest-waist-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_ATLAS_PASS 554' evidence/player-vest-waist-render.log
-          grep -Fxq 'GSA_OTA_PLAYER_VEST_WAIST_NATIVE_PASS 2' evidence/player-vest-waist-render.log
-          for condition in sun shade; do
-            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-waist-$condition-after.png"
-          done
-      - name: Compare the moving track jacket’s folded pockets with the normal camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/track_pocket_fold_smoke.gd \
-            2>&1 | tee evidence/track-pocket-fold-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/track-pocket-fold-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_ATLAS_PASS 263' evidence/track-pocket-fold-render.log
-          grep -Fxq 'GSA_OTA_TRACK_POCKET_FOLD_NATIVE_PASS 2' evidence/track-pocket-fold-render.log
-          for angle in front oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-previous.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/track-pocket-$angle-current.png"
-          done
-      - name: Compare the moving work coat’s rear folds with the normal camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/work_coat_blade_fold_smoke.gd \
-            2>&1 | tee evidence/work-coat-fold-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/work-coat-fold-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_ATLAS_PASS 572' evidence/work-coat-fold-render.log
-          grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_NATIVE_PASS 2' evidence/work-coat-fold-render.log
-          for angle in rear oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-previous.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/work-coat-fold-$angle-current.png"
-          done
-      - name: Compare rear dock apron folds with the normal walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/dock_rear_drape_smoke.gd \
-            2>&1 | tee evidence/dock-rear-drape-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-rear-drape-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_ATLAS_PASS 563' evidence/dock-rear-drape-render.log
-          grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_NATIVE_PASS 2' evidence/dock-rear-drape-render.log
-          for angle in rear oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-rear-drape-$angle-previous.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-rear-drape-$angle-current.png"
-          done
-      - name: Verify the dock worker's canvas trouser silhouette from ordinary walking views
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/dock_canvas_leg_smoke.gd \
-            2>&1 | tee evidence/dock-canvas-leg-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/dock-canvas-leg-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_SCOPE_PASS 27' evidence/dock-canvas-leg-render.log
-          grep -Fxq 'GSA_OTA_DOCK_CANVAS_LEG_NATIVE_PASS 2' evidence/dock-canvas-leg-render.log
-          for angle in rear oblique; do
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-canvas-leg-$angle-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/dock-canvas-leg-$angle-after.png"
-          done
       - name: Verify moving compact wheel silhouette from ordinary sun and shade views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -991,29 +1202,6 @@ jobs:
           for angle in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/compact-wheel-$angle-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/compact-wheel-$angle-after.png"
-          done
-      - name: Compare the surveyor’s cap crown in sun and true shade
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
-          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/player_cap_wash_smoke.gd \
-            2>&1 | tee evidence/player-cap-wash-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-cap-wash-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_MESH_SCOPE 72' evidence/player-cap-wash-render.log
-          grep -Fxq 'GSA_OTA_PLAYER_CAP_WASH_NATIVE_PASS 2' evidence/player-cap-wash-render.log
-          for condition in sun shade; do
-            test -s "$GSA_OTA_STREET_CAPTURE/player-cap-wash-$condition-before.png"
-            test -s "$GSA_OTA_STREET_CAPTURE/player-cap-wash-$condition-after.png"
           done
       - name: Compare the moving compact’s rear side window seal in sun and true shade
         env:
@@ -1227,159 +1415,11 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/traffic-driver-volume-$condition-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/traffic-driver-volume-$condition-after.png"
           done
-      - name: Verify the moving compact’s tailpipe in sun and shade
-        env:
-          LIBGL_ALWAYS_SOFTWARE: '1'
-        run: |
-          set -euo pipefail
-          timeout 85s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/compact_exhaust_smoke.gd 2>&1 | tee evidence/compact-exhaust-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/compact-exhaust-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_SCOPE_PASS 30' evidence/compact-exhaust-render.log
-          grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_NATIVE_PASS 2' evidence/compact-exhaust-render.log
-      - name: Verify the track resident’s gaze in a normal turnaround
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/track_return_gaze_smoke.gd 2>&1 | tee evidence/track-return-gaze.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/track-return-gaze.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_TRACK_RETURN_GAZE_NATIVE_PASS 2' evidence/track-return-gaze.log
-      - name: Verify the moving sedan's rear window seal from the walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          set -euo pipefail
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/sedan_rear_seal_smoke.gd 2>&1 | tee evidence/sedan-rear-seal-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/sedan-rear-seal-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_SEDAN_REAR_SEAL_SCOPE_PASS 2' evidence/sedan-rear-seal-render.log
-          grep -Fxq 'GSA_OTA_SEDAN_REAR_SEAL_NATIVE_PASS 2' evidence/sedan-rear-seal-render.log
-      - name: Verify and render survey-car entry from both sides
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
-            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/entry_motion_smoke.gd \
-            2>&1 | tee evidence/entry-motion-render.log
-          grep -Fxq 'GSA_OTA_CONTINUOUS_ENTRY_PASS' evidence/entry-motion-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/entry-motion-render.log; then
-            exit 1
-          fi
-          for side in 0 1; do
-            for pose in handle open transfer seat; do
-              test -s "$GSA_OTA_STREET_CAPTURE/entry-$side-$pose.png"
-            done
-          done
-      - name: Verify and render survey-car exit from both sides
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          timeout 90s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy \
-            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/exit_motion_smoke.gd \
-            2>&1 | tee evidence/exit-motion-render.log
-          grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' evidence/exit-motion-render.log
-          grep -Fxq 'GSA_OTA_EXIT_BOTH_DOORS_BLOCKED_PASS' evidence/exit-motion-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/exit-motion-render.log; then
-            exit 1
-          fi
-          for side in 0 1; do
-            for pose in 0 1 2; do
-              test -s "$GSA_OTA_STREET_CAPTURE/exit-$side-$pose.png"
-            done
-          done
-      - name: Record continuous pedestrian motion from the walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          # A full 60 fps software recording can exceed 110 seconds on a busy runner.
-          # Keep the same scene, frames, resolution, and acceptance gates.
-          timeout 165s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
-            --write-movie "$runtime/cast.avi" --path game --script res://tests/street_cast_motion.gd \
-            2>&1 | tee evidence/street-cast-motion-render.log
-          grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' evidence/street-cast-motion-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-motion-render.log; then
-            exit 1
-          fi
-          ffmpeg -hide_banner -loglevel error -i "$runtime/cast.avi" -map 0:v:0 -an \
-            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -movflags +faststart \
-            evidence/street/street-cast-motion.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=width,height,avg_frame_rate:format=duration \
-            -of compact evidence/street/street-cast-motion.mp4 | tee -a evidence/street-cast-motion-render.log
-          grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
-          awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
-            evidence/street-cast-motion-render.log
-      - name: Capture two East-side residents from the normal walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$GSA_OTA_STREET_CAPTURE"
-          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
-            --path game --script res://tests/street_cast_east_review.gd 2>&1 | tee evidence/street-cast-east-review.log
-          grep -Fxq 'GSA_OTA_EAST_CAST_WALKING_VIEW_PASS 2' evidence/street-cast-east-review.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-east-review.log; then
-            exit 1
-          fi
-          test -s "$GSA_OTA_STREET_CAPTURE/east-crossbody-commuter.png"
-          test -s "$GSA_OTA_STREET_CAPTURE/east-quilted-vest.png"
-      - name: Record the surveyor jogging along a facade
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
-            --write-movie "$runtime/wall-jog.avi" --path game --script res://tests/walk_wall_gait_smoke.gd \
-            2>&1 | tee evidence/walk-wall-gait-render.log
-          grep -Fxq 'GSA_OTA_WALL_JOG_PASS' evidence/walk-wall-gait-render.log
-          grep -Fxq 'GSA_OTA_BLOCKED_CORNER_PLANTED_PASS' evidence/walk-wall-gait-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/walk-wall-gait-render.log; then
-            exit 1
-          fi
-          ffmpeg -hide_banner -loglevel error -i "$runtime/wall-jog.avi" -map 0:v:0 -map 0:a:0 \
-            -c:v libx264 -threads 2 -preset fast -crf 20 -pix_fmt yuv420p -c:a aac -b:a 96k \
-            -movflags +faststart evidence/street/walk-wall-gait.mp4
-          ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate:format=duration \
-            -of compact evidence/street/walk-wall-gait.mp4 | tee -a evidence/walk-wall-gait-render.log
-          test -s evidence/street/walk-wall-gait.mp4
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ota-character-evidence
+          name: ota-vehicle-evidence
           path: evidence/
           if-no-files-found: ignore
 
@@ -2417,7 +2457,7 @@ jobs:
 
   camera:
     # Keep the existing check name. A failed, cancelled or skipped lane must not pass.
-    needs: [character-review, locomotion-review, survey-review]
+    needs: [character-review, vehicle-review, locomotion-review, survey-review]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -2425,8 +2465,9 @@ jobs:
       - name: Require all verification lanes to pass
         env:
           CHARACTER_RESULT: ${{ needs.character-review.result }}
+          VEHICLE_RESULT: ${{ needs.vehicle-review.result }}
           LOCOMOTION_RESULT: ${{ needs.locomotion-review.result }}
           SURVEY_RESULT: ${{ needs.survey-review.result }}
         run: |
-          printf 'Character review: %s\nLocomotion review: %s\nSurvey review: %s\n' "$CHARACTER_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT"
-          [[ "$CHARACTER_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success ]]
+          printf 'Character review: %s\nVehicle review: %s\nLocomotion review: %s\nSurvey review: %s\n' "$CHARACTER_RESULT" "$VEHICLE_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT"
+          [[ "$CHARACTER_RESULT" == success && "$VEHICLE_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success ]]
