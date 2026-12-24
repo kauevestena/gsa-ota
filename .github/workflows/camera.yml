@@ -2504,6 +2504,29 @@ jobs:
           grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33' evidence/mentor-response-render.log
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/mentor-responses-en.png"
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/mentor-responses-pt.png"
+      - name: Render all five original fictional faction palettes in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_FACTION_IDENTITY_SCREEN="$PWD/evidence/geopedia"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_FACTION_IDENTITY_SCREEN"
+          timeout 50s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/faction_identity_smoke.gd \
+            2>&1 | tee evidence/faction-identity-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/faction-identity-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10' evidence/faction-identity-render.log
+          for faction in marco_torto cimento mapa_velho terra_plana mapafacil; do
+            for locale in en-US pt-BR; do
+              test -s "$GSA_OTA_FACTION_IDENTITY_SCREEN/faction-$faction-$locale.png"
+            done
+          done
       - name: Render the original Bus Corridor briefing in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

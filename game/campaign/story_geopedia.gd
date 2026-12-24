@@ -38,6 +38,11 @@ const RMSE_NOTE := [
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
 const FACTIONS_TOPIC := 10
+const FACTION_IDENTITY = preload("res://campaign/original_faction_visual_identity.json")
+const FACTION_NAMES = preload("res://campaign/sao_datum_faction_catalog.json")
+const FACTION_TOGGLE := [["View original palettes", "Back to faction overview"], ["Ver paletas originais", "Voltar às facções"]]
+const FACTION_NEXT := ["Next faction", "Próxima facção"]
+const FACTION_NOTE := ["Original identifiers and colors only. No encounter, territory access, permission or reward.", "Somente identificadores e cores originais. Não inicia encontro, acesso a território, autorização ou recompensa."]
 const PORT_FOREMAN = preload("res://campaign/port_foreman_cue.json")
 const PORT_FOREMAN_NOTE := [
 	"Original dock dialogue · Mestre Bastos\n%s\nReading does not change your mode or start an encounter.",
@@ -539,6 +544,9 @@ var _local_radio_open := false
 var _local_radio_station := 0
 var _park_photo_open := false
 var _park_photo_case := 0
+var _faction_open := false
+var _faction_index := 0
+var _palette: HBoxContainer
 
 
 func _ready() -> void:
@@ -574,7 +582,10 @@ func _toggle_language() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == PARK_SPRINT_TOPIC:
+	if _topic == FACTIONS_TOPIC:
+		_faction_open = not _faction_open
+		_present()
+	elif _topic == PARK_SPRINT_TOPIC:
 		_park_photo_open = not _park_photo_open
 		_present()
 	elif _topic == RAIN_TOPIC:
@@ -624,6 +635,9 @@ func _preview_count(value: int) -> String:
 
 
 func _present() -> void:
+	var faction_reading := _topic == FACTIONS_TOPIC and _faction_open
+	if _palette != null:
+		_palette.visible = faction_reading
 	# Keep the longer bilingual archive within the original keyboard viewport.
 	var original_drainage := _topic == RAIN_TOPIC and _hist02_briefing
 	var summary := _panel.get_node("ContractSummary") as Label
@@ -634,7 +648,7 @@ func _present() -> void:
 		or (_topic == RAIN_TOPIC and _hist02_briefing)
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
 	_panel.add_theme_constant_override("separation", spacing)
@@ -660,6 +674,17 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
+	elif faction_reading:
+		var faction: Dictionary = FACTION_IDENTITY.data.factions[_faction_index]
+		var name: Dictionary = FACTION_NAMES.data.factions[_faction_index]
+		assert(faction.id == name.id)
+		title = name.name[NEWS_LANGUAGES[_language]]
+		example = "%s · %s / %s" % [faction.code, faction.emblem.primary_hex, faction.emblem.secondary_hex]
+		var label: String = ["Fictional emblem", "Símbolo fictício"][_language]
+		explanation = "%s: %s\n%s: %s\n%s: %s" % [label, faction.emblem.key,
+			["Regions (original IDs)", "Regiões (IDs originais)"][_language], ", ".join(faction.primary_region_ids),
+			["Clues (original IDs)", "Pistas (IDs originais)"][_language], ", ".join(faction.narrative_clue_keys)]
+		_show_faction_palette(faction.emblem)
 	elif _topic == PARK_SPRINT_TOPIC and _park_photo_open:
 		var fixture: Dictionary = PARK_PHOTO.data
 		title = fixture.title[NEWS_LANGUAGES[_language]]
@@ -874,7 +899,7 @@ func _present() -> void:
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
 	if _topic == FACTIONS_TOPIC:
-		_panel.get_node("Note").text = PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
+		_panel.get_node("Note").text = FACTION_NOTE[_language] if faction_reading else PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
@@ -907,7 +932,10 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
-	if _topic == MENTOR_TOPIC:
+	if _topic == FACTIONS_TOPIC:
+		related.show()
+		related.text = FACTION_TOGGLE[_language][int(_faction_open)]
+	elif _topic == MENTOR_TOPIC:
 		related.show()
 		related.text = RESPONSE_TOGGLE[_language][int(_mentor_responses)]
 	elif _topic == RAIN_TOPIC:
@@ -956,6 +984,11 @@ func _present() -> void:
 			_panel.get_node("Note").text = PARK_PHOTO_LABELS[_language][13]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == FACTIONS_TOPIC:
+		forecast.visible = faction_reading
+		forecast.text = "%s (%d/%d)" % [FACTION_NEXT[_language], _faction_index + 1, FACTION_IDENTITY.data.factions.size()]
+		result.hide()
+		return
 	if _topic == MENTOR_TOPIC:
 		forecast.visible = _mentor_responses
 		forecast.text = "%s (%d/%d)" % [RESPONSE_NEXT[_language], _mentor_mission + 1, RESPONSE_CATALOG.data.missions.size()]
@@ -1052,6 +1085,26 @@ func _present() -> void:
 		}):
 			index = 2
 		result.text = LESSON_TEXT[_language][index] % clock
+
+
+# The colors are exact original fictional swatches; no new faction symbol is invented.
+func _show_faction_palette(emblem: Dictionary) -> void:
+	if _palette == null:
+		_palette = HBoxContainer.new()
+		_palette.name = "FactionPalette"
+		_palette.add_theme_constant_override("separation", 8)
+		for index in 2:
+			var swatch := ColorRect.new()
+			swatch.name = "Primary" if index == 0 else "Secondary"
+			swatch.custom_minimum_size = Vector2(100, 26)
+			swatch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_palette.add_child(swatch)
+		_panel.add_child(_palette)
+		_panel.move_child(_palette, _panel.get_node("Example").get_index() + 1)
+	_palette.get_node("Primary").color = Color(emblem.primary_hex)
+	_palette.get_node("Secondary").color = Color(emblem.secondary_hex)
+	_palette.show()
 
 
 static func _park_benches(ids: Array) -> String:
@@ -1233,6 +1286,10 @@ func _differential_example() -> Array[String]:
 
 
 func _forecast_advance() -> void:
+	if _topic == FACTIONS_TOPIC and _faction_open:
+		_faction_index = posmod(_faction_index + 1, FACTION_IDENTITY.data.factions.size())
+		_present()
+		return
 	if _topic == PARK_SPRINT_TOPIC and _park_photo_open:
 		_park_photo_case = posmod(_park_photo_case + 1, PARK_PHOTO.data.city_review.size())
 		_present()

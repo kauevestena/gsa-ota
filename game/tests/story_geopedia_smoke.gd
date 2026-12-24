@@ -993,10 +993,11 @@ func _run() -> void:
 		if not String(panel.get_node("Example").text).contains(name):
 			_fail("Falta uma facção original: " + name)
 			return
-	if panel.get_node("Forecast").visible or result.visible:
-		_fail("A read-only faction reference must not expose practice controls")
+	if panel.get_node("Forecast").visible or result.visible or not panel.get_node("RelatedArticle").visible \
+			or panel.get_node("RelatedArticle").text != "Ver paletas originais":
+		_fail("A read-only faction overview must expose only the palette reference, not practice controls")
 		return
-	if not await _tabs_to("Previous", 2):
+	if not await _tabs_to("Previous", 3):
 		return
 	await _key(KEY_ENTER)
 	var rack: Dictionary = RackCatalog.data
