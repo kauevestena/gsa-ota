@@ -9,6 +9,10 @@ func _wheel_segments(hatch: bool, delivery: bool) -> int:
 	return 12 if hatch and not delivery else 10
 
 
+func _sedan_round_wheels() -> bool:
+	return true
+
+
 func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	var engraved_wagon := style == Style.WAGON and styled_body
 	var taxi := style == Style.SEDAN and styled_body

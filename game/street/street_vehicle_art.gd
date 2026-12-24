@@ -26,9 +26,9 @@ const FLEET_SURFACE_LIMIT := 6
 static var _fleet_surfaces: Dictionary = {}
 const DELIVERY_TIRE_SHOULDER := [Color("#464941"), Color("#2b302c"), Color("#292b26")]
 const FLEET_BANK_PATH := "res://street/fleet_surfaces.zst"
-const FLEET_BANK_RAW_SIZE := 730600
-const FLEET_BANK_PACKED_SIZE := 64738
-const FLEET_BANK_SHA256 := "975d581ae8074c1382b5afc2671acf5b684d18da9721bccd1d6c2ce5449d206b"
+const FLEET_BANK_RAW_SIZE := 750952
+const FLEET_BANK_PACKED_SIZE := 65703
+const FLEET_BANK_SHA256 := "e0430279e2303af68ea8abe1abd25fe431f2c3855592d325ca568c6be90776ae"
 static var _fleet_bank_checked := false
 static var _fleet_bank: Dictionary = {}
 static var _finish: ShaderMaterial
@@ -93,7 +93,7 @@ static func _read_fleet_bank(path: String) -> Dictionary:
 			return {}
 		var count: int = arrays[Mesh.ARRAY_VERTEX].size()
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-		if count <= 0 or count > 3000 or indices.size() <= 0 or indices.size() > 3000 or indices.size() % 3 != 0:
+		if count <= 0 or count > 3000 or indices.size() <= 0 or indices.size() > 3200 or indices.size() % 3 != 0:
 			return {}
 		for attribute in [Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2]:
 			if arrays[attribute].size() != count:
@@ -741,9 +741,9 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 		Vector2(0.892, WHEEL_RADIUS), Vector2(0.932, 0.293), Vector2(0.941, 0.174)])
 	var colors := PackedColorArray([TIRE, Color("#383b37"), TIRE])
 	var outward := Vector3.RIGHT * side
-	# A twelve-sided compact rolling silhouette reads more circular at
+	# A twelve-sided compact or sedan rolling silhouette reads more circular at
 	# normal street distance while preserving its authored radial profile.
-	var segments := _wheel_segments(hatch, delivery)
+	var segments := 12 if sedan and _sedan_round_wheels() else _wheel_segments(hatch, delivery)
 	for i in segments:
 		var a := TAU * float(i) / float(segments)
 		var b := TAU * float(i + 1) / float(segments)
@@ -779,6 +779,10 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 
 func _wheel_segments(_hatch: bool, _delivery: bool) -> int:
 	return 10
+
+
+func _sedan_round_wheels() -> bool:
+	return false
 
 # A felt-gray tread edge feathered through sidewall toward the pressed-steel bead.
 # Leave the rolling tire envelope, hub, atlas and surface normals alone.
