@@ -8,8 +8,7 @@ const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
-const ServicePickup = preload("res://street/street_service_pickup.gd")
-const PanelVan = preload("res://street/street_depot_panelvan.gd")
+const ParkedFactory = preload("res://street/street_parked_factory.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const ResidentContacts = preload("res://street/street_resident_contacts.gd")
 const ContactShadows = preload("res://street/street_contact_shadows.gd")
@@ -192,6 +191,17 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
+		if OS.get_cmdline_user_args().has("--verify-parked-geometry-bank"):
+			if (not OS.has_feature("template")
+					or ResourceLoader.has_cached(ParkedFactory.PICKUP_AUTHOR)
+					or ResourceLoader.has_cached(ParkedFactory.VAN_AUTHOR)
+					or not ResourceLoader.exists(ParkedFactory.PICKUP_AUTHOR, "Script")
+					or not ResourceLoader.exists(ParkedFactory.VAN_AUTHOR, "Script")
+					or ParkedFactory._pickup_cache.is_empty() or ParkedFactory._van_cache.is_empty()):
+				push_error("Expected baked parked geometry, with procedural author scripts available but unused")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_PARKED_GEOMETRY_BANK_LAZY_PASS 2")
 		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
 			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
 				push_error("Expected the exact street-grain bank in the Linux package")
@@ -325,7 +335,7 @@ func _road_batch(batch_name: String, mesh: Mesh, material: Material,
 
 func _park_depot_pickup() -> void:
 	# Leave both east through lanes and the adjoining footway free.
-	var pickup := ServicePickup.new().make_pickup()
+	var pickup := ParkedFactory.make_pickup()
 	pickup.name = "DepotServicePickup"
 	pickup.position = Vector3(16.56, 0.67, 10.8)
 	pickup.rotation.y = PI
@@ -357,9 +367,9 @@ func _park_depot_wagon() -> void:
 
 
 func _park_depot_van() -> void:
-	var van := PanelVan.new().make_van()
+	var van := ParkedFactory.make_van()
 	van.name = "DepotPanelVan"
-	van.position = PanelVan.CURB_MARK
+	van.position = ParkedFactory.CURB_MARK
 	van.rotation.y = PI
 	add_child(van)
 

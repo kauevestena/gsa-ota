@@ -148,6 +148,23 @@ jobs:
           grep -Fxq 'GSA_OTA_LIVE_DELIVERY_FASCIA_PASS' evidence/traffic-art-render.log
           grep -Fxq GSA_OTA_DELIVERY_FOLDED_EAVES_PASS evidence/traffic-art-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/traffic-delivery-front.png"
+      - name: Verify exact parked meshes and lazy authoring under Compatibility
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+          timeout 60s xvfb-run -a "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/parked_geometry_bank_smoke.gd \
+            2>&1 | tee evidence/parked-geometry-bank-native.log
+          grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_BANK_EXACT_PASS 2' evidence/parked-geometry-bank-native.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/parked-geometry-bank-native.log; then
+            exit 1
+          fi
       - name: Verify the parked panel van front trim and parking clearance
         shell: bash
         run: |

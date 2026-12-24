@@ -2,8 +2,10 @@ extends "res://street/street_vehicle_art.gd"
 ## Small original delivery van. The steel cargo body keeps it recognisable
 ## even with the front glass turned away from the camera.
 
-const FOOTPRINT := Vector3(1.90, 1.82, 3.92)
-const CURB_MARK := Vector3(16.54, 0.67, -11.62)
+const ParkedFactory = preload("res://street/street_parked_factory.gd")
+
+const FOOTPRINT := ParkedFactory.VAN_FOOTPRINT
+const CURB_MARK := ParkedFactory.CURB_MARK
 const COACH_PAINT := Color("#929c83")
 const WING := Color("#647467")
 
@@ -24,27 +26,7 @@ func make_van() -> StaticBody3D:
 		_rear_door_hinges()
 		_surface.index()
 		_van_samples = _surface.commit_to_arrays()
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _van_samples)
-	var shell := MeshInstance3D.new()
-	shell.mesh = mesh
-	shell.name = "PanelVanBody"
-	var skin := StandardMaterial3D.new()
-	skin.vertex_color_use_as_albedo = true
-	skin.vertex_color_is_srgb = true
-	skin.roughness = 0.79
-	skin.albedo_texture = Glass.parked_panelvan_atlas()
-	skin.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	shell.material_override = skin
-	var van := StaticBody3D.new()
-	van.add_child(shell)
-	var shape := BoxShape3D.new()
-	shape.size = FOOTPRINT
-	var collider := CollisionShape3D.new()
-	collider.shape = shape
-	collider.position.y = FOOTPRINT.y * 0.5 - 0.67
-	van.add_child(collider)
-	return van
+	return ParkedFactory.build_van(_van_samples)
 
 
 func _utility_mirror(side: float) -> void:
