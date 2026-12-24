@@ -436,6 +436,7 @@ grep -Fxq "GSA_OTA_HIST01_LARGE_COPY_PREFIX_MEMO_PASS 3" "$evidence/hist-01-cust
 grep -Fxq "GSA_OTA_HIST01_CROSS_COPY_PREFIX_PASS 2" "$evidence/hist-01-custody-restore.log"
 grep -Fxq "GSA_OTA_HIST01_PARALLEL_HASH_EXACT_PASS 2" "$evidence/hist-01-custody-restore.log"
 run hist-01-rgb.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_rgb_smoke.gd
+grep -Fxq 'GSA_OTA_HIST01_OPAQUE_RGBA_REDUCTION_PASS 13' "$evidence/hist-01-rgb.log"
 grep -Fxq GSA_OTA_HIST01_RGB_CODES_PASS "$evidence/hist-01-rgb.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd
 grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-cache.log"

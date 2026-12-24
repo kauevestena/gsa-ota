@@ -22,19 +22,22 @@ static func measure(image: Image) -> Dictionary:
 	var raw := image.get_data()
 	if raw.size() != count * stride:
 		return {}
+	# On little-endian x86-64, one signed word contains the four RGBA bytes.
+	# Keep the original byte-wise path on every other target, including RGB8.
+	var words := raw.to_int32_array() if stride == 4 and OS.has_feature("x86_64") else PackedInt32Array()
 
 	# Split only large native reviews, from the main thread. The workers
 	# read the same immutable byte snapshot and write only their own
 	# preallocated result slots. Never access the live image off-thread.
 	if count < 65_536 or OS.get_processor_count() < 2 or not Thread.is_main_thread() or OS.has_feature("web"):
-		return _scan(raw, stride, 0, count)
+		return _scan_words(words, 0, count) if not words.is_empty() else _scan(raw, stride, 0, count)
 	var middle := count >> 1
 	var pieces: Array[Dictionary] = [{}, {}]
 	var task := func(index: int) -> void:
 		if index == 0:
-			pieces[0] = _scan(raw, stride, 0, middle)
+			pieces[0] = _scan_words(words, 0, middle) if not words.is_empty() else _scan(raw, stride, 0, middle)
 		else:
-			pieces[1] = _scan(raw, stride, middle, count)
+			pieces[1] = _scan_words(words, middle, count) if not words.is_empty() else _scan(raw, stride, middle, count)
 	var group := WorkerThreadPool.add_group_task(task, 2, 2)
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	var merged := {}
@@ -112,6 +115,41 @@ static func _scan_rgb(raw: PackedByteArray, first: int, last: int) -> Dictionary
 		elif (red | green | blue) == 0:
 			black += 1
 
+	return {
+		"pixels": last - first, "minimum_rgb8": [lower.x, lower.y, lower.z],
+		"maximum_rgb8": [upper.x, upper.y, upper.z],
+		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
+		"uniform_codes": lower == upper,
+	}
+
+static func _scan_words(words: PackedInt32Array, first: int, last: int) -> Dictionary:
+	var lower := Vector3i(255, 255, 255)
+	var upper := Vector3i.ZERO
+	var black := 0
+	var white := 0
+	var any_255 := 0
+	for i in range(first, last):
+		var word := words[i]
+		# A signed int32 with alpha 255 has an arithmetic high byte of -1.
+		# Reject partial transparency before interpreting the three color bytes.
+		if (word >> 24) != -1:
+			return {}
+		var red := word & 255
+		var green := (word >> 8) & 255
+		var blue := (word >> 16) & 255
+		var sample := Vector3i(red, green, blue)
+		lower = lower.min(sample)
+		upper = upper.max(sample)
+		if word == -1:
+			white += 1
+			any_255 += 1
+		# Complement the three color bytes: 255 becomes zero. The
+		# subtraction/borrow test detects whether any of these bytes is
+		# zero; the mask explicitly excludes the verified alpha byte.
+		elif ((~word - 0x00010101) & word & 0x00808080) != 0:
+			any_255 += 1
+		elif word == -16777216:
+			black += 1
 	return {
 		"pixels": last - first, "minimum_rgb8": [lower.x, lower.y, lower.z],
 		"maximum_rgb8": [upper.x, upper.y, upper.z],
