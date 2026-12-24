@@ -149,10 +149,16 @@ func _run() -> void:
 		_fail("The full-window protected gallery left the covered world active.")
 		return
 	if not desk.visible or not desk.get("_mask_draft").is_empty() or not desk.get("_raw_revisits").is_empty() \
+			or not desk.get("_raw_recent").is_empty() or desk.get("_from_office") \
 			or not await _keep(desk, false, raw) or not await _check_raw_rgb(desk, raw, false):
-		_fail("Standard gallery acquired Office-only state or changed its RGB fallback")
+		_fail("Standard gallery acquired Office-only state or changed its verified RGB source")
 		return
+	var recon_source: WeakRef = weakref(desk.get("_visible_pixels"))
 	await _tap(KEY_ESCAPE)
+	if recon_source.get_ref() != null or desk.get("_visible_pixels") != null \
+			or not desk.get("_raw_revisits").is_empty() or not desk.get("_raw_recent").is_empty():
+		_fail("Standard gallery retained its source or Office-only revisit entries after exit")
+		return
 	await _tap(KEY_SPACE)
 	if not await _tray(desk, raw, false):
 		_fail("Office entry resurrected a closed draft")
@@ -199,14 +205,15 @@ func _idle_ownership(prior_mode: bool, prior_sleep: int) -> bool:
 func _check_raw_rgb(desk: Control, raw: Image, office: bool) -> bool:
 	var held := desk.get("_visible_pixels") as Image
 	var expected := RGB.measure(raw)
-	if (held != null) != office or expected.is_empty():
+	if held == null or held.get_data() != raw.get_data() or desk.get("_from_office") != office \
+			or (not office and (not desk.get("_raw_revisits").is_empty() or not desk.get("_raw_recent").is_empty())) \
+			or expected.is_empty():
 		return false
 	await _tap(KEY_I)
 	var visible: bool = desk.get_node("RGBPanel").visible
 	var rgb: Dictionary = desk.get("_measurement")
 	var valid := visible and rgb == expected and is_same(desk.get("_visible_pixels"), held)
-	if held != null:
-		valid = valid and held.get_data() == raw.get_data()
+	valid = valid and held.get_data() == raw.get_data()
 	await _tap(KEY_I)
 	return valid and not desk.get_node("RGBPanel").visible
 
@@ -214,12 +221,13 @@ func _check_raw_rgb(desk: Control, raw: Image, office: bool) -> bool:
 func _keep(desk: Control, should_keep: bool, raw: Image) -> bool:
 	var from_office: bool = desk.get("_from_office")
 	var visible_pixels := desk.get("_visible_pixels") as Image
-	if (visible_pixels != null) != from_office:
+	if visible_pixels == null or visible_pixels.get_data() != raw.get_data() \
+			or (not from_office and (not desk.get("_raw_revisits").is_empty() or not desk.get("_raw_recent").is_empty())):
 		return false
 	await _tap(KEY_M)
 	var mask: Control = desk.get_node("MaskPreview")
 	var source := mask.get("_source") as Image
-	if source == null or source.get_data() != raw.get_data() or (from_office and not is_same(source, visible_pixels)):
+	if source == null or source.get_data() != raw.get_data() or not is_same(source, visible_pixels):
 		return false
 	await _tap(KEY_V) # Before a rectangle exists, nothing happens.
 	if not mask.visible or not desk.get("_mask_draft").is_empty():
