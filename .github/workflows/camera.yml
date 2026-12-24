@@ -40,207 +40,6 @@ jobs:
           mkdir -p evidence/street
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
-      - name: Verify raw Commerce Street camera acquisition
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 55s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_camera_smoke.gd 2>&1 | tee evidence/hist-01-camera.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-camera.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_HIST01_CAMERA_RENDER_PASS 2' evidence/hist-01-camera.log
-          grep -Fxq 'GSA_OTA_HIST01_CAMERA_ROLL_PASS 3' evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_RGB_REVISIT_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_TILT_RENDER_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_CUSTODY_NATIVE_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_RGB_NATIVE_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_REVIEW_SELECTION_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_MASK_NATIVE_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_REVIEW_STATUS_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_MANUAL_REVISIT_PASS evidence/hist-01-camera.log
-          grep -Fxq GSA_OTA_HIST01_INPUT_TRAY_PASS evidence/hist-01-camera.log
-          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_photo_support_smoke.gd 2>&1 | tee evidence/hist-01-photo-support.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-photo-support.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0' evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_PREVIEW_RENDER_SCOPE_PASS' evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_ROLL_SUMMARY_RENDER_SCOPE_PASS' evidence/hist-01-photo-support.log
-          grep -Fxq GSA_OTA_HIST01_NATIVE_SETBACK_PASS evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0' evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02' evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3' evidence/hist-01-photo-support.log
-          grep -Fxq GSA_OTA_HIST01_ALTERNATING_RETAKE_PASS evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south' evidence/hist-01-photo-support.log
-          grep -Fxq 'GSA_OTA_HIST01_PAIR_REFERENCE_REUSE_PASS' evidence/hist-01-photo-support.log
-          grep -Fxq GSA_OTA_HIST01_PINNED_BROWSE_REUSE_PASS evidence/hist-01-photo-support.log
-          timeout 25s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/scout_shutter_window_scope.gd 2>&1 | tee evidence/hist-01-shutter-window.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-shutter-window.log; then
-            exit 1
-          fi
-          grep -Fxq GSA_OTA_SCOUT_SHUTTER_WINDOW_SCOPE_PASS evidence/hist-01-shutter-window.log
-          export GSA_OTA_COMMERCE_BRIEF_REVIEW="$PWD/evidence"
-          timeout 35s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --path game --script res://tests/story_briefing_smoke.gd 2>&1 | tee evidence/hist-01-control-lesson.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-control-lesson.log; then
-            exit 1
-          fi
-          grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2' evidence/hist-01-control-lesson.log
-          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-en.png"
-          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-pt.png"
-          grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 2' evidence/hist-01-control-lesson.log
-          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-en.png"
-          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-pt.png"
-          grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_CAMPAIGN_PREMISE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10' evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_STATIC_READING_IDLE_SCOPE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_PENDING_DELIVERY_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS evidence/hist-01-control-lesson.log
-          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves' evidence/hist-01-control-lesson.log
-          grep -Fxq 'GSA_OTA_VIADUCT_UNDERSIDE_LESSON_PASS 8 prepared cases, no delivery' evidence/hist-01-control-lesson.log
-          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_underside_grid_probe.gd 2>&1 | tee evidence/hist-07-grid.log
-          grep -Fxq 'GSA_OTA_VIADUCT_UNDERSIDE_GRID_PASS 4 prepared cases, 8 edge checks, no delivery' evidence/hist-07-grid.log
-          grep -Fxq 'GSA_OTA_VIADUCT_RECOLLECTION_PASS 5 shared prepared comparisons, no delivery' evidence/hist-07-grid.log
-          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_grid_lesson_smoke.gd 2>&1 | tee evidence/hist-07-grid-lesson.log
-          grep -Fxq 'GSA_OTA_VIADUCT_GRID_LESSON_PASS 4 comparisons, no delivery' evidence/hist-07-grid-lesson.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-07-grid.log evidence/hist-07-grid-lesson.log; then
-            exit 1
-          fi
-          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_height_form_probe.gd 2>&1 | tee evidence/hist-07-height-form.log
-          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_FORM_FIXTURES_PASS 9 shared cases, published controls and non-finite guard' evidence/hist-07-height-form.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-07-height-form.log; then
-            exit 1
-          fi
-      - name: Verify the Commerce Street Scout map
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 30s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_scout_map_smoke.gd 2>&1 | tee evidence/hist-01-scout-map.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-scout-map.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_FRAME (960, 540)' evidence/hist-01-scout-map.log
-          grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_PASS native=true' evidence/hist-01-scout-map.log
-          grep -Fxq GSA_OTA_HIST01_SCOUT_DRAW_SCOPE_PASS evidence/hist-01-scout-map.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-map-witness.png" evidence/hist-01-scout-map.png
-          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_DISPLAY_PASS' evidence/hist-01-scout-map.log
-          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_RAW_UNCHANGED' evidence/hist-01-scout-map.log
-          cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-gimbalina-witness.png" evidence/hist-01-scout-gimbalina.png
-      - name: Verify fresh assignment shutter frames on the Commerce Street route
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 20s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_assignment_render_smoke.gd 2>&1 | tee evidence/hist-01-assignment-render.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-assignment-render.log; then
-            exit 1
-          fi
-          grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_PASS 2' evidence/hist-01-assignment-render.log
-          grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_COMMIT_PASS 2' evidence/hist-01-assignment-render.log
-      - name: Verify the physical Commerce Street Office approach
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_office_approach_smoke.gd 2>&1 | tee evidence/hist-01-office-approach.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-approach.log; then
-            exit 1
-          fi
-          grep -Fxq GSA_OTA_HIST01_OFFICE_APPROACH_PASS evidence/hist-01-office-approach.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_FIRST_IMAGE_PASS evidence/hist-01-office-approach.log
-          grep -Fxq GSA_OTA_HIST01_FRESH_COMMISSION_PASS evidence/hist-01-office-approach.log
-          grep -Fxq GSA_OTA_HIST01_COMMISSION_RENDER_SCOPE_PASS evidence/hist-01-office-approach.log
-      - name: Verify that Office retakes reuse only their own geometry
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 75s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_office_cache_scope.gd 2>&1 | tee evidence/hist-01-office-retake-geometry.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-retake-geometry.log; then
-            exit 1
-          fi
-          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GEOMETRY_PASS evidence/hist-01-office-retake-geometry.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS evidence/hist-01-office-retake-geometry.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS evidence/hist-01-office-retake-geometry.log
-      - name: Verify the temporary Office mask draft
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-          LP_NUM_THREADS: "2"
-        shell: bash
-        run: |
-          set -euo pipefail
-          runtime=$(mktemp -d)
-          trap 'rm -rf "$runtime"' EXIT
-          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
-          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
-          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
-            --fixed-fps 60 --path game --script res://tests/hist_01_office_mask_draft_smoke.gd 2>&1 | tee evidence/hist-01-office-mask-draft.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-mask-draft.log; then
-            exit 1
-          fi
-          grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS evidence/hist-01-office-mask-draft.log
-          grep -Fxq GSA_OTA_HIST01_GALLERY_DRAW_SCOPE_PASS evidence/hist-01-office-mask-draft.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_IDLE_SCOPE_PASS evidence/hist-01-office-mask-draft.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
-          grep -Fxq GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
       - name: Compare Street display filters and the unaffected HUD
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -821,6 +620,263 @@ jobs:
               test -s "$GSA_OTA_STREET_CAPTURE/exit-$side-$pose.png"
             done
           done
+      - name: Capture two East-side residents from the normal walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/street_cast_east_review.gd 2>&1 | tee evidence/street-cast-east-review.log
+          grep -Fxq 'GSA_OTA_EAST_CAST_WALKING_VIEW_PASS 2' evidence/street-cast-east-review.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-east-review.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_STREET_CAPTURE/east-crossbody-commuter.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/east-quilted-vest.png"
+      - name: Preserve conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ota-character-evidence
+          path: evidence/
+          if-no-files-found: ignore
+
+  capture-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Import the Godot project for rendered checks
+        shell: bash
+        run: |
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log; then
+            exit 1
+          fi
+      - name: Install character replay dependencies if needed
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/street
+          bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
+          grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Verify raw Commerce Street camera acquisition
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 55s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_camera_smoke.gd 2>&1 | tee evidence/hist-01-camera.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-camera.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HIST01_CAMERA_RENDER_PASS 2' evidence/hist-01-camera.log
+          grep -Fxq 'GSA_OTA_HIST01_CAMERA_ROLL_PASS 3' evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_RGB_REVISIT_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_TILT_RENDER_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_CUSTODY_NATIVE_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_RGB_NATIVE_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_REVIEW_SELECTION_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_MASK_NATIVE_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_REVIEW_STATUS_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_MANUAL_REVISIT_PASS evidence/hist-01-camera.log
+          grep -Fxq GSA_OTA_HIST01_INPUT_TRAY_PASS evidence/hist-01-camera.log
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_photo_support_smoke.gd 2>&1 | tee evidence/hist-01-photo-support.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-photo-support.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HIST01_REAL_SHUTTER_SUPPORT_PASS 3 4 0' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_PREVIEW_RENDER_SCOPE_PASS' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_ROLL_SUMMARY_RENDER_SCOPE_PASS' evidence/hist-01-photo-support.log
+          grep -Fxq GSA_OTA_HIST01_NATIVE_SETBACK_PASS evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_LIVE_ROLL_FRAMING_PASS 3 3 4 4 8 0' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_SEMANTIC_FACADES_PASS upper=01 lower=0 intended=01 visible=01,02' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_NATIVE_YAW_PASS 3 4 3' evidence/hist-01-photo-support.log
+          grep -Fxq GSA_OTA_HIST01_ALTERNATING_RETAKE_PASS evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_PAIR_COMPARE_PASS zero_yaw nonzero_south' evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_HIST01_PAIR_REFERENCE_REUSE_PASS' evidence/hist-01-photo-support.log
+          grep -Fxq GSA_OTA_HIST01_PINNED_BROWSE_REUSE_PASS evidence/hist-01-photo-support.log
+          timeout 25s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/scout_shutter_window_scope.gd 2>&1 | tee evidence/hist-01-shutter-window.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-shutter-window.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_SCOUT_SHUTTER_WINDOW_SCOPE_PASS evidence/hist-01-shutter-window.log
+          export GSA_OTA_COMMERCE_BRIEF_REVIEW="$PWD/evidence"
+          timeout 35s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --path game --script res://tests/story_briefing_smoke.gd 2>&1 | tee evidence/hist-01-control-lesson.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-control-lesson.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_CONTROL_LESSON_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_LOCAL_SUMMARY_PASS 2' evidence/hist-01-control-lesson.log
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-en.png"
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-brief-pt.png"
+          grep -Fxq 'GSA_OTA_HIST01_ORIGINAL_TUTORIAL_LABELS_PASS 2' evidence/hist-01-control-lesson.log
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-en.png"
+          test -s "$GSA_OTA_COMMERCE_BRIEF_REVIEW/commerce-tutorial-pt.png"
+          grep -Fxq GSA_OTA_STORY_BRIEFING_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_CAMPAIGN_PREMISE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST06_VERTICAL_GATES_BRIEF_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_UNIVERSITY_OFFER_BOARD_PASS 10' evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_STATIC_READING_IDLE_SCOPE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_UNIVERSITY_CONTROL_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_PORT_WORKS_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_PORT_WORKS_FIELD_PAD_PRACTICE_PASS 13' evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_MATCHING_PAD_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_OFFICE_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_PENDING_DELIVERY_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_CLOUD_GRID_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq GSA_OTA_HIST11_CLOUD_PLANES_PRACTICE_PASS evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_PRACTICE_PASS swapped correction, independent height gate, no saves' evidence/hist-01-control-lesson.log
+          grep -Fxq 'GSA_OTA_VIADUCT_UNDERSIDE_LESSON_PASS 8 prepared cases, no delivery' evidence/hist-01-control-lesson.log
+          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_underside_grid_probe.gd 2>&1 | tee evidence/hist-07-grid.log
+          grep -Fxq 'GSA_OTA_VIADUCT_UNDERSIDE_GRID_PASS 4 prepared cases, 8 edge checks, no delivery' evidence/hist-07-grid.log
+          grep -Fxq 'GSA_OTA_VIADUCT_RECOLLECTION_PASS 5 shared prepared comparisons, no delivery' evidence/hist-07-grid.log
+          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_grid_lesson_smoke.gd 2>&1 | tee evidence/hist-07-grid-lesson.log
+          grep -Fxq 'GSA_OTA_VIADUCT_GRID_LESSON_PASS 4 comparisons, no delivery' evidence/hist-07-grid-lesson.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-07-grid.log evidence/hist-07-grid-lesson.log; then
+            exit 1
+          fi
+          timeout 20s "$GODOT" --headless --path game --script res://tests/viaduct_height_form_probe.gd 2>&1 | tee evidence/hist-07-height-form.log
+          grep -Fxq 'GSA_OTA_HIST07_HEIGHT_FORM_FIXTURES_PASS 9 shared cases, published controls and non-finite guard' evidence/hist-07-height-form.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-07-height-form.log; then
+            exit 1
+          fi
+      - name: Verify the Commerce Street Scout map
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 30s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_scout_map_smoke.gd 2>&1 | tee evidence/hist-01-scout-map.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-scout-map.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_FRAME (960, 540)' evidence/hist-01-scout-map.log
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_MAP_PASS native=true' evidence/hist-01-scout-map.log
+          grep -Fxq GSA_OTA_HIST01_SCOUT_DRAW_SCOPE_PASS evidence/hist-01-scout-map.log
+          cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-map-witness.png" evidence/hist-01-scout-map.png
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_DISPLAY_PASS' evidence/hist-01-scout-map.log
+          grep -Fxq 'GSA_OTA_HIST01_SCOUT_GIMBALINA_RAW_UNCHANGED' evidence/hist-01-scout-map.log
+          cp "$XDG_DATA_HOME/godot/app_userdata/GSA OTA/scout-gimbalina-witness.png" evidence/hist-01-scout-gimbalina.png
+      - name: Verify fresh assignment shutter frames on the Commerce Street route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 20s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_assignment_render_smoke.gd 2>&1 | tee evidence/hist-01-assignment-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-assignment-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_PASS 2' evidence/hist-01-assignment-render.log
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNMENT_RENDER_COMMIT_PASS 2' evidence/hist-01-assignment-render.log
+      - name: Verify the physical Commerce Street Office approach
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_office_approach_smoke.gd 2>&1 | tee evidence/hist-01-office-approach.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-approach.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_OFFICE_APPROACH_PASS evidence/hist-01-office-approach.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_FIRST_IMAGE_PASS evidence/hist-01-office-approach.log
+          grep -Fxq GSA_OTA_HIST01_FRESH_COMMISSION_PASS evidence/hist-01-office-approach.log
+          grep -Fxq GSA_OTA_HIST01_COMMISSION_RENDER_SCOPE_PASS evidence/hist-01-office-approach.log
+      - name: Verify that Office retakes reuse only their own geometry
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 75s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_office_cache_scope.gd 2>&1 | tee evidence/hist-01-office-retake-geometry.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-retake-geometry.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GEOMETRY_PASS evidence/hist-01-office-retake-geometry.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_CACHE_BATCH_SCOPE_PASS evidence/hist-01-office-retake-geometry.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_RETAKE_GAPS_PASS evidence/hist-01-office-retake-geometry.log
+      - name: Verify the temporary Office mask draft
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/hist_01_office_mask_draft_smoke.gd 2>&1 | tee evidence/hist-01-office-mask-draft.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-office-mask-draft.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_DRAFT_PASS evidence/hist-01-office-mask-draft.log
+          grep -Fxq GSA_OTA_HIST01_GALLERY_DRAW_SCOPE_PASS evidence/hist-01-office-mask-draft.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_IDLE_SCOPE_PASS evidence/hist-01-office-mask-draft.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
+          grep -Fxq GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
       - name: Record continuous pedestrian motion from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -848,22 +904,6 @@ jobs:
           grep -Fxq 'stream|width=960|height=540|avg_frame_rate=60/1' evidence/street-cast-motion-render.log
           awk -F= '/^format\|duration=/ { if ($2 >= 18 && $2 <= 19) ok=1 } END { exit !ok }' \
             evidence/street-cast-motion-render.log
-      - name: Capture two East-side residents from the normal walking camera
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        shell: bash
-        run: |
-          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
-          mkdir -p "$GSA_OTA_STREET_CAPTURE"
-          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
-            --display-driver x11 --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
-            --path game --script res://tests/street_cast_east_review.gd 2>&1 | tee evidence/street-cast-east-review.log
-          grep -Fxq 'GSA_OTA_EAST_CAST_WALKING_VIEW_PASS 2' evidence/street-cast-east-review.log
-          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/street-cast-east-review.log; then
-            exit 1
-          fi
-          test -s "$GSA_OTA_STREET_CAPTURE/east-crossbody-commuter.png"
-          test -s "$GSA_OTA_STREET_CAPTURE/east-quilted-vest.png"
       - name: Record the surveyor jogging along a facade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -888,11 +928,15 @@ jobs:
           ffprobe -v error -show_entries stream=codec_type,width,height,avg_frame_rate:format=duration \
             -of compact evidence/street/walk-wall-gait.mp4 | tee -a evidence/walk-wall-gait-render.log
           test -s evidence/street/walk-wall-gait.mp4
+      - name: Record the continuous driving and survey review route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: bash tools/record_street.sh evidence/street
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ota-character-evidence
+          name: ota-capture-evidence
           path: evidence/
           if-no-files-found: ignore
 
@@ -2466,10 +2510,6 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST10_ORIGINAL_LOCAL_BRIEF_PASS 2' evidence/works-brief-render.log
           test -s "$GSA_OTA_WORKS_BRIEFING_REVIEW/works-brief-en.png"
           test -s "$GSA_OTA_WORKS_BRIEFING_REVIEW/works-brief-pt.png"
-      - name: Record the continuous driving and survey review route
-        env:
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: bash tools/record_street.sh evidence/street
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -2480,7 +2520,7 @@ jobs:
 
   camera:
     # Keep the existing check name. A failed, cancelled or skipped lane must not pass.
-    needs: [character-review, vehicle-review, locomotion-review, survey-review]
+    needs: [character-review, vehicle-review, locomotion-review, survey-review, capture-review]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -2491,6 +2531,7 @@ jobs:
           VEHICLE_RESULT: ${{ needs.vehicle-review.result }}
           LOCOMOTION_RESULT: ${{ needs.locomotion-review.result }}
           SURVEY_RESULT: ${{ needs.survey-review.result }}
+          CAPTURE_RESULT: ${{ needs.capture-review.result }}
         run: |
-          printf 'Character review: %s\nVehicle review: %s\nLocomotion review: %s\nSurvey review: %s\n' "$CHARACTER_RESULT" "$VEHICLE_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT"
-          [[ "$CHARACTER_RESULT" == success && "$VEHICLE_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success ]]
+          printf 'Character review: %s\nVehicle review: %s\nLocomotion review: %s\nSurvey review: %s\nCapture review: %s\n' "$CHARACTER_RESULT" "$VEHICLE_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT" "$CAPTURE_RESULT"
+          [[ "$CHARACTER_RESULT" == success && "$VEHICLE_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success && "$CAPTURE_RESULT" == success ]]
