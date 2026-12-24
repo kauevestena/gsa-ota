@@ -13,6 +13,10 @@ func _sedan_round_wheels() -> bool:
 	return true
 
 
+func _delivery_round_wheels() -> bool:
+	return true
+
+
 func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	var engraved_wagon := style == Style.WAGON and styled_body
 	var taxi := style == Style.SEDAN and styled_body
