@@ -220,6 +220,12 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15")
+		if OS.get_cmdline_user_args().has("--verify-radio-pack"):
+			if not OS.has_feature("template") or not $StreetRadio.verify_packaged_tracks():
+				push_error("Expected lazy original radio tracks in the source-less package")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_PACKAGED_RADIO_ASSETS_PASS 3")
 		if OS.get_cmdline_user_args().has("--measure-street-entry"):
 			var tree := get_tree()
 			var start_us: int = tree.get_meta("gsa_street_measure_start_us", -1)

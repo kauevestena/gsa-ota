@@ -1,10 +1,11 @@
 extends Node
 ## Optional music on the occupied Depot survey car, separate from all
-## survey and vehicle audio. No bundled music or remote asset lookup.
+## survey and vehicle audio. Original packaged music, optional local override; no network.
 
 const LOCALIZATION = preload("res://campaign/original_radio_locales.json")
 const STATION_FILES := ["", "geodesia.ogg", "multicaminho.ogg", "onda.ogg"]
 const RADIO_DIR := "user://radio/"
+const PACKAGED_RADIO_DIR := "res://radio/"
 const DEFAULT_VOLUME := 45
 const MAX_TRACK_BYTES := 32 * 1024 * 1024
 
@@ -63,20 +64,50 @@ func _select_track() -> void:
 	_player.stream = null
 	if station == 0:
 		return
-	var file := FileAccess.open(RADIO_DIR + STATION_FILES[station], FileAccess.READ)
-	# Fail closed without asking the audio decoder to parse a missing, oversized,
-	# empty or obviously non-Ogg file. Decoder rejection also leaves it silent.
-	if file == null or file.get_length() < 27 or file.get_length() > MAX_TRACK_BYTES:
-		return
-	var bytes := file.get_buffer(file.get_length())
-	file.close()
-	if bytes.slice(0, 4) != "OggS".to_ascii_buffer():
-		return
-	var stream := AudioStreamOggVorbis.load_from_buffer(bytes)
+	var local: String = RADIO_DIR + STATION_FILES[station]
+	# An explicitly supplied local override takes precedence. If it is
+	# malformed, remain silent rather than secretly switching recordings.
+	var stream := _local_track(local) if FileAccess.file_exists(local) else _packaged_track(station)
 	if stream != null and stream.get_length() > 0.0:
 		stream.loop = true
 		_player.stream = stream
 		_sync_volume()
+
+
+static func _local_track(path: String) -> AudioStreamOggVorbis:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() < 27 or file.get_length() > MAX_TRACK_BYTES:
+		return null
+	var bytes := file.get_buffer(file.get_length())
+	file.close()
+	if bytes.slice(0, 4) != "OggS".to_ascii_buffer():
+		return null
+	return AudioStreamOggVorbis.load_from_buffer(bytes)
+
+
+static func _packaged_track(index: int) -> AudioStreamOggVorbis:
+	if index <= 0 or index >= STATION_FILES.size():
+		return null
+	var path: String = PACKAGED_RADIO_DIR + STATION_FILES[index]
+	if not ResourceLoader.exists(path, "AudioStreamOggVorbis"):
+		return null
+	var stream := ResourceLoader.load(path, "AudioStreamOggVorbis") as AudioStreamOggVorbis
+	return stream.duplicate() as AudioStreamOggVorbis if stream != null else null
+
+
+func verify_packaged_tracks() -> bool:
+	# Explicit package probe only; normal entry must not load any music.
+	if station != 0 or _player.stream != null or _player.playing:
+		return false
+	var expected := [71.111111, 62.950816, 89.302313]
+	for index in range(1, STATION_FILES.size()):
+		var path: String = PACKAGED_RADIO_DIR + STATION_FILES[index]
+		if ResourceLoader.has_cached(path):
+			return false
+		var stream := _packaged_track(index)
+		if stream == null or absf(stream.get_length() - expected[index - 1]) > 0.05:
+			return false
+	return station == 0 and _player.stream == null and not _player.playing
 
 
 func _sync_volume() -> void:
