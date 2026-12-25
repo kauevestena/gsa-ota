@@ -61,25 +61,31 @@ static func _evaluate(raw: Array, intensities: PackedFloat32Array, filtered: boo
 
 	var keys: Array = []
 	var grid := {}
+	var positions: Array[Array] = []
 	if filtered:
+		# The validated rows keep their exact Array references in original order.
+		# Repeated spatial queries need no raw-record dictionary lookup.
+		positions.resize(raw.size())
+		for index in raw.size():
+			positions[index] = raw[index]["position_enu_m"]
 		var width := sqrt(RADIUS_SQUARED) * 1.001
-		if not _fill_grid(raw, width, true, keys, grid):
+		if not _fill_grid(positions, width, true, keys, grid):
 			# Unusual coordinates still use the previous full-width keys.
 			# Never mix key types across neighboring cells.
 			keys.clear()
 			grid.clear()
-			if not _fill_grid(raw, width, false, keys, grid):
+			if not _fill_grid(positions, width, false, keys, grid):
 				keys.clear()
 				grid.clear()
 
 	var retained: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
 	var derived: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
 	for index in raw.size():
-		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(raw, index, keys, grid)):
+		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(positions, index, keys, grid)):
 			continue
 		var id: Variant = index if indexed else raw[index]["id"]
 		retained.append(id)
-		var p: Array = raw[index]["position_enu_m"]
+		var p: Array = positions[index] if filtered else raw[index]["position_enu_m"]
 		if inside.call(p):
 			derived.append(id)
 	var result := {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size()}
@@ -92,11 +98,11 @@ static func _evaluate(raw: Array, intensities: PackedFloat32Array, filtered: boo
 	return result
 
 
-static func _fill_grid(raw: Array, width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
+static func _fill_grid(positions: Array[Array], width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
 	# Reserve neighboring indices on both ends of the signed vector.
 	var limit := 2147483646.0 if compact else GRID_LIMIT
-	for index in raw.size():
-		var p: Array = raw[index]["position_enu_m"]
+	for index in positions.size():
+		var p: Array = positions[index]
 		var east := float(p[0]) / width
 		var north := float(p[1]) / width
 		var up := float(p[2]) / width
@@ -113,12 +119,12 @@ static func _fill_grid(raw: Array, width: float, compact: bool, keys: Array, gri
 	return true
 
 
-static func _supported(raw: Array, index: int, keys: Array, grid: Dictionary) -> bool:
-	var p: Array = raw[index]["position_enu_m"]
+static func _supported(positions: Array[Array], index: int, keys: Array, grid: Dictionary) -> bool:
+	var p: Array = positions[index]
 	var count := 0
 	if keys.is_empty():
-		for other in raw.size():
-			if other != index and _within(p, raw[other]["position_enu_m"]):
+		for other in positions.size():
+			if other != index and _within(p, positions[other]):
 				count += 1
 				if count == 2:
 					return true
@@ -128,7 +134,7 @@ static func _supported(raw: Array, index: int, keys: Array, grid: Dictionary) ->
 	# need to allocate lookups for adjacent cells until it falls short.
 	# A cell is not a distance test, and dim raw returns still count.
 	for other: int in grid[cell]:
-		if other != index and _within(p, raw[other]["position_enu_m"]):
+		if other != index and _within(p, positions[other]):
 			count += 1
 			if count == 2:
 				return true
@@ -147,7 +153,7 @@ static func _supported(raw: Array, index: int, keys: Array, grid: Dictionary) ->
 					continue
 				for other: int in bucket:
 					# Brightness and crop do not restrict raw neighbors.
-					if _within(p, raw[other]["position_enu_m"]):
+					if _within(p, positions[other]):
 						count += 1
 						if count == 2:
 							return true

@@ -408,6 +408,7 @@ run hist-08-rain-recipe.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq 'GSA_OTA_HIST08_RAIN_RECIPE_PASS 7' "$evidence/hist-08-rain-recipe.log"
 grep -Fxq 'GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128' "$evidence/hist-08-rain-recipe.log"
 grep -Fxq 'GSA_OTA_HIST08_RAIN_INTEGER_GRID_PASS 130' "$evidence/hist-08-rain-recipe.log"
+grep -Fxq 'GSA_OTA_HIST08_POSITION_HANDOFF_PASS 6' "$evidence/hist-08-rain-recipe.log"
 run hist-02-rain-onset.log "$godot" --headless --path "$root/game" --script res://tests/drainage_rain_onset_smoke.gd
 grep -Fxq "GSA_OTA_HIST02_ORIGINAL_RAIN_ONSET_PASS 11" "$evidence/hist-02-rain-onset.log"
 run hist-02-delivery-qc.log "$godot" --headless --path "$root/game" --script res://tests/drainage_delivery_qc_smoke.gd
