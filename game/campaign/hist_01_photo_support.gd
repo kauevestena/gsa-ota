@@ -49,9 +49,15 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 		for corner: Vector3 in corners:
 			inset.append(center.lerp(corner, 0.9))
 		support_cells.append({"id": id, "center": center, "corners": corners, "inset": inset})
+	var mid := wall.get_center()
+	mid.z = wall.end.z
+	var delta := wall.size * 0.325
+	var samples := PackedVector3Array([mid, mid + Vector3(-delta.x, -delta.y, 0),
+		mid + Vector3(-delta.x, delta.y, 0), mid + Vector3(delta.x, -delta.y, 0),
+		mid + Vector3(delta.x, delta.y, 0)])
 	_faces.append({
 		"id": frontage, "west": west, "base_y": base_y, "south_z": south, "wall": wall,
-		"support_cells": support_cells,
+		"support_cells": support_cells, "visibility_samples": samples,
 	})
 
 
@@ -79,9 +85,17 @@ func live_capture_geometry(capture_id: String, pose: Transform3D, k: Dictionary)
 		var result := _retake_facts.duplicate(true)
 		result.capture_id = capture_id
 		return result
-	var facts := receipt(capture_id, pose, k)
+	# Both independent geometry products use the same optics and view.
+	# Validate/prepare their immutable inputs once per actual capture.
+	var valid := Optics._valid_intrinsics(k)
+	var inverse := pose.affine_inverse()
+	var pinhole := _pinhole_coefficients(k) if valid else PackedFloat64Array()
+	var facts := _receipt_geometry(capture_id, pose.origin, inverse, k, pinhole, valid)
 	facts["facade_visibility_profile"] = FACADE_VISIBILITY_PROFILE
-	facts["simulated_visible_facades"] = visible_facades(pose, k)
+	var visible: Array[Dictionary] = []
+	if valid:
+		visible = _visible_geometry(pose.origin, inverse, k, pinhole)
+	facts["simulated_visible_facades"] = visible
 	if repeats:
 		# Publish no aliases to the retained geometry.
 		_retake_facts = facts.duplicate(true)
@@ -101,12 +115,16 @@ func surface_count() -> int:
 
 
 func receipt(capture_id: String, optic_pose: Transform3D, k: Dictionary) -> Dictionary:
-	var from := optic_pose.origin
-	var inverse := optic_pose.affine_inverse()
+	var valid := Optics._valid_intrinsics(k)
+	var pinhole := _pinhole_coefficients(k) if valid else PackedFloat64Array()
+	return _receipt_geometry(capture_id, optic_pose.origin, optic_pose.affine_inverse(), k, pinhole, valid)
+
+
+func _receipt_geometry(capture_id: String, from: Vector3, inverse: Transform3D, k: Dictionary,
+		pinhole: PackedFloat64Array, valid: bool) -> Dictionary:
 	var candidates: Array[String] = []
 	var pixel_size: Dictionary = {}
-	if Optics._valid_intrinsics(k):
-		var pinhole := _pinhole_coefficients(k)
+	if valid:
 		for face: Dictionary in _faces:
 			var south: float = face.south_z
 			if from.z <= south:
@@ -194,26 +212,39 @@ func summarize_receipts(receipts: Array[Dictionary]) -> Dictionary:
 func visible_facades(optic_pose: Transform3D, k: Dictionary) -> Array[Dictionary]:
 	if not Optics._valid_intrinsics(k):
 		return []
-	var from := optic_pose.origin
-	var inverse := optic_pose.affine_inverse()
+	return _visible_geometry(optic_pose.origin, optic_pose.affine_inverse(), k, _pinhole_coefficients(k))
+
+
+func _visible_geometry(from: Vector3, inverse: Transform3D, k: Dictionary,
+		pinhole: PackedFloat64Array) -> Array[Dictionary]:
 	var visible: Array[Dictionary] = []
-	var pinhole := _pinhole_coefficients(k)
 	for face: Dictionary in _faces:
-		var wall: AABB = face.wall
-		var mid := wall.get_center()
-		mid.z = wall.end.z
+		var samples: PackedVector3Array = face.visibility_samples
+		var mid := samples[0]
 		if from.z <= mid.z:
 			continue
 		var center_px := _review_pixel(inverse * mid, k, pinhole)
 		if center_px.x < 0.0:
 			continue
-		var delta := wall.size * 0.325  # 65% of each half dimension, like the original evaluator.
-		var offsets: Array[Vector3] = [Vector3.ZERO, Vector3(-delta.x, -delta.y, 0),
-			Vector3(-delta.x, delta.y, 0), Vector3(delta.x, -delta.y, 0), Vector3(delta.x, delta.y, 0)]
+		# Center projection is already verified. Group only visible rays,
+		# retaining the exact original segment and semantic exemptions.
+		var targets := PackedVector3Array([mid])
+		var broad := AABB(from, Vector3.ZERO).expand(mid)
+		for index in range(1, samples.size()):
+			var target := samples[index]
+			if _review_pixel(inverse * target, k, pinhole).x >= 0.0:
+				targets.append(target)
+				broad = broad.expand(target)
+		if targets.size() < MIN_CLEAR_FACADE_RAYS:
+			continue
+		broad = broad.grow(0.003)
+		var possible := PackedInt32Array()
+		for index in _boxes_for_ray(broad):
+			if _box_bounds[index].intersects(broad) and _boxes[index].semantic_owner != face.id:
+				possible.append(index)
 		var clear := 0
-		for offset: Vector3 in offsets:
-			var target := mid + offset
-			if _review_pixel(inverse * target, k, pinhole).x >= 0.0 and first_blocker(from, target, face.id, true).is_empty():
+		for target in targets:
+			if not _cell_blocked(from, target, possible):
 				clear += 1
 		if clear >= MIN_CLEAR_FACADE_RAYS:
 			visible.append({"id": face.id, "center_px": center_px, "clear_rays": clear})

@@ -131,12 +131,16 @@ func _verify_grouped_cells() -> bool:
 			if var_to_bytes([receipt.candidate_cell_ids, receipt.projected_min_side_px]) != var_to_bytes(expected):
 				push_error("Grouped occlusion changed ordered cell IDs or a projected width: %d/%d" % [scenario, i])
 				return false
+			if var_to_bytes(scene.visible_facades(optic,k)) != var_to_bytes(_facade_per_ray_reference(scene,optic,k)):
+				push_error("Grouped semantic facade visibility changed ordered results: %d/%d" % [scenario,i])
+				return false
 			kept += receipt.candidate_cell_ids.size()
 			count += 1
 	if kept < 300:
 		push_error("Too few complete cells to exercise the grouped and original paths")
 		return false
 	print("GSA_OTA_SCOUT_CELL_OCCLUSION_EXACT_PASS ", count)
+	print("GSA_OTA_SCOUT_FACADE_VISIBILITY_EXACT_PASS ", count)
 	return true
 
 
@@ -171,3 +175,32 @@ func _cell_per_ray_reference(scene: Support, optic: Transform3D, k: Dictionary) 
 				var span := high - low
 				widths[id] = minf(span.x, span.y)
 	return [hits, widths]
+
+
+
+# The original five independent, ordered rays, with the semantic owner
+# exception (not the physical owner). Preserve exact center projection and counts.
+func _facade_per_ray_reference(scene: Support, optic: Transform3D, k: Dictionary) -> Array[Dictionary]:
+	var visible: Array[Dictionary] = []
+	if not Optical._valid_intrinsics(k):
+		return visible
+	var inverse := optic.affine_inverse()
+	for face: Dictionary in scene._faces:
+		var wall: AABB = face.wall
+		var mid := wall.get_center()
+		mid.z = wall.end.z
+		if optic.origin.z <= mid.z:
+			continue
+		var center_px := _stock_pixel(inverse * mid,k)
+		if center_px.x < 0.0:
+			continue
+		var delta := wall.size * 0.325
+		var clear := 0
+		for offset: Vector3 in [Vector3.ZERO,Vector3(-delta.x,-delta.y,0),
+				Vector3(-delta.x,delta.y,0),Vector3(delta.x,-delta.y,0),Vector3(delta.x,delta.y,0)]:
+			var target := mid + offset
+			if _stock_pixel(inverse * target,k).x >= 0.0 and _reference(scene,optic.origin,target,face.id,true).is_empty():
+				clear += 1
+		if clear >= Support.MIN_CLEAR_FACADE_RAYS:
+			visible.append({"id":face.id,"center_px":center_px,"clear_rays":clear})
+	return visible
