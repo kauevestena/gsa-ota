@@ -65,6 +65,28 @@ func _run() -> void:
 	var id: String = accepted.assignment.assignment_id
 	var terminal := scratch_storage.path_join(id).path_join(Commit.TERMINAL)
 	var checksum := FileAccess.get_sha256(terminal)
+	# Byte-exact verification must reject changed wrappers and bodies;
+	# earlier successful writes are not a memo or a validation verdict.
+	var body := var_to_bytes(originally)
+	var digest := Commit._digest(body)
+	var wrapped := (Commit.MAGIC+digest).to_ascii_buffer()+body
+	_check(Commit._canonical_staged_body(body,originally),"validated canonical staged body rejected")
+	var different := originally.duplicate(true)
+	different.observations[0].raw.metadata.trigger_monotonic_usec += 1
+	_check(not Commit._canonical_staged_body(body,different),"staged body matched changed validated snapshot")
+	_check(not Commit._canonical_staged_body(body+PackedByteArray([0]),originally),"extended Variant became canonical")
+	var witness := folder.get_current_dir().path_join("stage-check")
+	_check(_write(witness,wrapped) and Commit._same_staged_bytes(witness,body,digest),"exact staged bytes unavailable")
+	var changed := wrapped.duplicate()
+	changed[Commit.MAGIC.length()] ^= 1
+	_check(_write(witness,changed) and not Commit._same_staged_bytes(witness,body,digest),"changed digest header matched")
+	changed = wrapped.duplicate()
+	changed[changed.size()-1] ^= 1
+	_check(_write(witness,changed) and not Commit._same_staged_bytes(witness,body,digest),"changed body matched")
+	_check(_write(witness,wrapped.slice(0,wrapped.size()-1)) and not Commit._same_staged_bytes(witness,body,digest),"truncated body matched")
+	_check(_write(witness,wrapped+PackedByteArray([0])) and not Commit._same_staged_bytes(witness,body,digest),"extended body matched")
+	_check(DirAccess.remove_absolute(witness)==OK,"could not remove staged scratch witness")
+
 	var first_id: String = first.snapshot().observation_id
 	var second_id: String = second.snapshot().observation_id
 	_check(first_id != second_id and first.snapshot().raw.png == second.snapshot().raw.png \
@@ -91,6 +113,7 @@ func _run() -> void:
 		push_error(message)
 	if _failures.is_empty():
 		print("GSA_OTA_HIST01_ASSIGNED_COMMIT_PASS")
+		print("GSA_OTA_HIST01_ASSIGNED_STAGE_BYTES_PASS 8")
 	quit(0 if _failures.is_empty() else 1)
 
 
