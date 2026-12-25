@@ -1373,12 +1373,29 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	var amber := Color("#c7834e")
 	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
 	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
-	_flat_panel(inside, corner, split, top, z, amber, Vector3.BACK)
+	var rear_amber: Array[Vector3] = [Vector3(inside, split, z), Vector3(corner, split, z),
+		Vector3(corner, top, z), Vector3(inside, top, z)]
+	if hatch:
+		_quad(rear_amber[0], rear_amber[1], rear_amber[2], rear_amber[3], amber, Vector3.BACK)
+	else:
+		_sedan_amber_return(rear_amber, amber, Vector3.BACK, false)
 	_surface.set_uv2(SHELL_TAG)
 	var outward := Vector3.RIGHT * side
 	_quad(Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
 		Vector3(tip, split, side_z), Vector3(corner, split, z), red, outward)
 	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
-	_quad(Vector3(corner, split, z), Vector3(tip, split, side_z),
-		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z), amber, outward)
+	var side_amber: Array[Vector3] = [Vector3(corner, split, z), Vector3(tip, split, side_z),
+		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z)]
+	if hatch:
+		_quad(side_amber[0], side_amber[1], side_amber[2], side_amber[3], amber, outward)
+	else:
+		_sedan_amber_return(side_amber, amber, outward, true)
 	_surface.set_uv2(SHELL_TAG)
+
+
+func _sedan_amber_return(points: Array[Vector3], tone: Color, normal: Vector3, side_return: bool) -> void:
+	# The lower edge keeps the original amber; a lighter molded upper lip
+	# bends into a darker return. No brake color, alpha or turn tag changes.
+	var high := tone.lightened(0.22)
+	var tip := high.darkened(0.28) if side_return else high
+	_tinted_quad(points, PackedColorArray([tone, tone, tip, high]), normal)
