@@ -2,6 +2,7 @@ extends "res://street/street_vehicle_procedural.gd"
 ## Authored fleet geometry for explicit builds and bank misses.
 var cargo_panel_patination := true
 var sedan_slim_posts := true
+var sedan_lens_fluting := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -54,6 +55,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		if delivery:
 			_delivery_rubber_guard(side)
 	if style == Style.SEDAN:
+		if sedan_lens_fluting:
+			_sedan_glass_fluting()
 		_sedan_exhaust()
 		_sedan_grille_louvers()
 	if taxi:
@@ -67,6 +70,25 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+# Four neutral sealed-beam modules keep their original lens envelopes.
+# The subtle prismatic strips lie on their glass, never on the signal.
+func _sedan_glass_fluting() -> void:
+	const GLASS_Z := -1.9465
+	for side: float in [-1.0, 1.0]:
+		for module: Vector4 in [Vector4(0.487,0.666,0.014,0.113),Vector4(0.282,0.414,0.026,0.105)]:
+			var lens_width := module.y-module.x
+			for fraction: float in [0.33,0.67]:
+				var x := lerpf(module.x,module.y,fraction)
+				var half := lens_width*0.054
+				var low := module.z+0.010
+				var high := module.w-0.008
+				var bottom := Color("#919a8d")
+				var top := Color("#d6dac9")
+				_tinted_quad([Vector3(side*(x-half),low,GLASS_Z),Vector3(side*(x+half),low,GLASS_Z),
+					Vector3(side*(x+half),high,GLASS_Z),Vector3(side*(x-half),high,GLASS_Z)],
+					PackedColorArray([bottom,bottom,top,top]),Vector3.FORWARD)
 
 
 # Three shallow folded louvers in the stock sedan carrier. Their tips
