@@ -51,7 +51,7 @@ func _plate_scope(present: ArrayMesh) -> bool:
 	var b:=present.surface_get_arrays(0)
 	var ai:PackedInt32Array=a[Mesh.ARRAY_INDEX]
 	var bi:PackedInt32Array=b[Mesh.ARRAY_INDEX]
-	if ai.size()!=952*3 or bi.size()!=1006*3:
+	if ai.size()!=964*3 or bi.size()!=1018*3:
 		return false
 	for i in ai.size():
 		for attr in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
@@ -62,7 +62,7 @@ func _plate_scope(present: ArrayMesh) -> bool:
 		var n:Vector3=b[Mesh.ARRAY_NORMAL][bi[i]]
 		if absf(p.x)>.1251 or p.y<-.0461 or p.y>.0231 or absf(p.z-2.050)>.0001 or n.dot(Vector3.BACK)<.90:
 			return false
-	print("GSA_OTA_PICKUP_PLATE_SCOPE_PASS 952 1006")
+	print("GSA_OTA_PICKUP_PLATE_SCOPE_PASS 964 1018")
 	return true
 
 

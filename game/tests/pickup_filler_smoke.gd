@@ -5,7 +5,7 @@ const CENTER := Vector3(-0.869, 0.157, 0.56)
 const CORNERS := [Vector3(-0.869, 0.095, 0.456), Vector3(-0.869, 0.095, 0.664),
 	Vector3(-0.869, 0.223, 0.664), Vector3(-0.869, 0.223, 0.456)]
 const ROUTE := [[KEY_D,545], [KEY_W,190], [KEY_A,45], [KEY_NONE,150]]
-const ORIGINAL_TRIANGLES := 930 # The four rounded wheels add exactly 64 triangles.
+const ORIGINAL_TRIANGLES := 942 # Includes 64 wheel and 12 door-return triangles.
 const ADDED_TRIANGLES := 22
 const PLATE_TRIANGLES := 54
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
@@ -47,7 +47,7 @@ func _run() -> void:
 	var live := shell.mesh as ArrayMesh
 	if collision != body.get_child(1).shape.size or not _scope(prior,live):
 		return _fail("Unexpected pickup geometry or collider change")
-	print("GSA_OTA_PICKUP_FILLER_SCOPE_PASS 930 952")
+	print("GSA_OTA_PICKUP_FILLER_SCOPE_PASS 942 964")
 	var walker := current_scene.get_node("Walker") as CharacterBody3D
 	var camera := root.get_camera_3d()
 	var center := body.to_global(CENTER)

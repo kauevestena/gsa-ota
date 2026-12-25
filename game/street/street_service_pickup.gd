@@ -44,6 +44,7 @@ func make_pickup() -> StaticBody3D:
 			_pickup_mirror(side)
 			for axle in AXLES:
 				_wheel(side, axle, true)
+		_pickup_door_returns()
 		_pickup_wipers()
 		_pickup_fuel_flap()
 		_pickup_plate_marks()
@@ -171,6 +172,34 @@ func _pickup_cabin() -> void:
 		var pane: Glass.Pane = [Glass.Pane.FRONT, Glass.Pane.SIDE_REAR,
 			Glass.Pane.REAR, Glass.Pane.SIDE_REAR][edge]
 		_pickup_window(lower[edge], lower[next], upper[next], upper[edge], outward, pane, edge == 3)
+
+
+# The original cab side has a shallow pressed door return below the
+# existing trim. Follow the tapered lower body rather than drawing a
+# floating rectangular panel. The black gap and quiet worn edge share
+# the original opaque material and fit entirely inside the shell envelope.
+func _door_return_point(side: float, y: float, z: float) -> Vector3:
+	var width := lerpf(0.864, 0.866, inverse_lerp(-0.73, BED_START, z))
+	var inset := 0.049 * (0.08 - y) / 0.355
+	return Vector3(side * (width - inset + 0.0021), y, z)
+
+
+func _pickup_door_returns() -> void:
+	var gap := LOWER_COAT.darkened(0.48)
+	var edge := LOWER_COAT.lightened(0.16)
+	for side: float in [-1.0, 1.0]:
+		var outward := side * Vector3.RIGHT
+		for z: float in [-0.645, 0.216]:
+			_tinted_quad([_door_return_point(side, -0.205, z - 0.011),
+				_door_return_point(side, -0.205, z + 0.011),
+				_door_return_point(side, 0.055, z + 0.011),
+				_door_return_point(side, 0.055, z - 0.011)],
+				PackedColorArray([gap, edge, edge, gap]), outward)
+		_tinted_quad([_door_return_point(side, -0.226, -0.656),
+			_door_return_point(side, -0.226, 0.227),
+			_door_return_point(side, -0.205, 0.227),
+			_door_return_point(side, -0.205, -0.656)],
+			PackedColorArray([gap, gap, edge, edge]), outward)
 
 
 func _pickup_mirror(side: float) -> void:
