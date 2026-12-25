@@ -284,18 +284,16 @@ static func _scan_saturated(raw: PackedByteArray, first: int, last: int) -> Dict
 # the same three literal codes. The conversion cannot change alpha
 # or the source image. Count codes without repeated byte loads.
 static func _scan_saturated_words(words: PackedInt32Array, first: int, last: int) -> Dictionary:
-	var black := 0
-	var white := 0
+	# Each worker counts only its own bounded subrange. Native packed-word
+	# counts handle literal black and white. A single borrow-mask pass then
+	# counts every pixel containing at least one 255 channel, including white.
+	var part := words.slice(first, last)
+	var black := part.count(-16777216)
+	var white := part.count(-1)
 	var any_255 := 0
-	for i in range(first, last):
-		var word := words[i]
-		if word == -1:
-			white += 1
+	for word in part:
+		if ((~word - 0x00010101) & word & 0x00808080) != 0:
 			any_255 += 1
-		elif ((~word - 0x00010101) & word & 0x00808080) != 0:
-			any_255 += 1
-		elif word == -16777216:
-			black += 1
 	return {
 		"pixels": last - first, "minimum_rgb8": [0, 0, 0], "maximum_rgb8": [255, 255, 255],
 		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
