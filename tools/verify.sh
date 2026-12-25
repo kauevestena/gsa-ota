@@ -954,6 +954,8 @@ run street-cast-review.log "$godot" --headless --fixed-fps 60 --path "$root/game
 grep -Fxq 'GSA_OTA_LIVE_CAST_REVIEW_PASS' "$evidence/street-cast-review.log"
 run street-cast-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_cast_motion.gd
 grep -Fxq 'GSA_OTA_LIVE_CAST_MOTION_PASS' "$evidence/street-cast-motion.log"
+run vehicle-atlas-lazy.log "$godot" --headless --path "$root/game" --script res://tests/vehicle_atlas_lazy_smoke.gd
+grep -Fxq 'GSA_OTA_VEHICLE_ATLAS_LAZY_PASS 4' "$evidence/vehicle-atlas-lazy.log"
 run traffic-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_art_smoke.gd
 grep -Fxq 'GSA_OTA_TRAFFIC_ART_PASS' "$evidence/traffic-art.log"
 grep -Fxq 'GSA_OTA_SEDAN_TAIL_TRIM_DEPTH_PASS 4' "$evidence/traffic-art.log"

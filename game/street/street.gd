@@ -206,6 +206,14 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_PARKED_GEOMETRY_BANK_LAZY_PASS 2")
+		if OS.get_cmdline_user_args().has("--verify-vehicle-atlas-lazy"):
+			var painter_path := "res://street/street_traffic_atlas_painter.gd"
+			if (not OS.has_feature("template") or ResourceLoader.has_cached(painter_path)
+					or not ResourceLoader.exists(painter_path, "Script")):
+				push_error("Expected vehicle atlas authoring script available but unloaded in stock Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_VEHICLE_ATLAS_PACKAGED_LAZY_PASS")
 		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
 			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
 				push_error("Expected the exact street-grain bank in the Linux package")
