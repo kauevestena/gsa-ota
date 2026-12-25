@@ -83,6 +83,7 @@ func _run() -> void:
 	print("GSA_OTA_HIST01_RGB_ORDINARY_REPEAT_PASS ",checked)
 	_extrema_cases()
 	_saturated_word_cases()
+	_saturated_partition_cases()
 	quit()
 
 
@@ -153,3 +154,28 @@ func _saturated_word_cases() -> void:
 		assert(not Readout._rgb_repeat_probe(bytes,0,n/2) and not Readout._rgb_repeat_probe(bytes,n/2,n))
 		assert(Readout.measure(src)==_reference(src) and src.get_data()==bytes)
 	print("GSA_OTA_HIST01_RGB_SATURATED_WORD_PASS 3")
+
+
+func _saturated_partition_cases() -> void:
+	# Literal opaque RGB triples include black/white outside the selected
+	# partition, partial saturation inside it, and extrema sentinels at
+	# both sides. Slicing must not count the adjacent worker's pixels.
+	var raw := PackedByteArray([255,255,255, 0,0,0, 255,0,7, 3,255,1,
+		0,0,0, 8,2,255, 255,255,255, 0,0,0, 255,255,255])
+	var image := Image.create_from_data(9,1,false,Image.FORMAT_RGB8,raw)
+	var opaque: Image = image.duplicate()
+	opaque.convert(Image.FORMAT_RGBA8)
+	var words := PackedInt32Array()
+	for i in 9:
+		words.append(-16777216 | raw[3*i] | (raw[3*i+1] << 8) | (raw[3*i+2] << 16))
+	if OS.has_feature("x86_64"):
+		assert(opaque.get_data().to_int32_array()==words)
+	var original_words := words.duplicate()
+	for row in [[0,9,3,3,6],[1,6,2,0,3],[2,4,0,0,2],
+			[4,5,1,0,0],[6,8,1,1,1],[8,9,0,1,1]]:
+		var result := Readout._scan_saturated_words(words,row[0],row[1])
+		assert(result.pixels==row[1]-row[0] and result.all_channels_zero==row[2]
+			and result.all_channels_255==row[3] and result.any_channel_255==row[4])
+		assert(result==Readout._scan_saturated(raw,row[0],row[1]))
+	assert(image.get_data()==raw and original_words==words)
+	print("GSA_OTA_HIST01_RGB_SATURATED_PARTITION_PASS 6")
