@@ -83,8 +83,11 @@ func _cargo_shell() -> void:
 		var d := shoulders[index]
 		var p := skin[index]
 		var q := skin[index + 1]
-		_quad(_side_point(p, -1), _side_point(q, -1), _side_point(q, 1), _side_point(p, 1),
-			COACH_PAINT.lightened(0.135), Vector3.UP)
+		if index == 1:
+			_cargo_roof_press(p, q)
+		else:
+			_quad(_side_point(p, -1), _side_point(q, -1), _side_point(q, 1), _side_point(p, 1),
+				COACH_PAINT.lightened(0.135), Vector3.UP)
 		for side: float in [-1, 1]:
 			var out := Vector3.RIGHT * side
 			if index == 0:
@@ -128,6 +131,27 @@ func _cargo_shell() -> void:
 	_rear_door_strip(0.065, 0.234, 0.541, 0.586, TRIM)
 	_depot_number()
 	_flat_panel(-0.09, 0.09, -0.051, 0.048, 1.937, Color("#c9c2a4"), Vector3.BACK)
+
+
+# Two shallow longitudinal stiffening grooves in the existing cargo roof.
+# The end and side vertices remain on the old cap, with the press inward.
+func _cargo_roof_press(p: Vector3, q: Vector3) -> void:
+	var lanes := PackedFloat32Array([-1.0, -0.65, -0.52, -0.40, -0.27, 0.27, 0.40, 0.52, 0.65, 1.0])
+	var recess := PackedFloat32Array([0.0, 0.0, 0.005, 0.005, 0.0, 0.0, 0.005, 0.005, 0.0, 0.0])
+	var shade := PackedFloat32Array([0.0, 0.0, 0.08, 0.08, 0.0, 0.0, 0.08, 0.08, 0.0, 0.0])
+	var bands := PackedFloat32Array([0.0, 0.10, 0.90, 1.0])
+	var base := COACH_PAINT.lightened(0.135)
+	for row in range(bands.size() - 1):
+		for lane in range(lanes.size() - 1):
+			var points: Array[Vector3] = []
+			var tones := PackedColorArray()
+			for corner: Vector2i in [Vector2i(row,lane), Vector2i(row+1,lane), Vector2i(row+1,lane+1), Vector2i(row,lane+1)]:
+				var t := bands[corner.x]
+				var profile := p.lerp(q, t)
+				var amount := 0.0 if corner.x == 0 or corner.x == bands.size()-1 else 1.0
+				points.append(Vector3(profile.x * lanes[corner.y], profile.y - recess[corner.y]*amount, profile.z))
+				tones.append(base.darkened(shade[corner.y]*amount))
+			_tinted_quad(points, tones, Vector3.UP)
 
 
 func _parked_wipers(sill: Vector3, top: Vector3) -> void:
