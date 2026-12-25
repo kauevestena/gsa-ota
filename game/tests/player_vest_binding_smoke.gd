@@ -15,10 +15,13 @@ func _run() -> void:
 	if not _framing and DisplayServer.get_name() == "headless":
 		return _fail("Native vest evidence requires a renderer")
 	var tone := W.cloth_tone(Color.WHITE, 0, true)
-	var previous := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false)
+	# Keep the later pocket fold enabled in both compared atlases;
+	# separately verify the exact pre-pocket historical binding stock.
+	var historical := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, false)
+	var previous := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, true)
 	var current := W._read_torso_template(tone, 0, true)
 	if current == null or current.get_data() != Painter._paint_torso(tone, 0, true).get_data() \
-			or not _paint_scope(previous, current):
+			or not _paint_scope(previous, current, historical):
 		return _fail("Binding coverage escaped the upper garment edge")
 	var stock := ImageTexture.create_from_image(previous)
 	change_scene_to_file("res://Title.tscn")
@@ -114,11 +117,13 @@ func _run() -> void:
 	quit.call_deferred(0)
 
 
-func _paint_scope(stock: Image, current: Image) -> bool:
-	var digest := HashingContext.new()
-	if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(stock.get_data()) != OK \
-			or digest.finish().hex_encode() != "4c631a9427c73e98c798da51d2343d498014ed3d6c78c6d4326e29dd84a0c7d1":
-		return false
+func _paint_scope(stock: Image, current: Image, historical: Image) -> bool:
+	for pair in [[historical, "4c631a9427c73e98c798da51d2343d498014ed3d6c78c6d4326e29dd84a0c7d1"],
+		[stock, "ccd15cb566ae0866b21c934918466b57a884425df5cd65d23cf21ad669610ec4"]]:
+		var digest := HashingContext.new()
+		if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(pair[0].get_data()) != OK \
+				or digest.finish().hex_encode() != pair[1]:
+			return false
 	var changed := 0
 	for x in 96:
 		for y in 96:
