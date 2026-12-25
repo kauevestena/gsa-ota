@@ -102,7 +102,7 @@ func _run() -> void:
 		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()):
 			_fail("Briefing button outside the viewport: %s" % button.name)
 			return
-		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia", "SignsBriefing", "GoldenEggPractice", "GimbalinaPractice", "FacadeDialogue"]:
+		if button.name not in ["Back", "Recon", "ControlLesson", "RegionalNotes", "UniversityOffers", "ProjectionCards", "Geopedia", "SignsBriefing", "GoldenEggPractice", "GimbalinaPractice", "FacadeDialogue", "CampaignIntro"]:
 			_fail("The briefing cannot offer enrollment or settlement")
 			return
 	await _tap(KEY_TAB)

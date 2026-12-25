@@ -3011,6 +3011,26 @@ jobs:
           test -s "$GSA_OTA_BUS_BRIEF_REVIEW"
           test -s evidence/bus-brief-en-pt.png
           test -s "$GSA_OTA_BUS_LAYOUT_CAPTURE"
+      - name: Read the original campaign backstory in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 50s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/campaign_intro_smoke.gd -- --render \
+            2>&1 | tee evidence/campaign-intro-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/campaign-intro-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_INTRO_PASS 2' evidence/campaign-intro-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/campaign-intro-en.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/campaign-intro-pt.png"
       - name: Render the read-only Bus Corridor image fraction practice in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

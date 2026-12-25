@@ -22,7 +22,7 @@ grow_vertical = 2
 [node name="Content" type="VBoxContainer" parent="Center"]
 custom_minimum_size = Vector2(750, 0)
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="BoardTitle" type="Label" parent="Center/Content"]
 layout_mode = 2
@@ -129,6 +129,11 @@ text = "Gimbalina recovery"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Commerce Street dialogue"
+
+[node name="CampaignIntro" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Original campaign backstory / História"
 
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
