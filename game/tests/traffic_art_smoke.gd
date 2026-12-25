@@ -37,6 +37,7 @@ const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const DELIVERY_SLIDE_GUIDE_TRIANGLES := 8
 const DELIVERY_PLATE_RECESS_TRIANGLES := 10
 const DELIVERY_GRILLE_SLAT_TRIANGLES := 6
+const DELIVERY_LENS_OPTICS_TRIANGLES := 8
 const CAR_COLLIDER := Vector3(1.73, 1.24, 3.82)
 const WALK_FRAMES := 20
 const Glass = preload("res://street/street_traffic_glass.gd")
@@ -482,7 +483,7 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
@@ -1105,7 +1106,7 @@ func _verify_delivery_cargo_panels() -> bool:
 	var upper := panel.lightened(0.11)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES) * 3:
 		body.free()
 		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)
