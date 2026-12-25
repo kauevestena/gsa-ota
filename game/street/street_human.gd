@@ -2904,7 +2904,7 @@ func _field_cap(parent: Node3D) -> void:
 	_attach_cached_cap(parent, _cap_surface_samples[&"field"], "PanelFieldCap")
 
 
-func _field_cap_arrays(washed_crown := true) -> Array:
+func _field_cap_arrays(washed_crown := true, visor_wear := true) -> Array:
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var profiles: Array[Vector4] = [
@@ -2963,7 +2963,15 @@ func _field_cap_arrays(washed_crown := true) -> Array:
 		var c := _cap_visor_point(next, true)
 		var d := _cap_visor_point(x, true)
 		var down := Vector3.DOWN * 0.004
-		_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
+		if visor_wear:
+			# Cloth sheltered at the root is darker than the sun-worn bill.
+			# Soft edge shading at the curved corners retains the seam.
+			var tones := PackedColorArray([_visor_tint(x, false), _visor_tint(next, false),
+				_visor_tint(next, true), _visor_tint(x, true)])
+			_cap_tinted_triangle(shell, [a,b,c], [tones[0],tones[1],tones[2]], Vector3.UP)
+			_cap_tinted_triangle(shell, [a,c,d], [tones[0],tones[2],tones[3]], Vector3.UP)
+		else:
+			_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
 		_cap_quad(shell, a + down, b + down, c + down, d + down, Vector3.DOWN, Color("#3c463d"))
 		_cap_quad(shell, d, c, c + down, d + down, Vector3.FORWARD, Color("#85836a"))
 		if slice == 0:
@@ -2985,6 +2993,23 @@ func _cap_visor_point(x: float, lip: bool) -> Vector3:
 	if lip:
 		return Vector3(x * 0.076, 0.149 - 0.021 * x * x, -0.178 + 0.061 * x * x)
 	return Vector3(x * 0.071, 0.154 - 0.013 * x * x, -0.083 + 0.062 * x * x)
+
+
+func _visor_tint(x: float, lip: bool) -> Color:
+	var center := 1.0 - smoothstep(0.45, 1.0, absf(x))
+	var canvas := Color("#65705d")
+	return canvas.lerp(Color("#79806b"), 0.48 + center * 0.29) if lip \
+		else canvas.lerp(Color("#505a4b"), 0.52 - center * 0.15)
+
+
+func _cap_tinted_triangle(tool: SurfaceTool, points: Array[Vector3],
+		tints: Array[Color], facing: Vector3) -> void:
+	var normal := (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+	var forward := normal.dot(facing) > 0.0
+	for i in ([0, 1, 2] if forward else [0, 2, 1]):
+		tool.set_normal(normal if forward else -normal)
+		tool.set_color(tints[i])
+		tool.add_vertex(points[i])
 
 
 func _cap_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
