@@ -23,8 +23,8 @@ static func measure(image: Image) -> Dictionary:
 	if raw.size() != count * stride:
 		return {}
 	# On little-endian x86-64, one signed word contains four RGBA bytes.
-	# For RGB8, only expand a detached snapshot if the exact existing
-	# word-repeat probe predicts that the skipped reductions will pay off.
+	# For RGB8, expand a detached snapshot only when the repeat probe
+	# predicts a benefit or both extrema are literally witnessed.
 	# The original image and byte counts are never changed.
 	var parallel := count >= 65_536 and OS.get_processor_count() >= 2 \
 		and Thread.is_main_thread() and not OS.has_feature("web")
@@ -39,7 +39,7 @@ static func measure(image: Image) -> Dictionary:
 	var saturated := stride == 3 and not use_left and not use_right and count >= 65_536 \
 		and _has_triplet(raw, 0) and _has_triplet(raw, 255)
 	var words := PackedInt32Array()
-	if use_left or use_right:
+	if use_left or use_right or (saturated and OS.has_feature("x86_64")):
 		if stride == 4:
 			words = raw.to_int32_array()
 		else:
@@ -53,17 +53,17 @@ static func measure(image: Image) -> Dictionary:
 	# The workers read immutable snapshots and write their own result slots.
 	if not parallel:
 		if saturated:
-			return _scan_saturated(raw, 0, count)
+			return _scan_saturated_words(words, 0, count) if words.size() == count else _scan_saturated(raw, 0, count)
 		return _scan_words(words, 0, count) if use_left else _scan(raw, stride, 0, count)
 	var pieces: Array[Dictionary] = [{}, {}]
 	var task := func(index: int) -> void:
 		if index == 0:
 			if saturated:
-				pieces[0] = _scan_saturated(raw, 0, middle)
+				pieces[0] = _scan_saturated_words(words, 0, middle) if words.size() == count else _scan_saturated(raw, 0, middle)
 			else:
 				pieces[0] = _scan_words(words, 0, middle) if use_left else _scan(raw, stride, 0, middle)
 		elif saturated:
-			pieces[1] = _scan_saturated(raw, middle, count)
+			pieces[1] = _scan_saturated_words(words, middle, count) if words.size() == count else _scan_saturated(raw, middle, count)
 		else:
 			pieces[1] = _scan_words(words, middle, count) if use_right else _scan(raw, stride, middle, count)
 	var group := WorkerThreadPool.add_group_task(task, 2, 2)
@@ -273,6 +273,29 @@ static func _scan_saturated(raw: PackedByteArray, first: int, last: int) -> Dict
 			black += 1
 	# Called only when the complete image contains both observed triplets;
 	# each worker returns the proven global extrema, not local extrema.
+	return {
+		"pixels": last - first, "minimum_rgb8": [0, 0, 0], "maximum_rgb8": [255, 255, 255],
+		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
+		"uniform_codes": false,
+	}
+
+
+# For the witnessed RGB-only path, detached opaque RGBA words have
+# the same three literal codes. The conversion cannot change alpha
+# or the source image. Count codes without repeated byte loads.
+static func _scan_saturated_words(words: PackedInt32Array, first: int, last: int) -> Dictionary:
+	var black := 0
+	var white := 0
+	var any_255 := 0
+	for i in range(first, last):
+		var word := words[i]
+		if word == -1:
+			white += 1
+			any_255 += 1
+		elif ((~word - 0x00010101) & word & 0x00808080) != 0:
+			any_255 += 1
+		elif word == -16777216:
+			black += 1
 	return {
 		"pixels": last - first, "minimum_rgb8": [0, 0, 0], "maximum_rgb8": [255, 255, 255],
 		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,

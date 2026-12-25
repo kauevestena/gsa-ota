@@ -82,6 +82,7 @@ func _run() -> void:
 						checked+=1
 	print("GSA_OTA_HIST01_RGB_ORDINARY_REPEAT_PASS ",checked)
 	_extrema_cases()
+	_saturated_word_cases()
 	quit()
 
 
@@ -130,3 +131,25 @@ func _extrema_cases() -> void:
 		assert(Readout.measure(image) == expected)
 		assert(image.get_data() == data)
 	print("GSA_OTA_HIST01_RGB_WITNESSED_EXTREMA_PASS 5")
+
+
+func _saturated_word_cases() -> void:
+	# Full pairs of byte codes with 0/1/127/128/254/255 in the
+	# third channel. Rotate channel positions to challenge borrow masks.
+	var dims := Vector2i(256, 257)
+	var n := dims.x * dims.y
+	for rotation in 3:
+		var bytes := PackedByteArray()
+		bytes.resize(n * 3)
+		for i in n:
+			var codes := [i & 255, (i >> 8) & 255, [0,1,127,128,254,255][i % 6]]
+			for c in 3:
+				bytes[i*3+c] = codes[(c+rotation)%3]
+		for c in 3:
+			bytes[c] = 0
+			bytes[3+c] = 255
+		var src := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RGB8,bytes)
+		assert(Readout._has_triplet(bytes,0) and Readout._has_triplet(bytes,255))
+		assert(not Readout._rgb_repeat_probe(bytes,0,n/2) and not Readout._rgb_repeat_probe(bytes,n/2,n))
+		assert(Readout.measure(src)==_reference(src) and src.get_data()==bytes)
+	print("GSA_OTA_HIST01_RGB_SATURATED_WORD_PASS 3")
