@@ -690,6 +690,9 @@ grep -Fxq 'GSA_OTA_OLDER_BRIDGE_FRAMING_PASS 2' "$evidence/older-bridge-scope.lo
 run surveyor-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/surveyor_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_SCOPE_PASS 31' "$evidence/surveyor-midface-scope.log"
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_FRAMING_PASS 2' "$evidence/surveyor-midface-scope.log"
+run surveyor-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/surveyor_jaw_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SURVEYOR_JAW_SCOPE_PASS 18' "$evidence/surveyor-jaw-scope.log"
+grep -Fxq 'GSA_OTA_SURVEYOR_JAW_FRAMING_PASS 2' "$evidence/surveyor-jaw-scope.log"
 
 
 grep -Fxq 'GSA_OTA_WORK_JACKET_CREWNECK_PASS' "$evidence/torso-atlas-bank-smoke.log"
