@@ -34,6 +34,10 @@ static func measure(image: Image) -> Dictionary:
 	if stride == 3 and OS.has_feature("x86_64"):
 		use_left = _rgb_repeat_probe(raw, 0, middle)
 		use_right = parallel and _rgb_repeat_probe(raw, middle, count)
+	# Both literal extrema must be witnessed in the complete RGB image.
+	# An unsuccessful bounded probe uses the unchanged reduction.
+	var saturated := stride == 3 and not use_left and not use_right and count >= 65_536 \
+		and _has_triplet(raw, 0) and _has_triplet(raw, 255)
 	var words := PackedInt32Array()
 	if use_left or use_right:
 		if stride == 4:
@@ -48,11 +52,18 @@ static func measure(image: Image) -> Dictionary:
 
 	# The workers read immutable snapshots and write their own result slots.
 	if not parallel:
+		if saturated:
+			return _scan_saturated(raw, 0, count)
 		return _scan_words(words, 0, count) if use_left else _scan(raw, stride, 0, count)
 	var pieces: Array[Dictionary] = [{}, {}]
 	var task := func(index: int) -> void:
 		if index == 0:
-			pieces[0] = _scan_words(words, 0, middle) if use_left else _scan(raw, stride, 0, middle)
+			if saturated:
+				pieces[0] = _scan_saturated(raw, 0, middle)
+			else:
+				pieces[0] = _scan_words(words, 0, middle) if use_left else _scan(raw, stride, 0, middle)
+		elif saturated:
+			pieces[1] = _scan_saturated(raw, middle, count)
 		else:
 			pieces[1] = _scan_words(words, middle, count) if use_right else _scan(raw, stride, middle, count)
 	var group := WorkerThreadPool.add_group_task(task, 2, 2)
@@ -82,7 +93,7 @@ static func _rgb_repeat_probe(raw: PackedByteArray, first: int, last: int) -> bo
 	var midpoint := first + ((last-first) >> 1)
 	for start in [first, midpoint]:
 		for at in range((start+1)*3, (start+512)*3, 3):
-			if raw[at] == raw[at-3] and raw[at+1] == raw[at-2] and raw[at+2] == raw[at-1]:
+			if raw[at] == raw[at-3] and raw[at + 1] == raw[at-2] and raw[at + 2] == raw[at-1]:
 				repeated += 1
 	return repeated >= 350
 
@@ -233,3 +244,37 @@ static func _scan_words(words: PackedInt32Array, first: int, last: int) -> Dicti
 	return {"pixels":last-first,"minimum_rgb8":[lower.x,lower.y,lower.z],
 		"maximum_rgb8":[upper.x,upper.y,upper.z],"all_channels_zero":black,
 		"all_channels_255":white,"any_channel_255":any_255,"uniform_codes":lower==upper}
+
+# A literal all-zero and all-255 aligned triplet proves the global
+# extrema. Bounded probing never infers an unobserved code.
+static func _has_triplet(raw: PackedByteArray, code: int) -> bool:
+	var at := -1
+	for attempt in 128:
+		at = raw.find(code, at + 1)
+		if at < 0 or at >= mini(raw.size() - 2, 49_152):
+			return false
+		if at % 3 == 0 and raw[at + 1] == code and raw[at + 2] == code:
+			return true
+	return false
+
+static func _scan_saturated(raw: PackedByteArray, first: int, last: int) -> Dictionary:
+	var black := 0
+	var white := 0
+	var any_255 := 0
+	for offset in range(first * 3, last * 3, 3):
+		var red := raw[offset]
+		var green := raw[offset + 1]
+		var blue := raw[offset + 2]
+		if red == 255 or green == 255 or blue == 255:
+			any_255 += 1
+			if (red & green & blue) == 255:
+				white += 1
+		elif (red | green | blue) == 0:
+			black += 1
+	# Called only when the complete image contains both observed triplets;
+	# each worker returns the proven global extrema, not local extrema.
+	return {
+		"pixels": last - first, "minimum_rgb8": [0, 0, 0], "maximum_rgb8": [255, 255, 255],
+		"all_channels_zero": black, "all_channels_255": white, "any_channel_255": any_255,
+		"uniform_codes": false,
+	}
