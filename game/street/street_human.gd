@@ -136,10 +136,10 @@ static var _lid_samples: Dictionary = {}
 static var _iris_samples: Dictionary = {}
 ## Preserve the original fit and clips, not render resources or pose state.
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
-const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
-const EYE_BANK_RAW_SIZE := 206068
-const EYE_BANK_SIZE := 29955
-const EYE_BANK_SHA := "52d8f35bf9c92ba7559a0eb44b1740ed09b3cbdcf98c280bc2363efcd5ab7ca9"
+const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V2"
+const EYE_BANK_RAW_SIZE := 216736
+const EYE_BANK_SIZE := 33946
+const EYE_BANK_SHA := "980aac30eca313f9dfc5839f146b3296d69c933ce2a268ea2726e11797e5710b"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
@@ -3579,23 +3579,47 @@ func _round_iris(at: Vector2, lid_triangles: PackedVector3Array, prepared: Varia
 	return mesh
 
 
-func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -> Array:
+func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array, human_iris := true) -> Array:
 	# Clip the pupil to each lid facet and reuse that facet's exact depth.
 	# Independently fitting it to the skin below makes the two meshes cross
 	# at grazing angles, breaking one round mark into scattered pixels.
 	var pupil := PackedVector2Array()
+	# Clip with finer projected units to keep rounded contour edges
+	# within the fitted sclera even at extreme gaze.
+	var units := 100000.0 if human_iris else 1000.0
 	for i in 8:
 		var angle := TAU * float(i) / 8.0
-		pupil.append((at + Vector2(0.0024 * cos(angle), 0.00212 * sin(angle))) * 1000.0)
+		# A human iris occupies much more of the aperture than the old
+		# dot-like pupil. Clip its visible portion to the inner lid band.
+		var radius := Vector2(0.00375, 0.0032) if human_iris else Vector2(0.0024, 0.00212)
+		pupil.append((at + radius * Vector2(cos(angle), sin(angle))) * units)
+	var sclera := [1,5,6,11,12,17,18,23,24,28]
+	if human_iris and lid_triangles.size() == 90:
+		var boundary := PackedVector2Array()
+		for t in sclera:
+			for j in 3:
+				var p := lid_triangles[t*3+j]
+				boundary.append(Vector2(p.x,p.y)*units)
+		var hull := Geometry2D.convex_hull(boundary)
+		var inset := Geometry2D.offset_polygon(hull,-0.00015*units)
+		if not inset.is_empty():
+			var patches := Geometry2D.intersect_polygons(pupil,inset[0])
+			if not patches.is_empty():
+				pupil=patches[0]
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(0, lid_triangles.size(), 3):
+		# Authored 7-column/4-row ribbon has 30 triangles. Only the
+		# central strip is sclera; the adjacent strips are skin.
+		# Other callers' custom triangle sets retain the generic clip.
+		if human_iris and lid_triangles.size() == 90 and not (index / 3) in sclera:
+			continue
 		var a := lid_triangles[index]
 		var b := lid_triangles[index + 1]
 		var c := lid_triangles[index + 2]
-		var origin := Vector2(a.x, a.y) * 1000.0
-		var ab := Vector2(b.x - a.x, b.y - a.y) * 1000.0
-		var ac := Vector2(c.x - a.x, c.y - a.y) * 1000.0
+		var origin := Vector2(a.x, a.y) * units
+		var ab := Vector2(b.x - a.x, b.y - a.y) * units
+		var ac := Vector2(c.x - a.x, c.y - a.y) * units
 		var area := ab.cross(ac)
 		if area <= 0.00001:
 			continue
@@ -3612,7 +3636,7 @@ func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -
 					var offset := point - origin
 					var z := a.z + (b.z - a.z) * offset.cross(ac) / area + (c.z - a.z) * ab.cross(offset) / area
 					builder.set_normal(Vector3.FORWARD)
-					builder.add_vertex(Vector3(point.x / 1000.0, point.y / 1000.0, z - 0.00038))
+					builder.add_vertex(Vector3(point.x / units, point.y / units, z - 0.00038))
 	builder.index()
 	return builder.commit_to_arrays()
 

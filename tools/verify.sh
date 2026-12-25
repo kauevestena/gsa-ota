@@ -538,12 +538,13 @@ run silver-crown-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_SILVER_CROWN_FRAMING_PASS 2' "$evidence/silver-crown-scope.log"
 run eye-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_eye_samples.gd" -- "$runtime/eye_samples.zst"
-grep -Fxq 'EYE_BANK 206068 29955' "$evidence/eye-bank.log"
+grep -Fxq 'EYE_BANK 216736 33946' "$evidence/eye-bank.log"
 cmp "$root/game/street/eye_samples.zst" "$runtime/eye_samples.zst"
 run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/eye_bank_smoke.gd
 grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
+grep -Fxq 'GSA_OTA_EYE_IRIS_APERTURE_PASS 60' "$evidence/eye-bank-smoke.log"
 run eye-bank-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/eye_bank_motion.gd
-grep -Fxq 'EYE_MOTION ff6ce22c61fb6837f20c7277f24b5c04e632445d84d85eef1cd5a584bf55030b' "$evidence/eye-bank-motion.log"
+grep -Fxq 'EYE_MOTION 6ff56db3721fa7776b8587cf067b3e4d83c3df35552f59ce2a3a09b21323c649' "$evidence/eye-bank-motion.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/eye-bank.log" "$evidence/eye-bank-smoke.log" "$evidence/eye-bank-motion.log"; then
   exit 1
 fi

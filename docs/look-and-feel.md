@@ -230,3 +230,5 @@ When the surveyor reverses direction at a relaxed walk, carry the free arms thro
 When a fully relaxed walk reverses on level ground, let the surveyor’s chest rise over the released step instead of popping upright. Keep the waist attached to the original pelvis, and leave the shoes, gaze direction, camera, and straight or quarter-turn walk unchanged.
 
 Seat the compact hatchback’s rear-facing mirror glass behind its dark rubber edge. Keep both original mirror outlines, the other cars, and the one opaque body surface unchanged. The glass is painted, not a live reflection.
+
+The six Street head profiles use a fitted, larger iris instead of a dot-like pupil. The visible iris is clipped only to each existing tapered sclera, with a 0.15 mm inset for stable grazing views; eyelid, brow, skin, mouth and head geometry remain unchanged. The six-character budget retains the previous 24,000 triangles for original geometry, with at most 80 additional iris-only facets (76 in the current six-character fixture, no new draw surface). Review the old and new eye paint at identical ordinary-camera frames, with gaze and blink behavior unchanged.

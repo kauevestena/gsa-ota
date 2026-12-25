@@ -202,11 +202,19 @@ func _scope() -> bool:
 	return true
 
 # The two fitted accessory banks include the face triangle key. That key
-# changes for the older resident, but every generated eyelid/iris/brow
-# sample must remain bit-for-bit identical to the pre-sculpt stock banks.
+# changes for the older resident. Compare the original iris recipe on
+# the still-exact lids, independently of the later enlarged iris art.
 func _dependent_poses() -> bool:
 	var eye := Human._read_eye_bank(Human.EYE_BANK_PATH)
 	var brow := Human._read_brow_stroke_bank(Human.BROW_STROKE_BANK_PATH)
+	var maker := Human.new()
+	for row in eye:
+		for side in row[5]:
+			for pose in side[3]:
+				pose[1] = maker._round_iris_sample_arrays(pose[0],side[2],false)
+	maker.add_child(maker._body)
+	maker.add_child(maker._leg_rig)
+	maker.free()
 	for entry in [[eye, "3ba786228a64ca1ca72abce6c96190e62f63b5d7ef141ad27e4f9f0ab3ba6799"],
 			[brow, "b3f6e8fa1cb75b071d1a5d3419c9750cf552edd27a7ff83956b1bf7a3cf0bd96"]]:
 		var samples: Array = []
