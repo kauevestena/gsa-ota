@@ -2407,9 +2407,16 @@ func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:
 	var sleeves := sample[5].find_children("Sleeve", "MeshInstance3D", true, false)
 	if sleeves.size() != 2:
 		return _fail("Quilted vest should retain both rolled sleeves")
-	var knit: Color = sleeves[0].material_override.albedo_color
+	var knit := WardrobeGrain.cloth_tone(sample[5].jacket,4,false)
+	var fabric: Texture2D = sleeves[0].material_override.albedo_texture
+	if fabric == null or fabric != sleeves[1].material_override.albedo_texture or fabric.get_image().get_size() != Vector2i(48,48) \
+			or not fabric.get_image().has_mipmaps() or fabric != WardrobeGrain.quilt_sleeve_texture(knit):
+		return _fail("Both quilt sleeves need the same prepared slate knit")
+	var swatch_tone := fabric.get_image().get_pixel(2,10)
+	if Vector3(swatch_tone.r,swatch_tone.g,swatch_tone.b).distance_to(Vector3(knit.r,knit.g,knit.b)) > 0.08:
+		return _fail("The textured sleeve diverged from the original slate underlayer")
 	var skin: Color = sample[5].skin
-	if knit != sleeves[1].material_override.albedo_color or knit.b-knit.r < 0.06 or \
+	if knit.b-knit.r < 0.06 or \
 			Vector3(knit.r, knit.g, knit.b).distance_to(Vector3(skin.r, skin.g, skin.b)) < 0.20:
 		return _fail("Slate knit needs to read separately from bare forearms")
 	for swatch in [shoulder_knit, neck_knit]:

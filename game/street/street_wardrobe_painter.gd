@@ -897,3 +897,25 @@ static func _paint_field_sleeve(base: Color) -> Image:
 			img.set_pixel(x, y, tone.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
 	img.generate_mipmaps()
 	return img
+
+
+# Slate sweater under the quilted vest: rounded knit ribs and a soft
+# compressed elbow, with a darker double-knit turned cuff. No cloth geometry.
+static func _paint_quilt_sleeve(base: Color) -> Image:
+	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
+	for y in 48:
+		for x in 48:
+			var angle := TAU * float(x) / 48.0
+			var ridge_center := 30.0 + 3.0 * cos(angle)
+			var ridge := (1.0 - smoothstep(0.8, 4.4, absf(float(y) - ridge_center))) * (0.62 + 0.38 * cos(angle))
+			var trough := (1.0 - smoothstep(0.5, 3.2, absf(float(y) - ridge_center - 4.0))) * (0.62 + 0.38 * cos(angle))
+			var ribs := 0.5 + 0.5 * cos(TAU * float(x) / 4.0)
+			var thread := float((x * 17 + y * 11 + x * y) % 13 - 6) * 0.002
+			var tone := base.lightened(0.088 * ribs + 0.12 * ridge).darkened(0.04 + 0.15 * trough)
+			if y >= 42:
+				tone = base.darkened(0.24 - 0.13 * ribs)
+				if y in [42, 47]:
+					tone = tone.darkened(0.11)
+			img.set_pixel(x, y, tone.lightened(maxf(thread, 0.0)).darkened(maxf(-thread, 0.0)))
+	img.generate_mipmaps()
+	return img
