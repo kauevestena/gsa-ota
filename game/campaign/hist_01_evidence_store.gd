@@ -50,11 +50,20 @@ class GalleryDecodeMemo:
 	func _remember(digest: String, records: Array) -> void:
 		var prefix: Array[PackedByteArray] = []
 		var total := 0
-		for entry: Dictionary in records:
+		for i in records.size():
+			var entry: Dictionary = records[i]
 			if entry.png.size() > LIMIT - total:
 				break
 			total += entry.png.size()
-			prefix.append(entry.png)
+			# PackedByteArray aliases are mutable in GDScript. Never let
+			# a caller's returned record rewrite the previous decode witness.
+			# Reuse our detached bytes only at exact same-index equality.
+			if i < _pngs.size() and _pngs[i] == entry.png:
+				prefix.append(_pngs[i])
+			elif i < _earlier.size() and _earlier[i] == entry.png:
+				prefix.append(_earlier[i])
+			else:
+				prefix.append(entry.png.duplicate())
 		if prefix.is_empty():
 			clear()
 			return

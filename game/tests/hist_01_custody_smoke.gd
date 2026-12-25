@@ -86,6 +86,8 @@ func _restore_phase() -> bool:
 		return false
 	if not _verify_gallery_decode_memo() or not _verify_two_copy_memo() or not _verify_offload_pinned_prefix():
 		return false
+	if not _verify_detached_decode_memo():
+		return false
 	if not _verify_large_copy_prefix_memo():
 		return false
 	if not _verify_large_fresh_offload():
@@ -672,4 +674,32 @@ func _verify_large_fresh_offload() -> bool:
 	if Store.offload(records,folder,memo).status != "already_protected" or Store.slots(folder) != [1]:
 		return false
 	print("GSA_OTA_HIST01_FULL_FRESH_OFFLOAD_PASS 7")
+	return true
+
+
+func _verify_detached_decode_memo() -> bool:
+	# Exercise both returned-record boundaries with an in-place byte edit
+	# (replacing the PackedByteArray would not reproduce the alias).
+	for mode: String in ["offload", "gallery"]:
+		var folder := FIXTURE + "/detached-memo-" + mode
+		var memo := Store.GalleryDecodeMemo.new()
+		var records := _fixture(15)
+		if Store.offload(records, folder, memo if mode == "offload" else null).status != "protected":
+			return false
+		if mode == "gallery":
+			var view := Store.load_slot(1, folder, true, memo)
+			if view.status != "verified":
+				return false
+			records = view.records
+		var before: PackedByteArray = records[1].png.duplicate()
+		records[1].png[0] = 0
+		records[1].metadata.png_sha256 = _digest(records[1].png)
+		if memo._pngs[1] != before or Store.offload(records, folder, memo).status != "invalid" \
+				or Store.slots(folder) != [1]:
+			return false
+		var reopened := Store.load_slot(1, folder, true, memo)
+		if reopened.status != "verified" or reopened.records != _fixture(15) \
+				or Store.offload(reopened.records, folder, memo).status != "already_protected":
+			return false
+	print("GSA_OTA_HIST01_DETACHED_DECODE_MEMO_PASS 2")
 	return true
