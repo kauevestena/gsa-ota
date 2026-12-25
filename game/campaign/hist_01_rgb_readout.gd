@@ -22,22 +22,39 @@ static func measure(image: Image) -> Dictionary:
 	var raw := image.get_data()
 	if raw.size() != count * stride:
 		return {}
-	# On little-endian x86-64, one signed word contains the four RGBA bytes.
-	# Keep the original byte-wise path on every other target, including RGB8.
-	var words := raw.to_int32_array() if stride == 4 and OS.has_feature("x86_64") else PackedInt32Array()
+	# On little-endian x86-64, one signed word contains four RGBA bytes.
+	# For RGB8, only expand a detached snapshot if the exact existing
+	# word-repeat probe predicts that the skipped reductions will pay off.
+	# The original image and byte counts are never changed.
+	var parallel := count >= 65_536 and OS.get_processor_count() >= 2 \
+		and Thread.is_main_thread() and not OS.has_feature("web")
+	var middle := count >> 1 if parallel else count
+	var use_left := stride == 4 and OS.has_feature("x86_64")
+	var use_right := use_left
+	if stride == 3 and OS.has_feature("x86_64"):
+		use_left = _rgb_repeat_probe(raw, 0, middle)
+		use_right = parallel and _rgb_repeat_probe(raw, middle, count)
+	var words := PackedInt32Array()
+	if use_left or use_right:
+		if stride == 4:
+			words = raw.to_int32_array()
+		else:
+			var opaque := image.duplicate()
+			opaque.convert(Image.FORMAT_RGBA8)
+			words = opaque.get_data().to_int32_array()
+		if words.size() != count:
+			use_left = false
+			use_right = false
 
-	# Split only large native reviews, from the main thread. The workers
-	# read the same immutable byte snapshot and write only their own
-	# preallocated result slots. Never access the live image off-thread.
-	if count < 65_536 or OS.get_processor_count() < 2 or not Thread.is_main_thread() or OS.has_feature("web"):
-		return _scan_words(words, 0, count) if not words.is_empty() else _scan(raw, stride, 0, count)
-	var middle := count >> 1
+	# The workers read immutable snapshots and write their own result slots.
+	if not parallel:
+		return _scan_words(words, 0, count) if use_left else _scan(raw, stride, 0, count)
 	var pieces: Array[Dictionary] = [{}, {}]
 	var task := func(index: int) -> void:
 		if index == 0:
-			pieces[0] = _scan_words(words, 0, middle) if not words.is_empty() else _scan(raw, stride, 0, middle)
+			pieces[0] = _scan_words(words, 0, middle) if use_left else _scan(raw, stride, 0, middle)
 		else:
-			pieces[1] = _scan_words(words, middle, count) if not words.is_empty() else _scan(raw, stride, middle, count)
+			pieces[1] = _scan_words(words, middle, count) if use_right else _scan(raw, stride, middle, count)
 	var group := WorkerThreadPool.add_group_task(task, 2, 2)
 	WorkerThreadPool.wait_for_group_task_completion(group)
 	var merged := {}
@@ -54,6 +71,20 @@ static func measure(image: Image) -> Dictionary:
 			merged[key] += part[key]
 	merged.uniform_codes = merged.minimum_rgb8 == merged.maximum_rgb8
 	return merged
+
+
+# Same two 511-step samples as _scan_words, using literal RGB bytes.
+# This only chooses a scan path; every pixel still contributes exactly.
+static func _rgb_repeat_probe(raw: PackedByteArray, first: int, last: int) -> bool:
+	if last-first < 4096:
+		return false
+	var repeated := 0
+	var midpoint := first + ((last-first) >> 1)
+	for start in [first, midpoint]:
+		for at in range((start+1)*3, (start+512)*3, 3):
+			if raw[at] == raw[at-3] and raw[at+1] == raw[at-2] and raw[at+2] == raw[at-1]:
+				repeated += 1
+	return repeated >= 350
 
 
 static func _scan(raw: PackedByteArray, stride: int, first: int, last: int) -> Dictionary:
