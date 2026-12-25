@@ -248,6 +248,10 @@ const MENTOR_TOPIC := 13
 const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
 const RESPONSE_CATALOG = preload("res://campaign/original_campaign_response_voices.json")
 const COMMISSIONER_CATALOG = preload("res://campaign/original_campaign_commissioners.json")
+const CHAPTER_CATALOG = preload("res://campaign/original_campaign_cutscenes.json")
+const CHAPTER_TOGGLE := [["Original chapter recordings", "Back to campaign voices"], ["Gravações originais dos capítulos", "Voltar às vozes da campanha"]]
+const CHAPTER_NOTE := ["Original recording metadata only. No scene is played, no waiting, unlock, award or mission completion.", "Apenas metadados da gravação original. Não reproduz cena nem gera espera, desbloqueio, recompensa ou conclusão de missão."]
+
 const COMMISSIONER_NAMES := {"city_hall": ["City Hall", "Prefeitura"], "university": ["University", "Universidade"]}
 const COMMISSIONER_SPEAKERS := {"dona_clara": ["Dona Clara", "Dona Clara"],
 	"eng_arnaldo": ["Engineer Arnaldo", "Engenheiro Arnaldo"],
@@ -562,6 +566,8 @@ var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
 var _mentor_responses := false
+var _chapter_open := false
+var _chapter_mission := 0
 var _mentor_mission := 0
 var _local_radio_open := false
 var _local_radio_station := 0
@@ -579,6 +585,7 @@ func _ready() -> void:
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
+	_panel.get_node("ChapterRecording").pressed.connect(_toggle_chapter_archive)
 	_panel.get_node("RigOverlapDiagnostic").pressed.connect(_toggle_rig_overlap)
 	_panel.get_node("L4FanDiagnostic").pressed.connect(_toggle_l4_fan)
 	_panel.get_node("LidarMaterialDiagnostic").pressed.connect(_toggle_lidar_material)
@@ -625,6 +632,13 @@ func _toggle_rig_overlap() -> void:
 	if _topic != OVERLAP_TOPIC or _entry_rig_article:
 		return
 	_rig_overlap_article = not _rig_overlap_article
+	_present()
+
+
+func _toggle_chapter_archive() -> void:
+	if _topic != MENTOR_TOPIC or _mentor_responses:
+		return
+	_chapter_open = not _chapter_open
 	_present()
 
 
@@ -701,7 +715,7 @@ func _present() -> void:
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == COVERAGE_TOPIC and _lidar_returns:
 		spacing = 5
-	if _topic == MENTOR_TOPIC and _mentor_responses:
+	if _topic == MENTOR_TOPIC:
 		spacing = 3 # Keep commissioner and speaker context inside the existing viewport.
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		spacing = 5
@@ -865,6 +879,12 @@ func _present() -> void:
 			title = "%s · %s" % [NEWS.data.station[locale], NEWS_ANCHOR[_language]]
 			example = bulletin.headline[locale]
 			explanation = bulletin.text[locale]
+	elif _topic == MENTOR_TOPIC and _chapter_open:
+		var chapter: Dictionary = CHAPTER_CATALOG.data.missions[_chapter_mission]
+		var chapter_locale: String = NEWS_LANGUAGES[_language]
+		title = "%s · %s" % [chapter.mission_id, ["Original chapter recording", "Gravação original do capítulo"][_language]]
+		example = "%s: %s" % [["Narrator", "Narrador"][_language], chapter.text[chapter_locale]]
+		explanation = ["Act %d · Original fallback: %d s · Skippable", "Ato %d · Duração original de reserva: %d s · Pode ser pulada"][_language] % [chapter.act, chapter.fallback_seconds]
 	elif _topic == MENTOR_TOPIC and _mentor_responses:
 		var cue_locale: String = NEWS_LANGUAGES[_language]
 		var mission: Dictionary = RESPONSE_CATALOG.data.missions[_mentor_mission]
@@ -1038,7 +1058,9 @@ func _present() -> void:
 		_panel.get_node("Note").text = LOCAL_RADIO_NOTES[_language][_local_radio_station] if _local_radio_open \
 			else ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
-		if _mentor_responses:
+		if _chapter_open:
+			_panel.get_node("Note").text = CHAPTER_NOTE[_language]
+		elif _mentor_responses:
 			var commissioner: Dictionary = COMMISSIONER_CATALOG.data.missions[_mentor_mission]
 			assert(commissioner.mission_id == RESPONSE_CATALOG.data.missions[_mentor_mission].mission_id)
 			var line: String = ["Client: %s · Proposal/delivery: %s", "Contratante: %s · Proposta/entrega: %s"][_language] % [
@@ -1082,7 +1104,7 @@ func _present() -> void:
 		related.show()
 		related.text = FACTION_TOGGLE[_language][int(_faction_open)]
 	elif _topic == MENTOR_TOPIC:
-		related.show()
+		related.visible = not _chapter_open
 		related.text = RESPONSE_TOGGLE[_language][int(_mentor_responses)]
 	elif _topic == RAIN_TOPIC:
 		related.text = HIST02_TOGGLE[_language][int(_hist02_briefing)]
@@ -1128,6 +1150,9 @@ func _present() -> void:
 		related.text = PARK_PHOTO_LABELS[_language][int(_park_photo_open)]
 		if _park_photo_open:
 			_panel.get_node("Note").text = PARK_PHOTO_LABELS[_language][13]
+	var chapter_button: Button = _panel.get_node("ChapterRecording")
+	chapter_button.visible = _topic == MENTOR_TOPIC and not _mentor_responses
+	chapter_button.text = CHAPTER_TOGGLE[_language][int(_chapter_open)]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
 	if _topic == FACTIONS_TOPIC:
@@ -1136,8 +1161,11 @@ func _present() -> void:
 		result.hide()
 		return
 	if _topic == MENTOR_TOPIC:
-		forecast.visible = _mentor_responses
-		forecast.text = "%s (%d/%d)" % [RESPONSE_NEXT[_language], _mentor_mission + 1, RESPONSE_CATALOG.data.missions.size()]
+		forecast.visible = _mentor_responses or _chapter_open
+		if _chapter_open:
+			forecast.text = "%s (%d/%d)" % [["Next chapter", "Próximo capítulo"][_language], _chapter_mission + 1, CHAPTER_CATALOG.data.missions.size()]
+		else:
+			forecast.text = "%s (%d/%d)" % [RESPONSE_NEXT[_language], _mentor_mission + 1, RESPONSE_CATALOG.data.missions.size()]
 		result.hide()
 		return
 	if _topic == PARK_SPRINT_TOPIC:
@@ -1460,6 +1488,8 @@ func _forecast_advance() -> void:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	elif _topic == CITY_DETOUR_TOPIC:
 		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
+	elif _topic == MENTOR_TOPIC and _chapter_open:
+		_chapter_mission = posmod(_chapter_mission + 1, CHAPTER_CATALOG.data.missions.size())
 	elif _topic == MENTOR_TOPIC and _mentor_responses:
 		_mentor_mission = posmod(_mentor_mission + 1, RESPONSE_CATALOG.data.missions.size())
 	elif _topic == NEWS_TOPIC:

@@ -1810,6 +1810,57 @@ func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs:
 	print("GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2")
 	print("GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33")
 	print("GSA_OTA_ORIGINAL_CAMPAIGN_COMMISSIONERS_PASS 11 2")
+	return await _check_chapter_archive(panel, files, dirs, render)
+
+
+func _check_chapter_archive(panel: Node, files: PackedStringArray, dirs: PackedStringArray, render: String) -> bool:
+	var chapters: Dictionary = preload("res://campaign/original_campaign_cutscenes.json").data
+	if chapters.version != "0.1.0" or chapters.scope != "original_cutscene_recording_metadata_not_live_completion" or chapters.missions.size() != 11:
+		_fail("Original chapter archive changed")
+		return false
+	if not await _focus_by_keyboard("ChapterRecording"):
+		return false
+	await _key(KEY_ENTER)
+	var durations := [30, 35, 35, 45, 50, 50, 55, 60, 65, 70, 90]
+	for locale: String in ["en-US", "pt-BR"]:
+		var pt := locale == "pt-BR"
+		for i in 11:
+			var row: Dictionary = chapters.missions[i]
+			var mission := "HIST-%02d" % (i+1)
+			var act := 1 if i<4 else (2 if i<9 else 3)
+			if row.mission_id != mission or row.program_id != mission or row.speaker_id != "narrator" or row.id != "cut_" + mission.to_lower().replace("-", "_") or row.act != act or row.fallback_seconds != durations[i] or not row.skippable:
+				_fail("Chapter metadata changed")
+				return false
+			var title: String = "%s · %s" % [mission, "Gravação original do capítulo" if pt else "Original chapter recording"]
+			var line: String = "%s: %s" % ["Narrador" if pt else "Narrator", row.text[locale]]
+			var metadata: String = ("Ato %d · Duração original de reserva: %d s · Pode ser pulada" if pt else "Act %d · Original fallback: %d s · Skippable") % [act, durations[i]]
+			if not await _check(panel, title, line, metadata, "", "", false):
+				return false
+			if panel.get_node("Example").text != line or panel.get_node("Explanation").text != metadata or not panel.get_node("Note").text.contains("Apenas metadados" if pt else "metadata only") or not panel.get_node("Forecast").text.ends_with("(%d/11)" % (i+1)) or panel.get_node("RelatedArticle").visible or panel.get_node("ForecastResult").visible or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+				_fail("Chapter archive altered text, order or save state")
+				return false
+			for control in ["Note", "Forecast", "ChapterRecording"]:
+				if not root.get_visible_rect().grow(-12).encloses(panel.get_node(control).get_global_rect()):
+					_fail("Chapter preview outside viewport")
+					return false
+			if i == 10 and not render.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(render.path_join("chapter-recording-" + ("pt" if pt else "en") + ".png")) != OK:
+					_fail("Could not record chapter archive")
+					return false
+			if not await _focus_by_keyboard("Forecast"):
+				return false
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("ChapterRecording"):
+		return false
+	await _key(KEY_ENTER)
+	if panel.get_node("Forecast").visible or not panel.get_node("RelatedArticle").visible or not panel.get_node("Card").text.contains("São Datum campaign voices"):
+		_fail("Could not return to original voices from chapter archive")
+		return false
+	print("GSA_OTA_ORIGINAL_CHAPTER_CUTSCENES_PASS 11 2")
 	return true
 
 

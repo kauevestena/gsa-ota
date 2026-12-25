@@ -2756,6 +2756,9 @@ jobs:
           grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2' evidence/mentor-response-render.log
           grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33' evidence/mentor-response-render.log
           grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_COMMISSIONERS_PASS 11 2' evidence/mentor-response-render.log
+          grep -Fxq 'GSA_OTA_ORIGINAL_CHAPTER_CUTSCENES_PASS 11 2' evidence/mentor-response-render.log
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/chapter-recording-en.png"
+          test -s "$GSA_OTA_GEOPEDIA_SCREEN/chapter-recording-pt.png"
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/mentor-responses-en.png"
           test -s "$GSA_OTA_GEOPEDIA_SCREEN/mentor-responses-pt.png"
       - name: Render all five original fictional faction palettes in both languages
