@@ -60,6 +60,12 @@ func _run() -> void:
 					for c in 3:pixels[i*stride+c]=row[c]
 					if stride==4:pixels[i*stride+3]=255
 				var image:=Image.create_from_data(dims.x,dims.y,false,format,pixels)
+				if format == Image.FORMAT_RGB8 and n >= 4096:
+					# The dispatch probe never stands in for the exact reduction.
+					if pattern == 0:
+						assert(Readout._rgb_repeat_probe(pixels,0,n))
+					elif pattern == 3:
+						assert(not Readout._rgb_repeat_probe(pixels,0,n))
 				var expected:=_reference(image)
 				assert(Readout.measure(image)==expected, "RGB witness mismatch")
 				assert(image.get_data()==pixels, "Changed input image")
