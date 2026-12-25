@@ -1119,7 +1119,7 @@ func _commuter_satchel() -> void:
 	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.08, 0.84, -0.23), Vector3(0.30, 0.31, 0.19)))
 
 
-func _commuter_satchel_arrays() -> Array:
+func _commuter_satchel_arrays(flap_crease := true) -> Array:
 	var rings: Array[Vector4] = [
 		Vector4(0.914, 0.041, 0.011, -0.009),
 		Vector4(0.928, 0.064, 0.020, -0.018),
@@ -1157,6 +1157,11 @@ func _commuter_satchel_arrays() -> Array:
 				tone = tone.lerp(Color("#4f4438"), gusset * 0.69)
 				var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
 				tone = tone.lerp(turned, flap * face)
+				# A central settling fold breaks up the flat flap. The
+				# original bright rolled edge and side gussets stay intact.
+				if flap_crease and layer == 5 and face > 0.55:
+					var crease := smoothstep(0.55, 0.95, face)
+					tone = tone.lerp(Color("#715943"), 0.46 * crease)
 				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
 				_limb_weights(surface, bone_blend[layer])
 				surface.add_vertex(_satchel_point(rings[layer], angle, layer))
