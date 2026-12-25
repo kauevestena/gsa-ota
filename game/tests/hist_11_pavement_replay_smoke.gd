@@ -22,6 +22,9 @@ func _initialize() -> void:
 		var answer: Dictionary = expected.results[c]
 		var source := Prepared.rows(fixture, scenario)
 		var report := Replay.review(fixture.sector, source.lidar, source.cameras)
+		if var_to_bytes(report) != var_to_bytes(Replay._review(fixture.sector, source.lidar, source.cameras, false)):
+			_fail("Validated station bin changed the ordered replay.")
+			return
 		var qc: Dictionary = report.get("quality", {})
 		if answer.id != scenario.id or qc.is_empty():
 			_fail("Invalid replay: " + str(scenario.id))
@@ -61,6 +64,33 @@ func _initialize() -> void:
 	if Replay._round_rut(1.2345) != 1.234 or Replay._round_rut(1.2355) != 1.236:
 		_fail("Original midpoint rounding must use ties to even.")
 		return
+	# Both validators see exact one-metre boundaries, dropped nonfinite/
+	# outside records and malformed matching/nonmatching camera rows.
+	var base := Prepared.rows(fixture, fixture.cases[0])
+	for case in 6:
+		var lidar: Array = base.lidar.duplicate(true)
+		var cameras: Array = base.cameras.duplicate(true)
+		match case:
+			0:
+				lidar.append_array([{"chainage_m": -0.000001}, {"chainage_m": INF}, {"chainage_m": 64.0}])
+			1:
+				for e: float in [0.0, 0.999999999, 1.0, 63.999999999]:
+					lidar.append({"chainage_m": e, "offset_m": 0.08, "synthetic_rain": false, "up_m": 100.06})
+			2:
+				cameras.append({"chainage_m": 1.0, "strip_index": 0, "lens_obstruction": 0.2, "occluded": false, "rut_mm": 0.0})
+			3:
+				cameras.append({"chainage_m": 2.0, "strip_index": 0, "lens_obstruction": "bad", "occluded": false, "rut_mm": 0.0})
+			4:
+				cameras.append({"chainage_m": 2.0, "strip_index": 1, "lens_obstruction": "bad"})
+			5:
+				cameras.append({"chainage_m": 64.0, "strip_index": 0, "lens_obstruction": "bad"})
+		var before := var_to_bytes([lidar, cameras])
+		var trial := Replay.review(fixture.sector, lidar, cameras)
+		var reference := Replay._review(fixture.sector, lidar, cameras, false)
+		if var_to_bytes(trial) != var_to_bytes(reference) or var_to_bytes([lidar, cameras]) != before or (case == 3 and not trial.is_empty()):
+			_fail("Validated one-metre bin boundary or rejection differs: " + str(case))
+			return
+	print("GSA_OTA_HIST11_VALIDATED_STATION_BIN_PASS 8")
 	print("GSA_OTA_HIST11_PAVEMENT_REPLAY_PASS 61/64 and 60/64 original-rule stations")
 	quit()
 

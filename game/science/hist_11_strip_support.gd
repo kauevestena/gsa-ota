@@ -11,17 +11,30 @@ const MIN_JOINT_SUPPORT := 4
 static func review(index: int, lidar: Array, camera: Array) -> Dictionary:
 	if index < 0:
 		return {}
+	return _review(index, lidar, camera, false)
+
+
+# Only the pavement replay's internal, freshly built station bins may
+# skip the repeated chainage membership check. Direct callers continue
+# to validate every row using the original public review above.
+static func _review_validated_bins(index: int, lidar: Array, camera: Array) -> Dictionary:
+	if index < 0:
+		return {}
+	return _review(index, lidar, camera, true)
+
+
+static func _review(index: int, lidar: Array, camera: Array, in_station: bool) -> Dictionary:
 	var points := 0
 	var frames := 0
 	var sum_rut := 0.0
 	var obstructed := false
 	var occluded := false
 	for row: Variant in lidar:
-		if _in_station(index, row) and row.get("synthetic_rain") == false \
+		if (in_station or _in_station(index, row)) and row.get("synthetic_rain") == false \
 				and _finite(row.get("offset_m")) and absf(row.offset_m) <= STRIP_HALF_M + LIDAR_EDGE_SLACK:
 			points += 1
 	for record: Variant in camera:
-		if not _in_station(index, record) or record.get("strip_index") != 0:
+		if (not in_station and not _in_station(index, record)) or record.get("strip_index") != 0:
 			continue
 		var lens: Variant = record.get("lens_obstruction")
 		var blocked: Variant = record.get("occluded")
