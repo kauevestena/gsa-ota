@@ -19,7 +19,8 @@ static func commit(slot: Start, pending: Captures.PendingBatch, storage: DirAcce
 	var root := _root(storage)
 	if root.is_empty():
 		return {"outcome": "invalid_root"}
-	var body := Codec.encode(pending.snapshot(), active, MAX_FILE_BYTES - MAGIC.length() - DIGEST_BYTES)
+	var payload := pending.snapshot()
+	var body := Codec.encode(payload, active, MAX_FILE_BYTES - MAGIC.length() - DIGEST_BYTES)
 	var digest := _digest(body)
 	if body.is_empty() or digest.is_empty():
 		return {"outcome": "invalid_pending"}
@@ -40,7 +41,8 @@ static func commit(slot: Start, pending: Captures.PendingBatch, storage: DirAcce
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if not wrote or error != OK or _read(staging, active).get("body") != body:
+	if not wrote or error != OK or not _same_staged_bytes(staging, body, digest) \
+			or not _canonical_staged_body(body, payload):
 		return {"outcome": "write_failed"}
 	if _active(slot) != active:
 		return {"outcome": "not_eligible"}
@@ -125,6 +127,30 @@ static func _namespace(root: String, id: String) -> String:
 	if child.file_exists(TERMINAL):
 		return "corrupt" if child.file_exists(STAGE) or child.dir_exists(STAGE) or child.is_link(STAGE) else "terminal"
 	return "reserved"
+
+
+# A synchronous new commit just validated and hashed this immutable
+# serialized body. Check the exact staged header, length and body against
+# those bytes; do not re-deserialize and re-decode identical photo data.
+# The published terminal is still independently opened and fully validated.
+static func _same_staged_bytes(path: String, body: PackedByteArray, digest: String) -> bool:
+	var prefix := (MAGIC + digest).to_ascii_buffer()
+	var length := prefix.size() + body.size()
+	if body.is_empty() or digest.length() != DIGEST_BYTES or length > MAX_FILE_BYTES:
+		return false
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != length or file.get_buffer(prefix.size()) != prefix:
+		return false
+	return file.get_buffer(body.size()) == body
+
+
+# Preserve the decoder's canonical Variant round trip before publication.
+# Equality with the original validated plain-data snapshot is required;
+# a malformed encoding must never become a terminal file. PNG pixels and
+# digests need not be rechecked until the independent terminal read.
+static func _canonical_staged_body(body: PackedByteArray, payload: Dictionary) -> bool:
+	var decoded: Variant = bytes_to_var(body)
+	return decoded is Dictionary and decoded == payload and var_to_bytes(decoded) == body
 
 
 static func _read(path: String, active: Dictionary) -> Dictionary:
