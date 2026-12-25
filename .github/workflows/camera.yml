@@ -125,6 +125,24 @@ jobs:
           grep -Fxq 'GSA_OTA_LIVE_QUILTED_VEST_PASS' evidence/street-quilted-vest-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/street-quilted-vest-passing-1.png"
           test -s "$GSA_OTA_STREET_CAPTURE/street-quilted-vest-passing-2.png"
+      - name: Compare the enlarged irises at the normal walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$GSA_OTA_STREET_CAPTURE"
+          timeout 150s xvfb-run -a "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/iris_aperture_review.gd \
+            2>&1 | tee evidence/iris-aperture-render.log
+          grep -Fxq 'GSA_OTA_IRIS_GAMEPLAY_COMPARE_PASS 2' evidence/iris-aperture-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/iris-aperture-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/iris-aperture-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/iris-aperture-$view-after.png"
+          done
       - name: Verify the original traffic cars from the ordinary walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
