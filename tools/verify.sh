@@ -1201,6 +1201,9 @@ grep -Fxq 'GSA_OTA_PICKUP_PLATE_FRAMING_PASS 2' "$evidence/pickup-plate-framing.
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/pickup-rail-framing.log"
 run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_PARKED_VAN_SATIN_FRAMING_PASS 2' "$evidence/parked-van-satin-framing.log"
+run parked-van-roof-press-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_roof_press_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_PARKED_VAN_ROOF_PRESS_SCOPE_PASS 2 54 48' "$evidence/parked-van-roof-press-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_VAN_ROOF_PRESS_FRAMING_PASS 2' "$evidence/parked-van-roof-press-framing.log"
 run parked-van-lens-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/van_rear_lens_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_SCOPE_PASS 24' "$evidence/parked-van-lens-framing.log"
 grep -Fxq 'GSA_OTA_VAN_REAR_LENSES_FRAMING_PASS 2' "$evidence/parked-van-lens-framing.log"
