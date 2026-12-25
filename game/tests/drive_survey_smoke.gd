@@ -18,6 +18,15 @@ var _controls: Dictionary[Key, bool] = {}
 var _distance_m := 0.0
 var _min_curb_gap_m := INF
 var _review_route := false
+# Opt-in measurement on the real rendered path. Keep frame callbacks and
+# allocations completely out of ordinary CI/review runs.
+var _native_profile := false
+var _profile_phase := "entry"
+var _profile_last_us := 0
+var _profile_warmup := 6
+var _profile_frames: Dictionary = {}
+var _profile_input_us: Dictionary = {}
+const PROFILE_PHASE_WARMUP := 6
 var _glance_frames := OS.get_environment("GSA_OTA_CAPTURE_REVIEW_DIR")
 
 
@@ -32,13 +41,19 @@ func _run() -> void:
 		_fail("Use the verifier to run this route with isolated saves")
 		return
 	_review_route = "--review-route" in OS.get_cmdline_user_args()
+	_native_profile = "--native-profile" in OS.get_cmdline_user_args()
+	if _native_profile:
+		if _review_route or "--resume-only" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
+			return _fail("Native profile requires an ordinary rendered fresh-save route")
+		RenderingServer.frame_post_draw.connect(_profile_draw)
+
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	if _review_route:
 		_review_marker("Title")
 		await _hold(55)
 	var car: SurveyCar = await _enter_car()
-	if not car.occupied:
+	if car == null or not car.occupied:
 		_fail("Could not enter the car")
 		return
 	var status: StatusCard = current_scene.get_node("HUD/StreetSurveyStatus")
@@ -134,6 +149,18 @@ func _run() -> void:
 			await _hold(18)
 		print("Survey completed after %.1f m driven under keyboard control." % _distance_m)
 		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
+		if _native_profile:
+			RenderingServer.frame_post_draw.disconnect(_profile_draw)
+			if not _print_profile():
+				return _fail("Incomplete native route profile")
+			change_scene_to_file("res://Title.tscn")
+			await scene_changed
+			await _hold(18)
+			# Allow the stopped audio resources to leave the native mixer.
+			var until := Time.get_ticks_msec() + maxi(40, ceili(AudioServer.get_output_latency() * 2000.0))
+			while Time.get_ticks_msec() < until:
+				OS.delay_msec(4)
+				await process_frame
 		print("GSA_OTA_DRIVEN_SURVEY_DELIVERED")
 		quit()
 
@@ -149,8 +176,19 @@ func _driver_leg_poses(car: SurveyCar) -> Array:
 
 
 func _enter_car() -> SurveyCar:
-	current_scene.get_node("Center/Content/Street").pressed.emit()
-	await scene_changed
+	if _native_profile:
+		if not current_scene.get_node("Center/Content/Street").has_focus():
+			_fail("Native profile requires default keyboard focus")
+			return null
+		await _hold(30) # warm the title while keeping a cold Street entry
+		_key(KEY_ENTER, true)
+		await process_frame
+		_key(KEY_ENTER, false)
+		if current_scene == null or current_scene.scene_file_path == "res://Title.tscn":
+			await scene_changed
+	else:
+		current_scene.get_node("Center/Content/Street").pressed.emit()
+		await scene_changed
 	if _review_route:
 		_review_marker("Street entry; walk toward the car")
 		var walker: Node3D = current_scene.get_node("Walker")
@@ -247,11 +285,20 @@ func _expect(status: StatusCard, expected: Array[String]) -> bool:
 
 
 func _tap(key: Key) -> void:
+	var started := 0
+	if _native_profile:
+		_profile_set_phase("input")
+		started = Time.get_ticks_usec()
 	_key(key, true)
 	for frame in range(3):
 		await physics_frame
 	_key(key, false)
 	await process_frame
+	if _native_profile:
+		var list: Array = _profile_input_us.get(OS.get_keycode_string(key), [])
+		list.append(Time.get_ticks_usec() - started)
+		_profile_input_us[OS.get_keycode_string(key)] = list
+		_profile_set_phase("survey")
 
 
 func _stop() -> void:
@@ -264,6 +311,8 @@ func _stop() -> void:
 
 
 func _drive_toward(car: SurveyCar, target: Vector2, precision := false, reverse := false) -> bool:
+	if _native_profile:
+		_profile_set_phase("drive")
 	_key(KEY_W if reverse else KEY_S, false)
 	for frame in range(720):
 		var displacement := target - Vector2(car.position.x, car.position.z)
@@ -280,6 +329,45 @@ func _drive_toward(car: SurveyCar, target: Vector2, precision := false, reverse 
 		await physics_frame
 		_distance_m += car.position.distance_to(previous)
 	return false
+
+
+func _profile_set_phase(value: String) -> void:
+	_profile_phase = value
+	_profile_last_us = 0
+	_profile_warmup = PROFILE_PHASE_WARMUP if value == "drive" else 0
+
+
+func _profile_draw() -> void:
+	var now := Time.get_ticks_usec()
+	if _profile_last_us != 0 and _profile_warmup > 0:
+		_profile_warmup -= 1
+	elif _profile_last_us != 0:
+		var list: Array = _profile_frames.get(_profile_phase, [])
+		# Explicit bound; the ordinary route has far fewer frames.
+		if list.size() < 16000:
+			list.append(now - _profile_last_us)
+			_profile_frames[_profile_phase] = list
+	_profile_last_us = now
+
+
+func _print_profile() -> bool:
+	var drive: Array = _profile_frames.get("drive", [])
+	if drive.size() < 100:
+		return false
+	var summary := {}
+	for phase in _profile_frames:
+		var list: Array = _profile_frames[phase].duplicate()
+		list.sort()
+		if list.is_empty() or list[0] <= 0:
+			return false
+		var median := (float(list[(list.size()-1)/2]) + float(list[list.size()/2])) * 0.5
+		summary[phase] = {"count":list.size(),"median_us":median,"p95_us":list[ceili(0.95*list.size())-1]}
+	print("GSA_OTA_NATIVE_ROUTE_PROFILE ",JSON.stringify({"frames":summary,"input_us":_profile_input_us,
+		"distance_m":_distance_m,"curb_m":_min_curb_gap_m,"viewport":[root.size.x,root.size.y],
+		"renderer":RenderingServer.get_current_rendering_method(),"video_adapter":RenderingServer.get_video_adapter_name(),
+		"drive_segment_warmup_intervals":PROFILE_PHASE_WARMUP,"simulated_fps":60,
+		"input_scope":"elapsed entire three-physics-frame key tap, not presentation latency"}))
+	return true
 
 
 func _key(code: Key, pressed: bool) -> void:
