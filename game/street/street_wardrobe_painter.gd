@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -270,7 +270,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 		4:
 			_bound_quilt(img, base)
 	if surveyor:
-		_field_canvas(img, base, folded_waist)
+		_field_canvas(img, base, folded_waist, soft_field_binding)
 	img.generate_mipmaps()
 	return img
 
@@ -482,7 +482,7 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	_block(img, 72, 23, 2, 4, Color("#ad9d80"))
 
 
-static func _field_canvas(img: Image, shirt: Color, folded_waist: bool) -> void:
+static func _field_canvas(img: Image, shirt: Color, folded_waist: bool, soft_binding: bool) -> void:
 	# Read as two garments even when the torso is only a few dozen pixels
 	# tall. Paint the hem, side cutouts and open neck into the existing map.
 	# A dusty sand outer layer stays lighter than the sage work shirt
@@ -513,7 +513,19 @@ static func _field_canvas(img: Image, shirt: Color, folded_waist: bool) -> void:
 				seam = minf(seam, absf(x - 72.0) - neck)
 			seam = minf(seam, hems[x] - y)
 			var fleck := (float((x * 11 + y * 7 + x * y) % 17) - 8.0) / 390.0
-			if seam < -1.0:
+			# Fractional texel coverage only where the curved neckline and
+			# arm openings cross the upper atlas. Keep the center of the
+			# binding dark, its woven texture and all lower cloth intact.
+			if soft_binding and y < 46 and absf(seam) < 1.5:
+				var inside := recessed_shirt.lightened(maxf(fleck, 0.0))
+				var edge := binding.lightened(0.05 * float((x + y) % 3))
+				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
+				var outside := cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0))
+				var painted := inside if seam < -1.0 else (edge if seam < 1.0 else outside)
+				var softened := inside.lerp(edge, smoothstep(-1.5, -0.5, seam))
+				softened = softened.lerp(outside, smoothstep(0.5, 1.5, seam))
+				img.set_pixel(x, y, painted.lerp(softened, 1.0 - smoothstep(38.0, 46.0, y)))
+			elif seam < -1.0:
 				img.set_pixel(x, y, recessed_shirt.lightened(maxf(fleck, 0.0)))
 			elif seam < 1.0:
 				img.set_pixel(x, y, binding.lightened(0.05 * float((x + y) % 3)))
