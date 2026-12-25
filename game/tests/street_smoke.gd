@@ -1827,7 +1827,7 @@ func _verify_lip_contours(sample: Array[StreetHuman]) -> bool:
 		if lips == null or lips.mesh.get_surface_count() != 1:
 			return _fail("Lips are missing continuous upper and lower contour paint")
 		var bounds := lips.mesh.get_aabb()
-		if bounds.size.x < 0.029 or bounds.size.x > 0.043 or bounds.size.y < 0.006 or bounds.size.y > 0.014:
+		if bounds.size.x < 0.029 or bounds.size.x > (0.045 if model.face_id == 0 else 0.043) or bounds.size.y < 0.006 or bounds.size.y > 0.014:
 			return _fail("A lip contour lost its natural local size")
 		widths[snappedf(bounds.size.x, 0.001)] = true
 		var dark := 1.0

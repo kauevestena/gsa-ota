@@ -126,8 +126,8 @@ const LIP_SAMPLE_LIMIT := 32
 static var _lip_samples: Dictionary = {}
 const LIP_BANK_PATH := "res://street/lip_poses.zst"
 const LIP_BANK_RAW_SIZE := 77748
-const LIP_BANK_PACKED_SIZE := 23469
-const LIP_BANK_SHA256 := "dff42333a386ec132bd12e6539285cfa905c6f3e1810d2b541db39d4516bf47a"
+const LIP_BANK_PACKED_SIZE := 23486
+const LIP_BANK_SHA256 := "3fb187332cef17184f65a31454957ce09fadb0589d4f5ca96809a9dc8d67f5fa"
 static var _lip_bank_checked := false
 static var _lip_bank: Dictionary = {}
 const LID_SAMPLE_LIMIT := 16
@@ -3405,14 +3405,22 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0, fitted_probe: Callable = C
 	return mesh
 
 
-func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
+func _lip_sample_arrays(probe: FaceSkinProbe, smile: float, natural_survey_mouth := true) -> Array:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
 	var lower: float = [0.0047, 0.0042, 0.0056, 0.0048, 0.0039, 0.0053][face_id]
-	var lower_tint := skin.lerp(Color("#bd7d73"), 0.26)
+	# The narrow original surveyor ribbon was 34 mm across. A 44 mm
+	# closed mouth gives the adult face a more legible outline without
+	# adding surfaces, opening the lips or changing the smile animation.
+	var profile_zero := face_id == 0 and natural_survey_mouth
+	if profile_zero:
+		width = 0.022
+		upper = 0.0045
+		lower = 0.0054
+	var lower_tint := skin.lerp(Color("#bd7d73"), 0.31 if profile_zero else 0.26)
 	var crease := skin.darkened(0.27 + 0.18 * smile).lerp(Color("#75453f"), 0.20)
-	var upper_tint := skin.lerp(Color("#ad665e"), 0.22).darkened(0.12)
+	var upper_tint := skin.lerp(Color("#ad665e"), 0.27 if profile_zero else 0.22).darkened(0.12)
 	var colors: Array[Color] = [skin, lower_tint, crease, crease, upper_tint, skin]
 	var columns: Array[PackedVector3Array] = []
 	for column in 11:
