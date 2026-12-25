@@ -46,7 +46,7 @@ func _utility_mirror(side: float) -> void:
 		Vector3(far, 0.488, -0.957), Vector3(near, 0.502, -0.969)])
 	var aft := PackedVector3Array([Vector3(near, 0.327, -0.894), Vector3(far, 0.341, -0.881),
 		Vector3(far, 0.495, -0.884), Vector3(near, 0.507, -0.899)])
-	_quad(fo[0], fo[1], fo[2], fo[3], housing, Vector3.FORWARD)
+	_tinted_quad([fo[0], fo[1], fo[2], fo[3]], _utility_mirror_front_tints(housing), Vector3.FORWARD)
 	_quad(aft[0], aft[1], aft[2], aft[3], face, Vector3.BACK)
 	_quad(fo[1], aft[1], aft[2], fo[2], housing, out)
 	_quad(fo[3], fo[2], aft[2], aft[3], housing.lightened(0.10), Vector3.UP)
@@ -57,6 +57,13 @@ func _utility_mirror(side: float) -> void:
 		Vector3(near, 0.358, -0.904), Vector3(stem, 0.304, -0.852), TRIM, Vector3.UP)
 	_quad(Vector3(stem, 0.297, -0.891), Vector3(near, 0.349, -0.938),
 		Vector3(near, 0.349, -0.909), Vector3(stem, 0.297, -0.852), TRIM, Vector3.DOWN)
+
+
+# Restrained diffuse plastic shading on the existing mirror housing:
+# darker rolled base, softly worn crown; no extra geometry or draw.
+func _utility_mirror_front_tints(housing: Color) -> PackedColorArray:
+	return PackedColorArray([housing.darkened(0.20), housing.darkened(0.22),
+		housing.lightened(0.13), housing.lightened(0.16)])
 
 
 func _cargo_shell() -> void:
