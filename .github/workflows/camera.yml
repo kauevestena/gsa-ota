@@ -2851,6 +2851,9 @@ jobs:
           grep -Fxq 'GSA_OTA_BUS_SCOPE_PRACTICE_VISIBLE_PASS 2' evidence/bus-scope-render.log
           test -s "$GSA_OTA_STREET_CAPTURE/bus-scope-english.png"
           test -s "$GSA_OTA_STREET_CAPTURE/bus-scope-portuguese.png"
+          grep -Fxq 'GSA_OTA_BUS_PAIR_RANGE_LESSON_PASS 3 2' evidence/bus-scope-render.log
+          test -s "$GSA_OTA_STREET_CAPTURE/bus-range-english.png"
+          test -s "$GSA_OTA_STREET_CAPTURE/bus-range-portuguese.png"
       - name: Render the shared relative sidewalk checkpoints in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

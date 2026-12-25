@@ -2,6 +2,8 @@ extends SceneTree
 const Scope=preload("res://science/hist05_face_scope.gd")
 const InputFixture=preload("res://campaign/hist05_scope_inputs.json")
 const Expected=preload("res://tests/hist05_scope_expected.json")
+const PairLesson=preload("res://campaign/hist_05_pair_range_lesson.gd")
+const PairFixture=preload("res://campaign/hist05_pair_range_inputs.json")
 const BRIEFING:="res://campaign/hist_05_reference_briefing.tscn"
 const PRACTICE:="res://campaign/hist_05_scope_practice.tscn"
 func _initialize():_run.call_deferred()
@@ -65,6 +67,42 @@ func _run()->void:
     if not Rect2(Vector2.ZERO,root.size).encloses(page.get_global_rect()):return fail("Portuguese practice clipped")
     await tap(KEY_ESCAPE)
     if not await wait_scene(BRIEFING):return fail("Practice did not return to briefing")
+    var lesson_rows:=PairLesson.replay()
+    var expected_rows: Array=PairFixture.data.pairs
+    if lesson_rows.size()!=3:return fail("Shared range worksheet missing pairs")
+    for i in 3:
+        if lesson_rows[i].ids!=expected_rows[i].ids:return fail("Pair identities changed")
+        for field in ["acute_angle_deg","held_out_error_m","ray_separation_m"]:
+            if absf(lesson_rows[i][field]-expected_rows[i][field])>1e-9:
+                return fail("Shared range worksheet changed "+field)
+        for axis in 3:
+            if absf(lesson_rows[i].estimated_enu_m[axis]-expected_rows[i].estimated_enu_m[axis])>1e-9:
+                return fail("Shared pair ENU differs")
+    card=current_scene.get_node("Center/Content")
+    for i in 4:await tap(KEY_TAB)
+    if not card.get_node("Options/BusRange").has_focus():return fail("Range worksheet is not keyboard reachable")
+    await tap(KEY_ENTER)
+    if not await wait_scene("res://campaign/hist_05_pair_range_lesson.tscn"):return fail("Range worksheet not reachable")
+    page=current_scene.get_node("Center/Content")
+    await process_frame;await process_frame
+    if not page.get_node("Options/Reveal").has_focus() or page.get_node("Pair0").text.contains("error"):
+        return fail("Errors must start hidden")
+    await tap(KEY_ENTER)
+    if not page.get_node("Pair0").text.contains("5.8°") or not page.get_node("Pair0").text.contains("error 0.345 m") \
+            or not page.get_node("Pair1").text.contains("error 0.750 m") or not page.get_node("Pair2").text.contains("error 1.006 m"):
+        return fail("English range worksheet differs")
+    if not Rect2(Vector2.ZERO,root.size).grow(-12).encloses(page.get_global_rect()):return fail("English range worksheet clipped")
+    if native and not await screenshot("bus-range-english"):return fail("English range worksheet image unavailable")
+    await tap(KEY_TAB);await tap(KEY_ENTER)
+    if not page.get_node("Pair0").text.contains("5,8°") or not page.get_node("Pair1").text.contains("erro 0,750 m") \
+            or not page.get_node("Pair2").text.contains("erro 1,006 m") or not page.get_node("Limit").text.contains("verdade independente"):
+        return fail("Portuguese range worksheet differs")
+    if not Rect2(Vector2.ZERO,root.size).grow(-12).encloses(page.get_global_rect()):return fail("Portuguese range worksheet clipped")
+    if native and not await screenshot("bus-range-portuguese"):return fail("Portuguese range worksheet image unavailable")
+    await tap(KEY_ESCAPE)
+    if not await wait_scene(BRIEFING) or not current_scene.get_node("Center/Content/Back").has_focus():
+        return fail("Range worksheet did not restore briefing")
+    print("GSA_OTA_BUS_PAIR_RANGE_LESSON_PASS 3 2")
     if DirAccess.get_files_at("user://")!=files or DirAccess.get_directories_at("user://")!=dirs:
         return fail("Read-only practice wrote user data")
     print("GSA_OTA_BUS_FACE_SCOPE_PRACTICE_PASS 2")
