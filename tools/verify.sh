@@ -695,6 +695,9 @@ grep -Fxq 'GSA_OTA_DELIVERY_WHEEL_FRAMING_PASS 2' "$evidence/delivery-wheel-silh
 run wagon-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_wheel_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_WAGON_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/wagon-wheel-silhouette-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_WHEEL_FRAMING_PASS 2' "$evidence/wagon-wheel-silhouette-framing.log"
+run pickup-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_pickup_wheel_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/pickup-wheel-silhouette-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_FRAMING_PASS 2' "$evidence/pickup-wheel-silhouette-framing.log"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_FRAMING_PASS 2' "$evidence/sedan-tire-flank.log"
@@ -1168,10 +1171,10 @@ run pickup-rear-lens-framing.log "$godot" --headless --fixed-fps 60 --resolution
 grep -Fxq 'GSA_OTA_PICKUP_LENS_SCOPE [6, 6, 6, 6]' "$evidence/pickup-rear-lens-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_LENS_FRAMING_PASS 2' "$evidence/pickup-rear-lens-framing.log"
 run pickup-filler-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_filler_smoke.gd
-grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 866 888' "$evidence/pickup-filler-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 930 952' "$evidence/pickup-filler-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_FILLER_FRAMING_PASS 2' "$evidence/pickup-filler-framing.log"
 run pickup-plate-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_plate_smoke.gd -- --short-review
-grep -Fxq 'GSA_OTA_PICKUP_PLATE_SCOPE_PASS 888 942' "$evidence/pickup-plate-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_PLATE_SCOPE_PASS 952 1006' "$evidence/pickup-plate-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_PLATE_FRAMING_PASS 2' "$evidence/pickup-plate-framing.log"
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/pickup-rail-framing.log"
 run parked-van-satin-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/parked_van_steel_finish_smoke.gd -- --framing-only

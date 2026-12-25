@@ -16,8 +16,8 @@ class Baseline extends "res://street/street_vehicle_builder.gd":
 func _run()->void:
     root.size=VIEW
     var bank:=Art._read_fleet_bank(Art.FLEET_BANK_PATH)
-    if bank.size()!=5 or Pickup.new()._wheel_segments(true,false)!=10:
-        return _fail("Fleet bank or parked pickup tessellation changed")
+    if bank.size()!=5 or Pickup.new()._wheel_segments(true,false)!=12 or Art.new()._wheel_segments(true,false)!=10:
+        return _fail("Five fleet variants, twelve-sided pickup and stock base tessellation required")
     var key:=[Art.Style.HATCHBACK,PAINT,false]
     var stock_mesh:ArrayMesh
     var trial_mesh:ArrayMesh

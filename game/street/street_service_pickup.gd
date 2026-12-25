@@ -27,6 +27,11 @@ const PICKUP_ATLAS_SAMPLE := ParkedFactory.PICKUP_ATLAS_SAMPLE
 static var _pickup_samples: Array = []
 
 
+# Round only the parked service pickup; preserve the shared tire profile.
+func _wheel_segments(hatch: bool, delivery: bool) -> int:
+	return 12 if hatch and not delivery else super._wheel_segments(hatch, delivery)
+
+
 func make_pickup() -> StaticBody3D:
 	if _pickup_samples.is_empty():
 		_paint = OCHRE
