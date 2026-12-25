@@ -21,6 +21,9 @@ const LIDAR_NOTE := [
 	"Archive only. It does not record another pass or approve a survey.",
 	"Apenas consulta. Não registra outra passada nem aprova um levantamento.",
 ]
+const LIDAR_MATERIAL_REFERENCE = preload("res://campaign/original_lidar_material_response.json")
+const LIDAR_MATERIAL_TOGGLE := [["Read original material response", "Return to LiDAR multiple returns"], ["Ler resposta original dos materiais", "Voltar aos múltiplos retornos"]]
+const LIDAR_MATERIAL_NOTE := ["Original simulation probabilities, not field measurements or a mission gate.", "Probabilidades da simulação original, não medições de campo nem aprovação de missão."]
 const LIDAR_RETURNS = preload("res://campaign/geopedia_lidar_returns.json")
 const RETURNS_BUTTON := [
 	["Read original LiDAR multiple-returns article", "Return to field coverage"],
@@ -538,6 +541,7 @@ var _rig_overlap_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _l4_fan_article := false
+var _lidar_material_article := false
 var _dmi_article := false
 var _imu_article := false
 var _bench_article := false
@@ -571,6 +575,7 @@ func _ready() -> void:
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
 	_panel.get_node("RigOverlapDiagnostic").pressed.connect(_toggle_rig_overlap)
 	_panel.get_node("L4FanDiagnostic").pressed.connect(_toggle_l4_fan)
+	_panel.get_node("LidarMaterialDiagnostic").pressed.connect(_toggle_lidar_material)
 	_panel.get_node("Navigation/DifferentialExamples").pressed.connect(_advance_differential_example)
 	_panel.get_node("DrainagePractice").pressed.connect(_open_drainage_practice)
 	if get_tree().has_meta("drainage_practice_return"):
@@ -593,6 +598,13 @@ func _move(step: int) -> void:
 
 func _toggle_language() -> void:
 	_language = 1 - _language
+	_present()
+
+
+func _toggle_lidar_material() -> void:
+	if _topic != COVERAGE_TOPIC or not _lidar_returns:
+		return
+	_lidar_material_article = not _lidar_material_article
 	_present()
 
 
@@ -681,6 +693,8 @@ func _present() -> void:
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	if _topic == COVERAGE_TOPIC and _lidar_returns:
+		spacing = 5
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		spacing = 5
 	if _topic == RACK_TOPIC and _dmi_article:
@@ -925,6 +939,28 @@ func _present() -> void:
 			title = "Configurações Originais das Câmeras"
 			example = "A pé/carrinho: uma câmera frontal, %d unidades. Bicicleta: câmera no capacete, alcance %d m, %d unidades. Scooter: câmeras dianteira e traseira, %d unidades." % [modes[0].storage_capacity_units, modes[2].sensors[0].range_m, modes[2].storage_capacity_units, modes[3].storage_capacity_units]
 			explanation = "Cada câmera opera a %d Hz. Quatro instantes preparados dão %d amostras para uma câmera ou %d para a scooter. A traseira olha para trás; os braços são +0,65 m e −0,65 m no eixo X do veículo." % [rate, modes[0].expected_samples, modes[3].expected_samples]
+	elif _topic == COVERAGE_TOPIC and _lidar_returns and _lidar_material_article:
+		var record: Dictionary = LIDAR_MATERIAL_REFERENCE.data
+		var mats: Array = record.materials
+		var percent := func(value: float) -> int: return roundi(value * 100.0)
+		var ratios: Array[String] = []
+		for material: Dictionary in mats:
+			ratios.append("%d%%/%d%%" % [percent.call(material.normal_return_probability), percent.call(material.transmission_factor)])
+		var grazing: int = percent.call(record.probability_cases[1].expected_probability)
+		var normal: int = percent.call(record.probability_cases[0].expected_probability)
+		var trace: Array = record.vegetation_trace.expected_after_transmissions
+		var rain: Dictionary = record.ranges[1]
+		var threshold: int = percent.call(record.constants.minimum_residual_energy)
+		var spurious: int = percent.call(record.constants.rain_spurious_rate)
+		var tail := "%.1f" % (float(trace[2])*100.0)
+		if _language == 0:
+			title = "Original LiDAR Material Response"
+			example = "Normal return / transmission: asphalt %s, concrete %s, metal %s; glass %s, water %s, vegetation %s." % ratios
+			explanation = "Concrete: %d%% normal vs %d%% grazing. Vegetation leaves %d%%, %d%%, then %s%% energy; below %d%%, stop. Rain reduces %d m to %d m; simulated spurious rate %d%%." % [normal, grazing, percent.call(trace[0]), percent.call(trace[1]), tail, threshold, rain.nominal_m, rain.expected_m, spurious]
+		else:
+			title = "Resposta Original dos Materiais no LiDAR"
+			example = "Retorno normal / transmissão: asfalto %s, concreto %s, metal %s; vidro %s, água %s, vegetação %s." % ratios
+			explanation = "Concreto: %d%% normal contra %d%% rasante. Vegetação deixa %d%%, %d%% e depois %s%% de energia; abaixo de %d%%, para. Chuva reduz %d m a %d m; taxa espúria simulada %d%%." % [normal, grazing, percent.call(trace[0]), percent.call(trace[1]), tail.replace(".", ","), threshold, rain.nominal_m, rain.expected_m, spurious]
 	elif _topic == COVERAGE_TOPIC and _lidar_returns:
 		var returns_locale: String = NEWS_LANGUAGES[_language]
 		var returns: Dictionary = LIDAR_RETURNS.data.article
@@ -1010,6 +1046,9 @@ func _present() -> void:
 	var related: Button = _panel.get_node("RelatedArticle")
 	related.visible = _topic == RAIN_TOPIC or _topic == TIMING_TOPIC or _topic == NEWS_TOPIC or _topic == ORLA_TOPIC or (_topic == COVERAGE_TOPIC and not _lidar_returns) \
 		or _topic == RACK_TOPIC or (_topic == HELENA_TOPIC and not _helena_archive)
+	var material_diagnostic: Button = _panel.get_node("LidarMaterialDiagnostic")
+	material_diagnostic.visible = _topic == COVERAGE_TOPIC and _lidar_returns
+	material_diagnostic.text = LIDAR_MATERIAL_TOGGLE[_language][int(_lidar_material_article)]
 	var l4_diagnostic: Button = _panel.get_node("L4FanDiagnostic")
 	l4_diagnostic.visible = _topic == LIDAR_PREVIEW_TOPIC
 	l4_diagnostic.text = L4_FAN_TOGGLE[_language][int(_l4_fan_article)]
@@ -1102,10 +1141,10 @@ func _present() -> void:
 	var practice := _topic == PARALLAX_TOPIC
 	var sidewalk := _topic == SIDEWALK_TOPIC
 	if _topic == COVERAGE_TOPIC:
-		forecast.visible = not _lidar_article
+		forecast.visible = not _lidar_article and not _lidar_material_article
 		forecast.text = RETURNS_BUTTON[_language][int(_lidar_returns)]
 		if _lidar_returns:
-			_panel.get_node("Note").text = RETURNS_NOTE[_language]
+			_panel.get_node("Note").text = LIDAR_MATERIAL_NOTE[_language] if _lidar_material_article else RETURNS_NOTE[_language]
 		result.hide()
 		return
 	if _topic == RACK_TOPIC:
