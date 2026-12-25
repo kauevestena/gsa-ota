@@ -6,6 +6,7 @@ const F = preload("res://street/street_face.gd")
 const P = preload("res://street/face_skin_probe.gd")
 
 # Captured from the original procedural ribbon builder on the pinned Godot.
+# Keep the original opt-out exact; new production mouth scope is verified separately.
 const ORIGINAL := "a51cedd6fea48d9254e95cef157a13f619cd8e2c8fb2df3cd9d2c384854ff2c0"
 
 
@@ -24,7 +25,7 @@ func _initialize() -> void:
 			var patch := P.new(h._face_fit_patch(source.get_faces(), 0.012, 0.045))
 			for expression in range(0, H.SMILE_STEPS + 1):
 				var pose := float(expression) / H.SMILE_STEPS
-				var arrays := h._lip_sample_arrays(full if expression == 0 else patch, pose)
+				var arrays := h._lip_sample_arrays(full if expression == 0 else patch, pose, false)
 				digest.update(var_to_bytes(arrays))
 				var mesh := ArrayMesh.new()
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

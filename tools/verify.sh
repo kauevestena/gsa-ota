@@ -559,10 +559,12 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/face-probe-bank.
 fi
 run lip-pose-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_lip_poses.gd" -- "$runtime/lip_poses.zst"
-grep -Fxq 'GSA_OTA_LIP_BANK_GENERATED 21 77748 23469' "$evidence/lip-pose-bank.log"
+grep -Fxq 'GSA_OTA_LIP_BANK_GENERATED 21 77748 23486' "$evidence/lip-pose-bank.log"
 cmp "$root/game/street/lip_poses.zst" "$runtime/lip_poses.zst"
 run lip-pose-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/lip_pose_bank_smoke.gd
 grep -Fxq 'GSA_OTA_LIP_BANK_EXACT_PASS 21' "$evidence/lip-pose-bank-smoke.log"
+run surveyor-mouth.log "$godot" --headless --path "$root/game" --script res://tests/surveyor_mouth_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_SURVEYOR_MOUTH_SCOPE_PASS 21' "$evidence/surveyor-mouth.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.log" "$evidence/lip-pose-bank-smoke.log"; then
   exit 1
 fi
