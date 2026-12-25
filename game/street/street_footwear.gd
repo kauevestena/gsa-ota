@@ -18,8 +18,8 @@ static var _samples: Dictionary = {}
 const STREET_SOLE_HEIGHT := 0.068
 const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
 const SAMPLE_BANK_RAW_SIZE := 136664
-const SAMPLE_BANK_PACKED_SIZE := 27450
-const SAMPLE_BANK_SHA256 := "ba843694a2d1e132c16b3d04a34197e7e3b0fc4a71f7cac912e7b77537be7021"
+const SAMPLE_BANK_PACKED_SIZE := 27606
+const SAMPLE_BANK_SHA256 := "6937ae479858c35b2a8fb07be11928df2273b8b66af6649abcf51d72b4319e19"
 static var _sample_bank_checked := false
 static var _sample_bank: Array = []
 
@@ -77,7 +77,7 @@ static func _read_bank() -> Array:
 	return packet
 
 
-static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true) -> Array:
+static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true, loafer_finish := true) -> Array:
 	var cut: Vector4 = CUTS[style]
 	var body := Color(PANELS[style])
 	var sole := Color(SOLES[style])
@@ -126,6 +126,20 @@ static func _build_arrays(style: int, side: float, sole_height: float, runner_pa
 					tint = tint.lerp(Color("#655347"), maxf(toe * 0.82, heel * 0.65))
 				elif ring == 6:
 					tint = tint.lerp(Color("#6a5847"), 0.66 + 0.10 * toe)
+			if style == 2 and loafer_finish and ring >= 4 and ring <= 6:
+				# The commuter wears soft leather loafers, not scaled-down boots.
+				# Darken the stitched apron and heel, roll a warm leather highlight
+				# over the vamp, then tuck it under the saddle at the instep.
+				# This is only the existing upper's pigment; all sole contacts stay.
+				var front := smoothstep(0.08, 0.93, -sin(angle))
+				var heel := smoothstep(0.15, 0.94, sin(angle))
+				var side_panel := smoothstep(0.38, 0.94, absf(cos(angle)))
+				if ring == 4:
+					tint = tint.lerp(Color("#302a25"), maxf(front * 0.70, heel * 0.65))
+				elif ring == 5:
+					tint = tint.lerp(Color("#80654c"), front * 0.79 + side_panel * 0.13).lerp(Color("#3b3028"), heel * 0.78)
+				else:
+					tint = tint.lerp(Color("#362c25"), front * 0.83).lerp(Color("#66523e"), side_panel * 0.54)
 			if style == 4 and runner_panels and ring >= 4 and ring <= 6:
 				# Low-top trainer: a rubber toe bumper, woven side quarters
 				# and darker heel counter. The sole and contact positions
