@@ -3100,7 +3100,7 @@ static func _hair_map(style: int) -> ImageTexture:
 	return texture
 
 
-static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish := true) -> Image:
+static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish := true, gathered_finish := true) -> Image:
 	# Original directional paint, one 64×32 shared map per cut. Integer
 	# angular frequencies wrap; the tiny crown tip fades to a single tone.
 	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)
@@ -3136,6 +3136,18 @@ static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish :
 				var root := 1.0 - smoothstep(0.08, 0.40, v)
 				grain += 0.09 * crest * smoothstep(0.12, 0.50, v)
 				grain -= 0.105 * valley * (0.55 + 0.45 * root) + 0.055 * root
+			if style == 4 and gathered_finish:
+				# Broad combed locks converge toward the existing rear tie.
+				# Separate the gathered crown from the rigid cap impression
+				# without adding strips, changing its silhouette or moving the tie.
+				var rear := smoothstep(0.12, 0.92, sin(theta))
+				var gathered := theta + (0.57 - 0.44 * v) * sin(theta - PI * 0.5)
+				var lock := cos(7.0 * gathered - 3.1 * v + 0.35 * sin(2.0 * theta))
+				var rise := smoothstep(0.10, 0.90, lock)
+				var groove := smoothstep(0.24, 0.96, -lock)
+				var band := smoothstep(0.03, 0.22, v) * (1.0 - smoothstep(0.55, 0.90, v))
+				grain += band * (0.108 * rise - 0.068 * groove)
+				grain -= 0.085 * rear * (1.0 - smoothstep(0.04, 0.27, v))
 			if style == 3 and close_crop_finish:
 				# Keep the exact fitted hairline and silhouette. A soft
 				# clipper fade at the temples/nape contrasts the short,
