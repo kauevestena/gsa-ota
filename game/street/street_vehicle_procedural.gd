@@ -4,6 +4,7 @@ extends "res://street/street_vehicle_art.gd"
 var _surface := SurfaceTool.new()
 var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
+var sedan_rocker_press := true
 
 
 func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
@@ -78,6 +79,11 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				_paint_quad(belt_a, belt_b, shoulder_b, shoulder_a, _paint, sideways)
 			var low_a := _lower_edge(a, za, side)
 			var low_b := _lower_edge(b, zb, side)
+			if sedan_hood and sedan_rocker_press:
+				# Press the original straight threshold lower and inward between
+				# the wheel openings, without adding triangles or widening the car.
+				low_a = _sedan_rocker_edge(low_a, side)
+				low_b = _sedan_rocker_edge(low_b, side)
 			var lower: Array[Vector3] = [low_a, low_b, belt_b, belt_a]
 			var lower_color := _paint.darkened(0.11)
 			var tones := PackedColorArray([
@@ -107,6 +113,10 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				# the full wheel opening and the beltline in place.
 				for i in 2:
 					tones[i] = _sedan_arch_return(lower[i], tones[i])
+					if sedan_rocker_press and _sedan_rocker_station(lower[i]):
+						var ink := tones[i].darkened(0.025)
+						ink.a = tones[i].a
+						tones[i] = ink
 			if engraved_wagon:
 				# The parked touring wagon has a molded stone guard below its
 				# passenger belt. Taper it into the original end caps and
@@ -187,6 +197,16 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _sedan_rocker_station(edge: Vector3) -> bool:
+	return absf(edge.z) <= 0.835 and edge.y <= -0.274
+
+
+func _sedan_rocker_edge(edge: Vector3, side: float) -> Vector3:
+	if not _sedan_rocker_station(edge):
+		return edge
+	return edge - Vector3.RIGHT * side * 0.031 - Vector3.UP * 0.068
 
 
 func _compact_lower_paint(z: float, body: Color, sand: Color) -> Color:
