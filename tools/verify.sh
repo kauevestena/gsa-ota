@@ -718,7 +718,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 771752 62681' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 776616 62795' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
