@@ -734,7 +734,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 777584 62957' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 777584 62997' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -780,6 +780,9 @@ grep -Fxq 'GSA_OTA_SEDAN_EXHAUST_FRAMING_PASS 2' "$evidence/sedan-exhaust-framin
 run sedan-amber-rear-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_amber_rear_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_AMBER_REAR_SCOPE_PASS 6 6' "$evidence/sedan-amber-rear-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_AMBER_REAR_FRAMING_PASS 2' "$evidence/sedan-amber-rear-framing.log"
+run compact-amber-rear-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/compact_amber_rear_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMPACT_AMBER_REAR_SCOPE_PASS 6 6' "$evidence/compact-amber-rear-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_AMBER_REAR_FRAMING_PASS 2' "$evidence/compact-amber-rear-framing.log"
 run compact-rear-flank-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_rear_flank_smoke.gd -- --census-only
 grep -Fq 'GSA_OTA_COMPACT_REAR_FLANK_SCOPE [12,12,' "$evidence/compact-rear-flank-framing.log"
