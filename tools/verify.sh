@@ -698,6 +698,9 @@ grep -Fxq 'GSA_OTA_PARKED_WAGON_WHEEL_FRAMING_PASS 2' "$evidence/wagon-wheel-sil
 run pickup-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_pickup_wheel_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/pickup-wheel-silhouette-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_FRAMING_PASS 2' "$evidence/pickup-wheel-silhouette-framing.log"
+run panelvan-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_panelvan_wheel_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/panelvan-wheel-silhouette-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_FRAMING_PASS 2' "$evidence/panelvan-wheel-silhouette-framing.log"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_FRAMING_PASS 2' "$evidence/sedan-tire-flank.log"
