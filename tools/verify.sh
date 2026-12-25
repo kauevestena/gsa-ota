@@ -647,6 +647,9 @@ grep -Fxq 'GSA_OTA_CLOSE_CROP_FRAMING_PASS 2' "$evidence/close-crop-scope.log"
 run tight-curls-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/tight_curls_finish_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_TIGHT_CURLS_SCOPE_PASS 1723' "$evidence/tight-curls-scope.log"
 grep -Fxq 'GSA_OTA_TIGHT_CURLS_FRAMING_PASS 2' "$evidence/tight-curls-scope.log"
+run gathered-crown-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/gathered_crown_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_GATHERED_CROWN_SCOPE_PASS 1449' "$evidence/gathered-crown-scope.log"
+grep -Fxq 'GSA_OTA_GATHERED_CROWN_FRAMING_PASS 2' "$evidence/gathered-crown-scope.log"
 run older-brow-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_brow_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' "$evidence/older-brow-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_BROW_FRAMING_PASS 2' "$evidence/older-brow-scope.log"
