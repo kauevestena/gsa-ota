@@ -111,9 +111,11 @@ func _capture_mirror(stock: ArrayMesh, wanted: ArrayMesh) -> bool:
 	if var_to_bytes(live.surface_get_arrays(0)) != var_to_bytes(wanted.surface_get_arrays(0)):
 		return false
 	var sun := Vector3.ZERO
+	var source: DirectionalLight3D
 	for lamp in current_scene.get_children():
 		if lamp is DirectionalLight3D and lamp.shadow_enabled:
 			sun = lamp.global_basis.z
+			source = lamp
 			break
 	if sun == Vector3.ZERO:
 		return false
@@ -173,8 +175,34 @@ func _capture_mirror(stock: ArrayMesh, wanted: ArrayMesh) -> bool:
 			var secondary := Rect2i(opposite.grow(4.0)) if opposite.has_area() else Rect2i()
 			var diff := _mirror_pixels(a,b,Rect2i(rect.grow(4.0)),secondary)
 			if diff.y != 0:
-				printerr("Pixels changed outside the mirror crop")
-				return false
+				# Taller geometry casts a physical shadow outside its visible
+				# mirror crop. Prove that any extra pixels vanish with only
+				# the sunlight shadow disabled in a matched diagnostic pair;
+				# production sunlight and normal captured frames remain on.
+				source.shadow_enabled = false
+				shell.mesh = stock
+				var unshadowed_a := _pixels()
+				shell.mesh = live
+				var unshadowed_b := _pixels()
+				shell.mesh = stock
+				var unshadowed_aa := _pixels()
+				source.shadow_enabled = true
+				var restored_a := _pixels()
+				shell.mesh = live
+				var restored_b := _pixels()
+				if unshadowed_a.is_empty() or unshadowed_a.size() != a.size() \
+						or unshadowed_a.size() != unshadowed_b.size() or unshadowed_a != unshadowed_aa \
+						or restored_a != a or restored_b != b:
+					printerr("Shadow control or restored sunlight did not reproduce")
+					return false
+				var direct := _mirror_pixels(unshadowed_a,unshadowed_b,Rect2i(rect.grow(4.0)),secondary)
+				if direct.y != 0:
+					printerr("Direct pixels changed outside the mirror crop: ", direct)
+					_save_failure_pair(a,b,"shadowed-"+group)
+					_save_failure_pair(unshadowed_a,unshadowed_b,"direct-"+group)
+					return false
+				print("GSA_OTA_DELIVERY_UTILITY_MIRROR_SHADOW_SCOPE ", JSON.stringify([tick,group,diff.y,direct.y]))
+
 			if diff.x >= 8 and diff.z >= 12:
 				print("GSA_OTA_DELIVERY_UTILITY_MIRROR_RGB ", JSON.stringify([tick, group, dist, facing_sun, lit, diff.x, diff.z]))
 				var stride := a.size() / (VIEW.x * VIEW.y)
@@ -219,3 +247,11 @@ func _mirror_pixels(a: PackedByteArray,b: PackedByteArray,primary: Rect2i,second
 		elif not secondary.has_point(p):
 			result.y += 1
 	return result
+
+
+func _save_failure_pair(a: PackedByteArray,b: PackedByteArray,tag: String) -> void:
+	if _out.is_empty() or a.is_empty() or a.size()!=b.size():
+		return
+	var format := Image.FORMAT_RGB8 if a.size()==VIEW.x*VIEW.y*3 else Image.FORMAT_RGBA8
+	Image.create_from_data(VIEW.x,VIEW.y,false,format,a).save_png(_out.path_join("delivery-mirror-failure-"+tag+"-before.png"))
+	Image.create_from_data(VIEW.x,VIEW.y,false,format,b).save_png(_out.path_join("delivery-mirror-failure-"+tag+"-after.png"))
