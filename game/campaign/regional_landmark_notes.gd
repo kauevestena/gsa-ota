@@ -2,6 +2,7 @@ extends Control
 # Read-only campaign reference. Never opens a job, reads a save, or awards a visit.
 
 const BRIEFINGS := {
+	"CoordinateArchive": "res://campaign/collectible_coordinate_archive.tscn",
 	"LandmarkDrill": "res://campaign/landmark_occupation_drill.tscn",
 	"BusBriefing": "res://campaign/hist_05_reference_briefing.tscn",
 	"BusLayout": "res://campaign/hist_05_reference_layout.tscn",

@@ -128,3 +128,5 @@ On **Sidewalk Width & Curb Height**, choose **Read RMSE and independent checks**
 From Story → Regional notes → **Practise the Ghost Construction review**, open **Read the original bilingual briefing** for the [English and Brazilian Portuguese source text](https://github.com/kauevestena/gsa-spec/blob/c7fc19c2e775f79f38b8b6d2b4f3fdfcd32ce7db/fixtures/hist-10-original-briefing/0.1.0/card.json). Reading does not start the job or unlock the van.
 
 Open **The Great Survey** under Story → Regional notes to read the [original English and Brazilian Portuguese briefing](https://github.com/kauevestena/gsa-spec/blob/c58f4057e4431675cf60493db046200618d7de5a/fixtures/hist-11-original-briefing/0.1.0/card.json). The reference and practice panels do not start or complete the finale.
+
+The optional Story → Regional notes → Coordinates archive shows the same original fictional landmark, projection-card and daily egg coordinate reference in English and Portuguese. It is not a world map, GPS/UTM coordinate list, pickup or campaign reward.

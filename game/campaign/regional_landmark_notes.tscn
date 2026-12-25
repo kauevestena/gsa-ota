@@ -132,6 +132,11 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Landmark drill"
 
+[node name="CoordinateArchive" type="Button" parent="Center/Content/ViaductPractice"]
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Coordinates"
+
 [node name="Back" type="Button" parent="Center/Content"]
 layout_mode = 2
 size_flags_horizontal = 0

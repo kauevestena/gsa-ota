@@ -2835,6 +2835,27 @@ jobs:
               test -s "$GSA_OTA_DIFFERENTIAL_SCREEN/differential-$page-$locale.png"
             done
           done
+      - name: Render the original collectible coordinate reference
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/collectible_coordinate_archive_smoke.gd \
+            -- --render 2>&1 | tee evidence/collectible-coordinate-archive-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/collectible-coordinate-archive-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_COLLECTIBLE_COORDINATE_ARCHIVE_PASS 8 6 40 2' evidence/collectible-coordinate-archive-render.log
+          for view in landmarks-en landmarks-pt cards-en eggs-pt; do
+            test -s "$GSA_OTA_STREET_CAPTURE/collectible-$view.png"
+          done
       - name: Render the original boresight article in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
