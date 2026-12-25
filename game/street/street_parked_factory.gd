@@ -9,7 +9,7 @@ const CURB_MARK := Vector3(16.54, 0.67, -11.62)
 const PICKUP_ATLAS_BANK := "res://street/parked_pickup_atlas.zst"
 const PICKUP_ATLAS_BYTES := 65535
 const PICKUP_ATLAS_PACKED_BYTES := 10271
-const PICKUP_ATLAS_SOURCE := "b5ffab1b893fdd7a84a50202f7d3ee70cf4e3972fbc47618a5a0b8fce27ce9d7"
+const PICKUP_ATLAS_SOURCE := "d1d6627c1d7912c123785f94dbe1615c67ef9844d32e95c12ccebe396b162ae6"
 const PICKUP_ATLAS_SAMPLE := "69d153477bb3c1a9cfbbe89c97fab0e266947cfc0b6f360cdc74dc888b14689d"
 
 const PICKUP_AUTHOR := "res://street/street_service_pickup.gd"
@@ -130,6 +130,8 @@ static func _art_digest(data: PackedByteArray) -> String:
 	return ctx.finish().hex_encode()
 
 static func _build_pickup_atlas_bytes(old: Image) -> PackedByteArray:
+	# Do not inherit the moving notchback handle treatment.
+	old = Glass.without_sedan_grips(old)
 	# The pickup alone uses a molded center-slider in the rear pane.
 	# Keep the old tint around it, the adjacent side panes and the lower rims.
 	var work := old.duplicate() as Image

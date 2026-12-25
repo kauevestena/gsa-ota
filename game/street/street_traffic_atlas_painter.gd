@@ -113,6 +113,70 @@ static func _with_sedan_sill(legacy: Image) -> Image:
 	return Image.create_from_data(ATLAS_SIZE,ATLAS_SIZE,true,Image.FORMAT_RGB8,pixels)
 
 
+# Recessed pull handles on the moving notchback's two doors. Narrow
+# upper metal lips sit above a deeper shadow and are not circular vents.
+# Copy isolated aligned rectangles at base and two fine mip levels.
+static func _with_sedan_grips(legacy: Image) -> Image:
+	var painted := legacy.duplicate() as Image
+	painted.clear_mipmaps()
+	var origin := Vector2i(PANEL_START + Vector2(0, PANEL_ROW))
+	var patches := [Rect2i(origin + Vector2i(16, 0), Vector2i(12, 8)),
+		Rect2i(origin + Vector2i(40, 0), Vector2i(12, 8))]
+	for i in patches.size():
+		var patch: Rect2i = patches[i]
+		var center := Vector2((0.425 if i == 0 else 0.875) * PANEL_SIZE.x, 0.195 * PANEL_SIZE.y)
+		for y in range(patch.position.y, patch.end.y):
+			for x in range(patch.position.x, patch.end.x):
+				var local := Vector2(x, y) - Vector2(origin) + Vector2.ONE * 0.5
+				var point := local / PANEL_SIZE
+				# Same seam and feather as the original panel, independently
+				# of the previous oval. Keep seams even beside the pocket.
+				var seam := maxf(_door_line(point, Vector2(0.08,0.025), Vector2(0.12,0.88)),
+					maxf(_door_line(point,Vector2(0.96,0.025),Vector2(0.91,0.88)),
+					_door_line(point,Vector2(0.12,0.88),Vector2(0.91,0.88))))
+				seam = maxf(seam,_door_line(point,Vector2(0.50,0.025),Vector2(0.53,0.88)))
+				var feather := smoothstep(0.0,0.065,point.x)*(1.0-smoothstep(0.954,1.0,point.x))
+				var shade := 0.0
+				for sy in 4:
+					for sx in 4:
+						var q := local-center+(Vector2(sx,sy)+Vector2.ONE*0.5)/4.0-Vector2.ONE*0.5
+						var edge := (q.abs()-Vector2(2.48,0.80)).max(Vector2.ZERO).length()
+						var pocket := 1.0-smoothstep(0.22,0.70,edge)
+						var bar := (1.0-smoothstep(2.1,2.8,absf(q.x)))*(1.0-smoothstep(0.26,0.64,absf(q.y+0.32)))
+						# A light upper return over the darker finger recess.
+						var shadow := pocket*lerpf(0.27,0.63,smoothstep(-0.42,0.87,q.y))
+						var relief := shadow*(1.0-bar)+0.29*bar
+						shade += 1.0-feather*maxf(seam*0.32,relief)
+				shade /= 16.0
+				painted.set_pixel(x,y,Color(shade,shade,shade))
+	painted.generate_mipmaps()
+	return _grip_patch_copy(legacy,painted)
+
+
+static func without_sedan_grips(image: Image) -> Image:
+	# Parked pickup cache derives from the old shared door texels. The
+	# source is generated only on the procedural fallback/verification path.
+	return _grip_patch_copy(image,_legacy_moving_image())
+
+
+static func _grip_patch_copy(legacy: Image, painted: Image) -> Image:
+	var patches := [Rect2i(88,100,12,8),Rect2i(112,100,12,8)]
+	var bytes := legacy.get_data()
+	var detail := painted.get_data()
+	for level in 3:
+		var step := 1 << level
+		var stride := (ATLAS_SIZE >> level)*3
+		var base := legacy.get_mipmap_offset(level)
+		for patch: Rect2i in patches:
+			var first := patch.position/step
+			var after := patch.end/step
+			for y in range(first.y,after.y):
+				var at := base+y*stride+first.x*3
+				for channel in (after.x-first.x)*3:
+					bytes[at+channel]=detail[at+channel]
+	return Image.create_from_data(ATLAS_SIZE,ATLAS_SIZE,true,Image.FORMAT_RGB8,bytes)
+
+
 # Paint into the unused lower cabin band after mip generation. Preserve every
 # byte of legacy glass, rim, door and coarse mixed mips.
 static func _with_delivery_gasket(image: Image) -> Image:

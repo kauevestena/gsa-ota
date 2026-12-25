@@ -37,7 +37,7 @@ func visible(from: Vector3,to: Vector3,car: CharacterBody3D,actor: CharacterBody
 	return car.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 func run() -> void:
 	root.size=VIEW
-	var stock_atlas:=Glass._with_sedan_sill(Glass._legacy_moving_image(false))
+	var stock_atlas:=Glass._with_sedan_grips(Glass._with_sedan_sill(Glass._legacy_moving_image(false)))
 	var stock_cabin:=Image.create_empty(32,32,false,Image.FORMAT_RGB8)
 	for x in 32:
 		for y in 32:
