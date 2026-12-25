@@ -14,7 +14,7 @@ const ROUTE := [[KEY_D, 50], [KEY_W, 220], [0, 2300]]
 func _run() -> void:
 	if not _scope():
 		return _fail("Older lower face scope did not preserve all six cast profiles")
-	print("GSA_OTA_OLDER_LOWER_FACE_SCOPE_PASS 32")
+	print("GSA_OTA_OLDER_LOWER_FACE_SCOPE_PASS 26")
 	if _scope_only:
 		quit()
 		return
@@ -191,11 +191,11 @@ func _scope() -> bool:
 			if a == b:
 				continue
 			var at: Vector3 = stock[Mesh.ARRAY_VERTEX][i]
-			if at.y <= 0.013 or at.y >= 0.075 or absf(at.x) <= 0.018 or absf(at.x) >= 0.069 or at.z >= -0.039 or a.a != b.a:
+			if (at.y >= 0.042 and at.y <= 0.061 and absf(at.x) >= 0.030) or at.y <= 0.013 or at.y >= 0.075 or absf(at.x) <= 0.018 or absf(at.x) >= 0.069 or at.z >= -0.039 or a.a != b.a:
 				return false
 			changed += 1
 			maximum = maxf(maximum, absf(a.r - b.r) * 255.0)
 		print("LOWER_FACE_SCOPE ",changed," ",maximum)
-		if changed != 32 or maximum < 10.0 or maximum > 22.0:
+		if changed != 26 or maximum < 10.0 or maximum > 22.0:
 			return false
 	return true

@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22759
-const FACE_BANK_SHA256 := "05108fceaae8b8b29e150a3e5afc64f7de2d7b074fe64bd474fef6842f8b81e5"
+const FACE_BANK_PACKED_SIZE := 22756
+const FACE_BANK_SHA256 := "0e50baf9689265dc93240d8a228b8523947d905b02eabc437914244832049c61"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -406,6 +406,10 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		if offset.length() > 0.079:
 			skin_tone = base.lerp(skin_tone, 0.079 / offset.length())
 	if older_lower_face and character == OLDER_RESIDENT and p.y > 0.013 and p.y < 0.075 and p.z < -0.039 and absf(p.x) > 0.018 and absf(p.x) < 0.069:
+		# Preserve the inherited warm cheekbone; the mature fold belongs
+		# below/beside it, not across the preexisting blush.
+		if p.y >= 0.042 and p.y <= 0.061 and absf(p.x) >= 0.030:
+			return skin_tone
 		# Mature cheek volume: soft fold from the nasal wing toward the
 		# smile corner, with a little warm bounce outside it. No painted
 		# hard wrinkle, changed lip motion, neck seam or altered shape.

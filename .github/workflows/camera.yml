@@ -695,7 +695,7 @@ jobs:
           timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/older_lower_face_smoke.gd 2>&1 | tee evidence/older-lower-face-render.log
-          grep -Fxq 'GSA_OTA_OLDER_LOWER_FACE_SCOPE_PASS 32' evidence/older-lower-face-render.log
+          grep -Fxq 'GSA_OTA_OLDER_LOWER_FACE_SCOPE_PASS 26' evidence/older-lower-face-render.log
           grep -Fxq 'GSA_OTA_OLDER_LOWER_FACE_NATIVE_PASS 2' evidence/older-lower-face-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/older-lower-face-render.log; then
             exit 1
