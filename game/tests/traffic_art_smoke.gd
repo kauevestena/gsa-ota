@@ -2219,8 +2219,8 @@ func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool
 		if point.z <= -0.87 or point.z >= -0.465 or point.y <= 0.27:
 			return _fail("Only the pickup windscreen may address the new front cell.")
 		windshield_corners += 1
-	if windshield_corners != 6 or rim_corners != 120:
-		return _fail("The pickup must keep two original windscreen triangles and four 10-triangle rim fans.")
+	if windshield_corners != 6 or rim_corners != 144:
+		return _fail("The pickup must keep two original windscreen triangles and four 12-triangle rim fans.")
 	var old := Glass.atlas().get_image()
 	var trial := texture.get_image()
 	if old.get_size() != trial.get_size() or old.get_format() != trial.get_format() 			or old.get_mipmap_count() != trial.get_mipmap_count():
