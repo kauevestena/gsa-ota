@@ -653,6 +653,9 @@ grep -Fxq 'GSA_OTA_DOCK_GLOVE_FRAMING_PASS 2' "$evidence/dock-glove-framing.log"
 run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_SCOPE_PASS 31' "$evidence/commuter-midface-scope.log"
 grep -Fxq 'GSA_OTA_COMMUTER_MIDFACE_FRAMING_PASS 2' "$evidence/commuter-midface-scope.log"
+run commuter-satchel-crease-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_satchel_crease_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMMUTER_SATCHEL_CREASE_SCOPE_PASS 4' "$evidence/commuter-satchel-crease-scope.log"
+grep -Fxq 'GSA_OTA_COMMUTER_SATCHEL_CREASE_FRAMING_PASS 2' "$evidence/commuter-satchel-crease-scope.log"
 run track-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_SCOPE_PASS 31' "$evidence/track-midface-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_FRAMING_PASS 2' "$evidence/track-midface-scope.log"
