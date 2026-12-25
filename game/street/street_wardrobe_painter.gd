@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -258,7 +258,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
 					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
 				_block(img, x, seam, 1, 1, base.darkened(0.20))
-			_dock_work_apron(img, soft_straps, dock_rear_drape)
+			_dock_work_apron(img, soft_straps, dock_rear_drape, dock_pocket_loft)
 			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
 			for x in 96:
 				# Leave the loose undershirt's original visible hem.
@@ -275,7 +275,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 	return img
 
 
-static func _dock_work_apron(img: Image, soft_straps: bool, rear_drape: bool) -> void:
+static func _dock_work_apron(img: Image, soft_straps: bool, rear_drape: bool, pocket_loft: bool) -> void:
 	var canvas := Color("#424950")
 	var thread := canvas.lightened(0.18)
 	var bib_canvas := Color("#806d53")
@@ -361,6 +361,14 @@ static func _dock_work_apron(img: Image, soft_straps: bool, rear_drape: bool) ->
 				pocket = pocket.lightened(0.16)
 			elif edge > 5.7:
 				pocket = pocket.darkened(0.14)
+			# Loaded canvas bows forward under the opening, then gathers
+			# into the existing rounded lower seam. Preserve lip and stitch.
+			if pocket_loft and y >= 45 and y <= 53 and edge < 5.2:
+				var softness := (1.0 - smoothstep(3.5, 5.2, edge)) * smoothstep(44.0, 46.5, y) * (1.0 - smoothstep(52.0, 54.0, y))
+				var ridge := 47.5 + 1.8 * pow(side / 5.2, 2.0)
+				var raised := 1.0 - smoothstep(0.25, 2.2, absf(float(y) - ridge))
+				var tucked := 1.0 - smoothstep(0.25, 2.0, absf(float(y) - (ridge + 3.0)))
+				pocket = pocket.lightened(0.22 * raised * softness).darkened(0.19 * tucked * softness)
 			img.set_pixel(x, y, img.get_pixel(x, y).lerp(pocket, coverage))
 	_block(img, 71, 56, 2, 9, seam)
 
