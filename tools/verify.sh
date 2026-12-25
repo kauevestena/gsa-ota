@@ -838,6 +838,8 @@ run sedan-grip.log "$godot" --headless --path "$root/game" --script res://tests/
 grep -Fxq 'GSA_OTA_SEDAN_GRIP_SCOPE_PASS 84' "$evidence/sedan-grip.log"
 run sedan-rocker.log "$godot" --headless --path "$root/game" --script res://tests/sedan_rocker_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_ROCKER_SCOPE_PASS 2' "$evidence/sedan-rocker.log"
+run sedan-glass-fluting.log "$godot" --headless --path "$root/game" --script res://tests/sedan_glass_fluting_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_SEDAN_GLASS_FLUTING_SCOPE_PASS 16 16' "$evidence/sedan-glass-fluting.log"
 run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run delivery-indicator.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/delivery_indicator_smoke.gd
