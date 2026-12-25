@@ -95,6 +95,27 @@ func _initialize() -> void:
 			quit(1)
 			return
 		mixed.pop_back()
+	# One physical coordinate Array can be shared by several raw records.
+	# A low-intensity row still provides support, and sharing the original
+	# Array must not merge row identities or modify its values.
+	for shift: float in [-7400836.0, 0.0, 1e12]:
+		var shared := [shift + 0.125, 0.0, 0.0]
+		var aliased: Array = [{"id": "bright-1", "intensity": 0.8, "position_enu_m": shared},
+			{"id": "dim", "intensity": 0.1, "position_enu_m": shared},
+			{"id": "bright-2", "intensity": 0.8, "position_enu_m": shared},
+			{"id": "far", "intensity": 0.8, "position_enu_m": [shift + 3.0, 0.0, 0.0]}]
+		for reverse: bool in [false, true]:
+			if reverse:
+				aliased.reverse()
+			var before := var_to_bytes(aliased)
+			var order := ["bright-2", "bright-1"] if reverse else ["bright-1", "bright-2"]
+			var actual := Filter.review(aliased, [shift, -1.0, -1.0], [shift + 1.0, 1.0, 1.0], true)
+			if actual.get("retained_ids") != order or actual.get("derived_ids") != order \
+					or actual.get("removed_by_recipe") != 2 or var_to_bytes(aliased) != before:
+				push_error("HIST-08 cached position identity, support, or raw bytes changed")
+				quit(1)
+				return
+	print("GSA_OTA_HIST08_POSITION_HANDOFF_PASS 6")
 	print("GSA_OTA_HIST08_RAIN_INTEGER_GRID_PASS 130")
 	print("GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128")
 	print("GSA_OTA_HIST08_RAIN_RECIPE_PASS %d" % checked)
