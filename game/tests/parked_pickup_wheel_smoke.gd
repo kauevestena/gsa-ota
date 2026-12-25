@@ -117,7 +117,7 @@ func _route(east:bool,stock:ArrayMesh,trial:ArrayMesh)->String:
     _key(KEY_W,false)
     return ""
 func scope(a:Array,b:Array)->bool:
-    if a[Mesh.ARRAY_INDEX].size()!=2826 or b[Mesh.ARRAY_INDEX].size()!=3018 or b[Mesh.ARRAY_VERTEX].size()>2800:return false
+    if a[Mesh.ARRAY_INDEX].size()!=2862 or b[Mesh.ARRAY_INDEX].size()!=3054 or b[Mesh.ARRAY_VERTEX].size()>2800:return false
     var first:=partition(a);var next:=partition(b)
     if first.is_empty() or next.is_empty() or var_to_bytes(first[0])!=var_to_bytes(next[0]):return false
     if first[1].size()!=4 or next[1].size()!=4:return false
