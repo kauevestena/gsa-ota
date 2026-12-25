@@ -687,6 +687,9 @@ grep -Fxq 'GSA_OTA_GATHERED_CROWN_FRAMING_PASS 2' "$evidence/gathered-crown-scop
 run older-brow-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_brow_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' "$evidence/older-brow-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_BROW_FRAMING_PASS 2' "$evidence/older-brow-scope.log"
+run older-lower-face-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_lower_face_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_OLDER_LOWER_FACE_SCOPE_PASS 32' "$evidence/older-lower-face-scope.log"
+grep -Fxq 'GSA_OTA_OLDER_LOWER_FACE_FRAMING_PASS 2' "$evidence/older-lower-face-scope.log"
 run older-bridge-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_bridge_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_OLDER_BRIDGE_POSES_EXACT' "$evidence/older-bridge-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_BRIDGE_SCOPE_PASS 4 10' "$evidence/older-bridge-scope.log"
