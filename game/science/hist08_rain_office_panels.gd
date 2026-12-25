@@ -3,7 +3,7 @@ extends RefCounted
 ## Not the coverage/density calculation or an Office acceptance decision.
 const Avenue := preload("res://campaign/hist_08_reference_map.gd")
 const Density := preload("res://science/hist08_rain_office_density.gd")
-const WINDOW := 0.8
+const WINDOW := Avenue.CHECK_PANEL_HALF_WIDTH_M
 const ABSOLUTE_MAX := 0.20
 const RELATIVE_MAX := 0.10
 const RELATIVE_MIN := 5
@@ -39,7 +39,7 @@ static func _review(points: Array) -> Dictionary:
 	return _compare(in_office, cloud_unique)
 
 
-static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionary]) -> Dictionary:
+static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionary], office_count := -1) -> Dictionary:
 	var plane_counts: Array[int] = []
 	var estimates: Array = []
 	var worst := 0.0
@@ -85,7 +85,7 @@ static func _compare(in_office: Array[Dictionary], cloud_unique: Array[Dictionar
 		pair_squares += difference * difference
 		pairs += 1
 	var relative: Variant = sqrt(pair_squares / pairs) if pairs == 2 else null
-	return {"in_office": in_office.size(), "plane_counts": plane_counts,
+	return {"in_office": in_office.size() if office_count < 0 else office_count, "plane_counts": plane_counts,
 		"absolute_status": "passed" if not missing_plane and worst <= ABSOLUTE_MAX + 1e-12 else "failed",
 		"worst_plane_rmse_m": worst if not missing_plane else null,
 		"relative_status": "insufficient_data" if relative == null else (

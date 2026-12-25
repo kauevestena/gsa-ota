@@ -38,11 +38,12 @@ static func review(raw: Array, protected_batches: int, filtered: bool) -> Dictio
 		derived_ids.append(int(raw[index].id))
 	# Both calculations use the same cloud-wide identity, but relative
 	# elevations need every cropped row (including repeated sample keys).
-	var derived := Density._review_cropped_validated(kept)
+	var derived := Density._review_cropped_panel_candidates_validated(kept) \
+		if Density._prefer_panel_candidates(kept) else Density._review_cropped_validated(kept)
 	if derived.is_empty():
 		return {}
 	var density: Dictionary = derived.density
-	var panels := Panels._compare(derived.in_office, derived.cloud_unique)
+	var panels := Panels._compare(derived.in_office, derived.cloud_unique, density.in_support)
 	var geometry: bool = density.coverage_pass and density.mean_density_pass \
 		and panels.absolute_status == "passed" and panels.relative_status == "passed"
 	var eligible: bool = filtered and not raw.is_empty() and geometry
