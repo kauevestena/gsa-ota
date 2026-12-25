@@ -21,9 +21,16 @@ var _boxes: Array[Dictionary] = []
 var _box_bounds: Array[AABB] = []
 var _ordered_rows := PackedInt32Array()
 var _bands: Dictionary[int, PackedInt32Array] = {}
+# One exact live stationary-retake geometry witness. Raw images,
+# eligibility and identity are never cached here.
+var _retake_pose := Transform3D.IDENTITY
+var _retake_lens: Dictionary = {}
+var _retake_seen := false
+var _retake_facts: Dictionary = {}
 
 
 func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> void:
+	_clear_live_retake()
 	var base_y := maxf(wall.position.y, sidewalk_top_y)
 	if wall.size.x < CELL_M * COLS or wall.end.y - base_y < CELL_M or wall.size.z <= 0.0:
 		return
@@ -49,11 +56,44 @@ func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> v
 
 
 func add_rendered_box(bounds: AABB, owner: String, name: String, semantic_owner: String = "") -> void:
+	_clear_live_retake()
 	_ordered_rows.append(_box_bounds.size())
 	_box_bounds.append(bounds)
 	_boxes.append({"bounds": bounds, "owner": owner, "name": name,
 		"semantic_owner": owner if semantic_owner.is_empty() else semantic_owner})
 	_bands.clear()
+
+
+func _clear_live_retake() -> void:
+	_retake_seen = false
+	_retake_lens.clear()
+	_retake_facts.clear()
+
+
+func live_capture_geometry(capture_id: String, pose: Transform3D, k: Dictionary) -> Dictionary:
+	# Only promote a repeated exact input. A sequence of distinct shots
+	# should not clone geometry or serialize the lens merely to miss a cache.
+	var repeats := _retake_seen and pose == _retake_pose and k == _retake_lens \
+		and var_to_bytes(k) == var_to_bytes(_retake_lens)
+	if repeats and not _retake_facts.is_empty():
+		var result := _retake_facts.duplicate(true)
+		result.capture_id = capture_id
+		return result
+	var facts := receipt(capture_id, pose, k)
+	facts["facade_visibility_profile"] = FACADE_VISIBILITY_PROFILE
+	facts["simulated_visible_facades"] = visible_facades(pose, k)
+	if repeats:
+		# Publish no aliases to the retained geometry.
+		_retake_facts = facts.duplicate(true)
+	else:
+		_retake_facts.clear()
+		# Preserve an already detached equivalent lens across poses.
+		# Exact serialized equality is still required before reuse.
+		if not _retake_seen or k != _retake_lens:
+			_retake_lens = k.duplicate(true)
+		_retake_seen = true
+		_retake_pose = pose
+	return facts
 
 
 func surface_count() -> int:

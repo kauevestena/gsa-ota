@@ -507,10 +507,7 @@ func _take_photo() -> void:
 		var index := _roll.capture_count() - 1
 		var metadata := _roll.metadata_at(index)
 		var id: String = metadata.capture_id
-		var receipt := _photo_support.receipt(id, pose, metadata.intrinsics_px)
-		receipt["facade_visibility_profile"] = PhotoSupport.FACADE_VISIBILITY_PROFILE
-		receipt["simulated_visible_facades"] = _photo_support.visible_facades(pose, metadata.intrinsics_px)
-		_support_receipts[id] = receipt
+		_support_receipts[id] = _photo_support.live_capture_geometry(id, pose, metadata.intrinsics_px)
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
 		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
