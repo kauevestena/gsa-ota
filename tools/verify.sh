@@ -71,6 +71,7 @@ grep -Fxq 'GSA_OTA_ORIGINAL_GIMBALINA_RECOVERY_PASS 21' "$evidence/gimbalina-rec
 run gimbalina-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/gimbalina_practice_smoke.gd
 grep -Fxq 'GSA_OTA_GIMBALINA_PRACTICE_KEYBOARD_PASS 21' "$evidence/gimbalina-practice.log"
 grep -Fxq 'GSA_OTA_GIMBALINA_ORIGINAL_SUBTITLE_PASS 2' "$evidence/gimbalina-practice.log"
+grep -Fxq 'GSA_OTA_GIMBALINA_ATTITUDE_BANK_PRACTICE_PASS 8 2' "$evidence/gimbalina-practice.log"
 printf '%s  %s\n' 1a5d9046684305573ba7c77ae3e6fadec24fe87ebd1f4a1a4af646cbd395b964 "$root/game/campaign/gimbalina_voice.json" | sha256sum -c -
 run blooper-album.log "$godot" --headless --path "$root/game" --script res://tests/blooper_album_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_BLOOPER_ALBUM_PASS 11' "$evidence/blooper-album.log"

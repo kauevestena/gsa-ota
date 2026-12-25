@@ -38,6 +38,12 @@ layout_mode = 2
 [node name="Office" type="Button" parent="Center/Content/Options"]
 layout_mode = 2
 
+[node name="Attitude" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+
+[node name="Bank" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+
 [node name="Example" type="Label" parent="Center/Content"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 95)

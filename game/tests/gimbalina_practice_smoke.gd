@@ -65,6 +65,42 @@ func _run() -> void:
 	await process_frame
 	if not _expect(not subtitle.visible and "volta ilesa" in example_label.text, "Hiding subtitle changed Office practice"):
 		return
+	var original: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/park_sprint/head_attitude.json"))
+	var attitude := {}
+	for c: Dictionary in original.attitude:
+		attitude[c.id] = c
+	var bank := {}
+	for c: Dictionary in original.bank:
+		bank[c.id] = c
+	var head_rows := Practice.attitude_examples()
+	var bank_rows := Practice.bank_examples()
+	if not _expect(head_rows.size() == 4 and bank_rows.size() == 4, "Need four original attitude and bank examples"):
+		return
+	for c: Dictionary in head_rows:
+		var expect: Dictionary = attitude[c.id]
+		if not _expect(c.stress == expect.stress and c.steady == expect.steady
+				and absf(deg_to_rad(c.body[0]) - expect.body[0]) < 1e-10
+				and absf(deg_to_rad(c.body[1]) - expect.body[1]) < 1e-10
+				and absf(c.head[0] - expect.residual[0]) < 1e-10
+				and absf(c.head[1] - expect.residual[1]) < 1e-10, c.id):
+			return
+	for c: Dictionary in bank_rows:
+		if not _expect(absf(c.roll - bank[c.id].expected_roll) < 1e-10, c.id):
+			return
+	for pair in [
+		["Options/Attitude", "5° por eixo", "+6.5, +0.0)°: instável"],
+		["Options/Bank", "giro de +2°", "+8.02°"],
+		["Language", "+2° turn", "+11.77°"],
+		["Options/Attitude", "5° per axis", "+4.0, -4.0)°: steady"],
+	]:
+		if not _expect(await _focus(card.get_node(pair[0])), "Missing attitude/bank control"):
+			return
+		_key(KEY_ENTER)
+		await process_frame
+		if not _expect(pair[1] in example_label.text and pair[2] in example_label.text
+				and root.get_visible_rect().encloses(card.get_global_rect()), "Incorrect or clipped attitude/bank example"):
+			return
+	print("GSA_OTA_GIMBALINA_ATTITUDE_BANK_PRACTICE_PASS 8 2")
 	_key(KEY_ESCAPE)
 	await scene_changed
 	if not _expect(current_scene.scene_file_path == Practice.BACK and DirAccess.get_files_at("user://") == before, "Changed save or return route"):

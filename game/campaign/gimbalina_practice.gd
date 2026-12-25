@@ -1,5 +1,6 @@
 extends Control
 ## Prepared examples, entirely separate from live Scout and Park Sprint.
+const Park = preload("res://campaign/park_sprint.gd")
 const State = preload("res://science/gimbalina_recovery.gd")
 const SOURCE := "res://campaign/gimbalina_recovery_cases.json"
 const RECOVERY = preload("res://campaign/gimbalina_recovery_cases.json")
@@ -54,12 +55,77 @@ static func replay(suite: Dictionary) -> Dictionary:
 	return results
 
 
+# Prepared original examples; reuse the actual shared scoring and body model.
+static func attitude_examples() -> Array:
+	var inputs := [
+		["calm-inside-sprint-limit", 0, 1.0/60.0, 49.9, -49.9],
+		["calm-outside-sprint-limit", 0, 1.0/60.0, 50.1, 0.0],
+		["two-axis-limit-is-not-an-angle-norm", 0, 1.0/60.0, 49.0, -49.0],
+		["stress-can-cross-the-limit", 80, 1.0/18.0, 49.0, 0.0],
+	]
+	var rows := []
+	for c: Array in inputs:
+		var a := Park.head_attitude(c[1], 0.0, c[2], deg_to_rad(c[3]), deg_to_rad(c[4]))
+		var run := Park.new()
+		run.step(1.0, [-1, 0], [0, 0], "bicycle", 0, 0, false)
+		run.step(c[2], [0, 0], [1, 0], "bicycle", rad_to_deg(a[0]), rad_to_deg(a[1]), false)
+		var result := run.summary()
+		if result.samples != 1:
+			return []
+		rows.append({"id": c[0], "stress": c[1], "body": [c[3], c[4]],
+			"head": [a[0], a[1]], "steady": result.stable == 1})
+	return rows
+
+
+static func bank_examples() -> Array:
+	var inputs := [
+		["bicycle-wrap-short-turn", "bicycle", true, deg_to_rad(179), deg_to_rad(-179), 1.0/60.0, 7.0, -1.0, 0.0],
+		["bicycle-unwinds-when-straight", "bicycle", true, 0.0, 0.0, 1.0/60.0, 5.0, 0.0, 0.25],
+		["handcart-does-not-use-coordinated-turn", "handcart", true, 0.0, 0.0, 1.0/60.0, 3.0, -0.6, 0.25],
+		["approach-is-not-a-timed-coordinated-turn", "bicycle", false, 0.0, 0.2, 1.0/60.0, 6.0, 1.0, 0.5],
+	]
+	var rows := []
+	for c: Array in inputs:
+		rows.append({"id": c[0], "old_bank": c[8],
+			"roll": Park.body_roll(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])})
+	return rows
+
+
+func _attitude_text() -> String:
+	var lines := PackedStringArray()
+	lines.append("Compensação: 45° por eixo. Limite residual: 5° por eixo, não magnitude." if _portuguese
+		else "Compensation: 45° per axis. Residual limit: 5° per axis, not magnitude.")
+	for row: Dictionary in attitude_examples():
+		var label := ("estável" if row.steady else "instável") if _portuguese else ("steady" if row.steady else "unsteady")
+		lines.append(("%d: (%+.1f, %+.1f)° → (%+.1f, %+.1f)°: %s") % [row.stress, row.body[0],
+			row.body[1], rad_to_deg(row.head[0]), rad_to_deg(row.head[1]), label])
+	return "\n".join(lines)
+
+
+func _bank_text() -> String:
+	var rows := bank_examples()
+	var labels := [
+		"Bicicleta: +179° → −179° é giro de +2°; inclinação %+.2f°.",
+		"Reta: inclinação %+.2f° → %+.2f°.",
+		"Carrinho: direção −0.6 a 3 m/s → %+.2f°.",
+		"Aproximação: inclinação limitada a %+.2f°.",
+	] if _portuguese else [
+		"Bicycle: +179° → −179° is a +2° turn; bank %+.2f°.",
+		"Straight: bank %+.2f° → %+.2f°.",
+		"Handcart: steer −0.6 at 3 m/s → %+.2f°.",
+		"Approach: bounded steering tilt %+.2f°.",
+	]
+	return "\n".join([labels[0] % rad_to_deg(rows[0].roll),
+		labels[1] % [rad_to_deg(rows[1].old_bank), rad_to_deg(rows[1].roll)],
+		labels[2] % rad_to_deg(rows[2].roll), labels[3] % rad_to_deg(rows[3].roll)])
+
+
 func _ready() -> void:
 	_portuguese = TranslationServer.get_locale().begins_with("pt")
 	var suite: Variant = RECOVERY.data
 	if suite is Dictionary:
 		_results = replay(suite)
-	for i in 3:
+	for i in 5:
 		_content.get_node("Options").get_child(i).pressed.connect(_choose.bind(i))
 	_content.get_node("SubtitleToggle").pressed.connect(_toggle_subtitle)
 	_content.get_node("Language").pressed.connect(_language)
@@ -85,9 +151,11 @@ func _language() -> void:
 
 func _render() -> void:
 	var copy := PT if _portuguese else EN
-	_content.get_node("Heading").text = copy[0]
+	_content.get_node("Heading").text = copy[0] if _section < 3 else ("Atitude da Gimbalina" if _portuguese else "Gimbalina attitude practice")
 	for i in 3:
 		_content.get_node("Options").get_child(i).text = copy[i + 1]
+	_content.get_node("Options/Attitude").text = "Atitude" if _portuguese else "Attitude"
+	_content.get_node("Options/Bank").text = "Inclinação" if _portuguese else "Bank"
 	_content.get_node("Language").text = copy[4]
 	_content.get_node("Back").text = copy[5]
 	_content.get_node("Note").text = copy[6]
@@ -97,18 +165,23 @@ func _render() -> void:
 		["interrupted-hold-and-safe-return", "nearly-five", "rest-interrupts-hold", "escape-at-exact-five"],
 		["interrupted-hold-and-safe-return", "office-returns-unharmed-and-keeps-count"],
 	]
-	var row: Array = ids[_section]
-	var steps: Dictionary = _results.get(row[0], {})
 	var text: String = copy[10]
-	if row.slice(1).all(func(id: String) -> bool: return steps.has(id)):
-		match _section:
-			0:
-				text = copy[7] % [steps[row[1]].stress, steps[row[2]].stress, steps[row[3]].cooldown_s,
-					steps[row[4]].stress, steps[row[5]].stress]
-			1:
-				text = copy[8] % [steps[row[1]].max_hold_s, steps[row[2]].max_hold_s, steps[row[3]].max_hold_s]
-			2:
-				text = copy[9] % [steps[row[1]].stress, steps[row[1]].retreat_count]
+	if _section == 3:
+		text = _attitude_text()
+	elif _section == 4:
+		text = _bank_text()
+	else:
+		var row: Array = ids[_section]
+		var steps: Dictionary = _results.get(row[0], {})
+		if row.slice(1).all(func(id: String) -> bool: return steps.has(id)):
+			match _section:
+				0:
+					text = copy[7] % [steps[row[1]].stress, steps[row[2]].stress, steps[row[3]].cooldown_s,
+						steps[row[4]].stress, steps[row[5]].stress]
+				1:
+					text = copy[8] % [steps[row[1]].max_hold_s, steps[row[2]].max_hold_s, steps[row[3]].max_hold_s]
+				2:
+					text = copy[9] % [steps[row[1]].stress, steps[row[1]].retreat_count]
 	_content.get_node("Example").text = text
 	var subtitle := _content.get_node("Subtitle") as Label
 	var toggle := _content.get_node("SubtitleToggle") as Button
