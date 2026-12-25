@@ -605,7 +605,7 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/brow-stroke-bank
 fi
 run torso-atlas-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_torso_atlases.gd" -- "$runtime/torso_atlases.zst"
-grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 69267' "$evidence/torso-atlas-bank.log"
+grep -Fxq 'GSA_OTA_TORSO_BANK_GENERATED 6 221480 69777' "$evidence/torso-atlas-bank.log"
 run field-notebook-pouch.log timeout 30s "$godot" --headless --path "$root/game" \
   --script res://tests/field_notebook_pouch_smoke.gd
 grep -Fxq 'GSA_OTA_FIELD_NOTEBOOK_POUCH_PASS' "$evidence/field-notebook-pouch.log"
@@ -635,6 +635,9 @@ grep -Fxq 'GSA_OTA_DOCK_STRAP_FRAMING_PASS 2' "$evidence/dock-strap-scope.log"
 run dock-pocket-loft.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_pocket_loft_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_POCKET_LOFT_SCOPE_PASS 68' "$evidence/dock-pocket-loft.log"
 grep -Fxq 'GSA_OTA_DOCK_POCKET_LOFT_FRAMING_PASS 2' "$evidence/dock-pocket-loft.log"
+run field-tool-pocket.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/field_tool_pocket_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_FIELD_TOOL_POCKET_SCOPE_PASS 173' "$evidence/field-tool-pocket.log"
+grep -Fxq 'GSA_OTA_FIELD_TOOL_POCKET_FRAMING_PASS 2' "$evidence/field-tool-pocket.log"
 run matte-knit-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/matte_knit_walk_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 36' "$evidence/matte-knit-scope.log"
 grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
