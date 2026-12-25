@@ -727,7 +727,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 776616 62795' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 777584 62957' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -849,6 +849,9 @@ run sedan-rocker.log "$godot" --headless --path "$root/game" --script res://test
 grep -Fxq 'GSA_OTA_SEDAN_ROCKER_SCOPE_PASS 2' "$evidence/sedan-rocker.log"
 run sedan-glass-fluting.log "$godot" --headless --path "$root/game" --script res://tests/sedan_glass_fluting_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_GLASS_FLUTING_SCOPE_PASS 16 16' "$evidence/sedan-glass-fluting.log"
+run delivery-grille-slats.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_grille_slats_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_SCOPE_PASS 6' "$evidence/delivery-grille-slats.log"
+grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_FRAMING_PASS 2' "$evidence/delivery-grille-slats.log"
 run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run delivery-indicator.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/delivery_indicator_smoke.gd
@@ -872,7 +875,7 @@ grep -Fxq 'GSA_OTA_COMPACT_HEATER_SCOPE_PASS 2' "$evidence/compact-rear-heater.l
 run compact-front-plate.log "$godot" --headless --path "$root/game" --script res://tests/compact_front_plate_smoke.gd
 grep -Fxq 'GSA_OTA_COMPACT_FRONT_PLATE_SCOPE_PASS 2' "$evidence/compact-front-plate.log"
 run delivery-plate-pocket.log "$godot" --headless --path "$root/game" --script res://tests/delivery_plate_pocket_smoke.gd -- --geometry-only
-grep -Fxq 'GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 904 10' "$evidence/delivery-plate-pocket.log"
+grep -Fxq 'GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 910 10' "$evidence/delivery-plate-pocket.log"
 run delivery-amber-scope.log "$godot" --headless --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_SCOPE_PASS 24' "$evidence/delivery-amber-scope.log"
 run delivery-amber-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --census-only

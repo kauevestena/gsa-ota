@@ -3,6 +3,7 @@ extends "res://street/street_vehicle_procedural.gd"
 var cargo_panel_patination := true
 var sedan_slim_posts := true
 var sedan_lens_fluting := true
+var delivery_grille_slats := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -54,6 +55,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_surface.set_uv2(Vector2.RIGHT)
 		if delivery:
 			_delivery_rubber_guard(side)
+	if delivery and delivery_grille_slats:
+		_delivery_grille_slats()
 	if style == Style.SEDAN:
 		if sedan_lens_fluting:
 			_sedan_glass_fluting()
@@ -70,6 +73,23 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+# Three shallow stamped bars within the original sloping steel carrier.
+# Follow its angled face, sit ahead of the old grille but behind the bumper,
+# and leave independent lamps, signals, silhouette and collider untouched.
+func _delivery_grille_slats() -> void:
+	const FRONT := -1.866
+	for band in 3:
+		var mid := 0.034 + band * 0.027
+		var low := mid - 0.006
+		var high := mid + 0.006
+		var span := 0.272 + band * 0.012
+		var low_z := FRONT - 0.006 - 0.011 * (low - 0.013) / 0.104
+		var high_z := FRONT - 0.006 - 0.011 * (high - 0.013) / 0.104
+		_tinted_quad([Vector3(-span, low, low_z), Vector3(span, low, low_z),
+			Vector3(span + 0.004, high, high_z), Vector3(-span - 0.004, high, high_z)],
+			PackedColorArray([Color("#28312d"),Color("#28312d"),Color("#87918a"),Color("#87918a")]), Vector3.FORWARD)
 
 
 # Four neutral sealed-beam modules keep their original lens envelopes.
