@@ -58,6 +58,9 @@ grep -Fxq 'GSA_OTA_ORIGINAL_PROJECTION_CARD_CLAIMS_PASS 10' "$evidence/projectio
 printf '%s  %s\n' 91490e4a3ad727b5c0dba9a360ccc5511bfff1ee61fdf15ef9d6250146ed8d60 "$root/game/campaign/original_collectible_coordinates.json" | sha256sum -c -
 run original-collectible-coordinates.log "$godot" --headless --path "$root/game" --script res://tests/original_collectible_coordinates_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_COLLECTIBLE_COORDINATES_PASS 8 6 7 40' "$evidence/original-collectible-coordinates.log"
+run collectible-coordinate-archive.log "$godot" --headless --audio-driver Dummy --resolution 960x540 --path "$root/game" --script res://tests/collectible_coordinate_archive_smoke.gd
+grep -Fxq 'GSA_OTA_COLLECTIBLE_COORDINATE_ARCHIVE_PASS 8 6 40 2' "$evidence/collectible-coordinate-archive.log"
+
 run gimbalina-recovery.log "$godot" --headless --path "$root/game" --script res://tests/gimbalina_recovery_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_GIMBALINA_RECOVERY_PASS 21' "$evidence/gimbalina-recovery.log"
 run gimbalina-practice.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/gimbalina_practice_smoke.gd

@@ -28,8 +28,11 @@ func _run() -> void:
 		_fail("Story did not open Regional landmarks"); return
 	var save_files := _files()
 	await _tap(KEY_TAB, true)
+	if root.gui_get_focus_owner().name != "CoordinateArchive":
+		_fail("Shift+Tab from Regional Back did not focus Coordinates"); return
+	await _tap(KEY_TAB, true)
 	if root.gui_get_focus_owner().name != "LandmarkDrill":
-		_fail("Shift+Tab from Regional Back did not focus the new drill"); return
+		_fail("Shift+Tab from Coordinates did not focus the landmark drill"); return
 	await _tap(KEY_ENTER)
 	if not await _wait(DRILL):
 		_fail("Regional landmarks did not open the drill"); return
