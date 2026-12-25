@@ -2,6 +2,7 @@ extends RefCounted
 ## Pure data/byte validation only. The identity argument is a comparison
 ## value, not a proof of assignment, shutter, custody, registration or QC.
 
+const DecodeBudget := preload("res://campaign/hist_01_decode_budget.gd")
 const Raw := preload("res://campaign/hist_01_raw_image.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const OBSERVATION_SCHEMA := "gsa-ota-hist01-assignment-capture/1"
@@ -41,6 +42,12 @@ static func _observation_ids(payload: Variant, active: Dictionary) -> Array[Stri
 	var remaining := MAX_PNG_BYTES
 	# Only during this synchronous validation; never retain caller bytes across calls.
 	var verified_images: Dictionary[String, PackedByteArray] = {}
+	var tasks: Array[Dictionary] = []
+	# In the parallel path the dictionary holds queued literal bytes,
+	# not successful verdicts. No rows are accepted before every job.
+	# All metadata is checked independently, even for equal PNG bytes.
+	var parallel: bool = payload.observations.size() >= 16 and Thread.is_main_thread() \
+		and _enough_claimed_images(payload.observations) and _decode_budget()
 	for row: Variant in payload.observations:
 		if not row is Dictionary or row.size() != 7 or row.get("schema") != OBSERVATION_SCHEMA \
 				or not _matches_assignment(row, active) or not _valid_id(row.get("observation_id")) \
@@ -48,10 +55,12 @@ static func _observation_ids(payload: Variant, active: Dictionary) -> Array[Stri
 				or not row.raw.get("png") is PackedByteArray or not row.raw.get("metadata") is Dictionary:
 			return []
 		var png: PackedByteArray = row.raw.png
-		if png.size() > remaining or not _valid_png(png, row.raw.metadata, row.observation_id, active.contract, verified_images):
+		if png.size() > remaining or not _valid_png(png, row.raw.metadata, row.observation_id, active.contract, verified_images, tasks, parallel):
 			return []
 		remaining -= png.size()
 		ids.append(row.observation_id)
+	if parallel and not _verify_tasks(tasks):
+		return []
 	return ids
 
 
@@ -76,7 +85,7 @@ static func _matches_assignment(value: Dictionary, active: Dictionary) -> bool:
 	return true
 
 
-static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract: String, verified: Dictionary[String, PackedByteArray]) -> bool:
+static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract: String, verified: Dictionary[String, PackedByteArray], tasks: Array[Dictionary], parallel: bool) -> bool:
 	var claimed: Variant = m.get("png_sha256")
 	if not claimed is String:
 		return false
@@ -86,7 +95,7 @@ static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract
 			or png.slice(8, 16).hex_encode() != "0000000d49484452" \
 			or _png_size(png) != Raw.IMAGE_SIZE \
 			or png.slice(png.size() - 12).hex_encode() != "0000000049454e44ae426082" \
-			or claimed != digest(png)):
+			or (not parallel and claimed != digest(png))):
 		return false
 	if m.size() != 15 or m.get("schema") != "gsa-ota-hist01-raw-image/2" \
 			or m.get("capture_id") != "hist01-assigned-" + id or m.get("contract_id") != contract \
@@ -108,11 +117,54 @@ static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract
 	for frontage: Array in Route.FRONTAGES:
 		if frontage[0] == m.get("intended_frontage"):
 			if not exact:
-				if Image.new().load_png_from_buffer(png) != OK:
+				if parallel:
+					tasks.append({"png": png, "claimed": claimed})
+				elif Image.new().load_png_from_buffer(png) != OK:
 					return false
 				verified[claimed] = png
 			return true
 	return false
+
+
+# This inexpensive advisory check avoids waking workers (or loading the
+# budget helper) for repeated retakes. Claims never constitute proof:
+# actual bytes and every piece of metadata are checked independently.
+static func _enough_claimed_images(rows: Array) -> bool:
+	var claims: Dictionary = {}
+	for row: Variant in rows:
+		if not row is Dictionary or not row.get("raw") is Dictionary \
+				or not row.raw.get("metadata") is Dictionary:
+			continue
+		var claimed: Variant = row.raw.metadata.get("png_sha256")
+		if claimed is String:
+			claims[claimed] = true
+			if claims.size() >= 8:
+				return true
+	return false
+
+
+# Apply the existing Gallery decoder's hardware/affinity check at the
+# same two-worker budget. Do not run concurrent image jobs on a single
+# allowed CPU, HTML5 or a caller which is already a worker.
+static func _decode_budget() -> bool:
+	return DecodeBudget.can_split()
+
+
+static func _verify_tasks(tasks: Array[Dictionary]) -> bool:
+	var accepted: Array[bool] = []
+	accepted.resize(tasks.size())
+	var check := func(i: int) -> void:
+		var row: Dictionary = tasks[i]
+		# Only two transient decoded images; no output image or caller data
+		# is cached by this synchronous check.
+		accepted[i] = digest(row.png) == row.claimed and Image.new().load_png_from_buffer(row.png) == OK
+	if tasks.size() < 8:
+		for i in tasks.size():
+			check.call(i)
+	else:
+		var group := WorkerThreadPool.add_group_task(check,tasks.size(),2)
+		WorkerThreadPool.wait_for_group_task_completion(group)
+	return not false in accepted
 
 
 static func _png_size(png: PackedByteArray) -> Vector2i:

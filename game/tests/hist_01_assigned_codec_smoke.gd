@@ -41,6 +41,7 @@ func _initialize() -> void:
 	if _errors.is_empty():
 		print("GSA_OTA_HIST01_ASSIGNED_CODEC_PASS")
 		print("GSA_OTA_HIST01_ASSIGNED_EXACT_RETAKES_PASS 64")
+		print("GSA_OTA_HIST01_ASSIGNED_DISTINCT_VALIDATION_PASS 16")
 	quit(0 if _errors.is_empty() else 1)
 
 
@@ -95,6 +96,38 @@ func _roundtrip(snapshot: Dictionary, expected: Dictionary, foreign: Dictionary)
 	repeated.observations[63].raw.png[0] = 0
 	repeated.observations[63].raw.metadata.png_sha256 = Codec.digest(repeated.observations[63].raw.png)
 	_reject(repeated, expected, "mutation after a previous successful validation")
+	# Large batches contain many genuinely distinct PNGs. Ensure the
+	# entire queued batch is rejected on one incorrect fingerprint, one
+	# malformed stream with a correct hash, or duplicate metadata identity.
+	var distinct := snapshot.duplicate(true)
+	distinct.observations.clear()
+	var jobs: Array[Dictionary] = []
+	var image := Image.create(Raw.IMAGE_SIZE.x,Raw.IMAGE_SIZE.y,false,Image.FORMAT_RGB8)
+	for i in 16:
+		image.fill(Color8(i*13,127,255-i*7))
+		var row: Dictionary = first.duplicate(true)
+		row.observation_id = "%032x" % (i+1)
+		row.raw.metadata.capture_id = "hist01-assigned-"+row.observation_id
+		row.raw.png = image.save_png_to_buffer()
+		row.raw.metadata.png_sha256 = Codec.digest(row.raw.png)
+		jobs.append({"png":row.raw.png,"claimed":row.raw.metadata.png_sha256})
+		distinct.observations.append(row)
+	var distinct_bytes := Codec.encode(distinct,expected)
+	_check(distinct_bytes==var_to_bytes(distinct) and Codec.decode(distinct_bytes,Codec.digest(distinct_bytes),expected).get("payload")==distinct,
+		"distinct batch no longer round-trips exactly")
+	# Direct worker completion witness remains exercised even on one CPU.
+	_check(Codec._verify_tasks(jobs),"valid independent PNG jobs failed")
+	jobs[15].claimed = "0".repeat(64)
+	_check(not Codec._verify_tasks(jobs),"worker accepted incorrect fingerprint")
+	var malformed := PackedByteArray([137,80,78,71,13,10,26,10])
+	# A matching hash cannot stand in for a successful decode.
+	# Avoid engine stderr from deliberately malformed libpng input in CI:
+	# public codec's dimension guard rejects this before scheduling.
+	distinct.observations[15].raw.metadata.png_sha256 = "0".repeat(64)
+	_reject(distinct,expected,"late incorrect digest in large distinct batch")
+	distinct.observations[15].raw.png = malformed
+	distinct.observations[15].raw.metadata.png_sha256 = Codec.digest(malformed)
+	_reject(distinct,expected,"rehashed invalid later PNG in large distinct batch")
 	var extra := body + PackedByteArray([0])
 	_check(Codec.decode(body, "f".repeat(64), expected).is_empty() \
 		and Codec.decode(body.slice(0, body.size() - 1), digest, expected).is_empty() \
