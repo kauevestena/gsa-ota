@@ -40,6 +40,7 @@ func _initialize() -> void:
 		push_error(failure)
 	if _errors.is_empty():
 		print("GSA_OTA_HIST01_ASSIGNED_CODEC_PASS")
+		print("GSA_OTA_HIST01_ASSIGNED_EXACT_RETAKES_PASS 64")
 	quit(0 if _errors.is_empty() else 1)
 
 
@@ -70,6 +71,30 @@ func _roundtrip(snapshot: Dictionary, expected: Dictionary, foreign: Dictionary)
 	corrupt.observations[0].raw.png[0] = 0
 	corrupt.observations[0].raw.metadata.png_sha256 = Codec.digest(corrupt.observations[0].raw.png)
 	_reject(corrupt, expected, "rehashed corrupt PNG")
+	var retake := snapshot.duplicate(true)
+	retake.observations[1].raw.png = second.raw.png.duplicate()
+	retake.observations[1].raw.png[0] = 0
+	_reject(retake, expected, "different bytes claiming the preceding verified PNG")
+	retake.observations[1].raw.metadata.png_sha256 = Codec.digest(retake.observations[1].raw.png)
+	_reject(retake, expected, "rehashed malformed later PNG")
+	var cached_metadata := snapshot.duplicate(true)
+	cached_metadata.observations[1].raw.metadata.pose.origin_enu_m[0] = INF
+	_reject(cached_metadata, expected, "invalid pose on exact repeated PNG")
+	var repeated := snapshot.duplicate(true)
+	repeated.observations.clear()
+	for i in 64:
+		var row: Dictionary = first.duplicate(true)
+		row.observation_id = "%032x" % (i + 1)
+		row.raw.metadata.capture_id = "hist01-assigned-" + row.observation_id
+		row.raw.png = first.raw.png.duplicate()
+		repeated.observations.append(row)
+	var repeated_body := Codec.encode(repeated, expected)
+	var repeated_digest := Codec.digest(repeated_body)
+	_check(repeated_body == var_to_bytes(repeated) and Codec.decode(repeated_body, repeated_digest, expected).get("payload") == repeated,
+		"retakes must keep all 64 logical observation identities")
+	repeated.observations[63].raw.png[0] = 0
+	repeated.observations[63].raw.metadata.png_sha256 = Codec.digest(repeated.observations[63].raw.png)
+	_reject(repeated, expected, "mutation after a previous successful validation")
 	var extra := body + PackedByteArray([0])
 	_check(Codec.decode(body, "f".repeat(64), expected).is_empty() \
 		and Codec.decode(body.slice(0, body.size() - 1), digest, expected).is_empty() \

@@ -39,6 +39,8 @@ static func _observation_ids(payload: Variant, active: Dictionary) -> Array[Stri
 			or payload.observations.is_empty() or payload.observations.size() > MAX_OBSERVATIONS:
 		return []
 	var remaining := MAX_PNG_BYTES
+	# Only during this synchronous validation; never retain caller bytes across calls.
+	var verified_images: Dictionary[String, PackedByteArray] = {}
 	for row: Variant in payload.observations:
 		if not row is Dictionary or row.size() != 7 or row.get("schema") != OBSERVATION_SCHEMA \
 				or not _matches_assignment(row, active) or not _valid_id(row.get("observation_id")) \
@@ -46,7 +48,7 @@ static func _observation_ids(payload: Variant, active: Dictionary) -> Array[Stri
 				or not row.raw.get("png") is PackedByteArray or not row.raw.get("metadata") is Dictionary:
 			return []
 		var png: PackedByteArray = row.raw.png
-		if png.size() > remaining or not _valid_png(png, row.raw.metadata, row.observation_id, active.contract):
+		if png.size() > remaining or not _valid_png(png, row.raw.metadata, row.observation_id, active.contract, verified_images):
 			return []
 		remaining -= png.size()
 		ids.append(row.observation_id)
@@ -74,15 +76,21 @@ static func _matches_assignment(value: Dictionary, active: Dictionary) -> bool:
 	return true
 
 
-static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract: String) -> bool:
+static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract: String, verified: Dictionary[String, PackedByteArray]) -> bool:
+	var claimed: Variant = m.get("png_sha256")
+	if not claimed is String:
+		return false
+	var exact := verified.has(claimed) and verified[claimed] == png
 	# Bound decoded dimensions before asking the engine to decode an archive.
-	if png.size() < 33 or png.slice(0, 8).hex_encode() != "89504e470d0a1a0a" \
+	if not exact and (png.size() < 33 or png.slice(0, 8).hex_encode() != "89504e470d0a1a0a" \
 			or png.slice(8, 16).hex_encode() != "0000000d49484452" \
 			or _png_size(png) != Raw.IMAGE_SIZE \
 			or png.slice(png.size() - 12).hex_encode() != "0000000049454e44ae426082" \
-			or m.size() != 15 or m.get("schema") != "gsa-ota-hist01-raw-image/2" \
+			or claimed != digest(png)):
+		return false
+	if m.size() != 15 or m.get("schema") != "gsa-ota-hist01-raw-image/2" \
 			or m.get("capture_id") != "hist01-assigned-" + id or m.get("contract_id") != contract \
-			or m.get("png_sha256") != digest(png) or m.get("camera_profile") != Raw.PROFILE \
+			or m.get("camera_profile") != Raw.PROFILE \
 			or m.get("source") != "simulation_scene_renderer" or m.get("weather") != "dry_day" \
 			or m.get("pose_provenance") != "ideal_simulation_mount_not_a_gnss_measurement" \
 			or m.get("privacy_status") != "not_evaluated" or m.get("qc_status") != "not_evaluated" \
@@ -99,7 +107,11 @@ static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract
 				return false
 	for frontage: Array in Route.FRONTAGES:
 		if frontage[0] == m.get("intended_frontage"):
-			return Image.new().load_png_from_buffer(png) == OK
+			if not exact:
+				if Image.new().load_png_from_buffer(png) != OK:
+					return false
+				verified[claimed] = png
+			return true
 	return false
 
 
