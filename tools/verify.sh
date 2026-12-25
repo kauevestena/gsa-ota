@@ -570,6 +570,8 @@ run lip-pose-bank-smoke.log "$godot" --headless --path "$root/game" --script res
 grep -Fxq 'GSA_OTA_LIP_BANK_EXACT_PASS 21' "$evidence/lip-pose-bank-smoke.log"
 run surveyor-mouth.log "$godot" --headless --path "$root/game" --script res://tests/surveyor_mouth_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SURVEYOR_MOUTH_SCOPE_PASS 21' "$evidence/surveyor-mouth.log"
+run surveyor-visor.log "$godot" --headless --path "$root/game" --script res://tests/surveyor_visor_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_SURVEYOR_VISOR_SCOPE_PASS 36' "$evidence/surveyor-visor.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.log" "$evidence/lip-pose-bank-smoke.log"; then
   exit 1
 fi
