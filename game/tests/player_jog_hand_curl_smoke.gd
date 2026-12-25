@@ -83,8 +83,6 @@ func _run() -> void:
 	var shape := actor.get("_capsule") as CapsuleShape3D
 	if not is_equal_approx(shape.height, 1.8) or not is_equal_approx(shape.radius, 0.27):
 		return _fail("Visible grip altered the collision capsule")
-	print("GSA_OTA_PLAYER_JOG_HAND_CENSUS_PASS" if _census else "GSA_OTA_PLAYER_JOG_HAND_NATIVE_PASS")
-	print("GSA_OTA_PLAYER_JOG_HAND_PROJECTED ", JSON.stringify([samples, peak]))
 	if not _census:
 		var steps: AudioStreamPlayer3D = actor.get("_footsteps")
 		var until := Time.get_ticks_msec() + 700
@@ -93,11 +91,24 @@ func _run() -> void:
 			await process_frame
 		if steps.playing:
 			return _fail("Footstep stream did not retire")
+		# A stopped stream can still have references in the mix queue.
+		# Fixed-FPS simulation frames do not guarantee real mixer time.
+		var grace := clampi(ceili(AudioServer.get_output_latency() * 3000.0), 80, 750)
+		var retired := Time.get_ticks_msec() + grace
+		while Time.get_ticks_msec() < retired:
+			OS.delay_msec(4)
+			await process_frame
+	var scene_id := current_scene.get_instance_id()
 	unload_current_scene()
 	for i in 4:
 		await process_frame
 	if not _census:
 		await RenderingServer.frame_post_draw
+	if is_instance_id_valid(scene_id):
+		return _fail("Street did not retire")
+	print("GSA_OTA_PLAYER_JOG_HAND_SCENE_RETIRED_PASS")
+	print("GSA_OTA_PLAYER_JOG_HAND_CENSUS_PASS" if _census else "GSA_OTA_PLAYER_JOG_HAND_NATIVE_PASS")
+	print("GSA_OTA_PLAYER_JOG_HAND_PROJECTED ", JSON.stringify([samples, peak]))
 	quit()
 
 
