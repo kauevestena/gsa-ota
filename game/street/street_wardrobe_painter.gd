@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -270,7 +270,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 		4:
 			_bound_quilt(img, base)
 	if surveyor:
-		_field_canvas(img, base, folded_waist, soft_field_binding)
+		_field_canvas(img, base, folded_waist, soft_field_binding, field_pocket_folds)
 	img.generate_mipmaps()
 	return img
 
@@ -482,7 +482,7 @@ static func _bound_quilt(img: Image, shirt: Color) -> void:
 	_block(img, 72, 23, 2, 4, Color("#ad9d80"))
 
 
-static func _field_canvas(img: Image, shirt: Color, folded_waist: bool, soft_binding: bool) -> void:
+static func _field_canvas(img: Image, shirt: Color, folded_waist: bool, soft_binding: bool, pocket_folds: bool) -> void:
 	# Read as two garments even when the torso is only a few dozen pixels
 	# tall. Paint the hem, side cutouts and open neck into the existing map.
 	# A dusty sand outer layer stays lighter than the sage work shirt
@@ -619,8 +619,31 @@ static func _field_canvas(img: Image, shirt: Color, folded_waist: bool, soft_bin
 			continue
 		_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
 			roundi(pocket.w - pocket.z + 1.0), binding, stitch)
+		if pocket_folds:
+			_field_tool_pocket_folds(img, pocket, canvas, binding)
 	_block(img, 18, 27, 12, 4, Color("#b9b48f"))
 	_block(img, 75, 29, 6, 4, Color("#b9b48f"))
+
+
+# The two front tool pockets are canvas, not flat hard patches. Keep
+# the original flap, sewn sides and lower edge and shade only the lining.
+static func _field_tool_pocket_folds(img: Image, pocket: Vector4, canvas: Color, binding: Color) -> void:
+	var x0 := roundi(pocket.x - pocket.y)
+	var width := roundi(2.0 * pocket.y)
+	var y0 := roundi(pocket.z)
+	var height := roundi(pocket.w - pocket.z + 1.0)
+	for y in range(y0 + 3, y0 + height - 1):
+		for x in range(x0 + 1, x0 + width - 1):
+			var u := (float(x) + 0.5 - pocket.x) / (pocket.y - 1.0)
+			var v := float(y - y0)
+			var edge := 1.0 - smoothstep(0.72, 1.05, absf(u))
+			var fade := smoothstep(2.0, 5.0, v) * (1.0 - smoothstep(13.0, 16.0, v))
+			var bend := 6.8 + 2.0 * u * u + (0.75 if pocket.x < 72.0 else -0.75) * u
+			var lifted := 1.0 - smoothstep(0.4, 2.8, absf(v - bend))
+			var tucked := 1.0 - smoothstep(0.4, 2.5, absf(v - bend - 3.0))
+			var tone := img.get_pixel(x, y).lerp(canvas, 0.28 * lifted * edge * fade)
+			tone = tone.lerp(binding.darkened(0.12), 0.39 * tucked * edge * fade)
+			img.set_pixel(x, y, tone)
 
 
 static func _field_notebook_pouch(img: Image, pocket: Vector4, canvas: Color, seam: Color, stitch: Color) -> void:
