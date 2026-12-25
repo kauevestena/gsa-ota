@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true, track_back_drape := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -266,7 +266,7 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 				_block(img, x, edge - 1, 1, 1, shade)
 				_block(img, x, edge, 1, 96 - edge, underlayer)
 		3:
-			_track_jacket(img, base, track_pocket_loft)
+			_track_jacket(img, base, track_pocket_loft, track_back_drape)
 		4:
 			_bound_quilt(img, base)
 	if surveyor:
@@ -674,7 +674,7 @@ static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, th
 	_block(img, x, y, w, 2, thread)
 
 
-static func _track_jacket(img: Image, base: Color, pocket_loft: bool) -> void:
+static func _track_jacket(img: Image, base: Color, pocket_loft: bool, back_drape: bool) -> void:
 	# Split the aged nylon into shoulder and chest panels. Both chevrons
 	# meet at shoulder height on the side seams to avoid a broken band.
 	# Large warm panel against deep petrol nylon reads even in street shade.
@@ -736,6 +736,22 @@ static func _track_jacket(img: Image, base: Color, pocket_loft: bool) -> void:
 				var inset := smoothstep(-1.3, 0.3, distance) * (1.0 - smoothstep(2.0, 4.2, distance))
 				var cloth := img.get_pixel(x, y)
 				img.set_pixel(x, y, cloth.lightened(0.12 * lip * fade).darkened(0.26 * inset * fade))
+
+	if back_drape:
+		# The rear nylon shell gathers asymmetrically toward the elastic
+		# waist. Leave the chevron, outer side seams and hem untouched.
+		for x in range(6, 43):
+			var side: float = (float(x) - 24.0) / 18.0
+			var falloff := smoothstep(0.17, 0.54, absf(side)) * (1.0 - smoothstep(0.72, 1.0, absf(side)))
+			var fold := 72.0 - 7.0 * side + 3.0 * cos(PI * side)
+			for y in range(49, 86):
+				var vertical := smoothstep(49.0, 60.0, y) * (1.0 - smoothstep(79.0, 86.0, y))
+				var dark := 1.0 - smoothstep(0.5, 3.3, absf(y - fold))
+				var edge := 1.0 - smoothstep(0.6, 3.5, absf(y - fold + 4.1))
+				var echo := 1.0 - smoothstep(0.8, 3.6, absf(y - fold - 8.0))
+				var cloth := img.get_pixel(x, y)
+				img.set_pixel(x, y, cloth.lightened(0.15 * vertical * edge * falloff)
+					.darkened(vertical * falloff * (0.29 * dark + 0.13 * echo)))
 
 
 
