@@ -1420,7 +1420,7 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	var rear_amber: Array[Vector3] = [Vector3(inside, split, z), Vector3(corner, split, z),
 		Vector3(corner, top, z), Vector3(inside, top, z)]
 	if hatch:
-		_quad(rear_amber[0], rear_amber[1], rear_amber[2], rear_amber[3], amber, Vector3.BACK)
+		_compact_amber_return(rear_amber, amber, Vector3.BACK, false)
 	else:
 		_sedan_amber_return(rear_amber, amber, Vector3.BACK, false)
 	_surface.set_uv2(SHELL_TAG)
@@ -1431,7 +1431,7 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	var side_amber: Array[Vector3] = [Vector3(corner, split, z), Vector3(tip, split, side_z),
 		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z)]
 	if hatch:
-		_quad(side_amber[0], side_amber[1], side_amber[2], side_amber[3], amber, outward)
+		_compact_amber_return(side_amber, amber, outward, true)
 	else:
 		_sedan_amber_return(side_amber, amber, outward, true)
 	_surface.set_uv2(SHELL_TAG)
@@ -1443,3 +1443,11 @@ func _sedan_amber_return(points: Array[Vector3], tone: Color, normal: Vector3, s
 	var high := tone.lightened(0.22)
 	var tip := high.darkened(0.28) if side_return else high
 	_tinted_quad(points, PackedColorArray([tone, tone, tip, high]), normal)
+
+
+# The compact wraparound lens catches a soft upper rib and falls into
+# shade at the outer return. Preserve the original live indicator tag.
+func _compact_amber_return(points: Array[Vector3], tone: Color, normal: Vector3, side_return: bool) -> void:
+	var high := tone.lightened(0.19)
+	var corner := high.darkened(0.21) if side_return else high
+	_tinted_quad(points, PackedColorArray([tone, tone, corner, high]), normal)
