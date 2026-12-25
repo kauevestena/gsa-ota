@@ -305,6 +305,7 @@ cmp "$root/game/campaign/hist_11_pavement_practice_inputs.json" "$spec/fixtures/
 run hist-11-pavement-replay.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_pavement_replay_smoke.gd -- "$spec/fixtures/hist-11-sector-pavement-replay/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_PAVEMENT_REPLAY_PASS 61/64 and 60/64 original-rule stations' "$evidence/hist-11-pavement-replay.log"
+grep -Fxq 'GSA_OTA_HIST11_VALIDATED_STATION_BIN_PASS 8' "$evidence/hist-11-pavement-replay.log"
 run hist-11-sector-review.log "$godot" --headless --path "$root/game" \
   --script res://tests/hist_11_sector_review_smoke.gd -- "$spec/fixtures/hist-11-sector-delivery/0.1.0"
 grep -Fxq 'GSA_OTA_HIST11_SECTOR_REVIEW_PASS 7' "$evidence/hist-11-sector-review.log"

@@ -7,6 +7,10 @@ const HALF_PROFILE_M := 1.25
 
 
 static func review(sector: Dictionary, lidar: Array, cameras: Array) -> Dictionary:
+	return _review(sector, lidar, cameras, true)
+
+
+static func _review(sector: Dictionary, lidar: Array, cameras: Array, validated_bins: bool) -> Dictionary:
 	var count := int(sector.section_count)
 	var lidar_bins: Dictionary = {}
 	var camera_bins: Dictionary = {}
@@ -23,7 +27,8 @@ static func review(sector: Dictionary, lidar: Array, cameras: Array) -> Dictiona
 		var chainage := index + 0.5
 		references.append({"section_id": id, "values": [sector.base_up_m, sector.crossfall, 0.0, 1.2]})
 		var station_points: Array = lidar_bins.get(index, [])
-		var support := Strip.review(index, station_points, camera_bins.get(index, []))
+		var station_cameras: Array = camera_bins.get(index, [])
+		var support := Strip._review_validated_bins(index, station_points, station_cameras) if validated_bins else Strip.review(index, station_points, station_cameras)
 		if support.is_empty():
 			return {}
 		if support.gap_reason != null:
