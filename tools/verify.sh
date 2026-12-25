@@ -46,6 +46,8 @@ grep -Fxq GSA_OTA_STREET_RADIO_PASS "$evidence/street-radio.log"
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
 grep -Fxq GSA_OTA_CAMPAIGN_PREMISE_PASS "$evidence/story-briefing.log"
+run campaign-intro.log "$godot" --headless --audio-driver Dummy --resolution 960x540 --fixed-fps 60 --path "$root/game" --script res://tests/campaign_intro_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_CAMPAIGN_INTRO_PASS 2' "$evidence/campaign-intro.log"
 run landmark-occupation-drill.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/landmark_occupation_drill_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_LANDMARK_DRILL_PASS 9' "$evidence/landmark-occupation-drill.log"
 grep -Fxq GSA_OTA_LANDMARK_DRILL_KEYBOARD_PASS "$evidence/landmark-occupation-drill.log"

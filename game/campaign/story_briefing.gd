@@ -12,6 +12,7 @@ var _saved_sleep_usec := 0
 
 func _ready() -> void:
 	_back.pressed.connect(_leave)
+	$Center/Content/CampaignIntro.pressed.connect(_open_campaign_intro)
 	$Center/Content/Recon.pressed.connect(_open_recon)
 	$Center/Content/ControlLesson.pressed.connect(_open_control_lesson)
 	$Center/Content/StoryExamples/FacadeDialogue.pressed.connect(_open_facade_dialogue)
@@ -101,3 +102,7 @@ func _open_golden_egg_practice() -> void:
 
 func _open_gimbalina_practice() -> void:
 	get_tree().change_scene_to_file("res://campaign/gimbalina_practice.tscn")
+
+
+func _open_campaign_intro() -> void:
+	get_tree().change_scene_to_file("res://campaign/campaign_intro.tscn")
