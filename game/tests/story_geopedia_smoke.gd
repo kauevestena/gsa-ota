@@ -16,6 +16,7 @@ const PortForemanCatalog = preload("res://campaign/port_foreman_cue.json")
 
 const STORY := "res://campaign/story_briefing.tscn"
 const SCREEN := "res://campaign/story_geopedia.tscn"
+var _lidar_material_only := "--lidar-material-only" in OS.get_cmdline_user_args()
 var _entry_rig_only := "--entry-rig-only" in OS.get_cmdline_user_args()
 var _preview_only := "--preview-only" in OS.get_cmdline_user_args()
 var _drainage_brief_only := "--drainage-brief-only" in OS.get_cmdline_user_args()
@@ -283,6 +284,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if _lidar_material_only:
+		args.remove_at(args.find("--lidar-material-only"))
 	if _entry_rig_only:
 		args.remove_at(args.find("--entry-rig-only"))
 	if _preview_only:
@@ -329,6 +332,22 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	if _lidar_material_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 3:
+			await _key(KEY_ENTER)
+		if not await _focus_by_keyboard("Forecast"):
+			return
+		await _key(KEY_ENTER)
+		if not await _check_lidar_material(panel, files, dirs):
+			return
+		await _key(KEY_ESCAPE)
+		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			_fail("LiDAR material reference changed save after returning")
+			return
+		quit()
 		return
 	if _entry_rig_only:
 		if not await _focus_by_keyboard("Next"):
@@ -590,6 +609,8 @@ func _run() -> void:
 		if not await _focus_by_keyboard("Language"):
 			return
 		await _key(KEY_ENTER)
+	if not await _check_lidar_material(panel, files, dirs):
+		return
 	if not await _focus_by_keyboard("Forecast"):
 		return
 	await _key(KEY_ENTER)
@@ -1362,6 +1383,62 @@ func _check_entry_rig(panel: Node, files: PackedStringArray, dirs: PackedStringA
 	if not await _check(panel, "Consecutive Frame Overlap", "70%, 60%, and 50%", "larger footprint"):
 		return false
 	print("GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2")
+	return true
+
+
+func _check_lidar_material(panel: Node, files: PackedStringArray, dirs: PackedStringArray) -> bool:
+	if FileAccess.get_sha256("res://campaign/original_lidar_material_response.json") != "52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299":
+		return _fail("Original LiDAR material fixture differs from gsa-spec #270")
+	var d: Dictionary = preload("res://campaign/original_lidar_material_response.json").data
+	if d.scope != "original_simulation_parameters_not_empirical_material_measurements_or_mission_gate" \
+			or d.materials.size() != 6 or d.probability_cases.size() != 11:
+		return _fail("Original material scope changed")
+	var mats := {}
+	for m: Dictionary in d.materials:
+		mats[m.id] = m
+	for row: Dictionary in d.probability_cases:
+		var probability := clampf(mats[row.material].normal_return_probability * maxf(d.constants.incidence_cosine_floor, clampf(absf(row.cos_incidence), 0.0, 1.0)) * clampf(row.residual_energy, 0.0, 1.0), 0.0, 1.0)
+		if not is_equal_approx(probability, row.expected_probability):
+			return _fail("Original material probability changed")
+	for row: Dictionary in d.ranges:
+		if not is_equal_approx(row.nominal_m * (d.constants.rain_range_factor if row.is_raining else 1.0), row.expected_m):
+			return _fail("Original rain range changed")
+	var energy := 1.0
+	for step: float in d.vegetation_trace.expected_after_transmissions:
+		energy *= mats.vegetation.transmission_factor
+		if not is_equal_approx(energy, step):
+			return _fail("Original vegetation transmission changed")
+	if energy >= d.constants.minimum_residual_energy or not d.vegetation_trace.expected_stop_before_fourth:
+		return _fail("Original residual energy boundary changed")
+	if not await _focus_by_keyboard("LidarMaterialDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	for pt: bool in [false, true]:
+		if not await _check(panel, "Resposta Original dos Materiais no LiDAR" if pt else "Original LiDAR Material Response",
+				"80%/0%", "10%/70%", "50 m", "6,4%" if pt else "6.4%"):
+			return false
+		var examples: String = panel.get_node("Example").text
+		var explanation: String = panel.get_node("Explanation").text
+		for ratio: String in ["90%/0%", "70%/0%", "5%/0%", "60%/40%"]:
+			if not examples.contains(ratio):
+				return _fail("Missing original material ratio: " + ratio)
+		if not explanation.contains("9%") or not explanation.contains("40 m") or not explanation.contains("2%"):
+			return _fail("Original incidence/rain example missing")
+		if (not panel.get_node("Note").text.contains("não medições de campo" if pt else "not field measurements")
+				or panel.get_node("RelatedArticle").visible or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible
+				or panel.get_node("Heading").text != "Geopédia · 4/27"
+				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("LidarMaterialDiagnostic").get_global_rect())
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://")):
+			return _fail("LiDAR material diagnostic changed state or exceeded viewport")
+		if not await _focus_by_keyboard("Language"):
+			return false
+		await _key(KEY_ENTER)
+	if not await _focus_by_keyboard("LidarMaterialDiagnostic"):
+		return false
+	await _key(KEY_ENTER)
+	if not panel.get_node("Forecast").visible or not panel.get_node("Note").text.contains("4 m, 7 m and 11 m"):
+		return _fail("Could not return to original LiDAR multiple returns")
+	print("GSA_OTA_ORIGINAL_LIDAR_MATERIAL_PASS 6 11 2")
 	return true
 
 

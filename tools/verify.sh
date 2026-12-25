@@ -92,9 +92,11 @@ run city-detour-reference.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detour-reference.log"
 printf '%s  %s\n' '81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27' "$root/game/campaign/original_entry_platform_camera_rigs.json" | sha256sum -c -
 printf '%s  %s\n' '4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9' "$root/game/campaign/original_camera_rig_overlap_summary.json" | sha256sum -c -
+printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299' "$root/game/campaign/original_lidar_material_response.json" | sha256sum -c -
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
+grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_MATERIAL_PASS 6 11 2' "$evidence/geopedia.log"
 printf '%s  %s\n' '84d1e235cd5b42e14183ba280ed75c90e22a8ba199371e7d537144669f7f5e1a' "$root/game/campaign/original_faction_visual_identity.json" | sha256sum -c -
 printf '%s  %s\n' 'fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f' "$root/game/campaign/sao_datum_faction_catalog.json" | sha256sum -c -
 run faction-identity.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/faction_identity_smoke.gd

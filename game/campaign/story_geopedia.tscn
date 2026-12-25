@@ -109,6 +109,12 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Read original rig overlap examples"
 
+[node name="LidarMaterialDiagnostic" type="Button" parent="Center/Content"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Read original material response"
+
 [node name="L4FanDiagnostic" type="Button" parent="Center/Content"]
 visible = false
 layout_mode = 2
