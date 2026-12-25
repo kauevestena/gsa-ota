@@ -1446,6 +1446,29 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: bash tools/record_street.sh evidence/street
+      - name: Measure a rendered Depot survey route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          timeout 230s xvfb-run -a -s '-screen 0 1280x720x24' bash tools/benchmark_native_depot.sh \
+            2>&1 | tee evidence/native-depot-profile.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/native-depot-profile.log; then
+            exit 1
+          fi
+          grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED evidence/native-depot-profile.log
+          grep -Fxq GSA_OTA_DRIVER_FIXED_LOWER_RIG_PASS evidence/native-depot-profile.log
+          python3 - <<'PYPROFILE'
+          import json
+          from pathlib import Path
+          profile = next(json.loads(line.split(" ", 1)[1]) for line in Path("evidence/native-depot-profile.log").read_text().splitlines() if line.startswith("GSA_OTA_NATIVE_ROUTE_PROFILE "))
+          drive = profile["frames"]["drive"]
+          assert drive["count"] >= 100 and 0 < drive["median_us"] <= drive["p95_us"]
+          assert profile["viewport"] == [960, 540] and profile["distance_m"] >= 40
+          assert profile["renderer"] == "gl_compatibility"
+          assert all(k in profile["input_us"] for k in ["E", "F", "C", "Q", "Enter"])
+          print("GSA_OTA_NATIVE_ROUTE_PROFILE_PASS")
+          PYPROFILE
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
