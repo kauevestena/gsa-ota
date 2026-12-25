@@ -946,7 +946,7 @@ func _verify_bus_briefing(close: Key) -> bool:
 			return false
 	for button: BaseButton in card.find_children("*", "BaseButton"):
 		if not root.get_visible_rect().grow(-12).encloses(button.get_global_rect()) \
-				or button.name not in ["Back", "BusLayout", "Language", "BusScope"]:
+				or button.name not in ["Back", "BusLayout", "Language", "BusScope", "BusRange"]:
 			_fail("Clipped button or unexpected mission control: " + str(button.name))
 			return false
 	if card.get_node("Summary").text != BUS_CARD.data.locales["en-US"].summary:

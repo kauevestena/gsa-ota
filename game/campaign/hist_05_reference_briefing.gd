@@ -12,6 +12,7 @@ const PORTUGUESE := {
 	"Back": "Voltar às notas regionais",
 	"BusLayout": "Ver traçado original da faixa",
 	"BusScope": "Praticar fração de imagens",
+	"BusRange": "Comparar alcance e ângulo",
 }
 
 @onready var _card: VBoxContainer = $Center/Content
@@ -24,6 +25,7 @@ func _ready() -> void:
 		_english[key] = _card.find_child(key, true, false).text
 	_card.get_node("Options/Language").pressed.connect(_toggle_language)
 	_card.get_node("Options/BusScope").pressed.connect(_open_briefing.bind("res://campaign/hist_05_scope_practice.tscn"))
+	_card.get_node("Options/BusRange").pressed.connect(_open_briefing.bind("res://campaign/hist_05_pair_range_lesson.tscn"))
 	_present()
 
 func _toggle_language() -> void:
