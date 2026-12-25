@@ -167,7 +167,8 @@ func _scope(before: Array, after: Array) -> bool:
 				or new_color.get_luminance() >= old_color.get_luminance():
 			return false
 		changed[int(v.x > 0.0)] += 1
-	return changed == Vector2i(18, 18)
+	# The independent slim center post no longer changes with rear seal paint.
+	return changed == Vector2i(12, 12)
 
 
 func _posed_body(point: Vector3, shell: MeshInstance3D) -> Vector3:
