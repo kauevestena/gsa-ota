@@ -68,7 +68,7 @@ static func atlas() -> ImageTexture:
 	_shared_atlas = _baked_atlas(0, ATLAS_SIZE)
 	if _shared_atlas != null:
 		return _shared_atlas
-	_shared_atlas = ImageTexture.create_from_image(_with_sedan_sill(_legacy_moving_image()))
+	_shared_atlas = ImageTexture.create_from_image(_with_sedan_grips(_with_sedan_sill(_legacy_moving_image())))
 	return _shared_atlas
 
 
@@ -155,6 +155,14 @@ static func _atlas_painter() -> Script:
 
 static func _legacy_moving_image(driver_volume := true) -> Image:
 	return _atlas_painter()._legacy_moving_image(driver_volume)
+
+static func without_sedan_grips(image: Image) -> Image:
+	return _atlas_painter().without_sedan_grips(image)
+
+
+static func _with_sedan_grips(legacy: Image) -> Image:
+	return _atlas_painter()._with_sedan_grips(legacy)
+
 
 static func _with_sedan_sill(legacy: Image) -> Image:
 	return _atlas_painter()._with_sedan_sill(legacy)

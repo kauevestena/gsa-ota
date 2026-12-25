@@ -2221,7 +2221,7 @@ func _verify_pickup_windscreen(body: MeshInstance3D, texture: Texture2D) -> bool
 		windshield_corners += 1
 	if windshield_corners != 6 or rim_corners != 144:
 		return _fail("The pickup must keep two original windscreen triangles and four 12-triangle rim fans.")
-	var old := Glass.atlas().get_image()
+	var old := Glass.without_sedan_grips(Glass.atlas().get_image())
 	var trial := texture.get_image()
 	if old.get_size() != trial.get_size() or old.get_format() != trial.get_format() 			or old.get_mipmap_count() != trial.get_mipmap_count():
 		return _fail("The pickup atlas must keep its original mip layout.")
@@ -2493,7 +2493,7 @@ func _verify_door_panels(body: MeshInstance3D, hatch: bool) -> bool:
 
 
 func _verify_sedan_sill_finish() -> bool:
-	var legacy := Glass._legacy_moving_image()
+	var legacy := Glass._with_sedan_grips(Glass._legacy_moving_image())
 	var finish := Glass.atlas().get_image()
 	var parked := Glass.empty_cabin_atlas().get_image()
 	var origin := Vector2i(Glass.PANEL_START + Vector2(0, Glass.PANEL_ROW))

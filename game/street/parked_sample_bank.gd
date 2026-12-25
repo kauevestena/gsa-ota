@@ -6,9 +6,9 @@ const SHARED_SHA := "5d74f35bff438887b0a2c3a831d778fedad08ca8ff4e79ccd3fa9b3ea4c
 const PROCEDURAL_SOURCE := "res://street/street_vehicle_procedural.gd"
 const PROCEDURAL_SHA := "87be4c65e90b1cd0a8513c69d31eba88adc354b73c0db5995a650c21ebb1aac9"
 const GLASS_SOURCE := "res://street/street_traffic_glass.gd"
-const GLASS_SHA := "1256d1cef311246f71b6c60ea6292aacf64f3d1a6e6db81f2ac1a5b3c8d93454"
+const GLASS_SHA := "2b9c0d795993a941c591465f856b4db42ced3f5b43d4fe8af15f29049bc4de7d"
 const GLASS_PAINTER_SOURCE := "res://street/street_traffic_atlas_painter.gd"
-const GLASS_PAINTER_SHA := "5cfbe43c7eea317ef4fa434006909e8a36f6bbca30cb8db685d80358b67abd9f"
+const GLASS_PAINTER_SHA := "f47fd330e096d6519d8ed12e98e62140944ba5a13adb397248e3d65d8de32ce7"
 
 
 static func source_matches(author: String, expected: String) -> bool:

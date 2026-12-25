@@ -342,7 +342,7 @@ func _verify_pickup_rim_stamp(body: MeshInstance3D) -> bool:
 	var actual: Image = body.material_override.albedo_texture.get_image()
 	var shared := RimAtlas.atlas().get_image()
 	var bytes := actual.get_data()
-	var stock := shared.get_data()
+	var stock := RimAtlas.without_sedan_grips(shared).get_data()
 	if Pickup._read_pickup_atlas(shared) != bytes or Pickup._build_pickup_atlas_bytes(shared) != bytes \
 			or not Pickup._read_pickup_atlas(shared, "res://street/missing_pickup_art_cache.zst").is_empty():
 		_fail("Baked pickup atlas, original generator and fallback must agree")
