@@ -249,9 +249,11 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 	# Other independent reads retain the single-decoder path.
 	var parallel := (allow_offload_workers or not first.is_empty()) and records.size() >= 8 \
 		and Thread.is_main_thread() and _can_split_gallery_decode()
-	# First offload keeps its existing serial hashing and parallel decode.
-	# Only gallery reopen benefits from combining their independent work.
-	var parallel_hash := parallel and not first.is_empty()
+	# A full-size first offload can combine its independent digest and decode
+	# work on the same existing two-worker budget as gallery reopen. Keep
+	# smaller offloads and prior-prefix retries on the previous path.
+	var parallel_hash := parallel and (not first.is_empty() or (allow_offload_workers \
+		and records.size() >= 64 and prior_decoded.is_empty()))
 	var candidates: Array[PackedByteArray] = []
 	var hash_candidates: Array[Dictionary] = []
 	for i in records.size():

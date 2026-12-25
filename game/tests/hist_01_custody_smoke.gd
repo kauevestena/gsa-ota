@@ -88,6 +88,8 @@ func _restore_phase() -> bool:
 		return false
 	if not _verify_large_copy_prefix_memo():
 		return false
+	if not _verify_large_fresh_offload():
+		return false
 	if not _cpu_affinity_gate():
 		push_error("Linux CPU affinity would start duplicate work on a single core")
 		return false
@@ -623,3 +625,51 @@ func _verify_repeat_file_equality() -> bool:
 		return false
 	return Store.offload(_fixture(2), VAULT) == {"status": "already_protected", "slot": 2} \
 		and FileAccess.get_file_as_bytes(original) == clean
+
+
+func _verify_large_fresh_offload() -> bool:
+	var folder := FIXTURE + "/large-fresh-vault"
+	var memo := Store.GalleryDecodeMemo.new()
+	var records: Array = []
+	var pose := Sensor.optical_pose(Vector3(20,0,0))
+	var image := Image.create_empty(Sensor.IMAGE_SIZE.x,Sensor.IMAGE_SIZE.y,false,Image.FORMAT_RGB8)
+	for i in 64:
+		# Distinct byte streams plus an exact duplicate in each half.
+		image.fill(Color8(i if i not in [31,63] else i-1,80,121))
+		var row: Dictionary = Sensor.from_render(image,pose,"facade_01",200+i,
+			"hist01-capture-%04d"%(i+1),100).snapshot()
+		records.append(row)
+	var saved := var_to_bytes(records)
+	# The just-below-threshold fresh batch remains a separate, exact receipt.
+	var smaller: Array = records.slice(0,63)
+	var smaller_path := folder + "-63"
+	if Store.offload(smaller,smaller_path).status != "protected" \
+			or Store.load_slot(1,smaller_path,true).records != smaller:
+		return false
+	for failure in ["claimed_digest","same_claim_different_bytes","bad_structure","metadata"]:
+		var broken: Array = records.duplicate(true)
+		match failure:
+			"claimed_digest":
+				broken[63].metadata.png_sha256 = "0".repeat(64)
+			"same_claim_different_bytes":
+				broken[0].metadata.png_sha256 = broken[32].metadata.png_sha256
+			"bad_structure":
+				broken[63].png = broken[63].png.slice(0, -12)
+				broken[63].metadata.png_sha256 = _digest(broken[63].png)
+			"metadata":
+				broken[33].metadata.qc_status = "approved"
+		if Store.offload(broken,folder,memo).status != "invalid" or not Store.slots(folder).is_empty() \
+				or not memo._pngs.is_empty() or not memo._digest.is_empty():
+			return false
+	if Store.offload(records,folder,memo).status != "protected" or Store.slots(folder) != [1]:
+		return false
+	var view := Store.load_slot(1,folder,true,memo)
+	var first := Image.new()
+	if view.status != "verified" or view.records != records or memo._digest != view.digest \
+			or first.load_png_from_buffer(records[0].png) != OK or view.first_image.get_data() != first.get_data() \
+			or var_to_bytes(records) != saved:
+		return false
+	if Store.offload(records,folder,memo).status != "already_protected" or Store.slots(folder) != [1]:
+		return false
+	print("GSA_OTA_HIST01_FULL_FRESH_OFFLOAD_PASS 7")
+	return true
