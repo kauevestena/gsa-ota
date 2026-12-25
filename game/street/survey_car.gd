@@ -240,7 +240,7 @@ func _receiver_cap_triangle(mesh: SurfaceTool, a: Vector3, b: Vector3,
 		mesh.add_vertex(vertex)
 
 
-func _build_front_fascia(hood_paint: Color) -> void:
+func _build_front_fascia(hood_paint: Color, shaded_lenses := true) -> void:
 	# Replace the four cosmetic boxes with one closed-looking, inset nose.
 	# Reuse the fascia triangle emitter with front-facing or bevel normals.
 	var mesh := SurfaceTool.new()
@@ -255,7 +255,10 @@ func _build_front_fascia(hood_paint: Color) -> void:
 			hood_paint.darkened(0.19), Vector3(side, 0.0, -0.52))
 		# Cream reflector, narrow glass glint, and an independent amber corner.
 		# All sit in the mask, behind the leading edge of the molded bumper.
-		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894, Color("#afb09c"))
+		# A soft cream-to-smoke gradient on the existing reflector triangles.
+		# Retains the 46-triangle stock fascia budget.
+		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894,
+			Color("#929482") if shaded_lenses else Color("#afb09c"), Color("#afb09c") if shaded_lenses else Color.TRANSPARENT)
 		_front_panel(mesh, side * 0.426, side * 0.667, 0.105, 0.143, -1.915, -1.899, Color("#dad8ba"))
 		_front_panel(mesh, side * 0.688, side * 0.766, 0.014, 0.125, -1.945, -1.905, Color("#b3864f"))
 	_front_panel(mesh, -0.382, 0.382, 0.006, 0.153, -1.934, -1.888, Color("#292f2a"))
@@ -297,9 +300,9 @@ func _front_grille_rail(mesh: SurfaceTool, bottom: float, top: float, low_z: flo
 
 
 func _front_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
-		z0: float, z1: float, paint: Color) -> void:
+		z0: float, z1: float, paint: Color, upper_paint := Color.TRANSPARENT) -> void:
 	_rear_quad(mesh, Vector3(x0, y0, z0), Vector3(x1, y0, z0),
-		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD)
+		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD, upper_paint)
 
 
 static func _tail_garnish_texture() -> ImageTexture:

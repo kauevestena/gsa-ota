@@ -1208,6 +1208,9 @@ grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_DASH_FINISH_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_GRILLE_RAILS_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_BONNET_PASS' "$evidence/survey-front-art.log"
+run survey-front-lens.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/survey_front_lens_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SURVEY_FRONT_LENS_SCOPE_PASS 6' "$evidence/survey-front-lens.log"
+grep -Fxq 'GSA_OTA_SURVEY_FRONT_LENS_FRAMING_PASS 2' "$evidence/survey-front-lens.log"
 run depot-pickup.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_pickup_smoke.gd
 grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' "$evidence/depot-pickup.log"
 grep -Fxq 'GSA_OTA_PICKUP_LAMP_SEALS_PASS' "$evidence/depot-pickup.log"
