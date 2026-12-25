@@ -6,6 +6,7 @@ var _census:bool="--census-only" in OS.get_cmdline_user_args()
 func _initialize(): _run.call_deferred()
 ## Compare the moving compact on the actual keyboard-driven street route.
 const Pickup=preload("res://street/street_service_pickup.gd")
+const Procedural=preload("res://street/street_vehicle_procedural.gd")
 const PAINT:=Color("#815c50")
 const SOUTH:=[[KEY_S,90],[KEY_NONE,2280],[KEY_D,125],[KEY_NONE,2280],[KEY_D,186],[KEY_NONE,2280]]
 var _out:=OS.get_environment("GSA_OTA_STREET_CAPTURE")
@@ -16,7 +17,7 @@ class Baseline extends "res://street/street_vehicle_builder.gd":
 func _run()->void:
     root.size=VIEW
     var bank:=Art._read_fleet_bank(Art.FLEET_BANK_PATH)
-    if bank.size()!=5 or Pickup.new()._wheel_segments(true,false)!=12 or Art.new()._wheel_segments(true,false)!=10:
+    if bank.size()!=5 or Pickup.new()._wheel_segments(true,false)!=12 or Procedural.new()._wheel_segments(true,false)!=10:
         return _fail("Five fleet variants, twelve-sided pickup and stock base tessellation required")
     var key:=[Art.Style.HATCHBACK,PAINT,false]
     var stock_mesh:ArrayMesh
