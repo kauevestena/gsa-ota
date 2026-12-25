@@ -163,6 +163,8 @@ grep -Fxq 'GSA_OTA_DIFFERENTIAL_GEOPEDIA_PASS 8' "$evidence/differential-geopedi
 grep -Fxq "GSA_OTA_CAMPAIGN_MENTOR_VOICES_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33" "$evidence/geopedia.log"
+grep -Fxq "GSA_OTA_ORIGINAL_CAMPAIGN_COMMISSIONERS_PASS 11 2" "$evidence/geopedia.log"
+printf '%s  %s\n' 9d192d93e721837a49d6e5aa2c6672bea2fb9fe598d17ca60d355d5090127673 "$root/game/campaign/original_campaign_commissioners.json" | sha256sum -c -
 grep -Fxq "GSA_OTA_GEODESY_FM_ORIGINAL_ARCHIVE_PASS 3" "$evidence/geopedia.log"
 grep -Fxq "GSA_OTA_MOUNT_REVISION_REFERENCE_PASS 4" "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_GEOPEDIA_BORESIGHT_ARCHIVE_PASS 2 2' "$evidence/geopedia.log"
