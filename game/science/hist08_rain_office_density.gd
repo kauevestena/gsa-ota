@@ -67,6 +67,42 @@ static func _review_cropped_validated(points: Array) -> Dictionary:
 	return _review_collect(points, true)
 
 
+# Cumulative-only cropped path: preserve every density/identity row,
+# collecting only possible easting candidates for the exact panel checks.
+static func _review_cropped_panel_candidates_validated(points: Array) -> Dictionary:
+	if not _three_checks:
+		return _review_collect(points, true)
+	var in_office: Array[Dictionary] = []
+	var cloud_unique: Array[Dictionary] = []
+	var report := _review_panels(points, in_office, cloud_unique)
+	return {"density": report, "in_office": in_office, "cloud_unique": cloud_unique}
+
+
+const PANEL_WINDOW := Avenue.CHECK_PANEL_HALF_WIDTH_M
+const PANEL_FIRST_LOW := Avenue.CHECKS[0][0] - PANEL_WINDOW
+const PANEL_FIRST_HIGH := Avenue.CHECKS[0][0] + PANEL_WINDOW
+const PANEL_SECOND_LOW := Avenue.CHECKS[1][0] - PANEL_WINDOW
+const PANEL_SECOND_HIGH := Avenue.CHECKS[1][0] + PANEL_WINDOW
+const PANEL_THIRD_LOW := Avenue.CHECKS[2][0] - PANEL_WINDOW
+const PANEL_THIRD_HIGH := Avenue.CHECKS[2][0] + PANEL_WINDOW
+static var _three_checks := Avenue.CHECKS.size() == 3
+
+# A bounded distribution hint changes only which exact collection path is
+# faster. A cloud concentrated at the three checks does not need prefiltering.
+static func _prefer_panel_candidates(points: Array) -> bool:
+	if not _three_checks or points.size() < 128:
+		return false
+	var nearby := 0
+	for k in 16:
+		var i := mini(points.size() - 1, floori(float(k) * points.size() / 16.0))
+		var x: float = points[i].position_enu_m[0]
+		if (x >= PANEL_FIRST_LOW and x <= PANEL_FIRST_HIGH) \
+				or (x >= PANEL_SECOND_LOW and x <= PANEL_SECOND_HIGH) \
+				or (x >= PANEL_THIRD_LOW and x <= PANEL_THIRD_HIGH):
+			nearby += 1
+	return nearby < 12
+
+
 static func _review_collect(points: Array, cropped_validated: bool) -> Dictionary:
 	var in_office: Array[Dictionary] = []
 	var cloud_unique: Array[Dictionary] = []
@@ -104,6 +140,44 @@ static func _review(points: Array, in_office: Array[Dictionary],
 		var east := mini(EAST_CELLS - 1, floori((p[0] - Avenue.WEST) / CELL))
 		var north := mini(NORTH_CELLS - 1, floori((p[1] - Avenue.NORTH + Avenue.HALF_WIDTH) / CELL))
 		counts[east * NORTH_CELLS + north] += 1
+	return _density_report(counts, measured.size(), in_support)
+
+
+# The original public/fallback loop stays unchanged. This hot path is
+# admitted only with already validated and cropped rows from the cumulative review.
+static func _review_panels(points: Array, in_office: Array[Dictionary],
+		cloud_unique: Array[Dictionary]) -> Dictionary:
+	var counts := PackedInt32Array()
+	counts.resize(CELLS)
+	var ids: Dictionary[int, bool] = {}
+	var measured := {}
+	var in_support := 0
+	for row: Variant in points:
+		var p: Array = row.position_enu_m
+		in_support += 1
+		var easting: float = p[0]
+		var collect_row := ((easting >= PANEL_FIRST_LOW and easting <= PANEL_FIRST_HIGH) \
+			or (easting >= PANEL_SECOND_LOW and easting <= PANEL_SECOND_HIGH) \
+			or (easting >= PANEL_THIRD_LOW and easting <= PANEL_THIRD_HIGH))
+		if collect_row:
+			in_office.append(row)
+		var id := int(row.id)
+		if ids.has(id):
+			continue
+		ids[id] = true
+		var key: Variant = _measured_key(row.time_s, p, int(row.number))
+		if measured.has(key):
+			continue
+		measured[key] = true
+		if collect_row:
+			cloud_unique.append(row)
+		var east := mini(EAST_CELLS - 1, floori((easting - Avenue.WEST) / CELL))
+		var north := mini(NORTH_CELLS - 1, floori((p[1] - Avenue.NORTH + Avenue.HALF_WIDTH) / CELL))
+		counts[east * NORTH_CELLS + north] += 1
+	return _density_report(counts, measured.size(), in_support)
+
+
+static func _density_report(counts: PackedInt32Array, unique: int, in_support: int) -> Dictionary:
 	var occupied: Array = []
 	var gaps: Array[int] = []
 	var covered := 0
@@ -118,7 +192,6 @@ static func _review(points: Array, in_office: Array[Dictionary],
 			var start := floori(east * CELL / 25.0) * 25
 			if gaps.is_empty() or gaps.back() != start:
 				gaps.append(start)
-	var unique := measured.size()
 	var coverage := float(covered) / CELLS
 	var density := unique / AREA
 	return {"in_support": in_support, "unique": unique, "covered": covered, "useful_cells": CELLS,
