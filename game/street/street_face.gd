@@ -18,8 +18,8 @@ static var _samples: Array[Dictionary] = []
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22747
-const FACE_BANK_SHA256 := "a9147462805eb7eb1f2fbb9582bcd733c1b0dfd7c336584fb98ad355375deb75"
+const FACE_BANK_PACKED_SIZE := 22749
+const FACE_BANK_SHA256 := "b610466f41a862d713f4ed55c27169e8aff8cd9b0917bca01e60ef79efbb28ce"
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -125,10 +125,10 @@ static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
 
 
 static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true) -> Array:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface)
+	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge)
 	var points: PackedVector3Array = samples.points
 	var normals: PackedVector3Array = samples.normals
 	var pigments: PackedColorArray = samples.pigments
@@ -154,7 +154,7 @@ static func _painted_shell(jaw: float, nose: float, character: int, complexion: 
 
 
 static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true) -> Dictionary:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true) -> Dictionary:
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -180,7 +180,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 	# already used to build faces, so sample the whole grid first.
 	for row in rings.size():
 		for step in SEGMENTS:
-			points[row * SEGMENTS + step] = _point(rings[row], TAU * step / SEGMENTS, nose, character)
+			points[row * SEGMENTS + step] = _point(rings[row], TAU * step / SEGMENTS, nose, character, older_bridge)
 	for row in rings.size():
 		var next := mini(row + 1, rings.size() - 1) * SEGMENTS
 		var prev := maxi(row - 1, 0) * SEGMENTS
@@ -188,7 +188,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 			var idx := row * SEGMENTS + step
 			var angle := TAU * step / SEGMENTS
 			var p := points[idx]
-			var tangent := _point(rings[row], angle + 0.002, nose, character) - _point(rings[row], angle - 0.002, nose, character)
+			var tangent := _point(rings[row], angle + 0.002, nose, character, older_bridge) - _point(rings[row], angle - 0.002, nose, character, older_bridge)
 			var across := points[next + step] - points[prev + step]
 			if row == 0:
 				# Continue the jaw slope into the throat.
@@ -397,7 +397,7 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 	return skin_tone
 
 
-static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
+static func _point(ring: Vector4, angle: float, nose: float, character: int, older_bridge := true) -> Vector3:
 	var p := Vector3(ring.y * cos(angle), ring.x, ring.w + ring.z * sin(angle))
 	if is_equal_approx(ring.x, NECK_RIM.x):
 		# Raise the sides and nape without moving the point under the chin.
@@ -418,6 +418,13 @@ static func _point(ring: Vector4, angle: float, nose: float, character: int) -> 
 	var bridge_width := lerpf(0.017, 0.011, smoothstep(0.061, 0.107, p.y))
 	var nose_tip := 0.022 * nose * smoothstep(0.041, 0.057, p.y) * (1.0 - smoothstep(0.058, 0.119, p.y))
 	var nose_ridge := nose_tip * _soft_peak(p.x, 0.0, bridge_width)
+	if character == OLDER_RESIDENT and older_bridge:
+		# Give the older face a rounded nasal tip and wings. Taper
+		# in before the lower orbit; neither jaw nor mouth moves.
+		var vertical := smoothstep(0.049, 0.058, p.y) * (1.0 - smoothstep(0.071, 0.085, p.y))
+		var spread := lerpf(0.035, 0.017, smoothstep(0.058, 0.074, p.y))
+		var center := 1.0 - smoothstep(0.005, spread, absf(p.x))
+		nose_ridge += 0.0055 * vertical * center
 	var lips := 0.0033 * _soft_peak(p.x, 0.0, 0.023) * _soft_peak(p.y, 0.023, 0.012)
 	var lower_cheek := 0.0
 	if character == OLDER_RESIDENT:
