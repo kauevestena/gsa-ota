@@ -1744,6 +1744,10 @@ func _check_hist02_briefing(panel: VBoxContainer) -> bool:
 func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs: PackedStringArray, render: String) -> bool:
 	var result: Label = panel.get_node("ForecastResult")
 	var responses: Dictionary = preload("res://campaign/original_campaign_response_voices.json").data
+	var commissioners: Dictionary = preload("res://campaign/original_campaign_commissioners.json").data
+	if commissioners.version != "0.1.0" or commissioners.scope != "original_playable_city_commissioner_and_authored_speaker_reference_only" or commissioners.missions.size() != 11:
+		_fail("Original commissioner archive changed")
+		return false
 	if responses.version != "0.1.1" or responses.scope != "original_recording_cues_not_live_failure_or_variant_state" or responses.missions.size() != 11:
 		_fail("Original campaign response archive changed")
 		return false
@@ -1754,6 +1758,14 @@ func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs:
 		var response_pt := locale == "pt-BR"
 		for i in 11:
 			var response_row: Dictionary = responses.missions[i]
+			var client_row: Dictionary = commissioners.missions[i]
+			var client_names := {"city_hall": "Prefeitura" if response_pt else "City Hall", "university": "Universidade" if response_pt else "University"}
+			var speaker_names := {"dona_clara": "Dona Clara", "eng_arnaldo": "Engenheiro Arnaldo" if response_pt else "Engineer Arnaldo", "inspetora_bia": "Inspetora Bia" if response_pt else "Inspector Bia", "mestre_bastos": "Mestre Bastos"}
+			var expected_client := "university" if i in [2, 5, 6] else "city_hall"
+			if client_row.mission_id != response_row.mission_id or client_row.client_id != expected_client or client_row.proposal_speaker_id != client_row.delivery_speaker_id or client_row.preparation_speaker_id != "dona_clara" or client_row.technical_discovery_speaker_id != "eng_arnaldo" or client_row.correction_speaker_id != "inspetora_bia":
+				_fail("Authoritative client or authored speaker assignment changed")
+				return false
+			var client_title := ("Contratante: %s · Proposta/entrega: %s" if response_pt else "Client: %s · Proposal/delivery: %s") % [client_names[client_row.client_id], speaker_names[client_row.proposal_speaker_id]]
 			var response_names := ["Inspetora Bia" if response_pt else "Inspector Bia", "Engenheiro Arnaldo" if response_pt else "Engineer Arnaldo", "Dona Clara"]
 			var response_lines: Array[String] = []
 			var slug: String = response_row.mission_id.to_lower().replace("-", "_")
@@ -1769,6 +1781,7 @@ func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs:
 			if panel.get_node("Example").text != response_lines[0] \
 					or panel.get_node("Explanation").text != "%s\n\n%s" % [response_lines[1], response_lines[2]] \
 					or not panel.get_node("Note").text.contains("não é o estado atual" if response_pt else "not live mission status") \
+					or not panel.get_node("Note").text.begins_with(client_title+"\n") \
 					or not panel.get_node("Forecast").text.ends_with("(%d/11)" % (i+1)) \
 					or result.visible or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
 				_fail("Response preview order, scope, or save boundary changed")
@@ -1796,6 +1809,7 @@ func _check_mentor_response_archive(panel: Node, files: PackedStringArray, dirs:
 		return false
 	print("GSA_OTA_ORIGINAL_CAMPAIGN_RESPONSES_PASS 33 2")
 	print("GSA_OTA_ORIGINAL_CAMPAIGN_RECORDING_IDS_PASS 33")
+	print("GSA_OTA_ORIGINAL_CAMPAIGN_COMMISSIONERS_PASS 11 2")
 	return true
 
 

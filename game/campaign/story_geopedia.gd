@@ -247,6 +247,12 @@ const HIST03_SPEAKERS := {
 const MENTOR_TOPIC := 13
 const MENTOR_CATALOG = preload("res://campaign/campaign_mentor_voices.json")
 const RESPONSE_CATALOG = preload("res://campaign/original_campaign_response_voices.json")
+const COMMISSIONER_CATALOG = preload("res://campaign/original_campaign_commissioners.json")
+const COMMISSIONER_NAMES := {"city_hall": ["City Hall", "Prefeitura"], "university": ["University", "Universidade"]}
+const COMMISSIONER_SPEAKERS := {"dona_clara": ["Dona Clara", "Dona Clara"],
+	"eng_arnaldo": ["Engineer Arnaldo", "Engenheiro Arnaldo"],
+	"inspetora_bia": ["Inspector Bia", "Inspetora Bia"], "mestre_bastos": ["Mestre Bastos", "Mestre Bastos"]}
+
 const RESPONSE_TOGGLE := [["Original mission responses", "Back to campaign voices"], ["Respostas originais das missões", "Voltar às vozes da campanha"]]
 const RESPONSE_NEXT := ["Next mission", "Próxima missão"]
 const RESPONSE_NOTE := ["Original recording preview, not live mission status. No failure, Calm Route, reward or delivery is triggered.", "Prévia de gravação original, não é o estado atual. Não aciona reprovação, Rota Calma, recompensa nem entrega."]
@@ -695,6 +701,8 @@ func _present() -> void:
 	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == COVERAGE_TOPIC and _lidar_returns:
 		spacing = 5
+	if _topic == MENTOR_TOPIC and _mentor_responses:
+		spacing = 3 # Keep commissioner and speaker context inside the existing viewport.
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		spacing = 5
 	if _topic == RACK_TOPIC and _dmi_article:
@@ -1030,7 +1038,15 @@ func _present() -> void:
 		_panel.get_node("Note").text = LOCAL_RADIO_NOTES[_language][_local_radio_station] if _local_radio_open \
 			else ORLA.data.archive_note[NEWS_LANGUAGES[_language]]
 	if _topic == MENTOR_TOPIC:
-		_panel.get_node("Note").text = RESPONSE_NOTE[_language] if _mentor_responses else MENTOR_NOTE[_language]
+		if _mentor_responses:
+			var commissioner: Dictionary = COMMISSIONER_CATALOG.data.missions[_mentor_mission]
+			assert(commissioner.mission_id == RESPONSE_CATALOG.data.missions[_mentor_mission].mission_id)
+			var line: String = ["Client: %s · Proposal/delivery: %s", "Contratante: %s · Proposta/entrega: %s"][_language] % [
+				COMMISSIONER_NAMES[commissioner.client_id][_language],
+				COMMISSIONER_SPEAKERS[commissioner.proposal_speaker_id][_language]]
+			_panel.get_node("Note").text = "%s\n%s" % [line, RESPONSE_NOTE[_language]]
+		else:
+			_panel.get_node("Note").text = MENTOR_NOTE[_language]
 	if _topic == TIMING_TOPIC and _drift_article:
 		_panel.get_node("Note").text = NAV_MAP_NOTE[_language] if _navigation_map_article else DRIFT_NOTE[_language]
 		if _navigation_start_article:
