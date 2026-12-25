@@ -480,12 +480,12 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 	# Shift only the ends that form the compact's shared B-post. Keep the
 	# front/aft terminals, roof outline, glass treatment and original long
 	# door cut. Vary only its longitudinal registration along its height.
-	if compact_post_end < 0:
+	if compact_post_end == -1:
 		a = _compact_post_point(a)
 		d = _compact_post_point(d)
 		lower_a = _compact_post_point(lower_a)
 		upper_a = _compact_post_point(upper_a)
-	elif compact_post_end > 0:
+	elif compact_post_end == 1:
 		b = _compact_post_point(b)
 		c = _compact_post_point(c)
 		lower_b = _compact_post_point(lower_b)
@@ -508,8 +508,8 @@ func _window(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
 		_sedan_front_glass_rim(a, b, c, d, lower_a, lower_b, upper_a, upper_b, outward, rim_paint)
 	else:
 		_quad(a, b, lower_b, lower_a, TRIM, outward)
-		# The compact's shared center pillar is satin black. Its outer
-		# pillars and glass opening keep their original paint and shape.
+		# The shared center pillar is satin black on the compact and sedan.
+		# Only the compact also moves its longitudinal registration.
 		var post_base := _paint if compact_post_end != 0 else rim_paint
 		var post_tone := Color("#414641").lerp(post_base, 0.17)
 		_quad(a, lower_a, upper_a, d, post_tone if compact_post_end < 0 else rim_paint, outward)

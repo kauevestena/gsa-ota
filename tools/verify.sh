@@ -704,7 +704,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 771304 62029' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 771752 62486' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -818,6 +818,8 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/fleet-source-ban
 fi
 run sedan-rear-seal.log "$godot" --headless --path "$root/game" --script res://tests/sedan_rear_seal_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_REAR_SEAL_SCOPE_PASS 2' "$evidence/sedan-rear-seal.log"
+run sedan-b-post.log "$godot" --headless --path "$root/game" --script res://tests/sedan_b_post_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_SEDAN_B_POST_SCOPE_PASS 2' "$evidence/sedan-b-post.log"
 run fleet-surface-cache.log "$godot" --headless --path "$root/game" --script res://tests/fleet_surface_cache_smoke.gd
 grep -Fxq GSA_OTA_EXACT_FLEET_SURFACE_CACHE_PASS "$evidence/fleet-surface-cache.log"
 run delivery-indicator.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/delivery_indicator_smoke.gd

@@ -1,6 +1,7 @@
 extends "res://street/street_vehicle_procedural.gd"
 ## Authored fleet geometry for explicit builds and bank misses.
 var cargo_panel_patination := true
+var sedan_slim_posts := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -508,8 +509,9 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			var second := Glass.Pane.SIDE_REAR if edge == 1 else Glass.Pane.SIDE_FRONT
 			# Only the compact's shared center post narrows. The end posts
 			# and all roof/sill markers stay at their original vertices.
-			var split_first := Vector2(0.08, 0.046) if hatch else Vector2(-1.0, -1.0)
-			var split_second := Vector2(0.043, 0.09) if hatch else Vector2(-1.0, -1.0)
+			var slim_sedan := not hatch and sedan_slim_posts
+			var split_first := Vector2(0.08, 0.046) if hatch else (Vector2(0.08,0.038) if slim_sedan else Vector2(-1.0,-1.0))
+			var split_second := Vector2(0.043, 0.09) if hatch else (Vector2(0.038,0.09) if slim_sedan else Vector2(-1.0,-1.0))
 			var mid := a.lerp(b, split)
 			if hatch:
 				# Leave the original B post and front door joint in place.
@@ -523,9 +525,9 @@ func _greenhouse(hatch: bool, wagon: bool, parked_wagon := false) -> void:
 			var first_frame := rear_passenger_seal if first == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
 			var second_frame := rear_passenger_seal if second == Glass.Pane.SIDE_REAR else Color.TRANSPARENT
 			_window(a, mid, d.lerp(c, split), d, outward, 0.08, first, edge == 3, split_first,
-				-1 if hatch and edge == 3 else 0, first_frame, 1 if hatch else 0)
+				-1 if hatch and edge == 3 else 0, first_frame, 1 if hatch else (2 if slim_sedan else 0))
 			_window(mid, b, c, d.lerp(c, split), outward, 0.09, second, edge == 3, split_second,
-				1 if hatch and edge == 1 else 0, second_frame, -1 if hatch else 0)
+				1 if hatch and edge == 1 else 0, second_frame, -1 if hatch else (-2 if slim_sedan else 0))
 		else:
 			# Seat the sedan's raked backlight in a charcoal rubber seal.
 			# Keep the deck outline, glass shape and its baked pane treatment.
