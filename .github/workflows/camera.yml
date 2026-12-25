@@ -2825,6 +2825,15 @@ jobs:
           persist-credentials: false
       - name: Match the original Blooper Album fixture byte for byte
         run: cmp game/campaign/blooper_album_cases.json shared-blooper-album/fixtures/blooper-album/0.1.0/cases.json
+      - uses: actions/checkout@v4
+        with:
+          repository: kauevestena/gsa-spec
+          ref: 14d5fa8e2636acf49d6b7d91d1908e222065cddb
+          path: shared-selected-privacy
+          sparse-checkout: fixtures/hist-01-selected-privacy
+          persist-credentials: false
+      - name: Match the shared selected-photo privacy reference
+        run: cmp game/campaign/hist_01_selected_privacy_reference.json shared-selected-privacy/fixtures/hist-01-selected-privacy/0.1.0/cases.json
       - name: Verify Godot, street controls and MMS fixtures
         run: bash tools/verify.sh shared-spec
       - uses: actions/checkout@v4
@@ -3708,6 +3717,27 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST10_ORIGINAL_LOCAL_BRIEF_PASS 2' evidence/works-brief-render.log
           test -s "$GSA_OTA_WORKS_BRIEFING_REVIEW/works-brief-en.png"
           test -s "$GSA_OTA_WORKS_BRIEFING_REVIEW/works-brief-pt.png"
+      - name: Render selected-photo privacy examples in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_GEOPEDIA_SCREEN="$PWD/evidence"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_GEOPEDIA_SCREEN"
+          timeout 70s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/story_geopedia_smoke.gd \
+            -- "$PWD/shared-spec/fixtures/hist-01-image-coverage/0.1.0" --selected-privacy-only \
+            2>&1 | tee evidence/selected-privacy-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/selected-privacy-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SELECTED_PRIVACY_LESSON_PASS 2' evidence/selected-privacy-render.log
+          test -s evidence/selected-privacy-en-US.png
+          test -s evidence/selected-privacy-pt-BR.png
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

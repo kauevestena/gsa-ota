@@ -224,6 +224,8 @@ const EXPOSURE_NOTE := [
 ]
 const PRIVACY_TOPIC := 20
 const PRIVACY_ARCHIVE = preload("res://campaign/geopedia_privacy.json")
+const PRIVACY_SELECTION = preload("res://campaign/hist_01_selected_privacy_reference.json")
+const PRIVACY_REVIEW = preload("res://science/hist_01_selected_privacy_reference.gd")
 const PRIVACY_NOTE := [
 	"Example: a fictional 3×2 thumbnail. Only (1,0) and (1,1), counted from zero, are darkened. The raw capture stays unchanged.",
 	"Exemplo: uma miniatura fictícia 3×2. Só (1,0) e (1,1), contados a partir de zero, são escurecidos. O registro bruto não muda.",
@@ -1053,7 +1055,7 @@ func _present() -> void:
 	if _topic == LEVER_ARM_TOPIC:
 		_panel.get_node("Note").text = LEVER_ARM_NOTE[_language] % TEST_TRACK_CUE.data.cue.text[NEWS_LANGUAGES[_language]]
 	if _topic == PRIVACY_TOPIC:
-		_panel.get_node("Note").text = PRIVACY_NOTE[_language]
+		_panel.get_node("Note").text = PRIVACY_NOTE[_language] + "\n" + PRIVACY_REVIEW.lesson(PRIVACY_SELECTION.data, _language == 1)
 	if _topic == ORLA_TOPIC:
 		_panel.get_node("Note").text = LOCAL_RADIO_NOTES[_language][_local_radio_station] if _local_radio_open \
 			else ORLA.data.archive_note[NEWS_LANGUAGES[_language]]

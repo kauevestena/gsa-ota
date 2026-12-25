@@ -26,6 +26,7 @@ var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_a
 var _imu_archive_only := "--imu-archive-only" in OS.get_cmdline_user_args()
 var _rmse_archive_only := "--rmse-archive-only" in OS.get_cmdline_user_args()
 var _mentor_response_only := "--mentor-response-only" in OS.get_cmdline_user_args()
+var _selected_privacy_only := "--selected-privacy-only" in OS.get_cmdline_user_args()
 
 
 func _check_activity_archive(panel: Node, is_field: bool, files: PackedStringArray, dirs: PackedStringArray) -> bool:
@@ -304,6 +305,8 @@ func _run() -> void:
 		args.remove_at(args.find("--rmse-archive-only"))
 	if _mentor_response_only:
 		args.remove_at(args.find("--mentor-response-only"))
+	if _selected_privacy_only:
+		args.remove_at(args.find("--selected-privacy-only"))
 	if args.size() != 1:
 		_fail("Pass the unchanged shared HIST-01 image coverage fixture directory")
 		return
@@ -332,6 +335,41 @@ func _run() -> void:
 	if not panel.get_node("Back").has_focus() or not await _check(panel, "São Datum Local Frame & Map Projections",
 			"[0.0, 0.0, 12.5]", "[100.0, 200.0, 12.5]"):
 		_fail("Missing local teaching offsets or Back focus")
+		return
+	# Bounded read-only route from Title and Story, in either package or source.
+	if _selected_privacy_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 20:
+			await _key(KEY_ENTER)
+		var article: Dictionary = preload("res://campaign/geopedia_privacy.json").data.article
+		for locale: String in ["en-US", "pt-BR"]:
+			if not await _check(panel, article.title[locale], article.example[locale],
+					article.unit_effect[locale], article.model_limit[locale], "", false):
+				return
+			var note: Label = panel.get_node("Note")
+			if not note.text.contains("20/26") or note.text.count("20/20") != 2 or not note.text.contains("0/26") \
+					or not root.get_visible_rect().grow(-8).encloses(note.get_global_rect()):
+				_fail("Selected privacy lesson is missing its examples or does not fit")
+				return
+			var capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+			if not capture.is_empty():
+				if DisplayServer.get_name() == "headless":
+					_fail("Native privacy screenshots need a renderer")
+					return
+				await RenderingServer.frame_post_draw
+				if root.get_texture().get_image().save_png(capture.path_join("selected-privacy-" + locale + ".png")) != OK:
+					_fail("Could not save the selected privacy reference")
+					return
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+		await _key(KEY_ESCAPE)
+		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			_fail("Selected privacy lesson changed a save")
+			return
+		print("GSA_OTA_SELECTED_PRIVACY_LESSON_PASS 2")
+		quit()
 		return
 	if _lidar_material_only:
 		if not await _focus_by_keyboard("Next"):
@@ -518,6 +556,10 @@ func _run() -> void:
 				row.unit_effect[locale], row.model_limit[locale], "", false):
 			return
 		var note: String = panel.get_node("Note").text
+		if not note.contains("20/26") or note.count("20/20") != 2 or not note.contains("0/26") \
+				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("Note").get_global_rect()):
+			_fail("Missing selected privacy examples or text does not fit")
+			return
 		if panel.get_node("Heading").text != "Geopédia · 21/27" or not note.contains("%d×%d" % [demo.width_px, demo.height_px]) \
 				or demo.raw_source_changes != 0 or files != DirAccess.get_files_at("user://") \
 				or dirs != DirAccess.get_directories_at("user://") or panel.get_node("Forecast").visible \

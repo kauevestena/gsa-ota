@@ -6,6 +6,9 @@ The original 2001 PlayStation 2 release of GTA III is the primary reference for 
 
 The original projection-card claim and Geopédia recovery rules have a [shared prepared fixture](https://github.com/kauevestena/gsa-spec/blob/b5646714c0afbfa241f876b4a36e8feec60708fd/specs/projection-card-unlocks.md). The Story catalog remains read-only; the engine applies these rules only in conformance tests until live pickups and persistence are independently validated.
 
+The Geopédia privacy article includes the prepared shared selected-record examples (Spec #275): 20/26 usable with an unmasked rejected photo, explicitly pruned 20/20, unmasked retained 20/20, and all-rejected 0/26. The educational reference checks exactly the shared metadata fixture in both languages; it does not review real pixels, authorize masks or certify an Office delivery.
+
+
 The [original Gimbalina recovery fixture](https://github.com/kauevestena/gsa-spec/blob/ae459228f2c90344ae68d5d858d4612293832c7d/specs/gimbalina-recovery.md) checks 21 prepared stress, corn, safe retreat, and Office recovery cases. It does not change live Scout behavior, Park Sprint, inventory, or camera motion.
 
 The [original Blooper Album fixture](https://github.com/kauevestena/gsa-spec/blob/33e3fdad2a1bc8e9ef3c85b55e04f721f4246d74/specs/blooper-album.md) compares eleven prepared membership and replacement cases. It uses only IDs of already-masked thumbnails and does not capture, save or export images.
