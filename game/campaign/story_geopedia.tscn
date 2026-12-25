@@ -103,6 +103,12 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Read trajectory drift article"
 
+[node name="ChapterRecording" type="Button" parent="Center/Content"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Original chapter recordings"
+
 [node name="RigOverlapDiagnostic" type="Button" parent="Center/Content"]
 visible = false
 layout_mode = 2
