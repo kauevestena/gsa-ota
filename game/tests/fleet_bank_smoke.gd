@@ -398,9 +398,15 @@ func _taxi_additions_only(ordinary: Array, taxi: Array) -> bool:
 		for j in 3:
 			var k := indices[i+j]
 			var p := coordinates[k]
-			if (0 if p.x < 0.0 else 1) != side or absf(p.x) < 0.860 or absf(p.x) > 0.882 \
+			# Check the mark's exact position and normal on the newly pressed
+			# lower door, not the former approximate x range. The checker
+			# must still hug the shell by the original two-millimetre offset.
+			var width := lerpf(0.875, 0.878, inverse_lerp(-0.88, 1.34, p.z))
+			var expected_x := lerpf(width - 0.080, width, inverse_lerp(-0.343, 0.11, p.y)) + 0.002
+			var expected_normal := Vector3(-1.0 if side == 0 else 1.0, -0.080 / 0.453, -0.003 / 2.22).normalized()
+			if (0 if p.x < 0.0 else 1) != side or absf(absf(p.x) - expected_x) > 0.00002 \
 					or p.y < 0.011 or p.y > 0.099 or p.z < -0.621 or p.z > 0.676 \
-					or normals[k].x * (-1.0 if side == 0 else 1.0) < 0.985 or paint[k].to_html(false) != "564838" \
+					or normals[k].distance_to(expected_normal) > 0.0001 or paint[k].to_html(false) != "564838" \
 					or paint[k].a != 1.0 or tags[k] != Vector2.RIGHT or uv[k] != Art.Glass.SOLID_UV:
 				return false
 		sides[side] += 1
