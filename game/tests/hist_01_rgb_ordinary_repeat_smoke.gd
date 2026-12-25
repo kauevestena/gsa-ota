@@ -81,4 +81,52 @@ func _run() -> void:
 						assert(_reference(broken).is_empty() and Readout.measure(broken).is_empty(), "Accepted nonopaque word")
 						checked+=1
 	print("GSA_OTA_HIST01_RGB_ORDINARY_REPEAT_PASS ",checked)
+	_extrema_cases()
 	quit()
+
+
+func _extrema_cases() -> void:
+	var dims := Vector2i(257, 257)
+	var count := dims.x * dims.y  # An odd number of pixels crosses the worker boundary.
+	var pixels := PackedByteArray()
+	pixels.resize(count * 3)
+	for i in count:
+		for c in 3:
+			pixels[3*i+c] = 1 + (i * (7+2*c) + c*19) % 254
+	# Aligned witnesses in the first half; the other half has neither.
+	for pattern in 5:
+		var data := pixels.duplicate()
+		match pattern:
+			0:
+				for c in 3:
+					data[3*37+c] = 0
+					data[3*41+c] = 255
+					data[3*33027+c] = 255
+			1:
+				# Unaligned triplets cross a pixel boundary, no black/white pixel.
+				for c in 3:
+					data[3*37+1+c] = 0
+					data[3*41+2+c] = 255
+			2:
+				# Real extremes beyond the bounded first probe; fall back exactly.
+				for c in 3:
+					data[3*20000+c] = 0
+					data[3*20001+c] = 255
+			3:
+				for c in 3:
+					data[3*37+c] = 0
+				# One saturated channel alone is not a white triplet.
+				data[3*41] = 255
+			4:
+				for c in 3:
+					data[3*41+c] = 255
+				data[3*37] = 0
+		assert(Readout._has_triplet(data,0) == (pattern in [0,3]))
+		assert(Readout._has_triplet(data,255) == (pattern in [0,4]))
+		assert(not Readout._rgb_repeat_probe(data,0,count/2))
+		assert(not Readout._rgb_repeat_probe(data,count/2,count))
+		var image := Image.create_from_data(dims.x,dims.y,false,Image.FORMAT_RGB8,data)
+		var expected := _reference(image)
+		assert(Readout.measure(image) == expected)
+		assert(image.get_data() == data)
+	print("GSA_OTA_HIST01_RGB_WITNESSED_EXTREMA_PASS 5")
