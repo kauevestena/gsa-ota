@@ -12,6 +12,11 @@ const WING := Color("#647467")
 static var _van_samples: Array = []
 
 
+# The parked commercial van gets the same rounded wheel profile as traffic.
+func _delivery_round_wheels() -> bool:
+	return true
+
+
 func make_van() -> StaticBody3D:
 	if _van_samples.is_empty():
 		_paint = COACH_PAINT

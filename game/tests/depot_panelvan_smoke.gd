@@ -102,9 +102,9 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 810 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 874 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van must keep its envelope and keep the original 802 faces plus eight hinge faces")
+		return _reject("Parked van must keep its envelope and keep the original 802 faces plus eight hinge faces and 64 wheel faces")
 	if not _verify_utility_mirrors(arrays):
 		return false
 	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
@@ -335,8 +335,8 @@ func _verify_utility_rims(arrays: Array) -> bool:
 	if faces.size() != 4:
 		return _reject("All four fixed depot wheels need the utility finish")
 	for count: int in faces.values():
-		if count != 10:
-			return _reject("A steel rim must use its original ten triangles")
+		if count != 12:
+			return _reject("A steel rim must use its twelve triangles")
 	print("GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS")
 	return true
 
