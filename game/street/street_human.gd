@@ -112,8 +112,8 @@ static var _face_strokes: Array[Dictionary] = []
 # Keep exact bind surfaces only; per-actor mesh and pose state are still fresh.
 const BROW_STROKE_BANK_PATH := "res://street/brow_strokes.zst"
 const BROW_STROKE_BANK_RAW_SIZE := 202872
-const BROW_STROKE_BANK_PACKED_SIZE := 25801
-const BROW_STROKE_BANK_SHA256 := "ebcb1a4f0a66e90880d77ec18c6ec61f5fa80d6a5ce6cbebbd411e0d90dfc005"
+const BROW_STROKE_BANK_PACKED_SIZE := 25809
+const BROW_STROKE_BANK_SHA256 := "862a55465a023e037a81c6b17c74c825435f953cceb6e78f447da01200a77c71"
 static var _brow_bank_checked := false
 static var _brow_stroke_bank: Array = []
 # Retain the fitted bind surfaces, never a skeleton or a rendered pose.
@@ -138,8 +138,8 @@ static var _iris_samples: Dictionary = {}
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
 const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
 const EYE_BANK_RAW_SIZE := 206068
-const EYE_BANK_SIZE := 29942
-const EYE_BANK_SHA := "0672fff48018cb847ff15f3d0aa138a1789caab4ace8f7222442da8bf28ce920"
+const EYE_BANK_SIZE := 29955
+const EYE_BANK_SHA := "52d8f35bf9c92ba7559a0eb44b1740ed09b3cbdcf98c280bc2363efcd5ab7ca9"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12

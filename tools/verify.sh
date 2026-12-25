@@ -533,7 +533,7 @@ run silver-crown-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_SILVER_CROWN_FRAMING_PASS 2' "$evidence/silver-crown-scope.log"
 run eye-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_eye_samples.gd" -- "$runtime/eye_samples.zst"
-grep -Fxq 'EYE_BANK 206068 29942' "$evidence/eye-bank.log"
+grep -Fxq 'EYE_BANK 206068 29955' "$evidence/eye-bank.log"
 cmp "$root/game/street/eye_samples.zst" "$runtime/eye_samples.zst"
 run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/eye_bank_smoke.gd
 grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
@@ -562,7 +562,7 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/lip-pose-bank.lo
 fi
 run brow-stroke-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_brow_strokes.gd" -- "$runtime/brow_strokes.zst"
-grep -Fxq 'GSA_OTA_BROW_STROKE_BANK_GENERATED 6 202872 25801' "$evidence/brow-stroke-bank.log"
+grep -Fxq 'GSA_OTA_BROW_STROKE_BANK_GENERATED 6 202872 25809' "$evidence/brow-stroke-bank.log"
 cmp "$root/game/street/brow_strokes.zst" "$runtime/brow_strokes.zst"
 run arm-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_arm_samples.gd" -- "$runtime/arm_samples.zst"
@@ -650,6 +650,10 @@ grep -Fxq 'GSA_OTA_TIGHT_CURLS_FRAMING_PASS 2' "$evidence/tight-curls-scope.log"
 run older-brow-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_brow_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_OLDER_BROW_SCOPE_PASS 28' "$evidence/older-brow-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_BROW_FRAMING_PASS 2' "$evidence/older-brow-scope.log"
+run older-bridge-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_bridge_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_OLDER_BRIDGE_POSES_EXACT' "$evidence/older-bridge-scope.log"
+grep -Fxq 'GSA_OTA_OLDER_BRIDGE_SCOPE_PASS 4 10' "$evidence/older-bridge-scope.log"
+grep -Fxq 'GSA_OTA_OLDER_BRIDGE_FRAMING_PASS 2' "$evidence/older-bridge-scope.log"
 run surveyor-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/surveyor_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_SCOPE_PASS 31' "$evidence/surveyor-midface-scope.log"
 grep -Fxq 'GSA_OTA_SURVEYOR_MIDFACE_FRAMING_PASS 2' "$evidence/surveyor-midface-scope.log"
