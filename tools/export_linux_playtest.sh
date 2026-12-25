@@ -57,8 +57,8 @@ Choose Explore the Depot Quarter. Use WASD to jog or drive; hold Shift to walk. 
 to enter or exit the survey car at a stop, Space to brake, and Esc to return. Hold R to look behind the
 car. In the car, F starts or resumes the survey, C captures, Q checks quality, and
 Enter delivers. Press J to cycle the three original local radio stations or Radio Off;
-[ and ] adjust music volume. Radio is silent unless appropriately licensed Ogg Vorbis
-recordings are supplied locally; no music is included. See the repository README for filenames.
+[ and ] adjust music volume. Three original instrumental tracks are bundled. Appropriately licensed local Ogg Vorbis
+recordings may override them; invalid or missing selections are silent. See the README.
 
 Choose Gimbalina’s Park Sprint for a separate bicycle practice.
 W/S pedal or reverse, A/D steer, Space brakes, R retries, and Esc returns to Title.
@@ -78,7 +78,7 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq GSA_OTA_TITLE_READY "$work/title.log"
     grep -Fxq 'GSA_OTA_PACKAGED_VIADUCT_LESSON_PASS 3' "$work/title.log"
     grep -Fxq GSA_OTA_PACKAGED_VIADUCT_GRID_PASS "$work/title.log"
-    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank --verify-parked-geometry-bank --verify-vehicle-atlas-lazy \
+    timeout 20s ./gsa-ota.x86_64 --headless -- --boot-street-smoke --verify-torso-bank --verify-headwear-bank --verify-grain-bank --verify-parked-geometry-bank --verify-vehicle-atlas-lazy --verify-radio-pack \
         2>&1 | tee "$work/street.log"
     grep -Fxq GSA_OTA_STREET_READY "$work/street.log"
     grep -Fxq 'GSA_OTA_TORSO_BANK_ACTIVE 6' "$work/street.log"
@@ -87,6 +87,7 @@ tar -xzf "$work/gsa-ota-linux-x86_64.tar.gz" -C "$work/review"
     grep -Fxq 'GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15' "$work/street.log"
     grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_BANK_LAZY_PASS 2' "$work/street.log"
     grep -Fxq 'GSA_OTA_VEHICLE_ATLAS_PACKAGED_LAZY_PASS' "$work/street.log"
+    grep -Fxq 'GSA_OTA_PACKAGED_RADIO_ASSETS_PASS 3' "$work/street.log"
     # Measure a cold keyboard entry in a standalone native run without
     # enabling bank probes (their explicit regeneration would skew timing).
     timeout 20s ./gsa-ota.x86_64 --headless --fixed-fps 60 --resolution 960x540 -- --boot-street-smoke --measure-street-entry \

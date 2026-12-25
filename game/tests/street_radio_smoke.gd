@@ -1,6 +1,6 @@
 extends "res://tests/drive_loop_smoke.gd"
-## Exercise the actual Depot title/boarding input path, without creating
-## or distributing any audio. The runtime uses an isolated user directory.
+## Exercise actual Depot title/boarding input, packaged music and user overrides.
+## The runtime uses an isolated user directory; no human listening claim.
 
 
 func _tap(code: Key) -> void:
@@ -49,11 +49,22 @@ func _run() -> void:
 		_fail("Normal F survey input not accepted")
 		return
 	var saved := FileAccess.get_file_as_bytes(slot)
-	for expected: String in ["radio.station.geodesia", "radio.station.multicaminho", "radio.station.onda"]:
+	var keys := ["radio.station.geodesia", "radio.station.multicaminho", "radio.station.onda"]
+	var durations := [71.111111, 0.0, 89.302313]
+	for index in keys.size():
 		await _tap(KEY_J)
-		if radio.station_key() != expected or radio._player.playing or radio._player.stream != null or not radio._notice.visible:
-			_fail("Station order or missing/malformed fallback failed")
-			return
+		if radio.station_key() != keys[index] or not radio._notice.visible:
+			return _fail("Station order changed")
+		if index == 1:
+			if radio._player.playing or radio._player.stream != null:
+				return _fail("An invalid user override silently substituted packaged music")
+		elif not radio._player.playing or radio._player.stream == null \
+				or absf(radio._player.stream.get_length()-durations[index]) > 0.05:
+			return _fail("Packaged station did not decode and play")
+	# Missing override is not itself an audio recording; reject directly.
+	if radio._local_track(path + "missing.ogg") != null:
+		return _fail("Missing override decoded")
+
 	var echo := InputEventKey.new()
 	echo.keycode = KEY_J
 	echo.physical_keycode = KEY_J
@@ -79,7 +90,16 @@ func _run() -> void:
 	if radio.music_volume != 100:
 		_fail("Music volume did not clamp at 100")
 		return
+	# Distinct valid override: a local copy of Carrier Wave intentionally
+	# replaces the Geodesy station for this disposable test.
+	var override := FileAccess.open(path + "geodesia.ogg", FileAccess.WRITE)
+	var source := FileAccess.get_file_as_bytes("res://radio/onda.ogg")
+	if override == null or source.is_empty() or not override.store_buffer(source):
+		return _fail("Cannot stage a valid local override")
+	override.close()
 	await _tap(KEY_J)
+	if not radio._player.playing or absf(radio._player.stream.get_length()-89.302313)>0.05:
+		return _fail("Valid user override did not take precedence")
 	await _tap(KEY_E)
 	for frame in 150:
 		await physics_frame
@@ -94,6 +114,8 @@ func _run() -> void:
 	_key(KEY_ESCAPE, false)
 	DirAccess.remove_absolute(slot)
 	DirAccess.remove_absolute(path + "multicaminho.ogg")
+	DirAccess.remove_absolute(path + "geodesia.ogg")
 	DirAccess.remove_absolute(path)
+	print("GSA_OTA_STREET_RADIO_PACK_SELECTION_PASS 3")
 	print("GSA_OTA_STREET_RADIO_PASS")
 	quit()

@@ -42,6 +42,9 @@ grep -Fxq 'GSA_OTA_LATER_PANEL_EXACT_PASS 6' "$evidence/survey-later-panels.log"
 
 run street-radio.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_radio_smoke.gd
 grep -Fxq GSA_OTA_STREET_RADIO_PASS "$evidence/street-radio.log"
+grep -Fxq 'GSA_OTA_STREET_RADIO_PACK_SELECTION_PASS 3' "$evidence/street-radio.log"
+run radio-assets.log "$python" "$root/tools/check_radio_pack.py" "$root/game"
+grep -Fxq 'GSA_OTA_RADIO_FILE_MANIFEST_PASS 3' "$evidence/radio-assets.log"
 
 run story-briefing.log "$godot" --headless --audio-driver Dummy --path "$root/game" --script res://tests/story_briefing_smoke.gd
 grep -Fxq GSA_OTA_STORY_BRIEFING_PASS "$evidence/story-briefing.log"
