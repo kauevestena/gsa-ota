@@ -1306,7 +1306,9 @@ func _pace_reachable_release(side: int, nominal: Transform3D, target: Transform3
 	var hi := 1.0
 	for iteration in 8:
 		var mid := (lo + hi) * 0.5
-		var candidate := _planted_shoes[side].interpolate_with(nominal, mid)
+		# Reach depends only on the interpolated ankle origin. Keep the
+		# full basis interpolation for the returned pose, not every probe.
+		var candidate := Transform3D(Basis.IDENTITY, _planted_shoes[side].origin.lerp(nominal.origin, mid))
 		if _avatar.jog_support_drop(side, candidate) > budget:
 			lo = mid
 		else:
