@@ -44,7 +44,7 @@ func run() -> void:
 			stock_cabin.set_pixel(x,y,Glass._color(Glass.Pane.FRONT,(Vector2(x,y)+Vector2(.5,.5))/32.0,true,false,false,false))
 	stock_cabin.generate_mipmaps()
 	var new_atlas:=Glass.atlas().get_image()
-	var new_cabin:=Glass.front_cabin().get_image()
+	var new_cabin: Image=Glass._atlas_painter().front_cabin_image(false)
 	if not scope(stock_atlas,new_atlas,48) or not scope(stock_cabin,new_cabin,46):
 		return fail("Driver volume changed beyond its front pane")
 	if sha(Glass.empty_cabin_atlas().get_image().get_data())!="38ab247895720bac9cf1942e8e0e39457cca5486929c1a7dfa2a54bee467fde0" or sha(Glass.parked_panelvan_atlas().get_image().get_data())!="18979af715f65468665ded10984fd48975084ca37021f9c300b1b30cc4c0d252":
@@ -63,6 +63,9 @@ func run() -> void:
 	print("GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46")
 	if not _census and DisplayServer.get_name()=="headless": return fail("Native renderer required")
 	var stock_texture:=ImageTexture.create_from_image(stock_atlas)
+	stock_cabin.clear_mipmaps()
+	Glass._atlas_painter().paint_rearview_mirror(stock_cabin)
+	stock_cabin.generate_mipmaps()
 	var stock_front:=ImageTexture.create_from_image(stock_cabin)
 	change_scene_to_file("res://Title.tscn");await scene_changed
 	key(KEY_ENTER,true);await process_frame;key(KEY_ENTER,false);await scene_changed
