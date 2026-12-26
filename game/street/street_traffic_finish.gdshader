@@ -155,6 +155,22 @@ void fragment() {
 		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.48, 0.36, 0.25) : vec3(0.196, 0.107, 0.049);
 		surface_color = mix(surface_color, copper, trace * outer * inset * readable * 0.56);
 	}
+	// The notchback rear seat ends in a shallow carpeted parcel shelf
+	// behind the existing rear headrests. The lower edge is a cabin
+	// shading cue only; glass silhouette, rear-view heater and geometry stay.
+	if (!cargo_live_role && abs(1.375 - cargo_original.w) < 0.004) { // sedan parcel shelf
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float across = abs(pane.x - 0.5);
+		float side_fade = 1.0 - smoothstep(0.38, 0.49, across);
+		float shelf_edge = 0.865 - 0.04 * across;
+		float shelf = smoothstep(shelf_edge - 0.016, shelf_edge + 0.028, pane.y) * side_fade;
+		float rim = (1.0 - smoothstep(0.015, 0.048, abs(pane.y - shelf_edge))) * side_fade;
+		float readable = 1.0 - smoothstep(0.025, 0.095, fwidth(pane.y));
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.23, 0.25, 0.23) : vec3(0.043, 0.051, 0.043);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.38, 0.39, 0.35) : vec3(0.119, 0.126, 0.100);
+		surface_color = mix(surface_color, textile, shelf * readable * 0.75);
+		surface_color = mix(surface_color, binding, rim * readable * 0.62);
+	}
 	// Five fine horizontal heater traces on the raked sedan backlight.
 	// Fade them before they alias at ordinary traffic distance.
 	if (!cargo_live_role && abs(cargo_original.w - 1.375) < 0.004) {
