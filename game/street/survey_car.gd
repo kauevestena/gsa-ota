@@ -1,6 +1,7 @@
 extends CharacterBody3D
 
 const CameraClearance = preload("res://street/camera_clearance.gd")
+var _camera_clearance := CameraClearance.new()
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
 const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
@@ -1006,7 +1007,7 @@ func _update_camera(delta: float) -> void:
 	var eased := desired
 	if viewing_rear == _viewing_rear:
 		eased = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
-	var candidate := CameraClearance.resolve(
+	var candidate := _camera_clearance.resolve(
 		get_world_3d().direct_space_state, focus, desired, eased, get_rid(), 0.24)
 	var look_ahead := 1.8 * camera_side if candidate.is_equal_approx(eased) else 0.0
 	_viewing_rear = viewing_rear

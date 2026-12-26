@@ -594,14 +594,22 @@ func _verify_delivery_door_hinges() -> bool:
 	var colors: PackedColorArray = data[Mesh.ARRAY_COLOR]
 	var indices: PackedInt32Array = data[Mesh.ARRAY_INDEX]
 	var groups := [0, 0, 0, 0]
-	var tones := [Color("#404943"), Color("#535c54"), Color("#8a8b76")]
+	# The hinge plates and raised pins share the authored two-tone metal palette.
+	var tones := [Color("#303833"), Color("#39423a"), Color("#697063"), Color("#555f51"),
+		Color("#626c61"), Color("#5c655c"), Color("#b1b29b"), Color("#9ba18a")]
 	for i in range(0, indices.size(), 3):
 		var center := Vector3.ZERO
 		for j in 3:
 			center += points[indices[i + j]] / 3.0
 		if center.z <= 1.719 or center.z >= 1.80 or absf(center.x) <= 0.46:
 			continue
-		if not (center.y > 0.32 and center.y < 0.40 or center.y > 0.69 and center.y < 0.76):
+		# Keep the same four compact hinge envelopes, separating the
+		# new metal palette from similarly shaded neighboring cargo trim.
+		var lower := absf(center.x) > 0.473 and absf(center.x) < 0.581 \
+			and center.y > 0.331 and center.y < 0.381 and center.z > 1.768 and center.z < 1.781
+		var upper := absf(center.x) > 0.584 and absf(center.x) < 0.689 \
+			and center.y > 0.700 and center.y < 0.750 and center.z > 1.738 and center.z < 1.750
+		if not (lower or upper):
 			continue
 		var relevant := true
 		for j in 3:
