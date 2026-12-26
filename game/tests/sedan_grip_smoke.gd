@@ -5,7 +5,7 @@ const VIEW := Vector2i(960, 540)
 const OLD_SHARED := "b5ffab1b893fdd7a84a50202f7d3ee70cf4e3972fbc47618a5a0b8fce27ce9d7"
 const OTHER := ["38ab247895720bac9cf1942e8e0e39457cca5486929c1a7dfa2a54bee467fde0",
 	"18979af715f65468665ded10984fd48975084ca37021f9c300b1b30cc4c0d252",
-	"9e45d90e5ccd4e8a8e0a6df46de34bfa2187f0689c80abc4725868caad9d31cf"]
+	"bdf432d01708cc9428421a1c835cf9dd0fea35a74a00c6f96a1b140ab9caaf20"]
 var _scope_only := "--geometry-only" in OS.get_cmdline_user_args()
 var _census := "--census-only" in OS.get_cmdline_user_args()
 var _witness := {"shade": false, "sun": false}
@@ -49,6 +49,10 @@ func _run() -> void:
 	for i in textures.size():
 		if _sha(textures[i].get_image().get_data()) != OTHER[i]:
 			return _fail("Parked or cabin atlas changed")
+	# The mirror changes only the dedicated moving cabin, while the
+	# original unmirrored cabin digest remains an independent witness.
+	if _sha(Glass._atlas_painter().front_cabin_image(false).get_data()) != "9e45d90e5ccd4e8a8e0a6df46de34bfa2187f0689c80abc4725868caad9d31cf":
+		return _fail("Unmirrored cabin reference changed")
 	print("GSA_OTA_SEDAN_GRIP_SCOPE_PASS 84")
 	if _scope_only:
 		quit()
