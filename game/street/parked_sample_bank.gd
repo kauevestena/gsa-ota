@@ -8,7 +8,7 @@ const PROCEDURAL_SHA := "71516ce4d8ac8d8ea8e9785613bab86ee8c0bb4a5a111ee490fc87e
 const GLASS_SOURCE := "res://street/street_traffic_glass.gd"
 const GLASS_SHA := "2b9c0d795993a941c591465f856b4db42ced3f5b43d4fe8af15f29049bc4de7d"
 const GLASS_PAINTER_SOURCE := "res://street/street_traffic_atlas_painter.gd"
-const GLASS_PAINTER_SHA := "f47fd330e096d6519d8ed12e98e62140944ba5a13adb397248e3d65d8de32ce7"
+const GLASS_PAINTER_SHA := "2b62218ac4187779ced2413d32cb4c61176ddda669c5974413881691d566e6da"
 
 
 static func source_matches(author: String, expected: String) -> bool:
