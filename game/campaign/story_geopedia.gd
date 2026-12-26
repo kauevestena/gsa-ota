@@ -191,6 +191,10 @@ const VAN_RIG_NOTE := ["Prepared reference only. No vehicle purchase, unlock, ma
 const EXPOSURE_TOPIC := 21
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
+const L6_CLOCK = preload("res://science/original_l6_scan_clock.gd")
+const L6_CLOCK_FIXTURE = preload("res://science/original_l6_scan_clock.json")
+const L6_CLOCK_TOGGLE := [["Read original L6 scan clock", "Return to cloud storage"], ["Ler relógio de varredura L6 original", "Voltar ao armazenamento"]]
+const L6_CLOCK_NOTE := ["Reference schedule only. Primary rays are not accepted returns or scientific density.", "Apenas referência de programação. Raios primários não são retornos aceitos nem densidade científica."]
 const OCTREE = preload("res://science/original_octree_store.gd")
 const OCTREE_FIXTURE = preload("res://science/original_octree_store.json")
 const OCTREE_TOGGLE := [["Read original cloud storage", "Return to L4 fan"], ["Ler armazenamento original da nuvem", "Voltar ao leque L4"]]
@@ -575,6 +579,7 @@ var _lidar_article := false
 var _lidar_returns := false
 var _l4_fan_article := false
 var _octree_article := false
+var _l6_clock_article := false
 var _lidar_material_article := false
 var _dmi_article := false
 var _imu_article := false
@@ -684,6 +689,10 @@ func _toggle_chapter_archive() -> void:
 
 
 func _toggle_calm_policy() -> void:
+	if _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
+		_l6_clock_article = not _l6_clock_article
+		_present()
+		return
 	if _topic == FLEET_TOPIC and _van_rig_article and _pickup_rig_article:
 		_kombi_rig_article = not _kombi_rig_article
 		_present()
@@ -697,6 +706,7 @@ func _toggle_calm_policy() -> void:
 func _toggle_related_article() -> void:
 	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
 		_octree_article = not _octree_article
+		_l6_clock_article = false
 		_present()
 		return
 	if _topic == FLEET_TOPIC:
@@ -865,6 +875,14 @@ func _present() -> void:
 		title = article.title[locale]
 		example = article.example[locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[locale], article.model_limit[locale]]
+	elif _topic == LIDAR_PREVIEW_TOPIC and _octree_article and _l6_clock_article:
+		var a := L6_CLOCK.schedule(L6_CLOCK_FIXTURE.data.schedule_cases[0])
+		var b := L6_CLOCK.schedule(L6_CLOCK_FIXTURE.data.schedule_cases[1])
+		var c := L6_CLOCK.schedule(L6_CLOCK_FIXTURE.data.schedule_cases[2])
+		assert(a.scan_times_s == b.scan_times_s and b.scan_times_s == c.scan_times_s)
+		title = ["Original L6 physical scan clock", "Relógio físico de varredura L6 original"][_language]
+		example = ["20/60/120 FPS for 2 s: %d/%d/%d render ticks; %d scans, %d scheduled primary rays. 5 Hz, 3200 rays/scan.", "20/60/120 FPS por 2 s: %d/%d/%d quadros; %d varreduras, %d raios primários programados. 5 Hz, 3200 raios/varredura."][_language] % [a.render_ticks,b.render_ticks,c.render_ticks,a.scan_count,a.scheduled_primary_rays]
+		explanation = ["%d expired dynamic epochs; static scans remain. Nearest snapshot must be within 50 ms + 1 ns; first exact tie wins. Missing trajectory pose is not extrapolated.", "%d épocas dinâmicas expiradas; varreduras estáticas permanecem. Snapshot mais próximo: até 50 ms + 1 ns; empate exato mantém o primeiro. Pose ausente não é extrapolada."][_language] % a.expired_snapshot_epochs
 	elif _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
 		var plan := OCTREE.chunks(150000)
 		var leaf_pages := OCTREE.overflow(6000)
@@ -1158,7 +1176,7 @@ func _present() -> void:
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
-		_panel.get_node("Note").text = OCTREE_NOTE[_language] if _octree_article else (L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language])
+		_panel.get_node("Note").text = L6_CLOCK_NOTE[_language] if _l6_clock_article else (OCTREE_NOTE[_language] if _octree_article else (L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language]))
 	if _topic == BORESIGHT_TOPIC:
 		_panel.get_node("Note").text = BORESIGHT_NOTE[_language]
 	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
@@ -1274,6 +1292,9 @@ func _present() -> void:
 	var calm_button: Button = _panel.get_node("CalmPolicyReference")
 	calm_button.visible = _topic == FACTIONS_TOPIC and not faction_reading
 	calm_button.text = CALM_TOGGLE[_language][int(_calm_policy_open)]
+	if _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
+		calm_button.show()
+		calm_button.text = L6_CLOCK_TOGGLE[_language][int(_l6_clock_article)]
 	if _topic == FLEET_TOPIC and _van_rig_article and _pickup_rig_article:
 		calm_button.show()
 		calm_button.text = KOMBI_BUTTON[_language][int(_kombi_rig_article)]
