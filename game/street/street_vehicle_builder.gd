@@ -9,6 +9,7 @@ var delivery_utility_mirrors := true
 var delivery_dished_hubs := true
 var sedan_dished_hubs := true
 var delivery_latch_finish := true
+var delivery_side_latch_finish := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -574,8 +575,14 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		var bottom_right := low_b.lerp(high_b, 0.14)
 		var top_right := low_b.lerp(high_b, 0.79)
 		var top_left := low_a.lerp(high_a, 0.79)
-		_quad(bottom_left + base, bottom_right + base, top_right + base, top_left + base,
-			Color("#494a40"), outward)
+		if delivery_side_latch_finish:
+			# Recess the stamped pocket visually and catch light on its
+			# upper steel lip. The latch's silhouette stays exactly stock.
+			_tinted_quad([bottom_left + base, bottom_right + base, top_right + base, top_left + base],
+				PackedColorArray([Color("#292f2a"), Color("#303832"), Color("#8a8d7a"), Color("#71776a")]), outward)
+		else:
+			_quad(bottom_left + base, bottom_right + base, top_right + base, top_left + base,
+				Color("#494a40"), outward)
 		var lever := outward * 0.009
 		var lb := bottom_left.lerp(bottom_right, 0.12)
 		var rb := bottom_right.lerp(bottom_left, 0.23)
@@ -583,7 +590,7 @@ func _cargo_panel(a: Vector3, b: Vector3, c: Vector3, d: Vector3, outward: Vecto
 		var rt := top_right.lerp(top_left, 0.23)
 		_triangle(lb.lerp(lt, 0.43) + lever, rb.lerp(rt, 0.43) + lever,
 			lb.lerp(lt, 0.80).lerp(rb.lerp(rt, 0.80), 0.43) + lever,
-			Color("#878477"), outward)
+			Color("#b5b8a4") if delivery_side_latch_finish else Color("#878477"), outward)
 
 
 # The upper stamped flange carries the cargo door guide above the freight
