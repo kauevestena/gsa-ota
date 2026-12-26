@@ -778,7 +778,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 783936 66529' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66618' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -809,6 +809,9 @@ grep -Fxq 'GSA_OTA_PARKED_WAGON_WHEEL_FRAMING_PASS 2' "$evidence/wagon-wheel-sil
 run wagon-dished-hub-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_dished_hub_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_WAGON_DISHED_HUB_SCOPE_PASS 4 48' "$evidence/wagon-dished-hub-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_DISHED_HUB_FRAMING_PASS 2' "$evidence/wagon-dished-hub-framing.log"
+run wagon-front-plate-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_front_plate_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_WAGON_FRONT_PLATE_SCOPE_PASS 4' "$evidence/wagon-front-plate-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_FRONT_PLATE_FRAMING_PASS 2' "$evidence/wagon-front-plate-framing.log"
 run pickup-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_pickup_wheel_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/pickup-wheel-silhouette-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_FRAMING_PASS 2' "$evidence/pickup-wheel-silhouette-framing.log"
