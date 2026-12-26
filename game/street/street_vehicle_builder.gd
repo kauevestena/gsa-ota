@@ -95,8 +95,24 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	if style == Style.HATCHBACK:
 		_compact_bumper_reflectors()
 		_compact_exhaust()
+	if engraved_wagon and _parked_wagon_front_plate_enabled():
+		_parked_wagon_front_plate()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+func _parked_wagon_front_plate_enabled() -> bool:
+	return true
+
+
+# Neutral plate follows the estate's molded apron and stays inside its
+# existing foremost -1.958 m vertex, rather than widening the parked car.
+func _parked_wagon_front_plate() -> void:
+	_surface.set_uv2(SHELL_TAG)
+	_tinted_quad([Vector3(-0.151,-0.132,-1.957),Vector3(0.151,-0.132,-1.957),
+		Vector3(0.151,-0.071,-1.957),Vector3(-0.151,-0.071,-1.957)],
+		PackedColorArray([Color("#98978a"),Color("#98978a"),Color("#c6c4b1"),Color("#c6c4b1")]),Vector3.FORWARD)
+	_flat_panel(-0.108,0.108,-0.112,-0.097,-1.958,Color("#444943"),Vector3.FORWARD)
 
 
 # Fictional neutral front number plate follows the existing rubber face,
