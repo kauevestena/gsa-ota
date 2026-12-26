@@ -155,6 +155,26 @@ jobs:
         run: printf '%s  %s\n' 'fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f' 'game/tests/fixtures/sao-datum-faction-catalog.json' | sha256sum --check
       - name: Export and boot the standalone package
         run: bash tools/export_linux_playtest.sh "$RUNNER_TEMP/godot-playtest" "$RUNNER_TEMP/ota-playtest"
+      - name: Measure stationary Recon in the exact packaged game content
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/recon_world_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"; then
+            exit 1
+          fi
       - name: Upload the Linux playtest package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
