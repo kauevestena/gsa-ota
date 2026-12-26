@@ -176,6 +176,10 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const VAN_RIG = preload("res://science/original_van_rig.gd")
+const VAN_RIG_FIXTURE = preload("res://science/original_van_rig.json")
+const VAN_RIG_BUTTON := [["Read original engineering van rig", "Return to fleet catalog"], ["Ler configuração original da van", "Voltar ao catálogo da frota"]]
+const VAN_RIG_NOTE := ["Prepared reference only. No vehicle purchase, unlock, mascot retirement or survey approval.", "Apenas referência preparada. Não compra, desbloqueia veículos, aposenta Gimbalina nem aprova levantamentos."]
 const EXPOSURE_TOPIC := 21
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
@@ -569,6 +573,7 @@ var _parallax_step := -1
 var _sidewalk_step := -1
 var _rmse_article := false
 var _city_step := -1
+var _van_rig_article := false
 var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
@@ -671,7 +676,10 @@ func _toggle_calm_policy() -> void:
 
 
 func _toggle_related_article() -> void:
-	if _topic == FACTIONS_TOPIC and not _calm_policy_open:
+	if _topic == FLEET_TOPIC:
+		_van_rig_article = not _van_rig_article
+		_present()
+	elif _topic == FACTIONS_TOPIC and not _calm_policy_open:
 		_faction_open = not _faction_open
 		_present()
 	elif _topic == PARK_SPRINT_TOPIC:
@@ -905,7 +913,17 @@ func _present() -> void:
 		example = "\n".join(lines.slice(0, 2))
 		explanation = "\n".join(lines.slice(2))
 	elif _topic == FLEET_TOPIC:
-		example = _fleet_catalog_lines()
+		if _van_rig_article:
+			var rig := VAN_RIG.configure(6)
+			var trip := VAN_RIG.replay(VAN_RIG_FIXTURE.data.replay_cases[0])
+			var mass := ("%.2f" % (float(rig.weight_g)/1000.0))
+			title = ["Original engineering MMS van", "Van MMS de engenharia original"][_language]
+			example = ["Level 6: %d mounts, %d W, %s kg. Dual L6 LiDAR and pavement cameras, GNSS, IMU, DMI and panorama.",
+				"Nível 6: %d montagens, %d W, %s kg. Dois LiDAR L6 e câmeras de pavimento, GNSS, IMU, DMI e panorama."][_language] % [rig.mount_count,rig.power_w,mass if _language == 0 else mass.replace(".",",")]
+			explanation = ["Gimbalina retires happily as dashboard mascot. No injury, stress or stabilization error; bobble is visual only.\nReplay: %d m, %d m/s speed cap, %d storage units.",
+				"Gimbalina se aposenta feliz como mascote do painel. Sem lesão, estresse ou erro de estabilização; balanço apenas visual.\nReprodução: %d m, limite de %d m/s, %d unidades de armazenamento."][_language] % [trip.distance_m,trip.peak_speed_mps,trip.consumed_storage]
+		else:
+			example = _fleet_catalog_lines()
 	elif _topic == NEWS_TOPIC:
 		var locale: String = NEWS_LANGUAGES[_language]
 		if _dispatch_archive:
@@ -1133,7 +1151,12 @@ func _present() -> void:
 	var diagnostic: Button = _panel.get_node("RigOverlapDiagnostic")
 	diagnostic.visible = _topic == OVERLAP_TOPIC and not _entry_rig_article
 	diagnostic.text = RIG_OVERLAP_TOGGLE[_language][int(_rig_overlap_article)]
-	if _topic == OVERLAP_TOPIC:
+	if _topic == FLEET_TOPIC:
+		related.visible = true
+		related.text = VAN_RIG_BUTTON[_language][int(_van_rig_article)]
+		if _van_rig_article:
+			_panel.get_node("Note").text = VAN_RIG_NOTE[_language]
+	elif _topic == OVERLAP_TOPIC:
 		related.visible = not _rig_overlap_article
 		if _rig_overlap_article:
 			_panel.get_node("Note").text = RIG_OVERLAP_NOTE[_language]
