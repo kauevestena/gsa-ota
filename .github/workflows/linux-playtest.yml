@@ -292,6 +292,22 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"; then
             exit 1
           fi
+      - name: Verify original territory survey context fixture in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_territory_survey_context_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SURVEY_CONTEXT_PASS 13 14 3' "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"; then
+            exit 1
+          fi
       - name: Verify exact upper-body pose batch in Linux package
         shell: bash
         run: |

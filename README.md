@@ -100,6 +100,8 @@ The reusable [original territory score model](https://github.com/kauevestena/gsa
 
 The detached [original territory zone catalog](https://github.com/kauevestena/gsa-spec/blob/0e3e7653825d908e499fe9e9bad83d1b790ae6ea/fixtures/original-territory-zones/0.1.0/catalog.json) preserves all 13 region-filtered inclusive bounds, 17 original probes and 104 boundary cases using double-precision ENU scalars. It does not infer a mapping into the Godot street or alter permissions, encounters, scores or missions.
 
+The [original territory survey context](https://github.com/kauevestena/gsa-spec/blob/c6360775db49e81038dd83a814f2f2fe457f5853/fixtures/original-territory-survey-context/0.1.0/catalog.json) is a separate detached metadata lookup for 13 zones, 14 source benchmark references, and three nonzero fictional coordinate-offset vectors. This reference cannot modify observations or position, activate a disturbance, grant access, or approve survey quality.
+
 In **Story → Read Geopédia**, choose **Previous** from the first page for the [original city LiDAR preview diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It separates scheduled primary rays from retained display points in English and Portuguese. No scanner runs, and no survey or save state changes.
 
 In Geopédia, cycle to page 16 to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
