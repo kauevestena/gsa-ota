@@ -241,7 +241,7 @@ class FeatureFit:
 				var cosine := clampf(Camera._dot(unit_a, unit_b), -1.0, 1.0)
 				if Camera._insufficient_parallax(cosine):
 					continue
-			var solved := Camera.triangulate(a, b)
+			var solved := Camera._triangulate_units(origin_a, origin_b, unit_a, unit_b)
 			if solved.get("ray_separation_m", INF) <= 0.10:
 				best = solved
 				baseline_squared = distance
