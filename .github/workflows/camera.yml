@@ -2863,6 +2863,28 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/sedan-amber-rear-$view-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/sedan-amber-rear-$view-after.png"
           done
+      - name: Verify the moving sedan’s recessed trunk release in sun and shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/sedan_trunk_release_smoke.gd 2>&1 | tee evidence/sedan-trunk-release-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/sedan-trunk-release-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_SCOPE_PASS 4 2' evidence/sedan-trunk-release-render.log
+          grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_NATIVE_PASS 2' evidence/sedan-trunk-release-render.log
+          for view in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/sedan-trunk-release-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/sedan-trunk-release-$view-after.png"
+          done
       - name: Compare the moving compact rear amber lenses in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

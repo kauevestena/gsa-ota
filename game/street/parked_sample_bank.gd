@@ -2,7 +2,7 @@ extends RefCounted
 ## Decode only the exact bounded data-only packet. Source builds fall
 ## back to the author when any geometry dependency changes.
 const SHARED_SOURCE := "res://street/street_vehicle_art.gd"
-const SHARED_SHA := "0da080e406f74a19df9e06b0bf4be3209523a2651d762a3bf6d7e5168cbd64b1"
+const SHARED_SHA := "6cb3e3c7a0bebf6f600622415a0d853f51c5161607e8ff416b7644691d5957b2"
 const PROCEDURAL_SOURCE := "res://street/street_vehicle_procedural.gd"
 const PROCEDURAL_SHA := "71516ce4d8ac8d8ea8e9785613bab86ee8c0bb4a5a111ee490fc87ee06ecc5e6"
 const GLASS_SOURCE := "res://street/street_traffic_glass.gd"

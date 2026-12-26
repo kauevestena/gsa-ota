@@ -81,6 +81,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 			_sedan_glass_fluting()
 		_sedan_exhaust()
 		_sedan_grille_louvers()
+		_sedan_trunk_release()
 	if taxi:
 		_taxi_lamp()
 		# Keep the stock sedan and roof-sign vertices intact as a prefix.
@@ -92,6 +93,17 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_compact_exhaust()
 	_surface.index()
 	return _surface.commit_to_arrays()
+
+
+# The early sedan's stamped deck has a small inset trunk release above
+# the existing plate. Keep it inside the dark carrier and rear bumper
+# envelope, never on a lamp/tag or in the collider silhouette.
+func _sedan_trunk_release() -> void:
+	_surface.set_uv2(SHELL_TAG)
+	_flat_panel(-0.145, 0.145, 0.077, 0.108, 1.939, Color("#242a26"), Vector3.BACK)
+	_tinted_quad([Vector3(-0.117, 0.087, 1.942), Vector3(0.117, 0.087, 1.942),
+		Vector3(0.130, 0.103, 1.942), Vector3(-0.130, 0.103, 1.942)],
+		PackedColorArray([Color("#3a3f38"), Color("#3a3f38"), Color("#939489"), Color("#939489")]), Vector3.BACK)
 
 
 # Ribbed older sealed-beam texture inside the original van lamp faces.
