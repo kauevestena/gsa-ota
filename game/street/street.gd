@@ -152,9 +152,7 @@ func _ready() -> void:
 	_start_traffic()
 	_car.reuse_depot_lamp_finish()
 	_add_vehicle_contact_shadows()
-	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
-			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
-		_street_light(point)
+	_batch_street_lights()
 	_grain_preset = PackedByteArray()
 	_raw_grain = null
 	_raw_grain_bytes = PackedByteArray()
@@ -740,11 +738,40 @@ func _street_plate(post: Node3D, at: Vector3, yaw: float, words: String,
 		_shop_label(face, words, Vector3.ZERO, "#f2e5ba", 0.0034)
 
 
-func _street_light(point: Vector3) -> void:
-	var reach := -signf(point.x)
-	_box(self, point + Vector3(0, 2.9, 0), Vector3(0.11, 5.5, 0.11), _steel)
-	_box(self, point + Vector3(-reach * 0.61, 5.64, 0), Vector3(1.22, 0.11, 0.11), _steel)
-	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func _batch_street_lights() -> void:
+	# The six identical posts, brackets and housings are immutable art.
+	# Use the original BoxMesh dimensions and translation-only instances;
+	# preserve the two shadow-casting parts and the housing's no-shadow role.
+	var posts: Array[Transform3D] = []
+	var arms: Array[Transform3D] = []
+	var heads: Array[Transform3D] = []
+	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
+			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
+		var reach := -signf(point.x)
+		posts.append(Transform3D(Basis.IDENTITY, point + Vector3(0, 2.9, 0)))
+		arms.append(Transform3D(Basis.IDENTITY, point + Vector3(-reach * 0.61, 5.64, 0)))
+		heads.append(Transform3D(Basis.IDENTITY, point + Vector3(-reach * 1.23, 5.60, 0)))
+	_lamp_batch("StreetLampPosts", Vector3(0.11, 5.5, 0.11), _steel, posts, true)
+	_lamp_batch("StreetLampArms", Vector3(1.22, 0.11, 0.11), _steel, arms, true)
+	_lamp_batch("StreetLampHeads", Vector3(0.4, 0.14, 0.24), _paint, heads, false)
+
+
+func _lamp_batch(label: String, size: Vector3, material: Material,
+		transforms: Array[Transform3D], shadow: bool) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = transforms.size()
+	for index in transforms.size():
+		batch.set_instance_transform(index, transforms[index])
+	var detail := MultiMeshInstance3D.new()
+	detail.name = label
+	detail.multimesh = batch
+	detail.material_override = material
+	detail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(detail)
 
 
 func _physics_process(delta: float) -> void:

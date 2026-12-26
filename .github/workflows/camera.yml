@@ -3971,6 +3971,41 @@ jobs:
           mkdir -p evidence/street
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Compare static street lamp batches to exact unbatched rendering
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 150s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/street_lamp_batch_smoke.gd \
+            2>&1 | tee evidence/street-lamp-batch-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/street-lamp-batch-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_STREET_LAMP_BATCH_SCOPE_PASS 18 3' evidence/street-lamp-batch-render.log
+          grep -Fxq 'GSA_OTA_STREET_LAMP_BATCH_NATIVE_PASS 3' evidence/street-lamp-batch-render.log
+          python3 - <<'PYLAMP'
+          import json, statistics
+          from pathlib import Path
+          rows = [json.loads(line.split(" ", 1)[1]) for line in Path("evidence/street-lamp-batch-render.log").read_text().splitlines() if line.startswith("GSA_OTA_STREET_LAMP_BATCH_PROFILE ")]
+          assert {row["view"] for row in rows} == {"entry", "east", "north"}
+          for row in rows:
+              assert len(row["first_sha256"]) == 64
+              arms = row["rows"]
+              assert [arm["batch"] for arm in arms] == [False, True, True, False, True, False, False, True]
+              assert all(arm["draw_us"] > 0 and arm["draw_calls"] > 0 for arm in arms)
+              old, batch = [[arm for arm in arms if arm["batch"] == flag] for flag in (False, True)]
+              print("LAMP_BATCH_PAIRED", row["view"], "old_us", statistics.median(x["draw_us"] for x in old),
+                    "batch_us", statistics.median(x["draw_us"] for x in batch),
+                    "old_draws", statistics.median(x["draw_calls"] for x in old),
+                    "batch_draws", statistics.median(x["draw_calls"] for x in batch))
+          PYLAMP
       - name: Verify planted stops from the ordinary walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

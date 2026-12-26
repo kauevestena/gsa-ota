@@ -1303,6 +1303,8 @@ run traffic-loop.log "$godot" --headless --fixed-fps 60 --path "$root/game" --sc
 run vehicle-road-contact.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/vehicle_road_contact_smoke.gd
 grep -Fxq 'GSA_OTA_VEHICLE_ROAD_CONTACT_PASS' "$evidence/vehicle-road-contact.log"
 grep -Fxq 'GSA_OTA_VEHICLE_ROAD_CONTACT_EXACT_PASS 3507' "$evidence/vehicle-road-contact.log"
+run street-lamp-batch-scope.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/street_lamp_batch_smoke.gd
+grep -Fxq 'GSA_OTA_STREET_LAMP_BATCH_HEADLESS_SCOPE_PASS 18 3' "$evidence/street-lamp-batch-scope.log"
 run resident-shoe-contact.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/resident_shoe_contact_smoke.gd
 grep -Fxq "GSA_OTA_RESIDENT_SHOE_CONTACT_PASS" "$evidence/resident-shoe-contact.log"
 grep -Fxq "GSA_OTA_RESIDENT_SHOE_CONTACT_EXACT_PASS 5010" "$evidence/resident-shoe-contact.log"
