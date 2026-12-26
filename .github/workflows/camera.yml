@@ -1604,6 +1604,21 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NORMAL_EXIT_PASS' evidence/delivery-amber-render.log
           grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NATIVE_PASS 2' evidence/delivery-amber-render.log
+      - name: Measure identical marker batching at ordinary survey stops
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME"
+          timeout 110s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/survey_marker_batch_smoke.gd 2>&1 | tee evidence/survey-marker-batch-render.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-marker-batch-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_MARKER_BATCH_SCOPE_PASS 8 2' evidence/survey-marker-batch-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_MARKER_BATCH_NATIVE_PASS 2' evidence/survey-marker-batch-render.log
       - name: Verify the parked van’s cargo finish from both normal walking approaches
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

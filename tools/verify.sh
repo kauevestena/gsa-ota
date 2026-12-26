@@ -913,6 +913,8 @@ run delivery-amber-scope.log "$godot" --headless --path "$root/game" --script re
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_SCOPE_PASS 24' "$evidence/delivery-amber-scope.log"
 run delivery-amber-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_FRAMING_PASS 2' "$evidence/delivery-amber-framing.log"
+run survey-marker-batch-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/survey_marker_batch_smoke.gd -- --geometry-only
+grep -Fxq 'GSA_OTA_SURVEY_MARKER_BATCH_SCOPE_PASS 8 2' "$evidence/survey-marker-batch-scope.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"

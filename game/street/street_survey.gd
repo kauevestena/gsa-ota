@@ -30,14 +30,15 @@ func _ready() -> void:
 	get_parent().boarding_started.connect(_prepare_coverage_font)
 	_route_map.car = _car
 	_route_map.visible = false
+	var panels: Array[Vector3] = []
 	for feature in Job.Contract.FEATURES:
 		var center: Array = Job.SCENE[feature]
-		_marker(_street_position(Vector3(center[0], center[1], center[2])),
-			Vector3(0.045, 2.0, 2.0), Color("#63776b"))
+		panels.append(_street_position(Vector3(center[0], center[1], center[2])))
+	_marker_batch("SurveyPanelMarkers", panels, Vector3(0.045, 2.0, 2.0), Color("#63776b"))
 	for easting in [-3.0, -1.5, 0.0, 1.5, 3.0]:
 		var near_mark := _street_position(Vector3(easting, 10.0, -0.318))
-		_marker(near_mark, Vector3(0.35, 0.018, 0.35), Color("#b89053"))
 		_route_map.near_marks.append(near_mark)
+	_marker_batch("SurveyNearMarkers", _route_map.near_marks, Vector3(0.35, 0.018, 0.35), Color("#b89053"))
 	var overview := _street_position(Vector3(0, 0, -0.288))
 	_marker(overview, Vector3(0.49, 0.018, 0.49), Color("#668b99"))
 	_route_map.overview = overview
@@ -182,3 +183,36 @@ func _marker(center: Vector3, size: Vector3, color: Color) -> void:
 	marker.position = center
 	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
+
+
+# Static, non-colliding visual cues of the same size and finish share
+# an instanced render batch. The original positions, mesh dimensions,
+# map markers, colors, and shadow policy are unchanged.
+func _marker_batch(label: String, centers: Array[Vector3], size: Vector3, color: Color) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = color
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.mesh = mesh
+	instances.instance_count = centers.size()
+	var bounds := AABB(centers[0] - size * 0.5, size)
+	var poses := _marker_transforms(centers)
+	for i in centers.size():
+		instances.set_instance_transform(i, poses[i])
+		bounds = bounds.merge(AABB(centers[i] - size * 0.5, size))
+	instances.custom_aabb = bounds
+	var batch := MultiMeshInstance3D.new()
+	batch.name = label
+	batch.multimesh = instances
+	batch.material_override = paint
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(batch)
+
+
+static func _marker_transforms(centers: Array[Vector3]) -> Array[Transform3D]:
+	var poses: Array[Transform3D] = []
+	for center in centers:
+		poses.append(Transform3D(Basis.IDENTITY, center))
+	return poses
