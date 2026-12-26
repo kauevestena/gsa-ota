@@ -129,12 +129,24 @@ static func _supported(positions: Array[Array], index: int, keys: Array, grid: D
 				if count == 2:
 					return true
 		return false
+	# Reuse the query point's exact scalar doubles. In the two grid loops,
+	# keep the original squared-distance expression and addition order.
+	# This avoids rematerializing the same Array coordinates at every hit.
+	var px: float = float(p[0])
+	var py: float = float(p[1])
+	var pz: float = float(p[2])
 	var cell: Variant = keys[index]
 	# Dense pavement usually has enough neighbors in this bucket; no
 	# need to allocate lookups for adjacent cells until it falls short.
 	# A cell is not a distance test, and dim raw returns still count.
 	for other: int in grid[cell]:
-		if other != index and _within(p, positions[other]):
+		if other == index:
+			continue
+		var q: Array = positions[other]
+		var dx := px - float(q[0])
+		var dy := py - float(q[1])
+		var dz := pz - float(q[2])
+		if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
 			count += 1
 			if count == 2:
 				return true
@@ -153,7 +165,11 @@ static func _supported(positions: Array[Array], index: int, keys: Array, grid: D
 					continue
 				for other: int in bucket:
 					# Brightness and crop do not restrict raw neighbors.
-					if _within(p, positions[other]):
+					var q: Array = positions[other]
+					var dx := px - float(q[0])
+					var dy := py - float(q[1])
+					var dz := pz - float(q[2])
+					if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
 						count += 1
 						if count == 2:
 							return true
