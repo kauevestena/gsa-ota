@@ -22,7 +22,8 @@ func _run() -> void:
 		if var_to_bytes(actual) != var_to_bytes(Art.new()._surface_arrays(k[0], k[1], k[2])):
 			return _fail("One exported bank surface changed relative to its authoring data")
 		if k == key:
-			if not _scope_flap(stock, actual): return
+			if not _scope_flap(stock, actual):
+				return _fail("Compact filler seam changed outside its scoped triangles")
 			var temp := Art._make_mesh_instance(stock)
 			stock_mesh = temp.mesh
 			temp.free()
@@ -33,10 +34,53 @@ func _run() -> void:
 		return
 	if DisplayServer.get_name() == "headless" and not _census:
 		return _fail("Native witness requires a renderer")
+	var accepted := await _observe_route(stock_mesh, bank[key])
+	stock_mesh = null
+	bank.clear()
+	# Do not destroy the Street scene from an observation coroutine or while
+	# a fixed-rate simulation has outstanding real-time audio playback.
+	RenderingServer.render_loop_enabled = true
+	if accepted:
+		accepted = await _finish_mix()
+	unload_current_scene()
+	for i in 4:
+		await process_frame
+	if not _census:
+		await RenderingServer.frame_post_draw
+		await process_frame
+	if not accepted:
+		return _fail("Compact fuel seam route or teardown failed")
+	print("GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2" if _census else "GSA_OTA_COMPACT_FUEL_SEAM_NATIVE_PASS 2")
+	quit.call_deferred(0)
+
+
+func _finish_mix() -> bool:
+	var actor := current_scene.get_node("Walker")
+	var audio := actor._footsteps as AudioStreamPlayer3D
+	if audio == null and not _census:
+		printerr("Walker footsteps did not initialize")
+		return false
+	var deadline := Time.get_ticks_msec() + 800
+	while audio != null and audio.playing and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(4)
+		await process_frame
+	if audio != null and audio.playing:
+		printerr("Final footstep did not finish")
+		return false
+	var grace_ms := maxi(40, ceili(AudioServer.get_output_latency() * 2000.0))
+	var idle_until := Time.get_ticks_msec() + grace_ms
+	while Time.get_ticks_msec() < idle_until:
+		OS.delay_msec(4)
+		await process_frame
+	return true
+
+
+func _observe_route(stock_mesh: ArrayMesh, expected_arrays: Array) -> bool:
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
 	if not current_scene.get_node("Center/Content/Street").has_focus():
-		return _fail("Original keyboard entry disabled")
+		printerr("Original keyboard entry disabled")
+		return false
 	_key(KEY_ENTER,true)
 	await process_frame
 	_key(KEY_ENTER,false)
@@ -46,15 +90,17 @@ func _run() -> void:
 	var shell := car.get_node("TrafficHatchback") as MeshInstance3D
 	var camera := root.get_camera_3d()
 	var live := shell.mesh as ArrayMesh
-	var expected_node := Art._make_mesh_instance(bank[key])
+	var expected_node := Art._make_mesh_instance(expected_arrays)
 	var expected := expected_node.mesh as ArrayMesh
 	expected_node.free()
 	if stock_mesh == null or live == null or live.get_aabb() != stock_mesh.get_aabb() \
 			or var_to_bytes(live.surface_get_arrays(0)) != var_to_bytes(expected.surface_get_arrays(0)):
-		return _fail("The live traffic shell must match the exact baked candidate")
+		printerr("The live traffic shell must match the exact baked candidate")
+		return false
 	var collision: Array = _shape_signature(car)
 	if collision.size() != 1 or collision[0][4] != Vector3(1.73, 1.24, 3.82):
-		return _fail("Street traffic must retain its stock box collision shape")
+		printerr("Street traffic must retain its stock box collision shape")
+		return false
 	var sun := Vector3.ZERO
 	for lamp in current_scene.get_children():
 		if lamp is DirectionalLight3D and lamp.shadow_enabled: sun = lamp.global_basis.z
@@ -103,30 +149,20 @@ func _run() -> void:
 		if command[0] != KEY_NONE: _key(command[0],false)
 	RenderingServer.render_loop_enabled = true
 	if _shape_signature(car) != collision:
-		return _fail("The comparative route changed the live traffic collision shapes")
+		printerr("The comparative route changed the live traffic collision shapes")
+		return false
 	print("GSA_OTA_COMPACT_FUEL_SEAM_FRAMING ", JSON.stringify(found))
 	if _census:
 		if found.size() != 2:
-			return _fail("Need genuine sunlight and shade from paired normal routes")
+			printerr("Need genuine sunlight and shade from paired normal routes")
+			return false
 	else:
 		print("GSA_OTA_COMPACT_FUEL_SEAM_DIAGNOSTICS ", JSON.stringify(_native_diagnostics))
 		print("GSA_OTA_COMPACT_FUEL_SEAM_BEST_RASTER ", JSON.stringify(_best_raster))
 		if not hit.sun or not hit.shade:
-			return _fail("Need both native before/after frames with stable A/A")
-		var audio := actor._footsteps as AudioStreamPlayer3D
-		var deadline := Time.get_ticks_msec() + 800
-		while audio.playing and Time.get_ticks_msec() < deadline:
-			OS.delay_msec(4)
-			await process_frame
-		if audio.playing:
-			return _fail("Final footstep did not finish")
-	unload_current_scene()
-	for i in 4:
-		await process_frame
-	if not _census:
-		await RenderingServer.frame_post_draw
-	print("GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2" if _census else "GSA_OTA_COMPACT_FUEL_SEAM_NATIVE_PASS 2")
-	quit()
+			printerr("Need both native before/after frames with stable A/A")
+			return false
+	return true
 
 
 func _native(shell: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh, crop: Rect2i, witness: Array) -> bool:
