@@ -739,6 +739,9 @@ grep -Fxq 'GSA_OTA_COMMUTER_BAG_CLASP_FRAMING_PASS 2' "$evidence/commuter-bag-cl
 run commuter-sleeve-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_sleeve_smoke.gd
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_SCOPE_PASS 42 42' "$evidence/commuter-sleeve-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_FRAMING_PASS 2' "$evidence/commuter-sleeve-framing.log"
+run commuter-slack-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_slack_fold_smoke.gd
+grep -Fxq 'GSA_OTA_COMMUTER_SLACK_SCOPE_PASS 2' "$evidence/commuter-slack-framing.log"
+grep -Fxq 'GSA_OTA_COMMUTER_SLACK_FRAMING_PASS 2' "$evidence/commuter-slack-framing.log"
 run track-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_SCOPE_PASS 31' "$evidence/track-midface-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_FRAMING_PASS 2' "$evidence/track-midface-scope.log"
