@@ -1,0 +1,155 @@
+{
+  "version": "0.1.0",
+  "scope": "original_territory_survey_context_reference_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "blob": "5541f92d766a5f6a7485dcb22b16a40527af2a10",
+    "path": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs",
+    "catalog": "FactionCatalog.DefaultTerritoryZones"
+  },
+  "components": [
+    "east_m",
+    "north_m",
+    "up_m"
+  ],
+  "zones": [
+    {
+      "zone_id": "zone_old_center_ring",
+      "benchmark_ids": [
+        "marco_old_ring_01"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_old_center_marco",
+      "benchmark_ids": [
+        "marco_zero_estacao",
+        "marco_pracaprata_02"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_port_cimento",
+      "benchmark_ids": [
+        "marco_doca_04"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_port_mapafacil",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_waterfront_terra_plana",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        18,
+        -14,
+        4.5
+      ]
+    },
+    {
+      "zone_id": "zone_waterfront_marco",
+      "benchmark_ids": [
+        "marco_orla_maregrafo"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_hills_cimento",
+      "benchmark_ids": [
+        "marco_serra_oeste"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_hills_terra_plana",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        -22,
+        16,
+        6
+      ]
+    },
+    {
+      "zone_id": "zone_serra_cimento",
+      "benchmark_ids": [
+        "survey_control_serra_foothill"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_serra_terra_plana",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        -22,
+        16,
+        6
+      ]
+    },
+    {
+      "zone_id": "zone_serra_divisas_marco",
+      "benchmark_ids": [
+        "survey_control_serra_summit",
+        "serra_divisa_marco_01",
+        "serra_divisa_marco_02",
+        "serra_divisa_marco_03",
+        "serra_divisa_marco_04",
+        "serra_divisa_marco_05",
+        "serra_divisa_marco_06"
+      ],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_serra_tunnel_mafia",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "zone_id": "zone_serra_ridge_mapafacil",
+      "benchmark_ids": [],
+      "synthetic_gnss_offset_enu_m": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
