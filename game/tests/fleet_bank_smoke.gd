@@ -584,7 +584,7 @@ func _depot_wagon_rim(arrays: Array) -> bool:
 				continue
 			var position := positions[k]
 			var center := uv[k].is_equal_approx(Art.Glass.RIM_ORIGIN)
-			if roles[k].x != 0.0 or absf(position.x) < 0.94 or absf(position.x) > 0.950:
+			if roles[k].x != 0.0 or not is_equal_approx(absf(position.x), 0.927 if center else 0.941):
 				return false
 			if center:
 				if ink != "c9cbb9" or not is_equal_approx(position.y, Art.HUB_Y):
