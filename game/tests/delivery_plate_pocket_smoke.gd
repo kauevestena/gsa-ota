@@ -29,7 +29,8 @@ func _run() -> void:
 		if not recess:
 			old_indices.append_array(indices.slice(i, i + 3))
 	van.free()
-	if indices.size() - old_indices.size() != 30 or old_indices.size() != (840 + 64 + 6 + 8 + 16) * 3:
+	# The independent four-triangle front plate stays in both rear-surround meshes.
+	if indices.size() - old_indices.size() != 30 or old_indices.size() != (840 + 64 + 6 + 8 + 16 + 4) * 3:
 		return _fail("Unexpected opaque delivery surround or stock shell triangle count: "+str(indices.size()/3)+" "+str(old_indices.size()/3))
 	arrays[Mesh.ARRAY_INDEX] = old_indices
 	var old_node := Art._make_mesh_instance(arrays)
@@ -38,7 +39,7 @@ func _run() -> void:
 	if stock.get_aabb() != trial.get_aabb():
 		return _fail("The delivery surround changed the shell bounds")
 	if _geometry_only:
-		print("GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 934 10")
+		print("GSA_OTA_DELIVERY_PLATE_SCOPE_PASS 938 10")
 		quit()
 		return
 	if DisplayServer.get_name() == "headless":
