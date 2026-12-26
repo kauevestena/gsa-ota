@@ -116,6 +116,8 @@ run original-territory-survey-context.log "$godot" --headless --path "$root/game
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SURVEY_CONTEXT_PASS 13 14 3' "$evidence/original-territory-survey-context.log"
 run original-countermeasure-score.log "$godot" --headless --path "$root/game" --script res://tests/original_countermeasure_score_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_COUNTERMEASURE_SCORE_PASS 19 9 12 4' "$evidence/original-countermeasure-score.log"
+run original-calm-policy.log "$godot" --headless --path "$root/game" --script res://tests/original_calm_policy_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_CALM_POLICY_PASS 18 5' "$evidence/original-calm-policy.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
@@ -124,6 +126,7 @@ printf '%s  %s\n' '84d1e235cd5b42e14183ba280ed75c90e22a8ba199371e7d537144669f7f5
 printf '%s  %s\n' 'fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f' "$root/game/campaign/sao_datum_faction_catalog.json" | sha256sum -c -
 run faction-identity.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/faction_identity_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10' "$evidence/faction-identity.log"
+grep -Fxq 'GSA_OTA_CALM_POLICY_UI_PASS 2' "$evidence/faction-identity.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_MAP_PASS 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_NAVIGATION_INITIALIZATION_PASS 4 2' "$evidence/geopedia.log"
 printf '%s  %s\n' 13c1829e46f9e030228b9979875fb61482efcf7b2847cb5404d7c8f285e3f41e "$root/game/campaign/original_navigation_initialization.json" | sha256sum -c -

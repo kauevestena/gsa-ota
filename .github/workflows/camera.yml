@@ -4193,6 +4193,9 @@ jobs:
             exit 1
           fi
           grep -Fxq 'GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10' evidence/faction-identity-render.log
+          grep -Fxq 'GSA_OTA_CALM_POLICY_UI_PASS 2' evidence/faction-identity-render.log
+          test -s "$GSA_OTA_FACTION_IDENTITY_SCREEN/calm-policy-en-US.png"
+          test -s "$GSA_OTA_FACTION_IDENTITY_SCREEN/calm-policy-pt-BR.png"
           for faction in marco_torto cimento mapa_velho terra_plana mapafacil; do
             for locale in en-US pt-BR; do
               test -s "$GSA_OTA_FACTION_IDENTITY_SCREEN/faction-$faction-$locale.png"

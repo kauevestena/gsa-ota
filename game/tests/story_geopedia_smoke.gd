@@ -1132,10 +1132,10 @@ func _run() -> void:
 			_fail("Falta uma facção original: " + name)
 			return
 	if panel.get_node("Forecast").visible or result.visible or not panel.get_node("RelatedArticle").visible \
-			or panel.get_node("RelatedArticle").text != "Ver paletas originais":
-		_fail("A read-only faction overview must expose only the palette reference, not practice controls")
+			or panel.get_node("RelatedArticle").text != "Ver paletas originais" or not panel.get_node("CalmPolicyReference").visible:
+		_fail("A read-only faction overview must expose the palette and Calm policy references, not practice controls")
 		return
-	if not await _tabs_to("Previous", 3):
+	if not await _focus_by_keyboard("Previous"):
 		return
 	await _key(KEY_ENTER)
 	var rack: Dictionary = RackCatalog.data
