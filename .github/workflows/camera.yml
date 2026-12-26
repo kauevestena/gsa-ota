@@ -2564,6 +2564,30 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/panelvan-wheel-$angle-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/panelvan-wheel-$angle-after.png"
           done
+      - name: Compare both parked van cab pulls at ordinary walking distance
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 180s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/parked_van_cab_pull_smoke.gd \
+            2>&1 | tee evidence/van-cab-pull-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/van-cab-pull-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PARKED_VAN_CAB_PULL_SCOPE_PASS 2 32' evidence/van-cab-pull-render.log
+          grep -Fxq 'GSA_OTA_PARKED_VAN_CAB_PULL_NATIVE_PASS 2' evidence/van-cab-pull-render.log
+          for angle in east west; do
+            test -s "$GSA_OTA_STREET_CAPTURE/van-cab-pull-$angle-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/van-cab-pull-$angle-after.png"
+          done
       - name: Compare the moving compact’s rear side window seal in sun and true shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

@@ -17,9 +17,9 @@ const VAN_AUTHOR := "res://street/street_depot_panelvan.gd"
 const PICKUP_BANK := "res://street/parked_pickup_samples.zst"
 const VAN_BANK := "res://street/parked_panelvan_samples.zst"
 const PICKUP_PRODUCER := "c17aa1b5499a0809173c11a16d0e2f8eba57c4f73966e891fd8d4208d9c2ad5c"
-const VAN_PRODUCER := "b02e41c81727b90d249eea73835dcadd62d5ef1f5bd412ac3d9a5677c7b67800"
+const VAN_PRODUCER := "8a23b5be5422dc583eb07711845b3db0f0d8d887e032d58df5c26dab16a24119"
 const PICKUP_PACKED_SHA := "7cf5bc99290e97140c737021b79a853d070a471a60a4226a3d6cb225c2e7b160"
-const VAN_PACKED_SHA := "dd62297ae4d09af03472e64db73409fe01047902805fc18801c0f0953ebbc0af"
+const VAN_PACKED_SHA := "853c09df5fe81c5d8285c8255588f8e33a6bc4b0145afd8da9600dfa0961d50e"
 
 static var _pickup_vacant_atlas: ImageTexture
 static var _pickup_cache: Array = []
@@ -43,7 +43,7 @@ static func read_pickup(path := PICKUP_BANK) -> Array:
 	return Bank.read(path, 140888, 22763, PICKUP_PACKED_SHA, 2679, 3054)
 
 static func read_van(path := VAN_BANK) -> Array:
-	return Bank.read(path, 152764, 20730, VAN_PACKED_SHA, 2528, 2778)
+	return Bank.read(path, 157404, 21383, VAN_PACKED_SHA, 2604, 2874)
 
 static func build_pickup(arrays: Array) -> StaticBody3D:
 	var mesh := ArrayMesh.new()
