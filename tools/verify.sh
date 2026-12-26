@@ -832,7 +832,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66709' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66789' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -991,6 +991,10 @@ run sedan-rocker.log "$godot" --headless --path "$root/game" --script res://test
 grep -Fxq 'GSA_OTA_SEDAN_ROCKER_SCOPE_PASS 2' "$evidence/sedan-rocker.log"
 run sedan-glass-fluting.log "$godot" --headless --path "$root/game" --script res://tests/sedan_glass_fluting_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_GLASS_FLUTING_SCOPE_PASS 16 16' "$evidence/sedan-glass-fluting.log"
+run sedan-bumper-band-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_bumper_band_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SEDAN_BUMPER_BAND_SCOPE_PASS 60 2' "$evidence/sedan-bumper-band-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_BUMPER_BAND_FRAMING_PASS 2' "$evidence/sedan-bumper-band-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_BUMPER_BAND_NORMAL_EXIT_PASS' "$evidence/sedan-bumper-band-framing.log"
 run delivery-grille-slats.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_grille_slats_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_SCOPE_PASS 6' "$evidence/delivery-grille-slats.log"
 grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_FRAMING_PASS 2' "$evidence/delivery-grille-slats.log"
