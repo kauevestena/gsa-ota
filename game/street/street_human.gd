@@ -2031,7 +2031,6 @@ func display_work_jacket_turn_release(phase: float, direction: float, freedom: f
 	shoulder.rotation.y += 0.18 * ease * direction
 	shoulder.rotation.z = lerpf(shoulder.rotation.z, 0.07, ease)
 	_bend_elbow(side, elbow + 0.44 * ease)
-	_fit_shoulder(side)
 
 
 func jog_support_drop(side: int, pose: Transform3D) -> float:
@@ -2168,7 +2167,8 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0, roll_overlay :=
 			_shoulders[side].rotation.x -= 0.065 * weight
 			var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
 			_bend_elbow(side, elbow + (0.19 + 0.027 * breath) * weight)
-		_fit_shoulder(side)
+		else:
+			_fit_shoulder(side)
 
 
 # The player calls this only in the settled field idle, after recovery.
@@ -2201,7 +2201,6 @@ func show_surveyor_easy_arm(weight: float) -> void:
 	# stays beside the jacket instead of reaching out into space.
 	_shoulders[0].rotation.x -= 0.055 * weight
 	_bend_elbow(0, _easy_arm_elbow.get_euler().x + 0.30 * weight)
-	_fit_shoulder(0)
 
 
 func clear_surveyor_easy_arm() -> void:
@@ -2325,7 +2324,6 @@ func settle_wait(load: float, rear: float) -> void:
 			var elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
 			var free_goal := palm + Vector3(-0.032, 0.031, -0.096) * weight
 			_reach_arm(0, _body.to_global(free_goal), elbow, 0.22 * weight)
-			_fit_shoulder(0)
 	elif not surveyor and outfit_id == "quilted vest":
 		# A relaxed hand on the outside of the waist. Set the elbow out
 		# before drawing the hand inward, and unwind in the opposite order.
