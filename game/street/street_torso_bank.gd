@@ -5,12 +5,12 @@ extends RefCounted
 const PATH := "res://street/torso_geometry.zst"
 const VERSION := "GSA_STREET_TORSO_GEOMETRY_V1"
 const COUNT := 6
-const BYTES := 21497
+const BYTES := 21581
 const RAW_BYTES := 107504
-const CHECKSUM := "1fe15ef3b31201f6dcb79573a6d74e3d0f2a73c8bef2e57a619ed82179aa6b37"
+const CHECKSUM := "9b2850d880e98e58a9a54d58cf894d2d4ec7bb83cdbf1db0c3bca951bc70f9ea"
 # Editable files also verify the producer code; the supported export command
 # regenerates and compares the data before making its source-less package.
-const PRODUCER := "0484f5caa32d7e04047746d64ef37636770f89598fe3f931fa88f6ee883f0c62"
+const PRODUCER := "4e4361a72546f55d03329b5643ba37e7c7511b066d8f9d28d116a07aac53f2e4"
 const PRODUCER_METHODS := ["_torso_form", "_append_profiles", "_vertex",
 	"_vest_relief", "_work_collar_relief", "_commuter_hood_relief"]
 

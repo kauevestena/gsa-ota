@@ -1002,13 +1002,22 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 
 # Turn the jacket folds out from the separate tee, retaining the sleeve,
 # neck ring and lower fastening. The original ring and vertex counts stay the same.
-func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
+func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2, draped_hem := true) -> Vector3:
 	var x := absf(fposmod(angle / TAU, 1.0) * 96.0 - 72.0)
 	var y := inverse_lerp(bounds.y, bounds.x, point.y) * 96.0
 	var height := smoothstep(6.0, 20.0, y) * (1.0 - smoothstep(25.0, 53.0, y))
 	var opening := 1.0 - smoothstep(0.0, 8.0, x)
 	var fold := smoothstep(0.0, 8.0, x) * (1.0 - smoothstep(8.0, 16.0, x))
 	point.z += (0.020 * opening - 0.014 * fold) * height
+	# Heavy canvas lifts away from the rear of the thighs rather than
+	# reading as a straight cylinder. Only the fully pelvis-weighted
+	# lower two rings flare; front fastening and upper collar stay put.
+	if draped_hem:
+		var rear := smoothstep(0.24, 0.90, sin(angle))
+		var lower := 1.0 - smoothstep(0.817, 0.887, point.y)
+		var asymmetry := 0.85 + 0.15 * cos(angle)
+		point.z += 0.026 * rear * lower * asymmetry
+		point.x += 0.010 * cos(angle) * rear * lower
 	return point
 
 
