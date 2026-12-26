@@ -176,6 +176,10 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const PICKUP_RIG = preload("res://science/original_pickup_rig.gd")
+const PICKUP_RIG_FIXTURE = preload("res://science/original_pickup_rig.json")
+const PICKUP_RIG_BUTTON := [["Read original pickup rig", "Return to engineering van"], ["Ler configuração original da picape", "Voltar à van de engenharia"]]
+const PICKUP_RIG_NOTE := ["Detached model only. No live steering, acquisition, or survey approval.", "Apenas modelo de referência. Não altera direção, aquisição nem aprovação de levantamento."]
 const VAN_RIG = preload("res://science/original_van_rig.gd")
 const VAN_RIG_FIXTURE = preload("res://science/original_van_rig.json")
 const VAN_RIG_BUTTON := [["Read original engineering van rig", "Return to fleet catalog"], ["Ler configuração original da van", "Voltar ao catálogo da frota"]]
@@ -574,6 +578,7 @@ var _sidewalk_step := -1
 var _rmse_article := false
 var _city_step := -1
 var _van_rig_article := false
+var _pickup_rig_article := false
 var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
@@ -678,6 +683,7 @@ func _toggle_calm_policy() -> void:
 func _toggle_related_article() -> void:
 	if _topic == FLEET_TOPIC:
 		_van_rig_article = not _van_rig_article
+		_pickup_rig_article = false
 		_present()
 	elif _topic == FACTIONS_TOPIC and not _calm_policy_open:
 		_faction_open = not _faction_open
@@ -756,6 +762,8 @@ func _present() -> void:
 	if _topic == MENTOR_TOPIC:
 		spacing = 3 # Keep commissioner and speaker context inside the existing viewport.
 	if _topic == LIDAR_PREVIEW_TOPIC:
+		spacing = 5
+	if _topic == FLEET_TOPIC and _van_rig_article:
 		spacing = 5
 	if _topic == RACK_TOPIC and _dmi_article:
 		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
@@ -913,7 +921,19 @@ func _present() -> void:
 		example = "\n".join(lines.slice(0, 2))
 		explanation = "\n".join(lines.slice(2))
 	elif _topic == FLEET_TOPIC:
-		if _van_rig_article:
+		if _van_rig_article and _pickup_rig_article:
+			var rig := PICKUP_RIG.configure(5)
+			var four := PICKUP_RIG.step(PICKUP_RIG_FIXTURE.data.step_cases[1])
+			var two := PICKUP_RIG.step(PICKUP_RIG_FIXTURE.data.step_cases[2])
+			assert(two.stalled)
+			var mass := "%.2f" % (float(rig.weight_g)/1000.0)
+			var distance := "%.3f" % four.distance_m
+			title = ["Original 4WD pickup rig", "Configuração original da picape 4x4"][_language]
+			example = ["Level 5: %d mounts, %d W, %s kg. Dual L5 LiDAR, dual GNSS, IMU, DMI and camera.",
+				"Nível 5: %d montagens, %d W, %s kg. Dois LiDAR L5, GNSS duplo, IMU, DMI e câmera."][_language] % [rig.mount_count,rig.power_w,mass if _language == 0 else mass.replace(".",",")]
+			explanation = ["Prepared wet slope: in 0.2 s, 4WD moves %s m while 2WD stalls. The dry case has less slip; these are model results, not measured traction.",
+				"Rampa molhada preparada: em 0,2 s, 4x4 avança %s m e 4x2 não avança. O caso seco tem menos derrapagem; resultados do modelo, não tração medida."][_language] % (distance if _language == 0 else distance.replace(".",","))
+		elif _van_rig_article:
 			var rig := VAN_RIG.configure(6)
 			var trip := VAN_RIG.replay(VAN_RIG_FIXTURE.data.replay_cases[0])
 			var mass := ("%.2f" % (float(rig.weight_g)/1000.0))
@@ -1155,7 +1175,7 @@ func _present() -> void:
 		related.visible = true
 		related.text = VAN_RIG_BUTTON[_language][int(_van_rig_article)]
 		if _van_rig_article:
-			_panel.get_node("Note").text = VAN_RIG_NOTE[_language]
+			_panel.get_node("Note").text = PICKUP_RIG_NOTE[_language] if _pickup_rig_article else VAN_RIG_NOTE[_language]
 	elif _topic == OVERLAP_TOPIC:
 		related.visible = not _rig_overlap_article
 		if _rig_overlap_article:
@@ -1221,6 +1241,11 @@ func _present() -> void:
 	chapter_button.text = CHAPTER_TOGGLE[_language][int(_chapter_open)]
 	var forecast: Button = _panel.get_node("Forecast")
 	var result: Label = _panel.get_node("ForecastResult")
+	if _topic == FLEET_TOPIC:
+		forecast.visible = _van_rig_article
+		forecast.text = PICKUP_RIG_BUTTON[_language][int(_pickup_rig_article)]
+		result.hide()
+		return
 	if _topic == FACTIONS_TOPIC:
 		forecast.visible = faction_reading
 		forecast.text = "%s (%d/%d)" % [FACTION_NEXT[_language], _faction_index + 1, FACTION_IDENTITY.data.factions.size()]
@@ -1533,6 +1558,10 @@ func _differential_example() -> Array[String]:
 
 
 func _forecast_advance() -> void:
+	if _topic == FLEET_TOPIC and _van_rig_article:
+		_pickup_rig_article = not _pickup_rig_article
+		_present()
+		return
 	if _topic == FACTIONS_TOPIC and _faction_open:
 		_faction_index = posmod(_faction_index + 1, FACTION_IDENTITY.data.factions.size())
 		_present()
