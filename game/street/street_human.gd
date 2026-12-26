@@ -2393,11 +2393,10 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		# mutate either the common geometry cache or the arm material.
 		var skin_color: Color = complexion.albedo_color
 		neck_arrays = _track_neck_pigment(planes[1], skin_color)
-		var finish := complexion.duplicate() as StandardMaterial3D
-		finish.albedo_color = Color.WHITE
-		finish.vertex_color_use_as_albedo = true
-		finish.vertex_color_is_srgb = true
-		neck_material = finish
+		# FaceSkin already uses the same white, sRGB vertex-pigment
+		# finish. Reuse it without changing the face or creating an extra
+		# render material; the arms still use their original complexion.
+		neck_material = face_mesh.material_override
 	var neck := _sampled_cloth_form(_body, neck_material, neck_arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 

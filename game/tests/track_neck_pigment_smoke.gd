@@ -27,7 +27,7 @@ func _run()->void:
     var skin:Color=model.skin
     var stock_material:StandardMaterial3D=model._material(skin)
     var finish:=shell.material_override as StandardMaterial3D
-    if not finish.vertex_color_use_as_albedo or not finish.vertex_color_is_srgb or finish.albedo_color!=Color.WHITE:return _fail("Expected independent neck pigment material")
+    if not finish.vertex_color_use_as_albedo or not finish.vertex_color_is_srgb or finish.albedo_color!=Color.WHITE or finish!=face.material_override:return _fail("Expected shared face pigment finish, independent of arm skin")
     var colors:PackedColorArray=newer[Mesh.ARRAY_COLOR]
     var weights:PackedFloat32Array=newer[Mesh.ARRAY_WEIGHTS]
     var expected:Array=model._track_neck_pigment(stock_arrays,skin)
