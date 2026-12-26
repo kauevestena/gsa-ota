@@ -77,11 +77,12 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	if delivery and delivery_grille_slats:
 		_delivery_grille_slats()
 	if style == Style.SEDAN:
+		# Keep the established lens / outlet / grille suffix intact.
+		_sedan_trunk_release()
 		if sedan_lens_fluting:
 			_sedan_glass_fluting()
 		_sedan_exhaust()
 		_sedan_grille_louvers()
-		_sedan_trunk_release()
 	if taxi:
 		_taxi_lamp()
 		# Keep the stock sedan and roof-sign vertices intact as a prefix.

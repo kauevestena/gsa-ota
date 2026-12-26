@@ -17,7 +17,7 @@ func _run()->void:
 		var bi:PackedInt32Array=b[Mesh.ARRAY_INDEX]
 		if bi.size()!=ai.size()+12 or not bank.has([Art.Style.SEDAN,paint,variant]) or bank[[Art.Style.SEDAN,paint,variant]]!=b:
 			return _fail("Sedan trunk release changed old triangles or diverged from bank")
-		if not variant:common_count=ai.size()
+		if not variant:common_count=ai.size()-48-90-36 # Preserve the optical/exhaust/grille suffix.
 		for i in ai.size():
 			var j:=i if i<common_count else i+12
 			for attr in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV,Mesh.ARRAY_TEX_UV2]:
