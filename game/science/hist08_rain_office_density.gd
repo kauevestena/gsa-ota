@@ -39,10 +39,24 @@ static func _valid(row: Dictionary) -> bool:
 
 
 static func _measured_key(time_s: float, p: Array, number: int) -> Variant:
-	var t := _round_even(time_s * 1e9)
-	var x := _round_even(p[0] * 1e5)
-	var y := _round_even(p[1] * 1e5)
-	var z := _round_even(p[2] * 1e5)
+	# Preserve the exact banker's-rounding arithmetic without four
+	# interpreted helper calls for every measured identity.
+	var scaled_t := time_s * 1e9
+	var scaled_x: float = p[0] * 1e5
+	var scaled_y: float = p[1] * 1e5
+	var scaled_z: float = p[2] * 1e5
+	var t := floori(scaled_t)
+	var x := floori(scaled_x)
+	var y := floori(scaled_y)
+	var z := floori(scaled_z)
+	var ft := scaled_t - t
+	var fx := scaled_x - x
+	var fy := scaled_y - y
+	var fz := scaled_z - z
+	t += int(ft > 0.5 or (ft == 0.5 and t % 2 != 0))
+	x += int(fx > 0.5 or (fx == 0.5 and x % 2 != 0))
+	y += int(fy > 0.5 or (fy == 0.5 and y % 2 != 0))
+	z += int(fz > 0.5 or (fz == 0.5 and z % 2 != 0))
 	if not BOUNDED_KEY:
 		return "%d:%d:%d:%d:%d" % [t, x, y, z, number]
 	# The crop bounds each rebased coordinate; keep the rounded time
