@@ -725,6 +725,9 @@ grep -Fxq 'GSA_OTA_TRACK_NECK_PIGMENT_FRAMING_PASS 2' "$evidence/track-neck-pigm
 run quilt-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' "$evidence/quilt-midface-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2' "$evidence/quilt-midface-scope.log"
+run quilt-lower-face-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_lower_face_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_QUILT_LOWER_FACE_SCOPE_PASS 18' "$evidence/quilt-lower-face-scope.log"
+grep -Fxq 'GSA_OTA_QUILT_LOWER_FACE_FRAMING_PASS 2' "$evidence/quilt-lower-face-scope.log"
 run runner-shoe-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/runner_shoe_panels_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_RUNNER_SHOE_SCOPE_PASS [64, 64]' "$evidence/runner-shoe-scope.log"
 grep -Fxq 'GSA_OTA_RUNNER_SHOE_FRAMING_PASS 2' "$evidence/runner-shoe-scope.log"
