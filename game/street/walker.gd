@@ -3,6 +3,7 @@ extends CharacterBody3D
 const StreetHuman = preload("res://street/street_human.gd")
 const FootstepAudio = preload("res://street/footstep_audio.gd")
 const CameraClearance = preload("res://street/camera_clearance.gd")
+var _camera_clearance := CameraClearance.new()
 const WALK_SPEED := 4.5
 const RELAXED_SPEED := 1.55
 const RELAXED_CYCLE := 0.90
@@ -1330,6 +1331,6 @@ func _update_camera(delta: float, max_camera_speed := INF) -> void:
 	var eased := _camera.global_position.lerp(ideal, minf(1.0, delta * 8.0))
 	if is_finite(max_camera_speed):
 		eased = _camera.global_position.move_toward(eased, max_camera_speed * delta)
-	_camera.global_position = CameraClearance.resolve(
+	_camera.global_position = _camera_clearance.resolve(
 		get_world_3d().direct_space_state, focus, ideal, eased, get_rid(), 0.22)
 	_camera.look_at(focus)
