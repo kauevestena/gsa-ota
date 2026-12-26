@@ -2416,8 +2416,8 @@ func _verify_estate_quarter_scope(wagon: MeshInstance3D) -> bool:
 func _verify_empty_parked_wagon(parked: MeshInstance3D, traffic_shader: Shader) -> bool:
 	var finish := parked.material_override as ShaderMaterial
 	if finish == null or finish.shader != traffic_shader or finish.next_pass != null or \
-			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != (844 + 28 + 4 + 8 + 64 + 4) * 3:
-		return _fail("Vacant parked wagon must use one opaque surface including rear/front wipers and four plate triangles")
+			parked.mesh.get_surface_count() != 1 or parked.mesh.get_faces().size() != (844 + 28 + 4 + 8 + 64 + 4 + 16) * 3:
+		return _fail("Vacant parked wagon must use one opaque surface including rear/front wipers, four plate triangles and sixteen additional mirror-cap triangles")
 	var parked_texture := finish.get_shader_parameter(&"albedo_atlas") as ImageTexture
 	if parked_texture == null or parked_texture == Glass.atlas():
 		return _fail("The parked wagon still uses the shared driver silhouette")
