@@ -271,13 +271,16 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 	var ahead := offset.dot(heading)
 	var side := absf(offset.dot(global_basis.x))
 	var leg_time := _elapsed - leg.starts_at
-	var target := global_position + offset
-	var parent := get_parent_node_3d()
-	if parent != null:
-		target = parent.to_local(target)
 	if _yield_mark >= 0.0:
-		# A wider release lane avoids oscillation at the edge of the path.
-		var off_route := _corner_route_distance(leg, target, 0.65) < 0.0 if _yield_at_corner else side > 0.70
+		# Only a corner hold uses the parent's route frame; straight
+		# release and rejected encounters never consume this coordinate.
+		var off_route := side > 0.70
+		if _yield_at_corner:
+			var target := global_position + offset
+			var parent := get_parent_node_3d()
+			if parent != null:
+				target = parent.to_local(target)
+			off_route = _corner_route_distance(leg, target, 0.65) < 0.0
 		if off_route or ahead < 0.15 or ahead > 1.80:
 			_yield_mark = -1.0
 		return
@@ -289,7 +292,12 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 	var current_walked := _distance_at_time(leg, leg_time)
 	var distance_to_corner := leg.length - current_walked
 	var corner_distance := -1.0
+	var target := Vector3.ZERO
 	if distance_to_corner < YIELD_LOOKAHEAD and leg.corner_radius > 0.0:
+		target = global_position + offset
+		var parent := get_parent_node_3d()
+		if parent != null:
+			target = parent.to_local(target)
 		corner_distance = _corner_route_distance(leg, target, YIELD_HALF_WIDTH)
 	var corner_block := corner_distance >= 0.0 and distance_to_corner + corner_distance <= YIELD_LOOKAHEAD
 	corner_block = corner_block and offset.length() >= YIELD_MIN_GAP
