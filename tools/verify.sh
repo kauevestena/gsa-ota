@@ -1308,6 +1308,10 @@ run pickup-rear-lens-framing.log "$godot" --headless --fixed-fps 60 --resolution
   --script res://tests/pickup_rear_lens_smoke.gd -- --short-review
 grep -Fxq 'GSA_OTA_PICKUP_LENS_SCOPE [6, 6, 6, 6]' "$evidence/pickup-rear-lens-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_LENS_FRAMING_PASS 2' "$evidence/pickup-rear-lens-framing.log"
+run pickup-stamp-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/pickup_tailgate_stamp_smoke.gd -- --short-review
+grep -Fxq 'GSA_OTA_PICKUP_STAMP_SCOPE_PASS 8 2' "$evidence/pickup-stamp-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_STAMP_FRAMING_PASS 2' "$evidence/pickup-stamp-framing.log"
 run pickup-filler-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_filler_smoke.gd
 grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 942 964' "$evidence/pickup-filler-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_FILLER_FRAMING_PASS 2' "$evidence/pickup-filler-framing.log"

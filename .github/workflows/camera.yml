@@ -1885,6 +1885,32 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/pickup-lens-$view-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/pickup-lens-$view-after.png"
           done
+      - name: Compare parked pickup stamped tailgate from two chase distances
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street/pickup-stamp"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --verbose --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/pickup_tailgate_stamp_smoke.gd -- --short-review \
+            2>&1 | tee evidence/pickup-stamp-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pickup-stamp-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PICKUP_STAMP_SCOPE_PASS 8 2' evidence/pickup-stamp-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_STAMP_NATIVE_PASS 2' evidence/pickup-stamp-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_BED_RAIL_MIX_RETIRED_PASS' evidence/pickup-stamp-render.log
+          grep -Fxq 'GSA_OTA_DEPOT_PICKUP_PASS' evidence/pickup-stamp-render.log
+          for view in far near; do
+            test -s "$GSA_OTA_STREET_CAPTURE/pickup-stamp-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/pickup-stamp-$view-after.png"
+          done
       - name: Verify the pickup fuel filler lid in two normal walking views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
