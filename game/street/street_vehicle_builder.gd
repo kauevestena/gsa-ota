@@ -8,6 +8,7 @@ var delivery_lens_optics := true
 var delivery_utility_mirrors := true
 var delivery_dished_hubs := true
 var sedan_dished_hubs := true
+var compact_dished_hubs := true
 var delivery_latch_finish := true
 var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
@@ -30,6 +31,10 @@ func _delivery_round_wheels() -> bool:
 
 func _delivery_dished_hubs() -> bool:
 	return delivery_dished_hubs
+
+
+func _compact_dished_hubs() -> bool:
+	return compact_dished_hubs
 
 
 func _sedan_dished_hubs() -> bool:
