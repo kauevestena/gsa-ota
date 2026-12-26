@@ -58,6 +58,10 @@ func _run() -> void:
 			_fail("Three-view retakes must preserve bytes and charges without retaining a fourth image")
 			return
 		print("GSA_OTA_HIST01_THREE_VIEW_ENCODING_PASS 3")
+		if not _preview_source_witness():
+			_fail("Live preview must match the exact PNG; invalid cache entries must fall back")
+			return
+		print("GSA_OTA_HIST01_LIVE_PREVIEW_SOURCE_PASS 5")
 		if not _capacity_witness():
 			_fail("A full camera roll modified/evicted an observation")
 			return
@@ -940,6 +944,58 @@ func _three_view_encoding_witness() -> bool:
 			elif old[lane] != pngs[want[i][lane]]:
 				return false
 	return roll.snapshot_at(0).png == pngs[0] and Roll.new()._recent_encoding._older_pixels.is_empty()
+
+
+func _preview_source_witness() -> bool:
+	var roll := Roll.new()
+	var pose := Sensor.optical_pose(Vector3(20.0, 0.0, 0.0))
+	var expected: Array[PackedByteArray] = []
+	var charge := 0
+	for i in 5:
+		var format := Image.FORMAT_RGB8 if i == 1 or i == 3 else Image.FORMAT_RGBA8
+		var picture := Image.create_empty(Sensor.IMAGE_SIZE.x, Sensor.IMAGE_SIZE.y, false, format)
+		picture.fill(Color8(41 + i * 23, 105 - i * 7, 75 + i * 9, 0 if i == 0 else 255))
+		picture.set_pixel(317, 181, Color8(186, 32, 92, 113 if i == 2 else 255))
+		if i == 4:
+			picture.generate_mipmaps()
+		var png := picture.save_png_to_buffer()
+		if roll.append_render(picture, pose, "facade_01", Time.get_ticks_usec()) != "captured":
+			return false
+		expected.append(png)
+		charge += png.size()
+	for i in expected.size():
+		var decoded := Image.new()
+		if decoded.load_png_from_buffer(expected[i]) != OK:
+			return false
+		var from_roll := roll.image_at(i)
+		if from_roll == null or from_roll.get_format() != decoded.get_format() \
+				or from_roll.get_data() != decoded.get_data() or from_roll.has_mipmaps():
+			return false
+		from_roll.fill(Color.BLACK)
+		if roll.image_at(i).get_data() != decoded.get_data() or roll.snapshot_at(i).png != expected[i]:
+			return false
+	# The current recent source is entry 3; a mipmapped input cannot
+	# replace it. Wrong digest, bytes or raw length must decode the PNG.
+	var cache := roll._recent_encoding
+	var digest := cache._digest
+	var png := cache._bytes
+	var data := cache._pixels
+	var decoded := Image.new()
+	if png != expected[3] or decoded.load_png_from_buffer(expected[3]) != OK:
+		return false
+	cache._digest = "unmatched"
+	if roll.image_at(3).get_data() != decoded.get_data():
+		return false
+	cache._digest = digest
+	cache._bytes = expected[0]
+	if roll.image_at(3).get_data() != decoded.get_data():
+		return false
+	cache._bytes = png
+	cache._pixels = PackedByteArray([1,2,3])
+	if roll.image_at(3).get_data() != decoded.get_data():
+		return false
+	cache._pixels = data
+	return roll._png_bytes == charge and roll.capture_count() == 5 and roll.image_at(-1) == null
 
 
 func _capacity_witness() -> bool:

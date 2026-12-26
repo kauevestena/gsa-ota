@@ -142,9 +142,30 @@ func png_size() -> int:
 	return _png.size()
 
 
-func decoded_image() -> Image:
+func decoded_image(recent: RecentEncoding = null) -> Image:
+	# Rehydrate an exact live-roll encoding from its bounded, immutable
+	# source pixels. Identity is still the stored PNG plus digest, never
+	# capture order or pose. Each returned Image is a separate resource.
+	if recent != null:
+		var digest: String = _metadata.png_sha256
+		var cached: Image
+		if recent._digest == digest and recent._bytes == _png:
+			cached = _preview_from_source(recent._format, recent._pixels)
+		elif recent._prior_digest == digest and recent._prior_bytes == _png:
+			cached = _preview_from_source(recent._prior_format, recent._prior_pixels)
+		elif recent._older_digest == digest and recent._older_bytes == _png:
+			cached = _preview_from_source(recent._older_format, recent._older_pixels)
+		if cached != null:
+			return cached
 	var image := Image.new()
 	return image if image.load_png_from_buffer(_png) == OK else null
+
+
+static func _preview_from_source(format: int, pixels: PackedByteArray) -> Image:
+	var channels := 3 if format == Image.FORMAT_RGB8 else (4 if format == Image.FORMAT_RGBA8 else 0)
+	if channels == 0 or pixels.size() != IMAGE_SIZE.x * IMAGE_SIZE.y * channels:
+		return null
+	return Image.create_from_data(IMAGE_SIZE.x, IMAGE_SIZE.y, false, format, pixels)
 
 
 static func _enu_axis(v: Vector3) -> Array[float]:
