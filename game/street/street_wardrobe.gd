@@ -186,8 +186,8 @@ static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
 const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
 const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210), "field": Vector3i(48, 48, 9210), "quilt": Vector3i(48, 48, 9210)}
 const WALKWEAR_RAW_SIZE := 185068
-const WALKWEAR_PACKED_SIZE := 42264
-const WALKWEAR_SHA256 := "93ad8e0ffcf714dafd34315e64017d28b87648ec3ef228f713b4940de679e4d8"
+const WALKWEAR_PACKED_SIZE := 43397
+const WALKWEAR_SHA256 := "440ebf9e3a5874a32249a5f25578890696323a5a9f6e0adbef107c141da5452a"
 static var _walkwear_checked := false
 static var _walkwear: Dictionary = {}
 
