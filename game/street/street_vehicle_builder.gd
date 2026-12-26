@@ -6,6 +6,7 @@ var sedan_lens_fluting := true
 var delivery_grille_slats := true
 var delivery_lens_optics := true
 var delivery_utility_mirrors := true
+var delivery_dished_hubs := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -20,6 +21,10 @@ func _sedan_round_wheels() -> bool:
 
 func _delivery_round_wheels() -> bool:
 	return true
+
+
+func _delivery_dished_hubs() -> bool:
+	return delivery_dished_hubs
 
 
 func _parked_wagon_round_wheels() -> bool:

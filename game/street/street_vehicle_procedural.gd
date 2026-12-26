@@ -655,8 +655,14 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 				else:
 					_quad(points[0], points[1], points[2], points[3], color, normal)
 		var center := Vector3(side * 0.949, HUB_Y, axle)
+		var hub_normal := outward
+		if delivery and _delivery_dished_hubs():
+			# The moving work van uses a shallow pressed steel dish rather
+			# than a convex flat-shaded hub. Rim and tire profile are fixed.
+			center.x = side * 0.926
+			hub_normal = (outward - radial * (0.015 / (profiles[-1].y * cos((b - a) * 0.5)))).normalized()
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
-			rim, outward, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
+			rim, hub_normal, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
 	var inner := _circle(side, axle, profiles[0], 0.0)
 	for i in range(1, segments - 1):
 		_triangle(inner, _circle(side, axle, profiles[0], TAU * i / float(segments)),
@@ -672,6 +678,10 @@ func _sedan_round_wheels() -> bool:
 
 
 func _delivery_round_wheels() -> bool:
+	return false
+
+
+func _delivery_dished_hubs() -> bool:
 	return false
 
 
