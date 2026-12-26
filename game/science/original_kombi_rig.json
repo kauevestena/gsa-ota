@@ -1,0 +1,474 @@
+{
+  "version": "0.1.0",
+  "scope": "original_kombi_prepared_rig_and_corridor_resource_replay_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "coordinator_blob": "c85745e45a21eb55b59e8eed8c7463dd26d90cb6",
+    "platform_blob": "21a7c08832697e0a2ec4bd103938aab8cf8eb571",
+    "lidar_blob": "0acb59d7b0e45d95814efaa17e9dd5bcb339aa32",
+    "test_blob": "dd9f0443adc6ef49dcbfeccdeda3e886adadeb14"
+  },
+  "platform": {
+    "level": 4,
+    "max_speed_mps": 16,
+    "storage_capacity": 4000,
+    "autonomy_s": 3600,
+    "rack_budget_w": 650,
+    "rack_budget_g": 35000,
+    "returns_per_storage_unit": 1000
+  },
+  "mounted_tactical_rig": [
+    [
+      "slot_gnss_primary",
+      8,
+      450
+    ],
+    [
+      "slot_imu_core",
+      10,
+      550
+    ],
+    [
+      "slot_computer",
+      105,
+      4000
+    ],
+    [
+      "slot_storage",
+      20,
+      1400
+    ],
+    [
+      "slot_power",
+      35,
+      10500
+    ],
+    [
+      "slot_lidar_a",
+      10,
+      4200
+    ],
+    [
+      "slot_wheel_dmi",
+      6,
+      380
+    ],
+    [
+      "slot_cam_360",
+      38,
+      1900
+    ]
+  ],
+  "configuration_cases": [
+    {
+      "id": "standard",
+      "player_level": 4,
+      "lidar_grade": 4,
+      "include_dmi": true,
+      "include_dual": false,
+      "include_panorama": true,
+      "expected": {
+        "success": true,
+        "reason": "kombi.rig.configured",
+        "mount_count": 8,
+        "power_w": 232,
+        "weight_g": 23380,
+        "wheel_dmi": true,
+        "dual_heading": false,
+        "supports_ppk": true,
+        "capabilities": [
+          "lidar_l4",
+          "dmi",
+          "imu_tatica",
+          "ppk"
+        ]
+      }
+    },
+    {
+      "id": "low-progression",
+      "player_level": 3,
+      "lidar_grade": 4,
+      "include_dmi": true,
+      "include_dual": false,
+      "include_panorama": true,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.lidar_l4_requires_level_4",
+        "mount_count": 0,
+        "power_w": 0,
+        "weight_g": 0,
+        "wheel_dmi": false,
+        "dual_heading": false,
+        "supports_ppk": false,
+        "capabilities": []
+      }
+    },
+    {
+      "id": "l5-blocked",
+      "player_level": 5,
+      "lidar_grade": 5,
+      "include_dmi": true,
+      "include_dual": false,
+      "include_panorama": true,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.lidar_l5_requires_level_5",
+        "mount_count": 0,
+        "power_w": 0,
+        "weight_g": 0,
+        "wheel_dmi": false,
+        "dual_heading": false,
+        "supports_ppk": false,
+        "capabilities": []
+      }
+    },
+    {
+      "id": "dual-blocked",
+      "player_level": 5,
+      "lidar_grade": 4,
+      "include_dmi": true,
+      "include_dual": true,
+      "include_panorama": true,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.dual_antenna_requires_level_5",
+        "mount_count": 0,
+        "power_w": 0,
+        "weight_g": 0,
+        "wheel_dmi": false,
+        "dual_heading": false,
+        "supports_ppk": false,
+        "capabilities": []
+      }
+    },
+    {
+      "id": "minimal",
+      "player_level": 4,
+      "lidar_grade": 4,
+      "include_dmi": false,
+      "include_dual": false,
+      "include_panorama": false,
+      "expected": {
+        "success": true,
+        "reason": "kombi.rig.configured",
+        "mount_count": 6,
+        "power_w": 188,
+        "weight_g": 21100,
+        "wheel_dmi": false,
+        "dual_heading": false,
+        "supports_ppk": true,
+        "capabilities": [
+          "lidar_l4",
+          "dmi",
+          "imu_tatica",
+          "ppk"
+        ]
+      }
+    }
+  ],
+  "storage_cases": [
+    [
+      0,
+      0
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      999,
+      1
+    ],
+    [
+      1000,
+      1
+    ],
+    [
+      1001,
+      2
+    ],
+    [
+      4000000,
+      4000
+    ],
+    [
+      4000001,
+      4001
+    ]
+  ],
+  "corridor_cases": [
+    {
+      "id": "original-corridor",
+      "segments": [
+        {
+          "id": "approach_west",
+          "length_m": 1200,
+          "speed_mps": 12,
+          "blackout": false,
+          "passes": 1
+        },
+        {
+          "id": "main_tunnel",
+          "length_m": 3200,
+          "speed_mps": 12,
+          "blackout": true,
+          "passes": 1
+        },
+        {
+          "id": "approach_east",
+          "length_m": 1200,
+          "speed_mps": 12,
+          "blackout": false,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 8000,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": true,
+        "reason": "kombi.corridor.completed",
+        "distance_m": 5600.0,
+        "elapsed_s": 466.666666667,
+        "remaining_autonomy_s": 3133.333333333,
+        "total_returns": 3733333,
+        "peak_storage": 3734,
+        "pending_storage": 3734,
+        "blackout_s": 266.666666667,
+        "autonomy_ok": true,
+        "storage_ok": true,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "heavy-overflow",
+      "segments": [
+        {
+          "id": "pass_a",
+          "length_m": 3600,
+          "speed_mps": 12,
+          "blackout": true,
+          "passes": 1
+        },
+        {
+          "id": "pass_b",
+          "length_m": 3600,
+          "speed_mps": 12,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 12000,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.storage_capacity_exceeded",
+        "distance_m": 7200.0,
+        "elapsed_s": 600.0,
+        "remaining_autonomy_s": 3000.0,
+        "total_returns": 7200000,
+        "peak_storage": 7200,
+        "pending_storage": 7200,
+        "blackout_s": 600.0,
+        "autonomy_ok": true,
+        "storage_ok": false,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "heavy-unload",
+      "segments": [
+        {
+          "id": "pass_a",
+          "length_m": 3600,
+          "speed_mps": 12,
+          "blackout": true,
+          "passes": 1
+        },
+        {
+          "id": "pass_b",
+          "length_m": 3600,
+          "speed_mps": 12,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 12000,
+      "unload_after_indices": [
+        0
+      ],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": true,
+        "reason": "kombi.corridor.completed",
+        "distance_m": 7200.0,
+        "elapsed_s": 645.0,
+        "remaining_autonomy_s": 2955.0,
+        "total_returns": 7200000,
+        "peak_storage": 3600,
+        "pending_storage": 3600,
+        "blackout_s": 600.0,
+        "autonomy_ok": true,
+        "storage_ok": true,
+        "unload_after_ids": [
+          "pass_a"
+        ]
+      }
+    },
+    {
+      "id": "exact-capacity",
+      "segments": [
+        {
+          "id": "exact",
+          "length_m": 4000,
+          "speed_mps": 10,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 10000,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": true,
+        "reason": "kombi.corridor.completed",
+        "distance_m": 4000.0,
+        "elapsed_s": 400.0,
+        "remaining_autonomy_s": 3200.0,
+        "total_returns": 4000000,
+        "peak_storage": 4000,
+        "pending_storage": 4000,
+        "blackout_s": 400.0,
+        "autonomy_ok": true,
+        "storage_ok": true,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "over-speed",
+      "segments": [
+        {
+          "id": "approach",
+          "length_m": 12,
+          "speed_mps": 12,
+          "blackout": false,
+          "passes": 1
+        },
+        {
+          "id": "fast",
+          "length_m": 100,
+          "speed_mps": 17,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 1000,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.segment_speed_exceeds_platform_limit",
+        "distance_m": 12.0,
+        "elapsed_s": 1.0,
+        "remaining_autonomy_s": 3599.0,
+        "total_returns": 1000,
+        "peak_storage": 1,
+        "pending_storage": 1,
+        "blackout_s": 0.0,
+        "autonomy_ok": true,
+        "storage_ok": true,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "unload-autonomy",
+      "segments": [
+        {
+          "id": "long",
+          "length_m": 35590,
+          "speed_mps": 10,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 100,
+      "unload_after_indices": [
+        0
+      ],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.autonomy_exhausted",
+        "distance_m": 35590.0,
+        "elapsed_s": 3604.0,
+        "remaining_autonomy_s": 0,
+        "total_returns": 355900,
+        "peak_storage": 356,
+        "pending_storage": 356,
+        "blackout_s": 3559.0,
+        "autonomy_ok": false,
+        "storage_ok": true,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "passes-rounding",
+      "segments": [
+        {
+          "id": "multi",
+          "length_m": 5,
+          "speed_mps": 10,
+          "blackout": false,
+          "passes": 3
+        }
+      ],
+      "returns_per_s": 3,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": true,
+        "reason": "kombi.corridor.completed",
+        "distance_m": 15.0,
+        "elapsed_s": 1.5,
+        "remaining_autonomy_s": 3598.5,
+        "total_returns": 4,
+        "peak_storage": 1,
+        "pending_storage": 1,
+        "blackout_s": 0.0,
+        "autonomy_ok": true,
+        "storage_ok": true,
+        "unload_after_ids": []
+      }
+    },
+    {
+      "id": "storage-precedes-autonomy",
+      "segments": [
+        {
+          "id": "long",
+          "length_m": 40000,
+          "speed_mps": 10,
+          "blackout": true,
+          "passes": 1
+        }
+      ],
+      "returns_per_s": 2000,
+      "unload_after_indices": [],
+      "unload_stop_s": 45,
+      "expected": {
+        "success": false,
+        "reason": "kombi.error.storage_capacity_exceeded",
+        "distance_m": 40000.0,
+        "elapsed_s": 4000.0,
+        "remaining_autonomy_s": 0,
+        "total_returns": 8000000,
+        "peak_storage": 8000,
+        "pending_storage": 8000,
+        "blackout_s": 4000.0,
+        "autonomy_ok": false,
+        "storage_ok": false,
+        "unload_after_ids": []
+      }
+    }
+  ]
+}
