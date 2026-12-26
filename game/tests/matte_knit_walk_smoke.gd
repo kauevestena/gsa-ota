@@ -46,9 +46,9 @@ func _run() -> void:
 				or current_color[i].a != previous_color[i].a:
 			return _fail("Matte knit changed vertices beyond the original rolled cuff")
 		diff += 1
-	if diff != 36 or live.get_faces() != reference.get_faces():
-		return _fail("The matte cuff must preserve the original geometry and change only 36 colors")
-	print("GSA_OTA_MATTE_KNIT_SCOPE_PASS 36")
+	if diff != 48 or live.get_faces() != reference.get_faces():
+		return _fail("The matte cuff must preserve the original geometry and change only 48 colors")
+	print("GSA_OTA_MATTE_KNIT_SCOPE_PASS 48")
 	if not _census and DisplayServer.get_name() == "headless":
 		return _fail("The native knit cuff check needs a graphical renderer")
 	RenderingServer.render_loop_enabled = false

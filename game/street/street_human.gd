@@ -2837,9 +2837,10 @@ func _attach_cached_cap(parent: Node3D, arrays: Array, label: String) -> void:
 	cap.name = label
 
 
-func _dock_knit_arrays(matte_cuff := true) -> Array:
+func _dock_knit_arrays(matte_cuff := true, rounded_cuff := true) -> Array:
 	# Let the cuff roll into a soft crown. One continuous shaded shell
-	# replaces the overlapping cap and band without adding triangles.
+	# redistributes the same 216 triangles toward the wider cuff.
+	# Use fewer angular samples near the small top rather than adding geometry.
 	var rings: Array[Vector4] = [
 		Vector4(0.121, 0.081, 0.091, 0.001),
 		Vector4(0.127, 0.088, 0.098, 0.002),
@@ -2860,35 +2861,57 @@ func _dock_knit_arrays(matte_cuff := true) -> Array:
 		tones[3] = Color("#526276")
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Sum of ring sides stays 108, hence a closed stitched shell has the
+	# original 216 triangles. The three widest cuff rings receive 16 sides.
+	var sides := [12,16,16,16,12,12,12,8,4] if rounded_cuff else [12,12,12,12,12,12,12,12,12]
 	for row in rings.size() - 1:
-		for slice in 12:
-			var corners := [Vector2i(row, slice), Vector2i(row, slice + 1),
-				Vector2i(row + 1, slice + 1), Vector2i(row + 1, slice)]
-			for i in [0, 1, 2, 0, 2, 3]:
-				var corner: Vector2i = corners[i]
-				var row_id := corner.x
-				var angle := TAU * corner.y / 12.0
-				var before := maxi(0, row_id - 1)
-				var after := mini(rings.size() - 1, row_id + 1)
-				var at := _knit_cap_point(rings[row_id], angle, row_id)
-				var rise := (at - _knit_cap_point(rings[before], angle, before)).normalized() + \
-					(_knit_cap_point(rings[after], angle, after) - at).normalized()
-				var sweep := _knit_cap_point(rings[row_id], angle + 0.003, row_id) - \
-					_knit_cap_point(rings[row_id], angle - 0.003, row_id)
-				var yarn := 0.025 * (0.5 + 0.5 * cos(6.0 * angle))
-				builder.set_normal(rise.cross(sweep).normalized())
-				builder.set_color(tones[row_id].lightened(yarn))
-				builder.add_vertex(at)
+		var lower: int = sides[row]
+		var upper: int = sides[row + 1]
+		var i := 0
+		var j := 0
+		while i < lower or j < upper:
+			var order := (i + 1) * upper - (j + 1) * lower
+			# Advance the next angular boundary of either ring. At a
+			# shared boundary emit the original two triangles.
+			var corners: Array[Vector2i] = []
+			if j == upper or (i < lower and order < 0):
+				corners.assign([Vector2i(row,i),Vector2i(row,i+1),Vector2i(row+1,j)])
+				i += 1
+			elif i == lower or order > 0:
+				corners.assign([Vector2i(row,i),Vector2i(row+1,j+1),Vector2i(row+1,j)])
+				j += 1
+			else:
+				corners.assign([Vector2i(row,i),Vector2i(row,i+1),Vector2i(row+1,j+1),
+					Vector2i(row,i),Vector2i(row+1,j+1),Vector2i(row+1,j)])
+				i += 1
+				j += 1
+			for corner in corners:
+				_emit_knit_cap_point(builder,rings,tones,corner.x,TAU * corner.y / float(sides[corner.x]))
 	for row in [0, rings.size() - 1]:
-		for slice in 12:
-			var a := TAU * slice / 12.0
-			var b := TAU * (slice + 1) / 12.0
+		for slice: int in sides[row]:
+			var a: float = TAU * slice / float(sides[row])
+			var b: float = TAU * (slice + 1) / float(sides[row])
 			var center := _knit_cap_point(Vector4(rings[row].x, 0, 0, rings[row].w), 0.0, row)
 			_cap_triangle(builder, center,
 				_knit_cap_point(rings[row], a, row), _knit_cap_point(rings[row], b, row),
 				Vector3.DOWN if row == 0 else Vector3.UP, tones[row])
 	builder.index()
 	return builder.commit_to_arrays()
+
+
+func _emit_knit_cap_point(builder: SurfaceTool, rings: Array[Vector4], tones: PackedColorArray,
+		row: int, angle: float) -> void:
+	var before := maxi(0, row - 1)
+	var after := mini(rings.size() - 1, row + 1)
+	var at := _knit_cap_point(rings[row], angle, row)
+	var rise := (at - _knit_cap_point(rings[before], angle, before)).normalized() + \
+		(_knit_cap_point(rings[after], angle, after) - at).normalized()
+	var sweep := _knit_cap_point(rings[row], angle + 0.003, row) - \
+		_knit_cap_point(rings[row], angle - 0.003, row)
+	var yarn := 0.025 * (0.5 + 0.5 * cos(6.0 * angle))
+	builder.set_normal(rise.cross(sweep).normalized())
+	builder.set_color(tones[row].lightened(yarn))
+	builder.add_vertex(at)
 
 
 func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
