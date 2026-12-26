@@ -1,0 +1,60 @@
+name: Isolated neck render allocation diagnostic
+on:
+  push:
+    branches: [art/pilot-track-neck-raster-scope]
+permissions:
+  contents: read
+jobs:
+  repeat-stock-and-trial:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 4c998b194507b21d7d9a1c61d1272c425e555851
+          path: stock
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: be37a90283235925652dba4583a3bf40b5c76757
+          path: trial
+          persist-credentials: false
+      - name: Verify pinned Godot runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Repeat unchanged Street cast render in both exact revisions
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for revision in stock trial; do
+            "$GODOT" --headless --path "$revision/game" --editor --import 2>&1 | tee "evidence/import-$revision.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "evidence/import-$revision.log"
+          done
+          for pair in stock-1 trial-1 trial-2 stock-2; do
+            revision=${pair%-*}
+            runtime=$(mktemp -d)
+            export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+            export GSA_OTA_STREET_CAPTURE="$PWD/evidence/$pair"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+            timeout 150s xvfb-run -a "$GODOT" --display-driver x11 --audio-driver Dummy --fixed-fps 60 --path "$revision/game" --script res://tests/street_smoke.gd 2>&1 | tee "evidence/$pair.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$pair.log"
+            grep -Fxq GSA_OTA_RENDERED_ENDPOINT_TURNS_PASS "evidence/$pair.log"
+            rm -rf "$runtime"
+            find "$GSA_OTA_STREET_CAPTURE" -type f ! -name 'street-brow-notice.png' ! -name 'street-eye-gaze.png' ! -name 'street-pedestrian-turn.png' ! -name 'street-pedestrian-glance.png' ! -name 'street-sleeve-and-cuff.png' ! -name 'street-sculpted-faces.png' ! -name 'on-foot.png' -delete
+            for image in street-brow-notice street-eye-gaze street-pedestrian-turn street-pedestrian-glance street-sleeve-and-cuff street-sculpted-faces on-foot; do test -s "$GSA_OTA_STREET_CAPTURE/$image.png"; done
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ always() }}
+        with:
+          name: ota-track-neck-raster-repeat
+          path: evidence/
+          if-no-files-found: ignore
