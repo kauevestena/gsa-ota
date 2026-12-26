@@ -1,0 +1,60 @@
+name: Isolated Street first-draw cache diagnostic
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/benchmark_street_first_draw.gd'
+      - 'tools/benchmark_street_cache.py'
+      - '.github/workflows/first-draw-cache.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/benchmark_street_first_draw.gd'
+      - 'tools/benchmark_street_cache.py'
+      - '.github/workflows/first-draw-cache.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  first-draw-cache:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Import project and install native replay dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log
+          bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
+          grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Measure crossed cold and seeded Mesa cache pairs
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 440s xvfb-run -a -s '-screen 0 1280x720x24' python3 tools/benchmark_street_cache.py --godot "$GODOT" --pairs 3 2>&1 | tee evidence/first-draw-cache.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/first-draw-cache.log
+          grep -q '^GSA_OTA_FIRST_DRAW_CACHE_RESULT ' evidence/first-draw-cache.log
+      - name: Preserve native diagnostic evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ota-first-draw-cache-evidence
+          path: evidence/
+          if-no-files-found: ignore
