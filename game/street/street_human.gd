@@ -3373,6 +3373,42 @@ func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
+	# One clear, low-opacity lens surface, slightly inside the existing rims.
+	# This preserves eye animation and the opaque frame and avoids a second
+	# depth-writing or shadow-casting surface in front of the face.
+	var clear := MeshInstance3D.new()
+	clear.name = "CommuterGlassesLenses"
+	clear.mesh = _commuter_glasses_lenses()
+	var glass := StandardMaterial3D.new()
+	glass.vertex_color_use_as_albedo = true
+	glass.vertex_color_is_srgb = true
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	clear.material_override = glass
+	clear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.add_child(clear)
+
+
+func _commuter_glasses_lenses() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		var center := Vector3(side * 0.034, 0.088, -0.099 + 0.034 * 0.19 + 0.001)
+		var edge := PackedVector3Array()
+		for i in 8:
+			var angle := TAU * float(i) / 8.0
+			var x := side * 0.034 + cos(angle) * 0.0195
+			edge.append(Vector3(x, 0.088 + sin(angle) * 0.0118, -0.099 + absf(x) * 0.19 + 0.001))
+		for i in 8:
+			for point: Vector3 in [center, edge[i], edge[(i + 1) % 8]]:
+				var upper := clampf((point.y - 0.088) / 0.0118, -1.0, 1.0)
+				var alpha := lerpf(0.035, 0.16, (upper + 1.0) * 0.5)
+				surface.set_color(Color(0.68, 0.81, 0.86, alpha))
+				surface.set_normal(Vector3.FORWARD)
+				surface.add_vertex(point)
+	return surface.commit()
 
 
 func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
