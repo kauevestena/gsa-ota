@@ -43,10 +43,17 @@ func _initialize() -> void:
 		and FileAccess.get_file_as_bytes(a_path) == a_bytes, "exact lookup wrote a repeat or authorized its stale grant")
 	_test_malformed(root, a_bytes, active, first_data, journal._replay().head)
 
+	var first_catalog: Dictionary = journal.list_current_assigned()
+	_check(first_catalog.registrations == [a.registration] and first_catalog.revision == 2
+		and journal.read_current_assigned(2,id,a.registration.batch_id).get("body") == body_a,
+		"first current read did not return the exact verified payload")
 	var suspended: Dictionary = journal.suspend(2, id)
 	var reopened := Life.open_root(DirAccess.open(root.get_current_dir()), "ordinary")
 	_check(suspended.get("state") == "suspended" and reopened.grant_capture_frontier() == null
 		and reopened.lookup_assigned(body_a).get("registration") == a.registration, "suspended reopen lost first registration")
+	_check(reopened.read_current_assigned(2,id,a.registration.batch_id).get("outcome") == "stale"
+		and reopened.read_current_assigned(3,id,a.registration.batch_id).get("body") == body_a,
+		"suspend did not invalidate old read or retain new read-only visibility")
 	var resumed: Dictionary = reopened.resume(3, id)
 	var second_grant: Life.ActiveGrant = reopened.grant_capture_frontier()
 	var second_source := Captures.open_lifecycle(second_grant)
@@ -71,6 +78,19 @@ func _initialize() -> void:
 		"new batch replaced prior evidence or conflated identical pixels")
 	_check(Life._read_assigned(a_path, active).body == body_a and Life._read_assigned(b_path, active).body == body_b,
 		"journal readback changed the originally sealed payloads")
+	var catalog: Dictionary = fresh.list_current_assigned()
+	_check(catalog.registrations == [a.registration,b.registration] and catalog.revision == 5
+		and fresh.read_current_assigned(5,id,a.registration.batch_id).get("body") == body_a
+		and fresh.read_current_assigned(5,id,b.registration.batch_id).get("body") == body_b
+		and fresh.read_current_assigned(4,id,b.registration.batch_id).get("outcome") == "stale"
+		and fresh.read_current_assigned(5,id,"0".repeat(64)).get("outcome") == "missing"
+		and fresh.inspect().revision == 5, "current read is not exact, ordered, or read-only")
+	var returned: Dictionary = fresh.read_current_assigned(5,id,a.registration.batch_id)
+	returned.body[0] ^= 0xff
+	catalog.registrations.clear()
+	_check(fresh.read_current_assigned(5,id,a.registration.batch_id).get("body") == body_a
+		and fresh.list_current_assigned().registrations.size() == 2,
+		"caller mutation changed verified stored body or catalog")
 	var reordered := second_data.duplicate(true)
 	reordered.observations.reverse()
 	_check(fresh.lookup_assigned(Codec.encode(reordered, active)) == {"outcome": "missing"},
@@ -83,11 +103,17 @@ func _initialize() -> void:
 	_check(fresh.abandon(5, id, true).get("state") == "inactive"
 		and fresh.lookup_assigned(body_a) == {"outcome": "missing"}
 		and fresh.lookup_assigned(body_b) == {"outcome": "missing"}, "abandon left an archived registration current")
+	_check(fresh.list_current_assigned() == {"outcome":"not_current"}
+		and fresh.read_current_assigned(6,id,a.registration.batch_id).get("outcome") == "stale",
+		"abandon exposed archived bytes to current reader")
 	var again: Dictionary = fresh.start(6)
 	_check(again.get("assignment_id") != id and fresh.publish_assigned(third_grant, third) == {"outcome": "not_eligible"}
 		and fresh.lookup_assigned(body_a) == {"outcome": "missing"} and fresh.lookup_assigned(body_b) == {"outcome": "missing"}
 		and FileAccess.get_file_as_bytes(a_path) == a_bytes and FileAccess.get_file_as_bytes(b_path) == b_bytes,
 		"new generation could use archived receipts or changed archived bytes")
+	_check(fresh.list_current_assigned().registrations.is_empty()
+		and fresh.read_current_assigned(7,again.assignment_id,a.registration.batch_id).get("outcome") == "missing",
+		"new generation exposed old catalog or payload")
 	_check(root.get_files().is_empty() and root.get_directories().size() == 7
 		and DirAccess.get_files_at(a_path.get_base_dir()) == PackedStringArray([Life.ASSIGNED_TERMINAL])
 		and DirAccess.get_files_at(b_path.get_base_dir()) == PackedStringArray([Life.ASSIGNED_TERMINAL]),
@@ -96,6 +122,7 @@ func _initialize() -> void:
 		push_error(failure)
 	if _errors.is_empty():
 		print("GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS")
+		print("GSA_OTA_HIST01_CURRENT_ASSIGNED_READER_PASS 2")
 	quit(0 if _errors.is_empty() else 1)
 
 
@@ -133,7 +160,9 @@ func _test_malformed(root: DirAccess, original: PackedByteArray, active: Diction
 		var candidate := Life.open_root(scratch, "ordinary")
 		var expected := "reserved" if kind == "interrupted" else "invalid"
 		_check(candidate.inspect() == {"outcome": expected} and candidate.grant_capture_frontier() == null
-			and candidate.lookup_assigned(Codec.encode(selection, active)) == {"outcome": expected},
+			and candidate.lookup_assigned(Codec.encode(selection, active)) == {"outcome": expected}
+			and candidate.list_current_assigned() == {"outcome": expected}
+			and candidate.read_current_assigned(2,active.assignment_id,Codec.digest(Codec.encode(selection, active))) == {"outcome": expected},
 			"malformed or interrupted fixture became a registration: " + kind)
 
 

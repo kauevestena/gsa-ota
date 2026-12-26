@@ -147,3 +147,7 @@ Only cooperating processes on a trusted local Linux filesystem are in scope.
 There is no cleanup/reclaim, hostile-writer or fsync/power-loss guarantee,
 Windows runtime claim, live save, user path, Office settlement or QC/privacy
 approval. The existing two-batch engineering limits are unchanged.
+
+## Current assigned payload catalog and read-only Office seam
+
+A disposable journal now exposes an ordered catalog of only the current generation's verified assigned registrations, at one replayed revision. A reader supplies that exact revision, assignment ID, and immutable batch digest to retrieve the exact original encoded body. Suspended assignments can be read, but suspend/resume changes the revision so an older request is refused. Abandon and new generations hide archived data; malformed/reserved suffixes fail closed. The reader revalidates the full journal and retains at most the requested body, not all batch bytes. Returned bytes and metadata are copies, not a write or settlement authority. A future Office adapter must revalidate the frontier before applying any later action; this is not a live user path, quality/privacy approval, reward or campaign completion.
