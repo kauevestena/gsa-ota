@@ -786,7 +786,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66618' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66653' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -888,6 +888,10 @@ run van-cargo-paint-framing.log "$godot" --headless --fixed-fps 60 --resolution 
   --script res://tests/delivery_cargo_paint_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_VAN_CARGO_PAINT_SCOPE_PASS 8 12 1' "$evidence/van-cargo-paint-framing.log"
 grep -Fxq 'GSA_OTA_VAN_CARGO_PAINT_FRAMING_PASS 2' "$evidence/van-cargo-paint-framing.log"
+run van-side-latch-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/delivery_side_latch_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_VAN_SIDE_LATCH_SCOPE_PASS 18 4' "$evidence/van-side-latch-framing.log"
+grep -Fxq 'GSA_OTA_VAN_SIDE_LATCH_FRAMING_PASS 2' "$evidence/van-side-latch-framing.log"
 run traffic-driver-volume-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/traffic_driver_volume_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46' "$evidence/traffic-driver-volume-framing.log"
