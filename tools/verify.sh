@@ -385,6 +385,8 @@ run walk-reverse-rise.log "$godot" --headless --fixed-fps 60 --path "$root/game"
 grep -Fxq "GSA_OTA_WALK_REVERSE_RISE_PASS 6" "$evidence/walk-reverse-rise.log"
 run relaxed-replant.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/relaxed_replant_smoke.gd
 grep -Fxq 'GSA_OTA_RELAXED_REPLANT_SCOPE_PASS 8' "$evidence/relaxed-replant.log"
+run pace-release-origin.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pace_release_origin_smoke.gd
+grep -Fxq 'GSA_OTA_PACE_RELEASE_ORIGIN_EXACT_PASS 2048 479' "$evidence/pace-release-origin.log"
 run released-jog-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/released_jog_support_smoke.gd
 grep -Fxq GSA_OTA_RELEASED_JOG_SUPPORT_PASS "$evidence/released-jog-support.log"
 run jog-toe-off.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/jog_toe_off_smoke.gd
