@@ -730,6 +730,10 @@ grep -Fxq 'GSA_OTA_DOCK_EAR_PIGMENT_FRAMING_PASS 2' "$evidence/dock-ear-pigment-
 run dock-glove-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_glove_smoke.gd
 grep -Fxq 'GSA_OTA_DOCK_GLOVE_SCOPE_PASS 164 164' "$evidence/dock-glove-framing.log"
 grep -Fxq 'GSA_OTA_DOCK_GLOVE_FRAMING_PASS 2' "$evidence/dock-glove-framing.log"
+run work-hand-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/work_hand_smoke.gd
+grep -Fxq 'GSA_OTA_WORK_HAND_SCOPE_PASS 215 215' "$evidence/work-hand-framing.log"
+grep -Fxq 'GSA_OTA_WORK_HAND_FRAMING_PASS 2' "$evidence/work-hand-framing.log"
+grep -Fxq 'GSA_OTA_WORK_HAND_NORMAL_EXIT_PASS' "$evidence/work-hand-framing.log"
 run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
 run commuter-lenses-scope.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_glasses_lenses_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMMUTER_GLASSES_LENSES_SCOPE_PASS 16' "$evidence/commuter-lenses-scope.log"
