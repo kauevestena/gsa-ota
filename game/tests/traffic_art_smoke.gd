@@ -1054,6 +1054,9 @@ func _verify_delivery_slider_handles() -> bool:
 	var tags := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var backing := ["292f2a", "303832", "8a8d7a", "71776a"]
+	var lever := "b5b8a4"
+	var occurrence := [{}, {}]
 	var count := Vector4i.ZERO
 	for i in range(0, indices.size(), 3):
 		var window := -1
@@ -1061,7 +1064,7 @@ func _verify_delivery_slider_handles() -> bool:
 		for c in 3:
 			var k := indices[i+c]
 			var ink := colors[k].to_html(false)
-			if ink not in ["494a40", "878477"]:
+			if ink not in backing and ink != lever:
 				continue
 			var v := vertices[k]
 			var side := signf(v.x)
@@ -1070,7 +1073,9 @@ func _verify_delivery_slider_handles() -> bool:
 					or normals[k].y < 0.447 or normals[k].y > 0.461 \
 					or tags[k] != Vector2.RIGHT or not uv[k].is_equal_approx(Glass.SOLID_UV) or colors[k].a != 1.0:
 				return _fail("Cargo slider handle overlapped the freight badge or left the fixed side panel")
-			var slot := (0 if side < 0.0 else 2) + (0 if ink == "494a40" else 1)
+			var side_index := 0 if side < 0.0 else 1
+			occurrence[side_index][ink] = occurrence[side_index].get(ink, 0) + 1
+			var slot := side_index * 2 + (0 if ink in backing else 1)
 			if hits > 0 and window != slot:
 				return _fail("Cargo handle face mixed its backing and lever")
 			window = slot
@@ -1081,6 +1086,12 @@ func _verify_delivery_slider_handles() -> bool:
 			count[window] += 1
 	if count != Vector4i(2, 1, 2, 1):
 		return _fail("Each side needs two handle backing triangles and one lever")
+	for side_index in 2:
+		for shade in 4:
+			if occurrence[side_index].get(backing[shade], 0) != (2 if shade % 2 == 0 else 1):
+				return _fail("Expected all four backing corner shades on each side")
+		if occurrence[side_index].get(lever, 0) != 3:
+			return _fail("Expected one full lever triangle per side")
 	print("GSA_OTA_DELIVERY_SLIDER_HANDLES_PASS paired latch inserts below freight marks")
 	return true
 
