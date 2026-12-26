@@ -47,6 +47,12 @@ void vertex() {
 	bool compact_heater = NORMAL.z > 0.75 && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
 		(abs(VERTEX.y - 0.3342) < 0.0001 && abs(VERTEX.z - 1.6472) < 0.0001) ||
 		(abs(VERTEX.y - 0.69679) < 0.0001 && abs(VERTEX.z - 1.3643) < 0.0001));
+	// The sedan and taxi share the shallow-raked rear pane. Select its
+	// four exact glass corners, not the compact, estate or cargo windows.
+	bool sedan_heater = NORMAL.z > 0.55 && NORMAL.z < 0.60 &&
+		UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
+		(abs(VERTEX.y - 0.32092) < 0.0001 && abs(VERTEX.z - 1.224) < 0.0001) ||
+		(abs(VERTEX.y - 0.62981) < 0.0001 && abs(VERTEX.z - 0.7895) < 0.0001));
 	// Only the two forward-facing triangles of the original compact bumper belt.
 	bool compact_plate = NORMAL.z < -0.999 && abs(abs(VERTEX.x) - 0.576) < 0.0001 &&
 		abs(VERTEX.z + 1.888) < 0.0001 &&
@@ -54,7 +60,7 @@ void vertex() {
 	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
 		(radiator ? vec4(VERTEX, 2.0) : (sedan_grille ? vec4(VERTEX, 1.50) :
 		(compact_plate ? vec4(VERTEX, 1.125) :
-		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : 0.0)))));
+		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : (sedan_heater ? 1.375 : 0.0))))));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -148,6 +154,19 @@ void fragment() {
 		float readable = 1.0 - smoothstep(0.19, 0.39, aa);
 		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.48, 0.36, 0.25) : vec3(0.196, 0.107, 0.049);
 		surface_color = mix(surface_color, copper, trace * outer * inset * readable * 0.56);
+	}
+	// Five fine horizontal heater traces on the raked sedan backlight.
+	// Fade them before they alias at ordinary traffic distance.
+	if (!cargo_live_role && abs(cargo_original.w - 1.375) < 0.004) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float rows = pane.y * 5.0 + 0.10;
+		float aa = max(0.025, fwidth(rows));
+		float trace = 1.0 - smoothstep(0.050, 0.050 + min(aa, 0.24), abs(fract(rows) - 0.5));
+		float ends = 1.0 - smoothstep(0.39, 0.47, abs(pane.x - 0.5));
+		float inset = smoothstep(0.10, 0.17, pane.y) * (1.0 - smoothstep(0.82, 0.94, pane.y));
+		float readable = 1.0 - smoothstep(0.20, 0.42, aa);
+		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.47, 0.36, 0.27) : vec3(0.188, 0.107, 0.059);
+		surface_color = mix(surface_color, copper, trace * ends * inset * readable * 0.66);
 	}
 	// The parked estate carries a low cargo shade inside the hatch.
 	// Keep the same upper glass, reflections, material, and vehicle mesh.
