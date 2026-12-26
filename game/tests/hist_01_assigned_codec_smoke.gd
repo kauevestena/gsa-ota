@@ -27,6 +27,15 @@ func _initialize() -> void:
 		return
 	var optical := Image.create(Raw.IMAGE_SIZE.x, Raw.IMAGE_SIZE.y, false, Image.FORMAT_RGB8)
 	optical.fill(Color.CADET_BLUE)
+	# A finite matrix can still describe a scale, shear or reflection.
+	for adapter: RefCounted in [source,other]:
+		for basis: Basis in [Basis(Vector3.ZERO,Vector3.UP,Vector3.BACK),
+				Basis(Vector3.RIGHT*2.0,Vector3.UP,Vector3.BACK),
+				Basis(Vector3.RIGHT,Vector3(0.2,1,0),Vector3.BACK),
+				Basis(-Vector3.RIGHT,Vector3.UP,Vector3.BACK)]:
+			var invalid_lease: RefCounted = adapter.arm_shutter(Transform3D(basis,Vector3.ZERO),"facade_01")
+			_check(invalid_lease == null, "nonrigid assigned shutter was armed")
+			if invalid_lease != null: adapter.cancel_shutter(invalid_lease)
 	var old_selection := _prepare(source, optical)
 	var new_selection := _prepare(other, optical)
 	_check(old_selection is Captures.PendingBatch and new_selection is Captures.LifecycleSelection,
@@ -42,6 +51,7 @@ func _initialize() -> void:
 		print("GSA_OTA_HIST01_ASSIGNED_CODEC_PASS")
 		print("GSA_OTA_HIST01_ASSIGNED_EXACT_RETAKES_PASS 64")
 		print("GSA_OTA_HIST01_ASSIGNED_DISTINCT_VALIDATION_PASS 16")
+		print("GSA_OTA_HIST01_ASSIGNED_RIGID_POSE_PASS 18")
 	quit(0 if _errors.is_empty() else 1)
 
 
@@ -81,6 +91,20 @@ func _roundtrip(snapshot: Dictionary, expected: Dictionary, foreign: Dictionary)
 	var cached_metadata := snapshot.duplicate(true)
 	cached_metadata.observations[1].raw.metadata.pose.origin_enu_m[0] = INF
 	_reject(cached_metadata, expected, "invalid pose on exact repeated PNG")
+	# Re-hashing pixels cannot authorize invalid orientation metadata.
+	# Use the second equal-PNG observation so reuse must still validate axes.
+	for axes: Array in [
+			[[0,0,0],[0,0,-1],[0,1,0]],
+			[[2,0,0],[0,0,-1],[0,1,0]],
+			[[1,0,0],[0.2,0,-1],[0,1,0]],
+			[[-1,0,0],[0,0,-1],[0,1,0]],
+			[[1.0e300,0,0],[0,0,-1],[0,1,0]]]:
+		var malformed := snapshot.duplicate(true)
+		var pose: Dictionary = malformed.observations[1].raw.metadata.pose
+		pose.right_enu=axes[0]
+		pose.down_enu=axes[1]
+		pose.forward_enu=axes[2]
+		_reject(malformed,expected,"nonrigid or overrange orientation on repeated PNG")
 	var repeated := snapshot.duplicate(true)
 	repeated.observations.clear()
 	for i in 64:

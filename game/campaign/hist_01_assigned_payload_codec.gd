@@ -114,6 +114,14 @@ static func _valid_png(png: PackedByteArray, m: Dictionary, id: String, contract
 		for value: Variant in values:
 			if not (value is int or value is float) or not is_finite(float(value)):
 				return false
+	# Optical right, down and forward form a proper rotation in ENU.
+	# Validate independently of PNG reuse; a fresh hash is not pose evidence.
+	var right: Array = m.pose.right_enu
+	var down: Array = m.pose.down_enu
+	var forward: Array = m.pose.forward_enu
+	if not Raw.is_rigid_basis(Basis(Vector3(right[0],right[1],right[2]),
+			Vector3(down[0],down[1],down[2]),Vector3(forward[0],forward[1],forward[2]))):
+		return false
 	for frontage: Array in Route.FRONTAGES:
 		if frontage[0] == m.get("intended_frontage"):
 			if not exact:

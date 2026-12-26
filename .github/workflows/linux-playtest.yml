@@ -520,6 +520,16 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"; then
             exit 1
           fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/hist_01_assigned_codec_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_CODEC_PASS' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_EXACT_RETAKES_PASS 64' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_DISTINCT_VALIDATION_PASS 16' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_RIGID_POSE_PASS 18' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"; then
+            exit 1
+          fi
           timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/camera_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
