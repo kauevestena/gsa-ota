@@ -653,7 +653,7 @@ run field-tool-pocket.log "$godot" --headless --fixed-fps 60 --resolution 960x54
 grep -Fxq 'GSA_OTA_FIELD_TOOL_POCKET_SCOPE_PASS 173' "$evidence/field-tool-pocket.log"
 grep -Fxq 'GSA_OTA_FIELD_TOOL_POCKET_FRAMING_PASS 2' "$evidence/field-tool-pocket.log"
 run matte-knit-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/matte_knit_walk_smoke.gd -- --census-only
-grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 36' "$evidence/matte-knit-scope.log"
+grep -Fxq 'GSA_OTA_MATTE_KNIT_SCOPE_PASS 48' "$evidence/matte-knit-scope.log"
 grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
 run dock-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_jaw_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' "$evidence/dock-jaw-scope.log"
@@ -1213,6 +1213,10 @@ run commuter-shell-gather-framing.log "$godot" --headless --audio-driver Dummy -
 grep -Fxq 'GSA_OTA_COMMUTER_SHELL_GATHER_SCOPE_PASS 5' "$evidence/commuter-shell-gather-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SHELL_GATHER_ATLAS_PASS 526' "$evidence/commuter-shell-gather-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SHELL_GATHER_FRAMING_PASS 2' "$evidence/commuter-shell-gather-framing.log"
+run dock-rounded-cuff-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/dock_rounded_cuff_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DOCK_ROUNDED_CUFF_SCOPE_PASS 216' "$evidence/dock-rounded-cuff-framing.log"
+grep -Fxq 'GSA_OTA_DOCK_ROUNDED_CUFF_FRAMING_PASS 2' "$evidence/dock-rounded-cuff-framing.log"
 run dock-rear-drape-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/dock_rear_drape_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_ATLAS_PASS 563' "$evidence/dock-rear-drape-framing.log"
