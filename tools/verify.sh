@@ -749,6 +749,10 @@ grep -Fxq 'GSA_OTA_COMMUTER_BAG_CLASP_FRAMING_PASS 2' "$evidence/commuter-bag-cl
 run commuter-sleeve-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_sleeve_smoke.gd
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_SCOPE_PASS 42 42' "$evidence/commuter-sleeve-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_FRAMING_PASS 2' "$evidence/commuter-sleeve-framing.log"
+run denim-knee-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/denim_knee_fold_smoke.gd
+grep -Fxq 'GSA_OTA_DENIM_KNEE_SCOPE_PASS 2' "$evidence/denim-knee-framing.log"
+grep -Fxq 'GSA_OTA_DENIM_KNEE_FRAMING_PASS 2' "$evidence/denim-knee-framing.log"
+grep -Fxq 'GSA_OTA_DENIM_KNEE_NORMAL_EXIT_PASS' "$evidence/denim-knee-framing.log"
 run track-short-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_short_fold_smoke.gd
 grep -Fxq 'GSA_OTA_TRACK_SHORT_SCOPE_PASS 2' "$evidence/track-short-framing.log"
 grep -Fxq 'GSA_OTA_TRACK_SHORT_FRAMING_PASS 2' "$evidence/track-short-framing.log"
