@@ -1114,6 +1114,7 @@ func _shape_quilt_panels(rings: Array[Vector4], weights: PackedFloat32Array) -> 
 # The commuter bag has fixed bind-space geometry and vertex colors.
 # Keep just its CPU arrays. Each scene still owns its mesh, skin and material.
 static var _satchel_surface: Array = []
+static var _satchel_clasp_texture: ImageTexture
 
 
 func _commuter_satchel() -> void:
@@ -1122,6 +1123,9 @@ func _commuter_satchel() -> void:
 	var canvas := _material(Color.WHITE)
 	canvas.vertex_color_use_as_albedo = true
 	canvas.vertex_color_is_srgb = true
+	if _satchel_clasp_texture == null:
+		_satchel_clasp_texture = ImageTexture.create_from_image(_satchel_clasp_image())
+	canvas.albedo_texture = _satchel_clasp_texture
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _satchel_surface)
 	var bag := MeshInstance3D.new()
@@ -1131,7 +1135,32 @@ func _commuter_satchel() -> void:
 	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.08, 0.84, -0.23), Vector3(0.30, 0.31, 0.19)))
 
 
-func _commuter_satchel_arrays(flap_crease := true) -> Array:
+# White is neutral on the existing vertex-colored canvas. A dark stitched
+# keeper and a warm metal clasp are painted in the existing wrapped surface.
+# No new geometry, draw calls, materials or gameplay state.
+static func _satchel_clasp_image() -> Image:
+	var image := Image.create(64,64,false,Image.FORMAT_RGB8)
+	image.fill(Color.WHITE)
+	for y in range(10,44):
+		for x in range(43,54):
+			var distance := absf(float(x)-48.0)
+			var taper := smoothstep(9.0,14.0,float(y))*(1.0-smoothstep(40.0,44.0,float(y)))
+			var blend := (1.0-smoothstep(3.0,5.5,distance))*taper
+			var leather := Color("#956e59") if distance<3.0 else Color("#775b4f")
+			image.set_pixel(x,y,Color.WHITE.lerp(leather,blend))
+	# A recessed dark backing with three warm metal edges and a dark center.
+	for y in range(28,37):
+		for x in range(44,53):
+			var edge := x in [44,52] or y in [28,36]
+			var rim := x in [45,51] or y in [29,35]
+			var tint := Color("#574b40") if edge else (Color("#dfc79d") if rim else Color("#9c8467"))
+			if x in [48,49] and y in range(31,35):
+				tint = Color("#5d4b3f")
+			image.set_pixel(x,y,tint)
+	image.generate_mipmaps()
+	return image
+
+func _commuter_satchel_arrays(flap_crease := true, clasp_uv := true) -> Array:
 	var rings: Array[Vector4] = [
 		Vector4(0.914, 0.041, 0.011, -0.009),
 		Vector4(0.928, 0.064, 0.020, -0.018),
@@ -1175,6 +1204,8 @@ func _commuter_satchel_arrays(flap_crease := true) -> Array:
 					var crease := smoothstep(0.55, 0.95, face)
 					tone = tone.lerp(Color("#715943"), 0.46 * crease)
 				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
+				if clasp_uv:
+					surface.set_uv(Vector2(float(side+corner.y)/10.0,1.0-inverse_lerp(0.914,1.088,rings[layer].x)))
 				_limb_weights(surface, bone_blend[layer])
 				surface.add_vertex(_satchel_point(rings[layer], angle, layer))
 	for row in [0, rings.size() - 1]:
@@ -1184,10 +1215,14 @@ func _commuter_satchel_arrays(flap_crease := true) -> Array:
 			if row == 0:
 				angles.reverse()
 			surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
+			if clasp_uv:
+				surface.set_uv(Vector2(0.25,0.0))
 			_limb_weights(surface, bone_blend[row])
 			surface.add_vertex(Vector3(0.066 - 0.32 * ring.w, ring.x, -0.081 + 0.948 * ring.w))
 			for corner in angles:
 				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
+				if clasp_uv:
+					surface.set_uv(Vector2(0.25,0.0))
 				_limb_weights(surface, bone_blend[row])
 				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0, row))
 	surface.generate_normals()
