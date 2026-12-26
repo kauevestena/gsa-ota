@@ -749,6 +749,10 @@ grep -Fxq 'GSA_OTA_COMMUTER_BAG_CLASP_FRAMING_PASS 2' "$evidence/commuter-bag-cl
 run commuter-sleeve-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_sleeve_smoke.gd
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_SCOPE_PASS 42 42' "$evidence/commuter-sleeve-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SLEEVE_FRAMING_PASS 2' "$evidence/commuter-sleeve-framing.log"
+run track-short-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_short_fold_smoke.gd
+grep -Fxq 'GSA_OTA_TRACK_SHORT_SCOPE_PASS 2' "$evidence/track-short-framing.log"
+grep -Fxq 'GSA_OTA_TRACK_SHORT_FRAMING_PASS 2' "$evidence/track-short-framing.log"
+grep -Fxq 'GSA_OTA_TRACK_SHORT_NORMAL_EXIT_PASS' "$evidence/track-short-framing.log"
 run commuter-slack-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_slack_fold_smoke.gd
 grep -Fxq 'GSA_OTA_COMMUTER_SLACK_SCOPE_PASS 2' "$evidence/commuter-slack-framing.log"
 grep -Fxq 'GSA_OTA_COMMUTER_SLACK_FRAMING_PASS 2' "$evidence/commuter-slack-framing.log"

@@ -3,7 +3,7 @@ extends RefCounted
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 
 
-static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true, slack_folds := true) -> Image:
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true, slack_folds := true, track_short_folds := true) -> Image:
 	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
@@ -95,6 +95,8 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 				if chino_folds:
 					_chino_knee_break(img)
 	if shorts:
+		if track_short_folds:
+			_track_short_gathers(img)
 		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
 	return img
@@ -177,6 +179,26 @@ static func _chino_knee_break(img: Image) -> void:
 			var fabric := img.get_pixel(x, y)
 			img.set_pixel(x, y, fabric.lightened(span * (0.13 * ridge + crease_shift * lower_fade * (1.0 - smoothstep(1.0, 7.0, absf(cross)))))
 				.darkened(span * ((0.23 if rear else 0.19) * crease + 0.085 * echo)))
+
+
+# Nylon creases fan from the moving thigh and gather just above the
+# sewn hem. Leave the stripes, side seams, skin, sock and hem unchanged.
+static func _track_short_gathers(img: Image) -> void:
+	for y in range(18, 38):
+		for x in range(5, 59):
+			if x in [31, 32]:
+				continue
+			var back := x < 32
+			var cross := float(x - (16 if back else 48))
+			var span := 1.0 - smoothstep(5.0, 12.0, absf(cross))
+			var fold := (31.0 if back else 29.0) + cross * (0.21 if back else -0.27)
+			var depth := float(y) - fold
+			var crown := 1.0 - smoothstep(0.5, 3.1, absf(depth + 2.2))
+			var hollow := 1.0 - smoothstep(0.5, 3.1, absf(depth - 1.1))
+			var hem := smoothstep(32.0, 34.0, y) * (1.0 - smoothstep(35.0, 38.0, y))
+			var cloth := img.get_pixel(x, y)
+			img.set_pixel(x, y, cloth.lightened(span * (0.16 * crown + 0.08 * hem))
+				.darkened(span * 0.22 * hollow))
 
 
 static func _track_short_fill(img: Image, base: Color, skin: Color) -> void:
