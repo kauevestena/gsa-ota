@@ -70,6 +70,7 @@ var _world_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").
 var _world_idle_enabled := false
 var _photo_idle_enabled := false
 var _scout_idle_enabled := false
+var _roll_idle_enabled := false
 var _world_idle_s := 0.0
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
@@ -89,6 +90,7 @@ func _ready() -> void:
 		and Engine.get_write_movie_path().is_empty() and not "--fixed-fps" in OS.get_cmdline_args()
 	_photo_idle_enabled = _world_idle_enabled
 	_scout_idle_enabled = _world_idle_enabled
+	_roll_idle_enabled = _world_idle_enabled
 	_mark_shutter_dirty()
 	get_viewport().size_changed.connect(_mark_shutter_dirty)
 	var root_window := get_viewport() as Window
@@ -140,7 +142,7 @@ func _physics_process(delta: float) -> void:
 	if _map_drive_release and not _map_drive_key_held():
 		_map_drive_release = false
 	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
-		if _static_live_photo() or _static_scout_map():
+		if _static_live_photo() or _static_scout_map() or _static_roll_summary():
 			_tick_world_idle(delta, true)
 		else:
 			_reset_world_idle()
@@ -476,6 +478,22 @@ func _static_scout_map() -> bool:
 		and not _custody_view.is_visible_in_tree() and not _roll_summary.is_visible_in_tree() \
 		and not _commission.is_visible_in_tree() and _recon_overlay_draw_lease.owns(viewport) \
 		and _scout_map.covers_world(viewport.get_visible_rect())
+
+
+# The provisional roll report is recomputed on open; its labels do not
+# change while the modal blocks camera and driving input. Only the exact
+# exclusive, full-screen opaque canvas may use the power lease.
+func _static_roll_summary() -> bool:
+	var viewport := get_viewport()
+	return _roll_idle_enabled and _roll_summary.is_visible_in_tree() and not _shot_pending \
+		and not _photo_preview.is_visible_in_tree() and not _photo_pair.is_visible_in_tree() \
+		and not _custody_view.is_visible_in_tree() and not _scout_map.is_visible_in_tree() \
+		and not _commission.is_visible_in_tree() and _recon_overlay_draw_lease.owns(viewport) \
+		and _roll_summary.color.a == 1.0 and _roll_summary.modulate.a == 1.0 \
+		and _roll_summary.self_modulate.a == 1.0 and _roll_summary.material == null \
+		and not _roll_summary.use_parent_material \
+		and _roll_summary.get_global_transform_with_canvas().is_equal_approx(Transform2D.IDENTITY) \
+		and _roll_summary.get_global_rect().encloses(viewport.get_visible_rect())
 
 
 func _tick_world_idle(delta: float, world_suppressed := false) -> void:
