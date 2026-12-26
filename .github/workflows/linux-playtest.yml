@@ -14,6 +14,8 @@ on:
       - 'game/science/**'
       - 'game/street/street.gd'
       - 'game/street/street_contact_shadows.gd'
+      - 'game/street/street_resident_contacts.gd'
+      - 'game/tests/resident_shoe_contact_smoke.gd'
       - 'game/tests/vehicle_road_contact_smoke.gd'
       - 'game/street/street.tscn'
       - 'game/street/street_radio.gd*'
@@ -76,6 +78,8 @@ on:
       - 'game/science/**'
       - 'game/street/street.gd'
       - 'game/street/street_contact_shadows.gd'
+      - 'game/street/street_resident_contacts.gd'
+      - 'game/tests/resident_shoe_contact_smoke.gd'
       - 'game/tests/vehicle_road_contact_smoke.gd'
       - 'game/street/street.tscn'
       - 'game/street/street_radio.gd*'
@@ -269,6 +273,23 @@ jobs:
             --script "$PWD/game/tests/original_territory_zones_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"
           grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_ZONES_PASS 13 17 104' "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact resident shoe contact transforms and opacity in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/resident_shoe_contact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          grep -Fxq 'GSA_OTA_RESIDENT_SHOE_CONTACT_EXACT_PASS 5010' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          grep -Fxq 'GSA_OTA_RESIDENT_SHOE_CONTACT_PASS' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"; then
             exit 1
           fi
       - name: Upload the Linux playtest package

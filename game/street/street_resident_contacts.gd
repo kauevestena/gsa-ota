@@ -5,6 +5,9 @@ extends MultiMeshInstance3D
 const Shade = preload("res://street/street_resident_contact.gdshader")
 const Human = preload("res://street/street_human.gd")
 const FOOTPRINT := Vector3(0.34, 1.0, 0.52)
+const HIDDEN := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.DOWN)
+const TOE := Vector3(0, -Human.SOLE_HEIGHT, -0.183)
+const HEEL := Vector3(0, -Human.SOLE_HEIGHT, 0.069)
 var _residents: Array[Node3D] = []
 var _poses: Array[Transform3D] = []
 var _weights: PackedFloat32Array = []
@@ -37,17 +40,19 @@ func _process(_delta: float) -> void:
 func refresh_contacts(force: bool) -> void:
 	for i in _residents.size():
 		var resident: Variant = _residents[i]
+		var shown: bool = is_instance_valid(resident) and resident.is_visible_in_tree()
+		var pavement: float = resident.position.y if shown else 0.0
+		var avatar: Human = resident._avatar if shown else null
 		for side in 2:
 			var slot := i * 2 + side
-			var sample := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN)
+			var sample := HIDDEN
 			var weight := 0.0
-			if is_instance_valid(resident) and resident.is_visible_in_tree():
-				var ankle: Node3D = resident._avatar._ankles[side]
-				var toe := ankle.to_global(Vector3(0, -Human.SOLE_HEIGHT, -0.183))
-				var heel := ankle.to_global(Vector3(0, -Human.SOLE_HEIGHT, 0.069))
+			if shown:
+				var ankle: Node3D = avatar._ankles[side]
+				var toe := ankle.to_global(TOE)
+				var heel := ankle.to_global(HEEL)
 				var foot := heel.lerp(toe, 0.55)
 				var axis := Vector3(heel.x - toe.x, 0.0, heel.z - toe.z).normalized()
-				var pavement: float = resident.position.y
 				weight = 1.0 - smoothstep(0.005, 0.105, minf(toe.y, heel.y) - pavement)
 				var size := FOOTPRINT * lerpf(1.15, 1.0, weight)
 				var basis := Basis(Vector3.UP, atan2(axis.x, axis.z)) * Basis.from_scale(size)
