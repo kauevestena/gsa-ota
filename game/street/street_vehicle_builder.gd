@@ -33,6 +33,10 @@ func _sedan_dished_hubs() -> bool:
 	return sedan_dished_hubs
 
 
+func _parked_wagon_dished_hubs() -> bool:
+	return true
+
+
 func _parked_wagon_round_wheels() -> bool:
 	return true
 

@@ -666,6 +666,11 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 			# the utility wagon. Preserve the stock cap tint and rim.
 			center.x = side * 0.930
 			hub_normal = (outward - radial * (0.011 / (profiles[-1].y * cos((b - a) * 0.5)))).normalized()
+		elif parked_wagon and _parked_wagon_dished_hubs():
+			# A shallow pressed estate hub with the same outer bead, tire,
+			# UV and cap tint. The dish falls inboard by 14 mm from the rim.
+			center.x = side * 0.927
+			hub_normal = (outward - radial * (0.014 / (profiles[-1].y * cos((b - a) * 0.5)))).normalized()
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
 			rim, hub_normal, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
 	var inner := _circle(side, axle, profiles[0], 0.0)
@@ -691,6 +696,10 @@ func _delivery_dished_hubs() -> bool:
 
 
 func _sedan_dished_hubs() -> bool:
+	return false
+
+
+func _parked_wagon_dished_hubs() -> bool:
 	return false
 
 
