@@ -3,7 +3,7 @@ extends RefCounted
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 
 
-static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true, slack_folds := true, track_short_folds := true) -> Image:
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true, slack_folds := true, track_short_folds := true, denim_knee_folds := true) -> Image:
 	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
@@ -77,6 +77,8 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 				_pocket(img, 9, 10, 14, 15, shade, crease)
 				_block(img, 13, 21, 7, 1, crease)
 				_worn_denim_break(img)
+				if denim_knee_folds:
+					_denim_knee_gathers(img)
 			1:
 				_block(img, 47, 18, 1, 54, crease)
 				_block(img, 48, 20, 1, 52, shade)
@@ -119,6 +121,26 @@ static func _worn_denim_break(img: Image) -> void:
 			var under := 1.0 - smoothstep(0.40, 3.4, absf(depth - 1.1))
 			var grain := img.get_pixel(x, y)
 			img.set_pixel(x, y, grain.lightened(ridge * spread * 0.16).darkened(under * spread * 0.25))
+
+
+# Faded ridges across the old denim knee and compressed creases behind
+# it. Leave pockets, seams and the separately authored lower-cuff break.
+static func _denim_knee_gathers(img: Image) -> void:
+	for y in range(29, 50):
+		for x in range(5, 59):
+			if x in [31, 32]:
+				continue
+			var rear := x < 32
+			var across := float(x - (16 if rear else 48))
+			var span := 1.0 - smoothstep(6.0, 12.0, absf(across))
+			var fold := (39.0 if rear else 44.0) + across * (0.29 if rear else -0.18) + cos(across * 0.24)
+			var depth := float(y) - fold
+			var ridge := 1.0 - smoothstep(0.45, 3.5, absf(depth + 2.7))
+			var hollow := 1.0 - smoothstep(0.35, 3.2, absf(depth - 1.0))
+			var echo := 1.0 - smoothstep(0.4, 2.9, absf(depth + 7.2))
+			var cloth := img.get_pixel(x,y)
+			img.set_pixel(x,y,cloth.lightened(span * (0.17 * ridge + (0.07 if rear else 0.10) * echo))
+				.darkened(span * (0.22 if rear else 0.15) * hollow))
 
 
 static func _dock_knee_fold(img: Image) -> void:
