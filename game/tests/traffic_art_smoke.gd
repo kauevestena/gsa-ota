@@ -993,20 +993,28 @@ func _verify_delivery_cargo_latch() -> bool:
 	var uv2 := arrays[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 	van.free()
+	# The two latch pieces have four authored corner shades each.
+	# Require both complete triangles and the original winding/indices:
+	# the shared diagonal uses corners 0 and 2 twice.
+	var palettes := [["2e3733", "343e38", "686c5e", "595e54"],
+		["697068", "73796c", "c0c1ad", "b1b3a0"]]
+	var occurrences := {}
 	var counts := Vector2i.ZERO
 	for i in range(0, indices.size(), 3):
 		var hits := Vector2i.ZERO
 		for corner in range(3):
 			var k := indices[i + corner]
 			var tone := colors[k].to_html(false)
-			if tone != "4c4a43" and tone != "989386":
+			var material_index := 0 if tone in palettes[0] else (1 if tone in palettes[1] else -1)
+			if material_index < 0:
 				continue
+			occurrences[tone] = occurrences.get(tone, 0) + 1
 			var v := vertices[k]
 			if v.x <= 0.10 or v.x >= 0.33 or v.y <= 0.41 or v.y >= 0.50 or \
 					v.z <= 1.75 or v.z >= 1.80 or normals[k].z < 0.99 or colors[k].a != 1.0 or \
 					not uv[k].is_equal_approx(Glass.SOLID_UV) or uv2[k] != Vector2.RIGHT:
 				return _fail("The cargo latch escaped the rear leaf or detached from opaque chassis art.")
-			hits[0 if tone == "4c4a43" else 1] += 1
+			hits[material_index] += 1
 		if hits == Vector2i(3, 0):
 			counts.x += 1
 		elif hits == Vector2i(0, 3):
@@ -1015,6 +1023,10 @@ func _verify_delivery_cargo_latch() -> bool:
 			return _fail("Cargo latch materials must each cover whole triangles.")
 	if counts != Vector2i(2, 2):
 		return _fail("Expected one latch base and lever, two triangles apiece.")
+	for palette in palettes:
+		for k in 4:
+			if occurrences.get(palette[k], 0) != (2 if k % 2 == 0 else 1):
+				return _fail("Expected the original four shaded corners on each latch piece.")
 	print("GSA_OTA_DELIVERY_CARGO_LATCH_PASS one sprung latch on the right door")
 	return true
 
