@@ -123,6 +123,11 @@ run original-octree-store.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3' "$evidence/original-octree-store.log"
 run original-octree-store-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_octree_store_ui_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2' "$evidence/original-octree-store-ui.log"
+printf '%s  %s\n' '79fdd54b57664ac457b6bbce6a9808b797cc5693959144c63af7947981d6f26f' "$root/game/science/original_l6_scan_clock.json" | sha256sum -c -
+run original-l6-scan-clock.log "$godot" --headless --path "$root/game" --script res://tests/original_l6_scan_clock_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_L6_SCAN_CLOCK_PASS 8 8 3' "$evidence/original-l6-scan-clock.log"
+run original-l6-scan-clock-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_l6_scan_clock_ui_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_L6_SCAN_CLOCK_UI_PASS 2' "$evidence/original-l6-scan-clock-ui.log"
 printf '%s  %s\n' '81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27' "$root/game/campaign/original_entry_platform_camera_rigs.json" | sha256sum -c -
 printf '%s  %s\n' '4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9' "$root/game/campaign/original_camera_rig_overlap_summary.json" | sha256sum -c -
 printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299' "$root/game/campaign/original_lidar_material_response.json" | sha256sum -c -
