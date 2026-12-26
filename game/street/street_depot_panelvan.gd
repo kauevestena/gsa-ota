@@ -17,6 +17,10 @@ func _delivery_round_wheels() -> bool:
 	return true
 
 
+func _cab_pulls_enabled() -> bool:
+	return true
+
+
 func make_van() -> StaticBody3D:
 	if _van_samples.is_empty():
 		_paint = COACH_PAINT
@@ -29,9 +33,38 @@ func make_van() -> StaticBody3D:
 			for axle in AXLES:
 				_wheel(side, axle, false, true)
 		_rear_door_hinges()
+		if _cab_pulls_enabled():
+			for side: float in [-1.0, 1.0]:
+				_cab_pull(side)
 		_surface.index()
 		_van_samples = _surface.commit_to_arrays()
 	return ParkedFactory.build_van(_van_samples)
+
+
+# The pressed front cabin door now has a recognizable, rounded pull,
+# distinct from the rear cargo slider. Both stay inside the existing
+# mirror/wheel envelope and share the original single opaque surface.
+func _cab_pull(side: float) -> void:
+	var out := Vector3.RIGHT * side
+	var backing := PackedVector2Array([Vector2(-0.369,0.170),Vector2(-0.181,0.170),
+		Vector2(-0.165,0.183),Vector2(-0.165,0.226),Vector2(-0.181,0.239),
+		Vector2(-0.369,0.239),Vector2(-0.385,0.226),Vector2(-0.385,0.183)])
+	for i in range(1, backing.size()-1):
+		_triangle(Vector3(side*0.882,backing[0].y,backing[0].x),
+			Vector3(side*0.882,backing[i].y,backing[i].x),
+			Vector3(side*0.882,backing[i+1].y,backing[i+1].x),Color("#39433c"),out)
+	var outer: Array[Vector3] = [Vector3(side*0.884,0.186,-0.363),Vector3(side*0.884,0.186,-0.187),
+		Vector3(side*0.884,0.224,-0.187),Vector3(side*0.884,0.224,-0.363)]
+	var grip: Array[Vector3] = [Vector3(side*0.900,0.191,-0.351),Vector3(side*0.900,0.191,-0.199),
+		Vector3(side*0.900,0.220,-0.199),Vector3(side*0.900,0.220,-0.351)]
+	var lower := Color("#555e53")
+	var upper := Color("#a7ad9a")
+	_tinted_quad(grip,PackedColorArray([lower,lower,upper,upper]),out)
+	for i in 4:
+		var j := (i+1)%4
+		var bevel := (outer[j]-outer[i]).cross(grip[i]-outer[i])
+		if bevel.dot(out)<0.0:bevel=-bevel
+		_quad(outer[i],outer[j],grip[j],grip[i],Color("#666e60") if i==2 else Color("#474f47"),bevel)
 
 
 func _utility_mirror(side: float) -> void:

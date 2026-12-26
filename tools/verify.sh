@@ -762,7 +762,7 @@ run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
 grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_GENERATED 2' "$evidence/parked-geometry-bank.log"
 cmp "$root/game/street/parked_pickup_samples.zst" "$runtime/parked_pickup_samples.zst"
 cmp "$root/game/street/parked_panelvan_samples.zst" "$runtime/parked_panelvan_samples.zst"
-run parked-geometry-bank-smoke.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_geometry_bank_smoke.gd
+run parked-geometry-bank-smoke.log timeout 45s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_geometry_bank_smoke.gd
 grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_BANK_EXACT_PASS 2' "$evidence/parked-geometry-bank-smoke.log"
 run compact-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_wheel_silhouette_smoke.gd -- --census-only
@@ -792,6 +792,9 @@ grep -Fxq 'GSA_OTA_PARKED_PICKUP_WHEEL_FRAMING_PASS 2' "$evidence/pickup-wheel-s
 run panelvan-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_panelvan_wheel_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/panelvan-wheel-silhouette-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_FRAMING_PASS 2' "$evidence/panelvan-wheel-silhouette-framing.log"
+run van-cab-pull-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_van_cab_pull_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_VAN_CAB_PULL_SCOPE_PASS 2 32' "$evidence/van-cab-pull-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_VAN_CAB_PULL_FRAMING_PASS 2' "$evidence/van-cab-pull-framing.log"
 run sedan-tire-flank.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_tire_flank_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_SCOPE_PASS 2' "$evidence/sedan-tire-flank.log"
 grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_FRAMING_PASS 2' "$evidence/sedan-tire-flank.log"
