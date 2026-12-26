@@ -1094,6 +1094,7 @@ run hist-01-lifecycle-two-batch.log timeout 20s "$godot" --headless --path "$roo
   --script res://tests/hist_01_lifecycle_two_batch_smoke.gd
 grep -Fxq GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS "$evidence/hist-01-lifecycle-two-batch.log"
 grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_READER_PASS 2' "$evidence/hist-01-lifecycle-two-batch.log"
+grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_SET_PASS 12' "$evidence/hist-01-lifecycle-two-batch.log"
 mkdir "$runtime/directory-publication"
 touch "$runtime/directory-publication/.ota-directory-publish-proof"
 run hist-01-directory-publish.log timeout 20s "$godot" --headless --path "$root/game" \
