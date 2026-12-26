@@ -15,6 +15,17 @@ func _initialize() -> void:
 		quit(1)
 		return
 	var journal := Life.open_root(root, "ordinary")
+	if journal == null:
+		_fail("Disposable root was refused")
+		return
+	_check(Life.open_root(DirAccess.open("user://"), "ordinary") == null
+		and Life.open_root(DirAccess.open("res://"), "ordinary") == null,
+		"proof accepted a user or resource root")
+	if ProjectSettings.globalize_path("res://").is_empty():
+		root.make_dir("nested")
+		_check(Life.open_root(DirAccess.open(root.get_current_dir().path_join("nested")), "ordinary") == null,
+			"mounted package accepted a non-direct temp child")
+		root.remove("nested")
 	var started: Dictionary = journal.start(0)
 	var id: String = started.get("assignment_id", "")
 	var grant: Life.ActiveGrant = journal.grant_capture_frontier()

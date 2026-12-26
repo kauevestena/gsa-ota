@@ -68,8 +68,17 @@ static func open_root(root: DirAccess, variant: String) -> RefCounted:
 		return null
 	var path := root.get_current_dir().simplify_path().trim_suffix("/")
 	for location: String in ["user://", "res://"]:
-		var forbidden := ProjectSettings.globalize_path(location).simplify_path().trim_suffix("/")
-		if path == forbidden or path.begins_with(forbidden + "/"):
+		var physical := ProjectSettings.globalize_path(location)
+		# A mounted PCK has a virtual res:// with no physical directory.
+		# In that mode permit only a direct child of the OS temp directory,
+		# retaining the user:// exclusion and physical-directory/link checks.
+		if location == "res://" and physical.is_empty():
+			var temp := OS.get_temp_dir().simplify_path().trim_suffix("/")
+			if not temp.is_absolute_path() or path.get_base_dir() != temp:
+				return null
+			continue
+		var forbidden := physical.simplify_path().trim_suffix("/")
+		if forbidden.is_empty() or path == forbidden or path.begins_with(forbidden + "/"):
 			return null
 	if not path.is_absolute_path() or path.contains("://") or path.get_file().is_empty() or path.get_file().ends_with(":"):
 		return null
