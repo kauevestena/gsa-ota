@@ -807,19 +807,29 @@ func _run() -> void:
 	if result.visible or not panel.get_node("Forecast").visible or not await _tabs_to("Forecast", 4):
 		_fail("Prepared detour controls should start with no selected example.")
 		return
-	for detour_witness: String in ["120 segundos reais", "Única ponte fechada", "sem saída", "aos 120 s"]:
+	for detour_witness: String in ["120 segundos reais", "Única ponte fechada", "sem saída", "aos 120 s", "0,035"]:
 		await _key(KEY_ENTER)
 		if not result.visible or not result.text.contains(detour_witness) \
 				or not root.get_visible_rect().grow(-12).encloses(result.get_global_rect()):
 			_fail("Detour example missing, incorrect or outside the page: " + detour_witness)
 			return
+	var lifecycle_capture := OS.get_environment("GSA_OTA_GEOPEDIA_SCREEN")
+	if not lifecycle_capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(lifecycle_capture.path_join("city-event-lifecycle-pt.png")) != OK:
+			return _fail("Could not capture Portuguese lifecycle example")
 	if not await _tabs_to("Language", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "City events and detours", "street marathon", "do not start an event", "", "", false) \
-			or not result.text.contains("At 90 s") or not result.text.contains("at 120 s"):
+			or not result.text.contains("at 21 s") or not result.text.contains("At 120 s") or not result.text.contains("0.035"):
 		_fail("Language change should retain the current detour example.")
 		return
+	if not lifecycle_capture.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if root.get_texture().get_image().save_png(lifecycle_capture.path_join("city-event-lifecycle-en.png")) != OK:
+			return _fail("Could not capture English lifecycle example")
+	print("GSA_OTA_CITY_EVENT_LIFECYCLE_UI_PASS 2")
 	await _key(KEY_ENTER)
 	if not await _tabs_to("Previous", 3):
 		return

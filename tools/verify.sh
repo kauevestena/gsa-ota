@@ -99,6 +99,10 @@ printf '%s  %s\n' '0f88d3a4471028473f951c1216189a5f3dd2e74b13249b0dfebe56e3f7aaf
   "$root/game/campaign/hist03_original_voices.json" | sha256sum -c -
 run city-detour-reference.log "$godot" --headless --path "$root/game" --script res://tests/city_detour_reference_smoke.gd
 grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detour-reference.log"
+printf '%s  %s\n' '4415a9f9cff031f28d290a209513e5bb4fa9e2e02261e392bbba7548235ff0e3' "$root/game/science/original_city_event_lifecycle.json" | sha256sum -c -
+grep -Fxq 'GSA_OTA_CITY_EVENT_LIFECYCLE_PASS 10 5' "$evidence/city-detour-reference.log"
+run city-event-lifecycle-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/city_event_lifecycle_ui_smoke.gd
+grep -Fxq 'GSA_OTA_CITY_EVENT_LIFECYCLE_UI_PASS 2' "$evidence/city-event-lifecycle-ui.log"
 printf '%s  %s\n' '81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27' "$root/game/campaign/original_entry_platform_camera_rigs.json" | sha256sum -c -
 printf '%s  %s\n' '4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9' "$root/game/campaign/original_camera_rig_overlap_summary.json" | sha256sum -c -
 printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299' "$root/game/campaign/original_lidar_material_response.json" | sha256sum -c -

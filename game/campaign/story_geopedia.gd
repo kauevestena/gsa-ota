@@ -314,12 +314,14 @@ const CITY_TEXT := [
 		"Main lane closed: the bypass connects both ends. Maximum event time in this example: %d physical seconds.",
 		"Only bridge closed: no detour. The event is refused.",
 		"An earlier event closed the main lane. Closing the bypass too leaves no route.",
-		"At %d s the marathon has ended, but the lane stays closed until the Trio ends at %d s."],
+		"At %d s the marathon has ended, but the lane stays closed until the Trio ends at %d s.",
+		"Pigeon record: at %d s Calm City removes threats without resetting time. Switching it off does not rearm the event. At %d s the closure ends. Stored clutter %s is not a measured error rate."],
 	["Testar a próxima interdição",
 		"Via principal fechada: o desvio liga as duas pontas. Neste exemplo, o evento dura no máximo %d segundos reais.",
 		"Única ponte fechada: não há desvio. O evento é recusado.",
 		"Um evento anterior fechou a via principal. Fechar também o desvio deixa o trajeto sem saída.",
-		"Aos %d s, a maratona já acabou, mas a via fica fechada até o trio terminar aos %d s."],
+		"Aos %d s, a maratona já acabou, mas a via fica fechada até o trio terminar aos %d s.",
+		"Registro de pombos: aos %d s, Cidade calma retira ameaças sem reiniciar o tempo. Desativá-la não rearma o evento. Aos %d s termina a interdição. O parâmetro %s não é uma taxa de erro medida."],
 ]
 const PARK_SPRINT_TOPIC := 12
 const PARK_PHOTO = preload("res://campaign/proc_parque_offers.json")
@@ -1376,13 +1378,20 @@ func _city_detour_result() -> String:
 			return words[1] % int(route.duration_s)
 		if _city_step > 0 and route.is_empty():
 			return words[_city_step + 1]
-	else:
+	elif _city_step == CITY_ROUTE_ROWS.size():
 		var overlap: Dictionary = cases.timing_cases[2]
 		var elapsed := float(overlap.elapsed_s)
 		var release := Detours.CAP_SECONDS
 		if Detours.after(overlap.events, elapsed).closures.size() == 1 and \
 				Detours.after(overlap.events, release).closures.is_empty():
 			return words[4] % [int(elapsed), int(release)]
+	else:
+		var example := Detours.lifecycle_example()
+		if not example.is_empty():
+			var rate := "%.3f" % example.clutter
+			if _language == 1:
+				rate = rate.replace(".", ",")
+			return words[5] % [int(example.calm_s), int(example.end_s), rate]
 	return "Example unavailable" if _language == 0 else "Exemplo indisponível"
 
 
@@ -1528,7 +1537,7 @@ func _forecast_advance() -> void:
 	elif _topic == RAIN_TOPIC:
 		_forecast_step = posmod(_forecast_step + 1, LESSON_SAMPLES.size())
 	elif _topic == CITY_DETOUR_TOPIC:
-		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 1)
+		_city_step = posmod(_city_step + 1, CITY_ROUTE_ROWS.size() + 2)
 	elif _topic == MENTOR_TOPIC and _chapter_open:
 		_chapter_mission = posmod(_chapter_mission + 1, CHAPTER_CATALOG.data.missions.size())
 	elif _topic == MENTOR_TOPIC and _mentor_responses:

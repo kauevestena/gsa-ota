@@ -3908,6 +3908,26 @@ jobs:
           fi
           test -s "$GSA_OTA_STREET_CAPTURE/original-glossary-dgnss-en.png"
           test -s "$GSA_OTA_STREET_CAPTURE/original-glossary-density-pt.png"
+      - name: Render the original city-event lifecycle in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_CITY_EVENT_SCREEN="$PWD/evidence/geopedia"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_CITY_EVENT_SCREEN"
+          timeout 50s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/city_event_lifecycle_ui_smoke.gd \
+            2>&1 | tee evidence/city-event-lifecycle-render.log
+          grep -Fxq 'GSA_OTA_CITY_EVENT_LIFECYCLE_UI_PASS 2' evidence/city-event-lifecycle-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/city-event-lifecycle-render.log; then
+            exit 1
+          fi
+          test -s "$GSA_OTA_CITY_EVENT_SCREEN/city-event-lifecycle-en.png"
+          test -s "$GSA_OTA_CITY_EVENT_SCREEN/city-event-lifecycle-pt.png"
       - name: Render the original LiDAR preview reference in both languages
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
