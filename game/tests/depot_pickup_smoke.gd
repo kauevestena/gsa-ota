@@ -859,7 +859,9 @@ func _verify_wagon() -> bool:
 	for v in faces:
 		if v.y > 0.71:
 			roof_rear = maxf(roof_rear, v.z)
-	if not is_equal_approx(roof_rear, 1.59) or not art.mesh.get_aabb().size.is_equal_approx(WAGON_PARCEL):
+	# The physical parking parcel is unchanged; recessed caps narrow only the visual mesh.
+	var expected_visual := AABB(Vector3(-0.941, -0.67, -1.958), Vector3(1.882, 1.432, 3.916))
+	if not is_equal_approx(roof_rear, 1.59) or not art.mesh.get_aabb().is_equal_approx(expected_visual):
 		_fail("The original wagon’s cargo roof and footprint must remain distinct")
 		return false
 	var seal := Color("#514940").lerp(Color("#826f58"), 0.14)
