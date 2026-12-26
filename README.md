@@ -149,3 +149,5 @@ Open **The Great Survey** under Story → Regional notes to read the [original E
 The optional Story → Regional notes → Coordinates archive shows the same original fictional landmark, projection-card and daily egg coordinate reference in English and Portuguese. It is not a world map, GPS/UTM coordinate list, pickup or campaign reward.
 
 On the Story briefing, open **Original campaign backstory / História** for the original bilingual premise: Elias’s cartographic-engineering degree, inheritance, MMS van goal, outdated maps in São Datum, and surveying rather than combat. The page does not accept missions or change a save.
+
+The Geopédia city-events article includes the original [detached lifecycle trace](https://github.com/kauevestena/gsa-spec/blob/586060edf34ca37eb4d28d535f8ca1f773dbf8cd/fixtures/original-city-event-lifecycle/0.1.0/trace.json): Calm City does not rearm threats in an already-calmed event when disabled, and stored pigeon clutter is not a measured error rate. The exercise does not start events, close streets or affect survey acceptance.
