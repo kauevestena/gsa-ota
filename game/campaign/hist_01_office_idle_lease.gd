@@ -1,5 +1,5 @@
 extends RefCounted
-## Only an already opaque, quiescent Office photo may own this local lease.
+## A locally verified quiescent view may own this local power-mode lease.
 const SLEEP_USEC := 2000
 var _owns := false
 var _previous_sleep := 0

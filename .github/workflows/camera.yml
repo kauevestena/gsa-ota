@@ -1323,6 +1323,24 @@ jobs:
           mkdir -p evidence/street
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Measure stationary Commerce Street rendering and keyboard wake
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --path game --script res://tests/recon_world_idle_native.gd 2>&1 | tee evidence/recon-world-idle.log
+          grep -Fxq 'GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4' evidence/recon-world-idle.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/recon-world-idle.log; then
+            exit 1
+          fi
       - name: Verify raw Commerce Street camera acquisition
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

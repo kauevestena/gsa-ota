@@ -13,6 +13,7 @@ const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
 const ScoutGimbalina := preload("res://campaign/hist_01_scout_gimbalina.gd")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
+const WORLD_IDLE_DELAY_S := 0.25
 # Keep both cart wheels inside the authored asphalt (south edge at 8.7 m).
 const MAX_SETBACK_M := 6.0
 const INSPECTION_WINDOW_M := 1.6
@@ -65,6 +66,9 @@ var _pair_reference := -1
 var _pair_reference_texture: Texture2D
 var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lease.gd").new()
 var _office_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
+var _world_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
+var _world_idle_enabled := false
+var _world_idle_s := 0.0
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
 var _revisit_index := -1
@@ -73,11 +77,21 @@ var _office_approach := Route.local_position(OFFICE_APPROACH)
 
 
 func _ready() -> void:
+	# The authored Recon world is static when the cart is stationary.
+	# Limit this to the standalone native Compatibility path. Fixed-step
+	# recordings, automated frame routes and other renderers are unchanged.
+	var window := get_viewport() as Window
+	_world_idle_enabled = window != null and window == get_tree().root and not window.is_embedded() \
+		and DisplayServer.get_name().to_lower() == "x11" \
+		and RenderingServer.get_current_rendering_method() == "gl_compatibility" \
+		and Engine.get_write_movie_path().is_empty() and not "--fixed-fps" in OS.get_cmdline_args()
 	_mark_shutter_dirty()
 	get_viewport().size_changed.connect(_mark_shutter_dirty)
 	var root_window := get_viewport() as Window
 	if root_window != null:
 		root_window.focus_exited.connect(_mark_shutter_dirty)
+		if _world_idle_enabled:
+			root_window.focus_entered.connect(_mark_shutter_dirty)
 		root_window.visibility_changed.connect(_mark_shutter_dirty)
 	get_viewport().size_changed.connect(_sync_recon_overlay_draw)
 	_photo_pair.item_rect_changed.connect(_sync_recon_overlay_draw)
@@ -122,10 +136,13 @@ func _physics_process(delta: float) -> void:
 	if _map_drive_release and not _map_drive_key_held():
 		_map_drive_release = false
 	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
+		_reset_world_idle()
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
+		_tick_world_idle(delta)
 		return
+	_reset_world_idle()
 	var move := direction.normalized() * CART_SPEED * delta
 	var limits := _route_x_limits()
 	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
@@ -137,6 +154,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# Restore full rendering before input handlers can move the cart or
+	# open a view, especially before the separate shutter viewport draws.
+	_reset_world_idle()
 	# Any input might change either the street or the HUD. An ordinary C
 	# press only schedules the shutter; it doesn't alter the visible view.
 	var inert_key: bool = event is InputEventKey and (not event.pressed or event.echo)
@@ -426,7 +446,29 @@ func _protect_current_roll() -> void:
 			_status.text = "Local copy could not be verified. The cart roll is unchanged."
 
 
+func _tick_world_idle(delta: float) -> void:
+	if not _world_idle_enabled:
+		return
+	var window := get_viewport() as Window
+	if _map_drive_key_held() or window == null or not window.visible \
+			or window.mode != Window.MODE_WINDOWED or window.disable_3d \
+			or not RenderingServer.render_loop_enabled:
+		_reset_world_idle()
+		return
+	_world_idle_s = minf(WORLD_IDLE_DELAY_S, _world_idle_s + delta)
+	if _world_idle_s >= WORLD_IDLE_DELAY_S:
+		_world_idle_lease.acquire()
+
+
+func _reset_world_idle() -> void:
+	if _world_idle_s == 0.0:
+		return
+	_world_idle_s = 0.0
+	_world_idle_lease.release()
+
+
 func _mark_shutter_dirty() -> void:
+	_reset_world_idle()
 	_shutter_dirty_draw = Engine.get_frames_drawn()
 	_restore_shutter_window()
 
@@ -459,6 +501,7 @@ func _restore_shutter_window() -> void:
 
 
 func _take_photo() -> void:
+	_reset_world_idle()
 	var i := _closest_frontage()
 	if _drive_intent() != Vector2.ZERO:
 		_status.text = "Stop the cart before taking a photo."
@@ -628,6 +671,7 @@ func _close_photo_pair() -> void:
 
 
 func _sync_recon_overlay_draw() -> void:
+	_reset_world_idle()
 	if not is_inside_tree():
 		_recon_overlay_draw_lease.release()
 		_office_idle_lease.release()
@@ -685,6 +729,7 @@ func _gallery_canvas_opaque() -> bool:
 
 
 func _exit_tree() -> void:
+	_reset_world_idle()
 	_restore_shutter_window()
 	_recon_overlay_draw_lease.release()
 	_office_idle_lease.release()
