@@ -126,8 +126,8 @@ const LIP_SAMPLE_LIMIT := 32
 static var _lip_samples: Dictionary = {}
 const LIP_BANK_PATH := "res://street/lip_poses.zst"
 const LIP_BANK_RAW_SIZE := 77748
-const LIP_BANK_PACKED_SIZE := 23486
-const LIP_BANK_SHA256 := "3fb187332cef17184f65a31454957ce09fadb0589d4f5ca96809a9dc8d67f5fa"
+const LIP_BANK_PACKED_SIZE := 23445
+const LIP_BANK_SHA256 := "9d5a059c66bebc03c38974733644f3428095a5540b4a8f77444d6f51d6c316d5"
 static var _lip_bank_checked := false
 static var _lip_bank: Dictionary = {}
 const LID_SAMPLE_LIMIT := 16
@@ -3435,7 +3435,7 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0, fitted_probe: Callable = C
 	return mesh
 
 
-func _lip_sample_arrays(probe: FaceSkinProbe, smile: float, natural_survey_mouth := true) -> Array:
+func _lip_sample_arrays(probe: FaceSkinProbe, smile: float, natural_survey_mouth := true, mature_older_mouth := true) -> Array:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
@@ -3448,9 +3448,16 @@ func _lip_sample_arrays(probe: FaceSkinProbe, smile: float, natural_survey_mouth
 		width = 0.022
 		upper = 0.0045
 		lower = 0.0054
-	var lower_tint := skin.lerp(Color("#bd7d73"), 0.31 if profile_zero else 0.26)
-	var crease := skin.darkened(0.27 + 0.18 * smile).lerp(Color("#75453f"), 0.20)
-	var upper_tint := skin.lerp(Color("#ad665e"), 0.27 if profile_zero else 0.22).darkened(0.12)
+	# The older resident has a broader relaxed mouth with a restrained
+	# thinner upper lip. Keep the existing smile displacement and fitting.
+	var profile_older := face_id == 1 and mature_older_mouth
+	if profile_older:
+		width = 0.0214
+		upper = 0.0033
+		lower = 0.0048
+	var lower_tint := skin.lerp(Color("#bd7d73"), 0.31 if profile_zero else (0.32 if profile_older else 0.26))
+	var crease := skin.darkened((0.31 if profile_older else 0.27) + 0.18 * smile).lerp(Color("#75453f"), 0.20)
+	var upper_tint := skin.lerp(Color("#ad665e"), 0.27 if profile_zero else (0.26 if profile_older else 0.22)).darkened(0.12)
 	var colors: Array[Color] = [skin, lower_tint, crease, crease, upper_tint, skin]
 	var columns: Array[PackedVector3Array] = []
 	for column in 11:

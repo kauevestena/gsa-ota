@@ -25,7 +25,7 @@ func _initialize() -> void:
 			var patch := P.new(h._face_fit_patch(source.get_faces(), 0.012, 0.045))
 			for expression in range(0, H.SMILE_STEPS + 1):
 				var pose := float(expression) / H.SMILE_STEPS
-				var arrays := h._lip_sample_arrays(full if expression == 0 else patch, pose, false)
+				var arrays := h._lip_sample_arrays(full if expression == 0 else patch, pose, false, false)
 				digest.update(var_to_bytes(arrays))
 				var mesh := ArrayMesh.new()
 				mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
