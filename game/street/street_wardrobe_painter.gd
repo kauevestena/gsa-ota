@@ -319,7 +319,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true, track_back_drape := true, commuter_shell_folds := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true, track_back_drape := true, commuter_shell_folds := true, field_side_drape := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -366,8 +366,28 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 			_bound_quilt(img, base)
 	if surveyor:
 		_field_canvas(img, base, folded_waist, soft_field_binding, field_pocket_folds)
+		if field_side_drape:
+			_field_side_drape(img)
 	img.generate_mipmaps()
 	return img
+
+
+# A working vest bends from the armholes toward the lower rear tab.
+# Confine the soft alternating creases to plain side canvas; no pocket,
+# binding, shoulder tape, lower waist treatment, or front texel moves.
+static func _field_side_drape(img: Image) -> void:
+	for side: int in [-1, 1]:
+		for y in range(46, 63):
+			var vertical := smoothstep(46.0, 49.0, y) * (1.0 - smoothstep(57.0, 63.0, y))
+			var crease := 10.7 + 0.14 * (y - 44.0)
+			if side == 1:
+				crease = 36.6 - 0.12 * (y - 44.0)
+			for x in (range(6, 14) if side < 0 else range(34, 42)):
+				var edge := smoothstep(6.0, 9.0, x) * (1.0 - smoothstep(12.0, 14.0, x)) if side < 0 else smoothstep(34.0, 36.0, x) * (1.0 - smoothstep(39.0, 42.0, x))
+				var soft := vertical * edge
+				var groove := 1.0 - smoothstep(0.35, 1.8, absf(x - crease))
+				var ridge := 1.0 - smoothstep(0.3, 1.5, absf(x - crease + side * 2.0))
+				img.set_pixel(x, y, img.get_pixel(x, y).darkened(0.21 * groove * soft).lightened(0.09 * ridge * soft))
 
 
 static func _dock_work_apron(img: Image, soft_straps: bool, rear_drape: bool, pocket_loft: bool) -> void:

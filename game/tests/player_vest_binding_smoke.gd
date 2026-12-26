@@ -17,11 +17,12 @@ func _run() -> void:
 	var tone := W.cloth_tone(Color.WHITE, 0, true)
 	# Keep the later pocket fold enabled in both compared atlases;
 	# separately verify the exact pre-pocket historical binding stock.
-	var historical := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, false)
+	var historical := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, false, true, true, false)
 	var previous := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, true)
+	var historical_stock := Painter._paint_torso(tone, 0, true, true, true, true, true, true, true, false, true, true, true, false)
 	var current := W._read_torso_template(tone, 0, true)
 	if current == null or current.get_data() != Painter._paint_torso(tone, 0, true).get_data() \
-			or not _paint_scope(previous, current, historical):
+			or not _paint_scope(previous, current, historical, historical_stock):
 		return _fail("Binding coverage escaped the upper garment edge")
 	var stock := ImageTexture.create_from_image(previous)
 	change_scene_to_file("res://Title.tscn")
@@ -117,9 +118,9 @@ func _run() -> void:
 	quit.call_deferred(0)
 
 
-func _paint_scope(stock: Image, current: Image, historical: Image) -> bool:
+func _paint_scope(stock: Image, current: Image, historical: Image, historical_stock: Image) -> bool:
 	for pair in [[historical, "4c631a9427c73e98c798da51d2343d498014ed3d6c78c6d4326e29dd84a0c7d1"],
-		[stock, "ccd15cb566ae0866b21c934918466b57a884425df5cd65d23cf21ad669610ec4"]]:
+		[historical_stock, "ccd15cb566ae0866b21c934918466b57a884425df5cd65d23cf21ad669610ec4"]]:
 		var digest := HashingContext.new()
 		if digest.start(HashingContext.HASH_SHA256) != OK or digest.update(pair[0].get_data()) != OK \
 				or digest.finish().hex_encode() != pair[1]:

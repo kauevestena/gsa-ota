@@ -1143,6 +1143,48 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_RESIDENT_BLINK_RHYTHM_PASS 5' evidence/resident-blink-rhythm-render.log
           grep -Fxq 'GSA_OTA_RESIDENT_BLINK_NATIVE_PASS 1' evidence/resident-blink-rhythm-render.log
+      - name: Compare the surveyor’s rear canvas gathers in sun and true shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/player_vest_side_drape_smoke.gd \
+            2>&1 | tee evidence/player-vest-side-drape-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/player-vest-side-drape-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_ATLAS_PASS 91' evidence/player-vest-side-drape-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_NATIVE_PASS 2' evidence/player-vest-side-drape-render.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_NORMAL_EXIT_PASS' evidence/player-vest-side-drape-render.log
+          for condition in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-side-drape-$condition-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/player-vest-side-drape-$condition-after.png"
+          done
+          reference="$GSA_OTA_STREET_CAPTURE"
+          export XDG_DATA_HOME="$runtime/data-repeat" XDG_CONFIG_HOME="$runtime/config-repeat" XDG_CACHE_HOME="$runtime/cache-repeat"
+          export GSA_OTA_STREET_CAPTURE="$runtime/capture-repeat"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/player_vest_side_drape_smoke.gd 2>&1 | tee evidence/player-vest-side-drape-repeat-2.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/player-vest-side-drape-repeat-2.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_ATLAS_PASS 91' evidence/player-vest-side-drape-repeat-2.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_NATIVE_PASS 2' evidence/player-vest-side-drape-repeat-2.log
+          grep -Fxq 'GSA_OTA_PLAYER_VEST_SIDE_DRAPE_NORMAL_EXIT_PASS' evidence/player-vest-side-drape-repeat-2.log
+          for condition in sun shade; do
+            for state in before after; do
+              cmp "$reference/player-vest-side-drape-$condition-$state.png" "$GSA_OTA_STREET_CAPTURE/player-vest-side-drape-$condition-$state.png"
+            done
+          done
       - name: Compare the surveyor’s vest waist in sun and true shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
