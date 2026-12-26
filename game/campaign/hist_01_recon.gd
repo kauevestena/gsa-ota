@@ -69,6 +69,7 @@ var _office_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd")
 var _world_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
 var _world_idle_enabled := false
 var _photo_idle_enabled := false
+var _scout_idle_enabled := false
 var _world_idle_s := 0.0
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
@@ -87,6 +88,7 @@ func _ready() -> void:
 		and RenderingServer.get_current_rendering_method() == "gl_compatibility" \
 		and Engine.get_write_movie_path().is_empty() and not "--fixed-fps" in OS.get_cmdline_args()
 	_photo_idle_enabled = _world_idle_enabled
+	_scout_idle_enabled = _world_idle_enabled
 	_mark_shutter_dirty()
 	get_viewport().size_changed.connect(_mark_shutter_dirty)
 	var root_window := get_viewport() as Window
@@ -138,7 +140,7 @@ func _physics_process(delta: float) -> void:
 	if _map_drive_release and not _map_drive_key_held():
 		_map_drive_release = false
 	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
-		if _static_live_photo():
+		if _static_live_photo() or _static_scout_map():
 			_tick_world_idle(delta, true)
 		else:
 			_reset_world_idle()
@@ -465,12 +467,23 @@ func _static_live_photo() -> bool:
 	return $HUD/PhotoPreview/Image.texture != null
 
 
-func _tick_world_idle(delta: float, live_photo := false) -> void:
+# Scout's map uses a frozen cart/heading snapshot. Cursor and pin
+# mutations go through _input, which releases the idle lease before redraw.
+func _static_scout_map() -> bool:
+	var viewport := get_viewport()
+	return _scout_idle_enabled and _scout_map.is_visible_in_tree() and not _shot_pending \
+		and not _photo_preview.is_visible_in_tree() and not _photo_pair.is_visible_in_tree() \
+		and not _custody_view.is_visible_in_tree() and not _roll_summary.is_visible_in_tree() \
+		and not _commission.is_visible_in_tree() and _recon_overlay_draw_lease.owns(viewport) \
+		and _scout_map.covers_world(viewport.get_visible_rect())
+
+
+func _tick_world_idle(delta: float, world_suppressed := false) -> void:
 	if not _world_idle_enabled:
 		return
 	var window := get_viewport() as Window
 	if _map_drive_key_held() or window == null or not window.visible \
-			or window.mode != Window.MODE_WINDOWED or window.disable_3d != live_photo \
+			or window.mode != Window.MODE_WINDOWED or window.disable_3d != world_suppressed \
 			or not RenderingServer.render_loop_enabled:
 		_reset_world_idle()
 		return

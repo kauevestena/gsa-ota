@@ -86,14 +86,28 @@ func _run() -> void:
 	await _tap(KEY_M)
 	assert(map.visible and map.has_focus() and not pin.visible)
 	assert(root.disable_3d)
+	# The idle predicate needs the identical full-map ownership scope,
+	# even when explicitly probed in this fixed-step/headless test.
+	var recon := current_scene
+	var original_idle: bool = recon._scout_idle_enabled
+	recon._scout_idle_enabled = true
+	assert(recon._static_scout_map())
 	# A reduced card is no longer opaque over the entire window.
 	var saved_right := map.offset_right
 	map.offset_right -= 36.0
 	await process_frame
-	assert(not root.disable_3d)
+	assert(not root.disable_3d and not recon._static_scout_map())
 	map.offset_right = saved_right
 	await process_frame
-	assert(root.disable_3d)
+	assert(root.disable_3d and recon._static_scout_map())
+	# A competing modal must release ownership even though the map covers
+	# the canvas. Restore it without leaving a test-only power flag on.
+	var summary: Control = recon.get_node("HUD/RollSummary")
+	summary.show()
+	assert(not recon._static_scout_map() and not root.disable_3d)
+	summary.hide()
+	assert(root.disable_3d and recon._static_scout_map())
+	recon._scout_idle_enabled = original_idle
 
 	assert(map.get("_sites").size() == 20 and map.get("_heading").x > 0.1 and map.get("_heading").y < -0.8)
 	for i in 20:
