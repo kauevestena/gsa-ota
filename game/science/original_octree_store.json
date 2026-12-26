@@ -1,0 +1,291 @@
+{
+  "version": "0.1.0",
+  "scope": "original_detached_chunk_lru_overflow_and_scientific_visual_separation",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "store_blob": "036ab44fb853e454438577f054226fde1667d7a3",
+    "test_blob": "dd9f0443adc6ef49dcbfeccdeda3e886adadeb14"
+  },
+  "constants": {
+    "leaf_capacity": 4096,
+    "max_depth": 16,
+    "chunk_capacity": 65536,
+    "ram_cache_max_bytes": 268435456,
+    "sample_record_bytes": 48,
+    "visual_max_points": 250000
+  },
+  "chunk_cases": [
+    {
+      "samples": 0,
+      "sizes": [],
+      "bytes": []
+    },
+    {
+      "samples": 1,
+      "sizes": [
+        1
+      ],
+      "bytes": [
+        48
+      ]
+    },
+    {
+      "samples": 65536,
+      "sizes": [
+        65536
+      ],
+      "bytes": [
+        3145728
+      ]
+    },
+    {
+      "samples": 65537,
+      "sizes": [
+        65536,
+        1
+      ],
+      "bytes": [
+        3145728,
+        48
+      ]
+    },
+    {
+      "samples": 150000,
+      "sizes": [
+        65536,
+        65536,
+        18928
+      ],
+      "bytes": [
+        3145728,
+        3145728,
+        908544
+      ]
+    }
+  ],
+  "depth16_cases": [
+    {
+      "samples": 4096,
+      "primary": 4096,
+      "overflow_pages": []
+    },
+    {
+      "samples": 4097,
+      "primary": 4096,
+      "overflow_pages": [
+        1
+      ]
+    },
+    {
+      "samples": 6000,
+      "primary": 4096,
+      "overflow_pages": [
+        1904
+      ]
+    },
+    {
+      "samples": 8193,
+      "primary": 4096,
+      "overflow_pages": [
+        4096,
+        1
+      ]
+    }
+  ],
+  "cache_case": {
+    "budget_bytes": 4000000,
+    "chunk_bytes": [
+      3145728,
+      3145728,
+      908544
+    ],
+    "steps": [
+      {
+        "action": "ingest",
+        "chunk": 0,
+        "mru": [
+          0
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 0,
+        "reloads": 0
+      },
+      {
+        "action": "ingest",
+        "chunk": 1,
+        "mru": [
+          1
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 1,
+        "reloads": 0
+      },
+      {
+        "action": "ingest",
+        "chunk": 2,
+        "mru": [
+          2
+        ],
+        "resident_bytes": 908544,
+        "evictions": 2,
+        "reloads": 0
+      },
+      {
+        "action": "query",
+        "chunk": 0,
+        "mru": [
+          0
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 3,
+        "reloads": 1
+      },
+      {
+        "action": "query",
+        "chunk": 0,
+        "mru": [
+          0
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 3,
+        "reloads": 1
+      },
+      {
+        "action": "corrupt_evicted",
+        "chunk": 1,
+        "mru": [
+          0
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 3,
+        "reloads": 1
+      },
+      {
+        "action": "query_corrupt",
+        "chunk": 1,
+        "mru": [
+          0
+        ],
+        "resident_bytes": 3145728,
+        "evictions": 3,
+        "reloads": 1
+      }
+    ]
+  },
+  "visual_budget_cases": [
+    [
+      1,
+      1
+    ],
+    [
+      250000,
+      250000
+    ],
+    [
+      500000,
+      250000
+    ]
+  ],
+  "record_fields": [
+    "id",
+    "time_s",
+    "east_m",
+    "north_m",
+    "up_m",
+    "intensity",
+    "classification",
+    "return_number",
+    "rain"
+  ],
+  "records": [
+    [
+      1,
+      0.001,
+      500000.000123,
+      7400000.000456,
+      12.345678,
+      0.85,
+      2,
+      1,
+      false
+    ],
+    [
+      2,
+      0.002,
+      500000.000124,
+      7400000.000456,
+      12.345678,
+      0.15,
+      7,
+      1,
+      true
+    ],
+    [
+      3,
+      0.003,
+      500000.000125,
+      7400000.000456,
+      12.345678,
+      0.9,
+      2,
+      2,
+      false
+    ]
+  ],
+  "serialized_hex": "0100000000000000fca9f1d24d62503f643e200080841e419a780700903a5c41b4e4f1b4fcb028409a99593f020001000200000000000000fca9f1d24d62603f8081200080841e419a780700903a5c41b4e4f1b4fcb028409a99193e070001010300000000000000fa7e6abc7493683f9cc4200080841e419a780700903a5c41b4e4f1b4fcb028406666663f02000200",
+  "sha256": "514ed1bc9f43f1ecec625b97914e9a339a038a29a750578484f8058fa0d673f8",
+  "scientific_box_cases": [
+    {
+      "min": [
+        500000.000123,
+        7400000.000456,
+        12.345678
+      ],
+      "max": [
+        500000.000124,
+        7400000.000456,
+        12.345678
+      ],
+      "ids": [
+        1,
+        2
+      ]
+    },
+    {
+      "min": [
+        500000.000125,
+        7400000.000456,
+        12.345678
+      ],
+      "max": [
+        500000.000125,
+        7400000.000456,
+        12.345678
+      ],
+      "ids": [
+        3
+      ]
+    },
+    {
+      "min": [
+        500000,
+        7400000,
+        12
+      ],
+      "max": [
+        500000.000122,
+        7400001,
+        13
+      ],
+      "ids": []
+    }
+  ],
+  "revision_case": {
+    "first_total": 26000,
+    "near_coincident_count": 6000,
+    "second_total": 100,
+    "first_revision": 1,
+    "second_revision": 2,
+    "invalidated_query_count": 0
+  }
+}
