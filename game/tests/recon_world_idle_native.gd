@@ -28,6 +28,8 @@ func _run() -> void:
 	var frame: PackedByteArray
 	var preview_frame: PackedByteArray
 	var pair_frame: PackedByteArray
+	var scout_frame: PackedByteArray
+	var scout_selected_frame: PackedByteArray
 	var second_png: PackedByteArray
 	var second_pose: Dictionary
 	for enabled in [false, true, true, false]:
@@ -41,10 +43,13 @@ func _run() -> void:
 			frame = result.frame
 			preview_frame = result.single.frame
 			pair_frame = result.pair.frame
+			scout_frame = result.scout.frame
+			scout_selected_frame = result.scout_selected
 			second_png = result.second_png
 			second_pose = result.second_pose
 		elif png != result.png or pose != result.pose or frame != result.frame \
 				or preview_frame != result.single.frame or pair_frame != result.pair.frame \
+				or scout_frame != result.scout.frame or scout_selected_frame != result.scout_selected \
 				or second_png != result.second_png or second_pose != result.second_pose:
 			_fail("Idle lease changed the visible parked frame or raw optical evidence")
 			return
@@ -54,6 +59,8 @@ func _run() -> void:
 			var row: Dictionary = result[mode]
 			print("RECON_LIVE_PHOTO_IDLE_PAIR ", mode, " ", enabled, " draws=", row.draws,
 				" cpu_ticks=", row.cpu, " elapsed_ms=", row.elapsed)
+		print("RECON_SCOUT_IDLE_PAIR ", enabled, " draws=", result.scout.draws,
+			" cpu_ticks=", result.scout.cpu, " elapsed_ms=", result.scout.elapsed)
 		if enabled:
 			candidate.append(result)
 		else:
@@ -64,6 +71,10 @@ func _run() -> void:
 	for i in 2:
 		var a: Dictionary = baseline[i]
 		var b: Dictionary = candidate[i]
+		if a.scout.draws < 8 or a.scout.cpu < 5 or b.scout.draws > maxf(2, a.scout.draws * 0.25) \
+				or b.scout.cpu >= a.scout.cpu * 0.80:
+			_fail("Scout map render/CPU reduction was not established in both pairs")
+			return
 		if a.draws < 8 or a.cpu < 5 or b.draws > maxf(2, a.draws * 0.25) \
 				or b.cpu >= a.cpu * 0.80:
 			_fail("Idle render/CPU reduction was not established in both pairs")
@@ -95,6 +106,7 @@ func _run() -> void:
 	OS.low_processor_usage_mode_sleep_usec = _prior_sleep
 	print("GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4")
 	print("GSA_OTA_RECON_PHOTO_IDLE_NATIVE_PASS 8")
+	print("GSA_OTA_RECON_SCOUT_IDLE_NATIVE_PASS 4")
 	quit.call_deferred()
 
 
@@ -116,6 +128,7 @@ func _trial(enabled: bool) -> Dictionary:
 		return _reject("native lease eligibility")
 	scene._world_idle_enabled = enabled
 	scene._photo_idle_enabled = enabled
+	scene._scout_idle_enabled = enabled
 	# Follow the normal keyboard route to the first frontage. Use the
 	# exact physics step and release before measuring the parked view.
 	var cart: Node3D = scene.get_node("Cart")
@@ -207,13 +220,36 @@ func _trial(enabled: bool) -> Dictionary:
 	await _wait_ms(500)
 	if OS.low_processor_usage_mode != enabled:
 		return _reject("idle after preview")
-	# The map and normal drive must wake promptly. The map owns its own
-	# render lease, and must not inherit the stationary world's power lease.
+	# The map opens with a clean draw, then may quiesce. A key changes
+	# the cursor/pin immediately, with no mutation of survey evidence.
 	await _tap(KEY_M)
 	if not scene._scout_map.visible or OS.low_processor_usage_mode:
 		return _reject("scout map wake")
+	var scout := await _measure_live_photo(scene, enabled)
+	if scout.is_empty():
+		return _reject("scout stationary measurement")
+	var cursor: int = scene._scout_map._cursor
+	await _tap(KEY_RIGHT)
+	if OS.low_processor_usage_mode or scene._scout_map._cursor != cursor + 1:
+		return _reject("scout cursor wake")
+	await _tap(KEY_ENTER)
+	if OS.low_processor_usage_mode or scene._scout_map._pin != cursor + 1:
+		return _reject("scout pin wake")
+	var selection := await _measure_live_photo(scene, enabled)
+	if selection.is_empty() or selection.frame == scout.frame:
+		return _reject("scout selection display and reacquisition")
+	await _tap(KEY_DELETE)
+	if OS.low_processor_usage_mode or scene._scout_map._pin != -1:
+		return _reject("scout clear wake")
+	await _tap(KEY_LEFT)
+	if scene._scout_map._cursor != cursor:
+		return _reject("scout cursor restore")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled or cart.position != parked \
+			or scene.camera_observation_at(0) != observation or scene.camera_observation_at(1) != second:
+		return _reject("scout custody, cart and lease")
 	await _tap(KEY_M)
-	if scene._scout_map.visible:
+	if scene._scout_map.visible or OS.low_processor_usage_mode or root.disable_3d:
 		return _reject("scout map close")
 	await _wait_ms(500)
 	if OS.low_processor_usage_mode != enabled:
@@ -233,7 +269,8 @@ func _trial(enabled: bool) -> Dictionary:
 		return _reject("scene-exit power restore")
 	return {"draws": drawn, "cpu": ticks, "elapsed": elapsed,
 		"shutter_ms": shutter_ms, "png": observation.png, "pose": observation.metadata.pose, "frame": visible_bytes,
-		"single": single, "pair": pair, "second_png": second.png, "second_pose": second.metadata.pose}
+		"single": single, "pair": pair, "second_png": second.png, "second_pose": second.metadata.pose,
+		"scout": scout, "scout_selected": selection.frame}
 
 
 func _measure_live_photo(scene: Node, enabled: bool) -> Dictionary:
