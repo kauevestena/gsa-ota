@@ -110,6 +110,8 @@ grep -Fxq 'GSA_OTA_REFERENCE_BRIEFING_IDLE_SCOPE_PASS 7' "$evidence/reference-br
 printf '%s  %s\n' 'b0898d4d152998cbaa06915dfbd49e7ee3dce7d1d1162ea183b21940b8c45f44' "$root/game/science/original_territory_score_trace.json" | sha256sum -c -
 run original-territory-score.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_score_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SCORE_PASS 17 12' "$evidence/original-territory-score.log"
+run original-territory-zones.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_zones_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_ZONES_PASS 13 17 104' "$evidence/original-territory-zones.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"

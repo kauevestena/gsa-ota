@@ -98,6 +98,8 @@ In **Story → Read Geopédia**, click **Glossary (G)** or press G to read the [
 
 The reusable [original territory score model](https://github.com/kauevestena/gsa-spec/blob/0e3e7653825d908e499fe9e9bad83d1b790ae6ea/fixtures/original-territory-score/0.1.0/trace.json) now exists as a detached Godot service. It matches all 17 semantic timing samples and validates invalid inputs without changing state. It is not connected to live territory placement, encounters or mission credit.
 
+The detached [original territory zone catalog](https://github.com/kauevestena/gsa-spec/blob/0e3e7653825d908e499fe9e9bad83d1b790ae6ea/fixtures/original-territory-zones/0.1.0/catalog.json) preserves all 13 region-filtered inclusive bounds, 17 original probes and 104 boundary cases using double-precision ENU scalars. It does not infer a mapping into the Godot street or alter permissions, encounters, scores or missions.
+
 In **Story → Read Geopédia**, choose **Previous** from the first page for the [original city LiDAR preview diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It separates scheduled primary rays from retained display points in English and Portuguese. No scanner runs, and no survey or save state changes.
 
 In Geopédia, cycle to page 16 to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
