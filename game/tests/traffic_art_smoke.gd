@@ -2058,6 +2058,14 @@ func _verify_door_mirrors(body: MeshInstance3D, hatch: bool) -> bool:
 	return true
 
 
+# The compact lower red lens now has four exactly authored optical
+# shades; still require the original brake alpha and rear return envelope.
+func _rear_lens_color_matches(tone: Color, lens: Color, hatch: bool) -> bool:
+	if hatch and lens.a == 0.0:
+		return tone.a == 0.0 and tone.to_html(true) in ["a3463600", "b9726600", "85392c00", "8c564d00"]
+	return tone.is_equal_approx(lens)
+
+
 func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
 	var arrays := body.mesh.surface_get_arrays(0)
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
@@ -2070,7 +2078,7 @@ func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
 			var outer := 0.0
 			for index in vertices.size():
 				var point := vertices[index]
-				if point.x * side > 0.0 and point.z > rear - 0.20 and colors[index].is_equal_approx(lens):
+				if point.x * side > 0.0 and point.z > rear - 0.20 and _rear_lens_color_matches(colors[index], lens, hatch):
 					return_edge = minf(return_edge, point.z)
 					rear_edge = maxf(rear_edge, point.z)
 					outer = maxf(outer, point.x * side)
@@ -2078,7 +2086,7 @@ func _verify_taillight_returns(body: MeshInstance3D, hatch: bool) -> bool:
 				return _fail("The rear lens does not wrap onto both rear quarters")
 	for index in vertices.size():
 		var tone := colors[index]
-		if tone.a < 0.99 and (tone.a > 0.01 or tone.to_html(false) != "a34636" or vertices[index].z < rear - 0.20):
+		if tone.a < 0.99 and (tone.a > 0.01 or not _rear_lens_color_matches(tone, Color("#a3463600"), hatch) or vertices[index].z < rear - 0.20):
 			return _fail("Only the rear red lenses can brighten under braking")
 	print("GSA_OTA_TRAFFIC_TAIL_CLUSTERS_PASS")
 	return true
