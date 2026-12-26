@@ -105,6 +105,8 @@ printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74
 printf '%s  %s\n' '02c5ab5613de8c7f2fcf6f08dd07eff3d0e1331568480327f1ce5d78ac7087b4' "$root/game/campaign/original_bilingual_glossary.json" | sha256sum -c -
 run original-glossary.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_glossary_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_BILINGUAL_GLOSSARY_PASS 31 62' "$evidence/original-glossary.log"
+run reference-briefing-idle-scope.log "$godot" --headless --path "$root/game" --script res://tests/reference_briefing_idle_native.gd -- --scope-only
+grep -Fxq 'GSA_OTA_REFERENCE_BRIEFING_IDLE_SCOPE_PASS 7' "$evidence/reference-briefing-idle-scope.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
