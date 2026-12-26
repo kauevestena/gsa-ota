@@ -353,6 +353,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
           timeout 30s "$GODOT" --headless --audio-driver Dummy \
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_dmi_zupt_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_PASS 11 12 17' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_dmi_zupt_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_UI_PASS 4' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log" "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/original_calm_policy_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
           grep -Fxq 'GSA_OTA_ORIGINAL_CALM_POLICY_PASS 18 5' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
           timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
