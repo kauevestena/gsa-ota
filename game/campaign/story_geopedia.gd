@@ -191,6 +191,10 @@ const VAN_RIG_NOTE := ["Prepared reference only. No vehicle purchase, unlock, ma
 const EXPOSURE_TOPIC := 21
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
+const OCTREE = preload("res://science/original_octree_store.gd")
+const OCTREE_FIXTURE = preload("res://science/original_octree_store.json")
+const OCTREE_TOGGLE := [["Read original cloud storage", "Return to L4 fan"], ["Ler armazenamento original da nuvem", "Voltar ao leque L4"]]
+const OCTREE_NOTE := ["Reference only. No live storage or mission approval; a visual count is not scientific QC.", "Apenas referência. Não armazena dados nem aprova missões; contagem visual não é CQ."]
 const LIDAR_PREVIEW_TOPIC := 25
 const BORESIGHT_TOPIC := 26
 const BORESIGHT_ARCHIVE = preload("res://campaign/geopedia_boresight.json")
@@ -199,7 +203,7 @@ const BORESIGHT_NOTE := [
 	"As normais a planos verticais não têm componente vertical. O exemplo não calibra a montagem.",
 ]
 const L4_FAN_REFERENCE = preload("res://campaign/original_l4_facade_fan.json")
-const L4_FAN_TOGGLE := [["Read canonical L4 scan geometry", "Return to LiDAR preview"], ["Ler geometria canônica do L4", "Voltar à prévia LiDAR"]]
+const L4_FAN_TOGGLE := [["Read canonical L4 scan geometry", "Return to L4 fan"], ["Ler geometria canônica do L4", "Voltar ao leque L4"]]
 const L4_FAN_NOTE := ["Original L4 geometry (D-14). This reference does not run a scanner or change mission acceptance.", "Geometria original do L4 (D-14). A referência não opera scanner nem altera aprovação de missão."]
 const LIDAR_PREVIEW = preload("res://campaign/original_lidar_preview_diagnostic.json")
 const LIDAR_PREVIEW_TITLE := ["LiDAR: what the city preview counts", "LiDAR: o que a prévia da cidade conta"]
@@ -570,6 +574,7 @@ var _rig_overlap_article := false
 var _lidar_article := false
 var _lidar_returns := false
 var _l4_fan_article := false
+var _octree_article := false
 var _lidar_material_article := false
 var _dmi_article := false
 var _imu_article := false
@@ -690,6 +695,10 @@ func _toggle_calm_policy() -> void:
 
 
 func _toggle_related_article() -> void:
+	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
+		_octree_article = not _octree_article
+		_present()
+		return
 	if _topic == FLEET_TOPIC:
 		_van_rig_article = not _van_rig_article
 		_pickup_rig_article = false
@@ -856,6 +865,14 @@ func _present() -> void:
 		title = article.title[locale]
 		example = article.example[locale]
 		explanation = "%s\n\n%s" % [article.unit_effect[locale], article.model_limit[locale]]
+	elif _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
+		var plan := OCTREE.chunks(150000)
+		var leaf_pages := OCTREE.overflow(6000)
+		var verified := OCTREE.digest(OCTREE.serialize(OCTREE_FIXTURE.data.records)) == OCTREE_FIXTURE.data.sha256
+		assert(verified)
+		title = ["Original point-cloud storage", "Armazenamento original da nuvem"][_language]
+		example = ["150000 points: %d + %d + %d records in three chunks. First chunk: %d bytes (48 bytes/record). SHA-256 example verified.", "150000 pontos: %d + %d + %d registros em três chunks. Primeiro: %d bytes (48 bytes/registro). Exemplo SHA-256 verificado."][_language] % [plan.sizes[0],plan.sizes[1],plan.sizes[2],plan.bytes[0]]
+		explanation = ["Depth-16 leaf: %d + %d overflow, no lost points. Visual cap %d; scientific queries retain original binary64 coordinates and inclusive bounds.", "Folha de profundidade 16: %d + %d excedentes, sem perdas. Limite visual %d; consultas científicas preservam coordenadas binárias de 64 bits e limites inclusivos."][_language] % [leaf_pages.primary,leaf_pages.overflow_pages[0],OCTREE.visual_budget(500000)]
 	elif _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
 		var fan_record: Dictionary = L4_FAN_REFERENCE.data
 		var ground: Dictionary = fan_record.sample_ground
@@ -1141,7 +1158,7 @@ func _present() -> void:
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
-		_panel.get_node("Note").text = L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language]
+		_panel.get_node("Note").text = OCTREE_NOTE[_language] if _octree_article else (L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language])
 	if _topic == BORESIGHT_TOPIC:
 		_panel.get_node("Note").text = BORESIGHT_NOTE[_language]
 	if _topic == WORKSHOP_VOICES_TOPIC or _topic == FIELD_DISPATCH_TOPIC:
@@ -1184,12 +1201,15 @@ func _present() -> void:
 	material_diagnostic.visible = _topic == COVERAGE_TOPIC and _lidar_returns
 	material_diagnostic.text = LIDAR_MATERIAL_TOGGLE[_language][int(_lidar_material_article)]
 	var l4_diagnostic: Button = _panel.get_node("L4FanDiagnostic")
-	l4_diagnostic.visible = _topic == LIDAR_PREVIEW_TOPIC
+	l4_diagnostic.visible = _topic == LIDAR_PREVIEW_TOPIC and not _octree_article
 	l4_diagnostic.text = L4_FAN_TOGGLE[_language][int(_l4_fan_article)]
 	var diagnostic: Button = _panel.get_node("RigOverlapDiagnostic")
 	diagnostic.visible = _topic == OVERLAP_TOPIC and not _entry_rig_article
 	diagnostic.text = RIG_OVERLAP_TOGGLE[_language][int(_rig_overlap_article)]
-	if _topic == FLEET_TOPIC:
+	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
+		related.visible = true
+		related.text = OCTREE_TOGGLE[_language][int(_octree_article)]
+	elif _topic == FLEET_TOPIC:
 		related.visible = true
 		related.text = VAN_RIG_BUTTON[_language][int(_van_rig_article)]
 		if _van_rig_article:
