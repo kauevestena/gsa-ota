@@ -8,6 +8,7 @@ var delivery_lens_optics := true
 var delivery_utility_mirrors := true
 var delivery_dished_hubs := true
 var sedan_dished_hubs := true
+var delivery_latch_finish := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -328,15 +329,25 @@ func _delivery_cabin(cap_paint: Color) -> void:
 			var latch_in := right * 0.105
 			var latch_out := right * 0.311
 			var mount := outward * 0.013
-			_quad(latch_low + latch_in + mount, latch_low + latch_out + mount,
-				latch_high + latch_out + mount, latch_high + latch_in + mount,
-				Color("#4c4a43"), outward)
+			var socket: Array[Vector3] = [latch_low + latch_in + mount, latch_low + latch_out + mount,
+				latch_high + latch_out + mount, latch_high + latch_in + mount]
+			if delivery_latch_finish:
+				# A darker sheltered socket and worn upper stamped-metal
+				# edge make the existing latch read as real hardware.
+				_tinted_quad(socket, PackedColorArray([Color("#2e3733"),Color("#343e38"),
+					Color("#686c5e"),Color("#595e54")]), outward)
+			else:
+				_quad(socket[0],socket[1],socket[2],socket[3],Color("#4c4a43"),outward)
 			var bevel := outward * 0.031
 			var lever_low := latch_low.lerp(latch_high, 0.44)
 			var lever_high := latch_low.lerp(latch_high, 0.82)
-			_quad(lever_low + right * 0.137 + bevel, lever_low + right * 0.284 + bevel,
-				lever_high + right * 0.284 + bevel, lever_high + right * 0.137 + bevel,
-				Color("#989386"), outward)
+			var lever: Array[Vector3] = [lever_low + right * 0.137 + bevel, lever_low + right * 0.284 + bevel,
+				lever_high + right * 0.284 + bevel, lever_high + right * 0.137 + bevel]
+			if delivery_latch_finish:
+				_tinted_quad(lever,PackedColorArray([Color("#697068"),Color("#73796c"),
+					Color("#c0c1ad"),Color("#b1b3a0")]),outward)
+			else:
+				_quad(lever[0],lever[1],lever[2],lever[3],Color("#989386"),outward)
 
 			_delivery_door_hinges(a, low0, high0, d, outward)
 			_delivery_door_hinges(b, low1, high1, c, outward)
