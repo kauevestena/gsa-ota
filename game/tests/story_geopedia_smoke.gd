@@ -799,7 +799,7 @@ func _run() -> void:
 			_fail("Missing original fleet option: " + reference)
 			return
 	await _key(KEY_ENTER)
-	if not await _tabs_to("Previous", 2):
+	if not await _tabs_to("Previous", 3):
 		return
 	await _key(KEY_ENTER)
 	if not await _check(panel, "Eventos e desvios na cidade", "Trio elétrico", "não fecham ruas", "", "", false):

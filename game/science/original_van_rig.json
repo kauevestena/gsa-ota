@@ -1,0 +1,36 @@
+{
+  "version": "0.1.0",
+  "scope": "original_engineering_van_prepared_rig_and_replay_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "coordinator_blob": "07a165164925ec8ea8114bd7fe08dc144437b628",
+    "platform_blob": "21a7c08832697e0a2ec4bd103938aab8cf8eb571",
+    "lidar_blob": "0acb59d7b0e45d95814efaa17e9dd5bcb339aa32",
+    "test_blob": "809c6a6a424502be409e33bce1c9db59595d063d"
+  },
+  "platform": {"level":6,"max_speed_mps":18,"storage_capacity":16000,"autonomy_s":5400,"rack_budget_w":1000,"rack_budget_g":60000},
+  "mascot_reference": {"retired_dashboard_mascot":true,"injured":false,"stress":0,"feeds_stabilization_error":false,"bobble_visual_only":true,"note_key":"mascot.gimbalina.van_retired_happy"},
+  "mount_columns": ["slot","watts","grams"],
+  "mounted_navigation_rig": [
+    ["slot_gnss_primary",8,450],["slot_gnss_secondary",8,450],["slot_imu_core",10,550],
+    ["slot_wheel_dmi",6,380],["slot_computer",120,4500],["slot_storage",25,1500],
+    ["slot_power",80,12000],["slot_cam_360",40,2100],["slot_pavement_cam_a",30,1400],
+    ["slot_pavement_cam_b",30,1400],["slot_lidar_a",24,4300],["slot_lidar_b",24,4300]
+  ],
+  "configuration_cases": [
+    {"level":5,"expected_success":false,"reason":"van.error.platform_requires_level_6","mount_count":0,"power_w":0,"weight_g":0,"lidar_slots":[],"pavement_slots":[],"panoramic":false,"dual_heading":false,"wheel_dmi":false},
+    {"level":6,"expected_success":true,"reason":"van.rig.configured","mount_count":12,"power_w":405,"weight_g":33330,"lidar_slots":["slot_lidar_a","slot_lidar_b"],"pavement_slots":["slot_pavement_cam_a","slot_pavement_cam_b"],"panoramic":true,"dual_heading":true,"wheel_dmi":true},
+    {"level":7,"expected_success":true,"reason":"van.rig.configured","mount_count":12,"power_w":405,"weight_g":33330,"lidar_slots":["slot_lidar_a","slot_lidar_b"],"pavement_slots":["slot_pavement_cam_a","slot_pavement_cam_b"],"panoramic":true,"dual_heading":true,"wheel_dmi":true}
+  ],
+  "fleet_cases": [
+    {"owned":["handcart","bicycle","scooter","car","kombi","pickup","van"],"preserves_all":true},
+    {"owned":["handcart","bicycle","scooter","car","kombi","van"],"preserves_all":false}
+  ],
+  "replay_cases": [
+    {"id":"speed-cap-and-fractional-final-sample","distance_m":600,"target_speed_mps":25,"storage_per_s":100,"initial_used_storage":0,"initial_used_autonomy_s":0,"expected":{"completed":true,"reason":null,"distance_m":600,"elapsed_s":33.333,"peak_speed_mps":18,"consumed_storage":3334,"remaining_autonomy_s":5366.667}},
+    {"id":"storage-full-before-next-motion","distance_m":500,"target_speed_mps":20,"storage_per_s":50,"initial_used_storage":15880,"initial_used_autonomy_s":0,"expected":{"completed":false,"reason":"van.capture_stopped.virtual_storage_full","distance_m":36,"elapsed_s":2,"peak_speed_mps":18,"consumed_storage":16000,"remaining_autonomy_s":5398}},
+    {"id":"autonomy-exhausted","distance_m":500,"target_speed_mps":20,"storage_per_s":10,"initial_used_storage":0,"initial_used_autonomy_s":5395,"expected":{"completed":false,"reason":"van.capture_stopped.autonomy_exhausted","distance_m":90,"elapsed_s":5,"peak_speed_mps":18,"consumed_storage":50,"remaining_autonomy_s":0}},
+    {"id":"exact-capacity-at-route-end","distance_m":9,"target_speed_mps":18,"storage_per_s":50,"initial_used_storage":15975,"initial_used_autonomy_s":0,"expected":{"completed":true,"reason":null,"distance_m":9,"elapsed_s":0.5,"peak_speed_mps":18,"consumed_storage":16000,"remaining_autonomy_s":5399.5}},
+    {"id":"both-resources-exhausted-at-start","distance_m":9,"target_speed_mps":18,"storage_per_s":50,"initial_used_storage":16000,"initial_used_autonomy_s":5400,"expected":{"completed":false,"reason":"van.capture_stopped.autonomy_exhausted","distance_m":0,"elapsed_s":0,"peak_speed_mps":18,"consumed_storage":16000,"remaining_autonomy_s":0}}
+  ]
+}
