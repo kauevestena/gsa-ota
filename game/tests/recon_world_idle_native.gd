@@ -26,6 +26,10 @@ func _run() -> void:
 	var png: PackedByteArray
 	var pose: Dictionary
 	var frame: PackedByteArray
+	var preview_frame: PackedByteArray
+	var pair_frame: PackedByteArray
+	var second_png: PackedByteArray
+	var second_pose: Dictionary
 	for enabled in [false, true, true, false]:
 		var result := await _trial(enabled)
 		if result.is_empty():
@@ -35,11 +39,21 @@ func _run() -> void:
 			png = result.png
 			pose = result.pose
 			frame = result.frame
-		elif png != result.png or pose != result.pose or frame != result.frame:
+			preview_frame = result.single.frame
+			pair_frame = result.pair.frame
+			second_png = result.second_png
+			second_pose = result.second_pose
+		elif png != result.png or pose != result.pose or frame != result.frame \
+				or preview_frame != result.single.frame or pair_frame != result.pair.frame \
+				or second_png != result.second_png or second_pose != result.second_pose:
 			_fail("Idle lease changed the visible parked frame or raw optical evidence")
 			return
 		print("RECON_WORLD_IDLE_PAIR ", enabled, " draws=", result.draws, " cpu_ticks=", result.cpu,
 			" elapsed_ms=", result.elapsed, " first_shutter_ms=", result.shutter_ms)
+		for mode in ["single", "pair"]:
+			var row: Dictionary = result[mode]
+			print("RECON_LIVE_PHOTO_IDLE_PAIR ", mode, " ", enabled, " draws=", row.draws,
+				" cpu_ticks=", row.cpu, " elapsed_ms=", row.elapsed)
 		if enabled:
 			candidate.append(result)
 		else:
@@ -54,6 +68,13 @@ func _run() -> void:
 				or b.cpu >= a.cpu * 0.80:
 			_fail("Idle render/CPU reduction was not established in both pairs")
 			return
+		for mode in ["single", "pair"]:
+			var original: Dictionary = a[mode]
+			var reduced: Dictionary = b[mode]
+			if original.draws < 8 or original.cpu < 5 or reduced.draws > maxf(2, original.draws * 0.25) \
+					or reduced.cpu >= original.cpu * 0.80:
+				_fail("Live photo reduction was not established in both pairs: " + mode)
+				return
 	# An inherited global low-power setting belongs to its caller.
 	OS.low_processor_usage_mode_sleep_usec = 7119
 	OS.low_processor_usage_mode = true
@@ -73,6 +94,7 @@ func _run() -> void:
 	OS.low_processor_usage_mode = false
 	OS.low_processor_usage_mode_sleep_usec = _prior_sleep
 	print("GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4")
+	print("GSA_OTA_RECON_PHOTO_IDLE_NATIVE_PASS 8")
 	quit.call_deferred()
 
 
@@ -93,6 +115,7 @@ func _trial(enabled: bool) -> Dictionary:
 	if not scene._world_idle_enabled:
 		return _reject("native lease eligibility")
 	scene._world_idle_enabled = enabled
+	scene._photo_idle_enabled = enabled
 	# Follow the normal keyboard route to the first frontage. Use the
 	# exact physics step and release before measuring the parked view.
 	var cart: Node3D = scene.get_node("Cart")
@@ -144,9 +167,43 @@ func _trial(enabled: bool) -> Dictionary:
 	_key(KEY_D, false)
 	if cart.position != parked:
 		return _reject("modal drive lock")
+	var single := await _measure_live_photo(scene, enabled)
+	if single.is_empty():
+		return _reject("single-photo stationary measurement")
+	await _tap(KEY_ESCAPE)
+	if preview.visible or OS.low_processor_usage_mode:
+		return _reject("preview close")
+	await _tap(KEY_Q)
+	await _tap(KEY_C)
+	if not await _wait_preview(preview):
+		return _reject("second shutter")
+	var second: Dictionary = scene.camera_observation()
+	if second.is_empty() or second.png == observation.png or second.metadata.pose == observation.metadata.pose:
+		return _reject("different heading retake")
+	if scene.camera_observation_at(0) != observation:
+		return _reject("original raw evidence changed")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled:
+		return _reject("retake idle")
+	await _tap(KEY_P)
+	if OS.low_processor_usage_mode or scene._pair_reference != 1:
+		return _reject("pin wake")
+	await _tap(KEY_LEFT)
+	if OS.low_processor_usage_mode or scene._viewing != 0:
+		return _reject("selection wake")
+	await _tap(KEY_P)
+	var pair_panel: Control = scene.get_node("HUD/PhotoPair")
+	if OS.low_processor_usage_mode or not pair_panel.visible:
+		return _reject("pair open")
+	var pair := await _measure_live_photo(scene, enabled)
+	if pair.is_empty():
+		return _reject("paired-photo stationary measurement")
+	await _tap(KEY_ESCAPE)
+	if pair_panel.visible or not preview.visible or OS.low_processor_usage_mode:
+		return _reject("pair close")
 	await _tap(KEY_ESCAPE)
 	if preview.visible:
-		return _reject("preview close")
+		return _reject("second preview close")
 	await _wait_ms(500)
 	if OS.low_processor_usage_mode != enabled:
 		return _reject("idle after preview")
@@ -175,7 +232,29 @@ func _trial(enabled: bool) -> Dictionary:
 			or OS.low_processor_usage_mode_sleep_usec != _prior_sleep:
 		return _reject("scene-exit power restore")
 	return {"draws": drawn, "cpu": ticks, "elapsed": elapsed,
-		"shutter_ms": shutter_ms, "png": observation.png, "pose": observation.metadata.pose, "frame": visible_bytes}
+		"shutter_ms": shutter_ms, "png": observation.png, "pose": observation.metadata.pose, "frame": visible_bytes,
+		"single": single, "pair": pair, "second_png": second.png, "second_pose": second.metadata.pose}
+
+
+func _measure_live_photo(scene: Node, enabled: bool) -> Dictionary:
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled or scene._world_idle_lease._owns != enabled \
+			or not root.disable_3d:
+		return {}
+	var before := _cpu_ticks()
+	var draws := Engine.get_frames_drawn()
+	var start := Time.get_ticks_msec()
+	await _wait_ms(SAMPLE_MSEC)
+	var ticks := _cpu_ticks() - before
+	var drawn := Engine.get_frames_drawn() - draws
+	var elapsed := Time.get_ticks_msec() - start
+	if before < 0 or ticks < 0 or elapsed < SAMPLE_MSEC:
+		return {}
+	RenderingServer.force_draw(true, 0.0)
+	var frame := root.get_texture().get_image()
+	if frame == null or frame.is_empty():
+		return {}
+	return {"draws": drawn, "cpu": ticks, "elapsed": elapsed, "frame": frame.get_data()}
 
 
 func _reject(stage: String) -> Dictionary:

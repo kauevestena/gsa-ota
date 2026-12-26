@@ -68,6 +68,7 @@ var _recon_overlay_draw_lease := preload("res://campaign/hist_01_pair_render_lea
 var _office_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
 var _world_idle_lease := preload("res://campaign/hist_01_office_idle_lease.gd").new()
 var _world_idle_enabled := false
+var _photo_idle_enabled := false
 var _world_idle_s := 0.0
 var _pitch_deg := 0.0
 var _yaw_deg := 0.0
@@ -85,6 +86,7 @@ func _ready() -> void:
 		and DisplayServer.get_name().to_lower() == "x11" \
 		and RenderingServer.get_current_rendering_method() == "gl_compatibility" \
 		and Engine.get_write_movie_path().is_empty() and not "--fixed-fps" in OS.get_cmdline_args()
+	_photo_idle_enabled = _world_idle_enabled
 	_mark_shutter_dirty()
 	get_viewport().size_changed.connect(_mark_shutter_dirty)
 	var root_window := get_viewport() as Window
@@ -136,7 +138,10 @@ func _physics_process(delta: float) -> void:
 	if _map_drive_release and not _map_drive_key_held():
 		_map_drive_release = false
 	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
-		_reset_world_idle()
+		if _static_live_photo():
+			_tick_world_idle(delta, true)
+		else:
+			_reset_world_idle()
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
@@ -446,12 +451,26 @@ func _protect_current_roll() -> void:
 			_status.text = "Local copy could not be verified. The cart roll is unchanged."
 
 
-func _tick_world_idle(delta: float) -> void:
+# The live roll and the two-photo comparison are immutable while the
+# viewer is not interacting. Reuse the same local power lease only while
+# its independently checked opaque overlay already owns world suppression.
+func _static_live_photo() -> bool:
+	if not _photo_idle_enabled or not _photo_preview.is_visible_in_tree() or _shot_pending \
+			or _scout_map.is_visible_in_tree() or _custody_view.is_visible_in_tree() \
+			or _roll_summary.is_visible_in_tree() or _commission.is_visible_in_tree() \
+			or not _recon_overlay_draw_lease.owns(get_viewport()):
+		return false
+	if _photo_pair.is_visible_in_tree():
+		return $HUD/PhotoPair/ReferenceImage.texture != null and $HUD/PhotoPair/CompareImage.texture != null
+	return $HUD/PhotoPreview/Image.texture != null
+
+
+func _tick_world_idle(delta: float, live_photo := false) -> void:
 	if not _world_idle_enabled:
 		return
 	var window := get_viewport() as Window
 	if _map_drive_key_held() or window == null or not window.visible \
-			or window.mode != Window.MODE_WINDOWED or window.disable_3d \
+			or window.mode != Window.MODE_WINDOWED or window.disable_3d != live_photo \
 			or not RenderingServer.render_loop_enabled:
 		_reset_world_idle()
 		return
@@ -561,6 +580,7 @@ func _report_full_roll() -> void:
 
 
 func _open_photo(index: int, direct_pixels: Image = null) -> void:
+	_reset_world_idle()
 	var metadata := _roll.metadata_at(index)
 	if metadata.is_empty():
 		return
@@ -627,6 +647,7 @@ func _clear_pair_reference() -> void:
 
 
 func _compare_photo_key() -> void:
+	_reset_world_idle()
 	var current: Texture2D = $HUD/PhotoPreview/Image.texture
 	if _pair_reference == _viewing:
 		_clear_pair_reference()
@@ -665,6 +686,7 @@ func _compare_photo_key() -> void:
 
 
 func _close_photo_pair() -> void:
+	_reset_world_idle()
 	_photo_pair.hide()
 	$HUD/PhotoPair/ReferenceImage.texture = null
 	$HUD/PhotoPair/CompareImage.texture = null

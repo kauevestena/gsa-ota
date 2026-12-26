@@ -6,6 +6,7 @@ func _initialize()->void:
 
 func _run()->void:
 	root.size=Vector2i(960,540)
+	var prior_3d:=root.disable_3d
 	var rows:Array=[]
 	var raw_images:Array[Image]=[]
 	for i in 2:
@@ -57,8 +58,21 @@ func _run()->void:
 	await tap(KEY_O)
 	for i in 4:await process_frame
 	assert(not desk.visible and desk._visible_pixels==null and ref.get_ref()==null)
+	var scene_id:=current_scene.get_instance_id()
+	desk=null
+	unload_current_scene()
+	# Allow actual scene/render-resource retirement before quitting a
+	# fast fixed-FPS headless process. Do not print success before exit.
+	var deadline:=Time.get_ticks_msec()+350
+	for i in 4:await process_frame
+	while Time.get_ticks_msec()<deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if is_instance_id_valid(scene_id) or root.disable_3d!=prior_3d:
+		push_error("Recon tray scene or overlay draw lease survived unload")
+		quit(1);return
 	print("GSA_OTA_RECON_SINGLE_TRAY_PASS 3")
-	unload_current_scene();await process_frame;quit()
+	quit.call_deferred()
 
 func assert_tile(desk:Control,index:int,raw:Image)->void:
 	var tile:Control=desk.get_node("InputTray/Tiles").get_child(index)
