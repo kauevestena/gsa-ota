@@ -80,6 +80,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_delivery_grille_slats()
 	if style == Style.SEDAN:
 		# Keep the established lens / outlet / grille suffix intact.
+		_sedan_front_plate()
 		_sedan_trunk_release()
 		if sedan_lens_fluting:
 			_sedan_glass_fluting()
@@ -98,6 +99,16 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	return _surface.commit_to_arrays()
 
 
+# Fictional neutral front number plate follows the existing rubber face,
+# inside the upper return's front limit; no new silhouette or lamp tag.
+func _sedan_front_plate() -> void:
+	_surface.set_uv2(SHELL_TAG)
+	_tinted_quad([Vector3(-0.151,-0.145,-1.957),Vector3(0.151,-0.145,-1.957),
+		Vector3(0.151,-0.074,-1.957),Vector3(-0.151,-0.074,-1.957)],
+		PackedColorArray([Color("#98978a"),Color("#98978a"),Color("#c6c4b1"),Color("#c6c4b1")]),Vector3.FORWARD)
+	_flat_panel(-0.108,0.108,-0.122,-0.103,-1.958,Color("#444943"),Vector3.FORWARD)
+
+
 # The early sedan's stamped deck has a small inset trunk release above
 # the existing plate. Keep it inside the dark carrier and rear bumper
 # envelope, never on a lamp/tag or in the collider silhouette.
@@ -109,6 +120,9 @@ func _sedan_trunk_release() -> void:
 		PackedColorArray([Color("#3a3f38"), Color("#3a3f38"), Color("#939489"), Color("#939489")]), Vector3.BACK)
 
 
+# Ribbed older sealed-beam texture inside the original van lamp faces.
+# It sits ahead of the upper glass strip but behind the bumper, never on
+# the separate turn signal, and preserves the body silhouette.
 func _delivery_front_plate() -> void:
 	_surface.set_uv2(SHELL_TAG)
 	# Neutral fictional plate on the sloped existing bumper. Both
@@ -130,9 +144,6 @@ func _delivery_front_plate() -> void:
 		Vector3(0.108,high,high_z),Vector3(-0.108,high,high_z),Color("#424740"),outward)
 
 
-# Ribbed older sealed-beam texture inside the original van lamp faces.
-# It sits ahead of the upper glass strip but behind the bumper, never on
-# the separate turn signal, and preserves the body silhouette.
 func _delivery_lens_prisms() -> void:
 	const GLASS_Z := -1.8755
 	for side: float in [-1.0, 1.0]:
