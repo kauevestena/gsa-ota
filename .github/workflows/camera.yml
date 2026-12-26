@@ -1458,6 +1458,46 @@ jobs:
           grep -Fxq GSA_OTA_HIST01_OFFICE_IDLE_SCOPE_PASS evidence/hist-01-office-mask-draft.log
           grep -Fxq GSA_OTA_HIST01_OFFICE_MASK_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
           grep -Fxq GSA_OTA_HIST01_OFFICE_RGB_SOURCE_REUSE_PASS evidence/hist-01-office-mask-draft.log
+      - name: Preserve conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ota-capture-evidence
+          path: evidence/
+          if-no-files-found: ignore
+
+  capture-detail-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Import the Godot project for rendered checks
+        shell: bash
+        run: |
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log; then
+            exit 1
+          fi
+      - name: Install character replay dependencies if needed
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/street
+          bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
+          grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
       - name: Record continuous pedestrian motion from the walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -1552,7 +1592,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ota-capture-evidence
+          name: ota-capture-detail-evidence
           path: evidence/
           if-no-files-found: ignore
 
@@ -3005,8 +3045,15 @@ jobs:
           persist-credentials: false
       - name: Match the shared selected-photo privacy reference
         run: cmp game/campaign/hist_01_selected_privacy_reference.json shared-selected-privacy/fixtures/hist-01-selected-privacy/0.1.0/cases.json
-      - name: Verify Godot, street controls and MMS fixtures
-        run: bash tools/verify.sh shared-spec
+      - name: Import exact project for the native survey checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log; then
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           repository: kauevestena/gsa-spec
@@ -3917,9 +3964,51 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
 
+  survey-detail-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: spec
+        shell: bash
+        run: |
+          revision=$(cat SPEC_REVISION)
+          [[ $revision =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kauevestena/gsa-spec
+          ref: ${{ steps.spec.outputs.revision }}
+          path: shared-spec
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v6.1.0
+        with:
+          python-version: '3.12'
+      - name: Install verified Godot and evaluator dependencies
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          python -m pip install -r shared-spec/requirements.txt
+      - name: Verify Godot, street controls and MMS fixtures
+        run: bash tools/verify.sh shared-spec
+      - name: Preserve conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ota-survey-detail-evidence
+          path: evidence/
+          if-no-files-found: ignore
+
   camera:
     # Keep the existing check name. A failed, cancelled or skipped lane must not pass.
-    needs: [character-review, character-detail-review, vehicle-review, vehicle-detail-review, locomotion-review, survey-review, capture-review]
+    needs: [character-review, character-detail-review, vehicle-review, vehicle-detail-review, locomotion-review, survey-review, survey-detail-review, capture-review, capture-detail-review]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -3933,7 +4022,9 @@ jobs:
           LOCOMOTION_RESULT: ${{ needs.locomotion-review.result }}
           SURVEY_RESULT: ${{ needs.survey-review.result }}
           CAPTURE_RESULT: ${{ needs.capture-review.result }}
+          CAPTURE_DETAIL_RESULT: ${{ needs.capture-detail-review.result }}
+          SURVEY_DETAIL_RESULT: ${{ needs.survey-detail-review.result }}
         run: |
           printf 'Character review: %s\nVehicle review: %s\nLocomotion review: %s\nSurvey review: %s\nCapture review: %s\n' "$CHARACTER_RESULT" "$VEHICLE_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT" "$CAPTURE_RESULT"
           printf 'Character detail review: %s\nVehicle detail review: %s\n' "$CHARACTER_DETAIL_RESULT" "$VEHICLE_DETAIL_RESULT"
-          [[ "$CHARACTER_RESULT" == success && "$CHARACTER_DETAIL_RESULT" == success && "$VEHICLE_RESULT" == success && "$VEHICLE_DETAIL_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success && "$CAPTURE_RESULT" == success ]]
+          [[ "$CHARACTER_RESULT" == success && "$CHARACTER_DETAIL_RESULT" == success && "$VEHICLE_RESULT" == success && "$VEHICLE_DETAIL_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success && "$CAPTURE_RESULT" == success && "$CAPTURE_DETAIL_RESULT" == success && "$SURVEY_DETAIL_RESULT" == success ]]
