@@ -732,6 +732,9 @@ grep -Fxq 'GSA_OTA_QUILT_SLEEVE_FABRIC_PASS' "$evidence/walkwear-swatches.log"
 run quilt-knit-framing.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_knit_sleeve_smoke.gd
 grep -Fxq 'GSA_OTA_QUILT_KNIT_SCOPE_PASS 2' "$evidence/quilt-knit-framing.log"
 grep -Fxq 'GSA_OTA_QUILT_KNIT_FRAMING_PASS 2' "$evidence/quilt-knit-framing.log"
+run quilt-chino-framing.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_chino_fold_smoke.gd
+grep -Fxq 'GSA_OTA_QUILT_CHINO_SCOPE_PASS 2' "$evidence/quilt-chino-framing.log"
+grep -Fxq 'GSA_OTA_QUILT_CHINO_FRAMING_PASS 2' "$evidence/quilt-chino-framing.log"
 
 run field-sleeve-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/field_sleeve_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_SCOPE_PASS 2' "$evidence/field-sleeve-scope.log"
