@@ -30,6 +30,7 @@ func _run() -> void:
 	var pair_frame: PackedByteArray
 	var scout_frame: PackedByteArray
 	var scout_selected_frame: PackedByteArray
+	var summary_frame: PackedByteArray
 	var second_png: PackedByteArray
 	var second_pose: Dictionary
 	for enabled in [false, true, true, false]:
@@ -45,11 +46,13 @@ func _run() -> void:
 			pair_frame = result.pair.frame
 			scout_frame = result.scout.frame
 			scout_selected_frame = result.scout_selected
+			summary_frame = result.summary.frame
 			second_png = result.second_png
 			second_pose = result.second_pose
 		elif png != result.png or pose != result.pose or frame != result.frame \
 				or preview_frame != result.single.frame or pair_frame != result.pair.frame \
 				or scout_frame != result.scout.frame or scout_selected_frame != result.scout_selected \
+				or summary_frame != result.summary.frame \
 				or second_png != result.second_png or second_pose != result.second_pose:
 			_fail("Idle lease changed the visible parked frame or raw optical evidence")
 			return
@@ -61,6 +64,8 @@ func _run() -> void:
 				" cpu_ticks=", row.cpu, " elapsed_ms=", row.elapsed)
 		print("RECON_SCOUT_IDLE_PAIR ", enabled, " draws=", result.scout.draws,
 			" cpu_ticks=", result.scout.cpu, " elapsed_ms=", result.scout.elapsed)
+		print("RECON_ROLL_IDLE_PAIR ", enabled, " draws=", result.summary.draws,
+			" cpu_ticks=", result.summary.cpu, " elapsed_ms=", result.summary.elapsed)
 		if enabled:
 			candidate.append(result)
 		else:
@@ -71,6 +76,10 @@ func _run() -> void:
 	for i in 2:
 		var a: Dictionary = baseline[i]
 		var b: Dictionary = candidate[i]
+		if a.summary.draws < 8 or a.summary.cpu < 5 or b.summary.draws > maxf(2, a.summary.draws * 0.25) \
+				or b.summary.cpu >= a.summary.cpu * 0.80:
+			_fail("Roll summary render/CPU reduction was not established in both pairs")
+			return
 		if a.scout.draws < 8 or a.scout.cpu < 5 or b.scout.draws > maxf(2, a.scout.draws * 0.25) \
 				or b.scout.cpu >= a.scout.cpu * 0.80:
 			_fail("Scout map render/CPU reduction was not established in both pairs")
@@ -107,6 +116,7 @@ func _run() -> void:
 	print("GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4")
 	print("GSA_OTA_RECON_PHOTO_IDLE_NATIVE_PASS 8")
 	print("GSA_OTA_RECON_SCOUT_IDLE_NATIVE_PASS 4")
+	print("GSA_OTA_RECON_ROLL_IDLE_NATIVE_PASS 4")
 	quit.call_deferred()
 
 
@@ -129,6 +139,7 @@ func _trial(enabled: bool) -> Dictionary:
 	scene._world_idle_enabled = enabled
 	scene._photo_idle_enabled = enabled
 	scene._scout_idle_enabled = enabled
+	scene._roll_idle_enabled = enabled
 	# Follow the normal keyboard route to the first frontage. Use the
 	# exact physics step and release before measuring the parked view.
 	var cart: Node3D = scene.get_node("Cart")
@@ -220,6 +231,40 @@ func _trial(enabled: bool) -> Dictionary:
 	await _wait_ms(500)
 	if OS.low_processor_usage_mode != enabled:
 		return _reject("idle after preview")
+	# The filled provisional report stays unchanged while the modal
+	# blocks driving and shutter input. F and Esc must wake before closing.
+	await _tap(KEY_F)
+	var summary_panel: Control = scene.get_node("HUD/RollSummary")
+	if not summary_panel.visible or OS.low_processor_usage_mode:
+		return _reject("roll summary open")
+	var saved_summary: Dictionary = scene.current_roll_framing()
+	var summary := await _measure_live_photo(scene, enabled)
+	if summary.is_empty():
+		return _reject("roll summary stationary measurement")
+	await _tap(KEY_C)
+	if OS.low_processor_usage_mode or not summary_panel.visible or scene._roll.capture_count()!=2:
+		return _reject("roll summary shutter lock")
+	_key(KEY_S, true)
+	await physics_frame
+	await _tap(KEY_F)
+	if summary_panel.visible or OS.low_processor_usage_mode or root.disable_3d:
+		return _reject("roll summary close")
+	await physics_frame
+	_key(KEY_S, false)
+	await physics_frame
+	if cart.position != parked or scene.current_roll_framing() != saved_summary \
+			or scene.camera_observation_at(0) != observation or scene.camera_observation_at(1) != second:
+		return _reject("roll summary evidence and held-key lock")
+	await _tap(KEY_F)
+	await _wait_ms(500)
+	if not summary_panel.visible or OS.low_processor_usage_mode != enabled:
+		return _reject("roll summary reacquire")
+	await _tap(KEY_ESCAPE)
+	if summary_panel.visible or OS.low_processor_usage_mode:
+		return _reject("roll summary escape")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled:
+		return _reject("world idle after roll summary")
 	# The map opens with a clean draw, then may quiesce. A key changes
 	# the cursor/pin immediately, with no mutation of survey evidence.
 	await _tap(KEY_M)
@@ -270,7 +315,7 @@ func _trial(enabled: bool) -> Dictionary:
 	return {"draws": drawn, "cpu": ticks, "elapsed": elapsed,
 		"shutter_ms": shutter_ms, "png": observation.png, "pose": observation.metadata.pose, "frame": visible_bytes,
 		"single": single, "pair": pair, "second_png": second.png, "second_pose": second.metadata.pose,
-		"scout": scout, "scout_selected": selection.frame}
+		"scout": scout, "scout_selected": selection.frame, "summary": summary}
 
 
 func _measure_live_photo(scene: Node, enabled: bool) -> Dictionary:

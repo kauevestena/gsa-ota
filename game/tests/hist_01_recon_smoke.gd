@@ -31,6 +31,29 @@ func _run() -> void:
 	var cart: Node3D = current_scene.get_node("Cart")
 	var register: Label = current_scene.get_node("HUD/Register")
 	var message: Label = current_scene.get_node("HUD/Status")
+	# The static roll idle predicate must depend on the exact opaque
+	# canvas, even when explicitly probed in this fixed-step test.
+	await _tap(KEY_F)
+	var panel: ColorRect = current_scene.get_node("HUD/RollSummary")
+	var old_idle: bool = current_scene._roll_idle_enabled
+	current_scene._roll_idle_enabled = true
+	if not panel.visible or not current_scene._static_roll_summary():
+		_fail("Full roll overlay did not own its idle scope")
+		return
+	var full_size := panel.size
+	panel.size.x -= 32.0
+	if root.disable_3d or current_scene._static_roll_summary():
+		_fail("Reduced roll overlay retained its idle scope")
+		return
+	panel.size = full_size
+	if not root.disable_3d or not current_scene._static_roll_summary():
+		_fail("Full roll overlay did not restore its scope")
+		return
+	current_scene._roll_idle_enabled = old_idle
+	await _tap(KEY_F)
+	if panel.visible or root.disable_3d:
+		_fail("Roll overlay did not release its scope")
+		return
 	await _tap(KEY_SPACE)
 	if register.text != "Recon visits: 0 / 20" or not message.text.begins_with("Move alongside"):
 		_fail("An inspection outside the frontage window counted")
