@@ -48,6 +48,22 @@ static func optical_pose(cart: Vector3, pitch_deg: float = 0.0, yaw_deg: float =
 	return Transform3D(aim, cart + Vector3.UP * MOUNT_HEIGHT_M)
 
 
+## An optical pose is a rigid, right-handed frame, not just finite numbers.
+## Tolerance covers Godot's float32 rotation roundoff without accepting
+## scale, shear or reflection. Never repair an observation's pose silently.
+static func is_rigid_basis(basis: Basis) -> bool:
+	if not basis.is_finite():
+		return false
+	const EPS := 1e-5
+	var x := basis.x
+	var y := basis.y
+	var z := basis.z
+	return absf(x.length_squared()-1.0) <= EPS and absf(y.length_squared()-1.0) <= EPS \
+		and absf(z.length_squared()-1.0) <= EPS and absf(x.dot(y)) <= EPS \
+		and absf(x.dot(z)) <= EPS and absf(y.dot(z)) <= EPS \
+		and absf(basis.determinant()-1.0) <= EPS
+
+
 static func enu_yaw_degrees(forward: Array) -> float:
 	return rad_to_deg(atan2(forward[0], forward[1]))
 

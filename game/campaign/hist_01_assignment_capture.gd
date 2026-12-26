@@ -77,7 +77,8 @@ static func open_lifecycle(grant: Lifecycle.ActiveGrant) -> RefCounted:
 
 
 func arm_shutter(pose: Transform3D, intended_frontage: String) -> RefCounted:
-	if _lease != null or not pose.is_finite() or not _known_frontage(intended_frontage) \
+	if _lease != null or not pose.is_finite() or not RawImage.is_rigid_basis(pose.basis) \
+			or not _known_frontage(intended_frontage) \
 			or not _same_active_assignment():
 		return null
 	# Weak ownership does not keep a second live roll. Bound bookkeeping even
