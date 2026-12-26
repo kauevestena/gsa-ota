@@ -857,7 +857,7 @@ run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 -
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66817' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 787424 67102' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -930,6 +930,10 @@ grep -Fxq 'GSA_OTA_SEDAN_FRONT_PLATE_FRAMING_PASS 2' "$evidence/sedan-front-plat
 run sedan-trunk-release-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_trunk_release_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_SCOPE_PASS 4 2' "$evidence/sedan-trunk-release-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_FRAMING_PASS 2' "$evidence/sedan-trunk-release-framing.log"
+run parked-wagon-mirror-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_mirror_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_SCOPE_PASS 4 20' "$evidence/parked-wagon-mirror-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_FRAMING_PASS 2' "$evidence/parked-wagon-mirror-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_NORMAL_EXIT_PASS' "$evidence/parked-wagon-mirror-framing.log"
 run compact-dished-hub-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/compact_dished_hub_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMPACT_DISHED_HUB_SCOPE_PASS 48' "$evidence/compact-dished-hub-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_DISHED_HUB_FRAMING_PASS 2' "$evidence/compact-dished-hub-framing.log"
