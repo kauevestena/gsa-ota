@@ -94,9 +94,35 @@ func _run() -> void:
 	if panel.get_node("FactionPalette").visible or panel.get_node("Forecast").visible or not panel.get_node("Example").text.contains("EasyMap Inc."):
 		quit(1)
 		return
+	if not await _press("CalmPolicyReference"):
+		return
+	for locale: String in ["en-US", "pt-BR"]:
+		var pt := locale == "pt-BR"
+		var card: Label = panel.get_node("Card")
+		var example: Label = panel.get_node("Example")
+		var explanation: Label = panel.get_node("Explanation")
+		var note: Label = panel.get_node("Note")
+		if card.text != ("Cidade calma e contratos calmos" if pt else "Calm City and calm contracts") \
+				or not example.text.contains("2 avisos" if pt else "2 queued cues") \
+				or not example.text.contains("2,5 s" if pt else "2.5 s") \
+				or not explanation.text.contains("0 avisos antigos" if pt else "0 old cues") \
+				or not note.text.contains("Apenas consulta" if pt else "Prepared reference only") \
+				or panel.get_node("FactionPalette").visible or panel.get_node("Forecast").visible \
+				or panel.get_node("RelatedArticle").visible or not root.get_visible_rect().grow(-8).encloses(panel.get_global_rect()) \
+				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			printerr("Calm City prepared lesson layout, scope or translation mismatch ",locale)
+			quit(1);return
+		if not _capture.is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			if root.get_texture().get_image().save_png(_capture.path_join("calm-policy-"+locale+".png")) != OK:
+				quit(1);return
+		if not await _press("Language"): return
+	if not await _press("CalmPolicyReference") or not panel.get_node("Example").text.contains("EasyMap Inc."):
+		quit(1);return
+	print("GSA_OTA_CALM_POLICY_UI_PASS 2")
 	if not await _press("Next"):
 		return
-	if panel.get_node("FactionPalette").visible or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+	if panel.get_node("CalmPolicyReference").visible or panel.get_node("FactionPalette").visible or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
 		quit(1)
 		return
 	print("GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10")
