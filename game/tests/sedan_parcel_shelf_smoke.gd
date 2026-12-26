@@ -74,7 +74,7 @@ func _capture_heater(route:Array,hit:Dictionary)->bool:
 	if live == null:
 		return false
 	var source := live.shader.code
-	var anchor := "if (!cargo_live_role && abs(cargo_original.w - 1.375) < 0.004) { // sedan parcel shelf"
+	var anchor := "if (!cargo_live_role && abs(1.375 - cargo_original.w) < 0.004) { // sedan parcel shelf"
 	if source.count(anchor) != 1:
 		return false
 	var old_shader := Shader.new()

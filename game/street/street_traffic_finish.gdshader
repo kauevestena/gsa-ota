@@ -158,7 +158,7 @@ void fragment() {
 	// The notchback rear seat ends in a shallow carpeted parcel shelf
 	// behind the existing rear headrests. The lower edge is a cabin
 	// shading cue only; glass silhouette, rear-view heater and geometry stay.
-	if (!cargo_live_role && abs(cargo_original.w - 1.375) < 0.004) { // sedan parcel shelf
+	if (!cargo_live_role && abs(1.375 - cargo_original.w) < 0.004) { // sedan parcel shelf
 		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
 		float across = abs(pane.x - 0.5);
 		float side_fade = 1.0 - smoothstep(0.38, 0.49, across);
