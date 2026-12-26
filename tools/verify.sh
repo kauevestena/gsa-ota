@@ -1209,6 +1209,15 @@ grep -Fxq "GSA_OTA_RESIDENT_SHOE_CONTACT_PASS" "$evidence/resident-shoe-contact.
 grep -Fxq "GSA_OTA_RESIDENT_SHOE_CONTACT_EXACT_PASS 5010" "$evidence/resident-shoe-contact.log"
 run swing-upper-body-exact.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/swing_upper_body_exact_smoke.gd
 grep -Fxq "GSA_OTA_SWING_UPPER_BODY_EXACT_PASS 3006" "$evidence/swing-upper-body-exact.log"
+run route-gait-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/route_gait_exact_smoke.gd
+grep -Fxq 'GSA_OTA_ROUTE_GAIT_EXACT_PASS 43680' "$evidence/route-gait-exact.log"
+grep -Fxq 'GSA_OTA_ROUTE_GAIT_WALK_EXACT_PASS 3000' "$evidence/route-gait-exact.log"
+grep -Fxq 'GSA_OTA_ROUTE_YIELD_EXACT_PASS 121 68' "$evidence/route-gait-exact.log"
+if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/route-gait-exact.log"; then
+  exit 1
+fi
+grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"
+grep -Fxq 'GSA_OTA_DELIVERY_VAN_FASCIA_PASS' "$evidence/traffic-loop.log"
 grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"
 grep -Fxq 'GSA_OTA_DELIVERY_VAN_FASCIA_PASS' "$evidence/traffic-loop.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd

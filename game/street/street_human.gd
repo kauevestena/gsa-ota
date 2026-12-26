@@ -1241,24 +1241,45 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 
 # Cycle phase, route cycle count and nominal local cycle length. A
 # route ends in the same double-support phase in which it starts.
+var _gait_cached_length := NAN
+var _gait_cached_scale := NAN
+var _gait_cached_variant := -1
+var _gait_nominal := 0.0
+var _gait_route_metres := 0.0
+var _gait_cycles := 0.0
+var _gait_middle := 0.0
+var _gait_start_metres := 0.0
+var _gait_short := true
+
+
 func route_gait(distance: float, route_length: float) -> Vector3:
-	var nominal := 0.90 + float(variant % 5) * 0.025
-	if route_length > 0.0:
-		nominal = ROUTE_WALK_CYCLE_METRES[variant % ROUTE_WALK_CYCLE_METRES.size()]
-	var travel := distance / scale.x
-	var route_metres := route_length / scale.x
-	if route_metres <= nominal * 3.0:
-		return Vector3(travel / nominal, 0.0, nominal)
-	var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
-	var cycles := roundf(route_metres / nominal + 2.0 * end_discount)
-	var middle := route_metres / (cycles - 2.0 * end_discount)
-	var start_metres := ROUTE_SHORT_CYCLES * middle * ROUTE_END_RATIO
-	var cycle := (travel - start_metres) / middle + ROUTE_SHORT_CYCLES
-	if travel < start_metres:
-		cycle = _route_end_cycle(maxf(0.0, travel) / middle)
-	elif travel > route_metres - start_metres:
-		cycle = cycles - _route_end_cycle(maxf(0.0, route_metres - travel) / middle)
-	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
+	var scale_x := scale.x
+	var travel := distance / scale_x
+	# Route length, stature and variant stay fixed during ordinary
+	# walking and the yield look-ahead. Cache only their exact scalar
+	# terms, never the changing phase or a rounded Vector3.
+	if _gait_cached_length != route_length or _gait_cached_scale != scale_x or _gait_cached_variant != variant:
+		_gait_cached_length = route_length
+		_gait_cached_scale = scale_x
+		_gait_cached_variant = variant
+		_gait_nominal = 0.90 + float(variant % 5) * 0.025
+		if route_length > 0.0:
+			_gait_nominal = ROUTE_WALK_CYCLE_METRES[variant % ROUTE_WALK_CYCLE_METRES.size()]
+		_gait_route_metres = route_length / scale_x
+		_gait_short = _gait_route_metres <= _gait_nominal * 3.0
+		if not _gait_short:
+			var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
+			_gait_cycles = roundf(_gait_route_metres / _gait_nominal + 2.0 * end_discount)
+			_gait_middle = _gait_route_metres / (_gait_cycles - 2.0 * end_discount)
+			_gait_start_metres = ROUTE_SHORT_CYCLES * _gait_middle * ROUTE_END_RATIO
+	if _gait_short:
+		return Vector3(travel / _gait_nominal, 0.0, _gait_nominal)
+	var cycle := (travel - _gait_start_metres) / _gait_middle + ROUTE_SHORT_CYCLES
+	if travel < _gait_start_metres:
+		cycle = _route_end_cycle(maxf(0.0, travel) / _gait_middle)
+	elif travel > _gait_route_metres - _gait_start_metres:
+		cycle = _gait_cycles - _route_end_cycle(maxf(0.0, _gait_route_metres - travel) / _gait_middle)
+	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, _gait_cycles, _gait_middle)
 
 
 func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0, display_arms := -1.0, display_rise := -1.0) -> void:
