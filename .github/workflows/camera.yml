@@ -1050,6 +1050,26 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/dock-rounded-cuff-$angle-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/dock-rounded-cuff-$angle-after.png"
           done
+      - name: Compare natural ponytail hairline from the walking camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 110s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/pony_hairline_smoke.gd 2>&1 | tee evidence/pony-hairline-render.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pony-hairline-render.log
+          grep -Fxq 'GSA_OTA_PONY_HAIRLINE_SCOPE_PASS 126 6' evidence/pony-hairline-render.log
+          grep -Fxq 'GSA_OTA_PONY_HAIRLINE_NATIVE_PASS 2' evidence/pony-hairline-render.log
+          for angle in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/pony-hairline-$angle-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/pony-hairline-$angle-after.png"
+          done
       - name: Compare rear dock apron folds with the normal walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
