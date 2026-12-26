@@ -176,6 +176,10 @@ const MARKS_TOPIC := 15
 const NEWS_TOPIC := 16
 const CITY_DETOUR_TOPIC := 17
 const FLEET_TOPIC := 18
+const KOMBI_RIG = preload("res://science/original_kombi_rig.gd")
+const KOMBI_FIXTURE = preload("res://science/original_kombi_rig.json")
+const KOMBI_BUTTON := [["Read original Kombi resource plan", "Return to pickup"], ["Ler plano de recursos original da Kombi", "Voltar à picape"]]
+const KOMBI_NOTE := ["Detached planning only; not HIST-06 geometry, acceptance or live acquisition.", "Apenas planejamento; não altera geometria, aceitação ou aquisição de HIST-06."]
 const PICKUP_RIG = preload("res://science/original_pickup_rig.gd")
 const PICKUP_RIG_FIXTURE = preload("res://science/original_pickup_rig.json")
 const PICKUP_RIG_BUTTON := [["Read original pickup rig", "Return to engineering van"], ["Ler configuração original da picape", "Voltar à van de engenharia"]]
@@ -579,6 +583,7 @@ var _rmse_article := false
 var _city_step := -1
 var _van_rig_article := false
 var _pickup_rig_article := false
+var _kombi_rig_article := false
 var _news_bulletin := 0
 var _dispatch_archive := false
 var _orla_program := 0
@@ -674,6 +679,10 @@ func _toggle_chapter_archive() -> void:
 
 
 func _toggle_calm_policy() -> void:
+	if _topic == FLEET_TOPIC and _van_rig_article and _pickup_rig_article:
+		_kombi_rig_article = not _kombi_rig_article
+		_present()
+		return
 	if _topic != FACTIONS_TOPIC or _faction_open:
 		return
 	_calm_policy_open = not _calm_policy_open
@@ -684,6 +693,7 @@ func _toggle_related_article() -> void:
 	if _topic == FLEET_TOPIC:
 		_van_rig_article = not _van_rig_article
 		_pickup_rig_article = false
+		_kombi_rig_article = false
 		_present()
 	elif _topic == FACTIONS_TOPIC and not _calm_policy_open:
 		_faction_open = not _faction_open
@@ -921,7 +931,15 @@ func _present() -> void:
 		example = "\n".join(lines.slice(0, 2))
 		explanation = "\n".join(lines.slice(2))
 	elif _topic == FLEET_TOPIC:
-		if _van_rig_article and _pickup_rig_article:
+		if _van_rig_article and _pickup_rig_article and _kombi_rig_article:
+			var rig := KOMBI_RIG.configure(KOMBI_FIXTURE.data.configuration_cases[0])
+			var trip := KOMBI_RIG.replay(KOMBI_FIXTURE.data.corridor_cases[0])
+			var heavy := KOMBI_RIG.replay(KOMBI_FIXTURE.data.corridor_cases[1])
+			var unload := KOMBI_RIG.replay(KOMBI_FIXTURE.data.corridor_cases[2])
+			title = ["Original tactical Kombi", "Kombi tática original"][_language]
+			example = ["Level 4: %d mounts, %d W, 23.38 kg. L4, tactical IMU, DMI and panorama; no dual heading.\n5.6 km at supplied 8000 returns/s: %d/4000 storage units.", "Nível 4: %d montagens, %d W, 23,38 kg. L4, IMU tática, DMI e panorama; sem duplo GNSS.\n5,6 km a 8000 retornos/s informados: %d/4000 unidades."][_language] % [rig.mount_count,rig.power_w,trip.peak_storage]
+			explanation = ["7.2 km at 12000 returns/s: %d units, overflow. A 45 s unload lowers peak to %d; total %d s. Supplied rates are not nominal L4 rays.", "7,2 km a 12000 retornos/s: %d unidades, excede capacidade. Descarregar por 45 s reduz pico a %d; total %d s. Taxas informadas não são raios nominais L4."][_language] % [heavy.peak_storage,unload.peak_storage,unload.elapsed_s]
+		elif _van_rig_article and _pickup_rig_article:
 			var rig := PICKUP_RIG.configure(5)
 			var four := PICKUP_RIG.step(PICKUP_RIG_FIXTURE.data.step_cases[1])
 			var two := PICKUP_RIG.step(PICKUP_RIG_FIXTURE.data.step_cases[2])
@@ -1175,7 +1193,7 @@ func _present() -> void:
 		related.visible = true
 		related.text = VAN_RIG_BUTTON[_language][int(_van_rig_article)]
 		if _van_rig_article:
-			_panel.get_node("Note").text = PICKUP_RIG_NOTE[_language] if _pickup_rig_article else VAN_RIG_NOTE[_language]
+			_panel.get_node("Note").text = KOMBI_NOTE[_language] if _kombi_rig_article else (PICKUP_RIG_NOTE[_language] if _pickup_rig_article else VAN_RIG_NOTE[_language])
 	elif _topic == OVERLAP_TOPIC:
 		related.visible = not _rig_overlap_article
 		if _rig_overlap_article:
@@ -1236,6 +1254,9 @@ func _present() -> void:
 	var calm_button: Button = _panel.get_node("CalmPolicyReference")
 	calm_button.visible = _topic == FACTIONS_TOPIC and not faction_reading
 	calm_button.text = CALM_TOGGLE[_language][int(_calm_policy_open)]
+	if _topic == FLEET_TOPIC and _van_rig_article and _pickup_rig_article:
+		calm_button.show()
+		calm_button.text = KOMBI_BUTTON[_language][int(_kombi_rig_article)]
 	var chapter_button: Button = _panel.get_node("ChapterRecording")
 	chapter_button.visible = _topic == MENTOR_TOPIC and not _mentor_responses
 	chapter_button.text = CHAPTER_TOGGLE[_language][int(_chapter_open)]
@@ -1560,6 +1581,7 @@ func _differential_example() -> Array[String]:
 func _forecast_advance() -> void:
 	if _topic == FLEET_TOPIC and _van_rig_article:
 		_pickup_rig_article = not _pickup_rig_article
+		_kombi_rig_article = false
 		_present()
 		return
 	if _topic == FACTIONS_TOPIC and _faction_open:

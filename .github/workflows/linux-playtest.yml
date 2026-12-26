@@ -425,6 +425,17 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-pickup-rig-package.log" "$RUNNER_TEMP/ota-playtest/original-pickup-rig-ui-package.log"; then
             exit 1
           fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_kombi_rig_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_KOMBI_RIG_PASS 5 7 8 4' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_kombi_rig_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_KOMBI_RIG_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log" "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"; then
+            exit 1
+          fi
       - name: Verify exact resident gait and yield targets in Linux package
         shell: bash
         run: |
