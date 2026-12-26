@@ -8,6 +8,8 @@ const ROUTES := [
 ]
 var _evidence_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _hits := {"rear": false, "oblique": false}
+var _rejection_logged := false
+
 
 
 func _run() -> void:
@@ -52,6 +54,16 @@ func _observe_coat(route: Array) -> bool:
 	if torso == null or model.outfit_id != "work jacket":
 		return false
 	var camera := root.get_camera_3d()
+	var sun: DirectionalLight3D
+	for child in current_scene.get_children():
+		if child is DirectionalLight3D and child.shadow_enabled:
+			sun = child
+			break
+	if sun == null:
+		return false
+	var light_ray := -sun.global_basis.z
+	if light_ray.y >= -0.01:
+		return false
 	var live := torso.mesh
 	var key: Array = []
 	for row in Human._torso_samples:
@@ -111,12 +123,20 @@ func _observe_coat(route: Array) -> bool:
 			if _hits[label]:
 				continue
 			var crop := Rect2()
-			for x: float in [-0.28, 0.28]:
-				for y: float in [0.75, 1.04]:
-					for z: float in [-0.03, 0.25]:
+			var shadow := Rect2()
+			for x: float in [-0.32, 0.32]:
+				for y: float in [0.69, 1.11]:
+					for z: float in [-0.10, 0.30]:
 						var v: Vector3 = model.to_global(Vector3(x, y, z))
 						var p := camera.unproject_position(v)
 						crop = Rect2(p, Vector2.ONE) if crop == Rect2() else crop.expand(p)
+						# A deformed mesh also moves its cast shadow. Bound only the
+						# portion of the sun ray between the lower coat and pavement;
+						# nearer obstacles can intercept that same projected interval.
+						var end := v + light_ray * maxf(0.0, (0.015 - v.y) / light_ray.y)
+						var q := camera.unproject_position(end)
+						shadow = Rect2(p, Vector2.ONE) if shadow == Rect2() else shadow.expand(p)
+						shadow = shadow.expand(q)
 			if crop.size.x < 24.0 or crop.size.y < 12.0 or not root.get_visible_rect().grow(-14.0).encloses(crop):
 				continue
 			var witness := [tick, label, depth, rear, crop.size.x, crop.size.y]
@@ -124,7 +144,7 @@ func _observe_coat(route: Array) -> bool:
 				print("GSA_OTA_WORK_COAT_HEM_VIEW ", JSON.stringify(witness))
 				_hits[label] = true
 			else:
-				_hits[label] = _compare(torso, stock, live, Rect2i(crop.grow(6.0)), witness, label)
+				_hits[label] = _compare(torso, stock, live, Rect2i(crop.grow(6.0)), Rect2i(shadow.grow(6.0)), witness, label)
 			if _hits.rear and _hits.oblique:
 				break
 		if leg[0] != 0:
@@ -169,7 +189,7 @@ func _scope(a: Array, b: Array) -> bool:
 
 
 func _compare(mesh: MeshInstance3D, stock: Mesh, live: Mesh,
-		crop: Rect2i, witness: Array, label: String) -> bool:
+		crop: Rect2i, shadow: Rect2i, witness: Array, label: String) -> bool:
 	mesh.mesh = stock
 	var before := _snapshot()
 	mesh.mesh = live
@@ -185,6 +205,7 @@ func _compare(mesh: MeshInstance3D, stock: Mesh, live: Mesh,
 		return false
 	var changed := 0
 	var outside := 0
+	var shadow_changes := 0
 	var peak := 0
 	var channels := a.size() / (VIEW.x * VIEW.y)
 	for i in VIEW.x * VIEW.y:
@@ -192,18 +213,25 @@ func _compare(mesh: MeshInstance3D, stock: Mesh, live: Mesh,
 		var delta := maxi(absi(a[off] - b[off]), maxi(absi(a[off + 1] - b[off + 1]), absi(a[off + 2] - b[off + 2])))
 		if delta == 0:
 			continue
-		if not crop.has_point(Vector2i(i % VIEW.x, i / VIEW.x)):
+		var pixel := Vector2i(i % VIEW.x, i / VIEW.x)
+		if crop.has_point(pixel):
+			if delta >= 4:
+				changed += 1
+			peak = maxi(peak, delta)
+		elif shadow.has_point(pixel):
+			shadow_changes += 1
+		else:
 			outside += 1
-		if delta >= 4:
-			changed += 1
-		peak = maxi(peak, delta)
 	if outside > 0 or changed < 8 or peak < 6:
+		if label == "oblique" and not _rejection_logged:
+			_rejection_logged = true
+			print("GSA_OTA_WORK_COAT_HEM_REJECT ", JSON.stringify(witness + [changed, outside, peak, shadow_changes, str(crop), str(shadow)]))
 		return false
 	if not _evidence_dir.is_empty():
 		if before.save_png(_evidence_dir.path_join("work-coat-hem-" + label + "-previous.png")) != OK \
 				or after.save_png(_evidence_dir.path_join("work-coat-hem-" + label + "-current.png")) != OK:
 			return false
-	print("GSA_OTA_WORK_COAT_HEM_RASTER ", JSON.stringify(witness + [changed, outside, peak]))
+	print("GSA_OTA_WORK_COAT_HEM_RASTER ", JSON.stringify(witness + [changed, outside, peak, shadow_changes]))
 	return true
 
 
