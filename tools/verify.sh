@@ -909,6 +909,10 @@ grep -Fxq 'GSA_OTA_SEDAN_FRONT_PLATE_FRAMING_PASS 2' "$evidence/sedan-front-plat
 run sedan-trunk-release-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_trunk_release_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_SCOPE_PASS 4 2' "$evidence/sedan-trunk-release-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_TRUNK_RELEASE_FRAMING_PASS 2' "$evidence/sedan-trunk-release-framing.log"
+run compact-red-rear-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/compact_red_rear_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMPACT_RED_REAR_SCOPE_PASS 7 7' "$evidence/compact-red-rear-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_RED_REAR_FRAMING_PASS 2' "$evidence/compact-red-rear-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_RED_REAR_NORMAL_EXIT_PASS' "$evidence/compact-red-rear-framing.log"
 run compact-amber-rear-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/compact_amber_rear_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMPACT_AMBER_REAR_SCOPE_PASS 6 6' "$evidence/compact-amber-rear-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_AMBER_REAR_FRAMING_PASS 2' "$evidence/compact-amber-rear-framing.log"
