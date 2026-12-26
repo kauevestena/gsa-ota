@@ -1221,6 +1221,10 @@ run dock-rounded-cuff-framing.log "$godot" --headless --fixed-fps 60 --resolutio
   --script res://tests/dock_rounded_cuff_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_ROUNDED_CUFF_SCOPE_PASS 216' "$evidence/dock-rounded-cuff-framing.log"
 grep -Fxq 'GSA_OTA_DOCK_ROUNDED_CUFF_FRAMING_PASS 2' "$evidence/dock-rounded-cuff-framing.log"
+run pony-hairline-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/pony_hairline_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PONY_HAIRLINE_SCOPE_PASS 126 6' "$evidence/pony-hairline-framing.log"
+grep -Fxq 'GSA_OTA_PONY_HAIRLINE_FRAMING_PASS 2' "$evidence/pony-hairline-framing.log"
 run dock-rear-drape-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/dock_rear_drape_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_DOCK_REAR_DRAPE_ATLAS_PASS 563' "$evidence/dock-rear-drape-framing.log"

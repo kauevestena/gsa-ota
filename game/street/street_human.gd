@@ -3081,7 +3081,7 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 	parent.add_child(piece)
 
 
-func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: PackedVector3Array) -> Array:
+func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: PackedVector3Array, natural_part := true) -> Array:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last := rings.size() - 1
@@ -3094,7 +3094,7 @@ func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: Pa
 			for side in sides:
 				var theta := TAU * side / sides
 				vertices.append(_crop_vertex(rings[row].x, theta, row, scalp_bands) if style == 3 else
-					_hair_vertex(rings[row], theta, row, style))
+					_hair_vertex(rings[row], theta, row, style, natural_part))
 		# This cut is only used on face profile 4; the head node applies its
 		# size/pose after the mesh. Don't ray-fit it again for the render cast.
 		if style == 3:
@@ -3243,12 +3243,20 @@ func _crop_vertex(height: float, theta: float, row: int, scalp_bands: Dictionary
 	return fitted
 
 
-func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
+func _hair_vertex(ring: Vector4, theta: float, row: int, style: int, natural_part := true) -> Vector3:
 	var point := _vertex(ring, theta)
 	if row == 0:
 		var front := maxf(0.0, -sin(theta))
 		var back := maxf(0.0, sin(theta))
 		point.y += front * 0.044 - back * (0.031 if style == 4 else 0.013)
+		if style == 4 and natural_part:
+			# An asymmetric, gently swept hairline rather than a ruler-straight
+			# helmet edge. The existing tied crown, ears and knot remain fixed.
+			var offset := front * (0.016 * cos(theta) - 0.010 * front + 0.008 * absf(cos(theta)))
+			point.y += offset
+			# Keep the curled edge above the forehead where the sweep dips.
+			point.z -= 0.006 * maxf(-offset, 0.0) / 0.018 * front
+
 	if style == 1:
 		# Sweep a lower crown over the receded temples. Keep the nape
 		# down so the shape still reads as hair in the rear camera.
