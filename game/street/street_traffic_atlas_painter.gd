@@ -418,7 +418,7 @@ static func panelvan_image(old: Image) -> Image:
 	return Image.create_from_data(ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, original)
 
 
-static func front_cabin_image() -> Image:
+static func front_cabin_image(rearview_mirror := true) -> Image:
 	# Keep a separately mipmapped tile: filtering cannot mix the
 	# moving cabin treatment into a parked pane or a neighboring tile.
 	var paint := Image.create_empty(CELL_SIZE, CELL_SIZE, false, Image.FORMAT_RGB8)
@@ -426,5 +426,30 @@ static func front_cabin_image() -> Image:
 		for x in CELL_SIZE:
 			var point := (Vector2(x, y) + Vector2(0.5, 0.5)) / CELL_SIZE
 			paint.set_pixel(x, y, _color(Pane.FRONT, point, true))
+	if rearview_mirror:
+		paint_rearview_mirror(paint)
 	paint.generate_mipmaps()
 	return paint
+
+
+# A small interior mirror below the headliner, painted only into the
+# dedicated moving front cabin. No mesh, shader branch, or live reflection.
+static func paint_rearview_mirror(paint: Image) -> void:
+	for y in range(2, 10):
+		for x in range(10, 22):
+			var source := paint.get_pixel(x,y)
+			var sum := Color(0,0,0,0)
+			var covered := false
+			for sy in 4:
+				for sx in 4:
+					var p := Vector2(x,y) + (Vector2(sx,sy)+Vector2.ONE*.5)/4.0
+					var stem := (1.0-smoothstep(.30,.78,absf(p.x-16.0))) * smoothstep(2.1,2.8,p.y) * (1.0-smoothstep(5.0,5.8,p.y))
+					var q := (p-Vector2(16.0,6.4)).abs()-Vector2(3.65,.97)
+					var outer := 1.0-smoothstep(.0,.57,q.max(Vector2.ZERO).length())
+					var inner := (1.0-smoothstep(2.75,3.25,absf(p.x-16.0))) * (1.0-smoothstep(.42,.77,absf(p.y-6.35)))
+					var tint := Color("#263331").lerp(Color("#708078"),inner*.67)
+					var result := source.lerp(Color("#35403b"),stem*.77).lerp(tint,outer*.88)
+					covered = covered or stem > 0.0 or outer > 0.0
+					sum += result
+			if covered:
+				paint.set_pixel(x,y,sum/16.0)

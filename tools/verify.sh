@@ -887,6 +887,9 @@ run traffic-driver-volume-framing.log "$godot" --headless --fixed-fps 60 --resol
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_SCOPE_PASS 48 46' "$evidence/traffic-driver-volume-framing.log"
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_PICKUP_ATLAS_EXACT_PASS' "$evidence/traffic-driver-volume-framing.log"
 grep -Fxq 'GSA_OTA_TRAFFIC_DRIVER_VOLUME_FRAMING_PASS 2' "$evidence/traffic-driver-volume-framing.log"
+run traffic-rearview-mirror-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/traffic_rearview_mirror_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_TRAFFIC_REARVIEW_MIRROR_SCOPE_PASS 42' "$evidence/traffic-rearview-mirror-framing.log"
+grep -Fxq 'GSA_OTA_TRAFFIC_REARVIEW_MIRROR_FRAMING_PASS 2' "$evidence/traffic-rearview-mirror-framing.log"
 run compact-bumper-reflectors-scope.log "$godot" --headless --path "$root/game" --script res://tests/compact_bumper_reflectors_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_COMPACT_REFLECTORS_SCOPE_PASS 4' "$evidence/compact-bumper-reflectors-scope.log"
 run sedan-grille-louvers-scope.log "$godot" --headless --path "$root/game" --script res://tests/sedan_grille_louvers_smoke.gd -- --geometry-only

@@ -2165,9 +2165,11 @@ func _verify_front_cabin_layers() -> bool:
 	if cabin.get_size() != Vector2i(32, 32) or not cabin.has_mipmaps() or cabin.get_mipmap_count() != 5:
 		return _fail("Cabin color needs its own complete small mip chain")
 	var old_atlas := Glass.atlas().get_image()
+	# Compare the original dashboard above its lip without the new mirror.
+	var original_cabin: Image = Glass._atlas_painter().front_cabin_image(false)
 	for y in 19:
 		for x in 32:
-			if cabin.get_pixel(x, y) != old_atlas.get_pixel(x, y):
+			if original_cabin.get_pixel(x, y) != old_atlas.get_pixel(x, y):
 				return _fail("The dash must not change the existing sky or the cabin above it")
 	# The partial rim is darker than the view through it. The low dash
 	# has a raised driver binnacle, a lower passenger shelf and a dark face.
