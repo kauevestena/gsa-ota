@@ -1333,9 +1333,12 @@ func _verify_steel_hubs(body: MeshInstance3D, hatch: bool) -> bool:
 	for index in indices:
 		var point := points[index]
 		if (uv[index].distance_to(RIM_ORIGIN) > Glass.RIM_UV_RADIUS + 0.001
-				or roles[index].x != 0.0 or absf(point.x) < 0.940):
+				or roles[index].x != 0.0):
 			continue
 		var centered := uv[index].is_equal_approx(RIM_ORIGIN)
+		var expected_x := (0.949 if hatch else 0.930) if centered else 0.941
+		if absf(absf(point.x) - expected_x) > 0.00001:
+			return _fail("Wheel hub depth or original rim changed.")
 		var center := Color("#a7a89a") if hatch else Color("#a8a796")
 		var rim := Color("#626962") if hatch else Color("#7b8278")
 		var expected := center if centered else rim

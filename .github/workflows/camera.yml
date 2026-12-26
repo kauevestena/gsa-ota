@@ -2223,6 +2223,30 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/sedan-wheel-$angle-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/sedan-wheel-$angle-after.png"
           done
+      - name: Compare shallow pressed sedan and taxi hubs with the normal camera
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 180s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/sedan_dished_hub_smoke.gd \
+            2>&1 | tee evidence/sedan-dished-hub-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/sedan-dished-hub-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_SEDAN_DISHED_HUB_SCOPE_PASS 2 48' evidence/sedan-dished-hub-render.log
+          grep -Fxq 'GSA_OTA_SEDAN_DISHED_HUB_NATIVE_PASS 2' evidence/sedan-dished-hub-render.log
+          for angle in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/sedan-dished-hub-$angle-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/sedan-dished-hub-$angle-after.png"
+          done
       - name: Verify moving delivery van wheel silhouette from ordinary sun and shade views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
