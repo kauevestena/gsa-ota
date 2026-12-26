@@ -305,10 +305,17 @@ func _prepare_tray_page(page: int, checked_masks: Dictionary = {}) -> Dictionary
 		if using_draft and _matching_mask_thumb(entry):
 			continue
 		slots.append(slot)
-		# Fixed camera retakes can have byte-identical PNGs. Share only
-		# the downsampled image within this page; capture IDs, selection
-		# and textures keep the original per-slot handling.
+		# Fixed camera retakes can have byte-identical PNGs. The exact
+		# page-local mask proof above remains per capture ID. Share only
+		# identical input bytes AND identical effective mask bounds;
+		# a verified masked source can never alias an unmodified retake.
 		var same := sources.find(png) if _mask_draft.is_empty() else -1
+		if not _mask_draft.is_empty():
+			var effective_mask: Rect2i = _mask_draft.bounds if using_draft else Rect2i()
+			for prior in sources.size():
+				if masks[prior] == effective_mask and sources[prior] == png:
+					same = prior
+					break
 		if same < 0:
 			same = sources.size()
 			sources.append(png)
