@@ -703,6 +703,9 @@ grep -Fxq 'GSA_OTA_COMMUTER_LOAFER_FRAMING_PASS 2' "$evidence/commuter-loafer-sc
 run dock-boot-finish-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_boot_finish_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_BOOT_FINISH_SCOPE_PASS [66, 66]' "$evidence/dock-boot-finish-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_BOOT_FINISH_FRAMING_PASS 2' "$evidence/dock-boot-finish-scope.log"
+run work-shoe-finish-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/work_shoe_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_WORK_SHOE_FINISH_SCOPE_PASS [66, 66]' "$evidence/work-shoe-finish-scope.log"
+grep -Fxq 'GSA_OTA_WORK_SHOE_FINISH_FRAMING_PASS 2' "$evidence/work-shoe-finish-scope.log"
 run close-crop-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/close_crop_finish_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_CLOSE_CROP_SCOPE_PASS 1903' "$evidence/close-crop-scope.log"
 grep -Fxq 'GSA_OTA_CLOSE_CROP_FRAMING_PASS 2' "$evidence/close-crop-scope.log"
