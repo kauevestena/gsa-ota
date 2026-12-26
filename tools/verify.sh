@@ -112,6 +112,8 @@ run original-territory-score.log "$godot" --headless --path "$root/game" --scrip
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SCORE_PASS 17 12' "$evidence/original-territory-score.log"
 run original-territory-zones.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_zones_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_ZONES_PASS 13 17 104' "$evidence/original-territory-zones.log"
+run original-territory-survey-context.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_survey_context_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SURVEY_CONTEXT_PASS 13 14 3' "$evidence/original-territory-survey-context.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
