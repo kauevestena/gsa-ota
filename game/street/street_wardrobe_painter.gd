@@ -3,7 +3,7 @@ extends RefCounted
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 
 
-static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color) -> Image:
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true) -> Image:
 	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
@@ -90,6 +90,8 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 				for n in 7:
 					_block(img, 43 + n, 10 + n, 2, 1, shade)
 				_block(img, 12, 13, 13, 2, crease)
+				if chino_folds:
+					_chino_knee_break(img)
 	if shorts:
 		_track_short_fill(img, base, short_skin)
 	img.generate_mipmaps()
@@ -128,6 +130,30 @@ static func _dock_knee_fold(img: Image) -> void:
 			var crease := 1.0 - smoothstep(0.28, 2.8, absf(height - 1.0))
 			var cloth := img.get_pixel(x, y)
 			img.set_pixel(x, y, cloth.lightened(ridge * falloff * 0.12).darkened(crease * falloff * 0.18))
+
+
+# Soft, irregular cloth folds on both faces of the straight chinos.
+# The drape is broad enough to read at walking distance, but all pocket
+# edges, hems and side seams retain their original colors.
+static func _chino_knee_break(img: Image) -> void:
+	for x in range(5, 60):
+		var rear := x < 32
+		var cross := float(x - (16 if rear else 48))
+		var span := 1.0 - smoothstep(7.0, 13.0, absf(cross))
+		if span <= 0.0:
+			continue
+		for y in range(29, 70):
+			# A bent leg pinches the cloth behind the knee and redirects
+			# the front crease down past the knee rather than across it.
+			var knee := (42.0 if rear else 49.0) + cross * (0.28 if rear else -0.27) + 1.2 * cos(cross * 0.23)
+			var crease := 1.0 - smoothstep(0.5, 3.8, absf(y - knee))
+			var ridge := 1.0 - smoothstep(0.45, 3.4, absf(y - knee + 4.1))
+			var echo := 1.0 - smoothstep(0.45, 3.6, absf(y - knee - 7.8))
+			var lower_fade := smoothstep(49.0, 60.0, y) * (1.0 - smoothstep(65.0, 70.0, y))
+			var crease_shift := 0.08 if rear else 0.13
+			var fabric := img.get_pixel(x, y)
+			img.set_pixel(x, y, fabric.lightened(span * (0.13 * ridge + crease_shift * lower_fade * (1.0 - smoothstep(1.0, 7.0, absf(cross)))))
+				.darkened(span * ((0.23 if rear else 0.19) * crease + 0.085 * echo)))
 
 
 static func _track_short_fill(img: Image, base: Color, skin: Color) -> void:
