@@ -584,6 +584,7 @@ func _ready() -> void:
 	_panel.get_node("Navigation/Previous").pressed.connect(_move.bind(-1))
 	_panel.get_node("Navigation/Next").pressed.connect(_move.bind(1))
 	_panel.get_node("Navigation/Language").pressed.connect(_toggle_language)
+	_panel.get_node("Navigation/Glossary").pressed.connect(_open_glossary)
 	_panel.get_node("Back").pressed.connect(_leave)
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
@@ -597,8 +598,19 @@ func _ready() -> void:
 		_language = int(bool(get_tree().get_meta("drainage_practice_return")))
 		get_tree().remove_meta("drainage_practice_return")
 		_topic = PARALLAX_TOPIC
+	if get_tree().has_meta("glossary_return_topic"):
+		_topic = int(get_tree().get_meta("glossary_return_topic"))
+		_language = int(get_tree().get_meta("glossary_language", 0))
+		get_tree().remove_meta("glossary_return_topic")
+		get_tree().remove_meta("glossary_language")
 	_panel.get_node("Back").grab_focus()
 	_present()
+
+
+func _open_glossary() -> void:
+	get_tree().set_meta("glossary_return_topic", _topic)
+	get_tree().set_meta("glossary_language", _language)
+	get_tree().change_scene_to_file("res://campaign/original_glossary.tscn")
 
 
 func _open_drainage_practice() -> void:
@@ -701,6 +713,7 @@ func _preview_count(value: int) -> String:
 
 
 func _present() -> void:
+	_panel.get_node("Navigation/Glossary").text = "Glossário (G)" if _language == 1 else "Glossary (G)"
 	var faction_reading := _topic == FACTIONS_TOPIC and _faction_open
 	if _palette != null:
 		_palette.visible = faction_reading
@@ -1513,6 +1526,10 @@ func _forecast_advance() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_G:
+		get_viewport().set_input_as_handled()
+		_open_glossary()
+		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_leave()

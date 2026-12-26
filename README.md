@@ -94,6 +94,8 @@ The City events and detours page directly before the fleet catalog replays four 
 
 The **São Datum News** page presents the three original [São Datum News bulletins](https://github.com/kauevestena/gsa-spec/blob/d27e09708bda5f2af702ddaa523ad6a558cb6f38/specs/sao-datum-news.md) in English and Portuguese. It is a transcript, not a live broadcast or mission trigger.
 
+In **Story → Read Geopédia**, click **Glossary (G)** or press G to read the [original 31 bilingual terminology entries](https://github.com/kauevestena/gsa-spec/blob/417a876f4224809d1b6415c5a541221f485927ae/fixtures/original-bilingual-glossary/0.1.0/glossary.csv). Navigate Previous/Next, switch language, and return to the current topic. The original Portuguese usage notes remain labelled in English. This is read-only terminology, not article unlocks or a new scientific gate.
+
 In **Story → Read Geopédia**, choose **Previous** from the first page for the [original city LiDAR preview diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It separates scheduled primary rays from retained display points in English and Portuguese. No scanner runs, and no survey or save state changes.
 
 In Geopédia, cycle to page 16 to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.

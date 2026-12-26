@@ -102,6 +102,9 @@ grep -Fxq "GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14" "$evidence/city-detou
 printf '%s  %s\n' '81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27' "$root/game/campaign/original_entry_platform_camera_rigs.json" | sha256sum -c -
 printf '%s  %s\n' '4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9' "$root/game/campaign/original_camera_rig_overlap_summary.json" | sha256sum -c -
 printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299' "$root/game/campaign/original_lidar_material_response.json" | sha256sum -c -
+printf '%s  %s\n' '02c5ab5613de8c7f2fcf6f08dd07eff3d0e1331568480327f1ce5d78ac7087b4' "$root/game/campaign/original_bilingual_glossary.json" | sha256sum -c -
+run original-glossary.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_glossary_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_BILINGUAL_GLOSSARY_PASS 31 62' "$evidence/original-glossary.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
