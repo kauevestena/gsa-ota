@@ -9,6 +9,7 @@ var delivery_utility_mirrors := true
 var delivery_dished_hubs := true
 var sedan_dished_hubs := true
 var compact_dished_hubs := true
+var parked_wagon_mirror_finish := true
 var delivery_latch_finish := true
 var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
@@ -72,7 +73,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
-		_side_mirror(side, hatch, wagon, style == Style.HATCHBACK, delivery and delivery_utility_mirrors)
+		_side_mirror(side, hatch, wagon, style == Style.HATCHBACK, delivery and delivery_utility_mirrors,
+			engraved_wagon and parked_wagon_mirror_finish)
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
@@ -287,7 +289,7 @@ func _sedan_exhaust() -> void:
 		_triangle(bore,bore+r0*0.71,bore+r1*0.71,Color("#1d211e"),Vector3.BACK)
 
 
-func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool, delivery := false) -> void:
+func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool, delivery := false, recessed_wagon := false) -> void:
 	# Each mirror sits on the door line below the windscreen corner. It
 	# stays inside the existing wheel-width envelope and shares the batch.
 	var outer := Vector3.RIGHT * side
@@ -310,7 +312,10 @@ func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool, delivery
 	var housing := Color("#3b3c37") if hatch else _paint.darkened(0.16)
 	if wagon:
 		housing = Color("#8b9189")
-	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
+	if recessed_wagon:
+		_parked_wagon_mirror_cap(front, housing)
+	else:
+		_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
 	if delivery or compact or (not hatch and not wagon):
 		_compact_mirror_glass(back)
 	else:
@@ -323,6 +328,22 @@ func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool, delivery
 		Vector3(inner, 0.323, z + 0.045), Vector3(foot, 0.282, z + 0.045), TRIM, Vector3.UP)
 	_quad(Vector3(foot, 0.277, z - 0.020), Vector3(inner, 0.319, z - 0.020),
 		Vector3(inner, 0.319, z + 0.039), Vector3(foot, 0.277, z + 0.039), TRIM, Vector3.DOWN)
+
+
+# A shallow rolled lip gives the original parked estate's silver mirror
+# cap a readable edge and a curved-looking face without moving its outline.
+func _parked_wagon_mirror_cap(shell: PackedVector3Array, housing: Color) -> void:
+	var inside := PackedVector3Array()
+	for corner in [Vector2(0.16, 0.17), Vector2(0.84, 0.17), Vector2(0.84, 0.83), Vector2(0.16, 0.83)]:
+		var bottom := shell[0].lerp(shell[1], corner.x)
+		var top := shell[3].lerp(shell[2], corner.x)
+		inside.append(bottom.lerp(top, corner.y) + Vector3.BACK * 0.003)
+	for i in 4:
+		var next := (i + 1) % 4
+		var edge := housing.darkened(0.24) if i == 0 else (housing.lightened(0.12) if i == 2 else housing.darkened(0.11))
+		_quad(shell[i], shell[next], inside[next], inside[i], edge, Vector3.FORWARD)
+	_tinted_quad([inside[0], inside[1], inside[2], inside[3]], PackedColorArray([
+		housing.darkened(0.08), housing.darkened(0.08), housing.lightened(0.12), housing.lightened(0.12)]), Vector3.FORWARD)
 
 
 # Preserve the original shell outline. The opaque glass sits just behind
