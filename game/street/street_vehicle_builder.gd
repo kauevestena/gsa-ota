@@ -72,6 +72,8 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 		_surface.set_uv2(Vector2.RIGHT)
 		if delivery:
 			_delivery_rubber_guard(side)
+	if delivery:
+		_delivery_front_plate()
 	if delivery and delivery_lens_optics:
 		_delivery_lens_prisms()
 	if delivery and delivery_grille_slats:
@@ -105,6 +107,27 @@ func _sedan_trunk_release() -> void:
 	_tinted_quad([Vector3(-0.117, 0.087, 1.942), Vector3(0.117, 0.087, 1.942),
 		Vector3(0.130, 0.103, 1.942), Vector3(-0.130, 0.103, 1.942)],
 		PackedColorArray([Color("#3a3f38"), Color("#3a3f38"), Color("#939489"), Color("#939489")]), Vector3.BACK)
+
+
+func _delivery_front_plate() -> void:
+	_surface.set_uv2(SHELL_TAG)
+	# Neutral fictional plate on the sloped existing bumper. Both
+	# opaque quads follow its rake and stay within the bumper envelope.
+	const FRONT := -1.866
+	var outward := Vector3(0, 0.015/0.119, -1).normalized()
+	var low := -0.136
+	var high := -0.064
+	var low_z := FRONT-0.022+(low+0.157)*0.015/0.119-0.0015
+	var high_z := FRONT-0.022+(high+0.157)*0.015/0.119-0.0015
+	_tinted_quad([Vector3(-0.153,low,low_z),Vector3(0.153,low,low_z),
+		Vector3(0.153,high,high_z),Vector3(-0.153,high,high_z)],
+		PackedColorArray([Color("#96968a"),Color("#96968a"),Color("#c9c7b4"),Color("#c9c7b4")]),outward)
+	low=-0.117
+	high=-0.098
+	low_z=FRONT-0.022+(low+0.157)*0.015/0.119-0.0025
+	high_z=FRONT-0.022+(high+0.157)*0.015/0.119-0.0025
+	_quad(Vector3(-0.108,low,low_z),Vector3(0.108,low,low_z),
+		Vector3(0.108,high,high_z),Vector3(-0.108,high,high_z),Color("#424740"),outward)
 
 
 # Ribbed older sealed-beam texture inside the original van lamp faces.

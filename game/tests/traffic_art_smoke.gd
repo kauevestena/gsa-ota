@@ -37,6 +37,7 @@ const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const DELIVERY_SLIDE_GUIDE_TRIANGLES := 8
 const DELIVERY_PLATE_RECESS_TRIANGLES := 10
+const DELIVERY_FRONT_PLATE_TRIANGLES := 4
 const DELIVERY_GRILLE_SLAT_TRIANGLES := 6
 const DELIVERY_LENS_OPTICS_TRIANGLES := 8
 const DELIVERY_UTILITY_MIRROR_TRIANGLES := 16 # Two inset bezels replace the original rear faces.
@@ -485,23 +486,26 @@ func _verify_delivery_front_bumper() -> bool:
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, Color("#8a9986"))
 	var mesh := body.mesh
 	var original_envelope := AABB(Vector3(-0.95, -0.67, -1.888), Vector3(1.90, 1.594, 3.736))
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES + DELIVERY_UTILITY_MIRROR_TRIANGLES) * 3 or \
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_FRONT_PLATE_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES + DELIVERY_UTILITY_MIRROR_TRIANGLES) * 3 or \
 			not mesh.get_aabb().is_equal_approx(original_envelope):
 		body.free()
 		return _fail("Delivery bumper changed the original mesh envelope or triangle budget.")
 	var data := mesh.surface_get_arrays(0)
 	var vertices := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var pigments := data[Mesh.ARRAY_COLOR] as PackedColorArray
 	var uv := data[Mesh.ARRAY_TEX_UV] as PackedVector2Array
 	var uv2 := data[Mesh.ARRAY_TEX_UV2] as PackedVector2Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
 	var corners := Vector2i.ZERO
 	var triangle_count := 0
+	var plate_faces := 0
 	var rear_faces := 0
 	var loading_tread_faces := 0
 	var grille_faces := 0
 	for i in range(0, indices.size(), 3):
 		var eligible := true
+		var plate_eligible := true
 		var rear_eligible := true
 		var grille_eligible := true
 		var grille_near := INF
@@ -512,6 +516,9 @@ func _verify_delivery_front_bumper() -> bool:
 			var p := vertices[k]
 			eligible = eligible and p.z < -1.69 and p.y >= -0.158 and p.y <= -0.037 and \
 				uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
+			plate_eligible = plate_eligible and absf(p.x)<0.154 and p.y> -0.137 and p.y< -0.063 and \
+				p.z>= -1.888 and p.z<= -1.873 and pigments[k] in [Color("#96968a"),Color("#c9c7b4"),Color("#424740")] and \
+				uv2[k].is_equal_approx(Vector2.RIGHT)
 			rear_eligible = rear_eligible and p.z > 1.822 and p.z <= 1.849 and p.y > -0.158 and p.y < -0.037 and \
 				absf(p.x) < 0.721 and uv[k].is_equal_approx(Glass.SOLID_UV) and uv2[k].is_equal_approx(Vector2.RIGHT)
 			grille_eligible = grille_eligible and absf(p.x) < 0.419 and p.y > 0.012 and p.y < 0.118 and \
@@ -522,7 +529,9 @@ func _verify_delivery_front_bumper() -> bool:
 				corner = 0 if p.x < 0.0 else 1
 		if grille_eligible and grille_far - grille_near > 0.010 and grille_far - grille_near < 0.012:
 			grille_faces += 1
-		if eligible:
+		if eligible and plate_eligible:
+			plate_faces += 1
+		elif eligible:
 			triangle_count += 1
 			if corner >= 0:
 				corners[corner] += 1
@@ -536,6 +545,8 @@ func _verify_delivery_front_bumper() -> bool:
 		return _fail("The delivery grille lip must keep its two angled triangles.")
 	if rear_faces != 4 or loading_tread_faces != 2:
 		return _fail("The delivery van needs a folded loading tread in its original four rear bumper triangles.")
+	if plate_faces != DELIVERY_FRONT_PLATE_TRIANGLES:
+		return _fail("Need exactly four separate opaque front plate triangles.")
 	if triangle_count != 4 or corners != Vector2i.ONE:
 		return _fail("Expected four front bumper triangles with a tapered return at each fender.")
 	print("Delivery bumper: left and right returns, single surface, including rear latch and paired wipers.")
@@ -1120,7 +1131,7 @@ func _verify_delivery_cargo_panels() -> bool:
 	var upper := panel.lightened(0.11)
 	var body := VehicleArt.new().make_car(VehicleArt.Style.DELIVERY, paint)
 	var mesh := body.mesh
-	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES + DELIVERY_UTILITY_MIRROR_TRIANGLES) * 3:
+	if mesh.get_surface_count() != 1 or mesh.get_faces().size() != (782 + 4 + 8 + 6 + 64 + DELIVERY_REAR_GUARD_TRIANGLES + DELIVERY_DOOR_HINGE_TRIANGLES + DELIVERY_SLIDE_GUIDE_TRIANGLES + DELIVERY_PLATE_RECESS_TRIANGLES + DELIVERY_FRONT_PLATE_TRIANGLES + DELIVERY_GRILLE_SLAT_TRIANGLES + DELIVERY_LENS_OPTICS_TRIANGLES + DELIVERY_UTILITY_MIRROR_TRIANGLES) * 3:
 		body.free()
 		return _fail("Delivery panels left the single surface budget including latch and wipers.")
 	var data := mesh.surface_get_arrays(0)

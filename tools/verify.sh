@@ -761,7 +761,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 782448 66076' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 782944 66177' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -904,6 +904,9 @@ grep -Fxq 'GSA_OTA_SEDAN_GLASS_FLUTING_SCOPE_PASS 16 16' "$evidence/sedan-glass-
 run delivery-grille-slats.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_grille_slats_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_SCOPE_PASS 6' "$evidence/delivery-grille-slats.log"
 grep -Fxq 'GSA_OTA_DELIVERY_GRILLE_SLATS_FRAMING_PASS 2' "$evidence/delivery-grille-slats.log"
+run delivery-front-plate.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_front_plate_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DELIVERY_FRONT_PLATE_SCOPE_PASS 4' "$evidence/delivery-front-plate.log"
+grep -Fxq 'GSA_OTA_DELIVERY_FRONT_PLATE_FRAMING_PASS 2' "$evidence/delivery-front-plate.log"
 run delivery-lens-optics.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_lens_optics_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DELIVERY_LENS_OPTICS_SCOPE_PASS 8' "$evidence/delivery-lens-optics.log"
 grep -Fxq 'GSA_OTA_DELIVERY_LENS_OPTICS_FRAMING_PASS 2' "$evidence/delivery-lens-optics.log"
