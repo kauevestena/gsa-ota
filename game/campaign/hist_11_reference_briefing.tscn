@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_11_reference_briefing.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="2"]
 
 [node name="GreatSurveyReference" type="Control"]
 layout_mode = 3
@@ -106,3 +107,6 @@ text = "Português"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Original field and Office cues"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("2")

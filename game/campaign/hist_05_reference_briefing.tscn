@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_05_reference_briefing.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="2"]
 
 [node name="BusCorridorReference" type="Control"]
 layout_mode = 3
@@ -98,3 +99,6 @@ text = "Practice the image fraction"
 [node name="BusRange" type="Button" parent="Center/Content/Options"]
 layout_mode = 2
 text = "Compare range and angle"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("2")
