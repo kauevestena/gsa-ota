@@ -71,6 +71,16 @@ const BENCH_NOTE := [
 	"Exemplo em pose reservada: 1,20 px por eixo dá 1,697 px em 2D, acima de 1,50 px. A leitura não calibra a câmera.",
 ]
 const DMI_ARTICLE = preload("res://campaign/geopedia_dmi_zupt.json")
+const DMI_NUMERIC = preload("res://science/original_dmi_zupt.gd")
+const DMI_CASES = preload("res://science/original_wheel_dmi.json")
+const ZUPT_CASES = preload("res://science/original_zupt_sequence.json")
+const DMI_NUMERIC_BUTTON := [
+	["Read original wheel-speed examples","Read original ZUPT evidence examples","Return to DMI and zero-velocity article"],
+	["Ver exemplos de velocidade da roda","Ver exemplos de evidência ZUPT","Voltar ao artigo sobre DMI e velocidade zero"]]
+const DMI_NUMERIC_NOTE := [
+	"Reference only. A matching wheel/IMU pattern is not proof of absolute position or real stationarity.",
+	"Apenas referência. Um padrão roda/IMU não comprova posição absoluta nem parada real."]
+
 const IMU_ARTICLE = preload("res://campaign/geopedia_imu_ins.json")
 const IMU_TOGGLE := [
 	["Read IMU and inertial navigation", "Back to DMI and zero-velocity"],
@@ -582,6 +592,7 @@ var _octree_article := false
 var _l6_clock_article := false
 var _lidar_material_article := false
 var _dmi_article := false
+var _dmi_numeric_page := 0
 var _imu_article := false
 var _bench_article := false
 var _helena_archive := false
@@ -689,6 +700,10 @@ func _toggle_chapter_archive() -> void:
 
 
 func _toggle_calm_policy() -> void:
+	if _topic == RACK_TOPIC and _dmi_article and not _imu_article:
+		_dmi_numeric_page = posmod(_dmi_numeric_page + 1,3)
+		_present()
+		return
 	if _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
 		_l6_clock_article = not _l6_clock_article
 		_present()
@@ -725,6 +740,7 @@ func _toggle_related_article() -> void:
 		_present()
 	elif _topic == RACK_TOPIC and _dmi_article:
 		_imu_article = not _imu_article
+		_dmi_numeric_page = 0
 		_present()
 	elif _topic == RACK_TOPIC and not _dmi_article:
 		_bench_article = not _bench_article
@@ -795,7 +811,7 @@ func _present() -> void:
 	if _topic == FLEET_TOPIC and _van_rig_article:
 		spacing = 5
 	if _topic == RACK_TOPIC and _dmi_article:
-		spacing = 3 # Keep the Portuguese DMI and IMU cards in the keyboard viewport.
+		spacing = 3 if _imu_article else 0 # Keep the additional DMI exercise button inside the viewport.
 	_panel.add_theme_constant_override("separation", spacing)
 	var pages: Array = STRINGS[_language]
 	var labels: Array = pages.back()
@@ -852,6 +868,27 @@ func _present() -> void:
 			title = bench.title[bench_locale]
 			example = bench.example[bench_locale]
 			explanation = "%s\n\n%s" % [bench.unit_effect[bench_locale], bench.model_limit[bench_locale]]
+		elif _dmi_article and not _imu_article and _dmi_numeric_page > 0:
+			if _dmi_numeric_page == 1:
+				var dry := DMI_NUMERIC.wheel(DMI_CASES.data.cases[0],DMI_CASES.data.constants)
+				var wet := DMI_NUMERIC.wheel(DMI_CASES.data.cases[5],DMI_CASES.data.constants)
+				var locked := DMI_NUMERIC.wheel(DMI_CASES.data.cases[9],DMI_CASES.data.constants)
+				var ratio := roundi(wet.longitudinal_variance_m2_s2/dry.longitudinal_variance_m2_s2)
+				title = ["Original wheel DMI observations","Observações DMI originais da roda"][_language]
+				example = ["10 m/s, +0.5%% scale bias: dry %.2f m/s; 20%% wet slip %.2f m/s." % [dry.measured_speed_m_s,wet.measured_speed_m_s],
+					"10 m/s, viés +0,5%%: seco %s m/s; 20%% derrapagem %s m/s." % [("%.2f"%dry.measured_speed_m_s).replace(".",","),("%.2f"%wet.measured_speed_m_s).replace(".",",")]][_language]
+				explanation = ["Wet lockup: true 8 m/s, observed %.0f m/s. Sigma 0.02 → 0.10 m/s; variance ×%d. Noise draw remains 0.02z, not 0.10z." % [locked.measured_speed_m_s,ratio],
+					"Roda travada: 8 m/s reais, observados %.0f m/s. Sigma 0,02 → 0,10 m/s; variância ×%d. Ruído continua 0,02z, não 0,10z." % [locked.measured_speed_m_s,ratio]][_language]
+			else:
+				var sequence := DMI_NUMERIC.zupt(ZUPT_CASES.data.scenarios[0],ZUPT_CASES.data.constants)
+				var interruption := DMI_NUMERIC.zupt(ZUPT_CASES.data.scenarios[8],ZUPT_CASES.data.constants)
+				var skid := DMI_NUMERIC.zupt(ZUPT_CASES.data.scenarios[9],ZUPT_CASES.data.constants)
+				assert(not sequence[0].triggered and sequence[1].triggered and interruption[1].duration_s==0.0 and not skid[0].triggered)
+				title = ["Original ZUPT evidence sequence","Sequência original de evidência ZUPT"][_language]
+				example = ["39 × 0.05 s = %.2f s: no update; 40 = %.2f s: trigger. One failed sample resets the timer." % [sequence[0].duration_s,sequence[1].duration_s],
+					"39 × 0,05 s = %s s: não atualiza; 40 = %s s: dispara. Uma falha zera o tempo." % [("%.2f"%sequence[0].duration_s).replace(".",","),("%.2f"%sequence[1].duration_s).replace(".",",")]][_language]
+				explanation = ["Strict: |speed| <0.05 m/s, gyro norm <0.01 rad/s, |force norm − g| <0.1 m/s². A locked wheel with gyro 0.02 rad/s fails." ,
+					"Estrito: |velocidade| <0,05 m/s, norma do giro <0,01 rad/s, |norma da força − g| <0,1 m/s². Roda travada com giro 0,02 rad/s falha."][_language]
 		elif _dmi_article:
 			var locale: String = NEWS_LANGUAGES[_language]
 			var original: Dictionary = IMU_ARTICLE.data.article if _imu_article else DMI_ARTICLE.data.article
@@ -1275,6 +1312,8 @@ func _present() -> void:
 		_panel.get_node("Note").text = BENCH_NOTE[_language] if _bench_article else (DMI_NOTE[_language] if _dmi_article else RACK_NOTE[_language])
 		if _dmi_article and _imu_article:
 			_panel.get_node("Note").text = IMU_NOTE[_language]
+		elif _dmi_article and _dmi_numeric_page > 0:
+			_panel.get_node("Note").text = DMI_NUMERIC_NOTE[_language]
 	if _topic == SIDEWALK_TOPIC:
 		related.show()
 		related.text = RMSE_TOGGLE[_language][int(_rmse_article)]
@@ -1295,6 +1334,9 @@ func _present() -> void:
 	if _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
 		calm_button.show()
 		calm_button.text = L6_CLOCK_TOGGLE[_language][int(_l6_clock_article)]
+	if _topic == RACK_TOPIC and _dmi_article and not _imu_article:
+		calm_button.show()
+		calm_button.text = DMI_NUMERIC_BUTTON[_language][_dmi_numeric_page]
 	if _topic == FLEET_TOPIC and _van_rig_article and _pickup_rig_article:
 		calm_button.show()
 		calm_button.text = KOMBI_BUTTON[_language][int(_kombi_rig_article)]
@@ -1641,6 +1683,7 @@ func _forecast_advance() -> void:
 		if _bench_article:
 			return
 		_dmi_article = not _dmi_article
+		_dmi_numeric_page = 0
 		_imu_article = false
 		_present()
 		return

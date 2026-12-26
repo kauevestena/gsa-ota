@@ -147,6 +147,12 @@ run original-countermeasure-score.log "$godot" --headless --path "$root/game" --
 grep -Fxq 'GSA_OTA_ORIGINAL_COUNTERMEASURE_SCORE_PASS 19 9 12 4' "$evidence/original-countermeasure-score.log"
 run original-calm-policy.log "$godot" --headless --path "$root/game" --script res://tests/original_calm_policy_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_CALM_POLICY_PASS 18 5' "$evidence/original-calm-policy.log"
+printf '%s  %s\n' '0ad029bec764181b55e676cf6b1175b86c3aa089ea44a409d942c62c4fd5522e' "$root/game/science/original_wheel_dmi.json" | sha256sum -c -
+printf '%s  %s\n' '1ab681c61b2de9d5e160a9d5d6b8cd7cf5c9f5be17a7f622fb900c9ec1eb6eaf' "$root/game/science/original_zupt_sequence.json" | sha256sum -c -
+run original-dmi-zupt.log "$godot" --headless --path "$root/game" --script res://tests/original_dmi_zupt_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_PASS 11 12 17' "$evidence/original-dmi-zupt.log"
+run original-dmi-zupt-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_dmi_zupt_ui_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_UI_PASS 4' "$evidence/original-dmi-zupt-ui.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
