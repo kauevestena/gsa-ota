@@ -844,6 +844,8 @@ grep -Fxq GSA_OTA_FRONTAGE_BANK_EXACT_PASS "$evidence/frontage-samples-bank.log"
 cmp "$root/game/street/frontage_samples.zst" "$runtime/frontage_samples.zst"
 run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/face_shell_bank_smoke.gd
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
+run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/face_painter_lazy_smoke.gd
+grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
 grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 784432 66817' "$evidence/fleet-source-bank.log"
