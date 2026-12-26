@@ -226,7 +226,7 @@ static func _paint_coat_sleeve(base: Color) -> Image:
 	return img
 
 
-static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true, track_back_drape := true) -> Image:
+static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := true, folded_waist := true, track_pocket_loft := true, coat_blade_folds := true, dock_rear_drape := true, dock_pocket_loft := true, soft_field_binding := true, field_pocket_folds := true, track_back_drape := true, commuter_shell_folds := true) -> Image:
 	var img := _torso_grain_image(base)
 	var shade := base.darkened(0.24)
 	var thread := base.lightened(0.16)
@@ -242,6 +242,8 @@ static func _paint_torso(base: Color, look: int, surveyor: bool, soft_straps := 
 				_work_jacket(img, base, shade, thread, coat_blade_folds)
 		1:
 			_commuter_shell(img, base)
+			if commuter_shell_folds:
+				_commuter_chest_gathers(img)
 			# Keep the bag and its fabric shadow above the jacket finish.
 			for y in range(23, 85):
 				_block(img, 64 + floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
@@ -823,6 +825,27 @@ static func _commuter_shell(img: Image, base: Color) -> void:
 			var depth := smoothstep(83.0, 91.0, float(y))
 			var old := img.get_pixel(x, y)
 			img.set_pixel(x, y, old.lerp(base.lerp(Color("#7f8a86"), 0.69), across * depth))
+
+
+# The loose commuter shell compresses diagonally beneath the arms.
+# Keep the zipper, pocket welts and overlaid satchel strap as authored.
+static func _commuter_chest_gathers(img: Image) -> void:
+	for side: float in [-1.0, 1.0]:
+		for x in range(52, 93):
+			var lateral := (float(x) + 0.5 - 72.0) * side
+			if lateral < 3.0 or lateral > 20.0:
+				continue
+			var spread := smoothstep(3.0, 7.0, lateral) * (1.0 - smoothstep(16.0, 20.0, lateral))
+			for y in range(35, 58):
+				var row := float(y)
+				var fold := 46.0 - 0.39 * (lateral - 8.0) + side * 1.5
+				var second := 54.0 - 0.23 * (lateral - 8.0) - side
+				var shadow := exp(-pow((row - fold) / 1.7, 2.0)) * 0.21
+				shadow += exp(-pow((row - second) / 1.6, 2.0)) * 0.12
+				var ridge := exp(-pow((row - fold + 2.0) / 1.5, 2.0)) * 0.14
+				ridge += exp(-pow((row - second + 1.8) / 1.5, 2.0)) * 0.08
+				var cloth := img.get_pixel(x, y)
+				img.set_pixel(x, y, cloth.darkened(shadow * spread).lightened(ridge * spread))
 
 
 static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color, blade_folds: bool) -> void:
