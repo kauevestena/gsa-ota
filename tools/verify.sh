@@ -557,13 +557,15 @@ run silver-crown-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_SILVER_CROWN_FRAMING_PASS 2' "$evidence/silver-crown-scope.log"
 run eye-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_eye_samples.gd" -- "$runtime/eye_samples.zst"
-grep -Fxq 'EYE_BANK 216736 33946' "$evidence/eye-bank.log"
+grep -Fxq 'EYE_BANK 216736 33954' "$evidence/eye-bank.log"
 cmp "$root/game/street/eye_samples.zst" "$runtime/eye_samples.zst"
 run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/eye_bank_smoke.gd
 grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
 grep -Fxq 'GSA_OTA_EYE_IRIS_APERTURE_PASS 60' "$evidence/eye-bank-smoke.log"
 run eye-bank-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/eye_bank_motion.gd
-grep -Fxq 'EYE_MOTION 6ff56db3721fa7776b8587cf067b3e4d83c3df35552f59ce2a3a09b21323c649' "$evidence/eye-bank-motion.log"
+# Full motion digest includes the dock lid vertex colors; the dedicated lid scope
+# independently preserves all non-color arrays and all 60 iris poses.
+grep -Fxq 'EYE_MOTION 24ea3a20828ae0ddcb26243ab81c66bb045d0eb21ddb936e401a9cca3f5d0667' "$evidence/eye-bank-motion.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/eye-bank.log" "$evidence/eye-bank-smoke.log" "$evidence/eye-bank-motion.log"; then
   exit 1
 fi
@@ -660,6 +662,9 @@ grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
 run dock-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_jaw_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' "$evidence/dock-jaw-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_JAW_FRAMING_PASS 2' "$evidence/dock-jaw-scope.log"
+run dock-lid-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_lid_shading_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DOCK_LID_SHADE_SCOPE_PASS 52' "$evidence/dock-lid-scope.log"
+grep -Fxq 'GSA_OTA_DOCK_LID_SHADE_FRAMING_PASS 2' "$evidence/dock-lid-scope.log"
 run dock-ear-pigment-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_ear_pigment_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_EAR_PIGMENT_SCOPE_PASS 38' "$evidence/dock-ear-pigment-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_EAR_PIGMENT_FRAMING_PASS 2' "$evidence/dock-ear-pigment-scope.log"

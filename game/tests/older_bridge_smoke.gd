@@ -2,6 +2,7 @@ extends "res://tests/street_cast_review.gd"
 ## Compare the older resident's rounded nasal tip on the original face shell.
 const Face = preload("res://street/street_face.gd")
 const Human = preload("res://street/street_human.gd")
+const Probe = preload("res://street/face_skin_probe.gd")
 const COMPLEXIONS := [Color("#a67f61"), Color("#ae8065"), Color("#825a4b"),
 	Color("#b28465"), Color("#855942"), Color("#b79471")]
 
@@ -209,7 +210,24 @@ func _dependent_poses() -> bool:
 	var brow := Human._read_brow_stroke_bank(Human.BROW_STROKE_BANK_PATH)
 	var maker := Human.new()
 	for row in eye:
-		for side in row[5]:
+		for index in row[5].size():
+			var side: Array = row[5][index]
+			# Compare the historical bridge witness with its historical
+			# dock eyelid palette, without masking any geometry drift.
+			if row[0] == 3:
+				maker.face_id = row[0]
+				maker.skin = row[1]
+				var probe := Probe.new(row[4])
+				var prior := maker._eyelid_sample_arrays(-1.0 if index == 0 else 1.0,
+					row[2], row[3], probe, false)
+				var current := maker._eyelid_sample_arrays(-1.0 if index == 0 else 1.0,
+					row[2], row[3], probe)
+				if var_to_bytes(current) != var_to_bytes(side[1]):
+					return false
+				for slot in Mesh.ARRAY_MAX:
+					if slot != Mesh.ARRAY_COLOR and prior[slot] != current[slot]:
+						return false
+				side[1][Mesh.ARRAY_COLOR] = prior[Mesh.ARRAY_COLOR]
 			for pose in side[3]:
 				pose[1] = maker._round_iris_sample_arrays(pose[0],side[2],false)
 	maker.add_child(maker._body)

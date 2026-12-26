@@ -6,7 +6,7 @@ const F = preload("res://street/street_face.gd")
 const P = preload("res://street/face_skin_probe.gd")
 
 # Captured from the original procedural ribbon builder on the pinned Godot.
-# Keep the original opt-out exact; new production mouth scope is verified separately.
+# Keep the original opt-out exact; new production mouth and lid scopes are verified separately.
 const ORIGINAL := "a51cedd6fea48d9254e95cef157a13f619cd8e2c8fb2df3cd9d2c384854ff2c0"
 
 
@@ -32,7 +32,7 @@ func _initialize() -> void:
 				digest.update(var_to_bytes([mesh.get_aabb(), mesh.surface_get_format(0), mesh.surface_get_arrays(0)]))
 				count += 1
 			for side in [-1.0, 1.0]:
-				var a := h._eyelid_sample_arrays(side, 0.035, 0.086, full)
+				var a := h._eyelid_sample_arrays(side, 0.035, 0.086, full, false)
 				digest.update(var_to_bytes(a))
 				count += 1
 		h._body.free()
