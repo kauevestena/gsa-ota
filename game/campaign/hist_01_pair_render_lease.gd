@@ -17,6 +17,10 @@ func acquire(viewport: Viewport) -> void:
 	viewport.disable_3d = true
 
 
+func owns(viewport: Viewport) -> bool:
+	return _viewport_id != 0 and _viewport_id == viewport.get_instance_id()
+
+
 func release() -> void:
 	if _viewport_id == 0:
 		return

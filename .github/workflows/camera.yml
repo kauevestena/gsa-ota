@@ -1361,6 +1361,7 @@ jobs:
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --path game --script res://tests/recon_world_idle_native.gd 2>&1 | tee evidence/recon-world-idle.log
           grep -Fxq 'GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4' evidence/recon-world-idle.log
+          grep -Fxq 'GSA_OTA_RECON_PHOTO_IDLE_NATIVE_PASS 8' evidence/recon-world-idle.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/recon-world-idle.log; then
             exit 1
           fi
