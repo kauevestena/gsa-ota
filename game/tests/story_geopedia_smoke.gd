@@ -183,6 +183,7 @@ func _check_l4_fan(panel: Node, files: PackedStringArray, dirs: PackedStringArra
 			return false
 		if not panel.get_node("Note").text.contains("D-14") or panel.get_node("Heading").text != "Geopédia · 26/27" \
 				or panel.get_node("Forecast").visible or panel.get_node("ForecastResult").visible or not panel.get_node("RelatedArticle").visible or panel.get_node("RelatedArticle").text != ("Ler armazenamento original da nuvem" if pt else "Read original cloud storage") \
+				or panel.get_node("L4FanDiagnostic").text != ("Voltar à prévia LiDAR" if pt else "Return to LiDAR preview") \
 				or not root.get_visible_rect().grow(-8).encloses(panel.get_node("L4FanDiagnostic").get_global_rect()) \
 				or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
 			return _fail("L4 fan reference changed progress, controls or viewport")

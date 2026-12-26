@@ -114,14 +114,23 @@ static func triangulate(a: Dictionary, b: Dictionary, max_forward_m: float = INF
 			return _reject("invalid_input")
 	var u := _unit(PackedFloat64Array(a.direction))
 	var v := _unit(PackedFloat64Array(b.direction))
+	return _triangulate_units(a.origin, b.origin, u, v, max_forward_m)
+
+
+# Internal path for validated, immutable facade observations. Public callers
+# still validate and normalize both views above. Reuse the same binary64
+# unit arrays and exact arithmetic order, not rounded or renormalized rays.
+static func _triangulate_units(origin_a: Variant, origin_b: Variant,
+		u: PackedFloat64Array, v: PackedFloat64Array, max_forward_m: float = INF) -> Dictionary:
 	if u.is_empty() or v.is_empty():
 		return _reject("invalid_direction")
 	var base := PackedFloat64Array()
 	for i in range(3):
-		base.append(float(b.origin[i]) - float(a.origin[i]))
-	if not is_finite(_length(base)):
+		base.append(float(origin_b[i]) - float(origin_a[i]))
+	var baseline := _length(base)
+	if not is_finite(baseline):
 		return _reject("invalid_input")
-	if _length(base) <= 1e-9:
+	if baseline <= 1e-9:
 		return _reject("coincident_views")
 	var c := clampf(_dot(u, v), -1.0, 1.0)
 	if _insufficient_parallax(c):
@@ -142,8 +151,9 @@ static func triangulate(a: Dictionary, b: Dictionary, max_forward_m: float = INF
 	for i in range(3):
 		var left := s * u[i]
 		var right := base[i] + t * v[i]
-		midpoint.append(float(a.origin[i]) + 0.5 * (left + right))
+		midpoint.append(float(origin_a[i]) + 0.5 * (left + right))
 		separation.append(left - right)
-	if not _valid_vector(midpoint, 3) or not is_finite(_length(separation)):
+	var separation_m := _length(separation)
+	if not _valid_vector(midpoint, 3) or not is_finite(separation_m):
 		return _reject("invalid_input")
-	return {"enu_m": midpoint, "ray_separation_m": _length(separation)}
+	return {"enu_m": midpoint, "ray_separation_m": separation_m}

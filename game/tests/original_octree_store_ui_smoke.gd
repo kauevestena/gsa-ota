@@ -68,7 +68,9 @@ func _run() -> void:
 				quit(1);return
 		if not await _press("Language"):
 			return
-	if not await _press("RelatedArticle") or not panel.get_node("L4FanDiagnostic").visible:
+	if not await _press("RelatedArticle") or not panel.get_node("L4FanDiagnostic").visible or panel.get_node("L4FanDiagnostic").text != "Return to LiDAR preview":
 		printerr("Did not return to L4 fan");quit(1);return
+	if not await _press("L4FanDiagnostic") or not panel.get_node("Example").text.contains("Kombi L4") or panel.get_node("RelatedArticle").visible:
+		printerr("Did not return to LiDAR preview");quit(1);return
 	print("GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2")
 	quit()

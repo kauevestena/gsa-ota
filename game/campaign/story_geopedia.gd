@@ -203,7 +203,7 @@ const BORESIGHT_NOTE := [
 	"As normais a planos verticais não têm componente vertical. O exemplo não calibra a montagem.",
 ]
 const L4_FAN_REFERENCE = preload("res://campaign/original_l4_facade_fan.json")
-const L4_FAN_TOGGLE := [["Read canonical L4 scan geometry", "Return to L4 fan"], ["Ler geometria canônica do L4", "Voltar ao leque L4"]]
+const L4_FAN_TOGGLE := [["Read canonical L4 scan geometry", "Return to LiDAR preview"], ["Ler geometria canônica do L4", "Voltar à prévia LiDAR"]]
 const L4_FAN_NOTE := ["Original L4 geometry (D-14). This reference does not run a scanner or change mission acceptance.", "Geometria original do L4 (D-14). A referência não opera scanner nem altera aprovação de missão."]
 const LIDAR_PREVIEW = preload("res://campaign/original_lidar_preview_diagnostic.json")
 const LIDAR_PREVIEW_TITLE := ["LiDAR: what the city preview counts", "LiDAR: o que a prévia da cidade conta"]
