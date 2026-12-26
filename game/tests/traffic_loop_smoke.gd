@@ -41,7 +41,8 @@ func _run() -> void:
 	const WHEEL_SECTOR_TRIANGLES := 64 # Four authored wheels, two extra sectors each.
 	const GRILLE_SLAT_TRIANGLES := 6 # Three exact grille faces, verified separately.
 	const LENS_OPTICS_TRIANGLES := 8 # Four neutral optical strips, verified separately.
-	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES - SLIDE_GUIDE_TRIANGLES - PLATE_RECESS_TRIANGLES - WHEEL_SECTOR_TRIANGLES - GRILLE_SLAT_TRIANGLES - LENS_OPTICS_TRIANGLES
+	const UTILITY_MIRROR_TRIANGLES := 16 # 20 stock replaced by 36 scoped faces.
+	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES - SLIDE_GUIDE_TRIANGLES - PLATE_RECESS_TRIANGLES - WHEEL_SECTOR_TRIANGLES - GRILLE_SLAT_TRIANGLES - LENS_OPTICS_TRIANGLES - UTILITY_MIRROR_TRIANGLES
 	if shell.mesh.get_surface_count() != 1 or untrimmed > 800 or \
 			outline.end.y < 0.900 or outline.end.y > 0.950 or \
 			absf(outline.position.x) > 0.96 or outline.end.x > 0.96 or \

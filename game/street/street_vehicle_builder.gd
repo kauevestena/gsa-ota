@@ -5,6 +5,7 @@ var sedan_slim_posts := true
 var sedan_lens_fluting := true
 var delivery_grille_slats := true
 var delivery_lens_optics := true
+var delivery_utility_mirrors := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -48,7 +49,7 @@ func _surface_arrays(style: Style, paint: Color, styled_body := false) -> Array:
 	if wagon:
 		_wagon_roof_bars()
 	for side: float in [-1.0, 1.0]:
-		_side_mirror(side, hatch, wagon, style == Style.HATCHBACK)
+		_side_mirror(side, hatch, wagon, style == Style.HATCHBACK, delivery and delivery_utility_mirrors)
 		# Only the sprung shell leans. The tire contact geometry stays upright.
 		for axle in AXLES:
 			_surface.set_uv2(Vector2(0.0, side if axle < 0.0 else 0.0))
@@ -200,7 +201,7 @@ func _sedan_exhaust() -> void:
 		_triangle(bore,bore+r0*0.71,bore+r1*0.71,Color("#1d211e"),Vector3.BACK)
 
 
-func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:
+func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool, delivery := false) -> void:
 	# Each mirror sits on the door line below the windscreen corner. It
 	# stays inside the existing wheel-width envelope and shares the batch.
 	var outer := Vector3.RIGHT * side
@@ -213,11 +214,18 @@ func _side_mirror(side: float, hatch: bool, wagon: bool, compact: bool) -> void:
 		Vector3(front_tip, 0.380, z - 0.057), Vector3(inner, 0.389, z - 0.069)])
 	var back := PackedVector3Array([Vector3(inner, 0.299, z + 0.033), Vector3(back_tip, 0.317, z + 0.017),
 		Vector3(back_tip, 0.388, z + 0.017), Vector3(inner, 0.405, z + 0.033)])
+	# The commercial van gets a taller utility mirror, within the existing
+	# wheel-width and body-height bounds; geometry stays in the shell batch.
+	if delivery:
+		front[2].y += 0.095
+		front[3].y += 0.095
+		back[2].y += 0.095
+		back[3].y += 0.095
 	var housing := Color("#3b3c37") if hatch else _paint.darkened(0.16)
 	if wagon:
 		housing = Color("#8b9189")
 	_quad(front[0], front[1], front[2], front[3], housing, Vector3.FORWARD)
-	if compact or (not hatch and not wagon):
+	if delivery or compact or (not hatch and not wagon):
 		_compact_mirror_glass(back)
 	else:
 		_quad(back[0], back[1], back[2], back[3], Color("#69716b"), Vector3.BACK)
