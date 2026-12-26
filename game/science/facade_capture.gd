@@ -63,6 +63,14 @@ static func _visible_cells_original(center: Array, origin: Array, velocity: Arra
 
 
 static func _visible_cells_shared(center: Array, origin: Array, velocity: Array) -> Array[int]:
+	# Only the existing fixed, distortion-free calibration can use the
+	# allocation-free visibility witness. Preserve the general path.
+	if not BOUNDS_ONLY_PIXEL_CHECK:
+		return _visible_cells_original(center, origin, velocity)
+	var forward: float = center[1] - origin[1]
+	var vr: float = velocity[0]
+	var vd: float = -velocity[2]
+	var vf: float = velocity[1]
 	var corners := PackedInt32Array()
 	corners.resize(9)
 	corners.fill(-1)
@@ -71,20 +79,43 @@ static func _visible_cells_shared(center: Array, origin: Array, velocity: Array)
 		var east: float = center[0] + (cell % 2) - 0.5
 		var up: float = center[2] + (0 if cell < 2 else 1) - 0.5
 		# Preserve center-first and original corner order, including early rejection.
-		if _sample([east, center[1], up], origin, velocity).has("reason"):
+		if not _visible_known_pinhole(east - origin[0], origin[2] - up, forward, vr, vd, vf):
 			continue
 		var visible := true
 		for j in range(1, CELL_OFFSETS.size()):
 			var index := (cell % 2) + (1 if j >= 3 else 0) + 3 * ((0 if cell < 2 else 1) + (1 if j % 2 == 0 else 0))
 			if corners[index] < 0:
 				var offset: Array = CELL_OFFSETS[j]
-				corners[index] = int(_sample([east + offset[0], center[1], up + offset[1]], origin, velocity).has("reason"))
+				corners[index] = int(not _visible_known_pinhole(east + offset[0] - origin[0], origin[2] - (up + offset[1]), forward, vr, vd, vf))
 			if corners[index] == 1:
 				visible = false
 				break
 		if visible:
 			cells.append(cell + 1)
 	return cells
+
+
+# Same exact bounds, viewing angle and motion-blur decisions as _sample
+# for the built-in zero-distortion pinhole. No dictionary/pixel allocation
+# is needed for a point whose only output is visible or not.
+static func _visible_known_pinhole(right: float, down: float, forward: float,
+		velocity_right: float, velocity_down: float, velocity_forward: float) -> bool:
+	if not is_finite(right) or not is_finite(down) or not is_finite(forward) or forward <= 0.0:
+		return false
+	var x := right / forward
+	var y := down / forward
+	var u: float = INTRINSICS.cx + INTRINSICS.fx * x
+	var v: float = INTRINSICS.cy + INTRINSICS.fy * y
+	# Any overflowed radial square had normalized coordinates outside
+	# the fixed image anyway; all accepted coordinates have finite r².
+	if not is_finite(u) or not is_finite(v) or not Camera._inside(INTRINSICS, u, v):
+		return false
+	if forward / sqrt(right * right + down * down + forward * forward) < 0.5:
+		return false
+	var du: float = INTRINSICS.fx * (-velocity_right * forward + right * velocity_forward) / (forward * forward)
+	var dv: float = INTRINSICS.fy * (-velocity_down * forward + down * velocity_forward) / (forward * forward)
+	var blur := sqrt(du * du + dv * dv) * EXPOSURE_S
+	return is_finite(blur) and blur <= MAX_BLUR_PX
 
 
 static func make_ray(observation: Dictionary) -> Dictionary:
