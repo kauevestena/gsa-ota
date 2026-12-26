@@ -745,7 +745,7 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 781456 65014' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 781456 65079' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -913,6 +913,10 @@ run delivery-amber-scope.log "$godot" --headless --path "$root/game" --script re
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_SCOPE_PASS 24' "$evidence/delivery-amber-scope.log"
 run delivery-amber-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_amber_lens_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DELIVERY_AMBER_FRAMING_PASS 2' "$evidence/delivery-amber-framing.log"
+run delivery-latch-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_latch_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DELIVERY_LATCH_SCOPE_PASS 12' "$evidence/delivery-latch-framing.log"
+grep -Fxq 'GSA_OTA_DELIVERY_LATCH_NORMAL_EXIT_PASS' "$evidence/delivery-latch-framing.log"
+grep -Fxq 'GSA_OTA_DELIVERY_LATCH_FRAMING_PASS 2' "$evidence/delivery-latch-framing.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"

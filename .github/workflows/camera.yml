@@ -1664,6 +1664,27 @@ jobs:
           fi
           grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NORMAL_EXIT_PASS' evidence/delivery-amber-render.log
           grep -Fxq 'GSA_OTA_DELIVERY_AMBER_NATIVE_PASS 2' evidence/delivery-amber-render.log
+      - name: Compare moving delivery barn-door latch in sun and shade
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 95s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/delivery_latch_finish_smoke.gd 2>&1 | tee evidence/delivery-latch-render.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/delivery-latch-render.log
+          grep -Fxq 'GSA_OTA_DELIVERY_LATCH_SCOPE_PASS 12' evidence/delivery-latch-render.log
+          grep -Fxq 'GSA_OTA_DELIVERY_LATCH_NORMAL_EXIT_PASS' evidence/delivery-latch-render.log
+          grep -Fxq 'GSA_OTA_DELIVERY_LATCH_NATIVE_PASS 2' evidence/delivery-latch-render.log
+          for view in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/delivery-latch-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/delivery-latch-$view-after.png"
+          done
       - name: Verify the parked van’s cargo finish from both normal walking approaches
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
