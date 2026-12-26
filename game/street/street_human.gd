@@ -228,6 +228,8 @@ var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
 var _curve_elbow_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
+# The authored rest transforms are captured once at construction.
+var _shoulder_home_angles: Array[Vector3] = []
 var _arms_reaching := false
 var _easy_arm_displayed := false
 var _easy_arm_shoulder := Vector3.ZERO
@@ -349,6 +351,7 @@ func _ready() -> void:
 		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
 			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
 		_shoulder_rest.append(shoulder.transform)
+		_shoulder_home_angles.append(_shoulder_rest[-1].basis.orthonormalized().get_euler())
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side, track))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, leg_drape))
@@ -1972,10 +1975,11 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 	if walking and not surveyor:
 		profile = WALK_STYLES[variant % WALK_STYLES.size()]
 		elbow_bias = WALK_ELBOW_BIAS[variant % WALK_ELBOW_BIAS.size()]
-	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(sin(phase))) * amount, 0.0)
-	_body.rotation.x = -profile.x * amount
-	_body.rotation.y = -sin(phase) * 0.044 * profile.y * amount
-	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
+	# Exact same final Euler angles; apply once before fitting the sleeves.
+	var phase_sine := sin(phase)
+	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(phase_sine)) * amount, 0.0)
+	_body.rotation = Vector3(-profile.x * amount, -phase_sine * 0.044 * profile.y * amount,
+		(0.012 + step_offset + phase_sine * 0.024) * amount)
 	if not swing_arms:
 		return
 	# Reaching for the wheel writes the full shoulder basis. Restore the
@@ -1988,37 +1992,38 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 	for side in 2:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
-		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * visible_strength * arm_gain
+		var shoulder_angles := _shoulders[side].rotation
+		shoulder_angles.x = -step * (0.28 + step_offset) * visible_strength * arm_gain
 		if not surveyor and ((outfit_id == "work jacket" and side == 1) or
 				(outfit_id == "quilted vest" and side == 0)):
 			# These waiting poses turn the shoulder outside the swing plane.
 			# Remove the last frame’s turn before applying the next overlay.
-			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
-			_shoulders[side].rotation.y = home.y
-			_shoulders[side].rotation.z = home.z
+			var home := _shoulder_home_angles[side]
+			shoulder_angles.y = home.y
+			shoulder_angles.z = home.z
 		if walking and not surveyor and outfit_id == "work jacket" and side == 1:
 			# The coat settles as the trailing elbow falls closer to the
 			# hip, then opens again as the hand returns. This is carriage,
 			# not a change to the gait, stride length or stance.
-			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			var home := _shoulder_home_angles[side]
 			var trail := smoothstep(0.02, 0.89, step) * smoothstep(0.44, 0.94, amount)
-			_shoulders[side].rotation.z = home.z - 0.073 * trail
-			_shoulders[side].rotation.y = home.y + 0.062 * trail
+			shoulder_angles.z = home.z - 0.073 * trail
+			shoulder_angles.y = home.y + 0.062 * trail
 		if not surveyor and outfit_id == "track jacket":
 			# Let the forward hand follow a shallow outward arc rather
 			# than swinging in one vertical plane. Ease in after it
 			# passes the hip so the trailing sleeve and rest pose stay put.
-			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			var home := _shoulder_home_angles[side]
 			var forward_swing := smoothstep(0.12, 0.82, -step) * smoothstep(0.48, 0.94, amount) if walking else 0.0
-			_shoulders[side].rotation.z = home.z + (-0.057 if side == 0 else 0.057) * forward_swing
+			shoulder_angles.z = home.z + (-0.057 if side == 0 else 0.057) * forward_swing
 		if not surveyor and variant % WALK_STYLES.size() == 2:
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
 			var outside := 0.081 * smoothstep(0.06, 0.82, -step) * amount if walking else 0.0
-			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
+			var home := _shoulder_home_angles[side]
 			# Start each sample at the authored yaw, including both handovers.
-			_shoulders[side].rotation.y = home.y
-			_shoulders[side].rotation.z = home.z + (-outside if side == 0 else outside)
+			shoulder_angles.y = home.y
+			shoulder_angles.z = home.z + (-outside if side == 0 else outside)
 		var flex := maxf(0.0, -step)
 		if walking and surveyor:
 			# A free elbow continues forward just after its shoulder
@@ -2038,6 +2043,7 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 				# exactly the same instant. Ease through the straight arm.
 				var delay := 0.29 if style == 2 else 0.20
 				flex = smoothstep(0.0, 1.0, -sin(phase + PI * side - delay))
+		_shoulders[side].rotation = shoulder_angles
 		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * visible_strength)
 
 
