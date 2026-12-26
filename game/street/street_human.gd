@@ -138,8 +138,8 @@ static var _iris_samples: Dictionary = {}
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
 const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V2"
 const EYE_BANK_RAW_SIZE := 216736
-const EYE_BANK_SIZE := 33946
-const EYE_BANK_SHA := "980aac30eca313f9dfc5839f146b3296d69c933ce2a268ea2726e11797e5710b"
+const EYE_BANK_SIZE := 33954
+const EYE_BANK_SHA := "727518ca43b2c455328382c62fa79096a4f9ed4d9cda1049cc9293588011c679"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
@@ -3618,7 +3618,7 @@ func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProb
 	return mesh
 
 
-func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> Array:
+func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSkinProbe, dock_lid_finish := true) -> Array:
 	# Profile follows the skin, with separate warm lower and shaded upper
 	# margins in the same surface. A pointed aperture avoids a white bar.
 	var radius_x: float = [0.0106, 0.0101, 0.0103, 0.0105, 0.0098, 0.0108][face_id]
@@ -3626,6 +3626,14 @@ func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSk
 	var colors: Array[Color] = [skin.lerp(Color("#bd8c76"), 0.40),
 		skin.lerp(Color("#e4d4b8"), 0.44), skin.lerp(Color("#e4d4b8"), 0.53),
 		skin.lerp(Color("#594941"), 0.58)]
+	if dock_lid_finish and face_id == 3:
+		# Depth at the dock worker's natural eye aperture: a warm lower rim,
+		# slightly brighter lower sclera and the upper lid's soft shade.
+		# No white bar, pupil enlargement or new facial geometry.
+		colors = [skin.lerp(Color("#ab7567"), 0.44),
+			skin.lerp(Color("#e7d9c4"), 0.66),
+			skin.lerp(Color("#d4c1ac"), 0.50),
+			skin.lerp(Color("#544139"), 0.68)]
 	var columns: Array[PackedVector3Array] = []
 	for column in 7:
 		var u := (float(column) - 3.0) / 3.0
