@@ -1645,19 +1645,28 @@ func _verify_sedan_front_bumper(body: MeshInstance3D) -> bool:
 	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
-	var return_tint := Color("#2c302d")
+	var lower_tint := Color("#1b2220")
+	var upper_tint := Color("#414841")
 	for side: float in [-1.0, 1.0]:
 		var return_bounds := AABB()
 		var hits := 0
+		var lower_hits := 0
+		var upper_hits := 0
 		for i in vertices.size():
 			var v := vertices[i]
 			if v.x * side < 0.75 or v.z > -1.80 or normals[i].x * side < 0.65:
 				continue
-			if not colors[i].is_equal_approx(return_tint):
+			# Keep the old wrapped-fender geometry witness, now with distinct
+			# lower and upper rubber tones at its four authored corners.
+			var lower := colors[i].is_equal_approx(lower_tint) and 				(is_equal_approx(v.y,-0.149) or is_equal_approx(v.y,-0.122))
+			var upper := colors[i].is_equal_approx(upper_tint) and 				(is_equal_approx(v.y,-0.055) or is_equal_approx(v.y,-0.061))
+			if not lower and not upper:
 				continue
+			lower_hits += int(lower)
+			upper_hits += int(upper)
 			return_bounds = AABB(v, Vector3.ZERO) if hits == 0 else return_bounds.expand(v)
 			hits += 1
-		if hits < 4 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
+		if hits < 4 or lower_hits < 2 or upper_hits < 2 or return_bounds.size.z < 0.09 or return_bounds.size.x < 0.07:
 			return _fail("The notchback bumper must turn back onto both front fenders")
 	print("GSA_OTA_SEDAN_WRAPPED_BUMPER_PASS")
 	return true
