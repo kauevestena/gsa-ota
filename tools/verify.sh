@@ -108,6 +108,11 @@ run original-van-rig.log "$godot" --headless --path "$root/game" --script res://
 grep -Fxq 'GSA_OTA_ORIGINAL_VAN_RIG_PASS 3 2 5 4' "$evidence/original-van-rig.log"
 run original-van-rig-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_van_rig_ui_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_VAN_RIG_UI_PASS 2' "$evidence/original-van-rig-ui.log"
+printf '%s  %s\n' '459564fa2c6dbef24f06c62df1078dfd1f5ba087bab64d8ccf26e6ceb03a10ac' "$root/game/science/original_pickup_rig.json" | sha256sum -c -
+run original-pickup-rig.log "$godot" --headless --path "$root/game" --script res://tests/original_pickup_rig_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_PICKUP_RIG_PASS 3 5 4' "$evidence/original-pickup-rig.log"
+run original-pickup-rig-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_pickup_rig_ui_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_PICKUP_RIG_UI_PASS 2' "$evidence/original-pickup-rig-ui.log"
 printf '%s  %s\n' '81beb0649d2cbab1284e5c3c70ac126e01cd868ca91ae23cd08c673c8d1e5d27' "$root/game/campaign/original_entry_platform_camera_rigs.json" | sha256sum -c -
 printf '%s  %s\n' '4a5cb5df573d2908d792fc2b25030b4947e83e99978ab3e206425fc420f27ef9' "$root/game/campaign/original_camera_rig_overlap_summary.json" | sha256sum -c -
 printf '%s  %s\n' '52f1d17fd0ff9fc612a1a51400a4a93c3fcca9c19ae43033659dd9e84cc74299' "$root/game/campaign/original_lidar_material_response.json" | sha256sum -c -
