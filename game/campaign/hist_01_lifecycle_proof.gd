@@ -68,8 +68,17 @@ static func open_root(root: DirAccess, variant: String) -> RefCounted:
 		return null
 	var path := root.get_current_dir().simplify_path().trim_suffix("/")
 	for location: String in ["user://", "res://"]:
-		var forbidden := ProjectSettings.globalize_path(location).simplify_path().trim_suffix("/")
-		if path == forbidden or path.begins_with(forbidden + "/"):
+		var physical := ProjectSettings.globalize_path(location)
+		# A mounted PCK has a virtual res:// with no physical directory.
+		# In that mode permit only a direct child of the OS temp directory,
+		# retaining the user:// exclusion and physical-directory/link checks.
+		if location == "res://" and physical.is_empty():
+			var temp := OS.get_temp_dir().simplify_path().trim_suffix("/")
+			if not temp.is_absolute_path() or path.get_base_dir() != temp:
+				return null
+			continue
+		var forbidden := physical.simplify_path().trim_suffix("/")
+		if forbidden.is_empty() or path == forbidden or path.begins_with(forbidden + "/"):
 			return null
 	if not path.is_absolute_path() or path.contains("://") or path.get_file().is_empty() or path.get_file().ends_with(":"):
 		return null
@@ -197,6 +206,36 @@ func lookup_assigned(body: PackedByteArray) -> Dictionary:
 	return {"outcome": "missing"} if state.matched.is_empty() else {"outcome": "found", "registration": state.matched}
 
 
+## Read-only verified frontier for a future Office consumer of the disposable
+## proof. Listing grants no custody or settlement authority; the exact
+## revision and generation must still match for a subsequent read.
+func list_current_assigned() -> Dictionary:
+	var state := _replay("", PackedByteArray(), "", true)
+	if state.outcome != "ok":
+		return state
+	if state.state not in ["active", "suspended"]:
+		return {"outcome": "not_current"}
+	return {"outcome": "ok", "revision": state.revision, "assignment_id": state.assignment_id,
+		"state": state.state, "registrations": state.catalog}
+
+
+func read_current_assigned(expected_revision: int, id: String, batch_id: String) -> Dictionary:
+	if expected_revision < 1 or not _opaque_id(id) or batch_id.length() != 64:
+		return {"outcome": "missing"}
+	for digit in batch_id:
+		if not digit in "0123456789abcdef":
+			return {"outcome": "missing"}
+	var state := _replay("", PackedByteArray(), batch_id, false)
+	if state.outcome != "ok":
+		return state
+	if state.state not in ["active", "suspended"] or state.revision != expected_revision or state.assignment_id != id:
+		return {"outcome": "stale"}
+	if state.selected.is_empty():
+		return {"outcome": "missing"}
+	return {"outcome": "found", "revision": state.revision,
+		"registration": state.selected.registration, "body": state.selected.body}
+
+
 func _append(revision: int, operation: String, id: String, fixture := "", assigned := {}, expected_head := "") -> Dictionary:
 	var current := _replay()
 	if current.outcome != "ok":
@@ -281,7 +320,7 @@ func _append(revision: int, operation: String, id: String, fixture := "", assign
 	return result
 
 
-func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
+func _replay(owned_tail := "", lookup := PackedByteArray(), selected_digest := "", catalog_requested := false) -> Dictionary:
 	var parent := DirAccess.open(_root.get_base_dir())
 	if parent == null or parent.is_link(_root.get_file()):
 		return {"outcome": "invalid"}
@@ -313,7 +352,7 @@ func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
 	var state := {
 		"outcome": "ok", "revision": 0, "state": "available", "variant": _variant,
 		"assignment_id": "", "receipt": {}, "used": {}, "head": "",
-		"assigned_count": 0, "seen_assigned": {}, "matched": {},
+		"assigned_count": 0, "seen_assigned": {}, "matched": {}, "catalog": [], "selected": {},
 	}
 	for i in names.size():
 		var name := names[i]
@@ -337,6 +376,10 @@ func _replay(owned_tail := "", lookup := PackedByteArray()) -> Dictionary:
 				return {"outcome": "invalid"}
 			if record.body == lookup:
 				state.matched = _registration(record, state)
+			if catalog_requested:
+				state.catalog.append(_registration(record, state))
+			if not selected_digest.is_empty() and record.digest == selected_digest:
+				state.selected = {"registration": _registration(record, state), "body": record.body}
 			continue
 		if files != PackedStringArray([TERMINAL]):
 			return {"outcome": "invalid"}
@@ -387,6 +430,8 @@ func _apply(state: Dictionary, event: Dictionary, assigned := {}) -> bool:
 			state.receipt = {}
 			state.seen_assigned = {}
 			state.matched = {}
+			state.catalog = []
+			state.selected = {}
 		"protect_assigned":
 			if state.state != "active" or state.assigned_count >= MAX_ASSIGNED_EVENTS or assigned.is_empty() \
 					or event.get("payload_sha256") != assigned.digest or event.get("payload_size") != str(assigned.body.size()):
@@ -460,6 +505,8 @@ static func _snapshot(state: Dictionary) -> Dictionary:
 	result.erase("assigned_count")
 	result.erase("seen_assigned")
 	result.erase("matched")
+	result.erase("catalog")
+	result.erase("selected")
 	return result
 
 
