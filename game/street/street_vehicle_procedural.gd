@@ -661,6 +661,11 @@ func _wheel(side: float, axle: float, hatch: bool, delivery := false, sedan := f
 			# than a convex flat-shaded hub. Rim and tire profile are fixed.
 			center.x = side * 0.926
 			hub_normal = (outward - radial * (0.015 / (profiles[-1].y * cos((b - a) * 0.5)))).normalized()
+		elif sedan and _sedan_dished_hubs():
+			# The notchback/taxi has a shallower stamped steel dish than
+			# the utility wagon. Preserve the stock cap tint and rim.
+			center.x = side * 0.930
+			hub_normal = (outward - radial * (0.011 / (profiles[-1].y * cos((b - a) * 0.5)))).normalized()
 		_triangle(_circle(side, axle, profiles[-1], a), _circle(side, axle, profiles[-1], b), center,
 			rim, hub_normal, _rim_uv(a), _rim_uv(b), Glass.RIM_ORIGIN, cap)
 	var inner := _circle(side, axle, profiles[0], 0.0)
@@ -682,6 +687,10 @@ func _delivery_round_wheels() -> bool:
 
 
 func _delivery_dished_hubs() -> bool:
+	return false
+
+
+func _sedan_dished_hubs() -> bool:
 	return false
 
 
