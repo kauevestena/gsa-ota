@@ -862,7 +862,7 @@ run compact-sill-blend-framing.log "$godot" --headless --fixed-fps 60 --resoluti
   --script res://tests/compact_sill_blend_smoke.gd -- --census-only
 grep -Fq 'GSA_OTA_COMPACT_SILL_BLEND_SCOPE [9,9,' "$evidence/compact-sill-blend-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_SILL_BLEND_FRAMING_PASS 2' "$evidence/compact-sill-blend-framing.log"
-run compact-fuel-seam-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+run compact-fuel-seam-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_fuel_seam_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_SCOPE_PASS 16' "$evidence/compact-fuel-seam-framing.log"
 grep -Fxq 'GSA_OTA_COMPACT_FUEL_SEAM_FRAMING_PASS 2' "$evidence/compact-fuel-seam-framing.log"
