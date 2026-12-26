@@ -74,6 +74,12 @@ layout_mode = 2
 size_flags_horizontal = 0
 text = "Português"
 
+[node name="Glossary" type="Button" parent="Center/Content/Navigation"]
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+text = "Glossary (G)"
+
 [node name="DifferentialExamples" type="Button" parent="Center/Content/Navigation"]
 visible = false
 layout_mode = 2
