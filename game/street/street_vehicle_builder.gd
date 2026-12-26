@@ -9,6 +9,7 @@ var delivery_utility_mirrors := true
 var delivery_dished_hubs := true
 var sedan_dished_hubs := true
 var delivery_latch_finish := true
+var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
 
 
@@ -437,13 +438,22 @@ func _delivery_door_hinges(outer_sill: Vector3, inner_sill: Vector3, inner_top: 
 		var b := foot.lerp(foot_inner, inner_shift) + out * 0.010
 		var c := head.lerp(head_inner, inner_shift) + out * 0.010
 		var d := head.lerp(head_inner, outer_shift) + out * 0.010
-		_quad(a, b, c, d, Color("#404943"), out)
+		# Separate the sheltered mounting plate from the exposed steel pin.
+		# No change to either quad, its normal, the barn doors or lamps.
+		if delivery_hinge_finish:
+			_tinted_quad([a, b, c, d], PackedColorArray([Color("#303833"), Color("#39423a"),
+				Color("#697063"), Color("#555f51")]), out)
+		else:
+			_quad(a, b, c, d, Color("#404943"), out)
 		var crown := out * 0.006
-		_tinted_quad([a.lerp(b, 0.16).lerp(d.lerp(c, 0.16), 0.42) + crown,
+		var pin: Array[Vector3] = [a.lerp(b, 0.16).lerp(d.lerp(c, 0.16), 0.42) + crown,
 			a.lerp(b, 0.82).lerp(d.lerp(c, 0.82), 0.42) + crown,
 			d.lerp(c, 0.82).lerp(a.lerp(b, 0.82), 0.12) + crown,
-			d.lerp(c, 0.16).lerp(a.lerp(b, 0.16), 0.12) + crown],
-			PackedColorArray([Color("#535c54"), Color("#535c54"), Color("#8a8b76"), Color("#8a8b76")]), out)
+			d.lerp(c, 0.16).lerp(a.lerp(b, 0.16), 0.12) + crown]
+		var finish := PackedColorArray([Color("#626c61"), Color("#5c655c"),
+			Color("#b1b29b"), Color("#9ba18a")]) if delivery_hinge_finish else \
+			PackedColorArray([Color("#535c54"), Color("#535c54"), Color("#8a8b76"), Color("#8a8b76")])
+		_tinted_quad(pin, finish, out)
 
 
 func _front_wiper_strip(from: Vector2, to: Vector2, width: float,
