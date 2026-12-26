@@ -266,6 +266,9 @@ func _ready() -> void:
 		cloth.albedo_color = Color.WHITE
 		cloth.albedo_texture = Wardrobe.coat_sleeve_texture(cloth_tone)
 		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif not surveyor and top_style == 1:
+		cloth.vertex_color_use_as_albedo = true
+		cloth.vertex_color_is_srgb = true
 	elif not surveyor and top_style == 4:
 		cloth.albedo_color = Color.WHITE
 		cloth.albedo_texture = Wardrobe.quilt_sleeve_texture(cloth_tone)
@@ -461,7 +464,12 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		if samples.is_empty():
 			samples = _sleeve_arrays(short, rolled, track, track and side < 0.0)
 		_keep_arm_samples(_sleeve_samples, sleeve_key, samples)
-	var sleeve := _sampled_cloth_form(shoulder, cloth, _sleeve_samples[sleeve_key])
+	var sleeve_arrays: Array = _sleeve_samples[sleeve_key]
+	if not surveyor and outfit_id == "crossbody commuter":
+		if _commuter_sleeve_cache.is_empty():
+			_commuter_sleeve_cache = _commuter_sleeve_pigment(sleeve_arrays)
+		sleeve_arrays = _commuter_sleeve_cache
+	var sleeve := _sampled_cloth_form(shoulder, cloth, sleeve_arrays)
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	var skin_key := [short, rolled, side]
 	if not _forearm_samples.has(skin_key):
@@ -482,6 +490,26 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var skin_mesh := _sampled_cloth_form(shoulder, skin_material, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+# The commuter's light shell gathers near the elbow and ends at a
+# ribbed cuff. Paint only the old sleeve vertices, not its skinned contour.
+static var _commuter_sleeve_cache: Array = []
+static func _commuter_sleeve_pigment(stock: Array) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var y := vertices[i].y
+		var cuff := smoothstep(0.393, 0.448, -y)
+		var fold := (1.0 - smoothstep(0.015, 0.066, absf(y + 0.291))) * smoothstep(-0.20, 0.70, normals[i].z)
+		var color := Color.WHITE.lerp(Color("#a8aaa2"), cuff * 0.68)
+		color = color.lerp(Color("#c8cac5"), fold * 0.53)
+		colors[i] = color
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
 
 
 # The dock worker has worn, fingerless canvas grips. Only diffuse pigment
