@@ -1282,6 +1282,9 @@ fi
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 
+run yield-target-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/yield_target_exact_smoke.gd
+grep -Fxq 'GSA_OTA_YIELD_TARGET_EXACT_PASS 1920 726 86' "$evidence/yield-target-exact.log"
+
 run street-ray-reuse.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_ray_reuse_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_EXACT_PASS 340 40 289 120' "$evidence/street-ray-reuse.log"
 run camera-query-reuse.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/camera_query_reuse_smoke.gd
