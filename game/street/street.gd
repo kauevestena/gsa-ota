@@ -783,15 +783,34 @@ func _physics_process(delta: float) -> void:
 		_driving_label.text = driving_text
 
 
+# Physics queries are synchronous. Keep only the query descriptor on
+# this Street instance; each call still asks the current physics space.
+var _entry_ray: PhysicsRayQueryParameters3D
+var _entry_walker_rid := RID()
+var _entry_car_rid := RID()
+
 func _can_enter_car() -> bool:
 	if _walker.global_position.distance_squared_to(_car.global_position) >= 3.2 * 3.2:
 		return false
 	# Check reach at the door's height, ignoring only the player and target car.
 	# A parked vehicle or a wall in between should block the same prompt and key.
-	var reach := PhysicsRayQueryParameters3D.create(
-		_walker.global_position, _car.global_position + Vector3.UP * 0.26)
-	reach.exclude = [_walker.get_rid(), _car.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(reach).is_empty()
+	var from := _walker.global_position
+	var to := _car.global_position + Vector3.UP * 0.26
+	var walker_rid := _walker.get_rid()
+	var car_rid := _car.get_rid()
+	if _entry_ray == null:
+		_entry_ray = PhysicsRayQueryParameters3D.create(from, to)
+		_entry_walker_rid = walker_rid
+		_entry_car_rid = car_rid
+		_entry_ray.exclude = [walker_rid, car_rid]
+	else:
+		_entry_ray.from = from
+		_entry_ray.to = to
+	if _entry_walker_rid != walker_rid or _entry_car_rid != car_rid:
+		_entry_walker_rid = walker_rid
+		_entry_car_rid = car_rid
+		_entry_ray.exclude = [walker_rid, car_rid]
+	return get_world_3d().direct_space_state.intersect_ray(_entry_ray).is_empty()
 
 
 # The survey's optional font worker uses this to retire abandoned attempts.

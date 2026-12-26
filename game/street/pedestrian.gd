@@ -44,6 +44,8 @@ var skin := Color("#a97e61")
 var variant := 0
 var attention_target: CharacterBody3D
 
+var _glance_ray: PhysicsRayQueryParameters3D
+var _glance_target_rid := RID()
 var _glance_time := 0.0
 var _glance_yaw := 0.0
 var _glance_chest := 0.0
@@ -349,9 +351,7 @@ func _physics_process(delta: float) -> void:
 	var held := _yield_mark >= 0.0 and _yield_rate < 0.005
 	var visible := false
 	if nearby and (not _noticed or _glance_time > 0.0 or (held and (not _ack_spent or _ack_time >= 0.0))):
-		var ray := PhysicsRayQueryParameters3D.create(eye, target_eye)
-		ray.exclude = [attention_target.get_rid()]
-		visible = get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		visible = _attention_ray_clear(eye, target_eye, attention_target.get_rid())
 	if not nearby:
 		_noticed = false
 	if not visible:
@@ -391,6 +391,22 @@ func _physics_process(delta: float) -> void:
 	_avatar.look_sideways(_display_gaze_yaw() - _avatar.applied_glance_chest,
 		clampf(_eye_yaw + _turn_eye_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT), _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+# Reuse only a private query descriptor, never its result. The current
+# endpoints and excluded visitor RID remain authoritative on every query.
+func _attention_ray_clear(eye: Vector3, target_eye: Vector3, target_rid: RID) -> bool:
+	if _glance_ray == null:
+		_glance_ray = PhysicsRayQueryParameters3D.create(eye, target_eye)
+		_glance_target_rid = target_rid
+		_glance_ray.exclude = [target_rid]
+	else:
+		_glance_ray.from = eye
+		_glance_ray.to = target_eye
+	if _glance_target_rid != target_rid:
+		_glance_target_rid = target_rid
+		_glance_ray.exclude = [target_rid]
+	return get_world_3d().direct_space_state.intersect_ray(_glance_ray).is_empty()
 
 
 func _display_gaze_yaw() -> float:
