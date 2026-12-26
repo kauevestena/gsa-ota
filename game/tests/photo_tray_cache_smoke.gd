@@ -189,6 +189,38 @@ func _run() -> void:
 	if not desk._tray_thumbs.is_empty() or not desk._mask_thumb.is_empty():
 		_fail("Closing the masked tray must release both derived caches.")
 		return
+	# New four-duplicate fixture: one actual mask, three raw neighbors.
+	# The protected SHA and selected IDs still bind only the masked capture.
+	var identical: Array = []
+	for i in 4:
+		var entry: Dictionary = rows[0].duplicate(true)
+		entry.metadata.capture_id = "repeat-%d" % i
+		identical.append(entry)
+	desk._records = identical
+	desk._digest = "synthetic-repeat-page"
+	desk._mask_draft = {"copy": desk._digest, "capture_id": identical[0].metadata.capture_id,
+		"raw_sha": identical[0].metadata.png_sha256, "selected_ids": desk.selected_photo_ids(),
+		"bounds": Rect2i(25,20,34,30)}
+	desk._open_input_tray()
+	if not _exact_page(desk, identical, desk._mask_draft.bounds) or desk._tray_thumbs.size()!=3:
+		return _fail("A masked retake page must preserve every raw neighbor")
+	if OS.get_processor_count() >= 2 and not OS.has_feature("web"):
+		desk._tray_thumbs.clear()
+		desk._mask_thumb.clear()
+		var checks: Dictionary = {}
+		var shared: Dictionary = desk._prepare_tray_page(0, checks)
+		if not shared.has_all([0,1,2,3]) or shared[0]==null or shared[1]==null 				or shared[0]==shared[1] or shared[1]!=shared[2] or shared[2]!=shared[3] 				or checks.get(0)!=true:
+			return _fail("Only equal PNG+effective mask may share the private decode")
+		var unmasked: Image=Image.new()
+		if unmasked.load_png_from_buffer(identical[1].png)!=OK:
+			return _fail("Synthetic retake PNG could not be decoded")
+		var masked: Image=MASK.masked_copy(unmasked, desk._mask_draft.bounds)
+		unmasked.resize(320,180,Image.INTERPOLATE_BILINEAR)
+		masked.resize(320,180,Image.INTERPOLATE_BILINEAR)
+		if shared[0].get_data()!=masked.get_data() or shared[1].get_data()!=unmasked.get_data():
+			return _fail("Shared private decode changed exact masked/raw pixels")
+	_send(desk,KEY_K)
+	print("GSA_OTA_MASKED_TRAY_RETAKE_DECODE_PASS 4")
 	print("GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
