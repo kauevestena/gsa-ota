@@ -96,6 +96,8 @@ The **São Datum News** page presents the three original [São Datum News bullet
 
 In **Story → Read Geopédia**, click **Glossary (G)** or press G to read the [original 31 bilingual terminology entries](https://github.com/kauevestena/gsa-spec/blob/417a876f4224809d1b6415c5a541221f485927ae/fixtures/original-bilingual-glossary/0.1.0/glossary.csv). Navigate Previous/Next, switch language, and return to the current topic. The original Portuguese usage notes remain labelled in English. This is read-only terminology, not article unlocks or a new scientific gate.
 
+The reusable [original territory score model](https://github.com/kauevestena/gsa-spec/blob/0e3e7653825d908e499fe9e9bad83d1b790ae6ea/fixtures/original-territory-score/0.1.0/trace.json) now exists as a detached Godot service. It matches all 17 semantic timing samples and validates invalid inputs without changing state. It is not connected to live territory placement, encounters or mission credit.
+
 In **Story → Read Geopédia**, choose **Previous** from the first page for the [original city LiDAR preview diagnostic](https://github.com/kauevestena/gsa-spec/blob/cd0e28f260317f8e15251ac35e2f8927906320d6/specs/original-lidar-preview-diagnostic.md). It separates scheduled primary rays from retained display points in English and Portuguese. No scanner runs, and no survey or save state changes.
 
 In Geopédia, cycle to page 16 to read the [original historical survey marks article](https://github.com/kauevestena/gsa-spec/blob/108dfc07cf90380d946938ae8b6670bd6fa4e185/specs/geopedia-survey-reference.md#survey-marks-and-historical-geodesy--marcos-e-geodésia-histórica). It distinguishes the catalogue from a mark’s physical position, without recording an occupation or validating control.
