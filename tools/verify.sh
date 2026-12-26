@@ -662,6 +662,9 @@ grep -Fxq 'GSA_OTA_MATTE_KNIT_FRAMING_PASS 2' "$evidence/matte-knit-scope.log"
 run dock-jaw-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_jaw_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_JAW_SCOPE_PASS 36' "$evidence/dock-jaw-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_JAW_FRAMING_PASS 2' "$evidence/dock-jaw-scope.log"
+run dock-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_midface_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DOCK_MIDFACE_SCOPE_PASS 28' "$evidence/dock-midface-scope.log"
+grep -Fxq 'GSA_OTA_DOCK_MIDFACE_FRAMING_PASS 2' "$evidence/dock-midface-scope.log"
 run dock-lid-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/dock_lid_shading_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_DOCK_LID_SHADE_SCOPE_PASS 52' "$evidence/dock-lid-scope.log"
 grep -Fxq 'GSA_OTA_DOCK_LID_SHADE_FRAMING_PASS 2' "$evidence/dock-lid-scope.log"
