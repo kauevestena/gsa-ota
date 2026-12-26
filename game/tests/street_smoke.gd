@@ -1564,10 +1564,22 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 	var points: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = rows[Mesh.ARRAY_COLOR]
 	var indices: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
-	var bright := model.skin.lerp(Color("#e4d4b8"), 0.44).r - 0.005
+	# The central ribbon uses two sclera pigments, not an arbitrary
+	# minimum brightness. The fitted dock lid has a different upper shade.
+	var lower := model.skin.lerp(Color("#e4d4b8"), 0.44)
+	var upper := model.skin.lerp(Color("#e4d4b8"), 0.53)
+	if model.face_id == 3:
+		lower = model.skin.lerp(Color("#e7d9c4"), 0.66)
+		upper = model.skin.lerp(Color("#d4c1ac"), 0.50)
 	var whites := PackedVector2Array()
 	for i in range(0, indices.size(), 3):
-		if colors[indices[i]].r < bright or colors[indices[i + 1]].r < bright or colors[indices[i + 2]].r < bright:
+		var is_sclera := true
+		for j in 3:
+			var color := colors[indices[i + j]]
+			if not _eye_pigment_matches(color, lower) and not _eye_pigment_matches(color, upper):
+				is_sclera = false
+				break
+		if not is_sclera:
 			continue
 		for j in 3:
 			var p := points[indices[i + j]]
@@ -1591,6 +1603,13 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 		if rim_depth == 0.0 or rim_depth - vertex.z < 0.00025 or rim_depth - vertex.z > 0.00055:
 			return _fail("An iris facet intersected the painted eye opening")
 	return true
+
+
+# ArrayMesh stores vertex color with 8-bit channel quantization.
+func _eye_pigment_matches(color: Color, expected: Color) -> bool:
+	const QUANTIZATION := 1.0 / 255.0 + 0.000001
+	return maxf(maxf(absf(color.r - expected.r), absf(color.g - expected.g)),
+		maxf(absf(color.b - expected.b), absf(color.a - expected.a))) <= QUANTIZATION
 
 
 func _triangle_contains(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:

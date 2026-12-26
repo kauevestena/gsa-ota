@@ -563,7 +563,9 @@ run eye-bank-smoke.log "$godot" --headless --path "$root/game" --script res://te
 grep -Fxq 'EYE_BANK_EXACT lids=12 irises=60 fallback=false' "$evidence/eye-bank-smoke.log"
 grep -Fxq 'GSA_OTA_EYE_IRIS_APERTURE_PASS 60' "$evidence/eye-bank-smoke.log"
 run eye-bank-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/eye_bank_motion.gd
-grep -Fxq 'EYE_MOTION 6ff56db3721fa7776b8587cf067b3e4d83c3df35552f59ce2a3a09b21323c649' "$evidence/eye-bank-motion.log"
+# Full motion digest includes the dock lid vertex colors; the dedicated lid scope
+# independently preserves all non-color arrays and all 60 iris poses.
+grep -Fxq 'EYE_MOTION 24ea3a20828ae0ddcb26243ab81c66bb045d0eb21ddb936e401a9cca3f5d0667' "$evidence/eye-bank-motion.log"
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/eye-bank.log" "$evidence/eye-bank-smoke.log" "$evidence/eye-bank-motion.log"; then
   exit 1
 fi
