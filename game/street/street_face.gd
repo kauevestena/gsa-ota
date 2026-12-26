@@ -19,8 +19,8 @@ const PAINTER_PATH := "res://street/street_face_painter.gd"
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22767
-const FACE_BANK_SHA256 := "d7282b0e8d9562796d433c3fd3f7b573d8ddac15b10840b3613fb0b26f9eec18"
+const FACE_BANK_PACKED_SIZE := 22775
+const FACE_BANK_SHA256 := "7a3c97be99217d56f44842fac044f0355c8243d1e7b87791bbe014d8d63108c2"
 static var _painter: Script
 static var _bank_checked := false
 static var _bank: Array = []
@@ -127,11 +127,11 @@ static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
 
 
 static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true) -> Array:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true) -> Array:
 	if _painter == null:
 		_painter = load(PAINTER_PATH)
 	return _painter._painted_shell(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface,
-		older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face)
+		older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face)
 
 
 static func horizontal_bands(triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:
