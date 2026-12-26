@@ -26,6 +26,26 @@ var _profile_last_us := 0
 var _profile_warmup := 6
 var _profile_frames: Dictionary = {}
 var _profile_input_us: Dictionary = {}
+# Cold scene transition and first rendered Street frame are separate
+# from the key tap that may overlap them.
+var _profile_entry_start_us := 0
+var _profile_scene_ready_us := 0
+var _profile_first_street_draw_us := 0
+var _profile_entry_tap_start_us := 0
+var _profile_entry_tap_finish_us := 0
+var _profile_car: SurveyCar
+var _profile_board_start_tick := -1
+var _profile_occupied_seen_us := 0
+var _profile_occupied_tick := -1
+var _profile_occupied_draw_us := 0
+# Adjacent draw intervals are retained across phase boundaries only for
+# the cold witness; the existing steady histograms remain unchanged.
+var _profile_adjacent_draw_us := 0
+var _profile_route_max_us := 0
+var _profile_cold_remaining := 0
+var _profile_cold_drive: Array[Dictionary] = []
+
+
 const PROFILE_PHASE_WARMUP := 6
 var _glance_frames := OS.get_environment("GSA_OTA_CAPTURE_REVIEW_DIR")
 
@@ -40,12 +60,17 @@ func _run() -> void:
 			or not FileAccess.file_exists(test_root.path_join(".ota-depot-test-marker")):
 		_fail("Use the verifier to run this route with isolated saves")
 		return
+	if "--profile-meter-self-test" in OS.get_cmdline_user_args():
+		_profile_meter_self_test()
+		return
 	_review_route = "--review-route" in OS.get_cmdline_user_args()
 	_native_profile = "--native-profile" in OS.get_cmdline_user_args()
 	if _native_profile:
 		if _review_route or "--resume-only" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
 			return _fail("Native profile requires an ordinary rendered fresh-save route")
 		RenderingServer.frame_post_draw.connect(_profile_draw)
+		scene_changed.connect(_profile_scene_change)
+		physics_frame.connect(_profile_physics)
 
 	change_scene_to_file("res://Title.tscn")
 	await scene_changed
@@ -151,6 +176,8 @@ func _run() -> void:
 		print("Smallest stopped vehicle-to-curb clearance: %.3f m." % _min_curb_gap_m)
 		if _native_profile:
 			RenderingServer.frame_post_draw.disconnect(_profile_draw)
+			scene_changed.disconnect(_profile_scene_change)
+			physics_frame.disconnect(_profile_physics)
 			if not _print_profile():
 				return _fail("Incomplete native route profile")
 			change_scene_to_file("res://Title.tscn")
@@ -181,6 +208,7 @@ func _enter_car() -> SurveyCar:
 			_fail("Native profile requires default keyboard focus")
 			return null
 		await _hold(30) # warm the title while keeping a cold Street entry
+		_profile_entry_start_us = Time.get_ticks_usec()
 		_key(KEY_ENTER, true)
 		await process_frame
 		_key(KEY_ENTER, false)
@@ -289,12 +317,17 @@ func _tap(key: Key) -> void:
 	if _native_profile:
 		_profile_set_phase("input")
 		started = Time.get_ticks_usec()
+		if key == KEY_E:
+			_profile_entry_tap_start_us = started
+			_profile_board_start_tick = Engine.get_physics_frames()
 	_key(key, true)
 	for frame in range(3):
 		await physics_frame
 	_key(key, false)
 	await process_frame
 	if _native_profile:
+		if key == KEY_E:
+			_profile_entry_tap_finish_us = Time.get_ticks_usec()
 		var list: Array = _profile_input_us.get(OS.get_keycode_string(key), [])
 		list.append(Time.get_ticks_usec() - started)
 		_profile_input_us[OS.get_keycode_string(key)] = list
@@ -335,10 +368,72 @@ func _profile_set_phase(value: String) -> void:
 	_profile_phase = value
 	_profile_last_us = 0
 	_profile_warmup = PROFILE_PHASE_WARMUP if value == "drive" else 0
+	_profile_cold_remaining = _profile_warmup
+	if value == "drive":
+		_profile_cold_drive.append({"count":0,"max_us":0})
+
+
+func _profile_scene_change() -> void:
+	if _profile_entry_start_us > 0 and _profile_scene_ready_us == 0 and current_scene != null \
+			and current_scene.scene_file_path == "res://street/street.tscn":
+		_profile_scene_ready_us = Time.get_ticks_usec()
+		_profile_car = current_scene.get_node_or_null("SurveyCar") as SurveyCar
+
+
+func _profile_observe_occupied(now: int) -> bool:
+	if _profile_entry_tap_start_us == 0 or not is_instance_valid(_profile_car) or not _profile_car.occupied:
+		return false
+	if _profile_occupied_seen_us == 0:
+		_profile_occupied_seen_us = now
+		_profile_occupied_tick = Engine.get_physics_frames()
+	return true
+
+
+func _profile_physics() -> void:
+	_profile_observe_occupied(Time.get_ticks_usec())
+
+
+# Preserve the first six adjacent intervals per drive segment even
+# when the first one crosses a phase boundary. This does not feed the
+# existing warm-phase list or change the route.
+func _profile_meter_self_test() -> void:
+	_profile_set_phase("input")
+	_profile_cold_draw(1000)
+	_profile_set_phase("drive")
+	# Known 140 ms interval crosses the phase reset; then five 28 ms
+	# intervals and one out-of-window interval. None should enter the
+	# steady histogram through this cold-only instrumentation.
+	_profile_cold_draw(141000)
+	for frame in range(1, 7):
+		_profile_cold_draw(141000 + frame * 28000)
+	if _profile_cold_drive != [{"count":6,"max_us":140000}] \
+			or _profile_cold_remaining != 0 or _profile_route_max_us != 140000 \
+			or not _profile_frames.is_empty():
+		return _fail("Cold interval meter lost a phase-crossing hitch")
+	print("GSA_OTA_PROFILE_COLD_INTERVAL_WITNESS_PASS")
+	quit()
+
+
+func _profile_cold_draw(now: int) -> void:
+	if _profile_adjacent_draw_us > 0:
+		var interval := now - _profile_adjacent_draw_us
+		_profile_route_max_us = maxi(_profile_route_max_us, interval)
+		if _profile_cold_remaining > 0 and not _profile_cold_drive.is_empty():
+			var last: Dictionary = _profile_cold_drive.back()
+			last["count"] += 1
+			last["max_us"] = maxi(last["max_us"], interval)
+			_profile_cold_remaining -= 1
+	_profile_adjacent_draw_us = now
 
 
 func _profile_draw() -> void:
 	var now := Time.get_ticks_usec()
+	_profile_cold_draw(now)
+	if _profile_observe_occupied(now) and _profile_occupied_draw_us == 0:
+		_profile_occupied_draw_us = now
+	if _profile_entry_start_us > 0 and _profile_first_street_draw_us == 0 and current_scene != null \
+			and current_scene.scene_file_path == "res://street/street.tscn":
+		_profile_first_street_draw_us = now
 	if _profile_last_us != 0 and _profile_warmup > 0:
 		_profile_warmup -= 1
 	elif _profile_last_us != 0:
@@ -354,6 +449,36 @@ func _print_profile() -> bool:
 	var drive: Array = _profile_frames.get("drive", [])
 	if drive.size() < 100:
 		return false
+	if _profile_entry_start_us <= 0 or _profile_scene_ready_us < _profile_entry_start_us \
+			or _profile_first_street_draw_us < _profile_scene_ready_us \
+			or _profile_entry_tap_start_us < _profile_scene_ready_us \
+			or _profile_entry_tap_finish_us < _profile_entry_tap_start_us \
+			or _profile_occupied_seen_us < _profile_entry_tap_start_us \
+			or _profile_occupied_draw_us < _profile_occupied_seen_us \
+			or _profile_board_start_tick < 0 or _profile_occupied_tick < _profile_board_start_tick \
+			or _profile_cold_drive.is_empty() or _profile_route_max_us <= 0:
+		return false
+	var entry := {
+		"enter_to_scene_ready_us": _profile_scene_ready_us - _profile_entry_start_us,
+		"enter_to_first_street_draw_us": _profile_first_street_draw_us - _profile_entry_start_us,
+		"scene_ready_to_first_draw_us": _profile_first_street_draw_us - _profile_scene_ready_us,
+		"key_e_start_after_enter_us": _profile_entry_tap_start_us - _profile_entry_start_us,
+		"key_e_end_after_enter_us": _profile_entry_tap_finish_us - _profile_entry_start_us,
+		"key_e_to_first_observed_occupied_us": _profile_occupied_seen_us - _profile_entry_tap_start_us,
+		"key_e_to_first_occupied_draw_us": _profile_occupied_draw_us - _profile_entry_tap_start_us,
+		"boarding_simulated_physics_ticks": _profile_occupied_tick - _profile_board_start_tick,
+		"first_draw_during_key_e_tap": _profile_first_street_draw_us >= _profile_entry_tap_start_us \
+			and _profile_first_street_draw_us <= _profile_entry_tap_finish_us,
+	}
+	var cold_max := 0
+	var cold_count := 0
+	for segment in _profile_cold_drive:
+		if segment["count"] < 0 or segment["count"] > PROFILE_PHASE_WARMUP:
+			return false
+		cold_count += segment["count"]
+		cold_max = maxi(cold_max, segment["max_us"])
+	if cold_count <= 0 or cold_max <= 0:
+		return false
 	var summary := {}
 	for phase in _profile_frames:
 		var list: Array = _profile_frames[phase].duplicate()
@@ -362,7 +487,9 @@ func _print_profile() -> bool:
 			return false
 		var median := (float(list[(list.size()-1)/2]) + float(list[list.size()/2])) * 0.5
 		summary[phase] = {"count":list.size(),"median_us":median,"p95_us":list[ceili(0.95*list.size())-1]}
-	print("GSA_OTA_NATIVE_ROUTE_PROFILE ",JSON.stringify({"frames":summary,"input_us":_profile_input_us,
+	print("GSA_OTA_NATIVE_ROUTE_PROFILE ",JSON.stringify({"frames":summary,"input_us":_profile_input_us,"cold_entry":entry,
+		"first_six_drive_intervals":{"segments":_profile_cold_drive,"count":cold_count,"max_us":cold_max},
+		"adjacent_route_max_us":_profile_route_max_us,
 		"distance_m":_distance_m,"curb_m":_min_curb_gap_m,"viewport":[root.size.x,root.size.y],
 		"renderer":RenderingServer.get_current_rendering_method(),"video_adapter":RenderingServer.get_video_adapter_name(),
 		"drive_segment_warmup_intervals":PROFILE_PHASE_WARMUP,"simulated_fps":60,

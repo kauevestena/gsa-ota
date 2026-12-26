@@ -1479,6 +1479,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/native-depot-profile.log; then
             exit 1
           fi
+          grep -Fxq GSA_OTA_PROFILE_COLD_INTERVAL_WITNESS_PASS evidence/native-depot-profile.log
           grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED evidence/native-depot-profile.log
           grep -Fxq GSA_OTA_DRIVER_FIXED_LOWER_RIG_PASS evidence/native-depot-profile.log
           python3 - <<'PYPROFILE'
@@ -1490,6 +1491,17 @@ jobs:
           assert profile["viewport"] == [960, 540] and profile["distance_m"] >= 40
           assert profile["renderer"] == "gl_compatibility"
           assert all(k in profile["input_us"] for k in ["E", "F", "C", "Q", "Enter"])
+          cold = profile["cold_entry"]
+          assert 0 < cold["enter_to_scene_ready_us"] <= cold["enter_to_first_street_draw_us"]
+          assert cold["scene_ready_to_first_draw_us"] == cold["enter_to_first_street_draw_us"] - cold["enter_to_scene_ready_us"]
+          assert cold["enter_to_scene_ready_us"] <= cold["key_e_start_after_enter_us"] <= cold["key_e_end_after_enter_us"]
+          assert cold["first_draw_during_key_e_tap"] == (cold["key_e_start_after_enter_us"] <= cold["enter_to_first_street_draw_us"] <= cold["key_e_end_after_enter_us"])
+          assert 0 < cold["key_e_to_first_observed_occupied_us"] <= cold["key_e_to_first_occupied_draw_us"]
+          assert cold["boarding_simulated_physics_ticks"] > 0
+          first = profile["first_six_drive_intervals"]
+          assert first["segments"] and 0 < first["count"] == sum(row["count"] for row in first["segments"])
+          assert all(0 <= row["count"] <= 6 and ((row["max_us"] > 0) == (row["count"] > 0)) for row in first["segments"])
+          assert 0 < first["max_us"] == max(row["max_us"] for row in first["segments"]) <= profile["adjacent_route_max_us"]
           print("GSA_OTA_NATIVE_ROUTE_PROFILE_PASS")
           PYPROFILE
       - name: Preserve conformance evidence
