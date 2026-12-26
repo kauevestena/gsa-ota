@@ -1270,6 +1270,11 @@ run work-coat-fold-framing.log "$godot" --headless --fixed-fps 60 --resolution 9
   --script res://tests/work_coat_blade_fold_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_ATLAS_PASS 572' "$evidence/work-coat-fold-framing.log"
 grep -Fxq 'GSA_OTA_WORK_COAT_BLADE_FOLD_FRAMING_PASS 2' "$evidence/work-coat-fold-framing.log"
+run work-coat-hem-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
+  --script res://tests/work_coat_hem_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_WORK_COAT_HEM_SCOPE_PASS 15' "$evidence/work-coat-hem-framing.log"
+grep -Fxq 'GSA_OTA_WORK_COAT_HEM_OTHER_TORSOS_PASS 5' "$evidence/work-coat-hem-framing.log"
+grep -Fxq 'GSA_OTA_WORK_COAT_HEM_FRAMING_PASS 2' "$evidence/work-coat-hem-framing.log"
 run track-back-drape-framing.log "$godot" --headless --audio-driver Dummy --resolution 960x540 --fixed-fps 60 --path "$root/game" \
   --script res://tests/track_back_drape_smoke.gd -- --framing-only
 grep -Fxq 'GSA_OTA_TRACK_BACK_DRAPE_ATLAS_PASS 468' "$evidence/track-back-drape-framing.log"
