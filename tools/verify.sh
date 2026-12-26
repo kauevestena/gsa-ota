@@ -762,7 +762,7 @@ run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
 grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_GENERATED 2' "$evidence/parked-geometry-bank.log"
 cmp "$root/game/street/parked_pickup_samples.zst" "$runtime/parked_pickup_samples.zst"
 cmp "$root/game/street/parked_panelvan_samples.zst" "$runtime/parked_panelvan_samples.zst"
-run parked-geometry-bank-smoke.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_geometry_bank_smoke.gd
+run parked-geometry-bank-smoke.log timeout 45s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_geometry_bank_smoke.gd
 grep -Fxq 'GSA_OTA_PARKED_GEOMETRY_BANK_EXACT_PASS 2' "$evidence/parked-geometry-bank-smoke.log"
 run compact-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
   --script res://tests/compact_wheel_silhouette_smoke.gd -- --census-only

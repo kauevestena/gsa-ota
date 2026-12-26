@@ -1,0 +1,242 @@
+extends SceneTree
+## Native real-time A/B: the world is static at a parked cart. Count actual
+## rendered frames and Linux process CPU ticks; prove input and shutter
+## correctness while waking from the idle lease.
+const RECON := "res://campaign/hist_01_recon.tscn"
+const BRIEFING := "res://campaign/story_briefing.tscn"
+const TITLE := "res://Title.tscn"
+const Route := preload("res://campaign/hist_01_frontages.gd")
+const SAMPLE_MSEC := 1200
+var _prior_sleep := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	if DisplayServer.get_name().to_lower() != "x11" or "--fixed-fps" in OS.get_cmdline_args():
+		_fail("Real-time X11 Compatibility renderer required")
+		return
+	if OS.low_processor_usage_mode:
+		_fail("Test requires default power mode")
+		return
+	_prior_sleep = OS.low_processor_usage_mode_sleep_usec
+	var baseline: Array[Dictionary] = []
+	var candidate: Array[Dictionary] = []
+	var png: PackedByteArray
+	var pose: Dictionary
+	var frame: PackedByteArray
+	for enabled in [false, true, true, false]:
+		var result := await _trial(enabled)
+		if result.is_empty():
+			_fail("Idle/input/photo/lifecycle witness failed")
+			return
+		if png.is_empty():
+			png = result.png
+			pose = result.pose
+			frame = result.frame
+		elif png != result.png or pose != result.pose or frame != result.frame:
+			_fail("Idle lease changed the visible parked frame or raw optical evidence")
+			return
+		print("RECON_WORLD_IDLE_PAIR ", enabled, " draws=", result.draws, " cpu_ticks=", result.cpu,
+			" elapsed_ms=", result.elapsed, " first_shutter_ms=", result.shutter_ms)
+		if enabled:
+			candidate.append(result)
+		else:
+			baseline.append(result)
+	# Same process, order reversed for the second pair. Require actual
+	# skipped rendering and substantial measured process CPU reduction,
+	# not just a true low-processor flag.
+	for i in 2:
+		var a: Dictionary = baseline[i]
+		var b: Dictionary = candidate[i]
+		if a.draws < 8 or a.cpu < 5 or b.draws > maxf(2, a.draws * 0.25) \
+				or b.cpu >= a.cpu * 0.80:
+			_fail("Idle render/CPU reduction was not established in both pairs")
+			return
+	# An inherited global low-power setting belongs to its caller.
+	OS.low_processor_usage_mode_sleep_usec = 7119
+	OS.low_processor_usage_mode = true
+	change_scene_to_file(RECON)
+	await scene_changed
+	var inherited := current_scene
+	await _wait_ms(500)
+	if inherited._world_idle_lease._owns or not OS.low_processor_usage_mode \
+			or OS.low_processor_usage_mode_sleep_usec != 7119:
+		_fail("Changed an inherited global low-power setting")
+		return
+	change_scene_to_file(TITLE)
+	await scene_changed
+	if not OS.low_processor_usage_mode or OS.low_processor_usage_mode_sleep_usec != 7119:
+		_fail("Exit altered an inherited global low-power setting")
+		return
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = _prior_sleep
+	print("GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4")
+	quit.call_deferred()
+
+
+func _trial(enabled: bool) -> Dictionary:
+	if change_scene_to_file(TITLE) != OK:
+		return _reject("title transition")
+	await scene_changed
+	for i in 3:
+		await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_scene(BRIEFING):
+		return _reject("briefing navigation")
+	await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_scene(RECON):
+		return _reject("Recon navigation")
+	var scene := current_scene
+	if not scene._world_idle_enabled:
+		return _reject("native lease eligibility")
+	scene._world_idle_enabled = enabled
+	# Follow the normal keyboard route to the first frontage. Use the
+	# exact physics step and release before measuring the parked view.
+	var cart: Node3D = scene.get_node("Cart")
+	var first := Route.local_position(Route.FRONTAGES[0])
+	_key(KEY_D, true)
+	for i in 210:
+		if absf(cart.position.x - first.x) < 0.25:
+			break
+		await physics_frame
+	_key(KEY_D, false)
+	await physics_frame
+	if absf(cart.position.x - first.x) >= 0.25:
+		return _reject("first frontage approach")
+	await _wait_ms(600)
+	if OS.low_processor_usage_mode != enabled or scene._world_idle_lease._owns != enabled:
+		return _reject("parked power lease")
+	var before := _cpu_ticks()
+	var draws := Engine.get_frames_drawn()
+	var start := Time.get_ticks_msec()
+	await _wait_ms(SAMPLE_MSEC)
+	var elapsed := Time.get_ticks_msec() - start
+	var ticks := _cpu_ticks() - before
+	var drawn := Engine.get_frames_drawn() - draws
+	if before < 0 or ticks < 0 or elapsed < SAMPLE_MSEC:
+		return _reject("process CPU / elapsed sampling")
+	# Perform a direct readback only after the measured interval; it
+	# cannot turn the sampling interval into repeated forced redraws.
+	RenderingServer.force_draw(true, 0.0)
+	var visible_frame := root.get_texture().get_image()
+	if visible_frame == null or visible_frame.is_empty():
+		return _reject("parked framebuffer")
+	var visible_bytes := visible_frame.get_data()
+	var preview: Control = scene.get_node("HUD/PhotoPreview")
+	var parked := cart.position
+	var shutter_start := Time.get_ticks_msec()
+	await _tap(KEY_C)
+	if not await _wait_preview(preview):
+		return _reject("first shutter preview")
+	var shutter_ms := Time.get_ticks_msec() - shutter_start
+	if OS.low_processor_usage_mode or scene._world_idle_lease._owns:
+		return _reject("shutter wake")
+	var observation: Dictionary = scene.camera_observation()
+	if observation.is_empty() or observation.png.is_empty() or observation.metadata.intended_frontage != Route.FRONTAGES[0][0]:
+		return _reject("raw observation identity")
+	# A modal photo must still block cart motion.
+	_key(KEY_D, true)
+	for i in 4:
+		await physics_frame
+	_key(KEY_D, false)
+	if cart.position != parked:
+		return _reject("modal drive lock")
+	await _tap(KEY_ESCAPE)
+	if preview.visible:
+		return _reject("preview close")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled:
+		return _reject("idle after preview")
+	# The map and normal drive must wake promptly. The map owns its own
+	# render lease, and must not inherit the stationary world's power lease.
+	await _tap(KEY_M)
+	if not scene._scout_map.visible or OS.low_processor_usage_mode:
+		return _reject("scout map wake")
+	await _tap(KEY_M)
+	if scene._scout_map.visible:
+		return _reject("scout map close")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled:
+		return _reject("idle after map")
+	_key(KEY_D, true)
+	for i in 8:
+		await physics_frame
+	_key(KEY_D, false)
+	if cart.position.x <= parked.x + 0.2 or OS.low_processor_usage_mode:
+		return _reject("drive wake / displacement")
+	await _wait_ms(500)
+	if OS.low_processor_usage_mode != enabled:
+		return _reject("idle after driving")
+	await _tap(KEY_ESCAPE)
+	if not await _wait_scene(BRIEFING) or OS.low_processor_usage_mode \
+			or OS.low_processor_usage_mode_sleep_usec != _prior_sleep:
+		return _reject("scene-exit power restore")
+	return {"draws": drawn, "cpu": ticks, "elapsed": elapsed,
+		"shutter_ms": shutter_ms, "png": observation.png, "pose": observation.metadata.pose, "frame": visible_bytes}
+
+
+func _reject(stage: String) -> Dictionary:
+	printerr("Recon idle trial failed at ", stage, "; low_power=", OS.low_processor_usage_mode,
+		", sleep=", OS.low_processor_usage_mode_sleep_usec)
+	return {}
+
+
+func _cpu_ticks() -> int:
+	var file := FileAccess.open("/proc/self/stat", FileAccess.READ)
+	if file == null:
+		return -1
+	var value := file.get_line()
+	var fields := value.substr(value.rfind(")") + 2).split(" ", false)
+	# Following the process name, field 3 is at slot zero; 14/15 are
+	# user/system CPU times for this process, including renderer threads.
+	return int(fields[11]) + int(fields[12]) if fields.size() > 12 else -1
+
+
+func _wait_ms(ms: int) -> void:
+	var until := Time.get_ticks_msec() + ms
+	while Time.get_ticks_msec() < until:
+		await process_frame
+
+
+func _wait_scene(path: String) -> bool:
+	var until := Time.get_ticks_msec() + 3000
+	while Time.get_ticks_msec() < until:
+		if current_scene != null and current_scene.scene_file_path == path:
+			return true
+		await process_frame
+	return false
+
+
+func _wait_preview(preview: Control) -> bool:
+	var until := Time.get_ticks_msec() + 2000
+	while Time.get_ticks_msec() < until:
+		if preview.visible:
+			return true
+		await process_frame
+	return false
+
+
+func _tap(code: Key) -> void:
+	_key(code, true)
+	await process_frame
+	_key(code, false)
+	await process_frame
+
+
+func _key(code: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.physical_keycode = code
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _fail(message: String) -> void:
+	printerr("Recon world idle: " + message)
+	OS.low_processor_usage_mode = false
+	OS.low_processor_usage_mode_sleep_usec = _prior_sleep
+	quit(1)

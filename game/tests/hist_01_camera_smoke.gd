@@ -85,6 +85,9 @@ func _run() -> void:
 	if not await _wait_for(RECON):
 		_fail("Cannot enter the recon route")
 		return
+	if "--fixed-fps" in OS.get_cmdline_args() and current_scene._world_idle_enabled:
+		_fail("Fixed-step native camera route must not acquire the stationary world power lease")
+		return
 	var cart: Node3D = current_scene.get_node("Cart")
 	var register: Label = current_scene.get_node("HUD/Register")
 	var preview: Control = current_scene.get_node("HUD/PhotoPreview")

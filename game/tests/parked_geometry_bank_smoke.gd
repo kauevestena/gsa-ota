@@ -46,12 +46,27 @@ func _run() -> void:
 	pickup.free()
 	van.free()
 	if not exact:return _fail("Baked parked geometry, material, or collision differs from author")
-	print("GSA_OTA_PARKED_GEOMETRY_BANK_EXACT_PASS 2")
 	var scene_id := current_scene.get_instance_id()
+	var playbacks: Array[WeakRef] = []
+	for child in current_scene.get_node("VehicleAudio").get_children():
+		if child is AudioStreamPlayer and child.playing:
+			var playback: AudioStreamPlayback = child.get_stream_playback()
+			if playback != null: playbacks.append(weakref(playback))
 	unload_current_scene()
-	for i in 4:await process_frame
-	if is_instance_id_valid(scene_id):return _fail("Street scene did not release")
-	quit()
+	# The mixer uses real time even during a fixed-FPS headless run.
+	# Do not quit immediately after the geometry marker: that can race
+	# native audio teardown and stall the whole survey-detail lane.
+	var minimum := Time.get_ticks_msec() + 350
+	var deadline := Time.get_ticks_msec() + 2000
+	for i in 4: await process_frame
+	while (Time.get_ticks_msec() < minimum or playbacks.any(func(ref): return ref.get_ref() != null)) \
+			and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if is_instance_id_valid(scene_id) or playbacks.any(func(ref): return ref.get_ref() != null):
+		return _fail("Street scene or vehicle playback did not release")
+	print("GSA_OTA_PARKED_GEOMETRY_BANK_EXACT_PASS 2")
+	quit.call_deferred()
 func _same(live: StaticBody3D, authored: StaticBody3D, node_name: String) -> bool:
 	var a: MeshInstance3D = live.get_node(node_name)
 	var b: MeshInstance3D = authored.get_node(node_name)
