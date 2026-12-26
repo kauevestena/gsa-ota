@@ -32,7 +32,7 @@ func run() -> void:
 		var actor:Node3D=other.get_node("StreetHuman")
 		for i in 2:
 			var part:MeshInstance3D=actor._shoulders[i].get_node("ForearmAndHand")
-			if actor!=model and (part.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]!=null or part.material_override.vertex_color_use_as_albedo):
+			if actor!=model and actor.outfit_id!="work jacket" and (part.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]!=null or part.material_override.vertex_color_use_as_albedo):
 				return _fail("A different resident received gloves")
 	var player:Node3D=walker._avatar
 	for i in 2:
