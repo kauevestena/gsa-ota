@@ -1224,6 +1224,9 @@ grep -Fxq 'GSA_OTA_ROUTE_YIELD_EXACT_PASS 121 68' "$evidence/route-gait-exact.lo
 if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/route-gait-exact.log"; then
   exit 1
 fi
+
+run street-ray-reuse.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_ray_reuse_smoke.gd
+grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_EXACT_PASS 340 40 289 120' "$evidence/street-ray-reuse.log"
 grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"
 grep -Fxq 'GSA_OTA_DELIVERY_VAN_FASCIA_PASS' "$evidence/traffic-loop.log"
 run chase-corner.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/chase_camera_corner_smoke.gd
