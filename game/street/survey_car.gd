@@ -5,6 +5,7 @@ const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
 const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
 const TAIL_PAINT_PLAIN := Vector2(0.035, 0.035)
+const TAIL_GARNISH_MIPMAPS := false
 
 static var _tail_garnish: ImageTexture
 
@@ -309,7 +310,7 @@ static func _tail_garnish_texture() -> ImageTexture:
 	if _tail_garnish == null:
 		# Stock steel tint runs underneath this painted hatch garnish. White
 		# leaves the surrounding deck, plate and separate lamps unchanged.
-		var mask := Image.create_empty(128, 64, false, Image.FORMAT_RGB8)
+		var mask := Image.create_empty(128, 64, TAIL_GARNISH_MIPMAPS, Image.FORMAT_RGB8)
 		mask.fill(Color.WHITE)
 		# Roll the new satin lip into the broader lower ends of the
 		# existing hatch inset. Leave the separate lamps and lid steel.
@@ -413,7 +414,13 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	var trim := MeshInstance3D.new()
 	if show_survey_mount:
 		paint.albedo_texture = _tail_garnish_texture()
+		# The authored garnish has only its base level. On Compatibility,
+		# reuse the existing linear/mipmap sampler mode without creating
+		# new texture levels. Keep the original mode on other renderers.
 		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		if RenderingServer.get_current_rendering_method() == "gl_compatibility" \
+				and not TAIL_GARNISH_MIPMAPS:
+			paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	trim.name = "SurveyRearFascia"
 	trim.mesh = mesh.commit()
 	trim.material_override = paint

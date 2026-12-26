@@ -146,6 +146,12 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if paint == null or paint.albedo_texture == null or uv.size() != points.size():
 		return _fail("The hatch garnish must stay in the existing opaque material")
 	var mask := paint.albedo_texture.get_image()
+	var expected_filter := BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		expected_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if mask == null or mask.has_mipmaps() or paint.texture_filter != expected_filter:
+		return _fail("Expected original base-only garnish and renderer-specific sampler")
+
 	if mask == null or mask.get_pixel(4, 2) != Color.WHITE \
 			or mask.get_pixel(64, 29).r >= 0.80 or mask.get_pixel(10, 29) != Color.WHITE:
 		return _fail("Keep the charcoal hatch garnish inside a plain surround")
