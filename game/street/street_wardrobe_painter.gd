@@ -3,7 +3,7 @@ extends RefCounted
 const Wardrobe = preload("res://street/street_wardrobe.gd")
 
 
-static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true) -> Image:
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color, chino_folds := true, slack_folds := true) -> Image:
 	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
 	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
 	var shade := base.darkened(0.32)
@@ -80,6 +80,8 @@ static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: 
 			1:
 				_block(img, 47, 18, 1, 54, crease)
 				_block(img, 48, 20, 1, 52, shade)
+				if slack_folds:
+					_slack_knee_and_break(img)
 			2:
 				_pocket(img, 49, 25, 11, 15, shade, base.lightened(0.21))
 				_dock_knee_fold(img)
@@ -135,6 +137,27 @@ static func _dock_knee_fold(img: Image) -> void:
 # Soft, irregular cloth folds on both faces of the straight chinos.
 # The drape is broad enough to read at walking distance, but all pocket
 # edges, hems and side seams retain their original colors.
+static func _slack_knee_and_break(img: Image) -> void:
+	# A pressed trouser drapes from the knee and gathers just above the
+	# shoe. The straight center line and stitched side seams stay intact.
+	for x in range(5, 60):
+		if x in [31, 32, 47, 48]:
+			continue
+		var rear := x < 32
+		var across := float(x - (16 if rear else 48))
+		var edge := 1.0 - smoothstep(8.0, 13.0, absf(across))
+		for y in range(35, 72):
+			var knee := (42.0 if rear else 48.0) + across * (0.26 if rear else -0.23)
+			var ankle := (61.0 if rear else 67.0) - across * 0.20
+			var knee_fold := 1.0 - smoothstep(0.6, 3.8, absf(y - knee))
+			var knee_ridge := 1.0 - smoothstep(0.5, 3.3, absf(y - knee + 4.0))
+			var shoe_fold := 1.0 - smoothstep(0.6, 3.4, absf(y - ankle))
+			var shoe_ridge := 1.0 - smoothstep(0.4, 3.0, absf(y - ankle + 3.5))
+			var tone := img.get_pixel(x,y)
+			img.set_pixel(x,y,tone.lightened(edge * (0.12 * knee_ridge + 0.105 * shoe_ridge))
+				.darkened(edge * ((0.18 if rear else 0.13) * knee_fold + 0.16 * shoe_fold)))
+
+
 static func _chino_knee_break(img: Image) -> void:
 	for x in range(5, 60):
 		var rear := x < 32
