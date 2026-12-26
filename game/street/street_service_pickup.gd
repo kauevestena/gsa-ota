@@ -606,9 +606,16 @@ func _pickup_tailgate() -> void:
 	var tone := OCHRE.darkened(0.10)
 	var returns := PackedColorArray([tone.lightened(0.015), tone.darkened(0.055),
 		tone.darkened(0.115), tone.darkened(0.055)])
+	# The outer stamped sheet catches light on the top rim. The narrow
+	# inner lip rolls toward the existing recess; keep every face in place.
+	var outer := PackedColorArray([Color("#846d48"), Color("#846d48"),
+		Color("#b19a6b"), Color("#b19a6b")])
+	var inner := PackedColorArray([Color("#786344"), Color("#786344"),
+		Color("#a28b60"), Color("#a28b60")])
 	for edge in 4:
 		var next := (edge + 1) % 4
-		_quad(frame[edge], frame[next], shoulder[next], shoulder[edge], tone, Vector3.BACK)
+		_tinted_quad([frame[edge], frame[next], shoulder[next], shoulder[edge]],
+			PackedColorArray([outer[edge], outer[next], inner[next], inner[edge]]), Vector3.BACK)
 		_quad(shoulder[edge], shoulder[next], inset[next], inset[edge], returns[edge], Vector3.BACK)
 	# Warm enamel inset on the stamped steel. The underside of the panel
 	# keeps more of the original ochre as it rolls toward the step.
@@ -616,4 +623,6 @@ func _pickup_tailgate() -> void:
 	var upper_enamel := Color("#b9a57c")
 	_tinted_quad([inset[0], inset[1], inset[2], inset[3]],
 		PackedColorArray([lower_enamel, lower_enamel, upper_enamel, upper_enamel]), Vector3.BACK)
-	_flat_panel(-0.117, 0.117, 0.130, 0.157, 2.025, SILL.darkened(0.24), Vector3.BACK)
+	_tinted_quad([Vector3(-0.117, 0.130, 2.025), Vector3(0.117, 0.130, 2.025),
+		Vector3(0.117, 0.157, 2.025), Vector3(-0.117, 0.157, 2.025)],
+		PackedColorArray([Color("#49453b"), Color("#49453b"), Color("#97917b"), Color("#97917b")]), Vector3.BACK)
