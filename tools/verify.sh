@@ -864,6 +864,9 @@ grep -Fxq 'GSA_OTA_COMPACT_EXHAUST_SCOPE_PASS 30' "$evidence/compact-exhaust-sco
 run sedan-exhaust-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_exhaust_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_EXHAUST_SCOPE_PASS 30 30' "$evidence/sedan-exhaust-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_EXHAUST_FRAMING_PASS 2' "$evidence/sedan-exhaust-framing.log"
+run sedan-heater-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_rear_heater_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SEDAN_HEATER_SCOPE_PASS 2 2 5' "$evidence/sedan-heater-framing.log"
+grep -Fxq 'GSA_OTA_SEDAN_HEATER_FRAMING_PASS 2' "$evidence/sedan-heater-framing.log"
 run sedan-amber-rear-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_amber_rear_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_SEDAN_AMBER_REAR_SCOPE_PASS 6 6' "$evidence/sedan-amber-rear-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_AMBER_REAR_FRAMING_PASS 2' "$evidence/sedan-amber-rear-framing.log"
