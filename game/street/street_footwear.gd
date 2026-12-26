@@ -18,8 +18,8 @@ static var _samples: Dictionary = {}
 const STREET_SOLE_HEIGHT := 0.068
 const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
 const SAMPLE_BANK_RAW_SIZE := 136664
-const SAMPLE_BANK_PACKED_SIZE := 27766
-const SAMPLE_BANK_SHA256 := "2f07475f79d4809f21ec953e04b258f27c00265619d55bcd576dfba8b9f8400a"
+const SAMPLE_BANK_PACKED_SIZE := 27949
+const SAMPLE_BANK_SHA256 := "f36e9a96d73eb4852eab95792a202d582beff51976e7f48316d16b457f0920be"
 static var _sample_bank_checked := false
 static var _sample_bank: Array = []
 
@@ -77,7 +77,7 @@ static func _read_bank() -> Array:
 	return packet
 
 
-static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true, loafer_finish := true, dock_finish := true) -> Array:
+static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true, loafer_finish := true, dock_finish := true, work_shoe_finish := true) -> Array:
 	var cut: Vector4 = CUTS[style]
 	var body := Color(PANELS[style])
 	var sole := Color(SOLES[style])
@@ -126,6 +126,18 @@ static func _build_arrays(style: int, side: float, sole_height: float, runner_pa
 					tint = tint.lerp(Color("#655347"), maxf(toe * 0.82, heel * 0.65))
 				elif ring == 6:
 					tint = tint.lerp(Color("#6a5847"), 0.66 + 0.10 * toe)
+			if style == 1 and work_shoe_finish and ring >= 4 and ring <= 6:
+				# Older resident's practical work shoes: dark stitched toe cap,
+				# softly worn vamp and darker heel counter, not a uniform boot.
+				var toe := smoothstep(0.13, 0.88, -sin(angle))
+				var heel := smoothstep(0.18, 0.92, sin(angle))
+				var flank := smoothstep(0.27, 0.90, absf(cos(angle)))
+				if ring == 4:
+					tint = tint.lerp(Color("#292e29"), maxf(toe * 0.86, heel * 0.75))
+				elif ring == 5:
+					tint = tint.lerp(Color("#656c59"), flank * 0.78 + toe * 0.20).lerp(Color("#343932"), heel * 0.77)
+				else:
+					tint = tint.lerp(Color("#3b4139"), toe * 0.78).lerp(Color("#737866"), flank * 0.56)
 			if style == 2 and loafer_finish and ring >= 4 and ring <= 6:
 				# The commuter wears soft leather loafers, not scaled-down boots.
 				# Darken the stitched apron and heel, roll a warm leather highlight

@@ -2,9 +2,9 @@ extends SceneTree
 ## Fingerprint the authored shoe surfaces from the pinned engine, including
 ## alternate sole heights and repeated warm instances after cache eviction.
 const F = preload("res://street/street_footwear.gd")
-const EXPECTED := "af2dbb02c016b58e0f3f7e0782456ef5b29e0edece0fa0a39ba1a500d28ec310"
+const EXPECTED := "8f4537228319cafa7250446d92e95ab5bdc38e041180b98f550ad5f60cc3b593"
 # Measured on the original pre-art commit. Only field-boot colors are excluded.
-# For the runner, loafer and dock boot upper changes, reconstruct precisely its prior colors in the
+# For the work shoe, runner, loafer and dock boot upper changes, reconstruct precisely its prior colors in the
 # protected fingerprint, keeping all geometry and the other resident colors.
 const ORIGINAL_GEOMETRY_AND_RESIDENTS := "8f6d661e869f96759ef3749304933f10d8c7f35eac8401ae8dfb7d66b9d273b7"
 
@@ -28,9 +28,9 @@ func _initialize() -> void:
 				var exact := first.surface_get_arrays(0)
 				if style == 0:
 					exact[Mesh.ARRAY_COLOR] = null
-				elif style in [2, 3, 4]:
+				elif style in [1, 2, 3, 4]:
 					var prior := ArrayMesh.new()
-					prior.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,F._build_arrays(style,side,height,false,false,false))
+					prior.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,F._build_arrays(style,side,height,false,false,false,false))
 					var old := prior.surface_get_arrays(0)
 					for field in Mesh.ARRAY_MAX:
 						if field != Mesh.ARRAY_COLOR and exact[field] != old[field]:
