@@ -675,6 +675,9 @@ grep -Fxq 'GSA_OTA_COMMUTER_SATCHEL_CREASE_FRAMING_PASS 2' "$evidence/commuter-s
 run track-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_SCOPE_PASS 31' "$evidence/track-midface-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_MIDFACE_FRAMING_PASS 2' "$evidence/track-midface-scope.log"
+run track-neck-pigment-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_neck_pigment_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_TRACK_NECK_PIGMENT_SCOPE_PASS 120 24' "$evidence/track-neck-pigment-scope.log"
+grep -Fxq 'GSA_OTA_TRACK_NECK_PIGMENT_FRAMING_PASS 2' "$evidence/track-neck-pigment-scope.log"
 run quilt-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' "$evidence/quilt-midface-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2' "$evidence/quilt-midface-scope.log"

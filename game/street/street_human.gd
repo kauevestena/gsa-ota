@@ -2385,8 +2385,44 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var neckline := _sampled_cloth_form(_body, collar, planes[0])
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
-	var neck := _sampled_cloth_form(_body, complexion, planes[1])
+	var neck_material := complexion
+	var neck_arrays: Array = planes[1]
+	if not surveyor and face_id == 4 and complexion is StandardMaterial3D:
+		# Subtle throat and lateral tendon pigment on the existing flexible
+		# neck. Keep the upper rim at the exact face complexion and do not
+		# mutate either the common geometry cache or the arm material.
+		var skin_color: Color = complexion.albedo_color
+		neck_arrays = _track_neck_pigment(planes[1], skin_color)
+		# FaceSkin already uses the same white, sRGB vertex-pigment
+		# finish. Reuse it without changing the face or creating an extra
+		# render material; the arms still use their original complexion.
+		neck_material = face_mesh.material_override
+	var neck := _sampled_cloth_form(_body, neck_material, neck_arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+
+
+func _track_neck_pigment(stock: Array, skin_color: Color) -> Array:
+	# Same ordered six corners per neck quad as _neck_bind_arrays. Paint
+	# once per distinct vertex; the face join ring (level 5) stays exact.
+	var arrays := stock.duplicate()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var colors := PackedColorArray()
+	colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	var shade_by_level: Array[float] = [0.12, 0.16, 0.14, 0.09, 0.04, 0.0]
+	var corners: Array[Vector2i] = [Vector2i(0,0), Vector2i(1,0), Vector2i(1,1),
+		Vector2i(0,0), Vector2i(1,1), Vector2i(0,1)]
+	for row in 5:
+		for side in Face.SEGMENTS:
+			for j in corners.size():
+				var step := (side + corners[j].x) % Face.SEGMENTS
+				var level := row + corners[j].y
+				var angle := TAU * step / Face.SEGMENTS
+				var lateral := absf(cos(angle))
+				var shadow: float = shade_by_level[level] * (0.60 + 0.40 * lateral)
+				var tint := skin_color.darkened(shadow)
+				colors[indices[(row * Face.SEGMENTS + side) * 6 + j]] = tint
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
 
 
 func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
