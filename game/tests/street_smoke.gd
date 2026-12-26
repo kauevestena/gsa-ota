@@ -707,6 +707,7 @@ func _verify_street_humans(walker: Node3D) -> bool:
 		sample.append(pedestrian.get_node("StreetHuman"))
 	var triangle_count := 0
 	var iris_triangle_delta := 0
+	var lenses_triangle_delta := 0
 	var outfits := {}
 	var heads := {}
 	var headwear := {}
@@ -729,6 +730,13 @@ func _verify_street_humans(walker: Node3D) -> bool:
 			if not part.mesh is ArrayMesh:
 				return _fail("The street character still uses untapered primitive parts")
 			triangle_count += floori(part.mesh.get_faces().size() / 3.0)
+		var lenses := model.find_child("CommuterGlassesLenses", true, false) as MeshInstance3D
+		if model.face_id == 2:
+			if lenses == null or lenses.mesh.get_faces().size() != 48:
+				return _fail("Only the commuter needs sixteen transparent lens facets")
+			lenses_triangle_delta += 16
+		elif lenses != null:
+			return _fail("Glasses lens geometry leaked to another resident")
 		# Explicitly bound only the extra, clipped iris facets; the old
 		# 24k scene budget still applies to all original cast geometry.
 		for eye in 2:
@@ -756,9 +764,10 @@ func _verify_street_humans(walker: Node3D) -> bool:
 			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]) or \
 			not _verify_track_jacket(sample[4]):
 		return false
-	if triangle_count <= 0 or triangle_count-iris_triangle_delta > 24000 or iris_triangle_delta <= 0 or iris_triangle_delta > 80:
+	if triangle_count <= 0 or triangle_count-iris_triangle_delta-lenses_triangle_delta > 24000 or lenses_triangle_delta != 16 or iris_triangle_delta <= 0 or iris_triangle_delta > 80:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
 	print("GSA_OTA_IRIS_GEOMETRY_ALLOWANCE_PASS ",iris_triangle_delta)
+	print("GSA_OTA_GLASSES_LENS_GEOMETRY_ALLOWANCE_PASS ", lenses_triangle_delta)
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
 	print("GSA_OTA_CONTINUOUS_TROUSER_NORMALS_PASS")
 	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
