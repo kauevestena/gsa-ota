@@ -1,0 +1,331 @@
+{
+  "version": "0.1.0",
+  "scope": "original_countermeasure_score_projection_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "tracker_blob": "5541f92d766a5f6a7485dcb22b16a40527af2a10",
+    "coordinator_blob": "c8239a3683aff3bf93739db1c4204fd7166bfaab",
+    "tracker_path": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs",
+    "coordinator_path": "src/Gsa.Missions/Economy/FactionSabotageAndCountermeasuresCoordinator.cs",
+    "method": "ComputeEffectiveAttentionMultiplier / StepWithCountermeasures",
+    "score_projection": "TerritoryAttentionTracker.Step / ClassifyThreatLevel"
+  },
+  "zones": [
+    "zone_old_center_ring",
+    "zone_old_center_marco"
+  ],
+  "steps": [
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 20,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          20,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 8,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": true,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 0.5,
+        "suppressed": false,
+        "scores": [
+          24,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 8,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": true,
+        "disguise_active": true,
+        "disguise_broken": false,
+        "offpeak_active": true,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 0.25,
+        "suppressed": false,
+        "scores": [
+          26,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 4,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": true,
+        "disguise_broken": true,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          30,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 3,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": true,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 0,
+        "suppressed": true,
+        "scores": [
+          24,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 9,
+      "active_capture": false,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          24,
+          0
+        ],
+        "idle_s": [
+          9,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 2,
+      "active_capture": false,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": true
+      },
+      "expected": {
+        "gain_multiplier": 0,
+        "suppressed": true,
+        "scores": [
+          20,
+          0
+        ],
+        "idle_s": [
+          9,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 1,
+      "active_capture": false,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          18,
+          0
+        ],
+        "idle_s": [
+          10,
+          0
+        ],
+        "displayed_level": 0
+      }
+    },
+    {
+      "zone": "zone_old_center_marco",
+      "dt_s": 20,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": true,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 0.5,
+        "suppressed": false,
+        "scores": [
+          0,
+          10
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 0
+      }
+    },
+    {
+      "zone": "zone_old_center_marco",
+      "dt_s": 20,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          0,
+          30
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 20,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": false,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 1,
+        "suppressed": false,
+        "scores": [
+          20,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 1
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "dt_s": 2,
+      "active_capture": true,
+      "countermeasures": {
+        "escort_active": false,
+        "disguise_active": false,
+        "disguise_broken": false,
+        "offpeak_active": false,
+        "community_authorization_active": true,
+        "calm_protection_active": false
+      },
+      "expected": {
+        "gain_multiplier": 0,
+        "suppressed": true,
+        "scores": [
+          16,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ],
+        "displayed_level": 0
+      }
+    }
+  ]
+}
