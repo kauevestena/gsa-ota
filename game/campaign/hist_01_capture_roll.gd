@@ -52,7 +52,7 @@ func capture_id_at(index: int) -> String:
 
 
 func image_at(index: int) -> Image:
-	return null if not _valid_index(index) else _records[index].decoded_image()
+	return null if not _valid_index(index) else _records[index].decoded_image(_recent_encoding)
 
 
 func _valid_index(index: int) -> bool:
