@@ -543,6 +543,8 @@ fi
 
 run facade-corner-cache.log "$godot" --headless --path "$root/game" --script res://tests/facade_corner_cache_smoke.gd
 grep -Fxq 'GSA_OTA_FACADE_CORNER_CACHE_EXACT_PASS 600' "$evidence/facade-corner-cache.log"
+run facade-visibility-exact.log "$godot" --headless --path "$root/game" --script res://tests/facade_visibility_exact_smoke.gd
+grep -Fxq 'GSA_OTA_FACADE_VISIBILITY_EXACT_PASS 3384 2400' "$evidence/facade-visibility-exact.log"
 
 mkdir -p "$runtime/practice-data"
 run practice-delivery.log env XDG_DATA_HOME="$runtime/practice-data" GSA_OTA_PRACTICE_TEST_DATA="$runtime/practice-data" \

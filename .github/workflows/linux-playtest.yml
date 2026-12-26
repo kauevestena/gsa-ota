@@ -364,6 +364,22 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"; then
             exit 1
           fi
+      - name: Verify exact facade visibility and capture records in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/facade_visibility_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_VISIBILITY_EXACT_PASS 3384 2400' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"; then
+            exit 1
+          fi
       - name: Upload the Linux playtest package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
