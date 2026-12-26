@@ -336,8 +336,34 @@ func _prepare_tray_page(page: int, checked_masks: Dictionary = {}) -> Dictionary
 	elif not Store._can_split_gallery_decode():
 		# A process confined to one allowed CPU cannot overlap thumbnail
 		# work; avoid scheduling two workers on that same CPU.
+		var complete := {}
 		for index in sources.size():
-			task.call(index)
+			if complete.has(index):
+				continue
+			var pair := -1
+			if not _mask_draft.is_empty():
+				for other in range(index + 1, sources.size()):
+					if not complete.has(other) and masks[index].has_area() != masks[other].has_area() \
+							and sources[index] == sources[other]:
+						pair = other
+						break
+			if pair < 0:
+				task.call(index)
+				continue
+			var masked := index if masks[index].has_area() else pair
+			var raw := pair if masked == index else index
+			var original := originals[raw] if originals[raw] != null else originals[masked]
+			if original == null:
+				original = Image.new()
+				if original.load_png_from_buffer(sources[raw]) != OK:
+					complete[pair] = true
+					continue
+			# Derive the masked copy before modifying the private raw image.
+			# No stored/cache-owned image is modified, and the two outputs
+			# remain separate even for byte-identical capture IDs.
+			decoded[masked] = _decode_thumbnail(sources[masked], masks[masked], original)
+			decoded[raw] = _decode_thumbnail(sources[raw], Rect2i(), original)
+			complete[pair] = true
 	elif sources.size() >= 3 and _mask_draft.is_empty():
 		# Split independent raw decodes between the caller and one worker.
 		# The verified raw images are only accessed through detached copies.

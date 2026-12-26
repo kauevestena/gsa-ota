@@ -219,8 +219,29 @@ func _run() -> void:
 		masked.resize(320,180,Image.INTERPOLATE_BILINEAR)
 		if shared[0].get_data()!=masked.get_data() or shared[1].get_data()!=unmasked.get_data():
 			return _fail("Shared private decode changed exact masked/raw pixels")
+		# Reverse the pair's order, reusing a verified original only by
+		# its exact bytes. The protected image must retain full dimensions.
+		var retained_original: Dictionary = desk._raw_image(identical[0])
+		var retained_bytes: PackedByteArray = retained_original.pixels.get_data()
+		desk._mask_draft.capture_id = identical[2].metadata.capture_id
+		desk._tray_thumbs.clear()
+		desk._mask_thumb.clear()
+		checks.clear()
+		var reversed: Dictionary = desk._prepare_tray_page(0, checks)
+		if reversed.size() != 4 or reversed[2] == null or reversed[0] == null \
+				or reversed[2] == reversed[0] or reversed[0] != reversed[1] \
+				or reversed[0] != reversed[3] or checks.get(2) != true \
+				or reversed[2].get_data() != masked.get_data() \
+				or reversed[0].get_data() != unmasked.get_data():
+			return _fail("Masked/raw derivation must be exact regardless of source order")
+		reversed[2].fill(Color.BLACK)
+		if reversed[0].get_data() != unmasked.get_data() \
+				or retained_original.pixels.get_size() != SRC_SIZE \
+				or retained_original.pixels.get_data() != retained_bytes:
+			return _fail("A distinct masked thumbnail must not mutate raw or retained pixels")
 	_send(desk,KEY_K)
 	print("GSA_OTA_MASKED_TRAY_RETAKE_DECODE_PASS 4")
+	print("GSA_OTA_TRAY_SHARED_RAW_DERIVATION_PASS 2")
 	print("GSA_OTA_PHOTO_TRAY_MASKED_NEIGHBOR_CACHE_PASS")
 	print("GSA_OTA_PHOTO_TRAY_EXACT_RETAKES_PASS")
 	print("GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS")
