@@ -502,6 +502,7 @@ jobs:
             --script "$PWD/game/tests/hist_01_lifecycle_two_batch_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
           grep -Fxq 'GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
           grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_READER_PASS 2' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_SET_PASS 12' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"; then
             exit 1
           fi

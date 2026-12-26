@@ -65,6 +65,10 @@ func _initialize() -> void:
 	_check(reopened.read_current_assigned(2,id,a.registration.batch_id).get("outcome") == "stale"
 		and reopened.read_current_assigned(3,id,a.registration.batch_id).get("body") == body_a,
 		"suspend did not invalidate old read or retain new read-only visibility")
+	var first_ids := PackedStringArray([a.registration.batch_id])
+	_check(reopened.read_current_assigned_set(2,id,first_ids) == {"outcome":"stale"}
+		and reopened.read_current_assigned_set(3,id,first_ids).get("batches") == [{"registration":a.registration,"body":body_a}],
+		"suspended intake does not honor the exact read-only frontier")
 	var resumed: Dictionary = reopened.resume(3, id)
 	var second_grant: Life.ActiveGrant = reopened.grant_capture_frontier()
 	var second_source := Captures.open_lifecycle(second_grant)
@@ -96,6 +100,43 @@ func _initialize() -> void:
 		and fresh.read_current_assigned(4,id,b.registration.batch_id).get("outcome") == "stale"
 		and fresh.read_current_assigned(5,id,"0".repeat(64)).get("outcome") == "missing"
 		and fresh.inspect().revision == 5, "current read is not exact, ordered, or read-only")
+	# The Office intake must consume an exact-revision all-or-nothing set.
+	var both := PackedStringArray([a.registration.batch_id,b.registration.batch_id])
+	var reversed_ids := PackedStringArray([b.registration.batch_id,a.registration.batch_id])
+	var row_a := {"registration":a.registration,"body":body_a}
+	var row_b := {"registration":b.registration,"body":body_b}
+	var expected := {"outcome":"found","revision":5,"assignment_id":id,"batches":[row_a,row_b]}
+	_check(fresh.read_current_assigned_set(5,id,both) == expected,
+		"two-batch intake was not coherent at one frontier")
+	_check(fresh.read_current_assigned_set(5,id,reversed_ids).get("batches") == [row_b,row_a]
+		and fresh.read_current_assigned_set(5,id,PackedStringArray([a.registration.batch_id])).get("batches") == [row_a],
+		"intake did not preserve caller order or a single batch")
+	_check(fresh.read_current_assigned_set(5,id,PackedStringArray([a.registration.batch_id,"0".repeat(64)])) == {"outcome":"missing"}
+		and fresh.read_current_assigned_set(4,id,both) == {"outcome":"stale"},
+		"missing or stale batch exposed a partial set")
+	_check(fresh.read_current_assigned_set(5,id,PackedStringArray([a.registration.batch_id,a.registration.batch_id])) == {"outcome":"missing"}
+		and fresh.read_current_assigned_set(5,id,PackedStringArray()) == {"outcome":"missing"}
+		and fresh.read_current_assigned_set(5,id,PackedStringArray([a.registration.batch_id,"BAD"])) == {"outcome":"missing"}
+		and fresh.read_current_assigned_set(5,id,PackedStringArray([a.registration.batch_id,b.registration.batch_id,"0".repeat(64)])) == {"outcome":"missing"},
+		"invalid set request was not rejected")
+	var selected: Dictionary = fresh.read_current_assigned_set(5,id,both)
+	selected.batches[0].body[0] ^= 0xff
+	selected.batches[1].registration.observation_ids.clear()
+	_check(fresh.read_current_assigned_set(5,id,both) == expected
+		and FileAccess.get_file_as_bytes(a_path) == a_bytes and FileAccess.get_file_as_bytes(b_path) == b_bytes,
+		"caller modified retained set or stored byte stream")
+	# One bad terminal invalidates the entire replay; restore original bytes.
+	var tampered := b_bytes.duplicate()
+	tampered[-1] ^= 0xff
+	var bad_file := FileAccess.open(b_path,FileAccess.WRITE)
+	_check(bad_file != null and bad_file.store_buffer(tampered), "could not write temporary corrupted terminal")
+	if bad_file != null: bad_file.close()
+	_check(fresh.read_current_assigned_set(5,id,both) == {"outcome":"invalid"},
+		"corrupt second terminal returned a partial set")
+	var restored := FileAccess.open(b_path,FileAccess.WRITE)
+	_check(restored != null and restored.store_buffer(b_bytes), "could not restore disposable terminal")
+	if restored != null: restored.close()
+	_check(fresh.read_current_assigned_set(5,id,both) == expected, "restored terminal did not recover set")
 	var returned: Dictionary = fresh.read_current_assigned(5,id,a.registration.batch_id)
 	returned.body[0] ^= 0xff
 	catalog.registrations.clear()
@@ -117,6 +158,7 @@ func _initialize() -> void:
 	_check(fresh.list_current_assigned() == {"outcome":"not_current"}
 		and fresh.read_current_assigned(6,id,a.registration.batch_id).get("outcome") == "stale",
 		"abandon exposed archived bytes to current reader")
+	_check(fresh.read_current_assigned_set(6,id,both) == {"outcome":"stale"}, "abandoned set was still accessible")
 	var again: Dictionary = fresh.start(6)
 	_check(again.get("assignment_id") != id and fresh.publish_assigned(third_grant, third) == {"outcome": "not_eligible"}
 		and fresh.lookup_assigned(body_a) == {"outcome": "missing"} and fresh.lookup_assigned(body_b) == {"outcome": "missing"}
@@ -125,6 +167,7 @@ func _initialize() -> void:
 	_check(fresh.list_current_assigned().registrations.is_empty()
 		and fresh.read_current_assigned(7,again.assignment_id,a.registration.batch_id).get("outcome") == "missing",
 		"new generation exposed old catalog or payload")
+	_check(fresh.read_current_assigned_set(7,again.assignment_id,both) == {"outcome":"missing"}, "new generation could read an archived set")
 	_check(root.get_files().is_empty() and root.get_directories().size() == 7
 		and DirAccess.get_files_at(a_path.get_base_dir()) == PackedStringArray([Life.ASSIGNED_TERMINAL])
 		and DirAccess.get_files_at(b_path.get_base_dir()) == PackedStringArray([Life.ASSIGNED_TERMINAL]),
@@ -134,6 +177,7 @@ func _initialize() -> void:
 	if _errors.is_empty():
 		print("GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS")
 		print("GSA_OTA_HIST01_CURRENT_ASSIGNED_READER_PASS 2")
+		print("GSA_OTA_HIST01_CURRENT_ASSIGNED_SET_PASS 12")
 	quit(0 if _errors.is_empty() else 1)
 
 

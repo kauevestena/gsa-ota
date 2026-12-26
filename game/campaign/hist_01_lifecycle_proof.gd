@@ -236,6 +236,32 @@ func read_current_assigned(expected_revision: int, id: String, batch_id: String)
 		"registration": state.selected.registration, "body": state.selected.body}
 
 
+## Read one internally coherent, exact-revision collection for a future
+## Office intake. Never return a partial set or authority to settle.
+func read_current_assigned_set(expected_revision: int, id: String, batch_ids: PackedStringArray) -> Dictionary:
+	if expected_revision < 1 or not _opaque_id(id) or batch_ids.is_empty() or batch_ids.size() > MAX_ASSIGNED_EVENTS:
+		return {"outcome": "missing"}
+	var requested := {}
+	for batch_id: String in batch_ids:
+		if batch_id.length() != 64 or requested.has(batch_id):
+			return {"outcome": "missing"}
+		for digit in batch_id:
+			if not digit in "0123456789abcdef":
+				return {"outcome": "missing"}
+		requested[batch_id] = true
+	var state := _replay("", PackedByteArray(), "", false, requested)
+	if state.outcome != "ok":
+		return state
+	if state.state not in ["active", "suspended"] or state.revision != expected_revision or state.assignment_id != id:
+		return {"outcome": "stale"}
+	if state.selected_set.size() != batch_ids.size():
+		return {"outcome": "missing"}
+	var batches: Array[Dictionary] = []
+	for batch_id: String in batch_ids:
+		batches.append(state.selected_set[batch_id])
+	return {"outcome": "found", "revision": state.revision, "assignment_id": id, "batches": batches}
+
+
 func _append(revision: int, operation: String, id: String, fixture := "", assigned := {}, expected_head := "") -> Dictionary:
 	var current := _replay()
 	if current.outcome != "ok":
@@ -320,7 +346,7 @@ func _append(revision: int, operation: String, id: String, fixture := "", assign
 	return result
 
 
-func _replay(owned_tail := "", lookup := PackedByteArray(), selected_digest := "", catalog_requested := false) -> Dictionary:
+func _replay(owned_tail := "", lookup := PackedByteArray(), selected_digest := "", catalog_requested := false, requested_set := {}) -> Dictionary:
 	var parent := DirAccess.open(_root.get_base_dir())
 	if parent == null or parent.is_link(_root.get_file()):
 		return {"outcome": "invalid"}
@@ -352,7 +378,7 @@ func _replay(owned_tail := "", lookup := PackedByteArray(), selected_digest := "
 	var state := {
 		"outcome": "ok", "revision": 0, "state": "available", "variant": _variant,
 		"assignment_id": "", "receipt": {}, "used": {}, "head": "",
-		"assigned_count": 0, "seen_assigned": {}, "matched": {}, "catalog": [], "selected": {},
+		"assigned_count": 0, "seen_assigned": {}, "matched": {}, "catalog": [], "selected": {}, "selected_set": {},
 	}
 	for i in names.size():
 		var name := names[i]
@@ -380,6 +406,8 @@ func _replay(owned_tail := "", lookup := PackedByteArray(), selected_digest := "
 				state.catalog.append(_registration(record, state))
 			if not selected_digest.is_empty() and record.digest == selected_digest:
 				state.selected = {"registration": _registration(record, state), "body": record.body}
+			if requested_set.has(record.digest):
+				state.selected_set[record.digest] = {"registration": _registration(record, state), "body": record.body}
 			continue
 		if files != PackedStringArray([TERMINAL]):
 			return {"outcome": "invalid"}
@@ -432,6 +460,7 @@ func _apply(state: Dictionary, event: Dictionary, assigned := {}) -> bool:
 			state.matched = {}
 			state.catalog = []
 			state.selected = {}
+			state.selected_set = {}
 		"protect_assigned":
 			if state.state != "active" or state.assigned_count >= MAX_ASSIGNED_EVENTS or assigned.is_empty() \
 					or event.get("payload_sha256") != assigned.digest or event.get("payload_size") != str(assigned.body.size()):
@@ -507,6 +536,7 @@ static func _snapshot(state: Dictionary) -> Dictionary:
 	result.erase("matched")
 	result.erase("catalog")
 	result.erase("selected")
+	result.erase("selected_set")
 	return result
 
 
