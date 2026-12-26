@@ -48,6 +48,9 @@ const RMSE_NOTE := [
 const TIMING_TOPIC := 8
 const RACK_TOPIC := 9
 const FACTIONS_TOPIC := 10
+const CALM_POLICY = preload("res://science/original_calm_policy.gd")
+const CALM_TOGGLE := [["Read original Calm City protection", "Return to faction overview"], ["Ler proteção original da Cidade calma", "Voltar às facções"]]
+const CALM_NOTE := ["Prepared reference only. No live protection, survey permission or approval changes.", "Apenas consulta. Não altera proteção ativa, autorização nem aprovação de levantamento."]
 const FACTION_IDENTITY = preload("res://campaign/original_faction_visual_identity.json")
 const FACTION_NAMES = preload("res://campaign/sao_datum_faction_catalog.json")
 const FACTION_TOGGLE := [["View original palettes", "Back to faction overview"], ["Ver paletas originais", "Voltar às facções"]]
@@ -576,6 +579,7 @@ var _local_radio_station := 0
 var _park_photo_open := false
 var _park_photo_case := 0
 var _faction_open := false
+var _calm_policy_open := false
 var _faction_index := 0
 var _palette: HBoxContainer
 
@@ -589,6 +593,7 @@ func _ready() -> void:
 	_panel.get_node("Forecast").pressed.connect(_forecast_advance)
 	_panel.get_node("RelatedArticle").pressed.connect(_toggle_related_article)
 	_panel.get_node("ChapterRecording").pressed.connect(_toggle_chapter_archive)
+	_panel.get_node("CalmPolicyReference").pressed.connect(_toggle_calm_policy)
 	_panel.get_node("RigOverlapDiagnostic").pressed.connect(_toggle_rig_overlap)
 	_panel.get_node("L4FanDiagnostic").pressed.connect(_toggle_l4_fan)
 	_panel.get_node("LidarMaterialDiagnostic").pressed.connect(_toggle_lidar_material)
@@ -656,8 +661,15 @@ func _toggle_chapter_archive() -> void:
 	_present()
 
 
+func _toggle_calm_policy() -> void:
+	if _topic != FACTIONS_TOPIC or _faction_open:
+		return
+	_calm_policy_open = not _calm_policy_open
+	_present()
+
+
 func _toggle_related_article() -> void:
-	if _topic == FACTIONS_TOPIC:
+	if _topic == FACTIONS_TOPIC and not _calm_policy_open:
 		_faction_open = not _faction_open
 		_present()
 	elif _topic == PARK_SPRINT_TOPIC:
@@ -715,6 +727,7 @@ func _preview_count(value: int) -> String:
 func _present() -> void:
 	_panel.get_node("Navigation/Glossary").text = "Glossário (G)" if _language == 1 else "Glossary (G)"
 	var faction_reading := _topic == FACTIONS_TOPIC and _faction_open
+	var calm_reading := _topic == FACTIONS_TOPIC and _calm_policy_open
 	if _palette != null:
 		_palette.visible = faction_reading
 	# Keep the longer bilingual archive within the original keyboard viewport.
@@ -727,7 +740,7 @@ func _present() -> void:
 		or (_topic == RAIN_TOPIC and _hist02_briefing) or (_topic == OVERLAP_TOPIC and (_entry_rig_article or _rig_overlap_article))
 	_panel.custom_minimum_size.x = 744.0 if gnss_reading else 680.0
 	# Make space for the Sidewalk summary button without shrinking the dialogue.
-	var spacing := 6 if faction_reading or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
+	var spacing := 6 if _topic == FACTIONS_TOPIC or (_topic == MENTOR_TOPIC and _mentor_responses) or _topic == PARALLAX_TOPIC or _topic == HIST03_VOICES_TOPIC or original_drainage or (_topic == PARK_SPRINT_TOPIC and _park_photo_open) else (2 if gnss_reading else (8 if compact else 12))
 	if _topic == COVERAGE_TOPIC and _lidar_returns:
 		spacing = 5
 	if _topic == MENTOR_TOPIC:
@@ -759,6 +772,16 @@ func _present() -> void:
 			var bh := b_enu[2] - bg
 			example = example % [a_enu[2], ag, ah, bg, bh]
 			explanation = explanation % (ah - bh)
+	elif calm_reading:
+		var data := CALM_POLICY.prepared_example()
+		if _language == 0:
+			title = "Calm City and calm contracts"
+			example = "%d queued cues before protection; %d after enabling Calm City. A dog stops after %.1f s without resetting elapsed time." % [data.pending_before, data.pending_protected, data.dog_elapsed_s]
+			explanation = "Turning off Calm City leaves calm-contract protection active. After both modes are off, %d old cues return." % data.old_events_released
+		else:
+			title = "Cidade calma e contratos calmos"
+			example = "%d avisos pendentes antes da proteção; %d após ligar Cidade calma. O cão para após %s s sem zerar o tempo." % [data.pending_before, data.pending_protected, ("%.1f" % data.dog_elapsed_s).replace(".", ",")]
+			explanation = "Desligar Cidade calma mantém a proteção do contrato calmo. Ao desligar ambos, %d avisos antigos retornam." % data.old_events_released
 	elif faction_reading:
 		var faction: Dictionary = FACTION_IDENTITY.data.factions[_faction_index]
 		var name: Dictionary = FACTION_NAMES.data.factions[_faction_index]
@@ -1056,7 +1079,7 @@ func _present() -> void:
 	_panel.get_node("Back").text = labels[3]
 	_panel.get_node("Note").text = MARKS_NOTE[_language] if _topic == MARKS_TOPIC else labels[4]
 	if _topic == FACTIONS_TOPIC:
-		_panel.get_node("Note").text = FACTION_NOTE[_language] if faction_reading else PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]]
+		_panel.get_node("Note").text = CALM_NOTE[_language] if calm_reading else (FACTION_NOTE[_language] if faction_reading else PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]])
 	if _topic == EXPOSURE_TOPIC:
 		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
@@ -1116,7 +1139,7 @@ func _present() -> void:
 		if _entry_rig_article:
 			_panel.get_node("Note").text = ENTRY_RIG_NOTE[_language]
 	elif _topic == FACTIONS_TOPIC:
-		related.show()
+		related.visible = not calm_reading
 		related.text = FACTION_TOGGLE[_language][int(_faction_open)]
 	elif _topic == MENTOR_TOPIC:
 		related.visible = not _chapter_open
@@ -1165,6 +1188,9 @@ func _present() -> void:
 		related.text = PARK_PHOTO_LABELS[_language][int(_park_photo_open)]
 		if _park_photo_open:
 			_panel.get_node("Note").text = PARK_PHOTO_LABELS[_language][13]
+	var calm_button: Button = _panel.get_node("CalmPolicyReference")
+	calm_button.visible = _topic == FACTIONS_TOPIC and not faction_reading
+	calm_button.text = CALM_TOGGLE[_language][int(_calm_policy_open)]
 	var chapter_button: Button = _panel.get_node("ChapterRecording")
 	chapter_button.visible = _topic == MENTOR_TOPIC and not _mentor_responses
 	chapter_button.text = CHAPTER_TOGGLE[_language][int(_chapter_open)]

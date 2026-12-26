@@ -340,6 +340,30 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-countermeasure-score-package.log"; then
             exit 1
           fi
+      - name: Verify original Calm City coordinator in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_calm_policy_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CALM_POLICY_PASS 18 5' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/faction_identity_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          grep -Fxq 'GSA_OTA_CALM_POLICY_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"; then
+            exit 1
+          fi
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"; then
+            exit 1
+          fi
       - name: Verify exact facade visibility and capture records in Linux package
         shell: bash
         run: |
