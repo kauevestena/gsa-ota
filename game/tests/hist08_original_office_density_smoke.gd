@@ -103,12 +103,40 @@ func _exact_key_partition() -> bool:
 			Density._round_even(p[0] * 1e5), Density._round_even(p[1] * 1e5),
 			Density._round_even(p[2] * 1e5), row.number]
 		var packed: Variant = Density._measured_key(row.time_s, p, row.number)
+		if packed != _old_measured_words(row.time_s, p, row.number):
+			return false
 		if not packed is Vector4i or (ids.has(old) and ids[old] != packed) \
 				or (words.has(packed) and words[packed] != old):
 			return false
 		ids[old] = packed
 		words[packed] = old
+	# Compare exact encoded words against the independent scalar helper,
+	# not just whether two partitions happen to have the same size.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 80513
+	for i in 4096:
+		var time := (rng.randi_range(-9007000, 9007000) + (0.5 if i % 2 == 0 else -0.5)) / 1e9
+		var p := [(Density.EAST_KEY_ORIGIN + 2 + rng.randi_range(0, 29999996) + 0.5) / 1e5,
+			(Density.NORTH_KEY_ORIGIN + 2 + rng.randi_range(0, 399990) - 0.5) / 1e5,
+			(Density.UP_KEY_ORIGIN + 2 + rng.randi_range(0, 79990) + 0.5) / 1e5]
+		var number := 1 + i % 3
+		if i % 4 == 0:
+			time = time + 9006999.0
+		elif i % 4 == 1:
+			time = time - 9006999.0
+		if Density._measured_key(time, p, number) != _old_measured_words(time, p, number):
+			return false
 	return Density.review(points).unique == words.size()
+
+
+func _old_measured_words(time: float, p: Array, number: int) -> Vector4i:
+	var t := Density._round_even(time * 1e9)
+	var x := Density._round_even(p[0] * 1e5)
+	var y := Density._round_even(p[1] * 1e5)
+	var z := Density._round_even(p[2] * 1e5)
+	var spatial := (((x - Density.EAST_KEY_ORIGIN) << 19) | (y - Density.NORTH_KEY_ORIGIN)) << 19
+	spatial |= ((z - Density.UP_KEY_ORIGIN) << 2) | number
+	return Vector4i(t & 0xffffffff, t >> 32, spatial & 0xffffffff, spatial >> 32)
 
 
 func _same(actual: Variant, expected: Variant) -> bool:
