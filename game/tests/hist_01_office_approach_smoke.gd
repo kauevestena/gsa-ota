@@ -72,20 +72,26 @@ func _run() -> void:
 		return
 	print("GSA_OTA_HIST01_COMMISSION_HANDOFF_PASS")
 	var full_cover := commission.get_global_rect().encloses(root.get_visible_rect())
+	var original_idle := current_scene._commission_idle_enabled as bool
+	current_scene._commission_idle_enabled = true
+	if current_scene._static_commission() != full_cover:
+		_fail("Commission idle eligibility did not match the full canvas")
+		return
 	if root.disable_3d != full_cover:
 		_fail("Fresh commission did not respect the viewport coverage gate")
 		return
 	var full_size := commission.size
 	commission.size.x = minf(full_size.x, root.get_visible_rect().size.x * 0.5)
 	await process_frame
-	if root.disable_3d:
+	if root.disable_3d or current_scene._static_commission():
 		_fail("A partial Office commission must leave the street rendered")
 		return
 	commission.size = full_size
 	await process_frame
-	if root.disable_3d != full_cover:
+	if root.disable_3d != full_cover or current_scene._static_commission() != full_cover:
 		_fail("Restoring full coverage did not resume the commission render mode")
 		return
+	current_scene._commission_idle_enabled = original_idle
 	await _drive(KEY_A, 5)
 	await _tap(KEY_C)
 	if cart.position != parked or not current_scene.camera_observation_at(0).is_empty():
