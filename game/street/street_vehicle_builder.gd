@@ -1563,7 +1563,11 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 	var red := Color("#a34636")
 	red.a = 0.0
 	var amber := Color("#c7834e")
-	_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
+	if hatch:
+		_compact_red_return([Vector3(inside, low, z), Vector3(corner, low, z),
+			Vector3(corner, split, z), Vector3(inside, split, z)], red, Vector3.BACK, false)
+	else:
+		_flat_panel(inside, corner, low, split, z, red, Vector3.BACK)
 	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	var rear_amber: Array[Vector3] = [Vector3(inside, split, z), Vector3(corner, split, z),
 		Vector3(corner, top, z), Vector3(inside, top, z)]
@@ -1573,8 +1577,12 @@ func _tail_cluster(side: float, rear: float, hatch: bool) -> void:
 		_sedan_amber_return(rear_amber, amber, Vector3.BACK, false)
 	_surface.set_uv2(SHELL_TAG)
 	var outward := Vector3.RIGHT * side
-	_quad(Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
-		Vector3(tip, split, side_z), Vector3(corner, split, z), red, outward)
+	var red_side: Array[Vector3] = [Vector3(corner, low, z), Vector3(tip, low + 0.011, side_z),
+		Vector3(tip, split, side_z), Vector3(corner, split, z)]
+	if hatch:
+		_compact_red_return(red_side, red, outward, true)
+	else:
+		_quad(red_side[0], red_side[1], red_side[2], red_side[3], red, outward)
 	_surface.set_uv2(Vector2(SHELL_TAG.x, side * 0.25))
 	var side_amber: Array[Vector3] = [Vector3(corner, split, z), Vector3(tip, split, side_z),
 		Vector3(tip, top - 0.012, side_z), Vector3(corner, top, z)]
@@ -1599,3 +1607,15 @@ func _compact_amber_return(points: Array[Vector3], tone: Color, normal: Vector3,
 	var high := tone.lightened(0.19)
 	var corner := high.darkened(0.21) if side_return else high
 	_tinted_quad(points, PackedColorArray([tone, tone, corner, high]), normal)
+
+
+# Molded red acrylic catches light along the upper rib and falls into
+# the wraparound corner. Its zero alpha remains the exact brake-light tag.
+func _compact_red_return(points: Array[Vector3], tone: Color, normal: Vector3, side_return: bool) -> void:
+	var high := tone.lightened(0.24)
+	var outer_low := tone.darkened(0.18) if side_return else tone
+	var outer_high := high.darkened(0.24) if side_return else high
+	high.a = tone.a
+	outer_low.a = tone.a
+	outer_high.a = tone.a
+	_tinted_quad(points, PackedColorArray([tone, outer_low, outer_high, high]), normal)
