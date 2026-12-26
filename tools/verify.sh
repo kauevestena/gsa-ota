@@ -501,6 +501,7 @@ run recon-single-tray.log "$godot" --headless --fixed-fps 60 --path "$root/game"
 grep -Fxq 'GSA_OTA_RECON_SINGLE_TRAY_PASS 3' "$evidence/recon-single-tray.log"
 run photo-tray-cache.log "$godot" --headless --path "$root/game" --script res://tests/photo_tray_cache_smoke.gd
 grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-cache.log"
+grep -Fxq "GSA_OTA_MASKED_TRAY_RETAKE_DECODE_PASS 4" "$evidence/photo-tray-cache.log"
 grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-cache.log"
 grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-cache.log"
@@ -515,6 +516,7 @@ if [[ "$(uname -s)" == Linux ]]; then
     --script res://tests/photo_tray_cache_smoke.gd -- --expect-one-cpu
   grep -Fxq GSA_OTA_PHOTO_TRAY_SINGLE_CPU_PASS "$evidence/photo-tray-single-cpu.log"
   grep -Fxq "GSA_OTA_MASKED_TRAY_SCOPE_PASS 2" "$evidence/photo-tray-single-cpu.log"
+  grep -Fxq "GSA_OTA_MASKED_TRAY_RETAKE_DECODE_PASS 4" "$evidence/photo-tray-single-cpu.log"
   grep -Fxq "GSA_OTA_PHOTO_TRAY_EXACT_PATTERN_PASS 9" "$evidence/photo-tray-single-cpu.log"
   grep -Fxq GSA_OTA_PHOTO_TRAY_CACHE_PASS "$evidence/photo-tray-single-cpu.log"
   grep -Fxq GSA_OTA_PHOTO_TRAY_RAW_REUSE_PASS "$evidence/photo-tray-single-cpu.log"
