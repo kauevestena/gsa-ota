@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_08_original_polar_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="NightOfRainRecordedOffice" type="Control"]
 layout_mode = 3
@@ -79,3 +80,6 @@ text = "Compare Office coverage and density"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to the station-range exercise"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")
