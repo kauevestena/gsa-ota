@@ -15,6 +15,7 @@ var parked_wagon_intake_ribs := true
 var delivery_latch_finish := true
 var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
+var delivery_flap_finish := true
 var sedan_bumper_band_finish := true
 
 
@@ -1568,6 +1569,19 @@ func _delivery_rubber_guard(side: float) -> void:
 	var fold_outer := Vector3(side * 0.891, -0.272, 1.547)
 	var low_inner := Vector3(side * 0.687, -0.511, 1.587)
 	var low_outer := Vector3(side * 0.879, -0.494, 1.587)
+	if delivery_flap_finish:
+		# A commercial rubber flap catches less light than body paint.
+		# Darken the bent fold and keep the worn trailing edge readable;
+		# the original doubled faces, tire clearance and role stay intact.
+		_tinted_quad([top_inner, top_outer, fold_outer, fold_inner],
+			PackedColorArray([Color("#474a42"), Color("#55584d"), Color("#2b302b"), Color("#2a2e28")]), Vector3.BACK)
+		_tinted_quad([fold_inner, fold_outer, low_outer, low_inner],
+			PackedColorArray([Color("#2a2e28"), Color("#2b302b"), Color("#77796b"), Color("#60645a")]), Vector3.BACK)
+		_tinted_quad([top_outer, top_inner, fold_inner, fold_outer],
+			PackedColorArray([Color("#41443b"), Color("#3b3e36"), Color("#292d29"), Color("#2a302c")]), Vector3.FORWARD)
+		_tinted_quad([fold_outer, fold_inner, low_inner, low_outer],
+			PackedColorArray([Color("#2a302c"), Color("#292d29"), Color("#55584f"), Color("#64695e")]), Vector3.FORWARD)
+		return
 	_quad(top_inner, top_outer, fold_outer, fold_inner, Color("#4c5049"), Vector3.BACK)
 	_tinted_quad([fold_inner, fold_outer, low_outer, low_inner],
 		PackedColorArray([Color("#363a35"), Color("#3a3f39"), Color("#5a5d53"), Color("#474b43")]),
