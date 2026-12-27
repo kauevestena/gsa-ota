@@ -199,6 +199,10 @@ const VAN_RIG_FIXTURE = preload("res://science/original_van_rig.json")
 const VAN_RIG_BUTTON := [["Read original engineering van rig", "Return to fleet catalog"], ["Ler configuração original da van", "Voltar ao catálogo da frota"]]
 const VAN_RIG_NOTE := ["Prepared reference only. No vehicle purchase, unlock, mascot retirement or survey approval.", "Apenas referência preparada. Não compra, desbloqueia veículos, aposenta Gimbalina nem aprova levantamentos."]
 const EXPOSURE_TOPIC := 21
+const CITY_CLEAN = preload("res://science/original_city_lens_cleaning.gd")
+const CITY_CLEAN_FIXTURE = preload("res://science/original_city_lens_cleaning.json")
+const CITY_CLEAN_TOGGLE := [["Read original stopped cleaning", "Return to shutter weather"], ["Ler limpeza original da lente", "Voltar à chuva no disparo"]]
+const CITY_CLEAN_NOTE := ["Prepared received-event example. No native warning, controls, photos or mission approval.", "Exemplo preparado de eventos recebidos. Não altera alertas, controles, fotos ou aprovação."]
 const CITY_LENS = preload("res://science/original_city_camera_environment.gd")
 const CITY_LENS_FIXTURE = preload("res://science/original_city_camera_environment.json")
 const CITY_LENS_TOGGLE := [["Read original city lens model", "Return to exposure"], ["Ler modelo original da lente", "Voltar à exposição"]]
@@ -595,6 +599,7 @@ var _l4_fan_article := false
 var _octree_article := false
 var _l6_clock_article := false
 var _city_lens_article := false
+var _city_clean_article := false
 var _lidar_material_article := false
 var _dmi_article := false
 var _dmi_numeric_page := 0
@@ -705,6 +710,10 @@ func _toggle_chapter_archive() -> void:
 
 
 func _toggle_calm_policy() -> void:
+	if _topic == EXPOSURE_TOPIC and _city_lens_article:
+		_city_clean_article = not _city_clean_article
+		_present()
+		return
 	if _topic == RACK_TOPIC and _dmi_article and not _imu_article:
 		_dmi_numeric_page = posmod(_dmi_numeric_page + 1,3)
 		_present()
@@ -726,6 +735,7 @@ func _toggle_calm_policy() -> void:
 func _toggle_related_article() -> void:
 	if _topic == EXPOSURE_TOPIC:
 		_city_lens_article = not _city_lens_article
+		_city_clean_article = false
 		_present()
 		return
 	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
@@ -975,6 +985,17 @@ func _present() -> void:
 		title = lever.title[locale]
 		example = lever.example[locale]
 		explanation = "%s\n\n%s" % [lever.unit_effect[locale], lever.model_limit[locale]]
+	elif _topic == EXPOSURE_TOPIC and _city_lens_article and _city_clean_article:
+		var r := CITY_CLEAN.sequence(CITY_CLEAN_FIXTURE.data.sequences[1])
+		var initial := float(r[0][0])*100.0
+		var partial := float(r[1][0])*100.0
+		var elapsed := float(r[2][1])
+		var cleaned := float(r[5][0])*100.0
+		title = "Limpeza persistente da lente" if _language == 1 else "Persistent lens cleaning"
+		example = ("Tinta: %.0f%%. Parado 2 s: ainda %.0f%%. Interrupção: contador %.0f s; pedido mantido.
+Mais 3 s abaixo de 0,1 m/s: %.0f%%." if _language == 1 else "Paint: %.0f%%. Stopped 2 s: still %.0f%%. Interruption: timer %.0f s; request retained.
+Another 3 s below 0.1 m/s: %.0f%%.") % [initial,partial,elapsed,cleaned]
+		explanation = "Respingos recebidos: lama 28%, panfleto 35%, pombos 16%. O salvamento preserva a obstrução, não o tempo de limpeza. Chuva instantânea ainda pode obstruir." if _language == 1 else "Received splatters: mud 28%, flyer 35%, pigeons 16%. Save preserves obstruction, not cleaning time. Transient rain can still obstruct."
 	elif _topic == EXPOSURE_TOPIC and _city_lens_article:
 		var cases: Array = CITY_LENS_FIXTURE.data.cases
 		var stopped := float(CITY_LENS.evaluate(cases[2]).effective_obstruction_fraction)*100.0
@@ -1231,7 +1252,7 @@ With 45%% paint at 2 m/s: %.0f%%.") % [stopped,moving,fast,paint]
 	if _topic == FACTIONS_TOPIC:
 		_panel.get_node("Note").text = CALM_NOTE[_language] if calm_reading else (FACTION_NOTE[_language] if faction_reading else PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]])
 	if _topic == EXPOSURE_TOPIC:
-		_panel.get_node("Note").text = CITY_LENS_NOTE[_language] if _city_lens_article else EXPOSURE_NOTE[_language]
+		_panel.get_node("Note").text = CITY_CLEAN_NOTE[_language] if _city_clean_article else (CITY_LENS_NOTE[_language] if _city_lens_article else EXPOSURE_NOTE[_language])
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		_panel.get_node("Note").text = L6_CLOCK_NOTE[_language] if _l6_clock_article else (OCTREE_NOTE[_language] if _octree_article else (L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language]))
 	if _topic == BORESIGHT_TOPIC:
@@ -1354,6 +1375,9 @@ With 45%% paint at 2 m/s: %.0f%%.") % [stopped,moving,fast,paint]
 	var calm_button: Button = _panel.get_node("CalmPolicyReference")
 	calm_button.visible = _topic == FACTIONS_TOPIC and not faction_reading
 	calm_button.text = CALM_TOGGLE[_language][int(_calm_policy_open)]
+	if _topic == EXPOSURE_TOPIC and _city_lens_article:
+		calm_button.show()
+		calm_button.text = CITY_CLEAN_TOGGLE[_language][int(_city_clean_article)]
 	if _topic == LIDAR_PREVIEW_TOPIC and _octree_article:
 		calm_button.show()
 		calm_button.text = L6_CLOCK_TOGGLE[_language][int(_l6_clock_article)]
