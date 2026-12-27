@@ -812,9 +812,10 @@ run older-collar-finish-scope.log "$godot" --headless --fixed-fps 60 --resolutio
 grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_SCOPE_PASS 24 88' "$evidence/older-collar-finish-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_FRAMING_PASS 2' "$evidence/older-collar-finish-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_NORMAL_EXIT_PASS' "$evidence/older-collar-finish-scope.log"
-run quilt-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
+run quilt-midface-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' "$evidence/quilt-midface-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2' "$evidence/quilt-midface-scope.log"
+grep -Fxq 'GSA_OTA_QUILT_MIDFACE_NORMAL_EXIT_PASS' "$evidence/quilt-midface-scope.log"
 run track-lower-face-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/track_lower_face_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_TRACK_LOWER_FACE_SCOPE_PASS 18' "$evidence/track-lower-face-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_LOWER_FACE_FRAMING_PASS 2' "$evidence/track-lower-face-scope.log"

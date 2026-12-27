@@ -541,6 +541,7 @@ jobs:
             --fixed-fps 60 --path game --script res://tests/quilt_midface_smoke.gd 2>&1 | tee evidence/quilt-midface-render.log
           grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' evidence/quilt-midface-render.log
           grep -Fxq 'GSA_OTA_QUILT_MIDFACE_NATIVE_PASS 2' evidence/quilt-midface-render.log
+          grep -Fxq 'GSA_OTA_QUILT_MIDFACE_NORMAL_EXIT_PASS' evidence/quilt-midface-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/quilt-midface-render.log; then
             exit 1
           fi
