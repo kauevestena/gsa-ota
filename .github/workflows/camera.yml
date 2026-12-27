@@ -3107,6 +3107,53 @@ jobs:
               done
             done
           done
+      - name: Compare molded compact hatchback side rub strips from normal keyboard route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/compact_rub_profile_smoke.gd 2>&1 | tee evidence/compact-rub-profile-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_SCOPE_PASS 1' evidence/compact-rub-profile-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_NATIVE_PASS 2' evidence/compact-rub-profile-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_NORMAL_EXIT_PASS' evidence/compact-rub-profile-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/compact-rub-profile-render.log; then
+            exit 1
+          fi
+          for view in sun shade; do
+            test -s "$GSA_OTA_STREET_CAPTURE/compact-rub-profile-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/compact-rub-profile-$view-after.png"
+          done
+
+          # Independent native replay of the same keyboard route and fixed A/B/A witness.
+          reference="$GSA_OTA_STREET_CAPTURE"
+          for rep in 2; do
+            export XDG_DATA_HOME="$runtime/data-$rep" XDG_CONFIG_HOME="$runtime/config-$rep" XDG_CACHE_HOME="$runtime/cache-$rep"
+            export GSA_OTA_STREET_CAPTURE="$runtime/capture-$rep"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+            log="evidence/compact-rub-profile-repeat-$rep.log"
+            timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+              --fixed-fps 60 --path game --script res://tests/compact_rub_profile_smoke.gd 2>&1 | tee "$log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$log"; then
+              exit 1
+            fi
+            grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_SCOPE_PASS 1' "$log"
+            grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_NATIVE_PASS 2' "$log"
+            grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_NORMAL_EXIT_PASS' "$log"
+            for view in sun shade; do
+              for state in before after; do
+                cmp "$reference/compact-rub-profile-$view-$state.png" "$GSA_OTA_STREET_CAPTURE/compact-rub-profile-$view-$state.png"
+              done
+            done
+          done
       - name: Compare the sedan’s neutral sealed-beam optical fluting in sun and shade
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -3785,7 +3832,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/compact-bonnet-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 980' evidence/compact-bonnet-render.log
+          grep -Fxq 'GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 988' evidence/compact-bonnet-render.log
           grep -Fxq 'GSA_OTA_COMPACT_BONNET_NATIVE_PASS 2' evidence/compact-bonnet-render.log
           for condition in sun shade; do
             test -s "$GSA_OTA_STREET_CAPTURE/compact-bonnet-$condition-before.png"

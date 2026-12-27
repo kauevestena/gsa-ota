@@ -6,6 +6,7 @@ var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
 var sedan_rocker_press := true
 var sedan_rub_profile := true
+var compact_rub_profile := true
 var parked_wagon_rub_profile := true
 var parked_wagon_grip_profile := true
 
@@ -167,8 +168,25 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				Vector3(x1, 0.135, back), Vector3(x0, 0.142, front)]
 			var soot := Color("#323832")
 			var leading_edge := Color("#676e60")
-			_tinted_quad(points, PackedColorArray([soot, soot, leading_edge, leading_edge]),
-				Vector3.RIGHT * side)
+			if compact_rub_profile:
+				# A raised graphite moulding with a rounded-looking satin shoulder.
+				# Keep the compact's original taper and door span.
+				var heights := [Vector2(.065,.091),Vector2(.078,.101),Vector2(.127,.126),Vector2(.142,.135)]
+				var folds := [0.0,.008,.008,0.0]
+				var tones := [Color("#303630"),Color("#444b41"),Color("#72796a"),leading_edge]
+				for row in 3:
+					var lo:Vector2=heights[row]
+					var hi:Vector2=heights[row+1]
+					var a0:=x0+side*float(folds[row])
+					var b0:=x1+side*float(folds[row])
+					var a1:=x0+side*float(folds[row+1])
+					var b1:=x1+side*float(folds[row+1])
+					_tinted_quad([Vector3(a0,lo.x,front),Vector3(b0,lo.y,back),
+						Vector3(b1,hi.y,back),Vector3(a1,hi.x,front)],
+						PackedColorArray([tones[row],tones[row],tones[row+1],tones[row+1]]),Vector3.RIGHT*side)
+			else:
+				_tinted_quad(points, PackedColorArray([soot, soot, leading_edge, leading_edge]),
+					Vector3.RIGHT * side)
 			continue
 		if sedan_hood:
 			# Broad graphite moulding on both sedan doors, with a lighter

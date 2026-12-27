@@ -32,7 +32,7 @@ const SEDAN_WHEEL_SEGMENTS := 12
 const STOCK_WHEEL_SEGMENTS := 10
 const HATCH_WHEEL_TRIANGLES := 4 * (HATCH_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
 const SEDAN_WHEEL_TRIANGLES := 4 * (SEDAN_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
-const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES,
+const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES + 8, # Two beveled side mouldings replace four faces with twelve.
 	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES + SEDAN_EXHAUST_TRIANGLES + SEDAN_WHEEL_TRIANGLES + SEDAN_GLASS_FLUTING_TRIANGLES + SEDAN_TRUNK_RELEASE_TRIANGLES + SEDAN_FRONT_PLATE_TRIANGLES + 8]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
@@ -1487,18 +1487,20 @@ func _verify_compact_center_posts(body: MeshInstance3D) -> bool:
 
 
 func _verify_compact_rub_strip(body: MeshInstance3D) -> bool:
-	# Two existing flank quads, each visibly broader ahead of its taper.
-	# The quad's front and rear edges stay off the same pressed side wall.
+	# Three connected bands per flank preserve the original taper and add an 8 mm crown.
+	# The front/rear endpoints remain on the same pressed side wall.
 	var vertices := body.mesh.get_faces()
 	for side: float in [-1.0, 1.0]:
 		var front := Vector2(INF, -INF)
 		var rear := front
 		var count := 0
+		var front_x := Vector2(INF,-INF)
+		var rear_x := front_x
 		for i in range(0, vertices.size(), 3):
 			var on_strip := true
 			for j in 3:
 				var p := vertices[i + j]
-				if (p.x * side < 0.856 or p.x * side > 0.863 or p.y < 0.062 or p.y > 0.145 or
+				if (p.x * side < 0.856 or p.x * side > 0.871 or p.y < 0.062 or p.y > 0.145 or
 						not (is_equal_approx(p.z, -0.81) or is_equal_approx(p.z, 0.83))):
 					on_strip = false
 					break
@@ -1509,10 +1511,13 @@ func _verify_compact_rub_strip(body: MeshInstance3D) -> bool:
 				var p := vertices[i + j]
 				if p.z < 0:
 					front = Vector2(minf(front.x, p.y), maxf(front.y, p.y))
+					front_x = Vector2(minf(front_x.x,p.x*side),maxf(front_x.y,p.x*side))
 				else:
 					rear = Vector2(minf(rear.x, p.y), maxf(rear.y, p.y))
-		if count != 2 or front.y - front.x < 0.070 or rear.y - rear.x < 0.040 or rear.y - rear.x > 0.047:
-			return _fail("The compact's original flank quads must taper into both ends")
+					rear_x = Vector2(minf(rear_x.x,p.x*side),maxf(rear_x.y,p.x*side))
+		if count != 6 or front.y - front.x < 0.070 or rear.y - rear.x < 0.040 or rear.y - rear.x > 0.047 \
+				or absf(front_x.y-front_x.x-.008)>.00001 or absf(rear_x.y-rear_x.x-.008)>.00001:
+			return _fail("The compact's molded flank bands must preserve both tapers and the 8 mm crown")
 	return true
 
 
