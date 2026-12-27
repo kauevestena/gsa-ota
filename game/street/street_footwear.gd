@@ -18,8 +18,8 @@ static var _samples: Dictionary = {}
 const STREET_SOLE_HEIGHT := 0.068
 const SAMPLE_BANK_PATH := "res://street/footwear_samples.zst"
 const SAMPLE_BANK_RAW_SIZE := 136664
-const SAMPLE_BANK_PACKED_SIZE := 27949
-const SAMPLE_BANK_SHA256 := "f36e9a96d73eb4852eab95792a202d582beff51976e7f48316d16b457f0920be"
+const SAMPLE_BANK_PACKED_SIZE := 28114
+const SAMPLE_BANK_SHA256 := "d0ca20225fd5f53a5500861c5e8b3974909b51861cffe48ca54c170bc2cc7546"
 static var _sample_bank_checked := false
 static var _sample_bank: Array = []
 
@@ -77,7 +77,7 @@ static func _read_bank() -> Array:
 	return packet
 
 
-static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true, loafer_finish := true, dock_finish := true, work_shoe_finish := true) -> Array:
+static func _build_arrays(style: int, side: float, sole_height: float, runner_panels := true, loafer_finish := true, dock_finish := true, work_shoe_finish := true, street_shoe_finish := true) -> Array:
 	var cut: Vector4 = CUTS[style]
 	var body := Color(PANELS[style])
 	var sole := Color(SOLES[style])
@@ -178,6 +178,20 @@ static func _build_arrays(style: int, side: float, sole_height: float, runner_pa
 					tint = tint.lerp(Color("#738891"), flank * 0.72).lerp(Color("#3e4b52"), heel * 0.82)
 				else:
 					tint = tint.lerp(Color("#657780"), flank * 0.55).lerp(Color("#36424b"), heel * 0.78)
+			if style == 5 and street_shoe_finish and ring >= 4 and ring <= 6:
+				# Quilted resident's muted suede street shoes. A dark rubber
+				# toe bumper and heel counter break up the plain upper, with
+				# a warm worn flank and a darker instep under the trouser.
+				var toe := smoothstep(0.12,0.88,-sin(angle))
+				var heel := smoothstep(0.16,0.94,sin(angle))
+				var flank := smoothstep(0.25,0.91,absf(cos(angle)))
+				if ring == 4:
+					tint = tint.lerp(Color("#383a32"),maxf(toe*0.86,heel*0.79))
+				elif ring == 5:
+					tint = tint.lerp(Color("#867a65"),flank*0.78+toe*0.12).lerp(Color("#514b3e"),heel*0.81)
+				else:
+					tint = tint.lerp(Color("#4a4439"),toe*0.72).lerp(Color("#726b5b"),flank*0.59)
+
 			tint_row.append(tint)
 		positions.append(point_row)
 		tangents.append(tangent_row)
