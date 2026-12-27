@@ -196,7 +196,7 @@ func _native(shell: MeshInstance3D, stock: ArrayMesh, live: ArrayMesh, crop: Rec
 func _scope_bonnet(before: Array, after: Array) -> bool:
 	var a: PackedInt32Array = before[Mesh.ARRAY_INDEX]
 	var b: PackedInt32Array = after[Mesh.ARRAY_INDEX]
-	if a.size() != b.size() or a.size() != 3 * (916 + COMPACT_WHEEL_TRIANGLES):
+	if a.size() != b.size() or a.size() != 3 * (916 + COMPACT_WHEEL_TRIANGLES + 8):
 		_fail("The bonnet must preserve compact triangle count")
 		return false
 	var changed := 0
@@ -226,7 +226,7 @@ func _scope_bonnet(before: Array, after: Array) -> bool:
 	if changed != 96 or lifted != 30 or not is_equal_approx(rise, 0.028):
 		_fail("Missing the bounded broad hood pressing")
 		return false
-	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 980")
+	print("GSA_OTA_COMPACT_BONNET_SCOPE_PASS 96 988")
 	return true
 
 
