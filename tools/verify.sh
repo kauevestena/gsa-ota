@@ -835,6 +835,10 @@ grep -Fxq 'GSA_OTA_DOCK_BOOT_FINISH_FRAMING_PASS 2' "$evidence/dock-boot-finish-
 run work-shoe-finish-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/work_shoe_finish_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_WORK_SHOE_FINISH_SCOPE_PASS [66, 66]' "$evidence/work-shoe-finish-scope.log"
 grep -Fxq 'GSA_OTA_WORK_SHOE_FINISH_FRAMING_PASS 2' "$evidence/work-shoe-finish-scope.log"
+run quilt-shoe-finish-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_shoe_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_QUILT_SHOE_FINISH_SCOPE_PASS [66, 66]' "$evidence/quilt-shoe-finish-scope.log"
+grep -Fxq 'GSA_OTA_QUILT_SHOE_FINISH_FRAMING_PASS 2' "$evidence/quilt-shoe-finish-scope.log"
+grep -Fxq 'GSA_OTA_QUILT_SHOE_FINISH_NORMAL_EXIT_PASS' "$evidence/quilt-shoe-finish-scope.log"
 run close-crop-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/close_crop_finish_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_CLOSE_CROP_SCOPE_PASS 1903' "$evidence/close-crop-scope.log"
 grep -Fxq 'GSA_OTA_CLOSE_CROP_FRAMING_PASS 2' "$evidence/close-crop-scope.log"
