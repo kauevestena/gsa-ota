@@ -199,6 +199,10 @@ const VAN_RIG_FIXTURE = preload("res://science/original_van_rig.json")
 const VAN_RIG_BUTTON := [["Read original engineering van rig", "Return to fleet catalog"], ["Ler configuração original da van", "Voltar ao catálogo da frota"]]
 const VAN_RIG_NOTE := ["Prepared reference only. No vehicle purchase, unlock, mascot retirement or survey approval.", "Apenas referência preparada. Não compra, desbloqueia veículos, aposenta Gimbalina nem aprova levantamentos."]
 const EXPOSURE_TOPIC := 21
+const CITY_LENS = preload("res://science/original_city_camera_environment.gd")
+const CITY_LENS_FIXTURE = preload("res://science/original_city_camera_environment.json")
+const CITY_LENS_TOGGLE := [["Read original city lens model", "Return to exposure"], ["Ler modelo original da lente", "Voltar à exposição"]]
+const CITY_LENS_NOTE := ["Prepared original example only. No live weather, photos or mission approval.", "Apenas exemplo preparado do original. Não altera clima, fotos ou aprovação de missão."]
 const WORKSHOP_VOICES_TOPIC := 23
 const FIELD_DISPATCH_TOPIC := 24
 const L6_CLOCK = preload("res://science/original_l6_scan_clock.gd")
@@ -590,6 +594,7 @@ var _lidar_returns := false
 var _l4_fan_article := false
 var _octree_article := false
 var _l6_clock_article := false
+var _city_lens_article := false
 var _lidar_material_article := false
 var _dmi_article := false
 var _dmi_numeric_page := 0
@@ -719,6 +724,10 @@ func _toggle_calm_policy() -> void:
 
 
 func _toggle_related_article() -> void:
+	if _topic == EXPOSURE_TOPIC:
+		_city_lens_article = not _city_lens_article
+		_present()
+		return
 	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
 		_octree_article = not _octree_article
 		_l6_clock_article = false
@@ -806,7 +815,7 @@ func _present() -> void:
 		spacing = 5
 	if _topic == MENTOR_TOPIC:
 		spacing = 3 # Keep commissioner and speaker context inside the existing viewport.
-	if _topic == LIDAR_PREVIEW_TOPIC:
+	if _topic == LIDAR_PREVIEW_TOPIC or _topic == EXPOSURE_TOPIC:
 		spacing = 5
 	if _topic == FLEET_TOPIC and _van_rig_article:
 		spacing = 5
@@ -966,6 +975,17 @@ func _present() -> void:
 		title = lever.title[locale]
 		example = lever.example[locale]
 		explanation = "%s\n\n%s" % [lever.unit_effect[locale], lever.model_limit[locale]]
+	elif _topic == EXPOSURE_TOPIC and _city_lens_article:
+		var cases: Array = CITY_LENS_FIXTURE.data.cases
+		var stopped := float(CITY_LENS.evaluate(cases[2]).effective_obstruction_fraction)*100.0
+		var moving := float(CITY_LENS.evaluate(cases[3]).effective_obstruction_fraction)*100.0
+		var fast := float(CITY_LENS.evaluate(cases[6]).effective_obstruction_fraction)*100.0
+		var paint := float(CITY_LENS.evaluate(cases[9]).effective_obstruction_fraction)*100.0
+		title = "Obstrução da lente na cidade" if _language == 1 else "City camera lens obstruction"
+		example = ("Chuva máxima: parado %.0f%%; a 2 m/s %.0f%%; a 7 m/s %.0f%%.
+Com 45%% de tinta a 2 m/s: %.0f%%." if _language == 1 else "Full rain: stopped %.0f%%; at 2 m/s %.0f%%; at 7 m/s %.0f%%.
+With 45%% paint at 2 m/s: %.0f%%.") % [stopped,moving,fast,paint]
+		explanation = "Chuva instantânea, não acumulada. Acima de 20% reprova o critério de obstrução. Exatamente 20% não garante aprovação geral da imagem." if _language == 1 else "Rain is instantaneous, not accumulated. Above 20% fails the obstruction criterion. Exactly 20% does not guarantee overall image acceptance."
 	elif _topic == EXPOSURE_TOPIC:
 		var exposure_locale: String = NEWS_LANGUAGES[_language]
 		var exposure: Dictionary = EXPOSURE_ARCHIVE.data.article
@@ -1211,7 +1231,7 @@ func _present() -> void:
 	if _topic == FACTIONS_TOPIC:
 		_panel.get_node("Note").text = CALM_NOTE[_language] if calm_reading else (FACTION_NOTE[_language] if faction_reading else PORT_FOREMAN_NOTE[_language] % PORT_FOREMAN.data.cue.text[NEWS_LANGUAGES[_language]])
 	if _topic == EXPOSURE_TOPIC:
-		_panel.get_node("Note").text = EXPOSURE_NOTE[_language]
+		_panel.get_node("Note").text = CITY_LENS_NOTE[_language] if _city_lens_article else EXPOSURE_NOTE[_language]
 	if _topic == LIDAR_PREVIEW_TOPIC:
 		_panel.get_node("Note").text = L6_CLOCK_NOTE[_language] if _l6_clock_article else (OCTREE_NOTE[_language] if _octree_article else (L4_FAN_NOTE[_language] if _l4_fan_article else LIDAR_PREVIEW_NOTE[_language]))
 	if _topic == BORESIGHT_TOPIC:
@@ -1261,7 +1281,10 @@ func _present() -> void:
 	var diagnostic: Button = _panel.get_node("RigOverlapDiagnostic")
 	diagnostic.visible = _topic == OVERLAP_TOPIC and not _entry_rig_article
 	diagnostic.text = RIG_OVERLAP_TOGGLE[_language][int(_rig_overlap_article)]
-	if _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
+	if _topic == EXPOSURE_TOPIC:
+		related.visible = true
+		related.text = CITY_LENS_TOGGLE[_language][int(_city_lens_article)]
+	elif _topic == LIDAR_PREVIEW_TOPIC and _l4_fan_article:
 		related.visible = true
 		related.text = OCTREE_TOGGLE[_language][int(_octree_article)]
 	elif _topic == FLEET_TOPIC:

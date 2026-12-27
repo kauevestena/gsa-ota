@@ -153,7 +153,13 @@ run original-dmi-zupt.log "$godot" --headless --path "$root/game" --script res:/
 grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_PASS 11 12 17' "$evidence/original-dmi-zupt.log"
 run original-dmi-zupt-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_dmi_zupt_ui_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_UI_PASS 4' "$evidence/original-dmi-zupt-ui.log"
+printf '%s  %s\n' 'c1d6ff1ca04c674f6c38fcb172d81477d2bf7287718430875bee512362e2adbb' "$root/game/science/original_city_camera_environment.json" | sha256sum -c -
+run original-city-camera-environment.log "$godot" --headless --path "$root/game" --script res://tests/original_city_camera_environment_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_CITY_CAMERA_ENVIRONMENT_PASS 14 7' "$evidence/original-city-camera-environment.log"
+run original-city-lens-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --city-lens-only
+grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2' "$evidence/original-city-lens-ui.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
+grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_RIG_OVERLAP_PASS 6 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_LIDAR_MATERIAL_PASS 6 11 2' "$evidence/geopedia.log"

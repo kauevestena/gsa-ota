@@ -26,6 +26,7 @@ var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_a
 var _imu_archive_only := "--imu-archive-only" in OS.get_cmdline_user_args()
 var _rmse_archive_only := "--rmse-archive-only" in OS.get_cmdline_user_args()
 var _mentor_response_only := "--mentor-response-only" in OS.get_cmdline_user_args()
+var _city_lens_only := "--city-lens-only" in OS.get_cmdline_user_args()
 var _selected_privacy_only := "--selected-privacy-only" in OS.get_cmdline_user_args()
 
 
@@ -306,6 +307,8 @@ func _run() -> void:
 		args.remove_at(args.find("--rmse-archive-only"))
 	if _mentor_response_only:
 		args.remove_at(args.find("--mentor-response-only"))
+	if _city_lens_only:
+		args.remove_at(args.find("--city-lens-only"))
 	if _selected_privacy_only:
 		args.remove_at(args.find("--selected-privacy-only"))
 	if args.size() != 1:
@@ -338,6 +341,36 @@ func _run() -> void:
 		_fail("Missing local teaching offsets or Back focus")
 		return
 	# Bounded read-only route from Title and Story, in either package or source.
+	if _city_lens_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 21:
+			await _key(KEY_ENTER)
+		var article: Dictionary = preload("res://campaign/geopedia_exposure.json").data.article
+		for locale: String in ["en-US", "pt-BR"]:
+			if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale], article.model_limit[locale], "", false):
+				return
+			if not await _focus_by_keyboard("RelatedArticle"):
+				return
+			await _key(KEY_ENTER)
+			if not await _check(panel, "Obstrução da lente na cidade" if locale == "pt-BR" else "City camera lens obstruction", "12%", "20%", "40%", "65%"):
+				return
+			if not panel.get_node("Explanation").text.contains("20%") or not root.get_visible_rect().grow(-8).encloses(panel.get_node("RelatedArticle").get_global_rect()) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+				return _fail("City lens reference changed files or viewport")
+			if not await _focus_by_keyboard("RelatedArticle"):
+				return
+			await _key(KEY_ENTER)
+			if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale], article.model_limit[locale], "", false):
+				return
+			if not await _focus_by_keyboard("Language"):
+				return
+			await _key(KEY_ENTER)
+		await _key(KEY_ESCAPE)
+		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			return _fail("City lens lesson changed saves after returning")
+		print("GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2")
+		quit()
+		return
 	if _selected_privacy_only:
 		if not await _focus_by_keyboard("Next"):
 			return
@@ -525,8 +558,8 @@ func _run() -> void:
 				article.unit_effect[locale], article.model_limit[locale], "", false):
 			return
 		if panel.get_node("Heading").text != "Geopédia · 22/27" or panel.get_node("Forecast").visible \
-				or panel.get_node("ForecastResult").visible or panel.get_node("RelatedArticle").visible:
-			_fail("Exposure reference disclosed controls or did not fit")
+				or panel.get_node("ForecastResult").visible or not panel.get_node("RelatedArticle").visible:
+			_fail("Exposure reference lost original lens control or did not fit")
 			return
 		var example: Dictionary = exposure.teaching_example
 		var note: String = panel.get_node("Note").text
@@ -539,6 +572,19 @@ func _run() -> void:
 					or not is_equal_approx(blur, row.expected_blur_px):
 				_fail("The fixed-exposure example changed")
 				return
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return
+		await _key(KEY_ENTER)
+		if not await _check(panel, "Obstrução da lente na cidade" if locale == "pt-BR" else "City camera lens obstruction", "12%", "20%", "40%", "65%", false):
+			return
+		if not panel.get_node("Explanation").text.contains("20%") or not root.get_visible_rect().encloses(panel.get_node("RelatedArticle").get_global_rect()) or not root.get_visible_rect().encloses(panel.get_node("Note").get_global_rect()) or files != DirAccess.get_files_at("user://"):
+			_fail("City lens lesson missing reference or altered save")
+			return
+		if not await _focus_by_keyboard("RelatedArticle"):
+			return
+		await _key(KEY_ENTER)
+		if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale], article.model_limit[locale], "", false):
+			return
 		if not await _focus_by_keyboard("Language"):
 			return
 		await _key(KEY_ENTER)
@@ -546,6 +592,7 @@ func _run() -> void:
 		return
 	await _key(KEY_ENTER)
 	print("GSA_OTA_GEOPEDIA_EXPOSURE_PASS 2")
+	print("GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2")
 	var privacy: Dictionary = preload("res://campaign/geopedia_privacy.json").data
 	if privacy.id != "geopedia.privacy" or privacy.scope != "original_reference_not_mission_gate":
 		_fail("Expected the original read-only privacy reference")
