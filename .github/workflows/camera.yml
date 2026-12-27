@@ -5393,6 +5393,27 @@ jobs:
           grep -Fxq 'GSA_OTA_SELECTED_PRIVACY_LESSON_PASS 2' evidence/selected-privacy-render.log
           test -s evidence/selected-privacy-en-US.png
           test -s evidence/selected-privacy-pt-BR.png
+      - name: Render original city lens example in both languages
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CACHE_HOME="$runtime/cache" XDG_CONFIG_HOME="$runtime/config"
+          export GSA_OTA_GEOPEDIA_SCREEN="$PWD/evidence"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_GEOPEDIA_SCREEN"
+          timeout 70s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/story_geopedia_smoke.gd \
+            -- "$PWD/shared-spec/fixtures/hist-01-image-coverage/0.1.0" --city-lens-only \
+            2>&1 | tee evidence/city-lens-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/city-lens-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2' evidence/city-lens-render.log
+          test -s "evidence/City camera lens obstruction.png"
+          test -s "evidence/Obstrução da lente na cidade.png"
       - name: Preserve conformance evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

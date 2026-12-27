@@ -469,6 +469,13 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-package.log" "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-ui-package.log"; then
             exit 1
           fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_city_camera_environment_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CITY_CAMERA_ENVIRONMENT_PASS 14 7' "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"; then
+            exit 1
+          fi
       - name: Verify exact resident gait and yield targets in Linux package
         shell: bash
         run: |
