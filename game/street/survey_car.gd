@@ -34,6 +34,7 @@ const ROAD_VISUAL_CURVATURE_LIMIT := 0.15
 var occupied := false:
 	set(value):
 		occupied = value
+		_seated_pose_valid = false
 		if not value:
 			_driver_roll = 0.0
 			_capture_gesture_age = CAPTURE_GESTURE_SECONDS
@@ -61,6 +62,14 @@ var _road_wheel_angle := 0.0
 var _road_steer := PackedFloat32Array([0.0, 0.0])
 var _driver_roll := 0.0
 var _reverse_look := 0.0
+# Exact stationary witness; moving transforms and every changed visual input
+# still use the complete original arm fit. Occupancy resets the witness.
+var _seated_pose_valid := false
+var _seated_pose_car := Transform3D.IDENTITY
+var _seated_pose_wheel := 0.0
+var _seated_pose_roll := 0.0
+var _seated_pose_gesture := 0.0
+var _seated_pose_reverse := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
 var _brake_lenses: Array[MeshInstance3D] = []
@@ -988,14 +997,31 @@ func confirm_saved_exposure() -> void:
 
 
 func _update_wheel_pose(fit_seated_legs := false) -> void:
-	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
 	var gesture := smoothstep(0.0, 0.14, _capture_gesture_age) * \
 		(1.0 - smoothstep(0.19, CAPTURE_GESTURE_SECONDS, _capture_gesture_age))
 	# A quick glance toward the dash after confirmation, not another input.
 	# Release the glance if the player immediately drives away.
 	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
+	var glance := gesture * (1.0 - _reverse_look)
+	# Restrict the witness to a truly stopped vehicle; driving still takes
+	# the unmodified wheel/arm path without transform bookkeeping.
+	if speed == 0.0:
+		var car_pose := global_transform
+		if (not fit_seated_legs and _seated_pose_valid and car_pose == _seated_pose_car
+				and _wheel_roll == _seated_pose_wheel and _driver_roll == _seated_pose_roll
+				and glance == _seated_pose_gesture and _reverse_look == _seated_pose_reverse):
+			return
+		_seated_pose_valid = true
+		_seated_pose_car = car_pose
+		_seated_pose_wheel = _wheel_roll
+		_seated_pose_roll = _driver_roll
+		_seated_pose_gesture = glance
+		_seated_pose_reverse = _reverse_look
+	else:
+		_seated_pose_valid = false
+	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
 	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
-		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look, fit_seated_legs)
+		_driver_roll, glance, _reverse_look, fit_seated_legs)
 
 
 func _update_camera(delta: float) -> void:
