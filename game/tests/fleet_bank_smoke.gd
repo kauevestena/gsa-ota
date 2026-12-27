@@ -109,10 +109,11 @@ func _initialize() -> void:
 		return
 	print("GSA_OTA_PARKED_WAGON_LAMP_GASKET_PASS")
 	print("GSA_OTA_PARKED_WAGON_BONNET_NORMALS_PASS")
-	if not _parked_radiator_facets(rows[depot]):
-		_fail("Parked-only grille finish must match the two original radiator faces")
+	if not _parked_radiator_facets(Art.new()._surface_arrays(depot[0], depot[1], false), 2) or not _parked_radiator_facets(rows[depot], 26):
+		_fail("The original unstyled intake must stay at two faces; the parked grille adds only coplanar ribs")
 		return
 	print("GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2")
+	print("GSA_OTA_PARKED_WAGON_RADIATOR_RIBS_PASS 26")
 	if not _parked_wagon_rear_wiper(rows[depot], 2) or not _parked_wagon_rear_wiper(
 			Art.new()._surface_arrays(depot[0], depot[1], false), 0):
 		_fail("The rear wiper must stay in the lower glass of the parked wagon only")
@@ -353,23 +354,30 @@ func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:
 	return counts == Vector2i(expected, expected)
 
 
-func _parked_radiator_facets(arrays: Array) -> bool:
+func _parked_radiator_facets(arrays: Array, expected: int) -> bool:
 	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var matched_corners := 0
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	var matched_faces := 0
+	var original_corners := {}
 	for t in range(0, indices.size(), 3):
 		var hits := 0
+		var corners := []
 		for offset in 3:
-			var v := positions[indices[t + offset]]
-			var mirrored := Vector3(absf(v.x), v.y, v.z)
-			if mirrored.is_equal_approx(Vector3(0.263, -0.025, -1.950)) 					or mirrored.is_equal_approx(Vector3(0.310, 0.076, -1.938)):
-				hits += 1
-		matched_corners += hits
-		matched_faces += int(hits == 3)
-	# The two top corners are also shared by the eyebrow above, but
-	# those triangles cannot have all three corners inside the mask.
-	return matched_faces == 2 and matched_corners >= 6
+			var k := indices[t + offset]
+			var v := positions[k]
+			var u := (v.y + .025)/.101
+			if u < -0.0001 or u > 1.0001 or absf(absf(v.x)-lerpf(.263,.31,u))>.0001 or absf(v.z-lerpf(-1.950,-1.938,u))>.0001:
+				continue
+			if normals[k].distance_to(Vector3(0.0,.012,-.101).normalized())>.0001 or arrays[Mesh.ARRAY_TEX_UV2][k]!=Art.SHELL_TAG:
+				continue
+			hits += 1
+			if is_zero_approx(u) or is_equal_approx(u,1.0):
+				corners.append(Vector2i(1 if v.x>0.0 else -1, roundi(u)))
+		if hits==3:
+			matched_faces += 1
+			for k: Vector2i in corners:original_corners[k]=true
+	return matched_faces==expected and original_corners.size()==4
 
 
 func _taxi_additions_only(ordinary: Array, taxi: Array) -> bool:
@@ -540,7 +548,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16 + 28) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16 + 28 + 24) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
