@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://campaign/regional_landmark_notes.gd" id="1"]
 [ext_resource type="Script" path="res://campaign/hist_05_reference_map.gd" id="2"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle_lease"]
 
 [node name="BusCorridorLayout" type="Control"]
 layout_mode = 3
@@ -52,3 +53,6 @@ text = "Two legs of 230 m meet at the corner. The six roadside signs are invento
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to the Bus Corridor briefing"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle_lease")
