@@ -6,6 +6,7 @@ var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
 var sedan_rocker_press := true
 var parked_wagon_rub_profile := true
+var parked_wagon_grip_profile := true
 
 
 func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
@@ -210,11 +211,41 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				_tinted_quad([Vector3(xa, 0.071, front), Vector3(xb, 0.073, rear),
 					Vector3(xb, 0.158, rear), Vector3(xa, 0.16, front)],
 					PackedColorArray([rubber, rubber, satin, satin]), Vector3.RIGHT * side)
+			if parked_wagon_grip_profile:
+				# Center the raised pulls over the existing two inset door
+				# pockets, preserving the engraved paint and panel seams.
+				for grip_z: float in [-.0983,.8443]:
+					_wagon_grip(sections, side, grip_z)
 			continue
 		# Keep the narrow original strip on the other bodies.
 		var x := side * (0.859 if hatch else 0.881)
 		_quad(Vector3(x, 0.100, -0.81), Vector3(x, 0.100, 0.83),
 			Vector3(x, 0.134, 0.83), Vector3(x, 0.134, -0.81), TRIM, Vector3.RIGHT * side)
+
+
+func _wagon_grip(sections: PackedVector3Array, side: float, z: float) -> void:
+	# A shallow, tapered opaque pull on the existing door plane. The
+	# two low triangular ends keep its visual shape inside mirror span.
+	var front := z-.086
+	var rear := z+.086
+	var xf := side*(_profile(sections, front).x+.001)
+	var xr := side*(_profile(sections, rear).x+.001)
+	var xo_f := side*(_profile(sections, front+.018).x+.015)
+	var xo_r := side*(_profile(sections, rear-.018).x+.015)
+	var bf := Vector3(xf,.171,front)
+	var tf := Vector3(xf,.197,front)
+	var br := Vector3(xr,.171,rear)
+	var tr := Vector3(xr,.197,rear)
+	var of := Vector3(xo_f,.184,front+.018)
+	var orear := Vector3(xo_r,.184,rear-.018)
+	# Two planar bevels meet at a raised continuous ridge. The back
+	# is concealed inside the existing door skin.
+	_tinted_quad([tf,tr,orear,of],
+		PackedColorArray([Color("#77796a"),Color("#77796a"),Color("#989985"),Color("#989985")]),Vector3.UP)
+	_tinted_quad([bf,br,orear,of],
+		PackedColorArray([Color("#333731"),Color("#333731"),Color("#55584f"),Color("#55584f")]),Vector3.DOWN)
+	_triangle(tf,bf,of,Color("#4b4d43"),Vector3.FORWARD)
+	_triangle(br,tr,orear,Color("#4b4d43"),Vector3.BACK)
 
 
 func _sedan_rocker_station(edge: Vector3) -> bool:
