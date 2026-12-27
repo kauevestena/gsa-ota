@@ -5,6 +5,7 @@ var _surface := SurfaceTool.new()
 var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
 var sedan_rocker_press := true
+var parked_wagon_rub_profile := true
 
 
 func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
@@ -189,9 +190,26 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var xb := side * (_profile(sections, rear).x + 0.008)
 			var rubber := Color("#45443b")
 			var satin := Color("#a39b74")
-			_tinted_quad([Vector3(xa, 0.071, front), Vector3(xb, 0.073, rear),
-				Vector3(xb, 0.158, rear), Vector3(xa, 0.16, front)],
-				PackedColorArray([rubber, rubber, satin, satin]), Vector3.RIGHT * side)
+			if parked_wagon_rub_profile:
+				# Recessed underside, satin shoulder and rolled crown. Keep the
+				# former door span and panel margins, no collider change.
+				var heights := [Vector2(.071,.073),Vector2(.090,.091),Vector2(.139,.138),Vector2(.160,.158)]
+				var folds := [0.0,.006,.006,0.0]
+				var tones := [Color("#383b34"),Color("#53574d"),Color("#777a61"),satin]
+				for row in 3:
+					var lo:Vector2=heights[row]
+					var hi:Vector2=heights[row+1]
+					var a0:=xa+side*float(folds[row])
+					var b0:=xb+side*float(folds[row])
+					var a1:=xa+side*float(folds[row+1])
+					var b1:=xb+side*float(folds[row+1])
+					_tinted_quad([Vector3(a0,lo.x,front),Vector3(b0,lo.y,rear),
+						Vector3(b1,hi.y,rear),Vector3(a1,hi.x,front)],
+						PackedColorArray([tones[row],tones[row],tones[row+1],tones[row+1]]),Vector3.RIGHT*side)
+			else:
+				_tinted_quad([Vector3(xa, 0.071, front), Vector3(xb, 0.073, rear),
+					Vector3(xb, 0.158, rear), Vector3(xa, 0.16, front)],
+					PackedColorArray([rubber, rubber, satin, satin]), Vector3.RIGHT * side)
 			continue
 		# Keep the narrow original strip on the other bodies.
 		var x := side * (0.859 if hatch else 0.881)
