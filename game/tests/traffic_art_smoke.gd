@@ -33,7 +33,7 @@ const STOCK_WHEEL_SEGMENTS := 10
 const HATCH_WHEEL_TRIANGLES := 4 * (HATCH_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
 const SEDAN_WHEEL_TRIANGLES := 4 * (SEDAN_WHEEL_SEGMENTS - STOCK_WHEEL_SEGMENTS) * 8
 const SHELL_TRIANGLES := [814 + HATCH_CORNER_TRIANGLES + HATCH_RELEASE_TRIANGLES + HATCH_LIFTGATE_TRIANGLES + HATCH_MIRROR_BEZEL_TRIANGLES + HATCH_EXHAUST_TRIANGLES + HATCH_REFLECTOR_TRIANGLES + HATCH_FUEL_SEAM_TRIANGLES + HATCH_FRONT_GLASS_SEAL_TRIANGLES + HATCH_FRONT_WIPER_TRIANGLES + HATCH_INTAKE_RIB_TRIANGLES + HATCH_WHEEL_TRIANGLES,
-	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES + SEDAN_EXHAUST_TRIANGLES + SEDAN_WHEEL_TRIANGLES + SEDAN_GLASS_FLUTING_TRIANGLES + SEDAN_TRUNK_RELEASE_TRIANGLES + SEDAN_FRONT_PLATE_TRIANGLES]
+	788 + SEDAN_FRONT_WIPER_TRIANGLES + SEDAN_REAR_PRESS_RETURN_TRIANGLES + SEDAN_GRILLE_LOUVER_TRIANGLES + SEDAN_MIRROR_BEZEL_TRIANGLES + SEDAN_EXHAUST_TRIANGLES + SEDAN_WHEEL_TRIANGLES + SEDAN_GLASS_FLUTING_TRIANGLES + SEDAN_TRUNK_RELEASE_TRIANGLES + SEDAN_FRONT_PLATE_TRIANGLES + 8]
 const DELIVERY_REAR_GUARD_TRIANGLES := 16
 const DELIVERY_DOOR_HINGE_TRIANGLES := 16
 const DELIVERY_SLIDE_GUIDE_TRIANGLES := 8
@@ -736,6 +736,8 @@ func _verify_sedan_door_moulding() -> bool:
 		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 		var tags: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 		var sides := {}
+		var height_rows := [Vector2(.081,.091),Vector2(.092,.102),Vector2(.136,.129),Vector2(.150,.142)]
+		var swatches := [Color("#353a34"),Color("#4b5147"),Color("#777e6b"),Color("#737a69")]
 		for offset in range(0, indices.size(), 3):
 			var corners := 0
 			var side := 0
@@ -747,15 +749,21 @@ func _verify_sedan_door_moulding() -> bool:
 					continue
 				corners += 1
 				side = int(signf(v.x))
-				var expected := Color("#3c423a") if v.y < 0.10 else Color("#737a69")
+				var row := -1
+				for r in 4:
+					var y:float=height_rows[r].x if v.z<0 else height_rows[r].y
+					if is_equal_approx(v.y,y):row=r;break
+				if row<0:
+					car.free();return _fail("Unexpected sedan moulding height")
+				var expected:Color=swatches[row]
 				if not tags[index].is_equal_approx(VehicleArt.SHELL_TAG) \
 						or absf(colors[index].get_luminance() - expected.get_luminance()) > 0.007 \
-						or absf(v.x) > 0.89:
+						or absf(v.x) > 0.899:
 					car.free()
 					return _fail("Sedan moulding lost its capped finish or fitting.")
 			if corners == 3:
 				sides[side] = int(sides.get(side, 0)) + 1
-		if mesh.get_surface_count() != 1 or sides != {-1: 2, 1: 2}:
+		if mesh.get_surface_count() != 1 or sides != {-1: 6, 1: 6}:
 			car.free()
 			return _fail("Each side needs one sedan moulding in the existing surface.")
 		car.free()

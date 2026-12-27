@@ -5,6 +5,7 @@ var _surface := SurfaceTool.new()
 var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
 var sedan_rocker_press := true
+var sedan_rub_profile := true
 var parked_wagon_rub_profile := true
 var parked_wagon_grip_profile := true
 
@@ -178,9 +179,26 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 			var outer_b := side * (_profile(sections, tail_z).x + 0.008)
 			var rub := Color("#3c423a")
 			var cap := Color("#737a69")
-			_tinted_quad([Vector3(outer_a, 0.081, nose_z), Vector3(outer_b, 0.091, tail_z),
-				Vector3(outer_b, 0.142, tail_z), Vector3(outer_a, 0.150, nose_z)],
-				PackedColorArray([rub, rub, cap, cap]), Vector3.RIGHT * side)
+			if sedan_rub_profile:
+				# Raised, beveled side moulding on the sedan/taxi. The
+				# same outer door span; only the strip's crown is raised.
+				var heights := [Vector2(.081,.091),Vector2(.092,.102),Vector2(.136,.129),Vector2(.150,.142)]
+				var folds := [0.0,.009,.009,0.0]
+				var tones := [Color("#353a34"),Color("#4b5147"),Color("#777e6b"),cap]
+				for row in 3:
+					var lo:Vector2=heights[row]
+					var hi:Vector2=heights[row+1]
+					var a0:=outer_a+side*float(folds[row])
+					var b0:=outer_b+side*float(folds[row])
+					var a1:=outer_a+side*float(folds[row+1])
+					var b1:=outer_b+side*float(folds[row+1])
+					_tinted_quad([Vector3(a0,lo.x,nose_z),Vector3(b0,lo.y,tail_z),
+						Vector3(b1,hi.y,tail_z),Vector3(a1,hi.x,nose_z)],
+						PackedColorArray([tones[row],tones[row],tones[row+1],tones[row+1]]),Vector3.RIGHT*side)
+			else:
+				_tinted_quad([Vector3(outer_a, 0.081, nose_z), Vector3(outer_b, 0.091, tail_z),
+					Vector3(outer_b, 0.142, tail_z), Vector3(outer_a, 0.150, nose_z)],
+					PackedColorArray([rub, rub, cap, cap]), Vector3.RIGHT * side)
 			continue
 		if engraved_wagon:
 			# Squared rubber rubbing strip with a worn satin cap on the
