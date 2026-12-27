@@ -500,6 +500,7 @@ jobs:
           grep -Fxq 'GSA_OTA_ROUTE_GAIT_EXACT_PASS 43680' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
           grep -Fxq 'GSA_OTA_ROUTE_GAIT_WALK_EXACT_PASS 3000' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
           grep -Fxq 'GSA_OTA_ROUTE_YIELD_EXACT_PASS 121 68' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_GAIT_NORMAL_EXIT_READY' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"; then
             exit 1
           fi

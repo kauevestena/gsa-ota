@@ -39,6 +39,13 @@ func run() -> void:
 				expected.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Human._track_hand_pigment(original,handed))
 				if not part.material_override.vertex_color_use_as_albedo or not part.material_override.vertex_color_is_srgb or part.mesh.surface_get_arrays(0)!=expected.surface_get_arrays(0):
 					return _fail("Track resident has pigment other than its exact own hand finish")
+			elif actor.outfit_id=="crossbody commuter":
+				var handed := -1.0 if i==0 else 1.0
+				var original: Array = Human._forearm_samples[[false,false,handed]]
+				var expected := ArrayMesh.new()
+				expected.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Human._commuter_hand_pigment(original,handed))
+				if not part.material_override.vertex_color_use_as_albedo or not part.material_override.vertex_color_is_srgb or part.mesh.surface_get_arrays(0)!=expected.surface_get_arrays(0):
+					return _fail("Commuter resident has pigment other than its exact own hand finish")
 			elif actor!=model and actor.outfit_id!="dock worker" and (part.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]!=null or part.material_override.vertex_color_use_as_albedo):
 				return _fail("A different resident received work hand shading")
 	var player:Node3D=walker._avatar
