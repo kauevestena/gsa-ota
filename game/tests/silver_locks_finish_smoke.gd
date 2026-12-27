@@ -38,7 +38,13 @@ func _run()->void:
 			changed+=1;high=maxf(high,absf(a.r-b.r))
 			if b.r!=b.g or b.r!=b.b or y==31:return _fail("Crown tip or grayscale contract changed")
 	print("SILVER_COUNT ",changed," max ",high)
-	if changed!=1546 or high<.172 or high>.174:return _fail("Gathered crown contrast absent")
+	if changed!=1475 or high<.113 or high>.115:return _fail("Gathered crown contrast absent")
+	var low:=1.0
+	var light:=0.0
+	for x in 64:
+		var v:=new_map.get_pixel(x,10).r
+		low=minf(low,v);light=maxf(light,v)
+	if light-low<.075 or light-low>.38:return _fail("Street hair contrast outside existing budget")
 	print("GSA_OTA_SILVER_LOCKS_SCOPE_PASS ",changed)
 	if _scope_only:quit();return
 	if not _census and DisplayServer.get_name()=="headless":return _fail("Native view required")

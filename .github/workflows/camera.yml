@@ -1193,7 +1193,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/silver-locks-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_SILVER_LOCKS_SCOPE_PASS 1546' evidence/silver-locks-render.log
+          grep -Fxq 'GSA_OTA_SILVER_LOCKS_SCOPE_PASS 1475' evidence/silver-locks-render.log
           grep -Fxq 'GSA_OTA_SILVER_LOCKS_NATIVE_PASS 2' evidence/silver-locks-render.log
           grep -Fxq 'GSA_OTA_SILVER_LOCKS_NORMAL_EXIT_PASS' evidence/silver-locks-render.log
           for view in front oblique; do
@@ -1213,7 +1213,7 @@ jobs:
             if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$log"; then
               exit 1
             fi
-            grep -Fxq 'GSA_OTA_SILVER_LOCKS_SCOPE_PASS 1546' "$log"
+            grep -Fxq 'GSA_OTA_SILVER_LOCKS_SCOPE_PASS 1475' "$log"
             grep -Fxq 'GSA_OTA_SILVER_LOCKS_NATIVE_PASS 2' "$log"
             grep -Fxq 'GSA_OTA_SILVER_LOCKS_NORMAL_EXIT_PASS' "$log"
             for view in front oblique; do
