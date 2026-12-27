@@ -888,7 +888,7 @@ run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 -
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 795872 68311' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 800192 68917' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -974,6 +974,10 @@ run parked-wagon-rub-strip-framing.log timeout -k 5s 90s "$godot" --headless --f
 grep -Fxq 'GSA_OTA_PARKED_WAGON_RUB_STRIP_SCOPE_PASS 4 12' "$evidence/parked-wagon-rub-strip-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_RUB_STRIP_FRAMING_PASS 2' "$evidence/parked-wagon-rub-strip-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_RUB_STRIP_NORMAL_EXIT_PASS' "$evidence/parked-wagon-rub-strip-framing.log"
+run parked-wagon-grip-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_grip_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_WAGON_GRIP_SCOPE_PASS 4 24' "$evidence/parked-wagon-grip-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_GRIP_FRAMING_PASS 2' "$evidence/parked-wagon-grip-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_GRIP_NORMAL_EXIT_PASS' "$evidence/parked-wagon-grip-framing.log"
 run parked-wagon-mirror-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_mirror_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_SCOPE_PASS 4 20' "$evidence/parked-wagon-mirror-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_FRAMING_PASS 2' "$evidence/parked-wagon-mirror-framing.log"
