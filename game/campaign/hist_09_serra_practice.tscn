@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_09_serra_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="2_idle"]
 
 [node name="SerraPractice" type="Control"]
 layout_mode = 3
@@ -95,3 +96,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 17
 autowrap_mode = 3
 text = "Review a pair to see whether the repeat supports its horizontal offset."
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("2_idle")
