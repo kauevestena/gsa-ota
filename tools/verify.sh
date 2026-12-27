@@ -816,6 +816,10 @@ run older-ear-pigment-scope.log "$godot" --headless --fixed-fps 60 --resolution 
 grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_SCOPE_PASS 42' "$evidence/older-ear-pigment-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_FRAMING_PASS 2' "$evidence/older-ear-pigment-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_NORMAL_EXIT_PASS' "$evidence/older-ear-pigment-scope.log"
+run silver-locks-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/silver_locks_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_SILVER_LOCKS_SCOPE_PASS 1546' "$evidence/silver-locks-scope.log"
+grep -Fxq 'GSA_OTA_SILVER_LOCKS_FRAMING_PASS 2' "$evidence/silver-locks-scope.log"
+grep -Fxq 'GSA_OTA_SILVER_LOCKS_NORMAL_EXIT_PASS' "$evidence/silver-locks-scope.log"
 run quilt-midface-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' "$evidence/quilt-midface-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2' "$evidence/quilt-midface-scope.log"
