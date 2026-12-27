@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_11_rollup_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="GreatSurveyRollupPractice" type="Control"]
 layout_mode = 3
@@ -50,3 +51,6 @@ text = "Prepared results only. This does not review your uploads or award Coords
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to Office practice"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")

@@ -138,6 +138,8 @@ run reference-briefing-idle-scope.log "$godot" --headless --path "$root/game" --
 grep -Fxq 'GSA_OTA_REFERENCE_BRIEFING_IDLE_SCOPE_PASS 7' "$evidence/reference-briefing-idle-scope.log"
 run rain-practice-idle-scope.log "$godot" --headless --path "$root/game" --script res://tests/rain_practice_idle_native.gd -- --scope-only
 grep -Fxq 'GSA_OTA_RAIN_PRACTICE_IDLE_SCOPE_PASS 7' "$evidence/rain-practice-idle-scope.log"
+run finale-practice-idle-scope.log "$godot" --headless --path "$root/game" --script res://tests/finale_practice_idle_native.gd -- --scope-only
+grep -Fxq 'GSA_OTA_FINALE_PRACTICE_IDLE_SCOPE_PASS 5' "$evidence/finale-practice-idle-scope.log"
 printf '%s  %s\n' 'b0898d4d152998cbaa06915dfbd49e7ee3dce7d1d1162ea183b21940b8c45f44' "$root/game/science/original_territory_score_trace.json" | sha256sum -c -
 run original-territory-score.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_score_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SCORE_PASS 17 12' "$evidence/original-territory-score.log"
