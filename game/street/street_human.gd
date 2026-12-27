@@ -496,6 +496,14 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		hand_skin.vertex_color_use_as_albedo = true
 		hand_skin.vertex_color_is_srgb = true
 		skin_material = hand_skin
+	elif track:
+		if not _track_hand_cache.has(skin_key):
+			_track_hand_cache[skin_key] = _track_hand_pigment(skin_samples, side)
+		skin_samples = _track_hand_cache[skin_key]
+		var hand_skin := complexion.duplicate() as StandardMaterial3D
+		hand_skin.vertex_color_use_as_albedo = true
+		hand_skin.vertex_color_is_srgb = true
+		skin_material = hand_skin
 	var skin_mesh := _sampled_cloth_form(shoulder, skin_material, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
@@ -557,6 +565,28 @@ static func _work_hand_pigment(stock: Array, side: float) -> Array:
 		var knuckle := (1.0-smoothstep(0.013,0.038,absf(reach-0.562))) * smoothstep(-0.12,0.72,normals[i].x*side)
 		var tone := Color.WHITE.lerp(Color("#c5aaa2"), palm*0.46)
 		colors[i] = tone.lerp(Color("#ac8e85"),crease*0.32+knuckle*0.20)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Track resident: retain the original sleeve/hand silhouette and skin
+# weights. Warm mottling on the palm and a thin knuckle fold make the
+# exposed digits less uniform while keeping wrist and fingertips clean.
+static var _track_hand_cache: Dictionary = {}
+static func _track_hand_pigment(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var palm := smoothstep(0.48, 0.506, reach) * (1.0 - smoothstep(0.572, 0.601, reach))
+		var medial := smoothstep(-0.30, 0.65, -normals[i].x * side)
+		var crease := (1.0 - smoothstep(0.012, 0.037, absf(reach - 0.540))) * medial
+		var knuckle := (1.0 - smoothstep(0.013, 0.032, absf(reach - 0.565))) * smoothstep(-0.15, 0.75, normals[i].x * side)
+		var tone := Color.WHITE.lerp(Color("#d7bfb0"), palm * 0.52)
+		colors[i] = tone.lerp(Color("#b08e80"), crease * 0.36 + knuckle * 0.22)
 	result[Mesh.ARRAY_COLOR] = colors
 	return result
 
