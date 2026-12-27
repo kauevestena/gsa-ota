@@ -898,7 +898,7 @@ run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 -
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 802624 68884' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 804064 69159' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -1088,6 +1088,10 @@ run sedan-rub-profile-framing.log timeout -k 5s 90s "$godot" --headless --fixed-
 grep -Fxq 'GSA_OTA_SEDAN_RUB_PROFILE_SCOPE_PASS 2' "$evidence/sedan-rub-profile-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_RUB_PROFILE_FRAMING_PASS 2' "$evidence/sedan-rub-profile-framing.log"
 grep -Fxq 'GSA_OTA_SEDAN_RUB_PROFILE_NORMAL_EXIT_PASS' "$evidence/sedan-rub-profile-framing.log"
+run compact-rub-profile-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/compact_rub_profile_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_SCOPE_PASS 1' "$evidence/compact-rub-profile-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_FRAMING_PASS 2' "$evidence/compact-rub-profile-framing.log"
+grep -Fxq 'GSA_OTA_COMPACT_RUB_PROFILE_NORMAL_EXIT_PASS' "$evidence/compact-rub-profile-framing.log"
 run sedan-glass-fluting.log "$godot" --headless --path "$root/game" --script res://tests/sedan_glass_fluting_smoke.gd -- --geometry-only
 grep -Fxq 'GSA_OTA_SEDAN_GLASS_FLUTING_SCOPE_PASS 16 16' "$evidence/sedan-glass-fluting.log"
 run sedan-bumper-band-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/sedan_bumper_band_smoke.gd -- --census-only
