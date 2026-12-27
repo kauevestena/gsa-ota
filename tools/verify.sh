@@ -158,6 +158,11 @@ run original-city-camera-environment.log "$godot" --headless --path "$root/game"
 grep -Fxq 'GSA_OTA_ORIGINAL_CITY_CAMERA_ENVIRONMENT_PASS 14 7' "$evidence/original-city-camera-environment.log"
 run original-city-lens-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --city-lens-only
 grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2' "$evidence/original-city-lens-ui.log"
+printf '%s  %s\n' '64cd9cb14ec40666c027f62a8c6458d1a3ceff4a61f61b3b02de31c60dedf97b' "$root/game/science/original_city_lens_cleaning.json" | sha256sum -c -
+run original-city-lens-cleaning.log "$godot" --headless --path "$root/game" --script res://tests/original_city_lens_cleaning_smoke.gd
+grep -Fxq 'GSA_OTA_ORIGINAL_CITY_LENS_CLEANING_PASS 4 23 1' "$evidence/original-city-lens-cleaning.log"
+run original-city-clean-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0" --city-clean-only
+grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_CLEAN_PASS 2' "$evidence/original-city-clean-ui.log"
 run geopedia.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/story_geopedia_smoke.gd -- "$spec/fixtures/hist-01-image-coverage/0.1.0"
 grep -Fxq 'GSA_OTA_GEOPEDIA_CITY_LENS_PASS 2' "$evidence/geopedia.log"
 grep -Fxq 'GSA_OTA_ORIGINAL_ENTRY_CAMERA_RIG_PASS 4 20 2' "$evidence/geopedia.log"
