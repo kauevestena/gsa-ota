@@ -1132,6 +1132,51 @@ jobs:
               done
             done
           done
+      - name: Compare the older resident’s ear cartilage shading
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/older_ear_pigment_smoke.gd 2>&1 | tee evidence/older-ear-pigment-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/older-ear-pigment-render.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_SCOPE_PASS 42' evidence/older-ear-pigment-render.log
+          grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_NATIVE_PASS 2' evidence/older-ear-pigment-render.log
+          grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_NORMAL_EXIT_PASS' evidence/older-ear-pigment-render.log
+          for view in oblique side; do
+            test -s "$GSA_OTA_STREET_CAPTURE/older-ear-pigment-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/older-ear-pigment-$view-after.png"
+          done
+          # Confirm the native A/B/A witness in a separate process.
+          reference="$GSA_OTA_STREET_CAPTURE"
+          for rep in 2; do
+            export XDG_DATA_HOME="$runtime/data-$rep" XDG_CONFIG_HOME="$runtime/config-$rep" XDG_CACHE_HOME="$runtime/cache-$rep"
+            export GSA_OTA_STREET_CAPTURE="$runtime/capture-$rep"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+            log="evidence/older-ear-pigment-repeat-$rep.log"
+            timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+              --fixed-fps 60 --verbose --path game --script res://tests/older_ear_pigment_smoke.gd 2>&1 | tee "$log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$log"; then
+              exit 1
+            fi
+            grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_SCOPE_PASS 42' "$log"
+            grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_NATIVE_PASS 2' "$log"
+            grep -Fxq 'GSA_OTA_OLDER_EAR_PIGMENT_NORMAL_EXIT_PASS' "$log"
+            for view in oblique side; do
+              for state in before after; do
+                cmp "$reference/older-ear-pigment-$view-$state.png" "$GSA_OTA_STREET_CAPTURE/older-ear-pigment-$view-$state.png"
+              done
+            done
+          done
       - name: Compare the quilted resident’s suede street shoes
         env:
           LIBGL_ALWAYS_SOFTWARE: '1'

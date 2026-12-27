@@ -40,17 +40,17 @@ static func mesh_pair(character: int, skin: Color) -> ArrayMesh:
 	return mesh
 
 
-static func _paired_arrays(character: int, skin: Color, dock_pigment := true) -> Array:
+static func _paired_arrays(character: int, skin: Color, dock_pigment := true, older_pigment := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side: float in [-1.0, 1.0]:
-		_append_shell(builder, side, character, skin, dock_pigment)
+		_append_shell(builder, side, character, skin, dock_pigment, older_pigment)
 	builder.generate_normals()
 	builder.index()
 	return builder.commit_to_arrays()
 
 
-static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color, dock_pigment := true) -> void:
+static func _append_shell(builder: SurfaceTool, side: float, character: int, skin: Color, dock_pigment := true, older_pigment := true) -> void:
 	var profile: Vector4 = PROFILES[character]
 	var rings: Array[PackedVector3Array] = []
 	var tones: Array[PackedColorArray] = []
@@ -82,6 +82,14 @@ static func _append_shell(builder: SurfaceTool, side: float, character: int, ski
 				elif row == 3:
 					var bowl := smoothstep(-0.016,0.008,p.x)*(1.0-0.55*lobe)
 					color=color.darkened(0.13*bowl)
+			if older_pigment and character == 1:
+				# The exposed rim is warmer; the small cartilage fold above
+				# the lobe separates from the shaded inner bowl.
+				if row == 2:
+					color = color.lerp(Color("#c59278"), 0.14 * smoothstep(-0.015, 0.025, p.x))
+					color = color.lightened(0.065 * smoothstep(-0.004, 0.023, p.x))
+				elif row == 3:
+					color = color.darkened(0.15 * smoothstep(-0.020, 0.007, p.x))
 			tint.append(color)
 		rings.append(ring)
 		tones.append(tint)
@@ -105,6 +113,8 @@ static func _append_shell(builder: SurfaceTool, side: float, character: int, ski
 		var color := skin.lerp(Color("#bc826c"), 0.32).darkened(0.19) if outer else skin
 		if outer and dock_pigment and character == 3:
 			color=color.darkened(0.085)
+		if outer and older_pigment and character == 1:
+			color = color.darkened(0.08)
 		for i in OUTLINE.size():
 			var j := (i + 1) % OUTLINE.size()
 			builder.set_color(color)

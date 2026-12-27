@@ -1,9 +1,9 @@
 extends RefCounted
 ## Immutable authoring inputs; consumers retain ordinary instance resources.
 const PATH := "res://street/head_detail_samples.zst"
-const PACKED_BYTES := 18718
+const PACKED_BYTES := 18813
 const RAW_BYTES := 66844
-const SHA256 := "08326f903dc49930c7cdb631a518cc442931008a73538cd508ed641f2195f74e"
+const SHA256 := "aee3ccdfd6e12df806dffbe287e99f82ea0ba39ca9bd958431f8187ed32c1da4"
 static var _checked := false
 static var _ears: Dictionary = {}
 static var _nape: Array = []
