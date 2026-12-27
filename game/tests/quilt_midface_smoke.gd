@@ -103,13 +103,28 @@ func _run() -> void:
 	shell.mesh = live
 	RenderingServer.render_loop_enabled = true
 	print("GSA_OTA_QUILT_MIDFACE_FRAMING ", JSON.stringify(found))
-	unload_current_scene()
-	for i in 4:
-		await process_frame
 	if (_census and found.size() != 2) or (not _census and accepted.size() != 2):
 		return _fail("Need two normal walking camera views: " + str(found))
+	# Retire the active Street through its normal Escape transition. Do not
+	# quit from the same callback that discards its audio/render ownership.
+	var street := current_scene.get_instance_id()
+	_key(KEY_ESCAPE,true)
+	await scene_changed
+	_key(KEY_ESCAPE,false)
+	if current_scene.scene_file_path != "res://Title.tscn":
+		return _fail("Normal title exit missing")
+	if not _census:
+		await RenderingServer.frame_post_draw
+		var deadline := Time.get_ticks_msec()+300
+		while Time.get_ticks_msec()<deadline:
+			await process_frame
+	for i in 4:
+		await process_frame
+	if is_instance_id_valid(street):
+		return _fail("Street did not retire")
+	print("GSA_OTA_QUILT_MIDFACE_NORMAL_EXIT_PASS")
 	print("GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2" if _census else "GSA_OTA_QUILT_MIDFACE_NATIVE_PASS 2")
-	quit()
+	quit.call_deferred()
 
 func _jaw_rect(camera: Camera3D, shell: MeshInstance3D, points: Array) -> Rect2:
 	var rect := Rect2(camera.unproject_position(shell.to_global(points[0])), Vector2.ZERO)
