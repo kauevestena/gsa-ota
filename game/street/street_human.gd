@@ -504,6 +504,12 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		hand_skin.vertex_color_use_as_albedo = true
 		hand_skin.vertex_color_is_srgb = true
 		skin_material = hand_skin
+	elif not surveyor and outfit_id == "quilted vest":
+		# The relaxed resident curls her distal fingers slightly toward the
+		# palm. No joint or wrist posture changes; the stock bank remains exact.
+		if not _quilt_hand_cache.has(skin_key):
+			_quilt_hand_cache[skin_key] = _quilt_relaxed_hand(skin_samples, side)
+		skin_samples = _quilt_hand_cache[skin_key]
 	elif track:
 		if not _track_hand_cache.has(skin_key):
 			_track_hand_cache[skin_key] = _track_hand_pigment(skin_samples, side)
@@ -617,6 +623,27 @@ static func _commuter_hand_pigment(stock: Array, side: float) -> Array:
 		var tone := Color.WHITE.lerp(Color("#d6b7af"), palm * 0.48)
 		colors[i] = tone.lerp(Color("#a98988"), crease * 0.32 + knuckle * 0.24)
 	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Smooth distal flexion on the quilted resident alone. The small shear
+# has an analytical inverse-transpose normal; wrist and proximal palm
+# remain the original bank geometry and every influence/UV is untouched.
+static var _quilt_hand_cache: Dictionary = {}
+static func _quilt_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var t := clampf((-vertices[i].y-.535)/.087,0.0,1.0)
+		if t <= 0.0:continue
+		vertices[i].x -= side * .014 * t*t*(3.0-2.0*t)
+		var derivative := side * .014 * 6.0*t*(1.0-t)/.087
+		var n := normals[i]
+		n.y -= derivative*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
 	return result
 
 

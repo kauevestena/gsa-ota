@@ -2800,7 +2800,8 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("The continuous arm surface did not blend across the elbow")
 		if short and (cuff + StreetHuman.UPPER_ARM < 0.070 or sleeve.mesh.get_aabb().position.y < cuff - 0.001):
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
-		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0, model.player_jog_hands):
+		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0, model.player_jog_hands,
+				not model.surveyor and model.outfit_id == "quilted vest"):
 			return false
 	if model.outfit_id == "work jacket":
 		print("GSA_OTA_WORK_COAT_ONE_CUFF_PASS")
@@ -2893,7 +2894,7 @@ func _verify_arm_profile_normals(sleeve: MeshInstance3D, forearm: MeshInstance3D
 	return true
 
 
-func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool) -> bool:
+func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool, quilt_fingers: bool) -> bool:
 	if hand.mesh.get_surface_count() != 1:
 		return _fail("Hand detail exceeded its single-surface budget")
 	var arrays := hand.mesh.surface_get_arrays(0)
@@ -2902,10 +2903,17 @@ func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool)
 	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	# The five rounded end caps are different lengths and locations, not a
 	# texture painted onto a mitten. The thumb must mirror between the hands.
-	for tip: Vector3 in [
+	var tips: Array[Vector3] = [
 		Vector3(-side * 0.012, -0.610, -0.043), Vector3(-side * 0.012, -0.622, -0.026),
 		Vector3(-side * 0.012, -0.615, -0.009), Vector3(-side * 0.012, -0.597, 0.007),
-		Vector3(-side * 0.020, -0.576, -0.064)]:
+		Vector3(-side * 0.020, -0.576, -0.064)]
+	# The quilted resident flexes the same five distinct mirrored caps.
+	# Keep all other outfits at the original exact five coordinates.
+	if quilt_fingers:
+		tips = [Vector3(-side * 0.025274427, -0.610, -0.043), Vector3(-side * 0.026, -0.622, -0.026),
+			Vector3(-side * 0.025742686, -0.615, -0.009), Vector3(-side * 0.023196292, -0.597, 0.007),
+			Vector3(-side * 0.026397216, -0.576, -0.064)]
+	for tip: Vector3 in tips:
 		var found := false
 		for i in points.size():
 			if points[i].distance_to(tip) >= 0.0001:
