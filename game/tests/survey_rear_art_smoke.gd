@@ -71,9 +71,11 @@ func _run() -> void:
 	if _compare_filter:
 		var retiring := current_scene.get_instance_id()
 		_key(KEY_ESCAPE, true)
-		await scene_changed
+		var exit_deadline := Time.get_ticks_msec() + 5000
+		while (is_instance_id_valid(retiring) or current_scene == null or current_scene.scene_file_path != "res://Title.tscn") and Time.get_ticks_msec() < exit_deadline:
+			await process_frame
 		_key(KEY_ESCAPE, false)
-		if current_scene.scene_file_path != "res://Title.tscn":
+		if current_scene == null or current_scene.scene_file_path != "res://Title.tscn":
 			_fail("The rear sampler comparison must return to Title normally")
 			return
 		await RenderingServer.frame_post_draw
@@ -400,6 +402,7 @@ func _wait(frames: int) -> void:
 
 func _key(keycode: int, pressed: bool) -> void:
 	var key := InputEventKey.new()
+	key.keycode = keycode
 	key.physical_keycode = keycode
 	key.pressed = pressed
 	Input.parse_input_event(key)
