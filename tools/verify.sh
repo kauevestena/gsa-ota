@@ -1562,6 +1562,8 @@ grep -Fxq 'GSA_OTA_STREET_LOOP_COMPLETE' "$evidence/street-loop.log"
 mkdir -p "$runtime/driven-survey"
 touch "$runtime/driven-survey/.ota-depot-test-marker"
 export XDG_DATA_HOME="$runtime/driven-survey" GSA_OTA_TEST_DATA="$runtime/driven-survey"
+run action-milestone-self-test.log "$godot" --headless --path "$root/game" --script res://tests/drive_survey_smoke.gd -- --action-milestone-self-test
+grep -Fxq 'GSA_OTA_ACTION_MILESTONE_WITNESS_PASS' "$evidence/action-milestone-self-test.log"
 run driven-survey.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/drive_survey_smoke.gd
 run depot-speed-hint.log "$godot" --headless --path "$root/game" --script res://tests/depot_speed_hint_smoke.gd
 grep -Fxq GSA_OTA_DEPOT_SPEED_HINT_PASS "$evidence/depot-speed-hint.log"

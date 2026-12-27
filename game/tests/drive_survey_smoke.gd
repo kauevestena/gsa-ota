@@ -38,6 +38,12 @@ var _profile_board_start_tick := -1
 var _profile_occupied_seen_us := 0
 var _profile_occupied_tick := -1
 var _profile_occupied_draw_us := 0
+# Engine-start monotonic timestamps and first accepted survey actions.
+# The HUD status is observed; a mere F/C tap cannot qualify.
+var _profile_title_draw_us := 0
+var _profile_status: StatusCard
+var _profile_action_marks := {"F": [], "C": []}
+const ACTION_TEXT := {"F": "Survey the three panels.", "C": "image observation(s) saved."}
 # Adjacent draw intervals are retained across phase boundaries only for
 # the cold witness; the existing steady histograms remain unchanged.
 var _profile_adjacent_draw_us := 0
@@ -59,6 +65,9 @@ func _run() -> void:
 	if test_root.is_empty() or test_root != OS.get_environment("XDG_DATA_HOME") \
 			or not FileAccess.file_exists(test_root.path_join(".ota-depot-test-marker")):
 		_fail("Use the verifier to run this route with isolated saves")
+		return
+	if "--action-milestone-self-test" in OS.get_cmdline_user_args():
+		_profile_action_self_test()
 		return
 	if "--profile-meter-self-test" in OS.get_cmdline_user_args():
 		_profile_meter_self_test()
@@ -82,6 +91,8 @@ func _run() -> void:
 		_fail("Could not enter the car")
 		return
 	var status: StatusCard = current_scene.get_node("HUD/StreetSurveyStatus")
+	if _native_profile:
+		_profile_status = status
 	var seated_legs := _driver_leg_poses(car)
 	await _tap(KEY_F)
 	if "--resume-only" in OS.get_cmdline_user_args():
@@ -209,6 +220,7 @@ func _enter_car() -> SurveyCar:
 			return null
 		await _hold(30) # warm the title while keeping a cold Street entry
 		_profile_entry_start_us = Time.get_ticks_usec()
+		_profile_event("street_request", _profile_entry_start_us)
 		_key(KEY_ENTER, true)
 		await process_frame
 		_key(KEY_ENTER, false)
@@ -320,7 +332,15 @@ func _tap(key: Key) -> void:
 		if key == KEY_E:
 			_profile_entry_tap_start_us = started
 			_profile_board_start_tick = Engine.get_physics_frames()
+		var name := OS.get_keycode_string(key)
+		if _profile_action_marks.has(name) and _profile_action_marks[name].is_empty():
+			# A preexisting matching HUD message cannot witness a new action.
+			if not is_instance_valid(_profile_status) or ACTION_TEXT[name] in _profile_status.text:
+				return _fail("Missing fresh initial action status")
+			_profile_action_marks[name] = [started, 0, 0]
 	_key(key, true)
+	if _native_profile:
+		_profile_observe_actions(Time.get_ticks_usec(), false)
 	for frame in range(3):
 		await physics_frame
 	_key(key, false)
@@ -385,12 +405,65 @@ func _profile_observe_occupied(now: int) -> bool:
 		return false
 	if _profile_occupied_seen_us == 0:
 		_profile_occupied_seen_us = now
+		_profile_event("e_occupied", now)
 		_profile_occupied_tick = Engine.get_physics_frames()
 	return true
 
 
 func _profile_physics() -> void:
-	_profile_observe_occupied(Time.get_ticks_usec())
+	var now := Time.get_ticks_usec()
+	_profile_observe_occupied(now)
+	_profile_observe_actions(now, false)
+
+
+func _profile_action_self_test() -> void:
+	_profile_status = StatusCard.new()
+	_profile_action_marks.F = [100, 0, 0]
+	_profile_status.text = "F  Accept or resume facade survey"
+	_profile_observe_actions(120, true)
+	if _profile_action_marks.F != [100, 0, 0]:
+		_profile_status.free()
+		return _fail("A prompt was treated as acceptance")
+	_profile_status.text = "Survey the three panels."
+	_profile_observe_actions(150, false)
+	_profile_observe_actions(180, true)
+	_profile_observe_actions(200, true)
+	_profile_action_marks.C = [250, 0, 0]
+	_profile_status.text = "Save slot unavailable."
+	_profile_observe_actions(270, true)
+	if _profile_action_marks.C != [250, 0, 0]:
+		_profile_status.free()
+		return _fail("An unavailable save was treated as acceptance")
+	_profile_status.text = "3 image observation(s) saved."
+	_profile_observe_actions(290, false)
+	_profile_observe_actions(340, true)
+	_profile_status.free()
+	if _profile_action_marks != {"F": [100, 150, 180], "C": [250, 290, 340]}:
+		return _fail("Milestone meter lost first acceptance/presentation")
+	print("GSA_OTA_ACTION_MILESTONE_WITNESS_PASS")
+	quit()
+
+
+# The native runner timestamps delivery of these diagnostic messages as
+# an upper bound on process time; engine ticks remain the measurement.
+func _profile_event(name: String, now: int) -> void:
+	if _native_profile:
+		print("GSA_OTA_NATIVE_ACTION_EVENT ", JSON.stringify([name, now]))
+
+
+func _profile_observe_actions(now: int, presented: bool) -> void:
+	if not is_instance_valid(_profile_status):
+		return
+	for name: String in _profile_action_marks:
+		var marks: Array = _profile_action_marks[name]
+		if marks.is_empty() or marks[2] > 0 or not ACTION_TEXT[name] in _profile_status.text:
+			continue
+		if marks[1] == 0:
+			marks[1] = now
+			_profile_event(name.to_lower() + "_accepted", now)
+		if presented:
+			marks[2] = now
+			_profile_event(name.to_lower() + "_accepted_draw", now)
 
 
 # Preserve the first six adjacent intervals per drive segment even
@@ -429,11 +502,17 @@ func _profile_cold_draw(now: int) -> void:
 func _profile_draw() -> void:
 	var now := Time.get_ticks_usec()
 	_profile_cold_draw(now)
+	if _profile_title_draw_us == 0 and current_scene != null and current_scene.scene_file_path == "res://Title.tscn":
+		_profile_title_draw_us = now
+		_profile_event("title_draw", now)
+	_profile_observe_actions(now, true)
 	if _profile_observe_occupied(now) and _profile_occupied_draw_us == 0:
 		_profile_occupied_draw_us = now
+		_profile_event("e_occupied_draw", now)
 	if _profile_entry_start_us > 0 and _profile_first_street_draw_us == 0 and current_scene != null \
 			and current_scene.scene_file_path == "res://street/street.tscn":
 		_profile_first_street_draw_us = now
+		_profile_event("street_draw", now)
 	if _profile_last_us != 0 and _profile_warmup > 0:
 		_profile_warmup -= 1
 	elif _profile_last_us != 0:
@@ -458,6 +537,25 @@ func _print_profile() -> bool:
 			or _profile_board_start_tick < 0 or _profile_occupied_tick < _profile_board_start_tick \
 			or _profile_cold_drive.is_empty() or _profile_route_max_us <= 0:
 		return false
+	var f: Array = _profile_action_marks.F
+	var c: Array = _profile_action_marks.C
+	if _profile_title_draw_us <= 0 or _profile_title_draw_us > _profile_entry_start_us \
+			or f.size() != 3 or c.size() != 3 or f[0] < _profile_occupied_seen_us \
+			or f[1] < f[0] or f[2] < f[1] or c[0] < f[2] or c[1] < c[0] or c[2] < c[1]:
+		return false
+	var milestones := {"engine_to_title_draw_us": _profile_title_draw_us,
+		"engine_to_street_request_us": _profile_entry_start_us,
+		"street_request_to_first_draw_us": _profile_first_street_draw_us - _profile_entry_start_us,
+		"street_request_to_first_e_occupied_us": _profile_occupied_seen_us - _profile_entry_start_us,
+		"street_request_to_first_e_occupied_draw_us": _profile_occupied_draw_us - _profile_entry_start_us}
+	for name: String in _profile_action_marks:
+		var marks: Array = _profile_action_marks[name]
+		var tag := name.to_lower()
+		milestones["street_request_to_first_" + tag + "_accepted_us"] = marks[1] - _profile_entry_start_us
+		milestones["street_request_to_first_" + tag + "_accepted_draw_us"] = marks[2] - _profile_entry_start_us
+		milestones["first_" + tag + "_key_to_accepted_us"] = marks[1] - marks[0]
+		milestones["first_" + tag + "_key_to_accepted_draw_us"] = marks[2] - marks[0]
+	print("GSA_OTA_NATIVE_ACTION_MILESTONES ", JSON.stringify(milestones))
 	var entry := {
 		"enter_to_scene_ready_us": _profile_scene_ready_us - _profile_entry_start_us,
 		"enter_to_first_street_draw_us": _profile_first_street_draw_us - _profile_entry_start_us,
