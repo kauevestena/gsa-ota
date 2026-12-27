@@ -302,33 +302,40 @@ func _estate_rub_moulding(arrays: Array) -> bool:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	var scoped := Vector2i.ZERO
+	var palette := [Color("#383b34"),Color("#53574d"),Color("#777a61"),Color("#a39b74")]
+	var scoped := [Vector3i.ZERO,Vector3i.ZERO]
 	var lights := Vector2i.ZERO
 	for i in range(0, faces.size(), 3):
-		var hits := 0
-		var caps := 0
-		var side := 0
+		var hits:=0
+		var caps:=0
+		var side:=-1
+		var tones:Array[int]=[]
 		for j in 3:
-			var k := faces[i + j]
-			var light := colors[k].is_equal_approx(Color("#a39b74"))
-			if not light and not colors[k].is_equal_approx(Color("#45443b")):
-				continue
-			var at := vertices[k]
-			if absf(at.x) < 0.875 or absf(at.x) > 0.89 or absf(at.z) > 0.831 \
-					or at.y < 0.07 or at.y > 0.161 or uvs[k] != Art.Glass.SOLID_UV:
-				return false
-			if light and at.y < 0.15 or not light and at.y > 0.08:
-				return false
-			side = int(at.x > 0.0)
-			hits += 1
-			caps += int(light)
-		if hits > 0:
-			if hits != 3 or caps < 1 or caps > 2:
-				return false
-			scoped[side] += 1
-			lights[side] += caps
-	return scoped == Vector2i(2, 2) and lights == Vector2i(3, 3)
+			var k := faces[i+j]
+			var tone:=-1
+			for index in palette.size():
+				if colors[k].is_equal_approx(palette[index]):tone=index;break
+			if tone<0:continue
+			var at:=vertices[k]
+			if absf(at.x)<.875 or absf(at.x)>.894 or absf(at.z)>.831 or at.y<.0709 or at.y>.1601 \
+					or uvs[k]!=Art.Glass.SOLID_UV or roles[k]!=Art.SHELL_TAG:return false
+			if tone==3 and at.y<.15:return false
+			var next_side:=int(at.x>0.0)
+			if side>=0 and next_side!=side:return false
+			side=next_side
+			hits+=1
+			caps+=int(tone==3)
+			tones.append(tone)
+		if hits>0:
+			if hits!=3 or tones.max()-tones.min()!=1:return false
+			var band:int=tones.min()
+			scoped[side][band]+=1
+			lights[side]+=caps
+	# Original satin-cap witness remains four top-band triangles, with
+	# eight additional distinctly scoped underside/shoulder triangles.
+	return scoped==[Vector3i(2,2,2),Vector3i(2,2,2)] and lights==Vector2i(3,3)
 
 
 func _parked_wagon_rear_wiper(arrays: Array, expected: int) -> bool:
@@ -548,7 +555,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16 + 28 + 24) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16 + 28 + 24 + 8) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
