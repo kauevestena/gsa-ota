@@ -2610,6 +2610,11 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		# finish. Reuse it without changing the face or creating an extra
 		# render material; the arms still use their original complexion.
 		neck_material = face_mesh.material_override
+	elif not surveyor and face_id == 1 and complexion is StandardMaterial3D:
+		# The older resident has softer lateral neck folds and deeper
+		# collar shade. Reuse the face finish; keep the jaw seam exact.
+		neck_arrays = _older_neck_pigment(planes[1], complexion.albedo_color)
+		neck_material = face_mesh.material_override
 	var neck := _sampled_cloth_form(_body, neck_material, neck_arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
 
@@ -2635,6 +2640,30 @@ func _track_neck_pigment(stock: Array, skin_color: Color) -> Array:
 				var tint := skin_color.darkened(shadow)
 				colors[indices[(row * Face.SEGMENTS + side) * 6 + j]] = tint
 	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+
+func _older_neck_pigment(stock: Array, skin_color: Color) -> Array:
+	# Match existing mesh indices. The last ring joins the exact face
+	# complexion, and no position, normal, influences or UVs are changed.
+	var arrays := stock.duplicate()
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var colors := PackedColorArray()
+	colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	var shade_by_level: Array[float] = [.16,.21,.17,.11,.045,0.0]
+	var corners: Array[Vector2i] = [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),
+		Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]
+	for row in 5:
+		for side in Face.SEGMENTS:
+			for j in corners.size():
+				var step := (side+corners[j].x)%Face.SEGMENTS
+				var level := row+corners[j].y
+				var angle := TAU*step/Face.SEGMENTS
+				# A softly lit throat, with lateral folds at the two sides.
+				var side_fold := absf(cos(angle))
+				var shade: float = shade_by_level[level]*(.55+.45*side_fold)
+				colors[ids[(row*Face.SEGMENTS+side)*6+j]]=skin_color.darkened(shade)
+	arrays[Mesh.ARRAY_COLOR]=colors
 	return arrays
 
 
