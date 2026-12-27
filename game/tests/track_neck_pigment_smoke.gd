@@ -47,7 +47,9 @@ func _run()->void:
     if changed!=120 or joined!=24:return _fail("Wrong neck vertex budget %d %d"%[changed,joined])
     for member in current_scene.get_node("Pedestrians").get_children():
         if member==model.get_parent():continue
-        if member.get_node("StreetHuman")._body.get_node("StreetNeck").mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]!=null:
+        var other:=member.get_node("StreetHuman")
+        if other.face_id==1:continue # independently checked by older_neck_pigment_smoke
+        if other._body.get_node("StreetNeck").mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]!=null:
             return _fail("Unrelated resident colored")
     print("GSA_OTA_TRACK_NECK_PIGMENT_SCOPE_PASS 120 24")
     if _scope_only:quit();return
