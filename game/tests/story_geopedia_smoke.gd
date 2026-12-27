@@ -26,6 +26,7 @@ var _sidewalk_summary_only := "--sidewalk-summary-only" in OS.get_cmdline_user_a
 var _imu_archive_only := "--imu-archive-only" in OS.get_cmdline_user_args()
 var _rmse_archive_only := "--rmse-archive-only" in OS.get_cmdline_user_args()
 var _mentor_response_only := "--mentor-response-only" in OS.get_cmdline_user_args()
+var _city_clean_only := "--city-clean-only" in OS.get_cmdline_user_args()
 var _city_lens_only := "--city-lens-only" in OS.get_cmdline_user_args()
 var _selected_privacy_only := "--selected-privacy-only" in OS.get_cmdline_user_args()
 
@@ -307,6 +308,8 @@ func _run() -> void:
 		args.remove_at(args.find("--rmse-archive-only"))
 	if _mentor_response_only:
 		args.remove_at(args.find("--mentor-response-only"))
+	if _city_clean_only:
+		args.remove_at(args.find("--city-clean-only"))
 	if _city_lens_only:
 		args.remove_at(args.find("--city-lens-only"))
 	if _selected_privacy_only:
@@ -341,6 +344,38 @@ func _run() -> void:
 		_fail("Missing local teaching offsets or Back focus")
 		return
 	# Bounded read-only route from Title and Story, in either package or source.
+	if _city_clean_only:
+		if not await _focus_by_keyboard("Next"):
+			return
+		for topic in 21:
+			await _key(KEY_ENTER)
+		var article:Dictionary=preload("res://campaign/geopedia_exposure.json").data.article
+		for locale:String in ["en-US","pt-BR"]:
+			var pt:=locale=="pt-BR"
+			if not await _check(panel, article.title[locale], article.example[locale], article.unit_effect[locale], article.model_limit[locale], "", false):return
+			if not await _focus_by_keyboard("RelatedArticle"):return
+			await _key(KEY_ENTER)
+			if not await _check(panel,"Obstrução da lente na cidade" if pt else "City camera lens obstruction","12%","20%","40%","65%",false):return
+			if not await _focus_by_keyboard("CalmPolicyReference"):return
+			await _key(KEY_ENTER)
+			if not await _check(panel,"Limpeza persistente da lente" if pt else "Persistent lens cleaning","45%","0 s","28%","35%"):return
+			var words:String=panel.get_node("Example").text+" "+panel.get_node("Explanation").text
+			if not words.contains("16%") or not words.contains("0%") or not words.contains("pedido mantido" if pt else "request retained") or not root.get_visible_rect().grow(-8).encloses(panel.get_node("CalmPolicyReference").get_global_rect()):
+				return _fail("Missing cleaning witness or control overflow")
+			if not await _focus_by_keyboard("CalmPolicyReference"):return
+			await _key(KEY_ENTER)
+			if not await _check(panel,"Obstrução da lente na cidade" if pt else "City camera lens obstruction","12%","20%","40%","65%",false):return
+			if not await _focus_by_keyboard("RelatedArticle"):return
+			await _key(KEY_ENTER)
+			if not await _check(panel,article.title[locale],article.example[locale],article.unit_effect[locale],article.model_limit[locale],"",false):return
+			if not await _focus_by_keyboard("Language"):return
+			await _key(KEY_ENTER)
+		await _key(KEY_ESCAPE)
+		if not await _scene(STORY) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
+			return _fail("City cleaning reference changed saves")
+		print("GSA_OTA_GEOPEDIA_CITY_CLEAN_PASS 2")
+		quit()
+		return
 	if _city_lens_only:
 		if not await _focus_by_keyboard("Next"):
 			return
