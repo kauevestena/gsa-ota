@@ -871,7 +871,7 @@ run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 -
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
-grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 790112 67189' "$evidence/fleet-source-bank.log"
+grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 794432 68095' "$evidence/fleet-source-bank.log"
 cmp "$root/game/street/fleet_surfaces.zst" "$runtime/fleet_surfaces.zst"
 run parked-geometry-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_parked_geometry.gd" -- "$runtime/parked_pickup_samples.zst" "$runtime/parked_panelvan_samples.zst" --verify-producer
@@ -920,6 +920,7 @@ grep -Fxq 'GSA_OTA_SEDAN_TIRE_FLANK_FRAMING_PASS 2' "$evidence/sedan-tire-flank.
 
 run fleet-source-bank-smoke.log "$godot" --headless --path "$root/game" --script res://tests/fleet_bank_smoke.gd
 grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_FACETS_PASS 2" "$evidence/fleet-source-bank-smoke.log"
+grep -Fxq "GSA_OTA_PARKED_WAGON_RADIATOR_RIBS_PASS 26" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_REAR_WIPER_PASS 4" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_FRONT_WIPERS_PASS 8" "$evidence/fleet-source-bank-smoke.log"
 grep -Fxq "GSA_OTA_PARKED_WAGON_SLIM_PILLAR_PASS 3" "$evidence/fleet-source-bank-smoke.log"
@@ -948,6 +949,10 @@ run parked-wagon-lens-framing.log timeout -k 5s 90s "$godot" --headless --fixed-
 grep -Fxq 'GSA_OTA_PARKED_WAGON_LENS_SCOPE_PASS 4 32' "$evidence/parked-wagon-lens-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_LENS_FRAMING_PASS 2' "$evidence/parked-wagon-lens-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_LENS_NORMAL_EXIT_PASS' "$evidence/parked-wagon-lens-framing.log"
+run parked-wagon-intake-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_intake_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PARKED_WAGON_INTAKE_SCOPE_PASS 2 26' "$evidence/parked-wagon-intake-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_INTAKE_FRAMING_PASS 2' "$evidence/parked-wagon-intake-framing.log"
+grep -Fxq 'GSA_OTA_PARKED_WAGON_INTAKE_NORMAL_EXIT_PASS' "$evidence/parked-wagon-intake-framing.log"
 run parked-wagon-mirror-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_wagon_mirror_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_SCOPE_PASS 4 20' "$evidence/parked-wagon-mirror-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_WAGON_MIRROR_FRAMING_PASS 2' "$evidence/parked-wagon-mirror-framing.log"
