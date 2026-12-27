@@ -11,6 +11,7 @@ var sedan_dished_hubs := true
 var compact_dished_hubs := true
 var parked_wagon_mirror_finish := true
 var parked_wagon_lens_fluting := true
+var parked_wagon_intake_ribs := true
 var delivery_latch_finish := true
 var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
@@ -1104,7 +1105,7 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 		_flat_panel(-0.398, 0.398, -0.023, 0.033, front - 0.002, Color("#292e29"), Vector3.FORWARD)
 		_compact_intake_ribs(front)
 	elif wagon:
-		_estate_intake(front)
+		_estate_intake(front, engraved_wagon and parked_wagon_intake_ribs)
 	else:
 		# A period one-piece lamp-and-grille carrier, spanning the main
 		# nose above the original bumper. The dark pockets separate the
@@ -1298,7 +1299,7 @@ func _estate_lens_fluting(inner: float, outer: float, top: float, depth: float,
 			PackedColorArray([low_a,low_b,high_b,high_a]),Vector3.FORWARD)
 
 
-func _estate_intake(front: float) -> void:
+func _estate_intake(front: float, ribbed := false) -> void:
 	# A broad pressed eyebrow over a trapezoidal radiator pocket, in the
 	# four triangles of the original grille and contrasting insert.
 	var top_left := Vector3(-0.347, 0.119, front - 0.013)
@@ -1313,8 +1314,25 @@ func _estate_intake(front: float) -> void:
 	var radiator_upper := Color("#33372f")
 	_tinted_quad([back_left, back_right, top_right, top_left],
 		PackedColorArray([seam, seam, metal, metal]), Vector3.FORWARD)
-	_tinted_quad([floor_left, floor_right, back_right, back_left],
-		PackedColorArray([radiator_base, radiator_base, radiator_upper, radiator_upper]), Vector3.FORWARD)
+	if not ribbed:
+		_tinted_quad([floor_left, floor_right, back_right, back_left],
+			PackedColorArray([radiator_base, radiator_base, radiator_upper, radiator_upper]), Vector3.FORWARD)
+		return
+	# Six shallow radiator slats, continuous in the existing sloped
+	# intake plane; no flange, extra material, lamp or silhouette change.
+	var levels := PackedFloat32Array([0.0, 0.11, 0.18, 0.27, 0.34, 0.43, 0.50,
+		0.59, 0.66, 0.75, 0.82, 0.91, 0.98, 1.0])
+	for i in levels.size() - 1:
+		var a := levels[i]
+		var b := levels[i + 1]
+		var low := radiator_base.lerp(radiator_upper, a)
+		var high := radiator_base.lerp(radiator_upper, b)
+		if i % 2 == 1:
+			low = low.lightened(0.07)
+			high = high.lightened(0.15)
+		_tinted_quad([floor_left.lerp(back_left, a), floor_right.lerp(back_right, a),
+			floor_right.lerp(back_right, b), floor_left.lerp(back_left, b)],
+			PackedColorArray([low, low, high, high]), Vector3.FORWARD)
 
 
 func _estate_apron(front: float) -> void:
