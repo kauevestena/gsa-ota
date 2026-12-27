@@ -4016,6 +4016,33 @@ jobs:
           mkdir -p evidence/street
           bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
           grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Compare the actual single-level rear sampler and cold driver cache
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          timeout 90s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --disable-vsync \
+            --fixed-fps 60 --resolution 960x540 --path game --script res://tests/survey_rear_art_smoke.gd -- --compare-filter \
+            2>&1 | tee evidence/rear-filter-native.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/rear-filter-native.log; then
+            exit 1
+          fi
+          for view in parked braking reverse; do
+            grep -Eq "^GSA_OTA_REAR_SINGLE_LEVEL_FILTER_EXACT[[:space:]]+$view$" evidence/rear-filter-native.log
+          done
+          grep -Fxq 'GSA_OTA_REAR_SINGLE_LEVEL_NORMAL_EXIT_PASS' evidence/rear-filter-native.log
+          timeout 330s xvfb-run -a -s '-screen 0 1280x720x24' python3 tools/benchmark_rear_filter.py --godot "$GODOT" \
+            2>&1 | tee evidence/rear-filter-paired.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/rear-filter-paired.log; then
+            exit 1
+          fi
+          grep -q '^GSA_OTA_REAR_FILTER_AB_RESULT ' evidence/rear-filter-paired.log
       - name: Verify planted stops from the ordinary walking camera
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

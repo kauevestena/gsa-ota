@@ -414,7 +414,10 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	var trim := MeshInstance3D.new()
 	if show_survey_mount:
 		paint.albedo_texture = _tail_garnish_texture()
-		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		# The audited garnish is a single-level ImageTexture. Use the
+		# existing textured vertex-colour finish family; no mip levels
+		# are created or sampled, and linear base-level filtering remains.
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	trim.name = "SurveyRearFascia"
 	trim.mesh = mesh.commit()
 	trim.material_override = paint

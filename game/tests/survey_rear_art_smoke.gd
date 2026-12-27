@@ -7,6 +7,7 @@ const SurveyLamps = preload("res://tests/survey_lamp_contract.gd")
 
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _stock_control := "--baseline" in OS.get_cmdline_user_args()
+var _compare_filter := "--compare-filter" in OS.get_cmdline_user_args()
 
 
 func _initialize() -> void:
@@ -67,6 +68,22 @@ func _run() -> void:
 		print("GSA_OTA_SURVEY_CENTER_STOP_LENS_PASS")
 		print("GSA_OTA_SURVEY_RED_LENS_PIGMENT_PASS 2")
 	print("GSA_OTA_SURVEY_REAR_ART_PASS")
+	if _compare_filter:
+		var retiring := current_scene.get_instance_id()
+		_key(KEY_ESCAPE, true)
+		await scene_changed
+		_key(KEY_ESCAPE, false)
+		if current_scene.scene_file_path != "res://Title.tscn":
+			_fail("The rear sampler comparison must return to Title normally")
+			return
+		await RenderingServer.frame_post_draw
+		var deadline := Time.get_ticks_msec() + 300
+		while Time.get_ticks_msec() < deadline:
+			await process_frame
+		if is_instance_id_valid(retiring):
+			_fail("The survey Street did not retire")
+			return
+		print("GSA_OTA_REAR_SINGLE_LEVEL_NORMAL_EXIT_PASS")
 	quit()
 
 
@@ -146,7 +163,9 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	if paint == null or paint.albedo_texture == null or uv.size() != points.size():
 		return _fail("The hatch garnish must stay in the existing opaque material")
 	var mask := paint.albedo_texture.get_image()
-	if mask == null or mask.get_pixel(4, 2) != Color.WHITE \
+	if mask == null or mask.has_mipmaps() or paint.texture_filter != BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+		return _fail("Keep the single-level garnish in the shared linear finish family")
+	if mask.get_pixel(4, 2) != Color.WHITE \
 			or mask.get_pixel(64, 29).r >= 0.80 or mask.get_pixel(10, 29) != Color.WHITE:
 		return _fail("Keep the charcoal hatch garnish inside a plain surround")
 
@@ -339,12 +358,38 @@ func _capture(label: String) -> bool:
 	var camera := root.get_camera_3d()
 	if camera != current_scene.get_node("Camera"):
 		return false
+	if _compare_filter:
+		if DisplayServer.get_name() == "headless" or not _compare_single_level_filter(label):
+			return false
 	if not _output.is_empty():
 		await RenderingServer.frame_post_draw
 		var shot := root.get_texture().get_image()
 		if shot == null or shot.is_empty() or shot.save_png(_output.path_join("survey-rear-%s.png" % label)) != OK:
 			return false
 	print("Survey chase %s at %s" % [label, camera.global_position])
+	return true
+
+
+func _compare_single_level_filter(label: String) -> bool:
+	var trim := current_scene.get_node("SurveyCar/SurveyRearFascia") as MeshInstance3D
+	var live := trim.material_override as StandardMaterial3D
+	var previous := live.duplicate() as StandardMaterial3D
+	previous.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	if previous.albedo_texture != live.albedo_texture:
+		return _fail("Texture unexpectedly diverged between sampler variants")
+	var images: Array[PackedByteArray] = []
+	for material: StandardMaterial3D in [previous, live, previous]:
+		trim.material_override = material
+		RenderingServer.force_draw(true, 0.0)
+		var image := root.get_texture().get_image()
+		if image == null or image.get_size() != Vector2i(960,540):
+			trim.material_override = live
+			return _fail("Missing rear shader comparison image")
+		images.append(image.get_data())
+	trim.material_override = live
+	if images[0].is_empty() or images[0] != images[1] or images[0] != images[2]:
+		return _fail("Rear single-level sampler changed pixels: " + label)
+	print("GSA_OTA_REAR_SINGLE_LEVEL_FILTER_EXACT ",label)
 	return true
 
 
