@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_08_cumulative_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="NightOfRainCumulativeOffice" type="Control"]
 layout_mode = 3
@@ -77,3 +78,6 @@ text = "Changing an example does not record, upload or pay for a survey."
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to check-panel accuracy"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")
