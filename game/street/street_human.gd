@@ -496,6 +496,14 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		hand_skin.vertex_color_use_as_albedo = true
 		hand_skin.vertex_color_is_srgb = true
 		skin_material = hand_skin
+	elif not surveyor and outfit_id == "crossbody commuter":
+		if not _commuter_hand_cache.has(skin_key):
+			_commuter_hand_cache[skin_key] = _commuter_hand_pigment(skin_samples, side)
+		skin_samples = _commuter_hand_cache[skin_key]
+		var hand_skin := complexion.duplicate() as StandardMaterial3D
+		hand_skin.vertex_color_use_as_albedo = true
+		hand_skin.vertex_color_is_srgb = true
+		skin_material = hand_skin
 	elif track:
 		if not _track_hand_cache.has(skin_key):
 			_track_hand_cache[skin_key] = _track_hand_pigment(skin_samples, side)
@@ -587,6 +595,27 @@ static func _track_hand_pigment(stock: Array, side: float) -> Array:
 		var knuckle := (1.0 - smoothstep(0.013, 0.032, absf(reach - 0.565))) * smoothstep(-0.15, 0.75, normals[i].x * side)
 		var tone := Color.WHITE.lerp(Color("#d7bfb0"), palm * 0.52)
 		colors[i] = tone.lerp(Color("#b08e80"), crease * 0.36 + knuckle * 0.22)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# The commuter's bare hands have soft palmar shading and a small
+# dorsal knuckle crease. No change to wrist, nail ends or the satchel pose.
+static var _commuter_hand_cache: Dictionary = {}
+static func _commuter_hand_pigment(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var palm := smoothstep(0.478, 0.504, reach) * (1.0 - smoothstep(0.574, 0.601, reach))
+		var medial := smoothstep(-0.35, 0.60, -normals[i].x * side)
+		var crease := (1.0 - smoothstep(0.011, 0.036, absf(reach - 0.538))) * medial
+		var knuckle := (1.0 - smoothstep(0.014, 0.034, absf(reach - 0.564))) * smoothstep(-0.20, 0.72, normals[i].x * side)
+		var tone := Color.WHITE.lerp(Color("#d6b7af"), palm * 0.48)
+		colors[i] = tone.lerp(Color("#a98988"), crease * 0.32 + knuckle * 0.24)
 	result[Mesh.ARRAY_COLOR] = colors
 	return result
 

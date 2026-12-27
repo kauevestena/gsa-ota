@@ -66,7 +66,11 @@ func run():
 		quit(1);return
 	if not await yield_bench("--yield-bench" in OS.get_cmdline_user_args()):
 		quit(1);return
-	quit()
+	# Allow all queued skeleton/render resource retirement to complete before
+	# requesting normal SceneTree shutdown. Never treat a timeout as success.
+	for frame in 3:await process_frame
+	print("GSA_OTA_ROUTE_GAIT_NORMAL_EXIT_READY")
+	quit.call_deferred()
 
 func walk_bench(benchmark: bool) -> bool:
 	var stock: Array[Node3D]=[]
@@ -97,10 +101,7 @@ func walk_bench(benchmark: bool) -> bool:
 				for v in 5:
 					models[v].walk(12.6*float(i%300)/300.,.77,12.6)
 			print("ROUTE_GAIT_WALK_BENCH ","old" if models==stock else "new"," ",Time.get_ticks_usec()-t)
-	for actor in stock+trial:
-		actor.free()
-	await process_frame
-	return true
+	return await retire_nodes(stock+trial)
 func pose(actor: Node3D)->Array:
 	var r=[actor._body.transform,actor._leg_rig.transform,actor._head_pivot.transform]
 	for i in 2:
@@ -158,6 +159,19 @@ func yield_bench(benchmark: bool) -> bool:
 				actor._update_yield_mark(actor._legs[actor._active_leg(actor._elapsed)])
 				sum+=actor._yield_mark
 			print("ROUTE_YIELD_BENCH ","old" if actor==old else "new"," ",Time.get_ticks_usec()-start," ",sum)
-	old.free();fresh.free();target.free()
-	await process_frame
+	return await retire_nodes([old,fresh,target])
+
+func retire_nodes(nodes: Array) -> bool:
+	# The pose comparisons enqueue skeleton transforms. Give those
+	# deferred updates an ordinary frame before deleting the carriers.
+	for frame in 2:await process_frame
+	var identities: Array[int]=[]
+	for node: Node in nodes:
+		identities.append(node.get_instance_id())
+		node.queue_free()
+	for frame in 3:await process_frame
+	for identity in identities:
+		if is_instance_id_valid(identity):
+			push_error("Gait fixture node did not retire")
+			return false
 	return true
