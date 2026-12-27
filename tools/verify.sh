@@ -806,6 +806,10 @@ run older-neck-pigment-scope.log "$godot" --headless --fixed-fps 60 --resolution
 grep -Fxq 'GSA_OTA_OLDER_NECK_PIGMENT_SCOPE_PASS 120 24' "$evidence/older-neck-pigment-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_NECK_PIGMENT_FRAMING_PASS 2' "$evidence/older-neck-pigment-scope.log"
 grep -Fxq 'GSA_OTA_OLDER_NECK_PIGMENT_NORMAL_EXIT_PASS' "$evidence/older-neck-pigment-scope.log"
+run older-collar-finish-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/older_collar_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_SCOPE_PASS 24 88' "$evidence/older-collar-finish-scope.log"
+grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_FRAMING_PASS 2' "$evidence/older-collar-finish-scope.log"
+grep -Fxq 'GSA_OTA_OLDER_COLLAR_FINISH_NORMAL_EXIT_PASS' "$evidence/older-collar-finish-scope.log"
 run quilt-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_midface_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_SCOPE_PASS 35' "$evidence/quilt-midface-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_MIDFACE_FRAMING_PASS 2' "$evidence/quilt-midface-scope.log"

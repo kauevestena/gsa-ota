@@ -2595,7 +2595,13 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
 	var rim := Face.neck_rim(face_mesh.mesh)
 	var planes := _neck_join_surfaces(width, _head_pivot.position, head_size, rim)
-	var neckline := _sampled_cloth_form(_body, collar, planes[0])
+	var collar_arrays: Array = planes[0]
+	if not surveyor and face_id == 1 and collar is StandardMaterial3D:
+		collar_arrays = _older_collar_finish(planes[0], collar.albedo_color)
+		collar.albedo_color = Color.WHITE
+		collar.vertex_color_use_as_albedo = true
+		collar.vertex_color_is_srgb = true
+	var neckline := _sampled_cloth_form(_body, collar, collar_arrays)
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
 	var neck_material := complexion
@@ -2617,6 +2623,27 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 		neck_material = face_mesh.material_override
 	var neck := _sampled_cloth_form(_body, neck_material, neck_arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+
+
+func _older_collar_finish(stock: Array, cloth: Color) -> Array:
+	# The work jacket has an open front collar rather than a rigid
+	# horizontal tube. A small front dip leaves the rear and lower seam
+	# untouched; darker inner fabric and a narrow satin edge define it.
+	var arrays := stock.duplicate()
+	var points: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var colors := PackedColorArray()
+	colors.resize(points.size())
+	for i in points.size():
+		var point := points[i]
+		var rise := smoothstep(1.445, 1.493, point.y)
+		var front := smoothstep(.015,.044,-point.z)
+		points[i].y -= .009 * rise * front
+		var shade := cloth.darkened(.16*rise*(.4+.6*front))
+		var lip := smoothstep(1.475,1.493,point.y)
+		colors[i] = shade.lightened(.10*lip)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
 
 
 func _track_neck_pigment(stock: Array, skin_color: Color) -> Array:
