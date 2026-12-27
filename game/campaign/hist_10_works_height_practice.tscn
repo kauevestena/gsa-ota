@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_10_works_height_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="2_idle"]
 
 [node name="GhostConstructionHeightPractice" type="Control"]
 layout_mode = 3
@@ -66,3 +67,6 @@ text = "Select a prepared example. This lesson cannot start or settle the missio
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to Office practice"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("2_idle")

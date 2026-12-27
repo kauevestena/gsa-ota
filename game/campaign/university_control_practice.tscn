@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/university_control_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="2_idle"]
 
 [node name="UniversityControlPractice" type="Control"]
 layout_mode = 3
@@ -68,3 +69,6 @@ text = "Adjust camera position"
 [node name="Back" type="Button" parent="Center/Content/Actions"]
 layout_mode = 2
 text = "Back to University offer board"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("2_idle")
