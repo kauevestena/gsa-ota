@@ -5,12 +5,18 @@ on:
     paths:
       - 'tools/benchmark_street_first_draw.gd'
       - 'tools/benchmark_street_cache.py'
+      - 'tools/benchmark_native_depot.sh'
+      - 'tools/observe_native_action_process.py'
+      - 'game/tests/drive_survey_smoke.gd'
       - '.github/workflows/first-draw-cache.yml'
   push:
     branches: [main]
     paths:
       - 'tools/benchmark_street_first_draw.gd'
       - 'tools/benchmark_street_cache.py'
+      - 'tools/benchmark_native_depot.sh'
+      - 'tools/observe_native_action_process.py'
+      - 'game/tests/drive_survey_smoke.gd'
       - '.github/workflows/first-draw-cache.yml'
 
 permissions:
@@ -19,7 +25,7 @@ permissions:
 jobs:
   first-draw-cache:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +57,18 @@ jobs:
           timeout 440s xvfb-run -a -s '-screen 0 1280x720x24' python3 tools/benchmark_street_cache.py --godot "$GODOT" --pairs 3 2>&1 | tee evidence/first-draw-cache.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/first-draw-cache.log
           grep -q '^GSA_OTA_FIRST_DRAW_CACHE_RESULT ' evidence/first-draw-cache.log
+      - name: Measure first accepted E F and C on the ordinary native route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' bash tools/benchmark_native_depot.sh 2>&1 | tee evidence/native-action-milestones.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/native-action-milestones.log
+          grep -Fxq 'GSA_OTA_ACTION_MILESTONE_WITNESS_PASS' evidence/native-action-milestones.log
+          grep -q '^GSA_OTA_NATIVE_ACTION_MILESTONES ' evidence/native-action-milestones.log
+          grep -q '^GSA_OTA_NATIVE_ACTION_PROCESS_RECEIPTS ' evidence/native-action-milestones.log
+          grep -Fxq 'GSA_OTA_DRIVEN_SURVEY_DELIVERED' evidence/native-action-milestones.log
       - name: Preserve native diagnostic evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
