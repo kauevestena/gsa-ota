@@ -1159,6 +1159,10 @@ run delivery-hinge-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps
 grep -Fxq 'GSA_OTA_DELIVERY_HINGE_SCOPE_PASS 48 4' "$evidence/delivery-hinge-framing.log"
 grep -Fxq 'GSA_OTA_DELIVERY_HINGE_FRAMING_PASS 2' "$evidence/delivery-hinge-framing.log"
 grep -Fxq 'GSA_OTA_DELIVERY_HINGE_NORMAL_EXIT_PASS' "$evidence/delivery-hinge-framing.log"
+run delivery-flap-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/delivery_flap_finish_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_DELIVERY_FLAP_SCOPE_PASS 48' "$evidence/delivery-flap-framing.log"
+grep -Fxq 'GSA_OTA_DELIVERY_FLAP_FRAMING_PASS 2' "$evidence/delivery-flap-framing.log"
+grep -Fxq 'GSA_OTA_DELIVERY_FLAP_NORMAL_EXIT_PASS' "$evidence/delivery-flap-framing.log"
 run trouser-uv.log "$godot" --headless --path "$root/game" --script res://tests/trouser_uv_smoke.gd
 grep -Fxq 'GSA_OTA_EXACT_MIRRORED_TROUSERS_PASS 18' "$evidence/trouser-uv.log"
 "$python" "$spec/tools/check_camera.py"
