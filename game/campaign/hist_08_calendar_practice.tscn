@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_08_calendar_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="NightOfRainCalendarPractice" type="Control"]
 layout_mode = 3
@@ -53,3 +54,6 @@ text = "Quality still must pass. These prepared examples do not start a timer, a
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to the Night of Rain briefing"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")

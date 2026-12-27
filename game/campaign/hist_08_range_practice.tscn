@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://campaign/hist_08_range_practice.gd" id="1"]
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
 
 [node name="NightOfRainRanges" type="Control"]
 layout_mode = 3
@@ -73,3 +74,6 @@ text = "Replay those steps with recorded LiDAR returns"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Back to the rainy-night briefing"
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")

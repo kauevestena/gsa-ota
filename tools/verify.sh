@@ -136,6 +136,8 @@ run original-glossary.log "$godot" --headless --fixed-fps 60 --resolution 960x54
 grep -Fxq 'GSA_OTA_ORIGINAL_BILINGUAL_GLOSSARY_PASS 31 62' "$evidence/original-glossary.log"
 run reference-briefing-idle-scope.log "$godot" --headless --path "$root/game" --script res://tests/reference_briefing_idle_native.gd -- --scope-only
 grep -Fxq 'GSA_OTA_REFERENCE_BRIEFING_IDLE_SCOPE_PASS 7' "$evidence/reference-briefing-idle-scope.log"
+run rain-practice-idle-scope.log "$godot" --headless --path "$root/game" --script res://tests/rain_practice_idle_native.gd -- --scope-only
+grep -Fxq 'GSA_OTA_RAIN_PRACTICE_IDLE_SCOPE_PASS 7' "$evidence/rain-practice-idle-scope.log"
 printf '%s  %s\n' 'b0898d4d152998cbaa06915dfbd49e7ee3dce7d1d1162ea183b21940b8c45f44' "$root/game/science/original_territory_score_trace.json" | sha256sum -c -
 run original-territory-score.log "$godot" --headless --path "$root/game" --script res://tests/original_territory_score_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SCORE_PASS 17 12' "$evidence/original-territory-score.log"
