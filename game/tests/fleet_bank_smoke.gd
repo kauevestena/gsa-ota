@@ -540,7 +540,7 @@ func _depot_wagon_bonnet(arrays: Array, paint: Color) -> bool:
 			hood += 1
 		elif matching != 0:
 			return false
-	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16) * 3 \
+	return hood == 64 and raised_middle and near_front and by_glass and faces.size() == (844 + 28 + 4 + 8 + 64 + 4 + 16 + 28) * 3 \
 		and positive_shoulder and negative_shoulder
 
 
@@ -550,6 +550,7 @@ func _parked_wagon_lamp_gaskets(arrays: Array) -> bool:
 	var roles: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var faces: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var counts := [Vector3i.ZERO, Vector3i.ZERO]
+	var shallow := [Vector2i.ZERO, Vector2i.ZERO]
 	for k in faces:
 		var pt := positions[k]
 		if absf(pt.x) < 0.36 or absf(pt.x) > 0.68 or pt.y < -0.008 or pt.y > 0.125:
@@ -562,9 +563,17 @@ func _parked_wagon_lamp_gaskets(arrays: Array) -> bool:
 		elif absf(pt.z + 1.944) < 0.0005:
 			if absf(pt.x) < 0.378 or absf(pt.x) > 0.665 or roles[k] != Art.SHELL_TAG:
 				return false
-			counts[side].y += int(colors[k].is_equal_approx(Color("#dddfcc")))
-			counts[side].z += int(colors[k].is_equal_approx(Color("#9fa99d")))
-	return counts == [Vector3i(6,3,3),Vector3i(6,3,3)]
+			if colors[k].is_equal_approx(Color("#dddfcc")):
+				counts[side].y += 1
+			elif colors[k].is_equal_approx(Color("#9fa99d")):
+				counts[side].z += 1
+			elif colors[k].is_equal_approx(Color("#dddfcc").lerp(Color("#adbab0"), 0.58)):
+				shallow[side].x += 1
+			elif colors[k].is_equal_approx(Color("#9fa99d").lerp(Color("#78887b"), 0.58)):
+				shallow[side].y += 1
+			else:
+				return false
+	return counts == [Vector3i(6,12,12),Vector3i(6,12,12)] and shallow == [Vector2i(12,12),Vector2i(12,12)]
 
 
 func _depot_wagon_rim(arrays: Array) -> bool:

@@ -10,6 +10,7 @@ var delivery_dished_hubs := true
 var sedan_dished_hubs := true
 var compact_dished_hubs := true
 var parked_wagon_mirror_finish := true
+var parked_wagon_lens_fluting := true
 var delivery_latch_finish := true
 var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
@@ -1207,9 +1208,12 @@ func _fascia(hatch: bool, wagon: bool, delivery: bool, engraved_wagon: bool) -> 
 			var outer := side * (head_out - 0.012)
 			var cool := Color("#dddfcc")
 			var ribs := Color("#9fa99d")
-			_tinted_quad([Vector3(inner,0.009,depth),Vector3(outer,0.009,depth),
-				Vector3(outer,top-0.010,depth),Vector3(inner,top-0.010,depth)],
-				PackedColorArray([ribs,ribs,cool,cool]),Vector3.FORWARD)
+			if parked_wagon_lens_fluting:
+				_estate_lens_fluting(inner, outer, top - 0.010, depth, ribs, cool)
+			else:
+				_tinted_quad([Vector3(inner,0.009,depth),Vector3(outer,0.009,depth),
+					Vector3(outer,top-0.010,depth),Vector3(inner,top-0.010,depth)],
+					PackedColorArray([ribs,ribs,cool,cool]),Vector3.FORWARD)
 			_flat_panel(side * (head_out - 0.034), side * (head_out + 0.031), -0.006, 0.035, front - 0.009,
 				Color("#b2814e"), Vector3.FORWARD)
 		else:
@@ -1273,6 +1277,25 @@ func _headlamp_tone(side: float, span: Vector2, heights: Vector2, z: float,
 	_tinted_quad([Vector3(inner, heights.x, z), Vector3(outer, heights.x, z),
 		Vector3(outer, heights.y, z), Vector3(inner, heights.y, z)],
 		PackedColorArray([shade, shade, highlight, highlight]), Vector3.FORWARD)
+
+
+# Vertical optical fluting in the original rectangular sealed beams.
+# The face stays at the exact old depth and within its rubber gasket;
+# alternating subdued valleys and lit crowns read as glass, not extra lamps.
+func _estate_lens_fluting(inner: float, outer: float, top: float, depth: float,
+		bottom_tone: Color, crown_tone: Color) -> void:
+	var fractions := [0.0, 0.13, 0.22, 0.38, 0.47, 0.63, 0.72, 0.88, 1.0]
+	var shade := [0.0, 0.58, 0.0, 0.58, 0.0, 0.58, 0.0, 0.58, 0.0]
+	for i in fractions.size() - 1:
+		var a := lerpf(inner, outer, fractions[i])
+		var b := lerpf(inner, outer, fractions[i + 1])
+		var low_a := bottom_tone.lerp(Color("#78887b"), shade[i])
+		var low_b := bottom_tone.lerp(Color("#78887b"), shade[i + 1])
+		var high_a := crown_tone.lerp(Color("#adbab0"), shade[i])
+		var high_b := crown_tone.lerp(Color("#adbab0"), shade[i + 1])
+		_tinted_quad([Vector3(a,0.009,depth),Vector3(b,0.009,depth),
+			Vector3(b,top,depth),Vector3(a,top,depth)],
+			PackedColorArray([low_a,low_b,high_b,high_a]),Vector3.FORWARD)
 
 
 func _estate_intake(front: float) -> void:
