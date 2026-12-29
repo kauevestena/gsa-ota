@@ -3462,7 +3462,7 @@ static func _hair_map(style: int) -> ImageTexture:
 	return texture
 
 
-static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish := true, gathered_finish := true) -> Image:
+static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish := true, gathered_finish := true, silver_finish := true) -> Image:
 	# Original directional paint, one 64×32 shared map per cut. Integer
 	# angular frequencies wrap; the tiny crown tip fades to a single tone.
 	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)
@@ -3489,6 +3489,16 @@ static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish :
 				4: # Gathered toward the tie at the back.
 					var gathered := theta + (0.45 - 0.38 * v) * sin(theta - PI * 0.5)
 					grain = 0.076 * cos(9.0 * gathered - 3.0 * v) 						+ 0.037 * cos(16.0 * gathered + 1.0)
+			var silver_accent := 0.0
+			if style == 1 and silver_finish:
+				# Broader silver locks crest along the existing swept part.
+				# The nape remains darker and the crown tip is unchanged.
+				var flow := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
+				var lock := cos(7.0 * flow + 0.24 * sin(2.0 * v))
+				var ridge := smoothstep(0.15, 0.91, lock)
+				var groove := smoothstep(0.28, 0.91, -lock)
+				var middle := smoothstep(0.04, 0.28, v) * (1.0 - smoothstep(0.64, 0.92, v))
+				silver_accent = middle * (0.090 * ridge - 0.070 * groove + 0.023 * cos(21.0 * flow))
 			if style == 2 and curl_finish:
 				# Small curl valleys and lifted crowns read as grouped
 				# locks, not a uniform cap. Keep the original curl shell.
@@ -3522,6 +3532,10 @@ static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish :
 				grain -= crown * 0.075
 				grain += 0.045 * sin(12.0*theta + 14.0*v) * smoothstep(0.12,0.50,v)
 			var value := 0.82 + fade * (grain + 0.032 * cos(2.0 * theta - 3.0 * v) + 0.022 * cos(31.0 * theta + 9.0 * v))
+			if style == 1 and silver_finish:
+				# Retain the original deep roots and lights; the new accent
+				# is bounded to the street's natural grayscale contrast.
+				value = clampf(value + fade * silver_accent, minf(value, 0.625), maxf(value, 0.995))
 			paint.set_pixel(x, y, Color(value, value, value))
 	paint.generate_mipmaps()
 	return paint
