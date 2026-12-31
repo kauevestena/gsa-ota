@@ -553,8 +553,8 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 		push_error("The narrowed headrest crown must sit on two separate rails")
 		return false
 	var faces := left.mesh.get_faces()
-	if faces.size() != 396:
-		push_error("A cloth seatback needs 120 original and 12 bounded bolster triangles")
+	if faces.size() != 540:
+		push_error("A cloth seatback needs 180 batched upholstery triangles")
 		return false
 	for i in range(0, faces.size(), 3):
 		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
