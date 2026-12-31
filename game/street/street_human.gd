@@ -512,7 +512,7 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		skin_samples = _quilt_hand_cache[skin_key]
 	elif track:
 		if not _track_hand_cache.has(skin_key):
-			_track_hand_cache[skin_key] = _track_hand_pigment(skin_samples, side)
+			_track_hand_cache[skin_key] = _track_relaxed_hand(_track_hand_pigment(skin_samples, side), side)
 		skin_samples = _track_hand_cache[skin_key]
 		var hand_skin := complexion.duplicate() as StandardMaterial3D
 		hand_skin.vertex_color_use_as_albedo = true
@@ -602,6 +602,34 @@ static func _track_hand_pigment(stock: Array, side: float) -> Array:
 		var tone := Color.WHITE.lerp(Color("#d7bfb0"), palm * 0.52)
 		colors[i] = tone.lerp(Color("#b08e80"), crease * 0.36 + knuckle * 0.22)
 	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Relax the track-jacket resident's individual distal digits inward. The
+# thumb-side gain stays smaller than the outer fingers, avoiding a rigid
+# cupped mitten. Keep the proximal palm, original pigments and influences.
+static func _track_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((-p.y - 0.535) / 0.087, 0.0, 1.0)
+		if t <= 0.0:
+			continue
+		var z := clampf((p.z + 0.055) / 0.070, 0.0, 1.0)
+		var flex := t*t*(3.0-2.0*t)
+		var gain := 0.5+0.5*z*z*(3.0-2.0*z)
+		p.x -= side*0.016*flex*gain
+		vertices[i] = p
+		var dx_dy := side*0.016*6.0*t*(1.0-t)*gain/0.087
+		var dx_dz := -side*0.016*flex*3.0*z*(1.0-z)/0.070
+		var n := normals[i]
+		n.y -= dx_dy*n.x
+		n.z -= dx_dz*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
 	return result
 
 
