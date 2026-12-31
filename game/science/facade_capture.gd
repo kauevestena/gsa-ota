@@ -71,6 +71,39 @@ static func _visible_cells_shared(center: Array, origin: Array, velocity: Array)
 	var vr: float = velocity[0]
 	var vd: float = -velocity[2]
 	var vf: float = velocity[1]
+	# A stationary camera sees the whole panel if both extreme image
+	# coordinates on each axis are in frame. All thirteen original
+	# samples have the same forward coordinate; projection is monotone
+	# along each axis with this fixed pinhole. Within the guarded normal
+	# range their incidence cosine is > .62 and their motion blur is zero.
+	# For a partial frame, the projected center divides the same two
+	# column and two row intervals. Preserve the old path for motion and
+	# extreme numbers. The caller only selects this path for exact integer
+	# panel centres, so the +/-1 m endpoints equal the original corners.
+	if vr == 0.0 and vd == 0.0 and vf == 0.0 and forward >= 1e-150 and forward <= 1e150 \
+			and absf(center[0]) < 1e6 and absf(center[2]) < 1e6 \
+			and center[0] == floorf(center[0]) and center[2] == floorf(center[2]):
+		var u0: float = INTRINSICS.cx + INTRINSICS.fx * ((center[0] - 1.0 - origin[0]) / forward)
+		var u1: float = INTRINSICS.cx + INTRINSICS.fx * ((center[0] + 1.0 - origin[0]) / forward)
+		var v0: float = INTRINSICS.cy + INTRINSICS.fy * ((origin[2] - (center[2] + 1.0)) / forward)
+		var v1: float = INTRINSICS.cy + INTRINSICS.fy * ((origin[2] - (center[2] - 1.0)) / forward)
+		if u0 >= 0.0 and u1 < INTRINSICS.width and v0 >= 0.0 and v1 < INTRINSICS.height:
+			var all_cells: Array[int] = [1, 2, 3, 4]
+			return all_cells
+		var um: float = INTRINSICS.cx + INTRINSICS.fx * ((float(center[0]) - origin[0]) / forward)
+		var vm: float = INTRINSICS.cy + INTRINSICS.fy * ((origin[2] - float(center[2])) / forward)
+		var west: bool = u0 >= 0.0 and um < INTRINSICS.width
+		var east: bool = um >= 0.0 and u1 < INTRINSICS.width
+		var lower: bool = vm >= 0.0 and v1 < INTRINSICS.height
+		var upper: bool = v0 >= 0.0 and vm < INTRINSICS.height
+		var partial: Array[int] = []
+		if lower:
+			if west: partial.append(1)
+			if east: partial.append(2)
+		if upper:
+			if west: partial.append(3)
+			if east: partial.append(4)
+		return partial
 	var corners := PackedInt32Array()
 	corners.resize(9)
 	corners.fill(-1)
