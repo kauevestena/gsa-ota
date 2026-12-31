@@ -1612,15 +1612,34 @@ func _dock_endpoint_support(required: float, cycle: float, cycles: float) -> flo
 	return minf(0.09, maxf(required, authored) + blend * blend / (4.0 * softness))
 
 
+# An exact touchdown persists across many gait frames. Keep only the
+# two anchor distances for each shoe; changing route length or phase
+# invalidates the corresponding scalar input, not the animated pose.
+var _route_anchor_cycles := NAN
+var _route_anchor_middle := NAN
+var _route_anchor_touch: Array[float] = [NAN, NAN]
+var _route_anchor_start: Array[float] = [0.0, 0.0]
+var _route_anchor_end: Array[float] = [0.0, 0.0]
+
+
 func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, middle: float) -> Transform3D:
 	var phase := fposmod(cycle + 0.5 * side, 1.0)
 	var touchdown := cycle - phase - ROUTE_ENDPOINT_PHASE
-	var step_start := _route_stance_anchor(touchdown, cycles, middle)
+	if cycles != _route_anchor_cycles or middle != _route_anchor_middle:
+		_route_anchor_cycles = cycles
+		_route_anchor_middle = middle
+		_route_anchor_touch[0] = NAN
+		_route_anchor_touch[1] = NAN
+	if touchdown != _route_anchor_touch[side]:
+		_route_anchor_touch[side] = touchdown
+		_route_anchor_start[side] = _route_stance_anchor(touchdown, cycles, middle)
+		_route_anchor_end[side] = _route_stance_anchor(touchdown + 1.0, cycles, middle)
+	var step_start := _route_anchor_start[side]
 	var track := step_start
 	var lift := 0.0
 	var roll := 0.0
 	if phase > STANCE_FRACTION:
-		var step_end := _route_stance_anchor(touchdown + 1.0, cycles, middle)
+		var step_end := _route_anchor_end[side]
 		var swing := inverse_lerp(STANCE_FRACTION, 1.0, phase)
 		track = lerpf(step_start, step_end, smoothstep(0.0, 1.0, swing))
 		var length_ratio := minf(absf(step_end - step_start) / middle, 1.0)
