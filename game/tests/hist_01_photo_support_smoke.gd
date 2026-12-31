@@ -118,6 +118,7 @@ func _run() -> void:
 	var counts := [3, 3, 4, 0]
 	var unique_counts := [3, 3, 4, 4]
 	var saved := []
+	var previous_capture_texture: Texture2D
 	for i in range(4):
 		if i == 2:
 			await _drive(21)
@@ -145,6 +146,14 @@ func _run() -> void:
 		if current_scene.photo_support_at(i) != saved[i]:
 			_fail("A caller can mutate the stored receipt")
 			return
+		var capture_texture: Texture2D=preview.get_node("Image").texture
+		if i == 1 and (capture_texture == null or capture_texture != previous_capture_texture):
+			_fail("An identical native retake allocated another preview texture")
+			return
+		if i > 1 and capture_texture == previous_capture_texture:
+			_fail("A changed native shot reused the previous preview texture")
+			return
+		previous_capture_texture = capture_texture
 		await _tap(KEY_ESCAPE)
 		if i == 1:
 			var first: Dictionary = current_scene.camera_observation_at(0)
@@ -155,6 +164,7 @@ func _run() -> void:
 				or current_scene.camera_observation_at(i) != photo:
 			_fail("Opening the live framing summary changed a raw record or miscounted shot %d" % i)
 			return
+	print("GSA_OTA_SCOUT_RAW_RETAKE_TEXTURE_PASS 1 2")
 	# Reopen the exact same latest live photo twice, then navigate to
 	# two previous images. The display may reuse a texture only when both
 	# its actual PNG pixels and its same-shot receipt still match.

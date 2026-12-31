@@ -2529,6 +2529,7 @@ jobs:
           timeout 45s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
             --fixed-fps 60 --path game --script res://tests/hist_01_photo_support_smoke.gd 2>&1 | tee evidence/hist-01-photo-support.log
+          grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_TEXTURE_PASS 1 2' evidence/hist-01-photo-support.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/hist-01-photo-support.log; then
             exit 1
           fi

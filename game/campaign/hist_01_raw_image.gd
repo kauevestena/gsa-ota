@@ -157,6 +157,13 @@ func capture_id() -> String:
 func png_size() -> int:
 	return _png.size()
 
+## Compare content only. Capture identity, pose and all acquisition metadata
+## remain separate, even for an identical stationary retake.
+func same_png(other: RefCounted) -> bool:
+	return other != null and not _png.is_empty() \
+		and _metadata.png_sha256 == other._metadata.png_sha256 and _png == other._png
+
+
 
 func decoded_image(recent: RecentEncoding = null) -> Image:
 	# Rehydrate an exact live-roll encoding from its bounded, immutable

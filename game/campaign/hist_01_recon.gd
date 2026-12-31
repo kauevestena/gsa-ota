@@ -638,7 +638,13 @@ func _open_photo(index: int, direct_pixels: Image = null) -> void:
 	# The protected viewer owns a separate texture and selection.
 	if direct_pixels != null or index != _viewing or image_control.texture == null:
 		var previous := image_control.texture
-		if direct_pixels == null and index == _pair_reference and _pair_reference_texture != null:
+		if direct_pixels != null and previous != null and index != _viewing \
+				and _roll.same_encoding(index, _viewing):
+			# A just-appended stationary retake has precisely the same PNG
+			# bytes as the retained, immutable live preview. Keep its GPU
+			# texture, while the new capture gets its own ID and receipt.
+			pass
+		elif direct_pixels == null and index == _pair_reference and _pair_reference_texture != null:
 			# The pinned image is immutable and belongs to this live roll.
 			# Returning to it does not need another PNG decode or texture.
 			image_control.texture = _pair_reference_texture

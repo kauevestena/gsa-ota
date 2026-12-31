@@ -21,6 +21,9 @@ func _exact(s: RefCounted, id: String, pose: Transform3D, k: Dictionary) -> bool
 
 
 func _run() -> void:
+	var raw_source: Script=Sensor
+	if "--expect-tokenized" in OS.get_cmdline_user_args() and raw_source.has_source_code():
+		push_error("Expected exported tokenized raw observation");quit(1);return
 	change_scene_to_file("res://campaign/hist_01_recon.tscn")
 	await scene_changed
 	var s: RefCounted = current_scene.get("_photo_support")
@@ -64,4 +67,23 @@ func _run() -> void:
 	for i in 3: assert(_exact(synthetic,"newwall-%d"%i,pose,Sensor.optics()))
 	assert(current_scene.camera_observation().is_empty() and current_scene.photo_support_at(0).is_empty())
 	print("GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS ",count)
+	var roll=preload("res://campaign/hist_01_capture_roll.gd").new()
+	var a:=Image.create_empty(640,360,false,Image.FORMAT_RGBA8)
+	a.fill(Color8(13,27,52,255))
+	var b:=a.duplicate() as Image
+	b.set_pixel(639,359,Color8(13,27,53,255))
+	var from_usec:=Time.get_ticks_usec()
+	assert(roll.append_render(a,pose,"facade_01",from_usec)=="captured")
+	assert(roll.append_render(a,Sensor.optical_pose(Vector3(20.01,0,0)),"facade_01",from_usec+1)=="captured")
+	assert(roll.append_render(b,pose,"facade_01",from_usec+2)=="captured")
+	assert(roll.same_encoding(0,1) and roll.same_encoding(1,0))
+	assert(not roll.same_encoding(0,2) and not roll.same_encoding(-1,0) and not roll.same_encoding(0,3))
+	var first: Dictionary=roll.snapshot_at(0)
+	var second: Dictionary=roll.snapshot_at(1)
+	assert(first.png==second.png and first.metadata.capture_id!=second.metadata.capture_id and first.metadata.pose!=second.metadata.pose)
+	# A maliciously edited returned snapshot cannot poison content identity.
+	first.png[0]^=255
+	assert(roll.same_encoding(0,1))
+	print("GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6")
+
 	quit()
