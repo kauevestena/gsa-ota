@@ -139,6 +139,41 @@ func _initialize() -> void:
 				push_error("Packed coordinate support or row ordering changed")
 				quit(1)
 				return
+	# Every signed neighboring cell, including diagonal corners, must
+	# supply both raw dim returns even when the compact cell is far from zero.
+	var adjacent_width := sqrt(0.45 * 0.45 + 1e-12) * 1.001
+	var adjacent_cases := 0
+	for base_cell: int in [-16000000, 13, 16000000, 2700000000]:
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				for z in range(-1, 2):
+					if x == 0 and y == 0 and z == 0:
+						continue
+					var p: Array = []
+					var q: Array = []
+					for offset: int in [x, y, z]:
+						var center := (base_cell + 0.5) * adjacent_width
+						var edge := center + offset * 0.499 * adjacent_width
+						p.append(edge)
+						q.append(edge + offset * 0.002 * adjacent_width)
+						if floori(q[-1] / adjacent_width) - floori(p[-1] / adjacent_width) != offset:
+							push_error("Neighbor fixture must cross the specified cell boundary")
+							quit(1)
+							return
+					var rows: Array = [{"id": "bright", "position_enu_m": p, "intensity": 0.8},
+						{"id": "dim-a", "position_enu_m": q, "intensity": 0.1},
+						{"id": "dim-b", "position_enu_m": q.duplicate(), "intensity": 0.1}]
+					var unchanged_rows := var_to_bytes(rows)
+					var bound := base_cell * adjacent_width
+					var result := Filter.review(rows, [bound - 1, bound - 1, bound - 1],
+						[bound + 1, bound + 1, bound + 1], true)
+					if result.get("retained_ids") != ["bright"] or result.get("derived_ids") != ["bright"] \
+							or result.get("removed_by_recipe") != 2 or var_to_bytes(rows) != unchanged_rows:
+						push_error("A signed adjacent cell no longer supplies its exact raw supports")
+						quit(1)
+						return
+					adjacent_cases += 1
+	print("GSA_OTA_HIST08_COMPACT_NEIGHBOR_OFFSETS_PASS %d" % adjacent_cases)
 	print("GSA_OTA_HIST08_PACKED_NEIGHBOR_SUPPORT_PASS 6")
 	print("GSA_OTA_HIST08_POSITION_HANDOFF_PASS 6")
 	print("GSA_OTA_HIST08_RAIN_INTEGER_GRID_PASS 130")

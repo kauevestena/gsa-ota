@@ -291,12 +291,28 @@ func _verify_quarter_shoulder(car: SurveyCar) -> bool:
 			retainers += 1
 	if retainers != 20:
 		return _fail("The two cargo straps must contain exactly twenty bounded triangles")
-	if indices.size() - (wipers + retainers) * 3 > 380 * 3:
+	# Only the original, bounded cabin-facing decoration may be counted
+	# outside the old shell budget; the exterior cap remains 380 triangles.
+	var instruments := 0
+	var fascia_z := SurveyCar.DASH_CENTER.z + SurveyCar.DASH_SIZE.z * 0.5
+	for i in range(0, indices.size(), 3):
+		var interior_detail := true
+		for corner in 3:
+			var vertex := indices[i + corner]
+			var point := points[vertex]
+			interior_detail = interior_detail and point.z > fascia_z + 0.001 \
+				and point.z < fascia_z + 0.010 and point.y >= 0.210 and point.y <= 0.303 \
+				and point.x >= -0.510 and point.x <= 0.615 and normals[vertex].z > 0.995
+		if interior_detail:
+			instruments += 1
+	if instruments != 112:
+		return _fail("Exactly 112 bounded cabin-facing instrument triangles are required")
+	if indices.size() - (wipers + retainers + instruments) * 3 > 380 * 3:
 		return _fail("The original opaque shell, excluding only bounded additions, exceeds its triangle budget")
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		var proxy := (body.mesh as ArrayMesh).shadow_mesh
-		if proxy == null or proxy.get_faces().size() != indices.size() - wipers * 3 - 6:
-			return _fail("Keep the original shell shadow without casting the decorative wipers")
+		if proxy == null or proxy.get_faces().size() != indices.size() - (wipers + instruments) * 3 - 6:
+			return _fail("Keep the original shell shadow without casting the decorative wipers or instruments")
 	for side: float in [-1.0, 1.0]:
 		var mid := Vector3(side * 0.85426, 0.198, 1.804413)
 		var rolled := false
