@@ -152,10 +152,28 @@ static func _visible_known_pinhole(right: float, down: float, forward: float,
 
 
 static func make_ray(observation: Dictionary) -> Dictionary:
-	var result := Camera.ray(INTRINSICS, observation.pixel)
-	if result.has("reason"):
-		return result
-	var direction: Array = result.direction
+	var direction: Array
+	if BOUNDS_ONLY_PIXEL_CHECK:
+		var pixel: Variant = observation.pixel
+		if not Camera._valid_vector(pixel, 2):
+			return {"reason": "invalid_input"}
+		if not Camera._inside(INTRINSICS, pixel[0], pixel[1]):
+			return {"reason": "outside_image"}
+		var x: float = (pixel[0] - INTRINSICS.cx) / INTRINSICS.fx
+		var y: float = (pixel[1] - INTRINSICS.cy) / INTRINSICS.fy
+		var rd := sqrt(x * x + y * y)
+		# The original zero-distortion Newton solve returns on its first
+		# iteration. Preserve the multiply/divide rounding order and
+		# normalization, including the exact optical-axis branch.
+		if rd == 0.0:
+			direction = [0.0, 0.0, 1.0]
+		else:
+			direction = Array(Camera._unit(PackedFloat64Array([x * rd / rd, y * rd / rd, 1.0])))
+	else:
+		var result := Camera.ray(INTRINSICS, observation.pixel)
+		if result.has("reason"):
+			return result
+		direction = result.direction
 	return {"origin": observation.center_enu_m,
 		"direction": [direction[0], direction[2], -direction[1]]}
 

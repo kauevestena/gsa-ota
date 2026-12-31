@@ -1,6 +1,7 @@
 extends SceneTree
 const C=preload("res://science/facade_capture.gd")
 const CELL_OFFSETS=C.CELL_OFFSETS
+const Camera=preload("res://science/camera_kernel.gd")
 
 func _stock_cells(center: Array, origin: Array, velocity: Array) -> Array[int]:
 	var corners := PackedInt32Array()
@@ -107,6 +108,7 @@ func _initialize() -> void:
 		push_error("Stationary witness must exercise full and partial visibility");quit(1);return
 	print("GSA_OTA_FACADE_STATIONARY_PANEL_EXACT_PASS ",stationary_count)
 	print("GSA_OTA_FACADE_VISIBILITY_EXACT_PASS ",count," ",samples.size())
+	if not _inverse_witness():quit(1);return
 	if "--benchmark" in OS.get_cmdline_user_args():
 		for mode in ["visibility","capture"]:
 			for stock in [true,false,false,true,true,false,false,true]:
@@ -122,3 +124,27 @@ func _initialize() -> void:
 							checksum+=result.get("cells",[]).size()
 				print(mode," ","base" if stock else "candidate"," ",float(Time.get_ticks_usec()-start)/1000.0," ",checksum)
 	quit()
+
+
+func _stock_ray(o:Dictionary)->Dictionary:
+	var r:=Camera.ray(C.INTRINSICS,o.pixel)
+	if r.has("reason"):return r
+	var d:Array=r.direction
+	return {"origin":o.center_enu_m,"direction":[d[0],d[2],-d[1]]}
+
+func _inverse_witness() -> bool:
+	var cases:Array=[null,[],[1],[1,2,3],[true,2],["1",2],[NAN,0],[0,INF],[-INF,0],Vector2(1,2),PackedFloat64Array([1,2])]
+	for x in [-1.0,-1e-300,0.0,1e-300,0.25,159.99999999999997,160.0,160.00000000000003,319.99999999999994,320.0,1e308]:
+		for y in [-1.0,-1e-300,0.0,1e-300,0.25,119.99999999999999,120.0,120.00000000000001,239.99999999999997,240.0,1e308]:
+			cases.append([x,y])
+			cases.append(PackedFloat64Array([x,y]))
+	for i in 30000:
+		cases.append([fposmod(i*.83917,320.0),fposmod(i*.71579,240.0)])
+	var count:=0
+	for pixel in cases:
+		var o:Dictionary={"pixel":pixel,"center_enu_m":[float(count),-0.0,1.25]}
+		if var_to_bytes(_stock_ray(o)) != var_to_bytes(C.make_ray(o)):
+			push_error("Inverse mismatch "+str(pixel));return false
+		count+=1
+	print("GSA_OTA_FACADE_FIXED_INVERSE_EXACT_PASS ",count)
+	return true
