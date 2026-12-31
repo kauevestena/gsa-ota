@@ -3754,6 +3754,7 @@ jobs:
             grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 0' "evidence/survey-door-pull-$phase.log"
             grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 1' "evidence/survey-door-pull-$phase.log"
             grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "evidence/survey-door-pull-$phase.log"
+            grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' "evidence/survey-door-pull-$phase.log"
             if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/survey-door-pull-$phase.log"; then
               exit 1
             fi
