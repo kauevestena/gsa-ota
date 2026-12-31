@@ -1354,32 +1354,47 @@ func _commuter_satchel_arrays(flap_crease := true, clasp_uv := true) -> Array:
 	var color := Color("#79614d")
 	var faces := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
 		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
+	# Each ordered ring/column sample recurs in neighboring triangles.
+	# Reuse its exact point, pigment and UV; keep emission order and weld.
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var weights: Array[PackedFloat32Array] = []
+	for layer in rings.size():
+		weights.append(PackedFloat32Array([1.0 - bone_blend[layer] - 0.0, bone_blend[layer], 0.0, 0.0]))
+		for column in 11:
+			var angle := TAU * float(column) / 10.0
+			var rim: float = 0.055 if layer == 4 else 0.0
+			var lift := 0.05 * maxf(-sin(angle), 0.0)
+			var tone := color.lightened(rim + lift)
+			var face := maxf(-sin(angle), 0.0)
+			var flap: float = [0.0, 0.0, 0.0, 0.02, 1.0, 0.98, 0.64][layer]
+			# Baked folded canvas: an umber gusset on the two side walls,
+			# a light turned edge on the flap, and a soft shadow below it.
+			var gusset := pow(absf(cos(angle)), 2.0) * (0.85 - 0.55 * flap)
+			tone = tone.lerp(Color("#4f4438"), gusset * 0.69)
+			var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
+			tone = tone.lerp(turned, flap * face)
+			# A central settling fold breaks up the flat flap. The
+			# original bright rolled edge and side gussets stay intact.
+			if flap_crease and layer == 5 and face > 0.55:
+				var crease := smoothstep(0.55, 0.95, face)
+				tone = tone.lerp(Color("#715943"), 0.46 * crease)
+			tones.append(tone.darkened(0.21 if layer in [0, 3] else 0.0))
+			points.append(_satchel_point(rings[layer], angle, layer))
+			if clasp_uv:
+				uvs.append(Vector2(float(column)/10.0,1.0-inverse_lerp(0.914,1.088,rings[layer].x)))
+	surface.set_bones(PackedInt32Array([0, 1, 0, 0]))
 	for row in rings.size() - 1:
 		for side in 10:
 			for corner: Vector2i in faces:
 				var layer := row + corner.x
-				var angle := TAU * float(side + corner.y) / 10.0
-				var rim: float = 0.055 if layer == 4 else 0.0
-				var lift := 0.05 * maxf(-sin(angle), 0.0)
-				var tone := color.lightened(rim + lift)
-				var face := maxf(-sin(angle), 0.0)
-				var flap: float = [0.0, 0.0, 0.0, 0.02, 1.0, 0.98, 0.64][layer]
-				# Baked folded canvas: an umber gusset on the two side walls,
-				# a light turned edge on the flap, and a soft shadow below it.
-				var gusset := pow(absf(cos(angle)), 2.0) * (0.85 - 0.55 * flap)
-				tone = tone.lerp(Color("#4f4438"), gusset * 0.69)
-				var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
-				tone = tone.lerp(turned, flap * face)
-				# A central settling fold breaks up the flat flap. The
-				# original bright rolled edge and side gussets stay intact.
-				if flap_crease and layer == 5 and face > 0.55:
-					var crease := smoothstep(0.55, 0.95, face)
-					tone = tone.lerp(Color("#715943"), 0.46 * crease)
-				surface.set_color(tone.darkened(0.21 if layer in [0, 3] else 0.0))
+				var sample := layer * 11 + side + corner.y
+				surface.set_color(tones[sample])
 				if clasp_uv:
-					surface.set_uv(Vector2(float(side+corner.y)/10.0,1.0-inverse_lerp(0.914,1.088,rings[layer].x)))
-				_limb_weights(surface, bone_blend[layer])
-				surface.add_vertex(_satchel_point(rings[layer], angle, layer))
+					surface.set_uv(uvs[sample])
+				surface.set_weights(weights[layer])
+				surface.add_vertex(points[sample])
 	for row in [0, rings.size() - 1]:
 		var ring := rings[row]
 		for side in 10:
@@ -1389,14 +1404,14 @@ func _commuter_satchel_arrays(flap_crease := true, clasp_uv := true) -> Array:
 			surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
 			if clasp_uv:
 				surface.set_uv(Vector2(0.25,0.0))
-			_limb_weights(surface, bone_blend[row])
+			surface.set_weights(weights[row])
 			surface.add_vertex(Vector3(0.066 - 0.32 * ring.w, ring.x, -0.081 + 0.948 * ring.w))
 			for corner in angles:
 				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
 				if clasp_uv:
 					surface.set_uv(Vector2(0.25,0.0))
-				_limb_weights(surface, bone_blend[row])
-				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0, row))
+				surface.set_weights(weights[row])
+				surface.add_vertex(points[row * 11 + int(corner)])
 	surface.generate_normals()
 	surface.index()
 	return surface.commit_to_arrays()

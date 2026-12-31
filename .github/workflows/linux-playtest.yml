@@ -26,6 +26,7 @@ on:
       - 'game/street/walker.gd'
       - 'game/street/survey_route_map.gd'
       - 'game/street/street_human.gd'
+      - 'game/tests/satchel_sample_exact_smoke.gd'
       - 'game/tests/route_anchor_exact_smoke.gd'
       - 'game/tests/temple_bands_exact_smoke.gd'
       - 'game/tests/neutral_gaze_exact_smoke.gd'
@@ -99,6 +100,7 @@ on:
       - 'game/street/walker.gd'
       - 'game/street/survey_route_map.gd'
       - 'game/street/street_human.gd'
+      - 'game/tests/satchel_sample_exact_smoke.gd'
       - 'game/tests/route_anchor_exact_smoke.gd'
       - 'game/tests/temple_bands_exact_smoke.gd'
       - 'game/tests/neutral_gaze_exact_smoke.gd'
@@ -752,6 +754,14 @@ jobs:
             --script "$PWD/game/tests/face_painter_lazy_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
           grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/satchel_sample_exact_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_EXACT_PASS 4' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"; then
             exit 1
           fi
       - name: Upload the Linux playtest package
