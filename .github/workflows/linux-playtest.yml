@@ -509,6 +509,7 @@ jobs:
             --script "$PWD/game/tests/facade_visibility_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
           grep -Fxq 'GSA_OTA_FACADE_VISIBILITY_EXACT_PASS 3384 2400' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
           grep -Fxq 'GSA_OTA_FACADE_STATIONARY_PANEL_EXACT_PASS 4605' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_FIXED_INVERSE_EXACT_PASS 30253' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"; then
             exit 1
           fi
