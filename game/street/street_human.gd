@@ -1872,13 +1872,11 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 	var neutral_seat := _body.basis * seat
 	# Leave the reaching arm enough room at full left steering lock.
 	var reverse_twist := 1.0 - 0.58 * smoothstep(0.14, 0.87, maxf(steer_amount, 0.0))
-	_body.rotation.y = -0.13 * reverse_glance * reverse_twist
-	_body.rotation.z = roll
+	_body.rotation = Vector3(_body.rotation.x, -0.13 * reverse_glance * reverse_twist, roll)
 	_body.position = neutral_seat - _body.basis * seat
 	_fit_waist()
-	_head_pivot.rotation.y = lerpf(steer_amount * 0.12, -0.80, reverse_glance)
-	_head_pivot.rotation.x = 0.04 - 0.16 * capture_glance + 0.035 * reverse_glance
-	_head_pivot.rotation.z = -0.34 * roll
+	_head_pivot.rotation = Vector3(0.04 - 0.16 * capture_glance + 0.035 * reverse_glance,
+		lerpf(steer_amount * 0.12, -0.80, reverse_glance), -0.34 * roll)
 	_fit_neck()
 	for side in 2:
 		# A built-in driver never leaves the seat; its hips, knees and

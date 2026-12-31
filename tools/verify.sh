@@ -1706,6 +1706,12 @@ grep -Fxq GSA_OTA_SURVEY_PRESSED_HUB_PASS "$evidence/survey-road-wheels.log"
 grep -Fxq 'GSA_OTA_FRONT_WHEEL_STEER_PASS' "$evidence/survey-road-wheels.log"
 run stationary-driver-pose.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/stationary_driver_pose_smoke.gd
 grep -Fxq 'GSA_OTA_STATIONARY_DRIVER_POSE_EXACT_PASS 3600' "$evidence/stationary-driver-pose.log"
+run seated-euler-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/seated_euler_exact_smoke.gd
+grep -Fxq 'GSA_OTA_SEATED_EULER_EXACT_PASS 3600' "$evidence/seated-euler-exact.log"
+grep -Fxq 'GSA_OTA_SEATED_EULER_NORMAL_EXIT_PASS' "$evidence/seated-euler-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/seated-euler-exact.log"; then
+  exit 1
+fi
 run exit-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/exit_motion_smoke.gd
 grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' "$evidence/exit-motion.log"
 grep -Fxq 'GSA_OTA_EXIT_BOTH_DOORS_BLOCKED_PASS' "$evidence/exit-motion.log"
