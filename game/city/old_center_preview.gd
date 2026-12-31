@@ -22,6 +22,7 @@ var _crossing_paint:StandardMaterial3D
 var _parking_pad:StandardMaterial3D
 var _parking_line:StandardMaterial3D
 var _curbside_count:=0
+var _closer_frontage_count:=0
 var _street_fixture_count:=0
 var _facade_detail_count:=0
 
@@ -66,6 +67,7 @@ func _ready() -> void:
 	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
 	_build_avenues()
 	_populate_curbside_cars()
+	_populate_city_sidewalks()
 	_plan_blocks()
 	_stream_initial()
 	_build_park()
@@ -272,6 +274,34 @@ func _populate_curbside_cars()->void:
 		vehicle.add_child(collider)
 		holder.add_child(vehicle)
 
+func _populate_city_sidewalks()->void:
+	# Reuse the refined resident rigs on physical sidewalks only, not
+	# provisional road crossings. These are local citizens, not a
+	# claim that original crowd density or pedestrian AI is complete.
+	var parent:=Node3D.new();parent.name="CityPedestrians";add_child(parent)
+	var routes:Array=[
+		[128.5,130.0,128.5,222.0,.03,1.23,"#795445","#3a4340","#ae8065"],
+		[111.5,130.0,111.5,222.0,.32,1.36,"#536267","#424247","#825a4b"],
+		[248.5,130.0,248.5,222.0,.12,1.16,"#735049","#424950","#b28465"],
+		[231.5,250.0,231.5,342.0,.65,1.40,"#3a625d","#343d3f","#855942"],
+		[368.5,250.0,368.5,342.0,.22,1.18,"#585e53","#a09278","#b79471"],
+		[254.0,244.5,346.0,244.5,.52,1.36,"#5d694e","#4b4341","#c18c68"],
+		[128.5,610.0,128.5,702.0,.23,1.24,"#89695b","#4d4b43","#a97854"],
+		[248.5,610.0,248.5,702.0,.55,1.19,"#49606e","#414b45","#8c6054"],
+		[608.5,130.0,608.5,222.0,.46,1.28,"#6d5f46","#48504b","#ad7957"],
+		[848.5,130.0,848.5,222.0,.15,1.36,"#65705c","#7a6951","#d29970"]
+	]
+	for row in routes:
+		var actor:=Pedestrian.new()
+		actor.name="CityResident_%02d"%parent.get_child_count()
+		actor.start=Vector3(row[0],.072,-row[1]);actor.finish=Vector3(row[2],.072,-row[3])
+		actor.phase=row[4];actor.pace=row[5]
+		actor.jacket=Color(row[6]);actor.trousers=Color(row[7]);actor.skin=Color(row[8])
+		actor.variant=parent.get_child_count()%5
+		actor.attention_target=_walker
+		parent.add_child(actor)
+
+
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
 	# The existing frontage has windows only on +Z. Add restrained
 	# fenestration on the otherwise blank flank walls and rear. Geometry
@@ -311,19 +341,20 @@ func _plan_blocks()->void:
 					var w:=22.0+float((row+col+bay)%3)*2.0
 					var depth:=24.0
 					var b:Array=[e-w*.5,n-depth*.5,e+w*.5,n+depth*.5]
-					if Layout.overlaps(b,reserved,3):continue
-					# Original municipal plaza and civic hall, plus existing
-					# north approach, are reserved from provisional lots.
-					if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):continue
-					# Reserve the original viaduct footprint, including both
-					# ground approaches, before adding provisional facades.
-					if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):continue
-					# Authored survey road reserves are not new building lots.
-					if e-w*.5<500420.0 and (absf(n-7400140.0)<depth*.5+9.0 or absf(n-7400310.0)<depth*.5+9.0 or absf(n-7400362.4)<depth*.5+9.0):continue
-					var clear:=true
-					for road in _roads:
-						if Layout.overlaps(b,road.bounds,4):clear=false;break
-					if not clear:continue
+					if not _available_provisional_lot(b,reserved):continue
+					# Only provisional shells move. Aim for a 5 m gap from
+					# road edge (3.5 m sidewalk + 1.5 m frontage), never
+					# inside the canonical roads or reserved survey features.
+					var proposed_e:=e
+					if bay==0:proposed_e=e0+11.75+w*.5
+					elif bay==2:proposed_e=e0+120.0-11.75-w*.5
+					var proposed_n:=n0+23.75 if face==0 else n0+96.25
+					var proposed:Array=[proposed_e-w*.5,proposed_n-depth*.5,proposed_e+w*.5,proposed_n+depth*.5]
+					# Keep the same streaming cell and an east-side pedestrian
+					# arrival forecourt, so walking access remains intact.
+					var east_footway:Array=[500890.0,7400122.75,500910.0,7400134.0]
+					if Layout.sector_at(proposed_e,proposed_n)==Layout.sector_at(e,n) and not Layout.overlaps(proposed,east_footway,.5) and _available_provisional_lot(proposed,reserved):
+						e=proposed_e;n=proposed_n;_closer_frontage_count+=1
 					var h:=10.0+float((row*7+col*3+bay*5+face*2)%12)
 					var cell:=Layout.sector_at(e,n)
 					if not _sector_specs.has(cell):_sector_specs[cell]=[]
@@ -331,6 +362,20 @@ func _plan_blocks()->void:
 						"depth":depth,"yaw":0.0 if face==0 else PI,"color":colors[(col+row+bay+face)%colors.size()],
 						"name":"PreviewBuilding_%d_%d_%d_%d"%[col,row,face,bay]})
 					_district_blocks+=1
+
+
+# The original lot acceptance rules apply to both the existing position
+# and the candidate. Do not move or newly fill source-reserved lots.
+func _available_provisional_lot(b:Array,reserved:Array)->bool:
+	if Layout.overlaps(b,reserved,3):return false
+	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
+	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
+	var n:float=(b[1]+b[3])*.5
+	var half_depth:float=(b[3]-b[1])*.5
+	if b[0]<500420.0 and (absf(n-7400140.0)<half_depth+9.0 or absf(n-7400310.0)<half_depth+9.0 or absf(n-7400362.4)<half_depth+9.0):return false
+	for road in _roads:
+		if Layout.overlaps(b,road.bounds,4):return false
+	return true
 
 
 # Bounded buildings stream by canonical 100 m ENU sector. Roads and

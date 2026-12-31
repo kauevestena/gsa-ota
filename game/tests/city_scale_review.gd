@@ -12,6 +12,11 @@ func snapshot(camera:Camera3D,name:String,point:Vector3,target:Vector3,up:Vector
 	RenderingServer.force_draw(true,0.0)
 	var image:=root.get_texture().get_image()
 	return image!=null and image.get_width()>=960 and image.save_png(_output.path_join(name+".png"))==OK
+func key(k:Key,on:bool)->void:
+	var e:=InputEventKey.new()
+	e.keycode=k;e.physical_keycode=k;e.pressed=on
+	Input.parse_input_event(e);Input.flush_buffered_events()
+
 func avatar_bounds(avatar:Node3D)->AABB:
 	var low:=Vector3(INF,INF,INF)
 	var high:=-low
@@ -63,8 +68,26 @@ func _run()->void:
 		fail("Missing measured overhead render");return
 	var west:=review.unproject_position(Vector3(113.25,0,-126))
 	var east:=review.unproject_position(Vector3(126.75,0,-126))
-	print("GSA_OTA_CITY_SCALE_RENDER_PASS ",JSON.stringify({"road_width_m":width,"avatar_visual_height_m":bounds.size.y,"car_collider_size_m":[collider_shape.shape.size.x,collider_shape.shape.size.y,collider_shape.shape.size.z],"road_edges_px":[[west.x,west.y],[east.x,east.y]],"camera":"native diagnostic views and normal gameplay","images":4}))
+	review.projection=Camera3D.PROJECTION_PERSPECTIVE
+	review.fov=65
+	if not await snapshot(review,"frontage",Vector3(248.5,1.68,-250),Vector3(240,1.6,-330)):
+		fail("Missing frontage streetscape");return
+	# Return control to the ordinary street camera and approach the
+	# sidewalk using the actual keyboard route, not a staged player pose.
+	review.fov=64
 	paused=false
+	for i in 3:await physics_frame
+	key(KEY_W,true);key(KEY_D,true)
+	for i in 56:await physics_frame
+	key(KEY_D,false)
+	for i in 125:await physics_frame
+	key(KEY_W,false)
+	for i in 4:await process_frame
+	await RenderingServer.frame_post_draw
+	var walking:=root.get_texture().get_image()
+	if walking==null or walking.save_png(_output.path_join("sidewalk.png"))!=OK:
+		fail("Missing real walking view");return
+	print("GSA_OTA_CITY_SCALE_RENDER_PASS ",JSON.stringify({"road_width_m":width,"avatar_visual_height_m":bounds.size.y,"car_collider_size_m":[collider_shape.shape.size.x,collider_shape.shape.size.y,collider_shape.shape.size.z],"road_edges_px":[[west.x,west.y],[east.x,east.y]],"camera":"native diagnostic views and normal gameplay","images":6}))
 	review=null
 	var old:=city.get_instance_id();player=null;car=null;camera=null;city=null;collider_shape=null
 	change_scene_to_file("res://Title.tscn");await scene_changed
