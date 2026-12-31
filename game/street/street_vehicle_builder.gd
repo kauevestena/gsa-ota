@@ -17,6 +17,7 @@ var delivery_hinge_finish := true
 var delivery_side_latch_finish := true
 var delivery_flap_finish := true
 var sedan_bumper_band_finish := true
+var taxi_lamp_finish := true
 
 
 # Only moving compact fleet bodywork changes; standalone pickup inherits
@@ -1018,15 +1019,26 @@ func _taxi_lamp() -> void:
 	var cap := 0.259
 	var cream := Color("#ddd1ae")
 	var rim := Color("#565242")
-	_quad(Vector3(-half, lo, front), Vector3(half, lo, front), Vector3(cap, hi, front + 0.026),
-		Vector3(-cap, hi, front + 0.026), cream, Vector3.FORWARD)
-	_quad(Vector3(-half, lo, rear), Vector3(half, lo, rear), Vector3(cap, hi, rear - 0.026),
-		Vector3(-cap, hi, rear - 0.026), cream.darkened(0.05), Vector3.BACK)
-	_quad(Vector3(-cap, hi, front + 0.026), Vector3(cap, hi, front + 0.026),
-		Vector3(cap, hi, rear - 0.026), Vector3(-cap, hi, rear - 0.026), cream, Vector3.UP)
+	# Warm ivory sign face with a darker lower rubber seat and rounded
+	# rim suggested by vertex pigment, not new geometry or lighting.
+	var lower := Color("#a69a78") if taxi_lamp_finish else cream
+	var upper := Color("#ebdfbb") if taxi_lamp_finish else cream
+	var rear_lower := lower.darkened(0.05)
+	var rear_upper := upper.darkened(0.05)
+	var crown := Color("#e8d8ac") if taxi_lamp_finish else cream
+	var rim_bottom := Color("#36352e") if taxi_lamp_finish else rim
+	var rim_top := Color("#81765d") if taxi_lamp_finish else rim
+	_tinted_quad([Vector3(-half, lo, front), Vector3(half, lo, front), Vector3(cap, hi, front + 0.026),
+		Vector3(-cap, hi, front + 0.026)], PackedColorArray([lower, lower, upper, upper]), Vector3.FORWARD)
+	_tinted_quad([Vector3(-half, lo, rear), Vector3(half, lo, rear), Vector3(cap, hi, rear - 0.026),
+		Vector3(-cap, hi, rear - 0.026)], PackedColorArray([rear_lower, rear_lower, rear_upper, rear_upper]), Vector3.BACK)
+	_tinted_quad([Vector3(-cap, hi, front + 0.026), Vector3(cap, hi, front + 0.026),
+		Vector3(cap, hi, rear - 0.026), Vector3(-cap, hi, rear - 0.026)],
+		PackedColorArray([crown, crown, upper, upper]), Vector3.UP)
 	for side: float in [-1.0, 1.0]:
-		_quad(Vector3(side * half, lo, front), Vector3(side * half, lo, rear),
-			Vector3(side * cap, hi, rear - 0.026), Vector3(side * cap, hi, front + 0.026), rim, Vector3.RIGHT * side)
+		_tinted_quad([Vector3(side * half, lo, front), Vector3(side * half, lo, rear),
+			Vector3(side * cap, hi, rear - 0.026), Vector3(side * cap, hi, front + 0.026)],
+			PackedColorArray([rim_bottom, rim_bottom, rim_top, rim_top]), Vector3.RIGHT * side)
 	for end: float in [-1.0, 1.0]:
 		var z := front if end < 0.0 else rear
 		var top := z - end * 0.026
