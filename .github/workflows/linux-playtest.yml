@@ -766,6 +766,14 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"; then
             exit 1
           fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/seated_euler_exact_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          grep -Fxq 'GSA_OTA_SEATED_EULER_EXACT_PASS 3600' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          grep -Fxq 'GSA_OTA_SEATED_EULER_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"; then
+            exit 1
+          fi
       - name: Upload the Linux playtest package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
