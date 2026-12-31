@@ -104,6 +104,8 @@ func _sample_corner_signal(delta: float, next_point: Vector3) -> void:
 
 
 func _set_chassis_lean(target: float, delta: float) -> void:
+	if target == 0.0 and _chassis_lean == 0.0 and delta >= 0.0:
+		return
 	var eased := move_toward(_chassis_lean, target, delta * 0.23)
 	if is_equal_approx(eased, _chassis_lean):
 		return
@@ -114,6 +116,8 @@ func _set_chassis_lean(target: float, delta: float) -> void:
 func _set_chassis_pitch(accepted_speed: float, delta: float) -> void:
 	# Load a little weight onto the nose when real movement is blocked.
 	# The suspension catches up even at rest; neither the route nor the tires tilt.
+	if _suspension_speed == accepted_speed and _chassis_pitch == 0.0 and delta >= 0.0:
+		return
 	_suspension_speed = move_toward(_suspension_speed, accepted_speed, delta * 13.5)
 	var target := clampf((accepted_speed - _suspension_speed) * 0.012,
 		-CHASSIS_PITCH_LIMIT, 0.024)
@@ -127,6 +131,8 @@ func _set_chassis_pitch(accepted_speed: float, delta: float) -> void:
 func _set_front_steer(curvature: float, delta: float) -> void:
 	# Two axle angles; the inside tire takes the tighter part of the turn.
 	# The envelope is deliberately small so the stock wheel arches still fit.
+	if curvature == 0.0 and _front_steer == Vector2.ZERO and delta >= 0.0:
+		return
 	var left := atan2(2.4 * curvature, 1.0 - 0.846 * curvature)
 	var right := atan2(2.4 * curvature, 1.0 + 0.846 * curvature)
 	var bounded := Vector2(left, right).clamp(-Vector2.ONE * FRONT_STEER_LIMIT, Vector2.ONE * FRONT_STEER_LIMIT)

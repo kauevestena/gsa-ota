@@ -1463,6 +1463,13 @@ if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| wa
   exit 1
 fi
 
+run traffic-neutral-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/traffic_neutral_exact_smoke.gd
+grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' "$evidence/traffic-neutral-exact.log"
+grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_NORMAL_EXIT_PASS' "$evidence/traffic-neutral-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/traffic-neutral-exact.log"; then
+  exit 1
+fi
+
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 
