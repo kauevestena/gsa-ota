@@ -19,6 +19,9 @@ var _last_occupied := false
 var _meter_label:Label
 var _sidewalk_surface:StandardMaterial3D
 var _crossing_paint:StandardMaterial3D
+var _parking_pad:StandardMaterial3D
+var _parking_line:StandardMaterial3D
+var _curbside_count:=0
 var _street_fixture_count:=0
 var _facade_detail_count:=0
 
@@ -55,6 +58,8 @@ func _ready() -> void:
 	_paint=_surface(Color("#b4a476"))
 	_sidewalk_surface=_surface(Color("#bbb7aa"),.16,25)
 	_crossing_paint=_surface(Color("#c8c5b5"),.04,25)
+	_parking_pad=_surface(Color("#696965"),.23,42)
+	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var ground=_uv_box(self,Vector3(500,-0.15,-500),Vector3(1000,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -139,6 +144,7 @@ func _build_avenues()->void:
 					else:curb[0]=curb[2]-.18
 				_rect_box("CurbEdge",curb,.057,.052,_trim).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_crossings()
+	_build_curbside_parking()
 
 
 func _build_crossings()->void:
@@ -163,6 +169,69 @@ func _build_crossings()->void:
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(2.5,.007,.68),_crossing_paint,false,false)
 					_street_fixture_count+=1
 	_flush_building_batch(holder)
+
+
+
+# Separate the original 13.5 m avenue into two 3.25 m through
+# lanes and 3.5 m curbside strips. Paint / surface only: the source
+# ENU envelope, roads, collision, survey targets, and route stay exact.
+# Leave junctions and the zebra approaches completely unobstructed.
+func _build_curbside_parking()->void:
+	var holder:=Node3D.new();holder.name="CityCurbsideParking";add_child(holder)
+	var pads:=SurfaceTool.new();pads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines:=SurfaceTool.new();lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for road in _roads:
+		var b:Array=road.bounds
+		var east:bool=road.axis=="east"
+		var along_min:float=b[0] if east else b[1]
+		var along_max:float=b[2] if east else b[3]
+		var cross_min:float=b[1] if east else b[0]
+		var cross_max:float=b[3] if east else b[2]
+		var center:float=(cross_min+cross_max)*.5
+		if road.id=="east_e_0":center=500000.0
+		var start:float=500000.0 if east else 7400116.0
+		for j in range(-1,9):
+			var a:=maxf(along_min,start+120.0*j+12.0)
+			var z:=minf(along_max,start+120.0*(j+1)-12.0)
+			if z-a<8:continue
+			for side in [-1.0,1.0]:
+				var inner:float=center+side*3.25
+				var outer:float=center+side*6.75
+				var lo:=maxf(cross_min,minf(inner,outer))
+				var hi:=minf(cross_max,maxf(inner,outer))
+				if hi-lo<3.45:continue
+				_parking_rect(pads,east,a,z,lo,hi,.029,42.0)
+				# Dashed outlines and regularly spaced parking bays; no
+				# parking instruction, collision or reserved gameplay slot.
+				for mark in range(ceili((z-a)/6.0)):
+					var at:=a+float(mark)*6.0
+					_parking_rect(lines,east,at,minf(at+2.7,z),inner-.055,inner+.055,.036,25.0)
+					if mark>0:
+						_parking_rect(lines,east,at-.055,at+.055,lo+.22,hi-.22,.036,25.0)
+				_curbside_count+=1
+	for pair in [[pads,_parking_pad],[lines,_parking_line]]:
+		var mesh:=MeshInstance3D.new()
+		mesh.mesh=pair[0].commit()
+		mesh.material_override=pair[1]
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mesh)
+
+
+func _parking_rect(builder:SurfaceTool,east:bool,a:float,z:float,lo:float,hi:float,y:float,scale:float)->void:
+	# Single upward-facing plane, not a 3D box; no extra collision,
+	# occluder, underside, walls or individual render nodes.
+	var e0:=a if east else lo
+	var e1:=z if east else hi
+	var n0:=lo if east else a
+	var n1:=hi if east else z
+	var points:=[Layout.to_local(e0,n0),Layout.to_local(e1,n0),
+		Layout.to_local(e1,n1),Layout.to_local(e0,n1)]
+	for i in [0,2,1,0,3,2]:
+		var point:Vector3=points[i]
+		point.y=y
+		builder.set_normal(Vector3.UP)
+		builder.set_uv(Vector2(point.x,point.z)*(16.0/scale))
+		builder.add_vertex(point)
 
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
