@@ -3766,6 +3766,32 @@ jobs:
             done
           done
           diff -u <(grep '^DOOR_VIEW ' evidence/survey-door-pull-before.log) <(grep '^DOOR_VIEW ' evidence/survey-door-pull-after.log)
+      - name: Review analog dashboard instruments after normal E boarding
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$runtime/renders"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE" evidence/street
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/survey_dash_detail_smoke.gd 2>&1 | tee evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_SCOPE_PASS 0' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_SCOPE_PASS 1' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_FRAMING_PASS' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_NATIVE_PASS' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' evidence/survey-dash-detail-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-dash-detail-render.log; then
+            exit 1
+          fi
+          for phase in before after; do
+            test -s "$GSA_OTA_STREET_CAPTURE/survey-dash-detail-$phase.png"
+            mv "$GSA_OTA_STREET_CAPTURE/survey-dash-detail-$phase.png" evidence/street/
+          done
       - name: Compare survey car reflector shading through normal reverse-look views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
