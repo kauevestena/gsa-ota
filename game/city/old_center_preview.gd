@@ -70,6 +70,7 @@ func _ready() -> void:
 	_build_avenues()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
+	_build_city_streetlamps()
 	_plan_blocks()
 	_stream_initial()
 	_build_park()
@@ -306,6 +307,41 @@ func _populate_city_sidewalks()->void:
 		actor.attention_target=_walker
 		parent.add_child(actor)
 
+
+
+# Original-proportion street furniture. Thin poles stand at the edge
+# of the 3.5 m sidewalk, not in travel lanes, bays or the main walking
+# strip. Preview-only fixtures, not canonical survey features.
+func _build_city_streetlamps()->void:
+	var holder:=Node3D.new();holder.name="CityStreetlamps";add_child(holder)
+	var poles:Array[Transform3D]=[]
+	var arms:Array[Transform3D]=[]
+	var heads:Array[Transform3D]=[]
+	var positions:Array=[]
+	for e in [120.0,240.0,480.0,720.0]:
+		for n in [164.0,204.0,284.0,324.0]:
+			for side in [-1.0,1.0]:
+				positions.append([e+side*7.05,n,-side])
+	var pole_material:=_surface(Color("#474846"))
+	var bulb_material:=_surface(Color("#c7bd98"))
+	var pole_mesh:=CylinderMesh.new();pole_mesh.top_radius=.065;pole_mesh.bottom_radius=.09
+	pole_mesh.height=5.2;pole_mesh.radial_segments=8;pole_mesh.rings=0
+	var arm_mesh:=BoxMesh.new();arm_mesh.size=Vector3(1.10,.10,.10)
+	var head_mesh:=BoxMesh.new();head_mesh.size=Vector3(.34,.10,.22)
+	for row in positions:
+		var point:=Layout.to_local(500000.0+row[0],7400000.0+row[1])+Vector3.UP*.07
+		poles.append(Transform3D(Basis.IDENTITY,point+Vector3.UP*2.6))
+		arms.append(Transform3D(Basis.IDENTITY,point+Vector3(row[2]*.50,5.15,0)))
+		heads.append(Transform3D(Basis.IDENTITY,point+Vector3(row[2]*.98,5.06,0)))
+		var body:=StaticBody3D.new()
+		body.name="LampPole_%02d"%holder.get_child_count()
+		body.position=point+Vector3.UP*2.6
+		var collider:=CollisionShape3D.new()
+		var shape:=CylinderShape3D.new();shape.radius=.09;shape.height=5.2
+		collider.shape=shape;body.add_child(collider);holder.add_child(body)
+	_road_batch("CityLampPoles",pole_mesh,pole_material,poles)
+	_road_batch("CityLampArms",arm_mesh,pole_material,arms)
+	_road_batch("CityLampHeads",head_mesh,bulb_material,heads)
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
 	# The existing frontage has windows only on +Z. Add restrained
