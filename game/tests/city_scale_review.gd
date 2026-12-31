@@ -6,7 +6,9 @@ func _initialize()->void:
 func fail(msg:String)->void:
 	push_error(msg);quit(1)
 func snapshot(camera:Camera3D,name:String,point:Vector3,target:Vector3,up:Vector3=Vector3.UP)->bool:
-	camera.position=point;camera.look_at(target,up);camera.make_current()
+	camera.global_position=point;camera.look_at(target,up);camera.make_current()
+	for i in 4:await process_frame
+	await RenderingServer.frame_post_draw
 	RenderingServer.force_draw(true,0.0)
 	var image:=root.get_texture().get_image()
 	return image!=null and image.get_width()>=960 and image.save_png(_output.path_join(name+".png"))==OK
@@ -47,23 +49,23 @@ func _run()->void:
 	if ordinary==null or ordinary.save_png(_output.path_join("gameplay.png"))!=OK:
 		fail("Missing normal gameplay render");return
 	paused=true
-	var review:=Camera3D.new()
-	review.name="ScaleDiagnosticCamera";review.fov=52;review.near=.08;review.far=530
-	root.add_child(review)
-	if not snapshot(review,"human-and-car",Vector3(128.6,1.85,-130.7),Vector3(123.35,1.05,-125.7)):
+	root.use_occlusion_culling=false
+	var review:=camera
+	review.fov=52;review.near=.08;review.far=530
+	if not await snapshot(review,"human-and-car",Vector3(129.5,2.8,-117.5),Vector3(123.35,1.05,-125.7)):
 		fail("Missing closer diagnostic render");return
 	review.fov=70
-	if not snapshot(review,"street-eye-level",Vector3(129.5,1.68,-119.5),Vector3(123.5,1.35,-150.0)):
+	if not await snapshot(review,"street-eye-level",Vector3(130.5,1.68,-116.5),Vector3(123.5,1.35,-155.0)):
 		fail("Missing eye-level render");return
 	review.projection=Camera3D.PROJECTION_ORTHOGONAL
 	review.size=25.0
-	if not snapshot(review,"overhead",Vector3(120,36,-126),Vector3(120,0,-126),Vector3.FORWARD):
+	if not await snapshot(review,"overhead",Vector3(120,36,-126),Vector3(120,0,-126),Vector3.FORWARD):
 		fail("Missing measured overhead render");return
 	var west:=review.unproject_position(Vector3(113.25,0,-126))
 	var east:=review.unproject_position(Vector3(126.75,0,-126))
 	print("GSA_OTA_CITY_SCALE_RENDER_PASS ",JSON.stringify({"road_width_m":width,"avatar_visual_height_m":bounds.size.y,"car_collider_size_m":[collider_shape.shape.size.x,collider_shape.shape.size.y,collider_shape.shape.size.z],"road_edges_px":[[west.x,west.y],[east.x,east.y]],"camera":"native diagnostic views and normal gameplay","images":4}))
 	paused=false
-	review.queue_free()
+	review=null
 	var old:=city.get_instance_id();player=null;car=null;camera=null;city=null;collider_shape=null
 	change_scene_to_file("res://Title.tscn");await scene_changed
 	for i in 4:await process_frame
