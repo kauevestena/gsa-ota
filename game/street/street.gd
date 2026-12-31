@@ -527,8 +527,15 @@ func _building(origin: Vector3, width: float, height: float, depth: float,
 			for x in [-width * 0.29, width * 0.29]:
 				_box_batched(building, Vector3(x, 1.63, front + 0.07), Vector3(width * 0.34, 1.83, 0.13), _glass, false, false)
 			_box_batched(building, Vector3(0, 1.36, front + 0.10), Vector3(1.25, 2.55, 0.22), _steel, false, false)
+	_append_building_details(building,width,height,depth)
 	_flush_building_batch(building)
 	return building
+
+
+# Optional city-only detail occupies existing material/shadow buckets,
+# leaving the original Depot frontage call unchanged.
+func _append_building_details(_building_node:Node3D,_width:float,_height:float,_depth:float)->void:
+	pass
 
 
 func _east_quarter_flats(building: Node3D, face: float) -> void:

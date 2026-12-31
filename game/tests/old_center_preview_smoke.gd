@@ -93,7 +93,7 @@ func _run()->void:
 	if current_scene==null or current_scene.scene_file_path!=Preview:await scene_changed
 	var city:=current_scene
 	var block_count:int=city._district_blocks
-	if city.scene_file_path!=Preview or city._district_blocks!=135 or city._roads.size()!=13:
+	if city.scene_file_path!=Preview or city._district_blocks!=303 or city._roads.size()!=17:
 		fail("Actual district not assembled");return
 	var car:SurveyCar=city.get_node("SurveyCar")
 	var walker:CharacterBody3D=city.get_node("Walker")
@@ -101,6 +101,42 @@ func _run()->void:
 	for i in 35:await physics_frame
 	var initial_sectors:Array=city._sector_nodes.keys()
 	if initial_sectors.is_empty():fail("Missing initial streamed buildings");return
+	# Art is visual-only: crosswalk is one batched mesh, and each
+	# provisional building retains exactly one opaque collision core.
+	var initial_buildings:=0
+	for cell in initial_sectors:
+		for block in city._sector_nodes[cell].get_children():
+			initial_buildings+=1
+			var bodies:=0
+			var blockers:=0
+			for item in block.get_children():
+				if item is StaticBody3D:bodies+=1
+				if item is OccluderInstance3D:blockers+=1
+			if bodies!=1 or blockers!=1:
+				fail("Street art changed building collision/occlusion");return
+	var crossing:=city.get_node("CityCrossingPaint")
+	if city._street_fixture_count!=2816 or crossing.get_child_count()!=1 or not crossing.get_child(0) is MeshInstance3D:
+		fail("Crosswalk mesh count or layout mismatch");return
+	if city._facade_detail_count!=initial_buildings:
+		fail("Missing flank/rear treatment for streamed buildings");return
+	print("GSA_OTA_CITY_STREET_ART_PASS ",city._street_fixture_count," ",initial_buildings)
+	var walls:Dictionary={}
+	var buildings:=0
+	for cell in initial_sectors:
+		for block in city._sector_nodes[cell].get_children():
+			buildings+=1
+			var matches:=0
+			for child in block.get_children():
+				if child is MeshInstance3D and child.material_override in city._wall_materials.values():
+					var wall:StandardMaterial3D=child.material_override
+					walls[wall.get_instance_id()]=true
+					matches+=1
+					if wall.roughness<.939 or wall.roughness>.941 or wall.texture_filter!=BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS or wall.uv1_triplanar:
+						fail("Shared wall parameters changed");return
+			if matches!=1:fail("Expected one immutable wall per block");return
+	if walls.size()!=5 or buildings<40 or city._wall_materials.size()!=5:
+		fail("Provisional wall materials did not share the five-color palette");return
+	print("GSA_OTA_CITY_WALL_MATERIAL_REUSE_PASS ",buildings," ",walls.size())
 	if not await capture("old-center-on-foot"):fail("Missing capture");return
 	await tap(KEY_E)
 	for i in 240:
@@ -148,9 +184,19 @@ func _run()->void:
 	if reloaded<1 or car.position.z<-220 or _distance<1200:
 		fail("Evicted buildings were not reloaded on the actual return route");return
 	print("GSA_OTA_CITY_STREAM_RETURN_PASS ",reloaded)
+	if city._wall_materials.size()!=5:fail("Reload changed palette cache size");return
 	if not await capture("old-center-return"):fail("Missing return capture");return
+	var north_distance:=_distance
+	var east_leg:Array=[Vector2(120,-130),Vector2(121,-120),Vector2(124,-117),Vector2(130,-116),
+		Vector2(240,-116),Vector2(360,-116),Vector2(480,-116),Vector2(600,-116),
+		Vector2(720,-116),Vector2(840,-116),Vector2(900,-116)]
+	for target in east_leg:
+		if not await drive(car,target,city):fail("Full Old Center eastward traversal failed");return
+	if car.position.x<890 or _distance-north_distance<750:
+		fail("Did not drive beyond previous east boundary");return
+	if not await capture("old-center-east"):fail("Missing east capture");return
 	await stop()
-	if _distance<1200 or city._meters<1200 or absf(car.speed)>.1:
+	if _distance<2000 or city._meters<2000 or absf(car.speed)>.1:
 		fail("Did not drive the full north-and-back route");return
 	if not await capture("old-center-arrival"):fail("Missing arrival capture");return
 	await tap(KEY_E)
@@ -175,8 +221,9 @@ func _run()->void:
 	if current_scene==null or current_scene.scene_file_path!=Title:await scene_changed
 	if current_scene.scene_file_path!=Title or DirAccess.get_files_at("user://")!=before or DirAccess.get_directories_at("user://")!=dirs or FileAccess.get_sha256(sentinel)!=digest:
 		fail("Preview touched save files or failed to return");return
-	print("GSA_OTA_OLD_CENTER_NORTH_LAYOUT_PASS ",all.size()," ",city._roads.size() if is_instance_valid(city) else 13," ",block_count)
+	print("GSA_OTA_FULL_OLD_CENTER_LAYOUT_PASS ",all.size()," ",city._roads.size() if is_instance_valid(city) else 17," ",block_count)
 	print("GSA_OTA_OLD_CENTER_TRAVERSAL_PASS ",snappedf(first_leg,.1))
-	print("GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS ",snappedf(_distance,.1))
+	print("GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS ",snappedf(north_distance,.1))
+	print("GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS ",snappedf(_distance,.1))
 	print("GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS")
 	quit()
