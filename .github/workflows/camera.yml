@@ -591,6 +591,48 @@ jobs:
               cmp "$reference/track-lower-face-$view-$state.png" "$GSA_OTA_STREET_CAPTURE/track-lower-face-$view-$state.png"
             done
           done
+      - name: Compare the commuter's natural lower-face pigment from two walking-camera views
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$PWD/evidence/street"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/commuter_lower_face_smoke.gd 2>&1 | tee evidence/commuter-lower-face-render.log
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_SCOPE_PASS 18' evidence/commuter-lower-face-render.log
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_NATIVE_PASS 2' evidence/commuter-lower-face-render.log
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_NORMAL_EXIT_PASS' evidence/commuter-lower-face-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' evidence/commuter-lower-face-render.log; then
+            exit 1
+          fi
+          for view in front oblique; do
+            test -s "$GSA_OTA_STREET_CAPTURE/commuter-lower-face-$view-before.png"
+            test -s "$GSA_OTA_STREET_CAPTURE/commuter-lower-face-$view-after.png"
+          done
+          reference="$GSA_OTA_STREET_CAPTURE"
+          export XDG_DATA_HOME="$runtime/data-repeat" XDG_CONFIG_HOME="$runtime/config-repeat" XDG_CACHE_HOME="$runtime/cache-repeat"
+          export GSA_OTA_STREET_CAPTURE="$runtime/capture-repeat"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --path game --script res://tests/commuter_lower_face_smoke.gd 2>&1 | tee evidence/commuter-lower-face-repeat-2.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/commuter-lower-face-repeat-2.log; then
+            exit 1
+          fi
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_SCOPE_PASS 18' evidence/commuter-lower-face-repeat-2.log
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_NATIVE_PASS 2' evidence/commuter-lower-face-repeat-2.log
+          grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_NORMAL_EXIT_PASS' evidence/commuter-lower-face-repeat-2.log
+          for view in front oblique; do
+            for state in before after; do
+              cmp "$reference/commuter-lower-face-$view-$state.png" "$GSA_OTA_STREET_CAPTURE/commuter-lower-face-$view-$state.png"
+            done
+          done
       - name: Compare the quilted resident's natural lower-face pigment from two walking-camera views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"

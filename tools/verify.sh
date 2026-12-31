@@ -828,6 +828,10 @@ run track-lower-face-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps
 grep -Fxq 'GSA_OTA_TRACK_LOWER_FACE_SCOPE_PASS 18' "$evidence/track-lower-face-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_LOWER_FACE_FRAMING_PASS 2' "$evidence/track-lower-face-scope.log"
 grep -Fxq 'GSA_OTA_TRACK_LOWER_FACE_NORMAL_EXIT_PASS' "$evidence/track-lower-face-scope.log"
+run commuter-lower-face-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_lower_face_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_SCOPE_PASS 18' "$evidence/commuter-lower-face-scope.log"
+grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_FRAMING_PASS 2' "$evidence/commuter-lower-face-scope.log"
+grep -Fxq 'GSA_OTA_COMMUTER_LOWER_FACE_NORMAL_EXIT_PASS' "$evidence/commuter-lower-face-scope.log"
 run quilt-lower-face-scope.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/quilt_lower_face_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_QUILT_LOWER_FACE_SCOPE_PASS 18' "$evidence/quilt-lower-face-scope.log"
 grep -Fxq 'GSA_OTA_QUILT_LOWER_FACE_FRAMING_PASS 2' "$evidence/quilt-lower-face-scope.log"
