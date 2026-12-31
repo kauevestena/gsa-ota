@@ -1,4 +1,6 @@
 extends RefCounted
+
+const HeadDetailBank = preload("res://street/street_head_detail_bank.gd")
 ## Original continuous face surface. Base coordinates are head-local metres;
 ## nose, cheeks and brow are shaped into the same shell, not stacked pieces.
 
@@ -13,11 +15,13 @@ static var _samples: Array[Dictionary] = []
 
 # The six stock heads are baked from _painted_shell by tools/generate_face_shells.gd.
 # Bind the decoder to the exact generated asset, not arbitrary serialized input.
+const PAINTER_PATH := "res://street/street_face_painter.gd"
 const FACE_BANK_VERSION := "GSA_FACE_SHELL_BANK_V1"
 const FACE_BANK_PATH := "res://street/face_shells.zst"
 const FACE_BANK_RAW_SIZE := 134112
-const FACE_BANK_PACKED_SIZE := 22686
-const FACE_BANK_SHA256 := "69aa6ef705240daef0317165eb0dcf7869ae5fe82690f51933bd1da29154e36d"
+const FACE_BANK_PACKED_SIZE := 22786
+const FACE_BANK_SHA256 := "e98a6a65abd5d4cfdf3b151fd1c7627840bcf26a8d8043b9775f71bbb45c9a0d"
+static var _painter: Script
 static var _bank_checked := false
 static var _bank: Array = []
 
@@ -38,16 +42,31 @@ static func neck_rim(mesh_surface: Mesh) -> Array[PackedVector3Array]:
 
 
 static func mesh(jaw: float, nose: float, character: int, complexion: Color) -> ArrayMesh:
+	return _mesh_from_samples(_sample_entry(jaw, nose, character, complexion).arrays)
+
+
+static func mesh_and_probe_triangles(jaw: float, nose: float, character: int, complexion: Color) -> Array:
+	var sample := _sample_entry(jaw, nose, character, complexion)
+	var surface := _mesh_from_samples(sample.arrays)
+	# The fitted attachments all consume the same padded, indexed face.
+	# Retain only its exact triangle stream, not the scene's render mesh.
+	if not sample.has("triangles"):
+		sample.triangles = surface.get_faces()
+	return [surface, sample.triangles.duplicate()]
+
+
+static func _sample_entry(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
 	for entry in _samples:
 		if entry.jaw == jaw and entry.nose == nose and entry.character == character and entry.complexion == complexion:
-			return _mesh_from_samples(entry.arrays)
+			return entry
 	var arrays := _authored_face(jaw, nose, character, complexion)
 	if arrays.is_empty():
 		arrays = _painted_shell(jaw, nose, character, complexion)
 	if _samples.size() >= FACE_SAMPLE_LIMIT:
 		_samples.pop_front()
-	_samples.append({"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays})
-	return _mesh_from_samples(arrays)
+	var entry := {"jaw": jaw, "nose": nose, "character": character, "complexion": complexion, "arrays": arrays}
+	_samples.append(entry)
+	return entry
 
 
 static func _read_face_bank(path: String) -> Array:
@@ -107,80 +126,12 @@ static func _mesh_from_samples(arrays: Array) -> ArrayMesh:
 	return resource
 
 
-static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color) -> Array:
-	var builder := SurfaceTool.new()
-	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var samples := _surface_samples(jaw, nose, character, complexion)
-	var points: PackedVector3Array = samples.points
-	var normals: PackedVector3Array = samples.normals
-	var pigments: PackedColorArray = samples.pigments
-	for row in int(samples.rows) - 1:
-		for step in SEGMENTS:
-			var next := (step + 1) % SEGMENTS
-			var lower := row * SEGMENTS
-			var upper := lower + SEGMENTS
-			for idx: int in [lower + step, lower + next, upper + next,
-					lower + step, upper + next, upper + step]:
-				builder.set_normal(normals[idx])
-				builder.set_color(pigments[idx])
-				builder.add_vertex(points[idx])
-	# Leave the lower edge open: the skinned neck uses the same rim.
-	var crown: PackedVector3Array = samples.crown
-	for step in SEGMENTS:
-		for p: Vector3 in [samples.center, crown[step], crown[(step + 1) % SEGMENTS]]:
-			builder.set_normal(Vector3.UP)
-			builder.set_color(complexion)
-			builder.add_vertex(p)
-	builder.index()
-	return builder.commit_to_arrays()
-
-
-static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color) -> Dictionary:
-	var rings: Array[Vector4] = [
-		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
-		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
-		Vector4(0.003, 0.061 * jaw, 0.068, -0.021),
-		Vector4(0.022, 0.067 * lerpf(1.0, jaw, 0.50), 0.074, -0.018),
-		Vector4(0.042, 0.073 * lerpf(1.0, jaw, 0.21), 0.079, -0.015),
-		Vector4(0.058, 0.076, 0.081, -0.012), Vector4(0.072, 0.077, 0.081, -0.008),
-		Vector4(0.086, 0.078, 0.082, -0.006), Vector4(0.104, 0.078, 0.083, -0.002),
-		Vector4(0.119, 0.078, 0.083, 0.000), Vector4(0.148, 0.076, 0.081, 0.005),
-		Vector4(0.165, 0.072, 0.078, 0.007), Vector4(0.204, 0.039, 0.050, 0.011),
-		Vector4(0.215, 0.004, 0.007, 0.016)]
-	# Adjacent triangles reuse the same analytic point, tangent and pigment.
-	# Compute each ring sample once, but keep the original corner order so
-	# projection rays, welded normals and the neck contract are unchanged.
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var pigments := PackedColorArray()
-	var sample_count := rings.size() * SEGMENTS
-	points.resize(sample_count)
-	normals.resize(sample_count)
-	pigments.resize(sample_count)
-	# Normals reference the exact neighboring ring positions that are
-	# already used to build faces, so sample the whole grid first.
-	for row in rings.size():
-		for step in SEGMENTS:
-			points[row * SEGMENTS + step] = _point(rings[row], TAU * step / SEGMENTS, nose, character)
-	for row in rings.size():
-		var next := mini(row + 1, rings.size() - 1) * SEGMENTS
-		var prev := maxi(row - 1, 0) * SEGMENTS
-		for step in SEGMENTS:
-			var idx := row * SEGMENTS + step
-			var angle := TAU * step / SEGMENTS
-			var p := points[idx]
-			var tangent := _point(rings[row], angle + 0.002, nose, character) - _point(rings[row], angle - 0.002, nose, character)
-			var across := points[next + step] - points[prev + step]
-			if row == 0:
-				# Continue the jaw slope into the throat.
-				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
-				across = across.normalized() + (p - below).normalized()
-			normals[idx] = across.cross(tangent).normalized()
-			pigments[idx] = _complexion(p, angle, character, complexion)
-	var cap := points.slice(sample_count - SEGMENTS)
-	var crown := rings[-1]
-	return {"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
-		"crown": cap, "center": Vector3(0.0, crown.x, crown.w)}
+static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true, commuter_lower_face := true) -> Array:
+	if _painter == null:
+		_painter = load(PAINTER_PATH)
+	return _painter._painted_shell(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface,
+		older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face, commuter_lower_face)
 
 
 static func horizontal_bands(triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:
@@ -217,7 +168,9 @@ static func field_nape(scalp: PackedVector3Array, hair: Color, skin: Color) -> A
 	for entry in _nape_samples:
 		if entry.hair == hair and entry.skin == skin and entry.scalp == scalp:
 			return _mesh_from_samples(entry.arrays)
-	var arrays := _fit_nape_samples(scalp, hair, skin)
+	var arrays := HeadDetailBank.take_nape(scalp, hair, skin)
+	if arrays.is_empty():
+		arrays = _fit_nape_samples(scalp, hair, skin)
 	if scalp.size() <= SEGMENTS * (13 * 6 + 3):
 		if _nape_samples.size() >= 2:
 			_nape_samples.pop_front()
@@ -267,58 +220,3 @@ static func _fit_nape_samples(scalp: PackedVector3Array, hair: Color, skin: Colo
 	return mesh.commit_to_arrays()
 
 
-static func _complexion(p: Vector3, angle: float, character: int, base: Color) -> Color:
-	# Small amounts of original diffuse pigment. Blend down to the exact neck
-	# swatch at the open rim, so movement cannot reveal a colored jaw seam.
-	var front := smoothstep(0.18, 0.82, -sin(angle)) * smoothstep(-0.010, 0.036, p.y)
-	if front <= 0.0:
-		return base
-	var cheek_x: float = [0.045, 0.049, 0.043, 0.052, 0.046, 0.046][character]
-	var warmth: float = [0.09, 0.07, 0.08, 0.11, 0.07, 0.10][character]
-	var cheek := front * _soft_peak(absf(p.x), cheek_x, 0.019) * _soft_peak(p.y, 0.054, 0.023)
-	var nose := front * _soft_peak(p.x, 0.0, 0.017) * _soft_peak(p.y, 0.072, 0.025)
-	var socket := front * _soft_peak(absf(p.x), 0.037, 0.017) * _soft_peak(p.y, 0.089, 0.012)
-	# Relative to each character's own complexion, not one shared blush color.
-	var warm := Color(clampf(base.r + 0.16, 0.0, 1.0), base.g * 0.89, base.b * 0.91, base.a)
-	var age_shade := 0.0
-	if character == OLDER_RESIDENT:
-		# Broad under-eye and smile-fold pigment, not dark wire-like lines.
-		var lower_lid := _soft_peak(absf(p.x), 0.046, 0.023) * _soft_peak(p.y, 0.075, 0.007)
-		var fold_x := lerpf(0.038, 0.022, smoothstep(0.024, 0.054, p.y))
-		var smile_fold := _soft_peak(absf(p.x), fold_x, 0.010) * _soft_peak(p.y, 0.029, 0.012)
-		age_shade = front * (lower_lid * 0.071 + smile_fold * 0.064)
-	return base.lerp(warm, cheek * warmth * 2.0).lightened(nose * 0.058).darkened(socket * 0.066 + age_shade)
-
-
-static func _point(ring: Vector4, angle: float, nose: float, character: int) -> Vector3:
-	var p := Vector3(ring.y * cos(angle), ring.x, ring.w + ring.z * sin(angle))
-	if is_equal_approx(ring.x, NECK_RIM.x):
-		# Raise the sides and nape without moving the point under the chin.
-		var behind := maxf(0.0, sin(angle))
-		var front := maxf(0.0, -sin(angle))
-		p.y += 0.012 * (1.0 - front)
-		# The chin is shaped by the ring above. Tuck its attachment
-		# back under that chin so the throat does not stretch into it.
-		p.z += 0.023 * front * front + 0.010 * behind
-	var front := smoothstep(0.30, 0.93, -sin(angle))
-	if front <= 0.0:
-		return p
-	var cheek_breadth: float = [0.046, 0.048, 0.044, 0.052, 0.045, 0.047][character]
-	var cheek_strength: float = [0.0065, 0.0045, 0.006, 0.008, 0.005, 0.0075][character]
-	var cheek := cheek_strength * _soft_peak(absf(p.x), cheek_breadth, 0.017) * _soft_peak(p.y, 0.060, 0.024)
-	var eyebrow := 0.0035 * _soft_peak(absf(p.x), 0.041, 0.024) * _soft_peak(p.y, 0.107, 0.016)
-	var eye_socket := 0.0030 * _soft_peak(absf(p.x), 0.038, 0.018) * _soft_peak(p.y, 0.086, 0.011)
-	var bridge_width := lerpf(0.017, 0.011, smoothstep(0.061, 0.107, p.y))
-	var nose_tip := 0.022 * nose * smoothstep(0.041, 0.057, p.y) * (1.0 - smoothstep(0.058, 0.119, p.y))
-	var nose_ridge := nose_tip * _soft_peak(p.x, 0.0, bridge_width)
-	var lips := 0.0033 * _soft_peak(p.x, 0.0, 0.023) * _soft_peak(p.y, 0.023, 0.012)
-	var lower_cheek := 0.0
-	if character == OLDER_RESIDENT:
-		lower_cheek = 0.0044 * _soft_peak(absf(p.x), 0.051, 0.019) * _soft_peak(p.y, 0.025, 0.019)
-	p.z -= front * (cheek + eyebrow + nose_ridge + lips + lower_cheek - eye_socket)
-	return p
-
-
-static func _soft_peak(at: float, center: float, radius: float) -> float:
-	var t := (at - center) / radius
-	return exp(-t * t)

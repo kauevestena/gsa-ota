@@ -120,8 +120,15 @@ static func _paint_cover() -> Image:
 			var slots := (1.0 - smoothstep(0.12, 0.23, slot_angle)) * \
 				smoothstep(0.32, 0.37, radius) * (1.0 - smoothstep(0.54, 0.59, radius))
 			color = color.lerp(deep, slots * 0.96)
-			color = color.lerp(Color("#656d64"), 1.0 - smoothstep(0.16, 0.23, radius))
-			color = color.lerp(Color("#a6ab9e"), _band(radius, 0.145, 0.031))
+			# A darker press around the small hub sets it into the outer
+			# steel dish. The shoulder of the hub catches a matte highlight.
+			color = color.lerp(Color("#626960"), _band(radius, 0.295, 0.032))
+			color = color.lerp(Color("#646d64"), 1.0 - smoothstep(0.16, 0.23, radius))
+			color = color.lerp(Color("#aeb3a5"), _band(radius, 0.143, 0.032))
+			var bearing := absf(wrapf(angle - PI * 0.25, -PI * 0.25, PI * 0.25))
+			var stud := Vector2(radius * cos(bearing) - 0.219, radius * sin(bearing)).length()
+			color = color.lerp(Color("#484f48"), 1.0 - smoothstep(0.027, 0.047, stud))
+			color = color.lerp(Color("#b7b7a1"), 1.0 - smoothstep(0.014, 0.029, stud))
 			# An off-center black valve mark breaks the fourfold symmetry.
 			var valve := uv.distance_to(Vector2(-0.57, 0.235))
 			color = color.lerp(Color("#30352f"), 1.0 - smoothstep(0.026, 0.057, valve))

@@ -31,11 +31,17 @@ func _run() -> void:
 	var lift := 0.0
 	var drift := 0.0
 	var contacts := 0
+	var head_roll_squared := 0.0
+	var chest_roll_squared := 0.0
 	var prior := _soles(walker)
 	var prior_held := [false, false]
 	for tick in 102:
 		await physics_frame
 		var samples := _soles(walker)
+		var head_roll := asin(clampf(walker._avatar._head_pivot.global_basis.x.normalized().y, -1.0, 1.0))
+		var chest_roll := asin(clampf(walker._avatar._body.global_basis.x.normalized().y, -1.0, 1.0))
+		head_roll_squared += head_roll * head_roll
+		chest_roll_squared += chest_roll * chest_roll
 		walked += previous.distance_to(walker.global_position)
 		var floor_y := walker.global_position.y + walker._avatar.position.y
 		for side in 2:
@@ -79,11 +85,98 @@ func _run() -> void:
 		push_error("Relaxed walking needs a steadier planted step without delaying direction changes")
 		quit(1)
 		return
+	var head_rms := sqrt(head_roll_squared / 102.0)
+	var chest_rms := sqrt(chest_roll_squared / 102.0)
+	if chest_rms < 0.02 or head_rms < 0.20 * chest_rms or head_rms > 0.55 * chest_rms:
+		push_error("Relaxed head should retain a little sway without rolling with the chest")
+		quit(1)
+		return
+	print("GSA_OTA_SURVEYOR_WALK_LEVEL_HEAD_PASS %.2f / %.2f degrees RMS" %
+		[rad_to_deg(head_rms), rad_to_deg(chest_rms)])
 	if not await _probe_pace_switches(walker) or not await _probe_steering(walker):
+		quit(1)
+		return
+	if not _check_surveyor_elbow_lag(walker):
+		quit(1)
+		return
+	if not await _check_surveyor_standing_arm(walker, camera):
 		quit(1)
 		return
 	print("GSA_OTA_RELAXED_WALK_PASS")
 	quit()
+
+
+func _check_surveyor_standing_arm(walker: Walker, camera: Camera3D) -> bool:
+	# Ordinary walk/release/restart on a clear patch. Sample before the
+	# optional longer-idle gestures and keep the production camera active.
+	walker.global_position = Vector3(-24.0, 0.90, 14.0)
+	for tick in 24:
+		await physics_frame
+	_key(KEY_W, true)
+	for tick in 40:
+		await physics_frame
+	_key(KEY_W, false)
+	for tick in 55:
+		await physics_frame
+	var rig := walker._avatar
+	var left := rig._arm_rigs[0].get_bone_pose_rotation(1).get_angle()
+	var relaxed := rig._arm_rigs[1].get_bone_pose_rotation(1).get_angle()
+	var start := walker.global_position
+	var feet := _soles(walker)
+	for tick in 10:
+		await physics_frame
+	if not walker.is_on_floor() or camera != root.get_camera_3d() or \
+			left < 0.09 or left > 0.12 or relaxed < 0.25 or relaxed > 0.33 or \
+			start.distance_to(walker.global_position) > 0.001 or feet[0].distance_to(_soles(walker)[0]) > 0.002 or \
+			feet[1].distance_to(_soles(walker)[1]) > 0.002:
+		push_error("The idle right arm needs a relaxed bend with a fixed stance; got %.3f / %.3f rad." % [left, relaxed])
+		return false
+	_key(KEY_W, true)
+	await physics_frame
+	var first_move := walker.global_position.distance_to(start)
+	await physics_frame
+	first_move = maxf(first_move, walker.global_position.distance_to(start))
+	for tick in 18:
+		await physics_frame
+	var resumed := rig._arm_rigs[1].get_bone_pose_rotation(1)
+	_key(KEY_W, false)
+	walker._sample_player_gait(1.0)
+	var intended := rig._arm_rigs[1].get_bone_pose_rotation(1)
+	if first_move < 0.07 or not walker.is_on_floor() or camera != root.get_camera_3d() or \
+			walker._gait < 0.99 or not resumed.is_equal_approx(intended):
+		push_error("The standing arm must yield to the authored jog without an input delay or camera change.")
+		return false
+	print("GSA_OTA_SURVEYOR_STANDING_ARM_PASS %.3f rad; ordinary restart" % relaxed)
+	return true
+
+
+func _check_surveyor_elbow_lag(walker: Walker) -> bool:
+	# Independently sample a full gait cycle after the live route. The
+	# centroids cover the whole swing, including the flattened peak.
+	var model: StreetHuman = walker._avatar
+	var span := 0.90 + float(model.variant % 5) * 0.025
+	for side in 2:
+		var shoulder_phase := Vector2.ZERO
+		var elbow_phase := Vector2.ZERO
+		var peak := 0.0
+		for frame in 96:
+			var phase := TAU * float(frame) / 96.0
+			var clock := Vector2(cos(phase), sin(phase))
+			model.walk(span * float(frame) / 96.0, 1.0)
+			shoulder_phase += clock * maxf(0.0, model._shoulders[side].rotation.x)
+			var elbow := model._arm_rigs[side].get_bone_pose_rotation(1).get_angle()
+			elbow_phase += clock * maxf(0.0, elbow - 0.10)
+			peak = maxf(peak, elbow)
+		var lag := angle_difference(shoulder_phase.angle(), elbow_phase.angle())
+		if lag < 0.29 or lag > 0.55 or peak < 0.28 or peak > 0.33:
+			push_error("Surveyor elbow lost its modest trailing swing: lag %.3f, peak %.3f." % [lag, peak])
+			return false
+		model.walk(0.0, 0.0)
+		if absf(model._arm_rigs[side].get_bone_pose_rotation(1).get_angle() - 0.10) > 0.001:
+			push_error("The walking-only elbow follow-through leaked into the resting pose")
+			return false
+	print("GSA_OTA_SURVEYOR_WALK_ELBOW_LAG_PASS")
+	return true
 
 
 func _probe_pace_switches(walker: Walker) -> bool:

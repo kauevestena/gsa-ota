@@ -1,0 +1,258 @@
+{
+  "scope": "read_only_terminology_not_awards",
+  "source": {
+    "original_revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "shared_revision": "417a876f4224809d1b6415c5a541221f485927ae",
+    "source_blob": "ac30cc1b1b7f39c352438739a47784cc9dda4df0"
+  },
+  "entries": [
+    {
+      "term_id": "facade",
+      "pt_BR": "fachada",
+      "en_US": "facade",
+      "definition_pt_BR": "Superfície externa de um edifício a ser observada.",
+      "definition_en_US": "External building surface to be observed.",
+      "usage_note": "Usar em contratos e nomes das feições."
+    },
+    {
+      "term_id": "camera",
+      "pt_BR": "câmera",
+      "en_US": "camera",
+      "definition_pt_BR": "Sensor que registra imagens por exposição.",
+      "definition_en_US": "Sensor that captures images during an exposure.",
+      "usage_note": "Não chamar uma imagem de ponto medido."
+    },
+    {
+      "term_id": "gnss",
+      "pt_BR": "GNSS",
+      "en_US": "GNSS",
+      "definition_pt_BR": "Sistema global de navegação por satélite.",
+      "definition_en_US": "Global navigation satellite system.",
+      "usage_note": "Manter a sigla nos dois idiomas."
+    },
+    {
+      "term_id": "coverage",
+      "pt_BR": "cobertura",
+      "en_US": "coverage",
+      "definition_pt_BR": "Fração da superfície exigida observada com qualidade suficiente.",
+      "definition_en_US": "Fraction of required surface observed with sufficient quality.",
+      "usage_note": "Distinguir cobertura provisória de campo do resultado oficial do CQ."
+    },
+    {
+      "term_id": "quality_control",
+      "pt_BR": "controle de qualidade",
+      "en_US": "quality control",
+      "definition_pt_BR": "Verificação das exigências do contrato no produto processado.",
+      "definition_en_US": "Verification of contract requirements in the processed product.",
+      "usage_note": "Sigla de interface CQ em PT-BR e QC em EN-US."
+    },
+    {
+      "term_id": "observation",
+      "pt_BR": "observação",
+      "en_US": "observation",
+      "definition_pt_BR": "Medida disponível ao estimador com erros e limitações.",
+      "definition_en_US": "Measurement available to the estimator with errors and limitations.",
+      "usage_note": "Não confundir com a referência verdadeira reservada à avaliação."
+    },
+    {
+      "term_id": "datum",
+      "pt_BR": "datum",
+      "en_US": "datum",
+      "definition_pt_BR": "Referência que dá significado às coordenadas.",
+      "definition_en_US": "Reference that gives coordinates their meaning.",
+      "usage_note": "O datum de São Datum é fictício e não possui código EPSG."
+    },
+    {
+      "term_id": "height",
+      "pt_BR": "altura",
+      "en_US": "height",
+      "definition_pt_BR": "Distância vertical relativa à referência indicada.",
+      "definition_en_US": "Vertical distance relative to the stated reference.",
+      "usage_note": "Explicitar a referência quando houver altitude ou altura ortométrica."
+    },
+    {
+      "term_id": "privacy",
+      "pt_BR": "privacidade",
+      "en_US": "privacy",
+      "definition_pt_BR": "Conformidade do produto com máscaras e restrições aplicáveis.",
+      "definition_en_US": "Product compliance with applicable masks and restrictions.",
+      "usage_note": "Exigência obrigatória de entrega e não bônus de qualidade."
+    },
+    {
+      "term_id": "overlap",
+      "pt_BR": "sobreposição",
+      "en_US": "overlap",
+      "definition_pt_BR": "Fração da área ou superfície compartilhada entre quadros consecutivos.",
+      "definition_en_US": "Fraction of target surface shared between consecutive camera frames.",
+      "usage_note": "Velocidade alta reduz sobreposição e compromete reconstrução."
+    },
+    {
+      "term_id": "exposure_blur",
+      "pt_BR": "arrasto de exposição",
+      "en_US": "exposure blur",
+      "definition_pt_BR": "Deslocamento da imagem durante o tempo de exposição causada pelo movimento.",
+      "definition_en_US": "Image smear occurring during exposure time caused by camera motion.",
+      "usage_note": "Noite e velocidade alta amplificam arrasto e ruído na imagem."
+    },
+    {
+      "term_id": "control_vs_check",
+      "pt_BR": "controle e checagem",
+      "en_US": "control vs check",
+      "definition_pt_BR": "Pontos de controle auxiliam o ajuste e checkpoints independentes validam o CQ.",
+      "definition_en_US": "Control points support adjustment while independent checkpoints validate QC.",
+      "usage_note": "Nunca misturar pontos de controle e checagem no estimador."
+    },
+    {
+      "term_id": "dgnss",
+      "pt_BR": "DGNSS",
+      "en_US": "DGNSS",
+      "definition_pt_BR": "GNSS diferencial usando correções de estação-base para reduzir erro correlacionado.",
+      "definition_en_US": "Differential GNSS applying base-station corrections to reduce correlated error.",
+      "usage_note": "Limitado por janela operacional e descorrelação de 0.02 m/km na linha de base."
+    },
+    {
+      "term_id": "projection",
+      "pt_BR": "projeção cartográfica",
+      "en_US": "map projection",
+      "definition_pt_BR": "Transformação matemática da superfície curva terrestre para o plano.",
+      "definition_en_US": "Mathematical transformation from curved Earth surface to a plane.",
+      "usage_note": "Nenhuma projeção cartográfica preserva simultaneamente área e forma e distância e direção."
+    },
+    {
+      "term_id": "lever_arm",
+      "pt_BR": "braço de alavanca",
+      "en_US": "lever arm",
+      "definition_pt_BR": "Vetor entre a origem do veículo e o sensor.",
+      "definition_en_US": "Vector from the body origin to the sensor.",
+      "usage_note": "Usar a expressão inglesa entre parênteses na primeira ocorrência."
+    },
+    {
+      "term_id": "boresight",
+      "pt_BR": "boresight",
+      "en_US": "boresight",
+      "definition_pt_BR": "Orientação relativa de montagem do sensor.",
+      "definition_en_US": "Relative sensor mounting orientation.",
+      "usage_note": "Distinguir montagem física da estimada."
+    },
+    {
+      "term_id": "time_sync",
+      "pt_BR": "sincronização temporal",
+      "en_US": "time synchronization",
+      "definition_pt_BR": "Alinhamento dos relógios do sensor e da trajetória.",
+      "definition_en_US": "Alignment of sensor and trajectory clocks.",
+      "usage_note": "Offset estimado em segundos."
+    },
+    {
+      "term_id": "imu",
+      "pt_BR": "IMU",
+      "en_US": "IMU",
+      "definition_pt_BR": "Unidade de medição inercial.",
+      "definition_en_US": "Inertial measurement unit.",
+      "usage_note": "Acelerômetros e giroscópios fornecem observações."
+    },
+    {
+      "term_id": "ins",
+      "pt_BR": "navegação inercial",
+      "en_US": "inertial navigation",
+      "definition_pt_BR": "Navegação por integração de observações inerciais.",
+      "definition_en_US": "Navigation by integration of inertial observations.",
+      "usage_note": "Explicitar a simplificação do filtro de seis estados."
+    },
+    {
+      "term_id": "dmi",
+      "pt_BR": "DMI",
+      "en_US": "DMI",
+      "definition_pt_BR": "Instrumento de medição de distância e velocidade longitudinal.",
+      "definition_en_US": "Instrument measuring distance and longitudinal speed.",
+      "usage_note": "Derrapagem e escala afetam a observação."
+    },
+    {
+      "term_id": "zupt",
+      "pt_BR": "atualização de velocidade zero",
+      "en_US": "zero-velocity update",
+      "definition_pt_BR": "Atualização do filtro após evidência observada de parada.",
+      "definition_en_US": "Filter update after observed evidence of a stop.",
+      "usage_note": "Manter a sigla ZUPT."
+    },
+    {
+      "term_id": "rtk",
+      "pt_BR": "RTK",
+      "en_US": "RTK",
+      "definition_pt_BR": "Solução GNSS corrigida em tempo real no modelo didático.",
+      "definition_en_US": "Real-time corrected GNSS solution in the teaching model.",
+      "usage_note": "Não simula portadora RF."
+    },
+    {
+      "term_id": "ppk",
+      "pt_BR": "PPK",
+      "en_US": "PPK",
+      "definition_pt_BR": "Correção pós-processada com log temporal compatível da base.",
+      "definition_en_US": "Postprocessed correction with a compatible time-stamped base log.",
+      "usage_note": "Nunca exibir PPK como solução em tempo real."
+    },
+    {
+      "term_id": "lidar",
+      "pt_BR": "LiDAR",
+      "en_US": "LiDAR",
+      "definition_pt_BR": "Sensor de distâncias observadas por pulsos e direções.",
+      "definition_en_US": "Sensor of observed ranges from pulses and directions.",
+      "usage_note": "Distinguir amostras originais e prévia de exibição."
+    },
+    {
+      "term_id": "density",
+      "pt_BR": "densidade de pontos",
+      "en_US": "point density",
+      "definition_pt_BR": "Retornos válidos distintos por área útil de suporte.",
+      "definition_en_US": "Distinct valid returns per useful support area.",
+      "usage_note": "Unidade pontos/m² e cálculo por célula."
+    },
+    {
+      "term_id": "occlusion",
+      "pt_BR": "oclusão",
+      "en_US": "occlusion",
+      "definition_pt_BR": "Bloqueio da linha de visada até uma superfície.",
+      "definition_en_US": "Blocked line of sight to a surface.",
+      "usage_note": "Não equivale a ausência física da superfície."
+    },
+    {
+      "term_id": "multiple_returns",
+      "pt_BR": "múltiplos retornos",
+      "en_US": "multiple returns",
+      "definition_pt_BR": "Mais de um retorno ordenado do mesmo pulso.",
+      "definition_en_US": "More than one ordered return from the same pulse.",
+      "usage_note": "Não confundir retorno com uma nova emissão."
+    },
+    {
+      "term_id": "rmse",
+      "pt_BR": "RMSE",
+      "en_US": "RMSE",
+      "definition_pt_BR": "Raiz da média dos quadrados dos erros de checagem.",
+      "definition_en_US": "Root mean square of check errors.",
+      "usage_note": "Separar RMSE absoluto e resíduo relativo entre passadas."
+    },
+    {
+      "term_id": "calibration",
+      "pt_BR": "calibração",
+      "en_US": "calibration",
+      "definition_pt_BR": "Estimativa de parâmetros a partir de observações conhecidas.",
+      "definition_en_US": "Parameter estimation from known observations.",
+      "usage_note": "Preservar dados independentes de validação."
+    },
+    {
+      "term_id": "uncertainty",
+      "pt_BR": "incerteza",
+      "en_US": "uncertainty",
+      "definition_pt_BR": "Dispersão descrita pelo modelo do estimador.",
+      "definition_en_US": "Dispersion described by the estimator model.",
+      "usage_note": "Não é o erro verdadeiro observado."
+    },
+    {
+      "term_id": "attention",
+      "pt_BR": "atenção territorial",
+      "en_US": "territory attention",
+      "definition_pt_BR": "Pontuação de reação territorial à atividade de captura.",
+      "definition_en_US": "Territory reaction score to capture activity.",
+      "usage_note": "Pontuação não é uma ação hostil em execução."
+    }
+  ]
+}

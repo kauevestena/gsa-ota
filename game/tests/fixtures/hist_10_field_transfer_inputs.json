@@ -1,0 +1,19 @@
+{
+  "suite": "hist-10-field-transfer/0.1.0",
+  "defaults": {"pad": 0, "speed_mps": 0, "mms_mode": true, "pending": 20, "contract_state": "accepted", "active_snapshot": true, "now_s": 40, "expires_s": 100},
+  "cases": [
+    {"id": "same-pad-four-seconds", "actions": [{"op": "begin"}, {"op": "tick", "dt_s": 2.5}, {"op": "tick", "dt_s": 1.49}, {"op": "tick", "dt_s": 0.01}, {"op": "tick", "dt_s": 1}]},
+    {"id": "second-pad-exact-speed-and-expiry", "actions": [{"op": "begin", "pad": 1, "speed_mps": -0.5, "contract_state": "rework"}, {"op": "tick", "pad": 1, "speed_mps": 0.5, "dt_s": 4, "now_s": 100}]},
+    {"id": "speed-limit-is-absolute", "actions": [{"op": "begin", "speed_mps": -0.501}, {"op": "tick", "dt_s": 4}]},
+    {"id": "rolling-at-last-tick-does-not-protect", "actions": [{"op": "begin", "contract_state": "collecting"}, {"op": "tick", "dt_s": 3.99}, {"op": "tick", "speed_mps": 0.501, "dt_s": 0.01}]},
+    {"id": "repeat-start-does-not-reset-countdown", "actions": [{"op": "begin"}, {"op": "tick", "dt_s": 3}, {"op": "begin"}, {"op": "tick", "dt_s": 1}]},
+    {"id": "switching-pads-interrupts-and-restart-needs-full-time", "actions": [{"op": "begin"}, {"op": "tick", "dt_s": 3}, {"op": "tick", "pad": 1, "dt_s": 1}, {"op": "begin", "pad": 1}, {"op": "tick", "pad": 1, "dt_s": 1}, {"op": "tick", "pad": 1, "dt_s": 3}]},
+    {"id": "leave-pad-in-final-tick", "actions": [{"op": "begin"}, {"op": "tick", "pad": null, "dt_s": 4}]},
+    {"id": "wrong-mode-at-start-or-finish", "actions": [{"op": "begin", "mms_mode": false}, {"op": "begin"}, {"op": "tick", "mms_mode": false, "dt_s": 4}]},
+    {"id": "empty-buffer-at-start-or-finish", "actions": [{"op": "begin", "pending": 0}, {"op": "begin"}, {"op": "tick", "pending": 0, "dt_s": 4}]},
+    {"id": "start-requires-authorized-state", "actions": [{"op": "begin", "contract_state": "offered"}, {"op": "begin", "contract_state": "expired"}, {"op": "tick", "dt_s": 4}]},
+    {"id": "active-job-snapshot-required-while-transferring", "actions": [{"op": "begin"}, {"op": "tick", "active_snapshot": false, "dt_s": 4}]},
+    {"id": "expiry-wins-over-completion-after-deadline", "actions": [{"op": "begin"}, {"op": "tick", "dt_s": 3, "now_s": 99}, {"op": "tick", "dt_s": 1, "now_s": 100.001}]},
+    {"id": "original-one-microsecond-tolerance", "actions": [{"op": "begin"}, {"op": "tick", "dt_s": 3.999998}, {"op": "tick", "dt_s": 0.0000015}]}
+  ]
+}

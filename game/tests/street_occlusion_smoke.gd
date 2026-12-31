@@ -9,10 +9,25 @@ func _run()->void:
 	await scene_changed
 	assert(current_scene.name=="Title" and not root.use_occlusion_culling)
 	var occluder_count:=0
+	var first_outer: Dictionary = {}
 	for cycle in 2:
 		current_scene.get_node("Center/Content/Street").pressed.emit()
 		await scene_changed
 		assert(current_scene.name=="SaoDatum" and root.use_occlusion_culling)
+		var outer := _inspect_outer_blocks(current_scene.get_node("OuterBlocks"))
+		assert(not outer.is_empty())
+		if first_outer.is_empty():
+			first_outer = outer
+		else:
+			assert(outer.meshes == first_outer.meshes and outer.windows == first_outer.windows)
+			assert(outer.materials.size() == first_outer.materials.size())
+			assert(outer.shapes.size() == first_outer.shapes.size())
+			for i in outer.materials.size():
+				assert(outer.materials[i] != first_outer.materials[i])
+			for i in outer.shapes.size():
+				assert(outer.shapes[i] != first_outer.shapes[i])
+			assert(outer.collision == first_outer.collision)
+
 		var blockers:=current_scene.find_children("*","OccluderInstance3D",true,false)
 		assert(blockers.size()==13)
 		for node:OccluderInstance3D in blockers:
@@ -45,5 +60,34 @@ func _run()->void:
 		change_scene_to_file("res://Title.tscn")
 		await scene_changed
 		assert(not root.use_occlusion_culling)
+	print("GSA_OTA_OUTER_STATIC_MESH_REUSE_PASS 4")
 	print("GSA_OTA_STREET_OCCLUSION_PASS ",occluder_count)
 	quit()
+
+
+func _inspect_outer_blocks(block: Node3D) -> Dictionary:
+	var meshes: Array[Mesh] = []
+	var windows: MultiMesh
+	var materials: Array[Material] = []
+	var shapes: Array[BoxShape3D] = []
+	var collision: Array = []
+	for child in block.get_children():
+		if child is MeshInstance3D:
+			assert(child.mesh.get_surface_count() == 1)
+			assert(child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			meshes.append(child.mesh)
+			materials.append(child.material_override)
+		elif child is MultiMeshInstance3D:
+			assert(child.name == "OuterFacadeWindows" and child.multimesh.instance_count > 0)
+			assert(child.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+			windows = child.multimesh
+			materials.append(child.material_override)
+		elif child is StaticBody3D:
+			var shape := child.get_child(0) as CollisionShape3D
+			var box := shape.shape as BoxShape3D
+			shapes.append(box)
+			collision.append([child.position, shape.position, box.size])
+	if meshes.size() != 4 or windows == null or collision.size() != 19:
+		return {}
+	return {"meshes": meshes, "windows": windows, "materials": materials, "shapes": shapes,
+		"collision": collision}

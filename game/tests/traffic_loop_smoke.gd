@@ -34,14 +34,24 @@ func _run() -> void:
 		return
 	var outline := shell.mesh.get_aabb()
 	var triangles := int(shell.mesh.get_faces().size() / 3.0)
-	if shell.mesh.get_surface_count() != 1 or triangles > 800 or \
+	const REAR_GUARD_TRIANGLES := 16
+	const REAR_HINGE_TRIANGLES := 16
+	const SLIDE_GUIDE_TRIANGLES := 8
+	const PLATE_RECESS_TRIANGLES := 10
+	const FRONT_PLATE_TRIANGLES := 4 # Exact opaque bumper plate, verified separately.
+	const WHEEL_SECTOR_TRIANGLES := 64 # Four authored wheels, two extra sectors each.
+	const GRILLE_SLAT_TRIANGLES := 6 # Three exact grille faces, verified separately.
+	const LENS_OPTICS_TRIANGLES := 8 # Four neutral optical strips, verified separately.
+	const UTILITY_MIRROR_TRIANGLES := 16 # 20 stock replaced by 36 scoped faces.
+	var untrimmed := triangles - REAR_GUARD_TRIANGLES - REAR_HINGE_TRIANGLES - SLIDE_GUIDE_TRIANGLES - PLATE_RECESS_TRIANGLES - FRONT_PLATE_TRIANGLES - WHEEL_SECTOR_TRIANGLES - GRILLE_SLAT_TRIANGLES - LENS_OPTICS_TRIANGLES - UTILITY_MIRROR_TRIANGLES
+	if shell.mesh.get_surface_count() != 1 or untrimmed > 800 or \
 			outline.end.y < 0.900 or outline.end.y > 0.950 or \
 			absf(outline.position.x) > 0.96 or outline.end.x > 0.96 or \
 			absf(outline.position.z) > 1.985 or outline.end.z > 1.985:
 		_fail("Depot van escaped the original horizontal traffic envelope or single-shell budget")
 		return
-	if triangles != 782:
-		_fail("The delivery fascia must keep the van’s original one-surface triangle budget")
+	if untrimmed != 782 + 4 + 8 + 6:
+		_fail("The delivery fascia must keep its original shell, rear latch and paired wipers in addition to the verified trim")
 		return
 	if not _verify_delivery_fascia(shell):
 		_fail("The delivery van needs upright lamps, stacked indicators and a wide front grille")
@@ -111,10 +121,10 @@ func _verify_delivery_fascia(shell: MeshInstance3D) -> bool:
 		if p.z < -1.878 or p.z > -1.864:
 			continue
 		var side := int(p.x > 0)
-		if colors[i].is_equal_approx(Color("#343a37")):
+		if colors[i].to_html(false) in ["29312d", "535b53"]:
 			grille = AABB(p, Vector3.ZERO) if counts[0] == 0 else grille.expand(p)
 			counts[0] += 1
-		elif colors[i].is_equal_approx(Color("#ddd8be")):
+		elif colors[i].to_html(false) in ["a8aea0", "e4e2d1"]:
 			lamp[side] = AABB(p, Vector3.ZERO) if counts[side + 1] == 0 else lamp[side].expand(p)
 			counts[side + 1] += 1
 		elif colors[i].is_equal_approx(Color("#be8145")):

@@ -8,6 +8,24 @@ const STRENGTHS := [0.37, 0.22, 0.39, 0.26, 0.32, 0.23, 0.29, 0.20, 0.31, 0.36, 
 func _initialize() -> void:
 	var first := Street.new()
 	var second := Street.new()
+	var packed := FileAccess.get_file_as_bytes(Street.GRAIN_BANK_PATH)
+	var stem := "user://grain-bank-verification-%d" % OS.get_process_id()
+	if packed.size() != Street.GRAIN_BANK_PACKED_SIZE or not Street._read_grain_preset(stem).is_empty():
+		_fail(first, second, "Missing bank or stock file could not be distinguished")
+		return
+	var corrupted := packed.duplicate()
+	corrupted[corrupted.size() / 2] ^= 1
+	var temporary := FileAccess.open(stem, FileAccess.WRITE)
+	if temporary == null:
+		_fail(first, second, "Could not prepare isolated corrupt-bank fixture")
+		return
+	temporary.store_buffer(corrupted)
+	temporary.close()
+	var invalid := Street._read_grain_preset(stem)
+	DirAccess.remove_absolute(stem)
+	if not invalid.is_empty():
+		_fail(first, second, "Corrupt street-grain bank was accepted")
+		return
 	var n := FastNoiseLite.new()
 	n.seed = 149
 	n.frequency = 0.25
@@ -17,6 +35,9 @@ func _initialize() -> void:
 		var want := _reference(raw, k)
 		var a := first._grain_image(k)
 		var b := second._grain_image(k)
+		if readings == 0 and first._grain_preset.size() != Street.GRAIN_BANK_RAW_SIZE:
+			_fail(first, second, "The stock branch fell back instead of loading the baked bytes")
+			return
 		if not _exact(a, want) or not _exact(b, want) or a == b:
 			_fail(first, second, "Grain mip chain, ownership or cache changed")
 			return

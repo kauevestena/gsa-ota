@@ -2,12 +2,14 @@ extends SceneTree
 
 const BoardingWait = preload("res://tests/boarding_wait.gd")
 
+const FaceProbe = preload("res://street/face_skin_probe.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const Walker = preload("res://street/walker.gd")
 const Street = preload("res://street/street.gd")
 const WardrobeGrain = preload("res://street/street_wardrobe.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
+const SurveyLamps = preload("res://tests/survey_lamp_contract.gd")
 const SatchelCheck = preload("res://tests/street_satchel_check.gd")
 
 var _capture_dir := OS.get_environment("GSA_OTA_STREET_CAPTURE")
@@ -23,6 +25,11 @@ func _run() -> void:
 	await scene_changed
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
+	if FaceProbe._bank_checked or FaceProbe._index_cache.size() != 1 			or FaceProbe._index_bytes <= 0 or FaceProbe._index_bytes > 64 * 1024:
+		push_error("The stock cast constructed a full-face index instead of only the stubble patch")
+		quit(1)
+		return
+	print("GSA_OTA_STOCK_FACE_PROBE_LAZY_PASS")
 	var walker: CharacterBody3D = current_scene.get_node("Walker")
 	var car: SurveyCar = current_scene.get_node("SurveyCar")
 	var pedestrian: Node3D = current_scene.get_node("Pedestrians").get_child(0)
@@ -33,7 +40,7 @@ func _run() -> void:
 			or not _verify_torso_grain_strip():
 		quit(1)
 		return
-	if not _verify_survey_receiver(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
+	if not _verify_survey_receiver(car) or not _verify_roof_crossbar_finish(car) or not _verify_roof_skin(car) or not _verify_door_mirrors(car) or \
 			not _verify_seatbacks(car) or not _verify_wheel_fenders(car) or not _verify_equipment_tray(car) or not _verify_hatch_wiper(car) or \
 			not await _capture("on-foot"):
 		quit(1)
@@ -51,7 +58,8 @@ func _run() -> void:
 		return
 	if not _verify_resident_stature() or not _verify_foot_contacts() or not _verify_swing_boundaries() or \
 		not _verify_resident_cadence() or not _verify_resident_head_balance() or not _verify_ramp_footfalls() or \
-		not _verify_planted_endpoint_turns() or not _verify_turn_balance():
+		not _verify_planted_endpoint_turns() or not _verify_turn_balance() or not _verify_work_jacket_return_gaze() \
+		or not _verify_quilted_turn_gaze():
 		quit(1)
 		return
 	if not await _verify_pedestrian_glance(pedestrian, walker):
@@ -104,6 +112,15 @@ func _run() -> void:
 		push_error("Street camera lost the walker")
 		quit(1)
 		return
+	# Isolate the extra avatar's cache effects from the existing rendered
+	# fixtures, which have all been captured before this numerical check.
+	var cast := current_scene.get_node("Pedestrians")
+	if not _verify_resident_endpoint_footfalls(cast.get_child(1), "COMMUTER") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(3), "TRACK_RESIDENT") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(0), "WORK_COAT") or \
+			not _verify_resident_endpoint_footfalls(cast.get_child(4), "QUILTED_VEST"):
+		quit(1)
+		return
 	var cancel := InputEventKey.new()
 	cancel.keycode = KEY_ESCAPE
 	cancel.pressed = true
@@ -120,25 +137,52 @@ func _run() -> void:
 
 
 
-func _reverse_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
-	# Keep the original disabled variant until the first reverse, then
-	# preserve the same shader and set zero energy when the lamp is off.
-	return lamps.emission_enabled == primed and is_equal_approx(
-		lamps.emission_energy_multiplier, energy if primed else 1.12)
+func _verify_resident_endpoint_footfalls(resident: Pedestrian, marker: String) -> bool:
+	var probe := StreetHuman.new()
+	probe.variant = resident._avatar.variant
+	probe.scale = resident._avatar.scale
+	current_scene.add_child(probe)
+	var checked := 0
+	var worst := 0.0
+	for leg in resident._legs:
+		probe.position = leg.start
+		probe.rotation.y = leg.heading
+		for arrival in [false, true]:
+			for i in 145:
+				var edge := 0.001 + i / 120.0
+				var time: float = leg.travel_time - edge if arrival else edge
+				var walked := resident._distance_at_time(leg, time)
+				var route := probe.route_gait(walked, leg.length)
+				var amount := clampf(edge / leg.ease_time, 0.0, 1.0)
+				probe.position = leg.start.lerp(leg.finish, walked / leg.length)
+				probe.walk(walked, amount, leg.length)
+				for side in 2:
+					var target := probe._route_shoe_target(side, route.x, walked / probe.scale.x, route.y, route.z)
+					var ankle := probe._ankles[side].global_transform
+					for foot: Vector3 in [Vector3(0, -StreetHuman.SOLE_HEIGHT, 0.069),
+							Vector3(0, -StreetHuman.SOLE_HEIGHT, -0.183)]:
+						var expected := target.origin + target.basis.orthonormalized() * (foot * probe.scale.x)
+						worst = maxf(worst, (ankle * foot).distance_to(expected))
+						checked += 1
+	probe.free()
+	if worst > 0.00025:
+		push_error("%s moved a planted or swinging shoe off its original course: %.3f mm" % [marker, worst * 1000.0])
+		return false
+	print("GSA_OTA_%s_ENDPOINT_FOOTFALLS_PASS %.3f mm across %d heel/toe samples" % [marker, worst * 1000.0, checked])
+	return true
 
-
-func _brake_lenses_match(lamps: StandardMaterial3D, energy: float, primed := true) -> bool:
-	# The original unlit feature set stays in place until the first press.
-	# After that, zero energy turns the lamp off without changing that feature set.
-	return lamps.emission_enabled == primed and is_equal_approx(
-		lamps.emission_energy_multiplier, energy if primed else 1.35)
 
 func _verify_first_frontage_indexing() -> bool:
 	var street := current_scene as Street
-	var groups: Array = Street._frontage_arrays.keys()
+	var groups: Array = Street._frontage_meshes.keys()
 	if groups.is_empty():
 		push_error("Expected actual authored frontage batches")
 		return false
+	for boxes: Array in groups:
+		var mesh: ArrayMesh = street._frontage_mesh(boxes)
+		if mesh != Street._frontage_meshes[boxes]["mesh"] or mesh.get_surface_count() != 1 or mesh.surface_get_material(0) != null:
+			push_error("Expected reusable frontage geometry without a shared scene material")
+			return false
 	var cube := [Transform3D.IDENTITY, Vector3(2, 3, 4), 1.0]
 	var touching := [Transform3D(Basis.IDENTITY, Vector3(2, 0, 0)), Vector3(2, 3, 4), 1.0]
 	var tilted := [Transform3D(Basis(Vector3.UP, 0.077), Vector3(1, 2, -5)), Vector3(1.3, 0.7, 2.1), 0.32]
@@ -218,6 +262,44 @@ func _verify_survey_receiver(car: SurveyCar) -> bool:
 	return true
 
 
+func _verify_roof_crossbar_finish(car: SurveyCar) -> bool:
+	var shell := car.get_node("SurveyBodyShell") as MeshInstance3D
+	var finish := shell.material_override as StandardMaterial3D
+	if shell.mesh.get_surface_count() != 1 or finish == null or not finish.vertex_color_use_as_albedo \
+			or not SurveyCar.SURVEY_MOUNT.is_equal_approx(Vector3(0, 0.858, 0.42)):
+		return _fail("The rack remains part of the original shell and outside the calibration code.")
+	var arrays := shell.mesh.surface_get_arrays(0)
+	var p := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var c := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var n := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var stops := AABB(Vector3(-0.645, 0.7375, 0.360), Vector3(1.29, 0.065, 0.120)).grow(0.0001)
+	var tones := PackedStringArray(["657069", "565e54", "414741", "323b39"])
+	var counts := Vector4i.ZERO
+	var proof := AABB()
+	for i in range(0, indices.size(), 3):
+		var mark := tones.find(c[indices[i]].to_html(false))
+		if mark < 0 or not stops.has_point(p[indices[i]]):
+			continue
+		var face := (p[indices[i + 2]] - p[indices[i]]).cross(p[indices[i + 1]] - p[indices[i]]).normalized()
+		var center := (p[indices[i]] + p[indices[i + 1]] + p[indices[i + 2]]) / 3.0
+		if face.dot(center - Vector3(0.0, 0.770, 0.416)) <= 0.008:
+			return _fail("A rack face must point away from the center of its extrusion.")
+		for j in range(i, i + 3):
+			var k := indices[j]
+			if not stops.has_point(p[k]) or c[k].to_html(false) != tones[mark] or c[k].a != 1.0 \
+					or (mark == 0 and (n[k].y < 0.999 or not is_equal_approx(p[k].y, 0.8025))) \
+					or (mark == 1 and n[k].z < 0.999):
+				return _fail("Crossbar finish escaped the original rack faces: %s n=%s mark=%s" % [p[k], n[k], mark])
+			proof = AABB(p[k], Vector3.ZERO) if counts == Vector4i.ZERO and j == i else proof.expand(p[k])
+		counts[mark] += 1
+	if counts != Vector4i(2, 2, 4, 8) or not proof.position.is_equal_approx(Vector3(-0.645,0.7375,0.360)) \
+			or not proof.end.is_equal_approx(Vector3(0.645,0.8025,0.480)):
+		return _fail("The satin rail change must preserve all sixteen rack faces and their bounds.")
+	print("GSA_OTA_SURVEY_CROSSBAR_FINISH_PASS")
+	return true
+
+
 func _verify_roof_skin(car: SurveyCar) -> bool:
 	var roof := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
 	if roof == null or roof.mesh.get_surface_count() != 1:
@@ -226,6 +308,10 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 	var points := data[Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var normals := data[Mesh.ARRAY_NORMAL] as PackedVector3Array
 	var indices := data[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var colors := data[Mesh.ARRAY_COLOR] as PackedColorArray
+	var base := Color(car.body_paint)
+	var cap := base.lerp(Color("#9d9c82"), 0.66)
+	var finish_counts := Vector4i.ZERO
 	var bounds := AABB(Vector3(-0.620, 0.6985, -0.620), Vector3(1.240, 0.075, 1.740)).grow(0.0001)
 	var roof_points: Dictionary[int, bool] = {}
 	var triangles := 0
@@ -234,8 +320,31 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 				not bounds.has_point(points[indices[i + 2]]):
 			continue
 		triangles += 1
+		var top := INF
+		var is_underside := true
 		for j in range(i, i + 3):
-			roof_points[indices[j]] = true
+			var index := indices[j]
+			roof_points[index] = true
+			top = minf(top, points[index].y)
+			is_underside = is_underside and normals[index].y < -0.95
+		var finish := base.darkened(0.10)
+		if is_underside:
+			finish = base.darkened(0.37)
+			finish_counts.w += 1
+		elif top > 0.75:
+			finish = cap
+			finish_counts.x += 1
+		elif top > 0.73:
+			finish = cap.darkened(0.105)
+			finish_counts.y += 1
+		else:
+			finish_counts.z += 1
+		for j in range(i, i + 3):
+			var stored := colors[indices[j]]
+			var step := 1.0 / 255.0 + 0.00001 # SurfaceTool packs vertex color to eight bits.
+			if absf(stored.r - finish.r) > step or absf(stored.g - finish.g) > step \
+					or absf(stored.b - finish.b) > step or stored.a != 1.0:
+				return _fail("The enamel finish must stay within the existing roof faces")
 	var crowns := 0
 	var stepped_edge := 0
 	var underside := 0
@@ -252,6 +361,9 @@ func _verify_roof_skin(car: SurveyCar) -> bool:
 			underside += 1
 	if crowns < 4 or stepped_edge < 4 or triangles != 48 or underside < 9:
 		return _fail("The roof must have the folded edge, single crown, and stock headroom")
+	if finish_counts != Vector4i(8, 16, 16, 8):
+		return _fail("Keep the original paint boundaries around the new cap")
+	print("GSA_OTA_SURVEY_ROOF_ENAMEL_PASS")
 	print("GSA_OTA_SURVEY_ROOF_SKIN_PASS")
 	return true
 
@@ -347,6 +459,7 @@ func _verify_equipment_tray(car: CharacterBody3D) -> bool:
 		return _fail("Stowed equipment must share the original opaque body batch")
 	var faces := shell.mesh.get_faces()
 	var cases := [0, 0]
+	var straps := [0, 0]
 	for i in range(0, faces.size(), 3):
 		var contained := true
 		var side := 0 if faces[i].x < 0.0 else 1
@@ -356,9 +469,27 @@ func _verify_equipment_tray(car: CharacterBody3D) -> bool:
 					or (0 if p.x < 0.0 else 1) != side:
 				contained = false
 				break
-		cases[side] += int(contained)
-	if cases != [46, 46]:
-		return _fail("The two shaped equipment cases must fit below and inside the rear glass: %s" % [cases])
+		if not contained:
+			continue
+		# Count the two new narrow webbing strips separately; the
+		# original 46 triangles per case remain exact.
+		var strap_side := 0 if faces[i].x < -0.315 else 1
+		var strap_x := -0.315 + (-0.108 if strap_side == 0 else 0.108)
+		var is_strap := side == 0
+		for corner in 3:
+			var p := faces[i + corner]
+			if absf(p.x - strap_x) > 0.01701 or p.y < 0.30499 or p.y > 0.48401 or absf(p.z - 0.943) > 0.20701:
+				is_strap = false
+				break
+		if is_strap:
+			if (faces[i+1]-faces[i]).cross(faces[i+2]-faces[i]).length_squared() < 1e-10:
+				return _fail("Degenerate cargo strap face")
+			straps[strap_side] += 1
+		else:
+			cases[side] += 1
+	if cases != [46, 46] or straps != [10, 10]:
+		return _fail("The two original cases and two narrow straps must fit below and inside the rear glass: %s, %s" % [cases,straps])
+	print("GSA_OTA_SURVEY_CARGO_TRAY_STRAPS_PASS 10 10")
 	if car.find_children("*", "CollisionShape3D", false, false).size() != 1:
 		return _fail("Stowed visual gear must not change collision")
 	print("Survey rear tray: two 46-triangle equipment cases in one body surface.")
@@ -391,8 +522,29 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var post_signs := {}
 	var crown_extent := 0.0
+	var back_lip := 0
+	var cloth_face := 0
+	var center_panel := 0
+	var bolsters := Vector2i.ZERO
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for i in positions.size():
 		var v := positions[i]
+		if is_equal_approx(v.y, 0.065) or is_equal_approx(v.y, 0.313):
+			var shade := Vector3(colors[i].r, colors[i].g, colors[i].b)
+			var pad := Color("#443f36").lightened(0.10)
+			if normals[i].z > 0.99 and shade.distance_to(Vector3(pad.r, pad.g, pad.b)) < 0.008:
+				back_lip += 1
+			var fabric := Color("#5f6156")
+			if normals[i].z < -0.99 and shade.distance_to(Vector3(fabric.r, fabric.g, fabric.b)) < 0.008:
+				cloth_face += 1
+			var front := 0.477 if is_equal_approx(v.y, 0.065) else 0.475
+			if absf(v.z - (front + 0.018)) < 0.00001 and absf(v.x) < 0.13 and normals[i].z < -0.97:
+				center_panel += 1
+			if absf(v.z - front) < 0.00001 and absf(v.x) > 0.15 and normals[i].z < -0.7:
+				if v.x < 0:
+					bolsters.x += 1
+				else:
+					bolsters.y += 1
 		if colors[i].is_equal_approx(Color("#7b8072")):
 			post_signs[signf(v.x)] = true
 		if is_equal_approx(v.y, 0.505):
@@ -401,13 +553,17 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 		push_error("The narrowed headrest crown must sit on two separate rails")
 		return false
 	var faces := left.mesh.get_faces()
-	if faces.size() != 360:
-		push_error("A cloth seatback should contain 120 batched triangles")
+	if faces.size() != 540:
+		push_error("A cloth seatback needs 180 batched upholstery triangles")
 		return false
 	for i in range(0, faces.size(), 3):
 		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
 			push_error("Seatback has a degenerate triangle")
 			return false
+	if back_lip < 4 or cloth_face < 4 or center_panel < 4 or bolsters.x < 2 or bolsters.y < 2:
+		return _fail("Work seats need contrasting cloth faces and rear padding using the original rings")
+	print("GSA_OTA_SURVEY_SEAT_BACKREST_BOLSTERS_PASS")
+	print("GSA_OTA_SURVEY_SEAT_CLOTH_PASS")
 	print("GSA_OTA_SURVEY_UPHOLSTERY_PASS")
 	return true
 
@@ -561,6 +717,8 @@ func _verify_street_humans(walker: Node3D) -> bool:
 	for pedestrian in current_scene.get_node("Pedestrians").get_children():
 		sample.append(pedestrian.get_node("StreetHuman"))
 	var triangle_count := 0
+	var iris_triangle_delta := 0
+	var lenses_triangle_delta := 0
 	var outfits := {}
 	var heads := {}
 	var headwear := {}
@@ -583,6 +741,23 @@ func _verify_street_humans(walker: Node3D) -> bool:
 			if not part.mesh is ArrayMesh:
 				return _fail("The street character still uses untapered primitive parts")
 			triangle_count += floori(part.mesh.get_faces().size() / 3.0)
+		var lenses := model.find_child("CommuterGlassesLenses", true, false) as MeshInstance3D
+		if model.face_id == 2:
+			if lenses == null or lenses.mesh.get_faces().size() != 48:
+				return _fail("Only the commuter needs sixteen transparent lens facets")
+			lenses_triangle_delta += 16
+		elif lenses != null:
+			return _fail("Glasses lens geometry leaked to another resident")
+		# Explicitly bound only the extra, clipped iris facets; the old
+		# 24k scene budget still applies to all original cast geometry.
+		for eye in 2:
+			var lid: MeshInstance3D = model._eye_marks[eye*2]
+			var spacing: float = [0.033,0.035,0.034,0.035,0.036,0.032][model.face_id]
+			var side := -1.0 if eye==0 else 1.0
+			var center := Vector2(side*spacing+float(model._eye_step)*StreetHuman.IRIS_TRAVEL/StreetHuman.EYE_STEPS,
+				model._eye_line_y+0.00015)
+			var original := model._round_iris_sample_arrays(center,lid.mesh.get_faces(),false)
+			iris_triangle_delta += floori(model._irises[eye].mesh.get_faces().size()/3.0) - floori(original[Mesh.ARRAY_INDEX].size()/3.0)
 	if outfits.size() != sample.size() or not outfits.has("survey vest"):
 		return _fail("The surveyor and all five pedestrians need distinct outfits")
 	print("GSA_OTA_STREET_WARDROBE_PASS ", outfits.keys())
@@ -600,8 +775,10 @@ func _verify_street_humans(walker: Node3D) -> bool:
 			not _verify_work_jacket(sample[1]) or not _verify_commuter_shell(sample[2]) or \
 			not _verify_track_jacket(sample[4]):
 		return false
-	if triangle_count <= 0 or triangle_count > 24000:
+	if triangle_count <= 0 or triangle_count-iris_triangle_delta-lenses_triangle_delta > 24000 or lenses_triangle_delta != 16 or iris_triangle_delta <= 0 or iris_triangle_delta > 80:
 		return _fail("Street character meshes exceeded their low-poly geometry budget")
+	print("GSA_OTA_IRIS_GEOMETRY_ALLOWANCE_PASS ",iris_triangle_delta)
+	print("GSA_OTA_GLASSES_LENS_GEOMETRY_ALLOWANCE_PASS ", lenses_triangle_delta)
 	print("GSA_OTA_CONTINUOUS_KNEE_CLOTH_PASS")
 	print("GSA_OTA_CONTINUOUS_TROUSER_NORMALS_PASS")
 	print("GSA_OTA_CONTINUOUS_ARM_CLOTH_PASS")
@@ -961,14 +1138,17 @@ func _verify_waist_cloth(sample: Array[StreetHuman]) -> bool:
 		var hem_y := 0.805 if coat else 0.891
 		for i in points.size():
 			var influence := weights[i * 4 + 1]
-			# The draped commuter rim is not a horizontal ring anymore.
-			# The unchanged bottom UV still identifies its twelve vertices.
-			var on_hem := is_equal_approx(uv[i].y, 1.0) if commuter else is_equal_approx(points[i].y, hem_y)
+			# Draped rims are not horizontal rings. Use their unchanged
+			# atlas rows to require all twelve fully pelvis-weighted rim points.
+			var on_hem := is_equal_approx(uv[i].y, 1.0) if commuter or model.surveyor else is_equal_approx(points[i].y, hem_y)
+			# The sculpt may shift Y, but the same original transition
+			# rings must still carry the same authored waist weights.
+			var bind_y := lerpf(1.480, 0.891, uv[i].y) if model.surveyor else points[i].y
 			if on_hem and influence > 0.999:
 				if Vector2(points[i].x, points[i].z - 0.012).length() > 0.03:
 					hem[points[i].snapped(Vector3.ONE * 0.00001)] = true
 			elif influence > 0.01 and influence < 0.99:
-				intermediate[snappedf(points[i].y, 0.001)] = influence
+				intermediate[snappedf(bind_y, 0.001)] = influence
 			elif points[i].y >= 1.160 and influence > 0.001:
 				return _fail("Waist weight reached the chest")
 		if hem.size() != 12 or (model.outfit_id != "quilted vest" and intermediate.size() != 3):
@@ -1082,8 +1262,32 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			for point: Vector3 in points:
 				if point.x > 0.044 and point.x < 0.067 and point.z < -0.047:
 					front_temple = minf(front_temple, point.y)
-			shaped = summit.x < -0.012 and high.y > 0.24 and high.y < 0.246 and \
-				silver.get_luminance() > 0.42 and front_temple > 0.141 and front_temple < 0.171
+			var center_nape := INF
+			var side_nape := INF
+			for point: Vector3 in points:
+				if absf(point.x) < 0.017 and point.z > 0.070:
+					center_nape = minf(center_nape, point.y)
+				elif absf(point.x) > 0.058 and point.z > 0.035 and point.z < 0.063:
+					side_nape = minf(side_nape, point.y)
+			var hair_image := (hair.material_override as StandardMaterial3D).albedo_texture.get_image()
+			var roots := hair_image.get_pixel(16, 1).get_luminance()
+			var sweep := hair_image.get_pixel(16, 17).get_luminance()
+			if not is_finite(center_nape) or not is_finite(side_nape) or side_nape - center_nape < 0.019 \
+					or roots >= sweep - 0.095:
+				return _fail("Swept silver hair needs the lower tapered nape and darker roots.")
+			print("GSA_OTA_SILVER_NAPE_TAPER_PASS")
+			var swept_side := -INF
+			var opposite_side := -INF
+			for point: Vector3 in points:
+				if point.x < -0.050:
+					swept_side = maxf(swept_side, point.y)
+				elif point.x > 0.025:
+					opposite_side = maxf(opposite_side, point.y)
+			shaped = summit.x < -0.012 and high.y >= 0.242 and high.y < 0.253 and \
+				swept_side - opposite_side > 0.015 and silver.get_luminance() > 0.42 and \
+				front_temple > 0.141 and front_temple < 0.171
+			if shaped:
+				print("GSA_OTA_SILVER_SIDE_SWEEP_PASS %.1f mm" % (1000.0 * (swept_side - opposite_side)))
 			print("Older resident crown: %.1f mm temple, %.1f mm height, %.2f luminance" % \
 				[front_temple * 1000.0, high.y * 1000.0, silver.get_luminance()])
 		2:
@@ -1092,9 +1296,20 @@ func _verify_head_silhouette(model: StreetHuman) -> bool:
 			print("Commuter crown: %.1f mm high, %.1f mm wide" % [high.y * 1000.0, (high.x - low.x) * 1000.0])
 			shaped = high.x - low.x > 0.165 and high.y > 0.243 and high.y < 0.256 and \
 				model._head_pivot.has_node("GlassesTempleLeft") and model._head_pivot.has_node("GlassesTempleRight")
-		3: shaped = low.z > -0.107 and high.y > 0.243 and high.y < 0.260 and _verify_dock_knit_cap(crown)
+		3: shaped = low.z > -0.107 and high.y > 0.237 and high.y < 0.244 and _verify_dock_knit_cap(crown)
 		4: shaped = high.y < 0.228 and low.z > -0.096
-		5: shaped = high.z > 0.15 and low.y < -0.08
+		5:
+			shaped = high.z > 0.15 and low.y < -0.08
+			var gathered := crown.get_node_or_null("HairShell") as MeshInstance3D
+			if gathered == null:
+				return _fail("The ponytail needs the original fitted hair shell.")
+			var crown_back := -INF
+			for point in gathered.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+				if point.y > 0.165 and point.y < 0.235:
+					crown_back = maxf(crown_back, point.z)
+			if crown_back < 0.102 or crown_back > 0.108:
+				return _fail("Ponytail crown needs a gentle sweep toward its existing tie.")
+			print("GSA_OTA_PONY_CROWN_GATHER_PASS")
 	return shaped or _fail("Head silhouette did not match its shape: " + model.headwear_id)
 
 
@@ -1109,6 +1324,7 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 	var back := INF
 	var seam := INF
 	var knit := -INF
+	var cuff := -INF
 	for i in points.size():
 		var v := points[i]
 		if v.z < -0.084:
@@ -1117,10 +1333,38 @@ func _verify_dock_knit_cap(crown: Node3D) -> bool:
 			back = minf(back, v.y)
 		if v.y > 0.156 and v.y < 0.169:
 			seam = minf(seam, colors[i].get_luminance())
+		if v.y > 0.137 and v.y < 0.153:
+			cuff = maxf(cuff, colors[i].get_luminance())
 		if v.y > 0.212:
 			knit = maxf(knit, colors[i].get_luminance())
 	if front - back < 0.009 or front - back > 0.014 or knit - seam < 0.085:
 		return _fail("The cuff lost its shaped brim or darker fold")
+	var face := crown.get_parent().get_node_or_null("FaceSkin") as MeshInstance3D
+	if face == null:
+		return _fail("Dock cap fit requires the authored head shell.")
+	var skin_faces := face.mesh.get_faces()
+	var cap_faces := cap.mesh.get_faces()
+	var clearance := INF
+	var sampled := 0
+	for point in skin_faces:
+		if point.y < 0.166:
+			continue
+		var origin := Vector3(0.0, point.y, 0.0)
+		var delta := point - origin
+		var reach := -INF
+		var direction := delta.normalized()
+		for i in range(0, cap_faces.size(), 3):
+			var hit: Variant = Geometry3D.ray_intersects_triangle(origin, direction,
+				cap_faces[i], cap_faces[i + 1], cap_faces[i + 2])
+			if hit is Vector3:
+				reach = maxf(reach, origin.distance_to(hit))
+		clearance = minf(clearance, reach - delta.length())
+		sampled += 1
+	if sampled < 250 or clearance < 0.008:
+		return _fail("Dock watch cap must cover the upper scalp with 8 mm clearance.")
+	if cuff - knit < 0.125 or cuff - seam < 0.23:
+		return _fail("The lighter folded cuff must read above the dark yarn fold.")
+	print("GSA_OTA_DOCK_KNIT_CUFF_PASS")
 	print("GSA_OTA_DOCK_KNIT_CAP_PASS")
 	return true
 
@@ -1340,10 +1584,22 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 	var points: PackedVector3Array = rows[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = rows[Mesh.ARRAY_COLOR]
 	var indices: PackedInt32Array = rows[Mesh.ARRAY_INDEX]
-	var bright := model.skin.lerp(Color("#e4d4b8"), 0.44).r - 0.005
+	# The central ribbon uses two sclera pigments, not an arbitrary
+	# minimum brightness. The fitted dock lid has a different upper shade.
+	var lower := model.skin.lerp(Color("#e4d4b8"), 0.44)
+	var upper := model.skin.lerp(Color("#e4d4b8"), 0.53)
+	if model.face_id == 3:
+		lower = model.skin.lerp(Color("#e7d9c4"), 0.66)
+		upper = model.skin.lerp(Color("#d4c1ac"), 0.50)
 	var whites := PackedVector2Array()
 	for i in range(0, indices.size(), 3):
-		if colors[indices[i]].r < bright or colors[indices[i + 1]].r < bright or colors[indices[i + 2]].r < bright:
+		var is_sclera := true
+		for j in 3:
+			var color := colors[indices[i + j]]
+			if not _eye_pigment_matches(color, lower) and not _eye_pigment_matches(color, upper):
+				is_sclera = false
+				break
+		if not is_sclera:
 			continue
 		for j in 3:
 			var p := points[indices[i + j]]
@@ -1367,6 +1623,13 @@ func _iris_inside_aperture(model: StreetHuman, side: int) -> bool:
 		if rim_depth == 0.0 or rim_depth - vertex.z < 0.00025 or rim_depth - vertex.z > 0.00055:
 			return _fail("An iris facet intersected the painted eye opening")
 	return true
+
+
+# ArrayMesh stores vertex color with 8-bit channel quantization.
+func _eye_pigment_matches(color: Color, expected: Color) -> bool:
+	const QUANTIZATION := 1.0 / 255.0 + 0.000001
+	return maxf(maxf(absf(color.r - expected.r), absf(color.g - expected.g)),
+		maxf(absf(color.b - expected.b), absf(color.a - expected.a))) <= QUANTIZATION
 
 
 func _triangle_contains(p: Vector2, a: Vector2, b: Vector2, c: Vector2) -> bool:
@@ -1603,7 +1866,7 @@ func _verify_lip_contours(sample: Array[StreetHuman]) -> bool:
 		if lips == null or lips.mesh.get_surface_count() != 1:
 			return _fail("Lips are missing continuous upper and lower contour paint")
 		var bounds := lips.mesh.get_aabb()
-		if bounds.size.x < 0.029 or bounds.size.x > 0.043 or bounds.size.y < 0.006 or bounds.size.y > 0.014:
+		if bounds.size.x < 0.029 or bounds.size.x > (0.045 if model.face_id == 0 else 0.043) or bounds.size.y < 0.006 or bounds.size.y > 0.014:
 			return _fail("A lip contour lost its natural local size")
 		widths[snappedf(bounds.size.x, 0.001)] = true
 		var dark := 1.0
@@ -1892,7 +2155,9 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		return _fail("Field canvas must use the original single mipmapped atlas")
 	var bare_sleeve := image.get_pixel(0, 20).get_luminance()
 	var back_canvas := image.get_pixel(25, 20).get_luminance()
-	var painted_tape := image.get_pixel(17, 65).get_luminance()
+	# The rear crossbar was replaced by separate muted tabs. Measure the
+	# original bright tape on the unchanged shoulder yoke instead.
+	var painted_tape := image.get_pixel(24, 25).get_luminance()
 	var collar := image.get_pixel(72, 22).get_luminance()
 	var right_panel := image.get_pixel(82, 20).get_luminance()
 	print("Canvas contrast: rear %.3f, tape %.3f, collar %.3f" % [back_canvas - bare_sleeve, painted_tape - back_canvas, right_panel - collar])
@@ -1908,6 +2173,14 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		return _fail("The broad field canvas must separate from the shirt without washing out the tape")
 	print("Field canvas contrast: shirt %.3f, tape %.3f." % [canvas_contrast, tape_contrast])
 	print("GSA_OTA_FIELD_CANVAS_VALUE_PASS")
+	# Keep the warmer trim, but the large canvas should read as matte
+	# twill with one dominant hip pull rather than two opposing bands.
+	var main_canvas := image.get_pixel(24, 54)
+	var left_pull := absf(image.get_pixel(12, 68).get_luminance() - image.get_pixel(12, 64).get_luminance())
+	var right_pull := image.get_pixel(35, 74).get_luminance() - image.get_pixel(35, 70).get_luminance()
+	if main_canvas.g - main_canvas.b > 0.10 or left_pull > 0.045 or right_pull < 0.075:
+		return _fail("The muted canvas lost its deeper one-sided drape crease")
+	print("GSA_OTA_FIELD_CANVAS_DRAPE_PASS")
 	var binding := image.get_pixel(24, 23).get_luminance()
 	var yoke_tape := image.get_pixel(24, 25).get_luminance()
 	if yoke_tape - binding < 0.22:
@@ -1943,6 +2216,18 @@ func _verify_survey_vest(model: StreetHuman) -> bool:
 		if relief < 0.009 or relief > 0.018:
 			return _fail("A field vest pocket was flat or stuck too far out")
 	print("GSA_OTA_FIELD_VEST_RELIEF_PASS")
+	var hem := [Vector3.INF, Vector3.INF, Vector3.INF]
+	var seams := [1.0 / 6.0, 1.0 / 3.0, 0.75]
+	for i in uv.size():
+		for j in seams.size():
+			if absf(uv[i].x - seams[j]) < 0.0001 and is_equal_approx(uv[i].y, 1.0):
+				hem[j] = vertices[i]
+	if not hem[0].is_finite() or not hem[1].is_finite() or not hem[2].is_finite():
+		return _fail("Field vest hem seam samples are missing")
+	var sag: float = hem[1].y - hem[0].y
+	if sag < 0.019 or sag > 0.022 or not is_equal_approx(hem[2].y, 0.891):
+		return _fail("The rear canvas needs a small asymmetric sag without pulling the front closure.")
+	print("GSA_OTA_FIELD_VEST_HIP_DRAPE_PASS")
 	return true
 
 
@@ -1960,6 +2245,23 @@ func _verify_work_jacket(model: StreetHuman) -> bool:
 	for side in [-1, 1]:
 		if map.get_pixel(72 + side * 12, 24).get_luminance() - map.get_pixel(72 + side * 23, 24).get_luminance() < 0.06:
 			return _fail("Both collar folds must read against the jacket cloth")
+	# The town resident's dyed canvas must not read like the surveyor's
+	# khaki field gear in the ordinary sunny sidewalk view.
+	var rust := map.get_pixel(24, 54)
+	if rust.r - rust.g < 0.105 or rust.g - rust.b > 0.09:
+		return _fail("The work jacket should read as chestnut canvas")
+	# The lips turn into a shaded opening, then recover into canvas.
+	# The lower outer corner returns to the surrounding coat.
+	for pocket: int in [58, 77]:
+		var lip := map.get_pixel(pocket + 4, 46).get_luminance()
+		var opening := map.get_pixel(pocket + 4, 48).get_luminance()
+		var cloth_fill := map.get_pixel(pocket + 4, 53).get_luminance()
+		var rounded_corner := map.get_pixel(pocket, 56).get_luminance()
+		var sewn_bottom := map.get_pixel(pocket + 4, 56).get_luminance()
+		if lip - opening < 0.10 or cloth_fill - opening < 0.035 or rounded_corner - sewn_bottom < 0.035:
+			return _fail("The chore coat pocket must fold into the original canvas, not form a flat patch")
+	print("GSA_OTA_CHORE_POCKET_WELTS_PASS")
+	print("GSA_OTA_RUSSET_WORK_JACKET_PASS")
 	print("GSA_OTA_OPEN_WORK_JACKET_PASS")
 	var arrays := torso.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -2153,6 +2455,25 @@ func _verify_quilt_baffles(sample: Array[StreetHuman]) -> bool:
 	if upper_vest.r - shoulder_knit.r < 0.09 or upper_vest.r - neck_knit.r < 0.09 or \
 			zip_teeth.get_luminance() - zip_rim.get_luminance() < 0.11:
 		return _fail("Quilted vest lost the cutaway knit and contrasting front zip")
+	var sleeves := sample[5].find_children("Sleeve", "MeshInstance3D", true, false)
+	if sleeves.size() != 2:
+		return _fail("Quilted vest should retain both rolled sleeves")
+	var knit := WardrobeGrain.cloth_tone(sample[5].jacket,4,false)
+	var fabric: Texture2D = sleeves[0].material_override.albedo_texture
+	if fabric == null or fabric != sleeves[1].material_override.albedo_texture or fabric.get_image().get_size() != Vector2i(48,48) \
+			or not fabric.get_image().has_mipmaps() or fabric != WardrobeGrain.quilt_sleeve_texture(knit):
+		return _fail("Both quilt sleeves need the same prepared slate knit")
+	var swatch_tone := fabric.get_image().get_pixel(2,10)
+	if Vector3(swatch_tone.r,swatch_tone.g,swatch_tone.b).distance_to(Vector3(knit.r,knit.g,knit.b)) > 0.08:
+		return _fail("The textured sleeve diverged from the original slate underlayer")
+	var skin: Color = sample[5].skin
+	if knit.b-knit.r < 0.06 or \
+			Vector3(knit.r, knit.g, knit.b).distance_to(Vector3(skin.r, skin.g, skin.b)) < 0.20:
+		return _fail("Slate knit needs to read separately from bare forearms")
+	for swatch in [shoulder_knit, neck_knit]:
+		if Vector3(swatch.r, swatch.g, swatch.b).distance_to(Vector3(knit.r, knit.g, knit.b)) > 0.08:
+			return _fail("The exposed underlayer must match the rolled sleeves")
+	print("GSA_OTA_QUILT_SLATE_KNIT_PASS")
 	print("GSA_OTA_BOUND_QUILT_VEST_PASS")
 	print("GSA_OTA_SCULPTED_QUILT_BAFFLES_PASS")
 	return true
@@ -2467,7 +2788,8 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 					return false
 			elif sleeve.material_override != dock_surface:
 				return _fail("Both dock crew sleeves should share one sleeve texture")
-		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if model.outfit_id == "quilted vest" else -0.457)
+		var rolled := model.surveyor or model.outfit_id == "quilted vest" or (model.outfit_id == "work jacket" and side == 0)
+		var cuff := StreetHuman.DOCK_TEE_CUFF if short else (-0.341 if rolled else -0.457)
 		var cuff_bone := 0 if short else 1
 		var fabric_ring := _cuff_edge(sleeve, cuff, cuff_bone)
 		var hand_ring := _cuff_edge(hand, cuff, cuff_bone)
@@ -2489,8 +2811,13 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("The continuous arm surface did not blend across the elbow")
 		if short and (cuff + StreetHuman.UPPER_ARM < 0.070 or sleeve.mesh.get_aabb().position.y < cuff - 0.001):
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
-		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0):
+		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0, model.player_jog_hands,
+				not model.surveyor and model.outfit_id == "quilted vest",
+				not model.surveyor and model.outfit_id == "track jacket",
+				not model.surveyor and model.outfit_id == "crossbody commuter"):
 			return false
+	if model.outfit_id == "work jacket":
+		print("GSA_OTA_WORK_COAT_ONE_CUFF_PASS")
 	return true
 
 
@@ -2515,6 +2842,13 @@ func _verify_dock_yoke(model: StreetHuman, sleeve: MeshInstance3D) -> bool:
 			return _fail("The front and back of the dock tee should separate from its slate yoke")
 	if swatch.get_pixel(24, 39).get_luminance() - swatch.get_pixel(24, 46).get_luminance() < 0.04:
 		return _fail("The dock tee should have a dark folded cuff above the bare elbow")
+	# One woven tie passes over the second; the light strand switches
+	# sides across the back while the clay tee stays visible above them.
+	var upper_tie := atlas.get_pixel(18, 23).get_luminance() - atlas.get_pixel(31, 23).get_luminance()
+	var lower_tie := atlas.get_pixel(30, 47).get_luminance() - atlas.get_pixel(19, 47).get_luminance()
+	if upper_tie < 0.09 or lower_tie < 0.09 or atlas.get_pixel(24, 23).r - atlas.get_pixel(24, 23).b < 0.12:
+		return _fail("Dock apron needs two readable woven ties over the clay tee")
+	print("GSA_OTA_DOCK_APRON_WEBBING_PASS")
 	print("GSA_OTA_DOCK_YOKE_PASS")
 	return true
 
@@ -2573,21 +2907,53 @@ func _verify_arm_profile_normals(sleeve: MeshInstance3D, forearm: MeshInstance3D
 	return true
 
 
-func _verify_hand_shape(hand: MeshInstance3D, side: float) -> bool:
+func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool, quilt_fingers: bool, track_fingers: bool, commuter_fingers: bool) -> bool:
 	if hand.mesh.get_surface_count() != 1:
 		return _fail("Hand detail exceeded its single-surface budget")
 	var arrays := hand.mesh.surface_get_arrays(0)
 	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
 	# The five rounded end caps are different lengths and locations, not a
 	# texture painted onto a mitten. The thumb must mirror between the hands.
-	for tip: Vector3 in [
+	var tips: Array[Vector3] = [
 		Vector3(-side * 0.012, -0.610, -0.043), Vector3(-side * 0.012, -0.622, -0.026),
 		Vector3(-side * 0.012, -0.615, -0.009), Vector3(-side * 0.012, -0.597, 0.007),
-		Vector3(-side * 0.020, -0.576, -0.064)]:
+		Vector3(-side * 0.020, -0.576, -0.064)]
+	# The quilted resident flexes the same five distinct mirrored caps.
+	# Keep all other outfits at the original exact five coordinates.
+	if quilt_fingers:
+		tips = [Vector3(-side * 0.025274427, -0.610, -0.043), Vector3(-side * 0.026, -0.622, -0.026),
+			Vector3(-side * 0.025742686, -0.615, -0.009), Vector3(-side * 0.023196292, -0.597, 0.007),
+			Vector3(-side * 0.026397216, -0.576, -0.064)]
+	elif track_fingers:
+		# Independently pinned distal cap coordinates for the track jacket.
+		# Keep the same strict distinct positions, mirror and bone weights.
+		tips = [Vector3(-side * 0.020177710, -0.610, -0.043), Vector3(-side * 0.022981504, -0.622, -0.026),
+			Vector3(-side * 0.025569555, -0.615, -0.009), Vector3(-side * 0.024564170, -0.597, 0.007),
+			Vector3(-side * 0.023655552, -0.576, -0.064)]
+	elif commuter_fingers:
+		# Independent numerical witnesses for the satchel-side and free
+		# hand caps. Keep the same positions and bone checks for every digit.
+		var x: Array = [0.019941173,0.023450863,0.026881202,0.026093005,0.023454497] if side < 0.0 else \
+			[0.017294115,0.019633909,0.021920801,0.021395337,0.022302998]
+		for i in tips.size():
+			tips[i].x = -side*x[i]
+	for tip: Vector3 in tips:
 		var found := false
 		for i in points.size():
-			if points[i].distance_to(tip) < 0.0001 and weights[i * 4 + 1] > 0.999:
+			if points[i].distance_to(tip) >= 0.0001:
+				continue
+			var at := i * 4
+			if weights[at + 1] > 0.999:
+				found = true
+				break
+			# Only the player adds the forearm child. Count this exact
+			# influence with its parent, never a different bone.
+			if player_fingers and bones[at + 1] == 1 and bones[at + 2] == 3 \
+					and weights[at] == 0.0 and weights[at + 3] == 0.0 \
+					and weights[at + 2] > 0.0 \
+					and absf(weights[at + 1] + weights[at + 2] - 1.0) < 0.000001:
 				found = true
 				break
 		if not found:
@@ -3598,6 +3964,79 @@ func _verify_planted_endpoint_turns() -> bool:
 	return true
 
 
+func _verify_work_jacket_return_gaze() -> bool:
+	var actor := current_scene.get_node("Pedestrians").get_child(0) as Pedestrian
+	if actor._avatar.outfit_id != "work jacket":
+		return _fail("The work-jacket turnaround lost its authored resident")
+	var prior := actor._elapsed
+	for leg in actor._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		actor._elapsed = begins - 0.35
+		var eyes := actor._corner_look() * direction
+		actor._elapsed = begins - 0.12
+		var head := actor._corner_look() * direction
+		actor._elapsed = begins + 0.60 * leg.turn_time
+		var retired := actor._corner_look()
+		actor._elapsed = prior
+		if not is_zero_approx(eyes.x) or eyes.y < 0.02 or head.x < 0.18 or head.y <= head.x \
+				or not retired.is_zero_approx():
+			return _fail("The resident did not look into the returning path before turning, then settle")
+	print("GSA_OTA_WORK_JACKET_RETURN_GAZE_PASS")
+	var avatar := actor._avatar
+	for leg in actor._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		actor._sample_pose(begins)
+		var left := avatar._ankles[0].global_transform
+		var right := avatar._ankles[1].global_transform
+		var neck := avatar._head_pivot.global_transform
+		var chest := avatar._body.global_transform
+		var left_hand := avatar.wheel_palm_position(0)
+		var right_hand := avatar.wheel_palm_position(1)
+		avatar.display_work_jacket_turn_release(0.5, direction, 1.0)
+		var motion := right_hand.distance_to(avatar.wheel_palm_position(1))
+		if motion < 0.035 or motion > 0.22 \
+				or not left.is_equal_approx(avatar._ankles[0].global_transform) \
+				or not right.is_equal_approx(avatar._ankles[1].global_transform) \
+				or not neck.is_equal_approx(avatar._head_pivot.global_transform) \
+				or not chest.is_equal_approx(avatar._body.global_transform) \
+				or not left_hand.is_equal_approx(avatar.wheel_palm_position(0)):
+			actor._sample_pose(prior)
+			return _fail("Turn release should move only the right sleeve and wrist")
+		actor._sample_pose(begins)
+		if not right_hand.is_equal_approx(avatar.wheel_palm_position(1)):
+			actor._sample_pose(prior)
+			return _fail("The work sleeve did not settle at the next stance")
+	actor._sample_pose(prior)
+	print("GSA_OTA_WORK_JACKET_TURN_RELEASE_PASS")
+	return true
+
+
+func _verify_quilted_turn_gaze() -> bool:
+	var resident := current_scene.get_node("Pedestrians").get_child(4) as Pedestrian
+	if resident._avatar.outfit_id != "quilted vest":
+		return _fail("The quilted turnaround lost its authored resident")
+	var prior := resident._elapsed
+	for leg in resident._legs:
+		var begins := leg.starts_at + leg.travel_time
+		var direction := signf(leg.turn_angle)
+		resident._elapsed = begins - 0.22
+		var approach := resident._corner_look()
+		resident._elapsed = begins - 0.08
+		var early := resident._corner_look() * direction
+		resident._elapsed = begins + 0.24 * leg.turn_time
+		var step := resident._corner_look() * direction
+		resident._elapsed = begins + 0.66 * leg.turn_time
+		var release := resident._corner_look()
+		resident._elapsed = prior
+		if not approach.is_zero_approx() or not is_zero_approx(early.x) or early.y < 0.10 \
+				or step.x < 0.25 or step.y <= step.x or not release.is_zero_approx():
+			return _fail("The quilted resident did not check the returning path between the approach and late turn")
+	print("GSA_OTA_QUILTED_ENDPOINT_GAZE_PASS")
+	return true
+
+
 func _verify_turn_balance() -> bool:
 	var smallest_shift := INF
 	var largest_shift := 0.0
@@ -3616,6 +4055,14 @@ func _verify_turn_balance() -> bool:
 				var swing_elbow := model._arm_rigs[1 - support].get_bone_pose_rotation(1).get_angle()
 				if arm_counter > -0.30 or planted_elbow - swing_elbow < 0.16:
 					return _fail("The arms did not trade counterbalance with the supporting foot")
+				if model.outfit_id == "dock worker":
+					var free := 1 - support
+					var home := model._shoulder_rest[free].basis.orthonormalized().get_euler().y
+					var planted_home := model._shoulder_rest[support].basis.orthonormalized().get_euler().y
+					var yaw := model._shoulders[free].rotation.y - home
+					if yaw * (1.0 if free == 1 else -1.0) < 0.085 \
+							or absf(model._shoulders[support].rotation.y - planted_home) > 0.00001:
+						return _fail("Only the dock worker’s unloaded arm should turn outward")
 				var ankle := model.to_local(model._ankles[support].global_position)
 				var chest := model._body.transform * Vector3(0.0, 1.34, 0.0)
 				var shift := Vector2(chest.x, chest.z)
@@ -3628,11 +4075,13 @@ func _verify_turn_balance() -> bool:
 				transfers += 1
 			for handover in [1.0 / 3.0, 2.0 / 3.0]:
 				actor._sample_pose(begins + (handover - 0.001) * leg.turn_time)
-				var prior: Array[float] = [model._shoulders[0].rotation.x, model._shoulders[1].rotation.x]
+				var prior: Array[Vector3] = [model._shoulders[0].rotation, model._shoulders[1].rotation]
 				actor._sample_pose(begins + (handover + 0.001) * leg.turn_time)
 				for side in 2:
-					if absf(model._shoulders[side].rotation.x - prior[side]) > 0.013:
+					if absf(model._shoulders[side].rotation.x - prior[side].x) > 0.013:
 						return _fail("The counterbalancing arms snapped at a two-foot handover")
+					if model.outfit_id == "dock worker" and absf(model._shoulders[side].rotation.y - prior[side].y) > 0.013:
+						return _fail("The dock worker’s free-arm yaw snapped at a two-foot handover")
 		actor._sample_pose(actor._elapsed)
 	if transfers != 36:
 		return _fail("Missed a pedestrian turn in the weight transfer check")
@@ -4253,27 +4702,15 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		await physics_frame
 	if not left_contact:
 		return _fail("The left turn did not keep both driver palms on the wheel")
-	var left := car.get_node_or_null("LeftBrakeLens") as MeshInstance3D
-	var right := car.get_node_or_null("RightBrakeLens") as MeshInstance3D
-	if left == null or right == null:
-		return _fail("The survey car is missing its rear brake lenses")
-	var lamps := left.material_override as StandardMaterial3D
-	if lamps == null or right.material_override != lamps or not _brake_lenses_match(lamps, 0.0, false):
-		return _fail("The rear lenses must start unlit and work together")
-	var left_reverse := car.get_node_or_null("LeftReverseLens") as MeshInstance3D
-	var right_reverse := car.get_node_or_null("RightReverseLens") as MeshInstance3D
-	if left_reverse == null or right_reverse == null:
-		return _fail("The survey car is missing its reverse lenses")
-	var reversing := left_reverse.material_override as StandardMaterial3D
-	if reversing == null or right_reverse.material_override != reversing or not _reverse_lenses_match(reversing, 0.0, false):
-		return _fail("Reverse lenses must start unlit and work together")
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not SurveyLamps.pair_matches(car, "Reverse", 0.0):
+		return _fail("Both rear lamp pairs must start unlit on the existing fleet program")
 	var start := car.position
 	_key(KEY_W, true)
 	for frame in range(90):
 		await physics_frame
 	if car.position.z > start.z - 4.0 or car.speed < 5.0:
 		return _fail("Car failed to accelerate on the road")
-	if not _reverse_lenses_match(reversing, 0.0, false):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		return _fail("Driving forward lit the reverse lenses")
 	await _tap(KEY_E)
 	if not car.occupied:
@@ -4312,18 +4749,18 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 		return _fail("Chase camera lost the car")
 	for frame in range(3):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 0.0, false):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0):
 		return _fail("Coasting illuminated the brake lenses")
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 1.35) or car.speed <= 0.0:
+	if not SurveyLamps.pair_matches(car, "Brake", 1.35) or car.speed <= 0.0:
 		return _fail("Brake lenses did not light while slowing")
 	for frame in range(75):
 		await physics_frame
 	if scrub.volume_db > -55.0:
 		return _fail("Corner scrub is audible at a stop")
-	if not is_zero_approx(car.speed) or not _brake_lenses_match(lamps, 1.35):
+	if not is_zero_approx(car.speed) or not SurveyLamps.pair_matches(car, "Brake", 1.35):
 		return _fail("The car must stop with the brake lenses still lit")
 	if not is_zero_approx(car._driver._body.rotation.z) or not _verify_wheel_grip(car):
 		return _fail("The driver failed to settle back into the seat after the corner")
@@ -4333,7 +4770,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, false)
 	for frame in range(3):
 		await physics_frame
-	if not _brake_lenses_match(lamps, 0.0) or not is_zero_approx(car.speed):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0) or not is_zero_approx(car.speed):
 		return _fail("Releasing the brake did not turn the lenses off at rest")
 	print("GSA_OTA_BRAKE_LENSES_PASS")
 	if not await _capture("chase-camera"):
@@ -4355,12 +4792,12 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(5):
 		await physics_frame
-	if not _reverse_lenses_match(reversing, 0.0, false) or not is_zero_approx(car.speed):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not is_zero_approx(car.speed):
 		return _fail("Reverse lenses lit without reversing")
 	_key(KEY_SPACE, false)
 	for frame in range(12):
 		await physics_frame
-	if not _reverse_lenses_match(reversing, 1.12) or not _brake_lenses_match(lamps, 0.0) or car.speed >= -0.25:
+	if not SurveyLamps.pair_matches(car, "Reverse", 1.12) or not SurveyLamps.pair_matches(car, "Brake", 0.0) or car.speed >= -0.25:
 		return _fail("Reverse lenses did not distinguish backing up from braking")
 	if not await _capture("reversing"):
 		return false
@@ -4368,7 +4805,7 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	_key(KEY_SPACE, true)
 	for frame in range(30):
 		await physics_frame
-	if not is_zero_approx(car.speed) or not _reverse_lenses_match(reversing, 0.0) or not _brake_lenses_match(lamps, 1.35):
+	if not is_zero_approx(car.speed) or not SurveyLamps.pair_matches(car, "Reverse", 0.0) or not SurveyLamps.pair_matches(car, "Brake", 1.35):
 		return _fail("The reverse lenses did not turn off at a braked stop")
 	_key(KEY_SPACE, false)
 	print("GSA_OTA_REVERSE_LENSES_PASS")
@@ -4381,9 +4818,9 @@ func _drive(walker: CharacterBody3D, car: SurveyCar) -> bool:
 	if car.occupied or not walker.visible or car._driver.visible or not walker.is_physics_processing():
 		return _fail("The driver representation stayed visible after leaving the car")
 	print("GSA_OTA_SEATED_SURVEYOR_PASS")
-	if not _brake_lenses_match(lamps, 0.0):
+	if not SurveyLamps.pair_matches(car, "Brake", 0.0):
 		return _fail("The brake lenses stayed lit after leaving the car")
-	if not _reverse_lenses_match(reversing, 0.0):
+	if not SurveyLamps.pair_matches(car, "Reverse", 0.0):
 		return _fail("The reverse lenses stayed lit after leaving the car")
 	if engine.playing or scrub.playing:
 		return _fail("Vehicle sound stayed active after car exit")

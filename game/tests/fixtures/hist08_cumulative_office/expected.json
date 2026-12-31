@@ -1,0 +1,11 @@
+{
+  "suite": "hist-08-original-cumulative-office/0.1.0",
+  "columns": ["eligible_raw_returns", "removed_by_recipe", "inside_pavement", "covered_cells", "cloud_pass", "report_pass", "next"],
+  "reports": {
+    "nothing_protected": [0, null, 0, null, null, false, "city.office.requires_lidar"],
+    "west_offloaded": [3006, 1, 3005, 150, false, false, "city.rain_survey.cloud_rework"],
+    "middle_still_pending": [3006, 1, 3005, 150, false, false, "city.rain_survey.cloud_rework"],
+    "full_filter_off": [6016, 0, 6015, 300, true, false, "city.rain_survey.apply_filter"],
+    "full_same_batches_filter_on": [6016, 1, 6015, 300, true, true, "settlement_eligible"]
+  }
+}

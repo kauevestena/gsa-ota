@@ -1,0 +1,19 @@
+{
+  "suite": "hist-11-postgame-point-view/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "view": {"half_width_m": 100, "spacing_m": 2.5, "refresh_distance_m": 30, "point_limit": 18000},
+  "switch_cases": [
+    {"id": "locked-attempt", "requested": true, "hist11_completed": false, "filter_unlocked": false, "show_survey_cloud": true, "visible": [true, false, true]},
+    {"id": "completed", "requested": true, "hist11_completed": true, "filter_unlocked": false, "show_survey_cloud": true, "visible": [false, true, false]},
+    {"id": "saved-unlock", "requested": true, "hist11_completed": false, "filter_unlocked": true, "show_survey_cloud": false, "visible": [false, true, false]},
+    {"id": "return-to-ordinary", "requested": false, "hist11_completed": true, "filter_unlocked": true, "show_survey_cloud": true, "visible": [true, false, true]},
+    {"id": "remain-ordinary-with-cloud-hidden", "requested": false, "hist11_completed": true, "filter_unlocked": true, "show_survey_cloud": false, "visible": [true, false, false]}
+  ],
+  "refresh_cases": [
+    {"id": "disabled", "enabled": false, "anchor_m": null, "position_m": [0, 0, 100], "refresh": false},
+    {"id": "first-view", "enabled": true, "anchor_m": null, "position_m": [0, 0, 100], "refresh": true},
+    {"id": "below-threshold", "enabled": true, "anchor_m": [0, 0, 100], "position_m": [29.999, 0, 100], "refresh": false},
+    {"id": "exact-threshold", "enabled": true, "anchor_m": [0, 0, 100], "position_m": [18, 24, 100], "refresh": true},
+    {"id": "height-counts", "enabled": true, "anchor_m": [0, 0, 100], "position_m": [0, 24, 118], "refresh": true}
+  ]
+}

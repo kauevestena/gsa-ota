@@ -1,0 +1,73 @@
+{
+  "suite": "hist-07-underside-panels/0.1.0",
+  "cases": [
+    {
+      "id": "level",
+      "residuals_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "shared-bias",
+      "residuals_m": [
+        0.15,
+        0.15,
+        0.15
+      ]
+    },
+    {
+      "id": "relative-only-fail",
+      "residuals_m": [
+        0.12,
+        -0.12,
+        0.12
+      ]
+    },
+    {
+      "id": "absolute-only-fail",
+      "residuals_m": [
+        0.21,
+        0.21,
+        0.21
+      ]
+    },
+    {
+      "id": "middle-four",
+      "residuals_m": [
+        0,
+        0,
+        0
+      ],
+      "drop_middle_last": true
+    },
+    {
+      "id": "east-four",
+      "residuals_m": [
+        0,
+        0,
+        0
+      ],
+      "drop_east_last": true
+    },
+    {
+      "id": "middle-duplicate-id",
+      "residuals_m": [
+        0,
+        0,
+        0
+      ],
+      "repeat_middle_id": true
+    },
+    {
+      "id": "middle-shared-scientific-key",
+      "residuals_m": [
+        0,
+        0,
+        0
+      ],
+      "repeat_middle_time": true
+    }
+  ]
+}

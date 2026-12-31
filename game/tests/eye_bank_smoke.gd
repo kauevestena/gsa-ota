@@ -61,6 +61,12 @@ func _initialize() -> void:
 			for step in range(-Human.EYE_STEPS,Human.EYE_STEPS+1):
 				var at := Vector2(side*spacing + float(step)*Human.IRIS_TRAVEL/Human.EYE_STEPS,y+0.00015)
 				var iris := owner._round_iris_sample_arrays(at,facets)
+				# New visible iris remains inside the central sclera ribbon,
+				# including extreme gaze. Neutral area must actually increase.
+				assert(facets.size() == 90 and _inside_sclera(iris,facets))
+				if step == 0:
+					var original := owner._round_iris_sample_arrays(at,facets,false)
+					assert(_area(iris) > 1.5 * _area(original))
 				var shape: Array = [] if fallback else entry[3][step+Human.EYE_STEPS][1]
 				assert(fallback or (at == entry[3][step+Human.EYE_STEPS][0] and var_to_bytes(shape) == var_to_bytes(iris)))
 				var one := owner._round_iris(at,facets,shape)
@@ -80,7 +86,41 @@ func _initialize() -> void:
 	owner.add_child(owner._leg_rig)
 	owner.free()
 	print("EYE_BANK_EXACT lids=12 irises=",count," fallback=",fallback)
+	print("GSA_OTA_EYE_IRIS_APERTURE_PASS 60")
 	quit()
 
 func triangles_for_test() -> PackedVector3Array:
 	return PackedVector3Array([Vector3(-0.005,0.081,-0.06),Vector3(0.008,0.081,-0.063),Vector3(0,0.091,-0.06)])
+
+
+func _area(arrays: Array) -> float:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var sum := 0.0
+	for i in range(0, ids.size(), 3):
+		var a := vertices[ids[i]]
+		var b := vertices[ids[i + 1]]
+		var c := vertices[ids[i + 2]]
+		sum += absf(Vector2(b.x-a.x, b.y-a.y).cross(Vector2(c.x-a.x,c.y-a.y))) * 0.5
+	return sum
+
+
+func _inside_sclera(arrays: Array, facets: PackedVector3Array) -> bool:
+	for p: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+		var contained := false
+		for t in [1,5,6,11,12,17,18,23,24,28]:
+			var a := Vector2(facets[3*t].x,facets[3*t].y)
+			var b := Vector2(facets[3*t+1].x,facets[3*t+1].y)
+			var c := Vector2(facets[3*t+2].x,facets[3*t+2].y)
+			var pt := Vector2(p.x,p.y)
+			var d := (b-a).cross(c-a)
+			if absf(d)<1e-12:
+				continue
+			var u := (pt-a).cross(c-a)/d
+			var v := (b-a).cross(pt-a)/d
+			if u >= -0.002 and v >= -0.002 and u+v <= 1.002:
+				contained=true
+				break
+		if not contained:
+			return false
+	return not arrays[Mesh.ARRAY_VERTEX].is_empty()

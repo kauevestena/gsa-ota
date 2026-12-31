@@ -8,6 +8,12 @@ const FaceSkinProbe = preload("res://street/face_skin_probe.gd")
 const Face = preload("res://street/street_face.gd")
 const Ear = preload("res://street/street_ear.gd")
 const HeadwearBank = preload("res://street/street_headwear_bank.gd")
+const MOUTH_FIT_BOTTOM := 0.012
+const MOUTH_FIT_TOP := 0.045
+const DOCK_STUBBLE_POINTS := [Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
+	Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]
+const DOCK_STUBBLE_WIDTH := 0.006
+const DOCK_STUBBLE_OFFSET := 0.0011
 const TorsoGeometryBank = preload("res://street/street_torso_bank.gd")
 # Keep the ordinary visibility layer as well as the street sky-bounce layer.
 const SKY_BOUNCE_LAYER := 1 << 1
@@ -83,6 +89,11 @@ var skin := Color("#a67f61")
 var hair := Color("#392f2b")
 var variant := 0
 var surveyor := false
+# Only the playable Street walker uses the independent distal hand pose.
+var player_jog_hands := false
+const JOG_KNUCKLE_Y := -0.555
+const JOG_FINGER_BONE := 3
+var _jog_finger_weight := 0.0
 var outfit_id := ""
 var face_id := -1
 var headwear_id := ""
@@ -101,8 +112,8 @@ static var _face_strokes: Array[Dictionary] = []
 # Keep exact bind surfaces only; per-actor mesh and pose state are still fresh.
 const BROW_STROKE_BANK_PATH := "res://street/brow_strokes.zst"
 const BROW_STROKE_BANK_RAW_SIZE := 202872
-const BROW_STROKE_BANK_PACKED_SIZE := 25801
-const BROW_STROKE_BANK_SHA256 := "ebcb1a4f0a66e90880d77ec18c6ec61f5fa80d6a5ce6cbebbd411e0d90dfc005"
+const BROW_STROKE_BANK_PACKED_SIZE := 25809
+const BROW_STROKE_BANK_SHA256 := "862a55465a023e037a81c6b17c74c825435f953cceb6e78f447da01200a77c71"
 static var _brow_bank_checked := false
 static var _brow_stroke_bank: Array = []
 # Retain the fitted bind surfaces, never a skeleton or a rendered pose.
@@ -115,8 +126,8 @@ const LIP_SAMPLE_LIMIT := 32
 static var _lip_samples: Dictionary = {}
 const LIP_BANK_PATH := "res://street/lip_poses.zst"
 const LIP_BANK_RAW_SIZE := 77748
-const LIP_BANK_PACKED_SIZE := 23469
-const LIP_BANK_SHA256 := "dff42333a386ec132bd12e6539285cfa905c6f3e1810d2b541db39d4516bf47a"
+const LIP_BANK_PACKED_SIZE := 23445
+const LIP_BANK_SHA256 := "9d5a059c66bebc03c38974733644f3428095a5540b4a8f77444d6f51d6c316d5"
 static var _lip_bank_checked := false
 static var _lip_bank: Dictionary = {}
 const LID_SAMPLE_LIMIT := 16
@@ -125,10 +136,10 @@ static var _lid_samples: Dictionary = {}
 static var _iris_samples: Dictionary = {}
 ## Preserve the original fit and clips, not render resources or pose state.
 const EYE_BANK_PATH := "res://street/eye_samples.zst"
-const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V1"
-const EYE_BANK_RAW_SIZE := 206068
-const EYE_BANK_SIZE := 29942
-const EYE_BANK_SHA := "0672fff48018cb847ff15f3d0aa138a1789caab4ace8f7222442da8bf28ce920"
+const EYE_BANK_VERSION := "GSA_STREET_EYE_BANK_V2"
+const EYE_BANK_RAW_SIZE := 216736
+const EYE_BANK_SIZE := 33954
+const EYE_BANK_SHA := "727518ca43b2c455328382c62fa79096a4f9ed4d9cda1049cc9293588011c679"
 static var _eye_bank_checked := false
 static var _eye_bank: Array = []
 const ARM_SAMPLE_LIMIT := 12
@@ -152,13 +163,15 @@ const TROUSER_SAMPLE_LIMIT := 16
 static var _trouser_samples: Dictionary = {}
 const TROUSER_BANK_PATH := "res://street/trouser_samples.zst"
 const TROUSER_BANK_RAW_SIZE := 78548
-const TROUSER_BANK_PACKED_SIZE := 7373
-const TROUSER_BANK_SHA256 := "488224dae1b664691439c1af3312cec51f4dc73e1233da330fcd3379e7e98a1e"
+const TROUSER_BANK_PACKED_SIZE := 7833
+const TROUSER_BANK_SHA256 := "b5b6673b8e571e3bcf8b18fc206fc9d67d704ca43c232bf6f9321b8b212c98d6"
 # Two survey surfaces followed by the five unmirrored resident cuts.
 const TROUSER_BANK_DRAPE := [0.0, 0.0, 0.0, 1.0, 0.0, 0.52]
 static var _trouser_bank_checked := false
 static var _trouser_bank: Array = []
 static var _trouser_bank_remaining := 0
+const RIGID_FORM_SAMPLE_LIMIT := 12
+static var _rigid_form_samples: Dictionary = {}
 const TORSO_SAMPLE_LIMIT := 12
 static var _torso_samples: Dictionary = {}
 const GLANCE_BROW_LIFT := [0.0, 0.0042, 0.0060, 0.0050, 0.0037, 0.0048]
@@ -173,6 +186,12 @@ const EYE_YAW_LIMIT := deg_to_rad(27.0)
 var _closed_lids: Array[MeshInstance3D] = []
 var _eye_line_y := 0.086
 const BLINK_SPACING := [4.25, 5.10, 4.63, 5.47, 3.86, 4.92]
+# Keep the original initial blink and average cadence. Later closures
+# alternate short and long pauses per resident, avoiding a metronome beat.
+const RESIDENT_BLINK_PHASES := [
+	[1.00, 1.79, 3.06], [1.00, 2.22, 3.15], [1.00, 1.72, 2.91],
+	[1.00, 2.17, 2.92], [0.91, 1.85, 3.19], [1.00, 2.14, 3.07],
+]
 const FIRST_BLINK := [0.84, 1.78, 2.46, 3.09, 0.48, 1.18]
 
 var _body := Node3D.new()
@@ -207,8 +226,14 @@ var _wall_body_rotation := Vector3.ZERO
 var _wall_body_active := false
 var _curve_arm_side := -1
 var _curve_arm_neutral := Quaternion.IDENTITY
+var _curve_elbow_neutral := Quaternion.IDENTITY
 var _shoulder_rest: Array[Transform3D] = []
+# The authored rest transforms are captured once at construction.
+var _shoulder_home_angles: Array[Vector3] = []
 var _arms_reaching := false
+var _easy_arm_displayed := false
+var _easy_arm_shoulder := Vector3.ZERO
+var _easy_arm_elbow := Quaternion.IDENTITY
 var _field_display_active := false
 var _field_display_shoulder := Transform3D.IDENTITY
 var _field_display_angles := Vector3.ZERO
@@ -232,9 +257,24 @@ func _ready() -> void:
 	var cloth := _material(cloth_tone)
 	var track := not surveyor and top_style == 3
 	var workwear := not surveyor and top_style == 2
-	if track or workwear:
+	if surveyor:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.field_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif track or workwear:
 		cloth.albedo_color = Color.WHITE
 		cloth.albedo_texture = Wardrobe.track_sleeve_texture(cloth_tone) if track else Wardrobe.dock_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif not surveyor and top_style == 0:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.coat_sleeve_texture(cloth_tone)
+		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	elif not surveyor and top_style == 1:
+		cloth.vertex_color_use_as_albedo = true
+		cloth.vertex_color_is_srgb = true
+	elif not surveyor and top_style == 4:
+		cloth.albedo_color = Color.WHITE
+		cloth.albedo_texture = Wardrobe.quilt_sleeve_texture(cloth_tone)
 		cloth.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var top := _material(Color.WHITE)
 	top.resource_name = outfit_id
@@ -317,6 +357,7 @@ func _ready() -> void:
 		shoulder.scale = Vector3(lerpf(0.94, 1.09, inverse_lerp(0.88, 1.26, profile.x)),
 			1.0, lerpf(0.97, 1.07, inverse_lerp(0.92, 1.21, profile.w)))
 		_shoulder_rest.append(shoulder.transform)
+		_shoulder_home_angles.append(_shoulder_rest[-1].basis.orthonormalized().get_euler())
 		_arm_rigs.append(_clothed_arm(shoulder, cloth, complexion, side, track))
 		var hip := _pivot(_leg_rig, Vector3(side * 0.083 * profile.z, HIP_HEIGHT, 0.006))
 		_trouser_rigs.append(_trouser_leg(hip, leg_cloth, side < 0.0, Footwear.CUTS[shoe_style].z, leg_drape))
@@ -431,7 +472,23 @@ func _update_hair_tail(delta: float) -> void:
 
 
 func _blink_at(seconds: float) -> float:
-	var pulse := fposmod(seconds - FIRST_BLINK[face_id], BLINK_SPACING[face_id])
+	var spacing: float = BLINK_SPACING[face_id]
+	var offset: float = seconds - FIRST_BLINK[face_id]
+	var pulse := fposmod(offset, spacing)
+	if not surveyor and offset >= 0.0:
+		var phase := fposmod(offset, 4.0 * spacing)
+		var shape: Array = RESIDENT_BLINK_PHASES[face_id]
+		var late: float = shape[2] * spacing
+		var middle: float = shape[1] * spacing
+		var first: float = shape[0] * spacing
+		if phase >= late:
+			pulse = phase - late
+		elif phase >= middle:
+			pulse = phase - middle
+		elif phase >= first:
+			pulse = phase - first
+		else:
+			pulse = phase
 	if pulse < 0.066:
 		return smoothstep(0.0, 0.066, pulse)
 	if pulse <= 0.082:
@@ -458,8 +515,15 @@ func _pose_eyelids(closure: float) -> void:
 func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side: float, track: bool) -> Skeleton3D:
 	var rig := _joint_rig(shoulder, "SleeveRig", "UpperArm", "Forearm", UPPER_ARM)
 	rig.add_bone("ShoulderSeam")
+	if player_jog_hands:
+		rig.add_bone("FingerCurl")
+		rig.set_bone_parent(JOG_FINGER_BONE, 1)
+		rig.set_bone_rest(JOG_FINGER_BONE,
+			Transform3D(Basis.IDENTITY, Vector3(0.0, JOG_KNUCKLE_Y + UPPER_ARM, 0.0)))
+		rig.reset_bone_pose(JOG_FINGER_BONE)
 	var short := not surveyor and variant == 2
-	var rolled := not surveyor and variant == 4
+	# A working coat has one sleeve pushed back away from the palm.
+	var rolled := surveyor or variant == 4 or (outfit_id == "work jacket" and side < 0.0)
 
 	var sleeve_key := Vector4i(int(short), int(rolled), int(track), int(track and side < 0.0))
 	if not _sleeve_samples.has(sleeve_key):
@@ -467,7 +531,16 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		if samples.is_empty():
 			samples = _sleeve_arrays(short, rolled, track, track and side < 0.0)
 		_keep_arm_samples(_sleeve_samples, sleeve_key, samples)
-	var sleeve := _sampled_cloth_form(shoulder, cloth, _sleeve_samples[sleeve_key])
+	var sleeve_arrays: Array = _sleeve_samples[sleeve_key]
+	if not surveyor and outfit_id == "crossbody commuter":
+		if _commuter_sleeve_cache.is_empty():
+			_commuter_sleeve_cache = _commuter_sleeve_pigment(sleeve_arrays)
+		sleeve_arrays = _commuter_sleeve_cache
+	if surveyor and rolled and not short and not track:
+		if not _field_shoulder_cache.has(side):
+			_field_shoulder_cache[side] = _field_shoulder_join(sleeve_arrays, side)
+		sleeve_arrays = _field_shoulder_cache[side]
+	var sleeve := _sampled_cloth_form(shoulder, cloth, sleeve_arrays)
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	var skin_key := [short, rolled, side]
 	if not _forearm_samples.has(skin_key):
@@ -475,9 +548,300 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		if samples.is_empty():
 			samples = _forearm_arrays(short, rolled, side)
 		_keep_arm_samples(_forearm_samples, skin_key, samples)
-	var skin_mesh := _sampled_cloth_form(shoulder, complexion, _forearm_samples[skin_key])
+	var skin_samples: Array = _forearm_samples[skin_key]
+	if player_jog_hands:
+		skin_samples = _jog_finger_weights(skin_samples)
+	var skin_material := complexion
+	if not surveyor and outfit_id == "dock worker":
+		skin_samples = _dock_glove_samples(skin_samples, side)
+		var glove_skin := complexion.duplicate() as StandardMaterial3D
+		glove_skin.vertex_color_use_as_albedo = true
+		glove_skin.vertex_color_is_srgb = true
+		skin_material = glove_skin
+	elif not surveyor and outfit_id == "work jacket":
+		# Bare-hand diffuse shading on the older work-coat resident.
+		if not _work_hand_cache.has(skin_key):
+			_work_hand_cache[skin_key] = _work_hand_pigment(skin_samples, side)
+		skin_samples = _work_hand_cache[skin_key]
+		var hand_skin := complexion.duplicate() as StandardMaterial3D
+		hand_skin.vertex_color_use_as_albedo = true
+		hand_skin.vertex_color_is_srgb = true
+		skin_material = hand_skin
+	elif not surveyor and outfit_id == "crossbody commuter":
+		if not _commuter_hand_cache.has(skin_key):
+			_commuter_hand_cache[skin_key] = _commuter_relaxed_hand(_commuter_hand_pigment(skin_samples, side), side)
+		skin_samples = _commuter_hand_cache[skin_key]
+		var hand_skin := complexion.duplicate() as StandardMaterial3D
+		hand_skin.vertex_color_use_as_albedo = true
+		hand_skin.vertex_color_is_srgb = true
+		skin_material = hand_skin
+	elif not surveyor and outfit_id == "quilted vest":
+		# The relaxed resident curls her distal fingers slightly toward the
+		# palm. No joint or wrist posture changes; the stock bank remains exact.
+		if not _quilt_hand_cache.has(skin_key):
+			_quilt_hand_cache[skin_key] = _quilt_relaxed_hand(skin_samples, side)
+		skin_samples = _quilt_hand_cache[skin_key]
+	elif track:
+		if not _track_hand_cache.has(skin_key):
+			_track_hand_cache[skin_key] = _track_relaxed_hand(_track_hand_pigment(skin_samples, side), side)
+		skin_samples = _track_hand_cache[skin_key]
+		var hand_skin := complexion.duplicate() as StandardMaterial3D
+		hand_skin.vertex_color_use_as_albedo = true
+		hand_skin.vertex_color_is_srgb = true
+		skin_material = hand_skin
+	var skin_mesh := _sampled_cloth_form(shoulder, skin_material, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+# The surveyor's vest sits over the field shirt. Extend only the inboard
+# proximal sleeve cap under that vest opening so it reads as connected
+# fabric, not an exposed circular arm joint. The outward silhouette,
+# cuff, skin, skinning influences, original triangles and UVs stay fixed.
+static var _field_shoulder_cache: Dictionary = {}
+static func _field_shoulder_join(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((p.y + 0.13) / 0.17, 0.0, 1.0)
+		var q := clampf(-side * p.x / 0.052, 0.0, 1.0)
+		if t <= 0.0 or q <= 0.0:
+			continue
+		var y_weight := t*t*(3.0-2.0*t)
+		var inward := q*q*(3.0-2.0*q)
+		var shift := 0.024 * y_weight * inward
+		if shift <= 0.0000001:
+			continue
+		p.x -= side * shift
+		vertices[i] = p
+		# Analytic inverse-transpose of the local smooth shear.
+		var xx := 1.0 + 0.024 * y_weight * 6.0*q*(1.0-q)/0.052
+		var xy := -side*0.024*6.0*t*(1.0-t)*inward/0.17
+		var n := normals[i]
+		n.x /= xx
+		n.y -= xy*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	return result
+
+
+# The commuter's light shell gathers near the elbow and ends at a
+# ribbed cuff. Paint only the old sleeve vertices, not its skinned contour.
+static var _commuter_sleeve_cache: Array = []
+static func _commuter_sleeve_pigment(stock: Array) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var y := vertices[i].y
+		var cuff := smoothstep(0.393, 0.448, -y)
+		var fold := (1.0 - smoothstep(0.015, 0.066, absf(y + 0.291))) * smoothstep(-0.20, 0.70, normals[i].z)
+		var color := Color.WHITE.lerp(Color("#a8aaa2"), cuff * 0.68)
+		color = color.lerp(Color("#c8cac5"), fold * 0.53)
+		colors[i] = color
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# The dock worker has worn, fingerless canvas grips. Only diffuse pigment
+# changes on the existing hand surface. Keep the wrist, distal fingertips,
+# hand shapes, arm weights, material count and baked forearm arrays intact.
+static func _dock_glove_samples(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var amount := smoothstep(0.474, 0.505, reach) * (1.0 - smoothstep(0.553, 0.576, reach))
+		var back := smoothstep(-0.25, 0.65, normals[i].x * side)
+		var canvas := Color("#66665f").lerp(Color("#93918a"), back)
+		colors[i] = Color.WHITE.lerp(canvas, amount)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Preserve the neutral wrist and finger ends while making the older
+# resident's bare knuckles and palm fold visibly less waxy. Reuse the
+# existing per-skin-key forearm topology, UVs, weights, and source bank.
+static var _work_hand_cache: Dictionary = {}
+static func _work_hand_pigment(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var palm := smoothstep(0.47,0.505,reach) * (1.0-smoothstep(0.569,0.600,reach))
+		var crease := (1.0-smoothstep(0.014,0.042,absf(reach-0.545))) * smoothstep(-0.45,0.55,-normals[i].x*side)
+		var knuckle := (1.0-smoothstep(0.013,0.038,absf(reach-0.562))) * smoothstep(-0.12,0.72,normals[i].x*side)
+		var tone := Color.WHITE.lerp(Color("#c5aaa2"), palm*0.46)
+		colors[i] = tone.lerp(Color("#ac8e85"),crease*0.32+knuckle*0.20)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Track resident: retain the original sleeve/hand silhouette and skin
+# weights. Warm mottling on the palm and a thin knuckle fold make the
+# exposed digits less uniform while keeping wrist and fingertips clean.
+static var _track_hand_cache: Dictionary = {}
+static func _track_hand_pigment(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var palm := smoothstep(0.48, 0.506, reach) * (1.0 - smoothstep(0.572, 0.601, reach))
+		var medial := smoothstep(-0.30, 0.65, -normals[i].x * side)
+		var crease := (1.0 - smoothstep(0.012, 0.037, absf(reach - 0.540))) * medial
+		var knuckle := (1.0 - smoothstep(0.013, 0.032, absf(reach - 0.565))) * smoothstep(-0.15, 0.75, normals[i].x * side)
+		var tone := Color.WHITE.lerp(Color("#d7bfb0"), palm * 0.52)
+		colors[i] = tone.lerp(Color("#b08e80"), crease * 0.36 + knuckle * 0.22)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# Relax the track-jacket resident's individual distal digits inward. The
+# thumb-side gain stays smaller than the outer fingers, avoiding a rigid
+# cupped mitten. Keep the proximal palm, original pigments and influences.
+static func _track_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((-p.y - 0.535) / 0.087, 0.0, 1.0)
+		if t <= 0.0:
+			continue
+		var z := clampf((p.z + 0.055) / 0.070, 0.0, 1.0)
+		var flex := t*t*(3.0-2.0*t)
+		var gain := 0.5+0.5*z*z*(3.0-2.0*z)
+		p.x -= side*0.016*flex*gain
+		vertices[i] = p
+		var dx_dy := side*0.016*6.0*t*(1.0-t)*gain/0.087
+		var dx_dz := -side*0.016*flex*3.0*z*(1.0-z)/0.070
+		var n := normals[i]
+		n.y -= dx_dy*n.x
+		n.z -= dx_dz*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	return result
+
+
+# The commuter's bare hands have soft palmar shading and a small
+# dorsal knuckle crease. No change to wrist, nail ends or the satchel pose.
+static var _commuter_hand_cache: Dictionary = {}
+static func _commuter_hand_pigment(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(vertices.size())
+	for i in vertices.size():
+		var reach := -vertices[i].y
+		var palm := smoothstep(0.478, 0.504, reach) * (1.0 - smoothstep(0.574, 0.601, reach))
+		var medial := smoothstep(-0.35, 0.60, -normals[i].x * side)
+		var crease := (1.0 - smoothstep(0.011, 0.036, absf(reach - 0.538))) * medial
+		var knuckle := (1.0 - smoothstep(0.014, 0.034, absf(reach - 0.564))) * smoothstep(-0.20, 0.72, normals[i].x * side)
+		var tone := Color.WHITE.lerp(Color("#d6b7af"), palm * 0.48)
+		colors[i] = tone.lerp(Color("#a98988"), crease * 0.32 + knuckle * 0.24)
+	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# A crossbody resident has a lightly curved free hand and a more
+# relaxed satchel-side hand. The smooth distal shear preserves wrist,
+# proximal palm, original weights and all indices; no pose or joint
+# change. The analytical inverse-transpose keeps the new skin normals.
+static func _commuter_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	var amplitude := 0.018 if side < 0.0 else 0.012
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((-p.y - 0.535) / 0.087, 0.0, 1.0)
+		if t <= 0.0:
+			continue
+		var z := clampf((p.z + 0.055) / 0.070, 0.0, 1.0)
+		var flex := t*t*(3.0-2.0*t)
+		var gain := 0.42+0.58*z*z*(3.0-2.0*z)
+		p.x -= side*amplitude*flex*gain
+		vertices[i] = p
+		var dx_dy := side*amplitude*6.0*t*(1.0-t)*gain/0.087
+		var dx_dz := -side*amplitude*flex*3.48*z*(1.0-z)/0.070
+		var n := normals[i]
+		n.y -= dx_dy*n.x
+		n.z -= dx_dz*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	return result
+
+
+# Smooth distal flexion on the quilted resident alone. The small shear
+# has an analytical inverse-transpose normal; wrist and proximal palm
+# remain the original bank geometry and every influence/UV is untouched.
+static var _quilt_hand_cache: Dictionary = {}
+static func _quilt_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var t := clampf((-vertices[i].y-.535)/.087,0.0,1.0)
+		if t <= 0.0:continue
+		vertices[i].x -= side * .014 * t*t*(3.0-2.0*t)
+		var derivative := side * .014 * 6.0*t*(1.0-t)/.087
+		var n := normals[i]
+		n.y -= derivative*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	return result
+
+
+# Copy only two influence channels. The palm, sleeve, rest geometry,
+# indices, normals, UVs and the shared forearm bank remain unchanged.
+func _jog_finger_weights(stock: Array) -> Array:
+	var result := stock.duplicate()
+	var bones: PackedInt32Array = stock[Mesh.ARRAY_BONES].duplicate()
+	var weights: PackedFloat32Array = stock[Mesh.ARRAY_WEIGHTS].duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX]
+	for i in vertices.size():
+		var weight := smoothstep(-JOG_KNUCKLE_Y, 0.606, -vertices[i].y)
+		if weight <= 0.0:
+			continue
+		var at := i * 4
+		if bones[at + 1] != 1 or weights[at + 1] != 1.0:
+			continue
+		bones[at + 2] = JOG_FINGER_BONE
+		# Godot packs these channels into 16-bit weights. Complement in
+		# that integer domain so the neutral pose keeps unit total weight.
+		var quantized := clampi(roundi(weight * 65535.0), 1, 65535)
+		weights[at + 1] = (65535.0 - float(quantized) + 0.2) / 65535.0
+		weights[at + 2] = minf(1.0, (float(quantized) + 0.2) / 65535.0)
+	result[Mesh.ARRAY_BONES] = bones
+	result[Mesh.ARRAY_WEIGHTS] = weights
+	return result
+
+
+func set_jog_fingers(amount: float) -> void:
+	if not player_jog_hands or is_equal_approx(amount, _jog_finger_weight):
+		return
+	_jog_finger_weight = amount
+	for side in 2:
+		var bend := (1.0 if side == 0 else -1.0) * 0.48 * amount
+		_arm_rigs[side].set_bone_pose_rotation(JOG_FINGER_BONE, Quaternion(Vector3.BACK, bend))
 
 
 static func _read_arm_bank(path: String) -> Array:
@@ -871,19 +1235,23 @@ func _mirror_plain_trouser_samples(plain: Array) -> Array:
 	return result
 
 
-func _trouser_arrays(mirror: bool, collar: float, drape: float) -> Array:
+func _trouser_arrays(mirror: bool, collar: float, drape: float, dock_canvas := true) -> Array:
 	var hem := -THIGH - SHIN + collar - 0.012
 	var relief := _field_cargo_relief.bind(-1.0 if mirror else 1.0) if surveyor else Callable()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var dock := dock_canvas and not surveyor and collar == Footwear.CUTS[3].z and drape == 1.0
+	# Canvas hangs off the calf and broad thigh, then tapers into the existing
+	# knee and ankle folds. Do not change rig joints, hem, or the other styles.
+	var cloth := 1.0 if dock else 0.0
 	_append_profiles(surface, [
 		Vector4(hem, 0.035, 0.041, -0.006),
 		Vector4(hem + 0.016, 0.046 + 0.022 * drape, 0.052 + 0.014 * drape, -0.006),
 		Vector4(hem + 0.047, 0.051 + 0.019 * drape, 0.055 + 0.012 * drape, 0.001 - 0.010 * drape),
-		Vector4(-0.635, 0.056 + 0.012 * drape, 0.061 + 0.006 * drape, 0.014),
-		Vector4(-0.499, 0.062, 0.064, 0.009), Vector4(-0.453, 0.064, 0.067, 0.001),
+		Vector4(-0.635, 0.056 + 0.012 * drape + 0.008 * cloth, 0.061 + 0.006 * drape + 0.012 * cloth, 0.014 + 0.004 * cloth),
+		Vector4(-0.499, 0.062 + 0.005 * cloth, 0.064 + 0.006 * cloth, 0.009 + 0.003 * cloth), Vector4(-0.453, 0.064, 0.067, 0.001),
 		Vector4(-0.424, 0.066, 0.069, -0.006), Vector4(-0.390, 0.066, 0.068, -0.009),
-		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071, 0.076, -0.004),
+		Vector4(-0.346, 0.067, 0.070, -0.007), Vector4(-0.253, 0.071 + 0.006 * cloth, 0.076 + 0.010 * cloth, -0.004 + 0.004 * cloth),
 		Vector4(-0.061, 0.075, 0.075, 0.003), Vector4(-0.016, 0.064, 0.068, 0.004),
 		Vector4(0.032, 0.050, 0.055, 0.004)],
 		8, PackedFloat32Array([0.0, 0.32, 0.80, 1.0, 1.0, 0.83, 0.50, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -929,18 +1297,34 @@ func _vest_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
 		var side := 1.0 - smoothstep(0.0, pocket.y, absf(pixel.x - pocket.x))
 		var down := smoothstep(pocket.z, pocket.z + 4.0, pixel.y) * (1.0 - smoothstep(pocket.w - 4.0, pocket.w, pixel.y))
 		point.z += sin(angle) * (0.011 if pocket.x == 24.0 else 0.017) * side * down
+	# Canvas pulls down slightly at one hip and gathers on the other.
+	# Stay below the pocket and away from the neckline and side joins.
+	var lower := smoothstep(62.0, 88.0, pixel.y)
+	var hang := smoothstep(11.0, 20.0, pixel.x) * (1.0 - smoothstep(21.0, 32.0, pixel.x))
+	var gather := smoothstep(22.0, 29.0, pixel.x) * (1.0 - smoothstep(30.0, 42.0, pixel.x))
+	point.y += lower * (0.008 * gather - 0.023 * hang)
+	point.z += lower * sin(angle) * (0.013 * hang - 0.006 * gather)
 	return point
 
 
 # Turn the jacket folds out from the separate tee, retaining the sleeve,
 # neck ring and lower fastening. The original ring and vertex counts stay the same.
-func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2) -> Vector3:
+func _work_collar_relief(point: Vector3, angle: float, bounds: Vector2, draped_hem := true) -> Vector3:
 	var x := absf(fposmod(angle / TAU, 1.0) * 96.0 - 72.0)
 	var y := inverse_lerp(bounds.y, bounds.x, point.y) * 96.0
 	var height := smoothstep(6.0, 20.0, y) * (1.0 - smoothstep(25.0, 53.0, y))
 	var opening := 1.0 - smoothstep(0.0, 8.0, x)
 	var fold := smoothstep(0.0, 8.0, x) * (1.0 - smoothstep(8.0, 16.0, x))
 	point.z += (0.020 * opening - 0.014 * fold) * height
+	# Heavy canvas lifts away from the rear of the thighs rather than
+	# reading as a straight cylinder. Only the fully pelvis-weighted
+	# lower two rings flare; front fastening and upper collar stay put.
+	if draped_hem:
+		var rear := smoothstep(0.24, 0.90, sin(angle))
+		var lower := 1.0 - smoothstep(0.817, 0.887, point.y)
+		var asymmetry := 0.85 + 0.15 * cos(angle)
+		point.z += 0.026 * rear * lower * asymmetry
+		point.x += 0.010 * cos(angle) * rear * lower
 	return point
 
 
@@ -1034,33 +1418,118 @@ func _shape_quilt_panels(rings: Array[Vector4], weights: PackedFloat32Array) -> 
 
 # A soft canvas bag follows the same waist rig as the jacket. Only
 # the back padding nests into the cloth, leaving the rounded lip readable.
+# The commuter bag has fixed bind-space geometry and vertex colors.
+# Keep just its CPU arrays. Each scene still owns its mesh, skin and material.
+static var _satchel_surface: Array = []
+static var _satchel_clasp_texture: ImageTexture
+
+
 func _commuter_satchel() -> void:
+	if _satchel_surface.is_empty():
+		_satchel_surface = _commuter_satchel_arrays()
+	var canvas := _material(Color.WHITE)
+	canvas.vertex_color_use_as_albedo = true
+	canvas.vertex_color_is_srgb = true
+	if _satchel_clasp_texture == null:
+		_satchel_clasp_texture = ImageTexture.create_from_image(_satchel_clasp_image())
+	canvas.albedo_texture = _satchel_clasp_texture
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _satchel_surface)
+	var bag := MeshInstance3D.new()
+	bag.mesh = mesh
+	bag.material_override = canvas
+	_body.add_child(bag)
+	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.08, 0.84, -0.23), Vector3(0.30, 0.31, 0.19)))
+
+
+# White is neutral on the existing vertex-colored canvas. A dark stitched
+# keeper and a warm metal clasp are painted in the existing wrapped surface.
+# No new geometry, draw calls, materials or gameplay state.
+static func _satchel_clasp_image() -> Image:
+	var image := Image.create(64,64,false,Image.FORMAT_RGB8)
+	image.fill(Color.WHITE)
+	for y in range(10,44):
+		for x in range(43,54):
+			var distance := absf(float(x)-48.0)
+			var taper := smoothstep(9.0,14.0,float(y))*(1.0-smoothstep(40.0,44.0,float(y)))
+			var blend := (1.0-smoothstep(3.0,5.5,distance))*taper
+			var leather := Color("#956e59") if distance<3.0 else Color("#775b4f")
+			image.set_pixel(x,y,Color.WHITE.lerp(leather,blend))
+	# A recessed dark backing with three warm metal edges and a dark center.
+	for y in range(28,37):
+		for x in range(44,53):
+			var edge := x in [44,52] or y in [28,36]
+			var rim := x in [45,51] or y in [29,35]
+			var tint := Color("#574b40") if edge else (Color("#dfc79d") if rim else Color("#9c8467"))
+			if x in [48,49] and y in range(31,35):
+				tint = Color("#5d4b3f")
+			image.set_pixel(x,y,tint)
+	image.generate_mipmaps()
+	return image
+
+func _commuter_satchel_arrays(flap_crease := true, clasp_uv := true) -> Array:
 	var rings: Array[Vector4] = [
-		Vector4(0.941, 0.047, 0.012, -0.010),
-		Vector4(0.952, 0.066, 0.020, -0.018),
+		Vector4(0.914, 0.041, 0.011, -0.009),
+		Vector4(0.928, 0.064, 0.020, -0.018),
 		Vector4(0.982, 0.073, 0.025, -0.020),
 		Vector4(1.021, 0.073, 0.022, -0.016),
 		Vector4(1.027, 0.077, 0.026, -0.018),
-		Vector4(1.063, 0.065, 0.024, -0.011),
-		Vector4(1.073, 0.053, 0.015, -0.006),
+		Vector4(1.076, 0.065, 0.024, -0.011),
+		Vector4(1.088, 0.050, 0.015, -0.006),
 	]
+	# Let the filled canvas bow out under the turned edge.
+	rings[1].y += 0.008
+	rings[2].y += 0.010
+	rings[3].y += 0.010
+	rings[4].y += 0.009
 	var bone_blend := [0.76, 0.69, 0.44, 0.20, 0.17, 0.09, 0.08]
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var color := Color("#6c5748")
+	# Worn canvas has a lighter turned edge, not a glossy pouch.
+	var color := Color("#79614d")
 	var faces := [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1),
 		Vector2i(0, 0), Vector2i(1, 1), Vector2i(1, 0)]
+	# Each ordered ring/column sample recurs in neighboring triangles.
+	# Reuse its exact point, pigment and UV; keep emission order and weld.
+	var points := PackedVector3Array()
+	var tones := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var weights: Array[PackedFloat32Array] = []
+	for layer in rings.size():
+		weights.append(PackedFloat32Array([1.0 - bone_blend[layer] - 0.0, bone_blend[layer], 0.0, 0.0]))
+		for column in 11:
+			var angle := TAU * float(column) / 10.0
+			var rim: float = 0.055 if layer == 4 else 0.0
+			var lift := 0.05 * maxf(-sin(angle), 0.0)
+			var tone := color.lightened(rim + lift)
+			var face := maxf(-sin(angle), 0.0)
+			var flap: float = [0.0, 0.0, 0.0, 0.02, 1.0, 0.98, 0.64][layer]
+			# Baked folded canvas: an umber gusset on the two side walls,
+			# a light turned edge on the flap, and a soft shadow below it.
+			var gusset := pow(absf(cos(angle)), 2.0) * (0.85 - 0.55 * flap)
+			tone = tone.lerp(Color("#4f4438"), gusset * 0.69)
+			var turned := Color("#d0b192") if layer == 4 else Color("#b59675")
+			tone = tone.lerp(turned, flap * face)
+			# A central settling fold breaks up the flat flap. The
+			# original bright rolled edge and side gussets stay intact.
+			if flap_crease and layer == 5 and face > 0.55:
+				var crease := smoothstep(0.55, 0.95, face)
+				tone = tone.lerp(Color("#715943"), 0.46 * crease)
+			tones.append(tone.darkened(0.21 if layer in [0, 3] else 0.0))
+			points.append(_satchel_point(rings[layer], angle, layer))
+			if clasp_uv:
+				uvs.append(Vector2(float(column)/10.0,1.0-inverse_lerp(0.914,1.088,rings[layer].x)))
+	surface.set_bones(PackedInt32Array([0, 1, 0, 0]))
 	for row in rings.size() - 1:
 		for side in 10:
 			for corner: Vector2i in faces:
 				var layer := row + corner.x
-				var angle := TAU * float(side + corner.y) / 10.0
-				var rim: float = 0.055 if layer == 4 else 0.0
-				var lift := 0.05 * maxf(-sin(angle), 0.0)
-				var tone := color.lightened(rim + lift)
-				surface.set_color(tone.darkened(0.16 if layer in [0, 3] else 0.0))
-				_limb_weights(surface, bone_blend[layer])
-				surface.add_vertex(_satchel_point(rings[layer], angle))
+				var sample := layer * 11 + side + corner.y
+				surface.set_color(tones[sample])
+				if clasp_uv:
+					surface.set_uv(uvs[sample])
+				surface.set_weights(weights[layer])
+				surface.add_vertex(points[sample])
 	for row in [0, rings.size() - 1]:
 		var ring := rings[row]
 		for side in 10:
@@ -1068,24 +1537,30 @@ func _commuter_satchel() -> void:
 			if row == 0:
 				angles.reverse()
 			surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
-			_limb_weights(surface, bone_blend[row])
+			if clasp_uv:
+				surface.set_uv(Vector2(0.25,0.0))
+			surface.set_weights(weights[row])
 			surface.add_vertex(Vector3(0.066 - 0.32 * ring.w, ring.x, -0.081 + 0.948 * ring.w))
 			for corner in angles:
 				surface.set_color(color.darkened(0.18) if row == 0 else color.lightened(0.04))
-				_limb_weights(surface, bone_blend[row])
-				surface.add_vertex(_satchel_point(ring, TAU * corner / 10.0))
+				if clasp_uv:
+					surface.set_uv(Vector2(0.25,0.0))
+				surface.set_weights(weights[row])
+				surface.add_vertex(points[row * 11 + int(corner)])
 	surface.generate_normals()
-	var canvas := _material(Color.WHITE)
-	canvas.vertex_color_use_as_albedo = true
-	canvas.vertex_color_is_srgb = true
-	var bag := _finish_form(surface, _body, Vector3.ZERO, canvas)
-	_attach_cloth(bag, _waist_rig, "StreetSatchel", AABB(Vector3(-0.03, 0.84, -0.22), Vector3(0.25, 0.31, 0.18)))
+	surface.index()
+	return surface.commit_to_arrays()
 
 
-func _satchel_point(ring: Vector4, theta: float) -> Vector3:
+func _satchel_point(ring: Vector4, theta: float, row: int) -> Vector3:
 	var c := cos(theta)
 	var s := sin(theta)
+	# The inboard canvas gusset carries the load. Keep the original folded
+	# edge, back wall, and the top where the cross-body strap takes weight.
+	var swell: float = [0.017, 0.043, 0.058, 0.056, 0.048, 0.025, 0.0][row]
+	var front_bias := smoothstep(-0.18, 0.38, -s)
 	var across := signf(c) * pow(absf(c), 0.63) * ring.y * 0.90
+	across -= swell * maxf(0.0, -c) * front_bias
 	var outward := signf(s) * pow(absf(s), 0.80) * ring.z + ring.w
 	return Vector3(0.066 + across * 0.948 - outward * 0.32, ring.x,
 		-0.081 + across * 0.32 + outward * 0.948)
@@ -1123,27 +1598,48 @@ func stride(phase: float, amount: float, leg_swing: float) -> void:
 
 # Cycle phase, route cycle count and nominal local cycle length. A
 # route ends in the same double-support phase in which it starts.
+var _gait_cached_length := NAN
+var _gait_cached_scale := NAN
+var _gait_cached_variant := -1
+var _gait_nominal := 0.0
+var _gait_route_metres := 0.0
+var _gait_cycles := 0.0
+var _gait_middle := 0.0
+var _gait_start_metres := 0.0
+var _gait_short := true
+
+
 func route_gait(distance: float, route_length: float) -> Vector3:
-	var nominal := 0.90 + float(variant % 5) * 0.025
-	if route_length > 0.0:
-		nominal = ROUTE_WALK_CYCLE_METRES[variant % ROUTE_WALK_CYCLE_METRES.size()]
-	var travel := distance / scale.x
-	var route_metres := route_length / scale.x
-	if route_metres <= nominal * 3.0:
-		return Vector3(travel / nominal, 0.0, nominal)
-	var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
-	var cycles := roundf(route_metres / nominal + 2.0 * end_discount)
-	var middle := route_metres / (cycles - 2.0 * end_discount)
-	var start_metres := ROUTE_SHORT_CYCLES * middle * ROUTE_END_RATIO
-	var cycle := (travel - start_metres) / middle + ROUTE_SHORT_CYCLES
-	if travel < start_metres:
-		cycle = _route_end_cycle(maxf(0.0, travel) / middle)
-	elif travel > route_metres - start_metres:
-		cycle = cycles - _route_end_cycle(maxf(0.0, route_metres - travel) / middle)
-	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, cycles, middle)
+	var scale_x := scale.x
+	var travel := distance / scale_x
+	# Route length, stature and variant stay fixed during ordinary
+	# walking and the yield look-ahead. Cache only their exact scalar
+	# terms, never the changing phase or a rounded Vector3.
+	if _gait_cached_length != route_length or _gait_cached_scale != scale_x or _gait_cached_variant != variant:
+		_gait_cached_length = route_length
+		_gait_cached_scale = scale_x
+		_gait_cached_variant = variant
+		_gait_nominal = 0.90 + float(variant % 5) * 0.025
+		if route_length > 0.0:
+			_gait_nominal = ROUTE_WALK_CYCLE_METRES[variant % ROUTE_WALK_CYCLE_METRES.size()]
+		_gait_route_metres = route_length / scale_x
+		_gait_short = _gait_route_metres <= _gait_nominal * 3.0
+		if not _gait_short:
+			var end_discount := ROUTE_SHORT_CYCLES * (1.0 - ROUTE_END_RATIO)
+			_gait_cycles = roundf(_gait_route_metres / _gait_nominal + 2.0 * end_discount)
+			_gait_middle = _gait_route_metres / (_gait_cycles - 2.0 * end_discount)
+			_gait_start_metres = ROUTE_SHORT_CYCLES * _gait_middle * ROUTE_END_RATIO
+	if _gait_short:
+		return Vector3(travel / _gait_nominal, 0.0, _gait_nominal)
+	var cycle := (travel - _gait_start_metres) / _gait_middle + ROUTE_SHORT_CYCLES
+	if travel < _gait_start_metres:
+		cycle = _route_end_cycle(maxf(0.0, travel) / _gait_middle)
+	elif travel > _gait_route_metres - _gait_start_metres:
+		cycle = _gait_cycles - _route_end_cycle(maxf(0.0, _gait_route_metres - travel) / _gait_middle)
+	return Vector3(cycle + ROUTE_ENDPOINT_PHASE, _gait_cycles, _gait_middle)
 
 
-func walk(distance: float, amount: float, route_length := 0.0) -> void:
+func walk(distance: float, amount: float, route_length := 0.0, strap_pause := 0.0, display_arms := -1.0, display_rise := -1.0) -> void:
 	# Two footfalls per cycle. During stance, the foot moves back in local
 	# coordinates by exactly the distance the person moves forward in world space.
 	var stride_length := 0.90 + float(variant % 5) * 0.025
@@ -1152,7 +1648,7 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	if _hair_tail != null:
 		_tail_step = Vector2(-0.072 * (1.0 + cos(2.0 * TAU * cycle)), 0.17 * sin(TAU * cycle)) * amount
 	# Counter-swing peaks at a footfall, not as the weight passes over the shoe.
-	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true)
+	_swing_upper_body(TAU * (cycle + 0.5 - STANCE_FRACTION * 0.5), amount, true, true, display_arms)
 	# As the weight passes over each shoe, let the chest follow it across
 	# the waist. The shoulders counter-twist between those loaded moments.
 	# Tilt about the waist rather than sliding the pelvis or the feet.
@@ -1160,7 +1656,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	var transfer := cos(TAU * (cycle - STANCE_FRACTION * 0.5))
 	_body.rotation.z = (0.008 + 0.047 * carriage * transfer) * amount
 	_body.rotation.y *= 1.42
-	var dip := (0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))) * amount
+	var dip_per_weight := 0.060 - 0.009 * cos(TAU * (2.0 * cycle - STANCE_FRACTION))
+	var dip := dip_per_weight * amount
 	if not surveyor and outfit_id == "quilted vest" and route.y > 0.0:
 		# Rise over one loaded leg rather than staying in the same crouch.
 		# Keep both the two-foot transfer and the route-end pose untouched.
@@ -1170,8 +1667,13 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 		var full_stride := smoothstep(0.65, 1.30, from_endpoint) * smoothstep(0.70, 0.99, amount)
 		dip -= 0.026 * over_one_shoe * full_stride
 	var waist := Vector3.UP * HIP_HEIGHT
-	_body.position = Vector3.DOWN * dip + waist - _body.basis * waist
+	# The chest rises with the release instead of snapping above the pelvis.
+	# Keep the original leg drop; the waist skin stays anchored to it below.
+	var visible_dip := dip if display_rise < 0.0 else dip_per_weight * display_rise
+	_body.position = Vector3.DOWN * visible_dip + waist - _body.basis * waist
 	_leg_rig.position.y = -dip
+	if not surveyor and (variant == 0 or variant == 1 or variant == 3 or variant == 4):
+		_leg_rig.position.z = 0.0
 	# Counterpose the hips at footfall, then solve each leg back onto its
 	# original shoe target so load transfer cannot yaw or drag the soles.
 	var hip_turn: float = WALK_HIP_TURN[variant % WALK_HIP_TURN.size()]
@@ -1188,7 +1690,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 	if not surveyor and variant % Wardrobe.LOOKS.size() == 1:
 		# Keep the strap hand near the chest while the other arm swings.
 		# Aim in chest space so the grip follows the torso, not the camera.
-		var grip_weight := smoothstep(0.38, 0.91, amount)
+		var walk_grip := smoothstep(0.38, 0.91, amount)
+		var grip_weight := lerpf(walk_grip, maxf(walk_grip, 0.92), strap_pause)
 		if grip_weight > 0.001:
 			var palm := _body.to_local(wheel_palm_position(0))
 			var target := palm.lerp(COMMUTER_STRAP_REACH, grip_weight)
@@ -1198,7 +1701,8 @@ func walk(distance: float, amount: float, route_length := 0.0) -> void:
 			# into the full strap grip; no extra pose is carried over.
 			var rig := _arm_rigs[0]
 			var swing_elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
-			_reach_arm(0, _body.to_global(target), swing_elbow, smoothstep(0.38, 0.71, amount))
+			var elbow_room := maxf(smoothstep(0.38, 0.71, amount), strap_pause * 0.79)
+			_reach_arm(0, _body.to_global(target), swing_elbow, elbow_room)
 			_arms_reaching = true
 
 
@@ -1236,7 +1740,24 @@ func _route_stance_anchor(touch: float, cycles: float, middle: float) -> float:
 func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float) -> bool:
 	var left := _route_shoe_target(0, cycle, travel, cycles, middle)
 	var right := _route_shoe_target(1, cycle, travel, cycles, middle)
+	if not surveyor and (variant == 0 or variant == 1 or variant == 3 or variant == 4):
+		var shift := _route_endpoint_shift(left, right, cycle, cycles)
+		if not is_zero_approx(shift):
+			# Balance between the existing targets before the short turnaround
+			# steps run out of leg reach. Neither target follows the pelvis.
+			_leg_rig.position.z = shift
+			var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+			if drop <= 0.09:
+				_leg_rig.position.y -= drop
+				if hold_jog_shoe(0, left) and hold_jog_shoe(1, right):
+					_body.position += Vector3(0.0, -drop, shift * 0.38)
+					return true
+				_leg_rig.position.y += drop
+			# Unusual routes can still use the unchanged solver and fallback.
+			_leg_rig.position.z = 0.0
 	var extra_drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
+	if not surveyor and variant == 2:
+		extra_drop = _dock_endpoint_support(extra_drop, cycle, cycles)
 	if extra_drop > 0.09:
 		return false
 	_body.position.y -= extra_drop
@@ -1244,15 +1765,59 @@ func _route_walk_shoes(cycle: float, travel: float, cycles: float, middle: float
 	return hold_jog_shoe(0, left) and hold_jog_shoe(1, right)
 
 
+func _route_endpoint_shift(left: Transform3D, right: Transform3D, cycle: float, cycles: float) -> float:
+	var edge := minf(cycle - ROUTE_ENDPOINT_PHASE, cycles + ROUTE_ENDPOINT_PHASE - cycle)
+	var weight := smoothstep(0.17, 0.41, edge) * (1.0 - smoothstep(0.70, 1.02, edge))
+	if weight <= 0.0:
+		return 0.0
+	var left_z := to_local(left.origin).z - _hips[0].position.z
+	var right_z := to_local(right.origin).z - _hips[1].position.z
+	# Smoothly limit fore-aft pelvis sway to 100 mm in the unscaled rig.
+	return 0.10 * tanh((left_z + right_z) / 0.20) * weight
+
+
+func _dock_endpoint_support(required: float, cycle: float, cycles: float) -> float:
+	# Let the dock worker settle before the short turnaround step demands
+	# its full reach. Keep the original sole targets and never use less
+	# drop than the leg solver needs at this phase.
+	var route_phase := cycle - ROUTE_ENDPOINT_PHASE
+	var edge := minf(route_phase, cycles - route_phase)
+	var authored := 0.055 * smoothstep(0.22, 0.49, edge) * (1.0 - smoothstep(0.57, 0.84, edge))
+	var softness := 0.022 * smoothstep(0.0, 0.02, authored)
+	if softness <= 0.00001 or required >= 0.09:
+		return required
+	var blend := maxf(0.0, softness - absf(required - authored))
+	return minf(0.09, maxf(required, authored) + blend * blend / (4.0 * softness))
+
+
+# An exact touchdown persists across many gait frames. Keep only the
+# two anchor distances for each shoe; changing route length or phase
+# invalidates the corresponding scalar input, not the animated pose.
+var _route_anchor_cycles := NAN
+var _route_anchor_middle := NAN
+var _route_anchor_touch: Array[float] = [NAN, NAN]
+var _route_anchor_start: Array[float] = [0.0, 0.0]
+var _route_anchor_end: Array[float] = [0.0, 0.0]
+
+
 func _route_shoe_target(side: int, cycle: float, travel: float, cycles: float, middle: float) -> Transform3D:
 	var phase := fposmod(cycle + 0.5 * side, 1.0)
 	var touchdown := cycle - phase - ROUTE_ENDPOINT_PHASE
-	var step_start := _route_stance_anchor(touchdown, cycles, middle)
+	if cycles != _route_anchor_cycles or middle != _route_anchor_middle:
+		_route_anchor_cycles = cycles
+		_route_anchor_middle = middle
+		_route_anchor_touch[0] = NAN
+		_route_anchor_touch[1] = NAN
+	if touchdown != _route_anchor_touch[side]:
+		_route_anchor_touch[side] = touchdown
+		_route_anchor_start[side] = _route_stance_anchor(touchdown, cycles, middle)
+		_route_anchor_end[side] = _route_stance_anchor(touchdown + 1.0, cycles, middle)
+	var step_start := _route_anchor_start[side]
 	var track := step_start
 	var lift := 0.0
 	var roll := 0.0
 	if phase > STANCE_FRACTION:
-		var step_end := _route_stance_anchor(touchdown + 1.0, cycles, middle)
+		var step_end := _route_anchor_end[side]
 		var swing := inverse_lerp(STANCE_FRACTION, 1.0, phase)
 		track = lerpf(step_start, step_end, smoothstep(0.0, 1.0, swing))
 		var length_ratio := minf(absf(step_end - step_start) / middle, 1.0)
@@ -1425,7 +1990,7 @@ func lift_boarding_boot(side: int, pose: Transform3D) -> bool:
 
 
 func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
-		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0) -> void:
+		roll := 0.0, capture_glance := 0.0, reverse_glance := 0.0, fit_legs := true) -> void:
 	# Every seated limb is posed again below. Only the neutral torso
 	# setup and pelvis transform are needed before that final pose.
 	_tail_step = Vector2.ZERO
@@ -1442,19 +2007,20 @@ func seated_at_wheel(steer: float, left_grip: Vector3, right_grip: Vector3,
 	var neutral_seat := _body.basis * seat
 	# Leave the reaching arm enough room at full left steering lock.
 	var reverse_twist := 1.0 - 0.58 * smoothstep(0.14, 0.87, maxf(steer_amount, 0.0))
-	_body.rotation.y = -0.13 * reverse_glance * reverse_twist
-	_body.rotation.z = roll
+	_body.rotation = Vector3(_body.rotation.x, -0.13 * reverse_glance * reverse_twist, roll)
 	_body.position = neutral_seat - _body.basis * seat
 	_fit_waist()
-	_head_pivot.rotation.y = lerpf(steer_amount * 0.12, -0.80, reverse_glance)
-	_head_pivot.rotation.x = 0.04 - 0.16 * capture_glance + 0.035 * reverse_glance
-	_head_pivot.rotation.z = -0.34 * roll
+	_head_pivot.rotation = Vector3(0.04 - 0.16 * capture_glance + 0.035 * reverse_glance,
+		lerpf(steer_amount * 0.12, -0.80, reverse_glance), -0.34 * roll)
 	_fit_neck()
 	for side in 2:
-		_hips[side].rotation.x = 1.42
-		_bend_knee(side, -1.38)
-		_ankles[side].rotation.x = -0.04
-		_fit_ankle(side)
+		# A built-in driver never leaves the seat; its hips, knees and
+		# ankles keep this local pose while torso, hands and head move.
+		if fit_legs:
+			_hips[side].rotation.x = 1.42
+			_bend_knee(side, -1.38)
+			_ankles[side].rotation.x = -0.04
+			_fit_ankle(side)
 		_reach_arm(side, left_grip if side == 0 else right_grip)
 	_arms_reaching = true
 
@@ -1506,6 +2072,10 @@ func jog(distance: float, amount: float, turn_dip := 0.0, cut_arms := -1.0) -> v
 	var spine := Vector3(0, 0.95, 0)
 	var before := _body.basis * spine
 	_body.rotation.x = -0.11 * amount
+	if surveyor:
+		# Positive roll takes the chest over the left shoe in mid-support;
+		# the next half-cycle mirrors it. Keep the same waist pivot and feet.
+		_body.rotation.z -= cos(arm_phase - 0.50) * 0.058 * smoothstep(0.42, 0.96, amount)
 	_body.position += before - _body.basis * spine
 	_fit_waist()
 	var edge := JOG_CYCLE_METRES * JOG_STANCE * 0.5
@@ -1533,8 +2103,23 @@ func jog(distance: float, amount: float, turn_dip := 0.0, cut_arms := -1.0) -> v
 		_bend_elbow(side, lerpf(0.10, 0.46 + 0.24 * elbow, visible_arms))
 
 
-# After the contact solver, only the airborne trailing shoe gets the earlier
-# tuck. The smooth phase warp preserves toe-off and rejoins the original apex.
+# Rotate the upper body about the original waist anchor. The draw pose
+# does not move the stitched pelvis rig, ankle targets or player camera.
+func display_jog_stop_load(weight: float, braking_axis: Vector3) -> void:
+	if not surveyor or weight <= 0.0:
+		return
+	var anchor := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * anchor
+	var pitch := 0.102 * weight
+	var local_axis := global_basis.inverse() * braking_axis
+	_body.basis = _body.basis.rotated(local_axis.normalized(), -pitch)
+	_body.position += before - _body.basis * anchor
+	_head_pivot.rotation.x += 0.61 * pitch
+	_fit_waist()
+	_fit_neck()
+
+
+# Give only the airborne shoe an earlier tuck, with the same toe-off and apex.
 func show_jog_heel(cycle: float, stance: float, amount: float) -> void:
 	if not surveyor or amount <= 0.001:
 		return
@@ -1586,16 +2171,28 @@ func show_jog_heel_lift(side: int, lift: float) -> void:
 # Clear the display pose before another animation takes over the cloth.
 # A purely rendered ankle/cloth correction after the final contact solve.
 # The physical ankle, leg pivots and plant cache stay at the nominal pose.
+var _cut_saved_shoe: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
+
+
 func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	var ankle := _ankles[side]
 	var target := ankle.global_transform
 	target.origin = to_global(target_local)
+	return _show_cut_display_pose(side, target, false)
+
+
+func show_cut_releasing_shoe(side: int, pose: Transform3D, lateral_limit := 0.35) -> bool:
+	return _show_cut_display_pose(side, pose, true, lateral_limit)
+
+
+func _show_cut_display_pose(side: int, target: Transform3D, orient_shoe: bool, lateral_limit := 0.35) -> bool:
+	var ankle := _ankles[side]
 	var off := _leg_rig.to_local(target.origin) - _hips[side].position
 	var reach := off.length()
 	if reach > THIGH + SHIN - 0.002 or off.y >= 0.0:
 		return false
 	var lateral := atan2(off.x, -off.y)
-	if absf(lateral) > 0.35:
+	if absf(lateral) > lateral_limit:
 		return false
 	var down := Vector2(off.x, off.y).length()
 	var bend := acos(clampf((reach * reach - THIGH * THIGH - SHIN * SHIN) /
@@ -1605,6 +2202,7 @@ func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	var knee_world := _leg_rig.global_basis * hip * Basis(Vector3.RIGHT, -bend)
 	var rig := _trouser_rigs[side]
 	_cut_display[side] = true
+	_cut_saved_shoe[side] = _shoes[side].transform
 	_cut_saved_leg[side] = rig.get_bone_pose(0)
 	_cut_saved_pants[side] = rig.get_bone_pose_rotation(1)
 	_cut_saved_cuff[side] = rig.get_bone_pose_rotation(2)
@@ -1612,7 +2210,10 @@ func show_cut_air_shoe(side: int, target_local: Vector3) -> bool:
 	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, -bend))
 	rig.set_bone_pose_rotation(2, (knee_world.orthonormalized().inverse() *
 		target.basis.orthonormalized()).get_rotation_quaternion())
-	_shoes[side].position = ankle.to_local(target.origin)
+	if orient_shoe:
+		_shoes[side].global_transform = target
+	else:
+		_shoes[side].position = ankle.to_local(target.origin)
 	return true
 
 
@@ -1624,7 +2225,7 @@ func clear_cut_air_shoes() -> void:
 		rig.set_bone_pose(0, _cut_saved_leg[side])
 		rig.set_bone_pose_rotation(1, _cut_saved_pants[side])
 		rig.set_bone_pose_rotation(2, _cut_saved_cuff[side])
-		_shoes[side].position = Vector3.ZERO
+		_shoes[side].transform = _cut_saved_shoe[side]
 		_cut_display[side] = false
 
 
@@ -1652,13 +2253,26 @@ func _place_foot(side: int, back: float, height: float, roll: float) -> void:
 	_fit_ankle(side)
 
 
-func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float) -> void:
+# Upper envelope of the reach constraints. A plain max switches slope
+# when the other leg starts limiting reach. The short blend rounds that
+# corner without ever asking either leg to reach farther.
+func _turn_drop_max(a: float, b: float, width: float) -> float:
+	var larger := maxf(a, b)
+	if width <= 0.0 or is_inf(larger):
+		return larger
+	var overlap := maxf(0.0, width - absf(a - b))
+	return larger + overlap * overlap / (4.0 * width)
+
+
+func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: int, load: float,
+		curved := false) -> void:
 	_tail_step = Vector2.ZERO
 	var turn_weight := sin(PI * phase)
 	_swing_upper_body(0.0, 0.0)
 	_leg_rig.transform = Transform3D.IDENTITY
-	var drop := maxf(jog_support_drop(0, left), jog_support_drop(1, right))
-	drop = maxf(drop, 0.026 * turn_weight)
+	var width := 0.030 * turn_weight * turn_weight if curved else 0.0
+	var drop := _turn_drop_max(jog_support_drop(0, left), jog_support_drop(1, right), width)
+	drop = _turn_drop_max(drop, 0.026 * turn_weight, width)
 	_leg_rig.position.y = -drop
 	_body.position.y = -drop
 	# Bring the chest over the planted shoe and let the other arm trail.
@@ -1675,10 +2289,59 @@ func turn_steps(phase: float, left: Transform3D, right: Transform3D, support: in
 	for side in 2:
 		var planted := side == support
 		_shoulders[side].rotation.x = (-0.19 if planted else 0.15) * load
+		if not surveyor and outfit_id == "dock worker" and not planted:
+			# Open the unloaded arm for balance at mid-pivot, then return
+			# it before the next sole takes the weight.
+			var balance := turn_weight * turn_weight * load
+			_shoulders[side].rotation.z += (-0.17 if side == 0 else 0.17) * balance
+			_shoulders[side].rotation.y += (-0.37 if side == 0 else 0.37) * balance
 		_bend_elbow(side, elbow_rest + (0.27 if planted else 0.085) * load)
 	_fit_waist()
 	hold_jog_shoe(0, left)
 	hold_jog_shoe(1, right)
+
+
+# Momentary upper-body anticipation on an ordinary turnaround. The
+# two-foot handover, local gaze, route frame and support solver stay fixed.
+func display_quilted_turn_lead(phase: float, direction: float) -> void:
+	if phase <= 0.0 or phase >= 1.0 or is_zero_approx(direction):
+		return
+	var lead := 0.23 * sin(TAU * phase) * sin(PI * phase) * direction
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	_body.rotation.y += lead
+	_body.position += before - _body.basis * waist
+	_fit_waist()
+
+
+# The dock worker's shoulders trail the initial step then catch up.
+# Counter the chest rotation at the neck to keep the chosen gaze; the
+# route, pelvis, soles and optional visitor acknowledgment stay put.
+func display_dock_turn_weight(phase: float, direction: float, gaze: float) -> void:
+	var roll_in := -0.25 * sin(TAU * phase) * sin(PI * phase) * direction
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	_body.rotation.y += roll_in
+	_body.position += before - _body.basis * waist
+	_head_pivot.rotation.y = gaze - applied_glance_chest - roll_in
+	_fit_waist()
+	_fit_neck()
+
+
+# The older work-jacket resident briefly catches the turn with a bent
+# right elbow instead of swinging a straight sleeve around the shoulders.
+# The walking rig resets that shoulder's yaw and roll on each fresh sample.
+func display_work_jacket_turn_release(phase: float, direction: float, freedom: float) -> void:
+	var ease := smoothstep(0.12, 0.38, phase) * (1.0 - smoothstep(0.62, 0.92, phase)) * freedom
+	if ease <= 0.0001:
+		return
+	var side := 1
+	var shoulder: Node3D = _shoulders[side]
+	var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+	shoulder.rotation.x -= 0.11 * ease
+	shoulder.rotation.y += 0.18 * ease * direction
+	shoulder.rotation.z = lerpf(shoulder.rotation.z, 0.07, ease)
+	_bend_elbow(side, elbow + 0.44 * ease)
 
 
 func jog_support_drop(side: int, pose: Transform3D) -> float:
@@ -1708,17 +2371,18 @@ func hold_jog_shoe(side: int, pose: Transform3D) -> bool:
 	return true
 
 
-func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms := true) -> void:
+func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms := true, display_arms := -1.0) -> void:
 	var step_offset := 0.0 if surveyor else float(variant % 3 - 1) * 0.035
 	var profile := Vector4(0.0, 1.0, 1.0, 1.0)
 	var elbow_bias := Vector2.ZERO
 	if walking and not surveyor:
 		profile = WALK_STYLES[variant % WALK_STYLES.size()]
 		elbow_bias = WALK_ELBOW_BIAS[variant % WALK_ELBOW_BIAS.size()]
-	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(sin(phase))) * amount, 0.0)
-	_body.rotation.x = -profile.x * amount
-	_body.rotation.y = -sin(phase) * 0.044 * profile.y * amount
-	_body.rotation.z = (0.012 + step_offset + sin(phase) * 0.024) * amount
+	# Exact same final Euler angles; apply once before fitting the sleeves.
+	var phase_sine := sin(phase)
+	_body.position = Vector3(0.0, (0.005 + 0.018 * absf(phase_sine)) * amount, 0.0)
+	_body.rotation = Vector3(-profile.x * amount, -phase_sine * 0.044 * profile.y * amount,
+		(0.012 + step_offset + phase_sine * 0.024) * amount)
 	if not swing_arms:
 		return
 	# Reaching for the wheel writes the full shoulder basis. Restore the
@@ -1727,40 +2391,74 @@ func _swing_upper_body(phase: float, amount: float, walking := false, swing_arms
 		for side in 2:
 			_shoulders[side].transform = _shoulder_rest[side]
 		_arms_reaching = false
+	var visible_strength := display_arms if display_arms >= 0.0 and walking and surveyor else amount
 	for side in 2:
 		var step := sin(phase + PI * side)
 		var arm_gain := profile.z if side == 0 else profile.w
-		_shoulders[side].rotation.x = -step * (0.28 + step_offset) * amount * arm_gain
-		if not surveyor and outfit_id == "work jacket" and side == 1:
-			var home := _shoulder_rest[side].basis.orthonormalized().get_euler()
-			_shoulders[side].rotation.y = home.y
-			_shoulders[side].rotation.z = home.z
+		var shoulder_angles := _shoulders[side].rotation
+		shoulder_angles.x = -step * (0.28 + step_offset) * visible_strength * arm_gain
+		if not surveyor and ((outfit_id == "work jacket" and side == 1) or
+				(outfit_id == "quilted vest" and side == 0)):
+			# These waiting poses turn the shoulder outside the swing plane.
+			# Remove the last frame’s turn before applying the next overlay.
+			var home := _shoulder_home_angles[side]
+			shoulder_angles.y = home.y
+			shoulder_angles.z = home.z
+		if walking and not surveyor and outfit_id == "work jacket" and side == 1:
+			# The coat settles as the trailing elbow falls closer to the
+			# hip, then opens again as the hand returns. This is carriage,
+			# not a change to the gait, stride length or stance.
+			var home := _shoulder_home_angles[side]
+			var trail := smoothstep(0.02, 0.89, step) * smoothstep(0.44, 0.94, amount)
+			shoulder_angles.z = home.z - 0.073 * trail
+			shoulder_angles.y = home.y + 0.062 * trail
+		if not surveyor and outfit_id == "track jacket":
+			# Let the forward hand follow a shallow outward arc rather
+			# than swinging in one vertical plane. Ease in after it
+			# passes the hip so the trailing sleeve and rest pose stay put.
+			var home := _shoulder_home_angles[side]
+			var forward_swing := smoothstep(0.12, 0.82, -step) * smoothstep(0.48, 0.94, amount) if walking else 0.0
+			shoulder_angles.z = home.z + (-0.057 if side == 0 else 0.057) * forward_swing
 		if not surveyor and variant % WALK_STYLES.size() == 2:
 			# The dock worker's broad arm swing passes outside the hip
 			# on its way forward, then eases back toward the body.
 			var outside := 0.081 * smoothstep(0.06, 0.82, -step) * amount if walking else 0.0
-			var home_roll := _shoulder_rest[side].basis.orthonormalized().get_euler().z
-			_shoulders[side].rotation.z = home_roll + (-outside if side == 0 else outside)
+			var home := _shoulder_home_angles[side]
+			# Start each sample at the authored yaw, including both handovers.
+			shoulder_angles.y = home.y
+			shoulder_angles.z = home.z + (-outside if side == 0 else outside)
 		var flex := maxf(0.0, -step)
+		if walking and surveyor:
+			# A free elbow continues forward just after its shoulder
+			# reverses, then eases open without changing the shoulder arc.
+			flex = smoothstep(0.02, 0.94, -sin(phase + PI * side - 0.42)) * 1.29
 		if walking and not surveyor:
 			var style := variant % WALK_STYLES.size()
+			if style == 0:
+				# The work-jacket resident lets the forearm follow the
+				# shoulder through the reversal instead of snapping straight.
+				# Fade from the existing stop pose with the walking blend.
+				var lag := 0.35 if side == 0 else 0.53
+				var relaxed := 1.30 * smoothstep(-0.20, 0.91, -sin(phase + PI * side - lag))
+				flex = lerpf(flex, relaxed, smoothstep(0.40, 0.90, amount))
 			if style == 2 or style == 3:
 				# The hand follows the shoulder rather than hinging at
 				# exactly the same instant. Ease through the straight arm.
 				var delay := 0.29 if style == 2 else 0.20
 				flex = smoothstep(0.0, 1.0, -sin(phase + PI * side - delay))
-		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * amount)
+		_shoulders[side].rotation = shoulder_angles
+		_bend_elbow(side, 0.10 + step_offset + (flex * 0.17 * arm_gain + elbow_bias[side]) * visible_strength)
 
 
 # Apply over a freshly sampled gait pose. The pelvis and legs don't move
 # with this overlay, so a stationary character's soles stay on the ground.
-func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
+func rest(seconds: float, strength: float, pitch_overlay := 0.0, roll_overlay := 0.0) -> void:
 	var weight := smoothstep(0.0, 1.0, strength)
 	var offset := float(face_id) * 1.17
 	var shift := sin(seconds * TAU / (6.4 + float(face_id % 3) * 0.55) + 0.64 + offset)
 	var breath := sin(seconds * TAU / 3.7 + offset * 0.5)
 	_head_pivot.rotation.x = (0.012 * breath + pitch_overlay) * weight
-	_head_pivot.rotation.z = 0.014 * shift * weight
+	_head_pivot.rotation.z = (0.014 * shift + roll_overlay) * weight
 	_fit_neck()
 	if weight <= 0.0001:
 		return
@@ -1774,12 +2472,60 @@ func rest(seconds: float, strength: float, pitch_overlay := 0.0) -> void:
 	for side in 2:
 		var opposite := -1.0 if side == 0 else 1.0
 		_shoulders[side].rotation.x += (0.018 * breath + 0.038 * shift * opposite) * weight
-		_fit_shoulder(side)
+		if surveyor and side == 1:
+			# Let the unloaded wrist settle naturally rather than mirroring
+			# the other hand. Leave the legs, head, and gait arc untouched.
+			_shoulders[side].rotation.x -= 0.065 * weight
+			var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+			_bend_elbow(side, elbow + (0.19 + 0.027 * breath) * weight)
+		else:
+			_fit_shoulder(side)
+
+
+# The player calls this only in the settled field idle, after recovery.
+# Keep the physical stance and fitted waist fixed; move the chest and
+# let the head compensate for the small change in carriage.
+func show_surveyor_settled_lean(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	var pivot := Vector3(0.0, 0.95, 0.0)
+	var before := _body.basis * pivot
+	var lean := 0.082 * weight
+	_body.rotation.z += lean
+	_body.position += before - _body.basis * pivot
+	_head_pivot.rotation.z -= 0.80 * lean
+	_fit_waist()
+	_fit_neck()
+
+
+# A quiet one-sided release over the freshly sampled walking pose.
+# Do not change feet, hips, interaction targets or the right arm.
+func show_surveyor_easy_arm(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	clear_surveyor_easy_arm()
+	_easy_arm_displayed = true
+	_easy_arm_shoulder = _shoulders[0].rotation
+	_easy_arm_elbow = _arm_rigs[0].get_bone_pose_rotation(1)
+	_shoulders[0].rotation.z -= 0.065 * weight
+	# A slightly rearward upper arm balances elbow flex; the wrist
+	# stays beside the jacket instead of reaching out into space.
+	_shoulders[0].rotation.x -= 0.055 * weight
+	_bend_elbow(0, _easy_arm_elbow.get_euler().x + 0.30 * weight)
+
+
+func clear_surveyor_easy_arm() -> void:
+	if not _easy_arm_displayed:
+		return
+	_shoulders[0].rotation = _easy_arm_shoulder
+	_arm_rigs[0].set_bone_pose_rotation(1, _easy_arm_elbow)
+	_fit_shoulder(0)
+	_easy_arm_displayed = false
 
 
 # Late, reversible presentation of checking the hem of the survey vest.
 # The normal pose remains authoritative for feet, reaching and boarding.
-func show_field_vest_check(weight: float) -> void:
+func show_field_vest_check(weight: float, adjust_cap := false) -> void:
 	if not surveyor or weight <= 0.0001:
 		return
 	var shoulder := _shoulders[1]
@@ -1792,12 +2538,14 @@ func show_field_vest_check(weight: float) -> void:
 	_field_display_head = _head_pivot.rotation
 	# Keep the hand on the near side of the khaki canvas. No new prop and
 	# no reaching from the opposite shoulder across the body.
-	_reach_arm(1, _body.to_global(Vector3(0.108, 1.012, -0.148)))
+	var target := _head_pivot.to_global(Vector3(0.122, 0.125, -0.116)) if adjust_cap \
+		else _body.to_global(Vector3(0.108, 1.012, -0.148))
+	_reach_arm(1, target)
 	shoulder.transform = _field_display_shoulder.interpolate_with(shoulder.transform, weight)
 	rig.set_bone_pose_rotation(1, _field_display_elbow.slerp(rig.get_bone_pose_rotation(1), weight))
 	_fit_shoulder(1)
-	_head_pivot.rotation.x -= 0.15 * weight
-	_head_pivot.rotation.y -= 0.10 * weight
+	_head_pivot.rotation.x -= (0.035 if adjust_cap else 0.15) * weight
+	_head_pivot.rotation.y -= (0.025 if adjust_cap else 0.10) * weight
 	_fit_neck()
 
 
@@ -1813,17 +2561,39 @@ func clear_field_vest_check() -> void:
 	_field_display_active = false
 
 
+func level_relaxed_head(weight: float) -> void:
+	if not surveyor or weight <= 0.0001:
+		return
+	# Keep a little natural sway instead of locking the head to world up.
+	# The current head yaw and eye lead stay with the player's gaze.
+	_head_pivot.rotation.z -= _body.rotation.z * 0.67 * weight
+	_fit_neck()
+
+
 func balance_walking_head(amount: float) -> void:
-	# Let the coat and dock residents look ahead even while their chests
-	# move over alternate feet. Do not alter yaw, eyes or the idle nod.
+	# Keep walking gaze readable over body sway. The commuter keeps
+	# looking ahead while one shoulder is carried into the strap.
+	# Do not alter yaw, eyes or the idle nod.
 	var style := variant % WALK_STYLES.size()
-	if surveyor or (style != 0 and style != 2):
+	if surveyor:
+		return
+	if style == 4:
+		# Let the quilted vest rise over the support step without rolling
+		# the head with the shoulders. Leave pitch, eyes and turn yaw alone.
+		var steady := smoothstep(0.57, 0.95, amount)
+		if steady > 0.0:
+			_head_pivot.rotation.z -= _body.rotation.z * 0.72 * steady
+			_fit_neck()
 		return
 	var weight := smoothstep(0.28, 0.92, amount)
 	if weight <= 0.0:
 		return
-	_head_pivot.rotation.x -= 0.42 * weight * _body.rotation.x
-	_head_pivot.rotation.z -= (0.69 if style == 0 else 0.58) * weight * _body.rotation.z
+	if style == 1:
+		_head_pivot.rotation.x -= 0.67 * weight * _body.rotation.x
+		_head_pivot.rotation.z -= 0.59 * weight * _body.rotation.z
+	else:
+		_head_pivot.rotation.x -= (0.61 if style == 3 else 0.42) * weight * _body.rotation.x
+		_head_pivot.rotation.z -= (0.69 if style == 0 else (0.72 if style == 3 else 0.58)) * weight * _body.rotation.z
 	_fit_neck()
 
 
@@ -1855,6 +2625,51 @@ func settle_wait(load: float, rear: float) -> void:
 		_shoulders[1].rotation.y += 0.50 * smoothstep(0.56, 0.97, load)
 		var elbow := _arm_rigs[1].get_bone_pose_rotation(1).get_euler().x
 		_bend_elbow(1, elbow + 0.91 * rest_weight)
+	elif not surveyor and outfit_id == "dock worker":
+		# A lower loose hand gathers under its own elbow during a pause;
+		# the other hand can still acknowledge the visitor independently.
+		var weight := smoothstep(0.22, 0.92, load)
+		if weight > 0.0001:
+			var palm := _body.to_local(wheel_palm_position(0))
+			var rig := _arm_rigs[0]
+			var elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+			var free_goal := palm + Vector3(-0.032, 0.031, -0.096) * weight
+			_reach_arm(0, _body.to_global(free_goal), elbow, 0.22 * weight)
+	elif not surveyor and outfit_id == "quilted vest":
+		# A relaxed hand on the outside of the waist. Set the elbow out
+		# before drawing the hand inward, and unwind in the opposite order.
+		var weight := smoothstep(0.24, 0.98, load)
+		var prior_shoulder := _shoulders[0].rotation
+		_shoulders[0].rotation = prior_shoulder + Vector3(-0.611 * weight,
+			-0.262 * smoothstep(0.40, 0.98, load), -0.349 * weight)
+		var elbow := _arm_rigs[0].get_bone_pose_rotation(1).get_euler().x
+		_bend_elbow(0, elbow + 1.309 * weight)
+	elif not surveyor and outfit_id == "track jacket":
+		# The runner gathers both arms loosely in front while planted.
+		# Let the free hip's arm lead the counterbalance, not both hands
+		# snapping to the same pose. The original soles and body stay put.
+		var weight := smoothstep(0.22, 0.97, load)
+		for side in 2:
+			var sign_side := -1.0 if side == 0 else 1.0
+			var leading := 1.0 if not is_equal_approx(sign_side, rear) else 0.0
+			_shoulders[side].rotation.x += lerpf(0.08, 0.15, leading) * weight
+			var elbow := _arm_rigs[side].get_bone_pose_rotation(1).get_euler().x
+			_bend_elbow(side, elbow + lerpf(0.25, 0.52, leading) * weight)
+
+
+# Bank the track jacket into a moving curb arc without turning the route
+# frame, pelvis, planted shoes or the eyes' authored look-ahead.
+func display_track_corner_bank(amount: float) -> void:
+	if surveyor or outfit_id != "track jacket" or absf(amount) < 0.0001:
+		return
+	var waist := Vector3.UP * HIP_HEIGHT
+	var before := _body.basis * waist
+	var roll := 0.16 * amount
+	_body.rotation.z += roll
+	_body.position += before - _body.basis * waist
+	_head_pivot.rotation.z -= 0.79 * roll
+	_fit_waist()
+	_fit_neck()
 
 
 func clear_curved_walk_arm() -> void:
@@ -1862,6 +2677,7 @@ func clear_curved_walk_arm() -> void:
 		return
 	var side := _curve_arm_side
 	_arm_rigs[side].set_bone_pose_rotation(0, _curve_arm_neutral)
+	_arm_rigs[side].set_bone_pose_rotation(1, _curve_elbow_neutral)
 	_curve_arm_side = -1
 
 
@@ -1871,10 +2687,47 @@ func show_curved_walk_arm(amount: float, outside: int) -> void:
 	_curve_arm_side = outside
 	var rig := _arm_rigs[outside]
 	_curve_arm_neutral = rig.get_bone_pose_rotation(0)
-	# Change the posed upper-arm bone, not the scene shoulder target or
-	# intended elbow bend. The separately fitted shoulder seam stays put.
-	var swing := Quaternion(Vector3.BACK, (-0.29 if outside == 0 else 0.29) * amount)
+	_curve_elbow_neutral = rig.get_bone_pose_rotation(1)
+	# Balance with a closer upper arm and a slightly flexed elbow.
+	# The separate fitted shoulder cap and planted gait stay in place.
+	var swing := Quaternion(Vector3.BACK, (-0.215 if outside == 0 else 0.215) * amount)
 	rig.set_bone_pose_rotation(0, swing * _curve_arm_neutral)
+	var bend := _curve_elbow_neutral.get_euler().x + 0.15 * amount
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, bend))
+
+
+# A brief chest-height signal from the commuter's free hand. The
+# crossbody hand, hips, feet and sight target keep their existing pose.
+func acknowledge_commuter_space(amount: float) -> void:
+	if surveyor or outfit_id != "crossbody commuter" or amount <= 0.04:
+		return
+	var lift := inverse_lerp(0.04, 1.0, amount)
+	var ease := lerpf(lift, smoothstep(0.0, 1.0, lift), 0.45)
+	var palm := _body.to_local(wheel_palm_position(1))
+	var finish := Vector3(0.300, 1.280, -0.215)
+	var target := palm.lerp(finish, ease)
+	target.x += 0.028 * sin(PI * ease)
+	var rig := _arm_rigs[1]
+	var elbow := _body.to_local(rig.to_global(rig.get_bone_pose(1).origin))
+	_reach_arm(1, _body.to_global(target), elbow, smoothstep(0.14, 0.80, ease))
+	_arms_reaching = true
+
+
+# A quiet acknowledgment while stopped: lift the free arm only as far
+# as the waist, then relax it before resuming the corner walk.
+func acknowledge_track_wait(amount: float) -> void:
+	if surveyor or outfit_id != "track jacket" or amount <= 0.04:
+		return
+	var weight := smoothstep(0.04, 1.0, amount)
+	_curve_arm_side = 1
+	var rig := _arm_rigs[1]
+	_curve_arm_neutral = rig.get_bone_pose_rotation(0)
+	_curve_elbow_neutral = rig.get_bone_pose_rotation(1)
+	var outward := Quaternion(Vector3.BACK, 0.14 * weight)
+	var lift := Quaternion(Vector3.RIGHT, 0.17 * weight)
+	rig.set_bone_pose_rotation(0, lift * outward * _curve_arm_neutral)
+	var elbow := _curve_elbow_neutral.get_euler().x + 0.52 * weight
+	rig.set_bone_pose_rotation(1, Quaternion(Vector3.RIGHT, elbow))
 
 
 func offer_sidewalk_space(amount: float) -> void:
@@ -1912,7 +2765,8 @@ func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 	_fit_neck()
 	# Positive local yaw looks toward -X. Shift both irises in the same
 	# direction within the existing eye paint, without rotating the eyelids.
-	var step := roundi(clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0) * EYE_STEPS)
+	var bias := clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0)
+	var step := roundi(bias * EYE_STEPS)
 	if step != _eye_step:
 		_eye_step = step
 		for side in 2:
@@ -1921,9 +2775,13 @@ func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 		return
 	# A brief asymmetric brow lift accompanies noticing someone, not the
 	# whole head turn. Swap only cached, individually fitted paint poses.
-	var bias := clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0)
+	# In the common neutral-expression state, both cached brow meshes
+	# already match the exact zero strength. A release still resets them.
+	if notice == 0.0 and is_finite(bias) and _brow_steps[0] == 0 and _brow_steps[1] == 0:
+		return
+	var notice_weight := clampf(notice, 0.0, 1.0)
 	for side in 2:
-		var strength := clampf(notice, 0.0, 1.0) * (0.72 + 0.28 * bias * float(2 * side - 1))
+		var strength := notice_weight * (0.72 + 0.28 * bias * float(2 * side - 1))
 		var raised := roundi(strength * BROW_STEPS)
 		if raised != _brow_steps[side]:
 			_brow_steps[side] = raised
@@ -1937,11 +2795,103 @@ func _neckline(collar: Material, complexion: Material, breadth: float) -> void:
 	var face_mesh: MeshInstance3D = _head_pivot.get_node("FaceSkin")
 	var rim := Face.neck_rim(face_mesh.mesh)
 	var planes := _neck_join_surfaces(width, _head_pivot.position, head_size, rim)
-	var neckline := _sampled_cloth_form(_body, collar, planes[0])
+	var collar_arrays: Array = planes[0]
+	if not surveyor and face_id == 1 and collar is StandardMaterial3D:
+		collar_arrays = _older_collar_finish(planes[0], collar.albedo_color)
+		collar.albedo_color = Color.WHITE
+		collar.vertex_color_use_as_albedo = true
+		collar.vertex_color_is_srgb = true
+	var neckline := _sampled_cloth_form(_body, collar, collar_arrays)
 	neckline.name = "StreetCollar"
 	_neck_rig = _joint_rig(_body, "NeckRig", "CollarAnchor", "HeadJoin", 0.0)
-	var neck := _sampled_cloth_form(_body, complexion, planes[1])
+	var neck_material := complexion
+	var neck_arrays: Array = planes[1]
+	if not surveyor and face_id == 4 and complexion is StandardMaterial3D:
+		# Subtle throat and lateral tendon pigment on the existing flexible
+		# neck. Keep the upper rim at the exact face complexion and do not
+		# mutate either the common geometry cache or the arm material.
+		var skin_color: Color = complexion.albedo_color
+		neck_arrays = _track_neck_pigment(planes[1], skin_color)
+		# FaceSkin already uses the same white, sRGB vertex-pigment
+		# finish. Reuse it without changing the face or creating an extra
+		# render material; the arms still use their original complexion.
+		neck_material = face_mesh.material_override
+	elif not surveyor and face_id == 1 and complexion is StandardMaterial3D:
+		# The older resident has softer lateral neck folds and deeper
+		# collar shade. Reuse the face finish; keep the jaw seam exact.
+		neck_arrays = _older_neck_pigment(planes[1], complexion.albedo_color)
+		neck_material = face_mesh.material_override
+	var neck := _sampled_cloth_form(_body, neck_material, neck_arrays)
 	_attach_cloth(neck, _neck_rig, "StreetNeck", AABB(Vector3(-0.09, 1.40, -0.09), Vector3(0.18, 0.24, 0.18)))
+
+
+func _older_collar_finish(stock: Array, cloth: Color) -> Array:
+	# The work jacket has an open front collar rather than a rigid
+	# horizontal tube. A small front dip leaves the rear and lower seam
+	# untouched; darker inner fabric and a narrow satin edge define it.
+	var arrays := stock.duplicate()
+	var points: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var colors := PackedColorArray()
+	colors.resize(points.size())
+	for i in points.size():
+		var point := points[i]
+		var rise := smoothstep(1.445, 1.493, point.y)
+		var front := smoothstep(.015,.044,-point.z)
+		points[i].y -= .009 * rise * front
+		var shade := cloth.darkened(.16*rise*(.4+.6*front))
+		var lip := smoothstep(1.475,1.493,point.y)
+		colors[i] = shade.lightened(.10*lip)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+
+func _track_neck_pigment(stock: Array, skin_color: Color) -> Array:
+	# Same ordered six corners per neck quad as _neck_bind_arrays. Paint
+	# once per distinct vertex; the face join ring (level 5) stays exact.
+	var arrays := stock.duplicate()
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var colors := PackedColorArray()
+	colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	var shade_by_level: Array[float] = [0.12, 0.16, 0.14, 0.09, 0.04, 0.0]
+	var corners: Array[Vector2i] = [Vector2i(0,0), Vector2i(1,0), Vector2i(1,1),
+		Vector2i(0,0), Vector2i(1,1), Vector2i(0,1)]
+	for row in 5:
+		for side in Face.SEGMENTS:
+			for j in corners.size():
+				var step := (side + corners[j].x) % Face.SEGMENTS
+				var level := row + corners[j].y
+				var angle := TAU * step / Face.SEGMENTS
+				var lateral := absf(cos(angle))
+				var shadow: float = shade_by_level[level] * (0.60 + 0.40 * lateral)
+				var tint := skin_color.darkened(shadow)
+				colors[indices[(row * Face.SEGMENTS + side) * 6 + j]] = tint
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
+
+
+func _older_neck_pigment(stock: Array, skin_color: Color) -> Array:
+	# Match existing mesh indices. The last ring joins the exact face
+	# complexion, and no position, normal, influences or UVs are changed.
+	var arrays := stock.duplicate()
+	var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var colors := PackedColorArray()
+	colors.resize(arrays[Mesh.ARRAY_VERTEX].size())
+	var shade_by_level: Array[float] = [.16,.21,.17,.11,.045,0.0]
+	var corners: Array[Vector2i] = [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),
+		Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]
+	for row in 5:
+		for side in Face.SEGMENTS:
+			for j in corners.size():
+				var step := (side+corners[j].x)%Face.SEGMENTS
+				var level := row+corners[j].y
+				var angle := TAU*step/Face.SEGMENTS
+				# A softly lit throat, with lateral folds at the two sides.
+				var side_fold := absf(cos(angle))
+				var shade: float = shade_by_level[level]*(.55+.45*side_fold)
+				colors[ids[(row*Face.SEGMENTS+side)*6+j]]=skin_color.darkened(shade)
+	arrays[Mesh.ARRAY_COLOR]=colors
+	return arrays
 
 
 func _neck_join_surfaces(width: float, pivot: Vector3, head_size: Vector3,
@@ -2070,11 +3020,24 @@ func _head(hair_mat: Material) -> void:
 	facial_paint.vertex_color_is_srgb = true
 	var face := MeshInstance3D.new()
 	face.name = "FaceSkin"
-	face.mesh = Face.mesh(profile.z, profile.w, face_id, skin)
+	var cell := Face.mesh_and_probe_triangles(profile.z, profile.w, face_id, skin)
+	face.mesh = cell[0]
 	face.material_override = facial_paint
 	head.add_child(face)
-	var face_triangles := face.mesh.get_faces()
-	var face_probe := FaceSkinProbe.new(face_triangles, true, face_id)
+	var face_triangles: PackedVector3Array = cell[1]
+	# The authored contours already carry their exact fitted vertices.
+	# Construct a full index only when a stock asset misses or custom art
+	# actually calls the procedural fitter.
+	var fitted_face: Array[FaceSkinProbe] = []
+	var probe_for_face := func() -> FaceSkinProbe:
+		if fitted_face.is_empty():
+			fitted_face.append(FaceSkinProbe.new(face_triangles, true, face_id))
+		return fitted_face[0]
+	var fitted_mouth: Array[FaceSkinProbe] = []
+	var probe_for_mouth := func() -> FaceSkinProbe:
+		if fitted_mouth.is_empty():
+			fitted_mouth.append(FaceSkinProbe.new(_face_fit_patch(face_triangles, MOUTH_FIT_BOTTOM, MOUTH_FIT_TOP), true))
+		return fitted_mouth[0]
 	if surveyor:
 		var nape := MeshInstance3D.new()
 		nape.name = "FieldNape"
@@ -2088,7 +3051,7 @@ func _head(hair_mat: Material) -> void:
 	var eye_spacing: float = [0.033, 0.035, 0.034, 0.035, 0.036, 0.032][face_id]
 	# Both original ear shells share rigid head-local space and skin paint.
 	# One surface keeps their exact relief and colors without another draw.
-	var strokes := _fitted_strokes(face_triangles, face_probe, eye_spacing, brow_lift)
+	var strokes := _fitted_strokes(face_triangles, null, eye_spacing, brow_lift, probe_for_face)
 	var ears := MeshInstance3D.new()
 	ears.name = "EarShellPair"
 	ears.mesh = Ear.mesh_pair(face_id, skin)
@@ -2103,7 +3066,7 @@ func _head(hair_mat: Material) -> void:
 		_eye_line_y = y
 		var aperture := MeshInstance3D.new()
 		aperture.name = "LeftLidContour" if side < 0.0 else "RightLidContour"
-		aperture.mesh = _eyelid_contour(side, eye_spacing, y, face_probe, null if prepared.is_empty() else prepared[1])
+		aperture.mesh = _eyelid_contour(side, eye_spacing, y, null, null if prepared.is_empty() else prepared[1], probe_for_face)
 		aperture.material_override = facial_paint
 		aperture.set_meta("painted_on_skin", true)
 		head.add_child(aperture)
@@ -2135,10 +3098,10 @@ func _head(hair_mat: Material) -> void:
 		_eye_marks.append(iris_mark)
 		var index := 0 if side < 0.0 else 1
 		var shapes: Array = strokes[index]
-		var lid := _attach_face_line(head, _stroke_mesh(shapes[0]), brow, face_probe)
+		var lid := _attach_fitted_face_line(head, _stroke_mesh(shapes[0]), brow, not face_triangles.is_empty())
 		lid.visible = false
 		_closed_lids.append(lid)
-		var brow_mark := _attach_face_line(head, _stroke_mesh(shapes[1]), brow, face_probe)
+		var brow_mark := _attach_fitted_face_line(head, _stroke_mesh(shapes[1]), brow, not face_triangles.is_empty())
 		brow_mark.name = "LeftBrow" if side < 0.0 else "RightBrow"
 		_brows.append(brow_mark)
 		if not surveyor:
@@ -2148,22 +3111,22 @@ func _head(hair_mat: Material) -> void:
 
 	_lips = MeshInstance3D.new()
 	_lips.name = "LipContour"
-	_lips.mesh = _lip_contour(face_probe)
+	_lips.mesh = _lip_contour(null, 0.0, probe_for_face)
 	_lips.material_override = facial_paint
 	_lips.set_meta("painted_on_skin", true)
 	head.add_child(_lips)
 	if not surveyor:
 		_lip_poses.append(_lips.mesh)
-		var lip_probe := FaceSkinProbe.new(_face_fit_patch(face_triangles, 0.012, 0.045), true)
+		# Fitted stock or cached poses do not need a temporary probe. Reuse
+		# the same patch for every procedural fallback for this head.
 		for step in range(1, SMILE_STEPS + 1):
-			_lip_poses.append(_lip_contour(lip_probe, float(step) / SMILE_STEPS))
+			_lip_poses.append(_lip_contour(null, float(step) / SMILE_STEPS, probe_for_mouth))
 	if face_id == 2:
 		_glasses(head, face_triangles)
 	elif face_id == 3:
 		var stubble := _material(skin.lerp(hair, 0.45))
-		_face_line(head, PackedVector3Array([
-			Vector3(-0.021, 0.036, 0), Vector3(-0.008, 0.039, 0),
-			Vector3(0.008, 0.039, 0), Vector3(0.021, 0.035, 0)]), 0.006, stubble, face_probe, 0.0011)
+		_face_line(head, PackedVector3Array(DOCK_STUBBLE_POINTS), DOCK_STUBBLE_WIDTH,
+			stubble, probe_for_mouth.call(), DOCK_STUBBLE_OFFSET)
 
 
 func set_wait_smile(amount: float) -> void:
@@ -2178,13 +3141,15 @@ func set_wait_smile(amount: float) -> void:
 
 
 func _fitted_strokes(triangles: PackedVector3Array, face_probe: FaceSkinProbe,
-		eye_spacing: float, brow_lift: float) -> Array:
+		eye_spacing: float, brow_lift: float, fitted_probe: Callable = Callable()) -> Array:
 	for entry in _face_strokes:
 		if (entry.face == face_id and entry.surveyor == surveyor and entry.spacing == eye_spacing
 				and entry.lift == brow_lift and entry.triangles == triangles):
 			return entry.arrays
 	var result := _bank_brow_strokes(triangles, eye_spacing, brow_lift)
 	if result.is_empty():
+		if face_probe == null and fitted_probe.is_valid():
+			face_probe = fitted_probe.call() as FaceSkinProbe
 		result = _compute_strokes(triangles, face_probe, eye_spacing, brow_lift)
 	if _face_strokes.size() >= FACE_STROKE_LIMIT:
 		_face_strokes.pop_front()
@@ -2305,8 +3270,8 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 		1:
 			_hair_shell(crown, [
 				Vector4(0.095, 0.084, 0.092, 0.002), Vector4(0.161, 0.088, 0.094, 0.005),
-				Vector4(0.213, 0.073, 0.086, 0.000), Vector4(0.234, 0.046, 0.048, -0.010),
-				Vector4(0.242, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
+				Vector4(0.202, 0.073, 0.085, 0.000), Vector4(0.224, 0.046, 0.050, -0.010),
+				Vector4(0.231, 0.006, 0.009, -0.013)], _material(Color("#7e807b")), 1, 14)
 		2:
 			_hair_shell(crown, [
 				Vector4(0.105, 0.080, 0.087, 0.004), Vector4(0.156, 0.082, 0.085, 0.005),
@@ -2336,7 +3301,30 @@ func _haircut(head: Node3D, paint: Material, scalp: PackedVector3Array) -> void:
 			_form(_hair_tail, Vector3(0.005, 0, 0.103) - tie, [
 				Vector4(-0.095, 0.006, 0.009, 0.009), Vector4(-0.065, 0.016, 0.019, 0.019),
 				Vector4(-0.009, 0.024, 0.030, 0.026), Vector4(0.052, 0.025, 0.034, 0.010),
-				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10)
+				Vector4(0.099, 0.021, 0.023, -0.008)], paint, 10, PackedFloat32Array(), 3, false, Callable(), PackedFloat32Array(), true)
+
+
+# The tied locks share the same original rigid profile, joints and shadows.
+# A soft longitudinal pigment variation, rather than extra protruding strips,
+# lets the tail read as gathered strands from the ordinary rear camera.
+func _tied_hair_paint(arrays: Array) -> Array:
+	arrays = arrays.duplicate()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors := PackedColorArray()
+	colors.resize(points.size())
+	for i in points.size():
+		var point := points[i]
+		var normal := normals[i]
+		var theta := atan2(normal.z, normal.x)
+		# The very top and tip stay integrated with the old silhouette. Let
+		# neighboring strands drift slightly as the lock bends downwards.
+		var taper := smoothstep(-0.095, -0.062, point.y) * (1.0 - smoothstep(0.052, 0.099, point.y))
+		var strand := 0.5 + 0.5 * cos(3.0 * theta + 3.0 * point.y)
+		var strength := 0.16 * taper * strand * smoothstep(0.12, 0.76, Vector2(normal.x, normal.z).length())
+		colors[i] = Color(1.0 - strength, 1.0 - strength * 1.06, 1.0 - strength * 1.12, 1.0)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	return arrays
 
 
 func _dock_knit_cap(parent: Node3D) -> void:
@@ -2354,53 +3342,81 @@ func _attach_cached_cap(parent: Node3D, arrays: Array, label: String) -> void:
 	cap.name = label
 
 
-func _dock_knit_arrays() -> Array:
+func _dock_knit_arrays(matte_cuff := true, rounded_cuff := true) -> Array:
 	# Let the cuff roll into a soft crown. One continuous shaded shell
-	# replaces the overlapping cap and band without adding triangles.
+	# redistributes the same 216 triangles toward the wider cuff.
+	# Use fewer angular samples near the small top rather than adding geometry.
 	var rings: Array[Vector4] = [
 		Vector4(0.121, 0.081, 0.091, 0.001),
 		Vector4(0.127, 0.088, 0.098, 0.002),
 		Vector4(0.143, 0.093, 0.101, 0.004),
 		Vector4(0.157, 0.092, 0.098, 0.004),
 		Vector4(0.162, 0.087, 0.096, 0.006),
-		Vector4(0.184, 0.088, 0.093, 0.009),
-		Vector4(0.216, 0.074, 0.081, 0.014),
-		Vector4(0.239, 0.053, 0.058, 0.019),
-		Vector4(0.251, 0.007, 0.010, 0.021)]
-	var tones := PackedColorArray([Color("#42404c"), Color("#535260"), Color("#575665"),
-		Color("#51505f"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
+		Vector4(0.179, 0.086, 0.092, 0.011),
+		Vector4(0.201, 0.073, 0.080, 0.021),
+		Vector4(0.224, 0.048, 0.056, 0.028),
+		Vector4(0.240, 0.007, 0.009, 0.030)]
+	var tones := PackedColorArray([Color("#454955"), Color("#707583"), Color("#8b8d96"),
+		Color("#686d7b"), Color("#403f4b"), Color("#555361"), Color("#605e6d"),
 		Color("#64636f"), Color("#615f6b")])
+	if matte_cuff:
+		# A low-contrast folded cuff reads as knit rather than a shiny band.
+		tones[1] = Color("#51637d")
+		tones[2] = Color("#6e8f9a")
+		tones[3] = Color("#526276")
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Sum of ring sides stays 108, hence a closed stitched shell has the
+	# original 216 triangles. The three widest cuff rings receive 16 sides.
+	var sides := [12,16,16,16,12,12,12,8,4] if rounded_cuff else [12,12,12,12,12,12,12,12,12]
 	for row in rings.size() - 1:
-		for slice in 12:
-			var corners := [Vector2i(row, slice), Vector2i(row, slice + 1),
-				Vector2i(row + 1, slice + 1), Vector2i(row + 1, slice)]
-			for i in [0, 1, 2, 0, 2, 3]:
-				var corner: Vector2i = corners[i]
-				var row_id := corner.x
-				var angle := TAU * corner.y / 12.0
-				var before := maxi(0, row_id - 1)
-				var after := mini(rings.size() - 1, row_id + 1)
-				var at := _knit_cap_point(rings[row_id], angle, row_id)
-				var rise := (at - _knit_cap_point(rings[before], angle, before)).normalized() + \
-					(_knit_cap_point(rings[after], angle, after) - at).normalized()
-				var sweep := _knit_cap_point(rings[row_id], angle + 0.003, row_id) - \
-					_knit_cap_point(rings[row_id], angle - 0.003, row_id)
-				var yarn := 0.025 * (0.5 + 0.5 * cos(6.0 * angle))
-				builder.set_normal(rise.cross(sweep).normalized())
-				builder.set_color(tones[row_id].lightened(yarn))
-				builder.add_vertex(at)
+		var lower: int = sides[row]
+		var upper: int = sides[row + 1]
+		var i := 0
+		var j := 0
+		while i < lower or j < upper:
+			var order := (i + 1) * upper - (j + 1) * lower
+			# Advance the next angular boundary of either ring. At a
+			# shared boundary emit the original two triangles.
+			var corners: Array[Vector2i] = []
+			if j == upper or (i < lower and order < 0):
+				corners.assign([Vector2i(row,i),Vector2i(row,i+1),Vector2i(row+1,j)])
+				i += 1
+			elif i == lower or order > 0:
+				corners.assign([Vector2i(row,i),Vector2i(row+1,j+1),Vector2i(row+1,j)])
+				j += 1
+			else:
+				corners.assign([Vector2i(row,i),Vector2i(row,i+1),Vector2i(row+1,j+1),
+					Vector2i(row,i),Vector2i(row+1,j+1),Vector2i(row+1,j)])
+				i += 1
+				j += 1
+			for corner in corners:
+				_emit_knit_cap_point(builder,rings,tones,corner.x,TAU * corner.y / float(sides[corner.x]))
 	for row in [0, rings.size() - 1]:
-		for slice in 12:
-			var a := TAU * slice / 12.0
-			var b := TAU * (slice + 1) / 12.0
+		for slice: int in sides[row]:
+			var a: float = TAU * slice / float(sides[row])
+			var b: float = TAU * (slice + 1) / float(sides[row])
 			var center := _knit_cap_point(Vector4(rings[row].x, 0, 0, rings[row].w), 0.0, row)
 			_cap_triangle(builder, center,
 				_knit_cap_point(rings[row], a, row), _knit_cap_point(rings[row], b, row),
 				Vector3.DOWN if row == 0 else Vector3.UP, tones[row])
 	builder.index()
 	return builder.commit_to_arrays()
+
+
+func _emit_knit_cap_point(builder: SurfaceTool, rings: Array[Vector4], tones: PackedColorArray,
+		row: int, angle: float) -> void:
+	var before := maxi(0, row - 1)
+	var after := mini(rings.size() - 1, row + 1)
+	var at := _knit_cap_point(rings[row], angle, row)
+	var rise := (at - _knit_cap_point(rings[before], angle, before)).normalized() + \
+		(_knit_cap_point(rings[after], angle, after) - at).normalized()
+	var sweep := _knit_cap_point(rings[row], angle + 0.003, row) - \
+		_knit_cap_point(rings[row], angle - 0.003, row)
+	var yarn := 0.025 * (0.5 + 0.5 * cos(6.0 * angle))
+	builder.set_normal(rise.cross(sweep).normalized())
+	builder.set_color(tones[row].lightened(yarn))
+	builder.add_vertex(at)
 
 
 func _knit_cap_point(ring: Vector4, angle: float, row: int) -> Vector3:
@@ -2421,7 +3437,7 @@ func _field_cap(parent: Node3D) -> void:
 	_attach_cached_cap(parent, _cap_surface_samples[&"field"], "PanelFieldCap")
 
 
-func _field_cap_arrays() -> Array:
+func _field_cap_arrays(washed_crown := true, visor_wear := true) -> Array:
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var profiles: Array[Vector4] = [
@@ -2450,7 +3466,13 @@ func _field_cap_arrays() -> Array:
 			var panel := panels[slice >> 1]
 			for vertex in [0, 1, 2, 0, 2, 3]:
 				shell.set_normal(normals[vertex])
-				shell.set_color(panel.darkened(0.17) if row == 0 and vertex <= 1 else panel)
+				var cloth := panel.darkened(0.17) if row == 0 and vertex <= 1 else panel
+				if washed_crown and corners[vertex].x > 0:
+					# The crown fades from the sewn band into washed canvas.
+					# Preserve differences between panels, but not hard blocks of shine.
+					var wear := [0.0, 0.22, 0.38, 0.51, 0.58][corners[vertex].x] as float
+					cloth = cloth.lerp(Color("#646858"), wear)
+				shell.set_color(cloth)
 				shell.add_vertex(points[vertex])
 	for slice in 12:
 		var angle := TAU * slice / 12.0
@@ -2474,7 +3496,15 @@ func _field_cap_arrays() -> Array:
 		var c := _cap_visor_point(next, true)
 		var d := _cap_visor_point(x, true)
 		var down := Vector3.DOWN * 0.004
-		_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
+		if visor_wear:
+			# Cloth sheltered at the root is darker than the sun-worn bill.
+			# Soft edge shading at the curved corners retains the seam.
+			var tones := PackedColorArray([_visor_tint(x, false), _visor_tint(next, false),
+				_visor_tint(next, true), _visor_tint(x, true)])
+			_cap_tinted_triangle(shell, [a,b,c], [tones[0],tones[1],tones[2]], Vector3.UP)
+			_cap_tinted_triangle(shell, [a,c,d], [tones[0],tones[2],tones[3]], Vector3.UP)
+		else:
+			_cap_quad(shell, a, b, c, d, Vector3.UP, Color("#65705d"))
 		_cap_quad(shell, a + down, b + down, c + down, d + down, Vector3.DOWN, Color("#3c463d"))
 		_cap_quad(shell, d, c, c + down, d + down, Vector3.FORWARD, Color("#85836a"))
 		if slice == 0:
@@ -2496,6 +3526,23 @@ func _cap_visor_point(x: float, lip: bool) -> Vector3:
 	if lip:
 		return Vector3(x * 0.076, 0.149 - 0.021 * x * x, -0.178 + 0.061 * x * x)
 	return Vector3(x * 0.071, 0.154 - 0.013 * x * x, -0.083 + 0.062 * x * x)
+
+
+func _visor_tint(x: float, lip: bool) -> Color:
+	var center := 1.0 - smoothstep(0.45, 1.0, absf(x))
+	var canvas := Color("#65705d")
+	return canvas.lerp(Color("#79806b"), 0.48 + center * 0.29) if lip \
+		else canvas.lerp(Color("#505a4b"), 0.52 - center * 0.15)
+
+
+func _cap_tinted_triangle(tool: SurfaceTool, points: Array[Vector3],
+		tints: Array[Color], facing: Vector3) -> void:
+	var normal := (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+	var forward := normal.dot(facing) > 0.0
+	for i in ([0, 1, 2] if forward else [0, 2, 1]):
+		tool.set_normal(normal if forward else -normal)
+		tool.set_color(tints[i])
+		tool.add_vertex(points[i])
 
 
 func _cap_triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
@@ -2539,7 +3586,7 @@ func _hair_shell(parent: Node3D, rings: Array[Vector4], paint: Material, style: 
 	parent.add_child(piece)
 
 
-func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: PackedVector3Array) -> Array:
+func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: PackedVector3Array, natural_part := true) -> Array:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var last := rings.size() - 1
@@ -2552,7 +3599,7 @@ func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: Pa
 			for side in sides:
 				var theta := TAU * side / sides
 				vertices.append(_crop_vertex(rings[row].x, theta, row, scalp_bands) if style == 3 else
-					_hair_vertex(rings[row], theta, row, style))
+					_hair_vertex(rings[row], theta, row, style, natural_part))
 		# This cut is only used on face profile 4; the head node applies its
 		# size/pose after the mesh. Don't ray-fit it again for the render cast.
 		if style == 3:
@@ -2580,7 +3627,7 @@ func _hair_shell_arrays(rings: Array[Vector4], style: int, sides: int, scalp: Pa
 		var inside_q := Vector3(0.88 * q.x, q.y - 0.003, q.z * 0.88)
 		_hair_triangle(shape, q, p, inside_p, Vector2(right, 0), Vector2(left, 0), Vector2(left, 0))
 		_hair_triangle(shape, q, inside_p, inside_q, Vector2(right, 0), Vector2(left, 0), Vector2(right, 0))
-	var tip := Vector3(-0.025 if style == 1 else 0.0, rings[last].x + 0.001, rings[last].w)
+	var tip := Vector3(-0.025 if style == 1 else 0.0, rings[last].x + (0.013 if style == 1 else 0.001), rings[last].w)
 	for side in sides:
 		var left := float(side) / sides
 		var right := float(side + 1) / sides
@@ -2609,6 +3656,13 @@ static func _hair_map(style: int) -> ImageTexture:
 		var texture := ImageTexture.create_from_image(baked)
 		_hair_maps[style] = texture
 		return texture
+	var paint := _paint_hair_map(style)
+	var texture := ImageTexture.create_from_image(paint)
+	_hair_maps[style] = texture
+	return texture
+
+
+static func _paint_hair_map(style: int, close_crop_finish := true, curl_finish := true, gathered_finish := true, silver_finish := true) -> Image:
 	# Original directional paint, one 64×32 shared map per cut. Integer
 	# angular frequencies wrap; the tiny crown tip fades to a single tone.
 	var paint := Image.create_empty(64, 32, false, Image.FORMAT_RGB8)
@@ -2622,6 +3676,10 @@ static func _hair_map(style: int) -> ImageTexture:
 				1: # Broad locks swept toward the part.
 					var swept := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
 					grain = 0.090 * cos(7.0 * swept) + 0.055 * cos(13.0 * swept - 0.5)
+					# Keep the silver swept crown, with a short darker root
+					# fade behind the ears instead of a uniform lower edge.
+					var nape := smoothstep(0.17, 0.86, sin(theta))
+					grain -= 0.19 * nape * (1.0 - smoothstep(0.05, 0.30, v))
 				2: # Quiet highlights on curl clusters, darker into the roots.
 					grain = 0.050 * sin(9.0 * theta + 13.0 * v) * cos(7.0 * theta - 17.0 * v) \
 						+ 0.048 * cos(8.0 * theta + 4.0 * v) + 0.024 * sin(23.0 * theta - 8.0 * v)
@@ -2629,14 +3687,58 @@ static func _hair_map(style: int) -> ImageTexture:
 				3: # Crop fades toward skin at the temples and nape.
 					grain = 0.046 * cos(17.0 * theta + 6.0 * v) * sin(29.0 * v - 7.0 * theta) 						+ 0.082 * (1.0 - smoothstep(0.0, 0.34, v))
 				4: # Gathered toward the tie at the back.
-					var gathered := theta + (0.36 - 0.32 * v) * sin(theta - PI * 0.5)
+					var gathered := theta + (0.45 - 0.38 * v) * sin(theta - PI * 0.5)
 					grain = 0.076 * cos(9.0 * gathered - 3.0 * v) 						+ 0.037 * cos(16.0 * gathered + 1.0)
+			var silver_accent := 0.0
+			if style == 1 and silver_finish:
+				# Broader silver locks crest along the existing swept part.
+				# The nape remains darker and the crown tip is unchanged.
+				var flow := theta + 1.20 * v * v + 0.12 * sin(2.0 * theta)
+				var lock := cos(7.0 * flow + 0.24 * sin(2.0 * v))
+				var ridge := smoothstep(0.15, 0.91, lock)
+				var groove := smoothstep(0.28, 0.91, -lock)
+				var middle := smoothstep(0.04, 0.28, v) * (1.0 - smoothstep(0.64, 0.92, v))
+				silver_accent = middle * (0.090 * ridge - 0.070 * groove + 0.023 * cos(21.0 * flow))
+			if style == 2 and curl_finish:
+				# Small curl valleys and lifted crowns read as grouped
+				# locks, not a uniform cap. Keep the original curl shell.
+				var curl := cos(8.0 * theta + 2.9 * v + 0.25 * sin(12.0 * v))
+				var valley := smoothstep(0.21, 0.96, -curl)
+				var crest := smoothstep(0.25, 0.92, curl)
+				var root := 1.0 - smoothstep(0.08, 0.40, v)
+				grain += 0.09 * crest * smoothstep(0.12, 0.50, v)
+				grain -= 0.105 * valley * (0.55 + 0.45 * root) + 0.055 * root
+			if style == 4 and gathered_finish:
+				# Broad combed locks converge toward the existing rear tie.
+				# Separate the gathered crown from the rigid cap impression
+				# without adding strips, changing its silhouette or moving the tie.
+				var rear := smoothstep(0.12, 0.92, sin(theta))
+				var gathered := theta + (0.57 - 0.44 * v) * sin(theta - PI * 0.5)
+				var lock := cos(7.0 * gathered - 3.1 * v + 0.35 * sin(2.0 * theta))
+				var rise := smoothstep(0.10, 0.90, lock)
+				var groove := smoothstep(0.24, 0.96, -lock)
+				var band := smoothstep(0.03, 0.22, v) * (1.0 - smoothstep(0.55, 0.90, v))
+				grain += band * (0.108 * rise - 0.068 * groove)
+				grain -= 0.085 * rear * (1.0 - smoothstep(0.04, 0.27, v))
+			if style == 3 and close_crop_finish:
+				# Keep the exact fitted hairline and silhouette. A soft
+				# clipper fade at the temples/nape contrasts the short,
+				# slightly darker crown instead of reading as one cap.
+				var temple := smoothstep(0.22,0.92,absf(cos(theta)))
+				var nape := smoothstep(0.15,0.92,sin(theta))
+				var lower := 1.0 - smoothstep(0.06,0.46,v)
+				var crown := smoothstep(0.30,0.68,v)
+				grain += lower * (0.15 * temple + 0.065 * nape)
+				grain -= crown * 0.075
+				grain += 0.045 * sin(12.0*theta + 14.0*v) * smoothstep(0.12,0.50,v)
 			var value := 0.82 + fade * (grain + 0.032 * cos(2.0 * theta - 3.0 * v) + 0.022 * cos(31.0 * theta + 9.0 * v))
+			if style == 1 and silver_finish:
+				# Retain the original deep roots and lights; the new accent
+				# is bounded to the street's natural grayscale contrast.
+				value = clampf(value + fade * silver_accent, minf(value, 0.625), maxf(value, 0.995))
 			paint.set_pixel(x, y, Color(value, value, value))
 	paint.generate_mipmaps()
-	var texture := ImageTexture.create_from_image(paint)
-	_hair_maps[style] = texture
-	return texture
+	return paint
 
 
 func _crop_vertex(height: float, theta: float, row: int, scalp_bands: Dictionary[int, PackedVector3Array]) -> Vector3:
@@ -2660,21 +3762,44 @@ func _crop_vertex(height: float, theta: float, row: int, scalp_bands: Dictionary
 	return fitted
 
 
-func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
+func _hair_vertex(ring: Vector4, theta: float, row: int, style: int, natural_part := true) -> Vector3:
 	var point := _vertex(ring, theta)
 	if row == 0:
 		var front := maxf(0.0, -sin(theta))
 		var back := maxf(0.0, sin(theta))
 		point.y += front * 0.044 - back * (0.031 if style == 4 else 0.013)
+		if style == 4 and natural_part:
+			# An asymmetric, gently swept hairline rather than a ruler-straight
+			# helmet edge. The existing tied crown, ears and knot remain fixed.
+			var offset := front * (0.016 * cos(theta) - 0.010 * front + 0.008 * absf(cos(theta)))
+			point.y += offset
+			# Keep the curled edge above the forehead where the sweep dips.
+			point.z -= 0.006 * maxf(-offset, 0.0) / 0.018 * front
+
 	if style == 1:
 		# Sweep a lower crown over the receded temples. Keep the nape
 		# down so the shape still reads as hair in the rear camera.
 		if row == 0:
 			var temple := maxf(0.0, -sin(theta)) * smoothstep(0.15, 0.80, absf(cos(theta)))
 			point.y += 0.041 * temple
+			# Keep the center of the nape low and taper up behind
+			# the ears. Do not move the scalp or the temple line.
+			var rear_slope := smoothstep(0.08, 0.47, sin(theta)) * (1.0 - smoothstep(0.65, 0.99, sin(theta)))
+			point.y += 0.024 * rear_slope
 		point.x -= minf(0.025, row * 0.008)
 		point.y += 0.009 * sin(theta + 0.55) if row > 0 and row < 4 else 0.0
 		point.z -= 0.013 * maxf(0.0, -sin(theta)) if row == 2 else 0.0
+		# A soft, one-sided wave around the part, distinct from the
+		# shorn and knit silhouettes. Leave the fitted hairline alone.
+		var side_sweep := pow(maxf(0.0, -cos(theta + 0.20)), 2.2)
+		if row == 2:
+			point.x -= 0.012 * side_sweep
+			point.y += 0.027 * side_sweep
+		elif row == 3:
+			point.x -= 0.014 * side_sweep
+			point.y += 0.023 * side_sweep
+		elif row == 4:
+			point.y += 0.012
 	elif style == 2:
 		var front := maxf(0.0, -sin(theta))
 		var curl_angle := theta + 0.09 * sin(2.0 * theta + 0.4) + 0.045 * row
@@ -2692,6 +3817,17 @@ func _hair_vertex(ring: Vector4, theta: float, row: int, style: int) -> Vector3:
 			var depth: float = [0.0, 0.005, 0.022, 0.023, 0.013][row]
 			var outward := depth * (lobe * growth - 0.20)
 			point += Vector3(cos(theta) * outward, rise * (lobe - 0.26), sin(theta) * outward)
+
+	elif style == 4 and row > 0:
+		# Hair pulls toward the knot rather than following the skull
+		# as a symmetric cap. Keep the fitted hairline and knot still.
+		var back := maxf(0.0, sin(theta))
+		var side := cos(theta)
+		var crown_lift: float = [0.0, 0.004, 0.011, 0.003][row]
+		var gather: float = [0.0, 0.006, 0.014, 0.002][row]
+		point.y += crown_lift * (0.42 + 0.58 * back)
+		point.z += gather * (0.50 + 0.50 * back)
+		point.x += 0.004 * (1.0 - side * side) * sin(theta + 0.7)
 
 	return point
 
@@ -2720,12 +3856,48 @@ func _glasses(head: Node3D, skin_triangles: PackedVector3Array) -> void:
 	_face_line(head, PackedVector3Array([
 		Vector3(-0.013, 0.092, -0.097), Vector3(0, 0.097, -0.100),
 		Vector3(0.013, 0.092, -0.097)]), 0.0038, frames)
+	# One clear, low-opacity lens surface, slightly inside the existing rims.
+	# This preserves eye animation and the opaque frame and avoids a second
+	# depth-writing or shadow-casting surface in front of the face.
+	var clear := MeshInstance3D.new()
+	clear.name = "CommuterGlassesLenses"
+	clear.mesh = _commuter_glasses_lenses()
+	var glass := StandardMaterial3D.new()
+	glass.vertex_color_use_as_albedo = true
+	glass.vertex_color_is_srgb = true
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	glass.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	clear.material_override = glass
+	clear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	head.add_child(clear)
+
+
+func _commuter_glasses_lenses() -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		var center := Vector3(side * 0.034, 0.088, -0.099 + 0.034 * 0.19 + 0.001)
+		var edge := PackedVector3Array()
+		for i in 8:
+			var angle := TAU * float(i) / 8.0
+			var x := side * 0.034 + cos(angle) * 0.0195
+			edge.append(Vector3(x, 0.088 + sin(angle) * 0.0118, -0.099 + absf(x) * 0.19 + 0.001))
+		for i in 8:
+			for point: Vector3 in [center, edge[i], edge[(i + 1) % 8]]:
+				var upper := clampf((point.y - 0.088) / 0.0118, -1.0, 1.0)
+				var alpha := lerpf(0.035, 0.16, (upper + 1.0) * 0.5)
+				surface.set_color(Color(0.68, 0.81, 0.86, alpha))
+				surface.set_normal(Vector3.FORWARD)
+				surface.add_vertex(point)
+	return surface.commit()
 
 
 func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
 	if not _temple_samples.is_empty() and _temple_sample_shape == skin_triangles:
 		return _temple_samples
-	var bands := Face.horizontal_bands(skin_triangles)
+	var bands := _temple_bands(skin_triangles)
 	var pair: Array[Array] = [_glasses_arm_samples(-1.0, bands), _glasses_arm_samples(1.0, bands)]
 	if skin_triangles.size() <= Face.SEGMENTS * (13 * 6 + 3):
 		_temple_sample_shape = skin_triangles
@@ -2733,14 +3905,43 @@ func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
 	return pair
 
 
+const TEMPLE_HINGE_Y := 0.088
+const TEMPLE_END_Y := 0.084
+
+
+func _temple_bands(skin_triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:
+	# Temple rays have heights interpolated between these fixed endpoints.
+	# Retain only the relevant original 8 mm bands, with the same half-mm
+	# triangle guard and original triangle order. Other scalp users keep
+	# their full original band builder.
+	const HEIGHT := 0.008
+	const GUARD := 0.0005
+	var first := floori((minf(TEMPLE_HINGE_Y,TEMPLE_END_Y)-0.000001) / HEIGHT)
+	var last := floori((maxf(TEMPLE_HINGE_Y,TEMPLE_END_Y)+0.000001) / HEIGHT)
+	var bands: Dictionary[int, PackedVector3Array] = {}
+	for i in range(0,skin_triangles.size(),3):
+		var a := skin_triangles[i]
+		var b := skin_triangles[i+1]
+		var c := skin_triangles[i+2]
+		var lower := maxi(first,floori((minf(a.y,minf(b.y,c.y))-GUARD)/HEIGHT))
+		var upper := mini(last,floori((maxf(a.y,maxf(b.y,c.y))+GUARD)/HEIGHT))
+		for row in range(lower,upper+1):
+			var strip: PackedVector3Array = bands.get(row,PackedVector3Array())
+			strip.append(a)
+			strip.append(b)
+			strip.append(c)
+			bands[row] = strip
+	return bands
+
+
 func _glasses_arm_samples(side: float, bands: Dictionary[int, PackedVector3Array]) -> Array:
-	var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
+	var hinge := Vector3(side * 0.056, TEMPLE_HINGE_Y, -0.099 + 0.056 * 0.19)
 	var path := PackedVector3Array([hinge])
 	# The old straight arm met the ear at both ends but ran under the
 	# curved temples in between. Wrap around the skull before turning in.
 	for z: float in [-0.077, -0.065, -0.053, -0.041, -0.029, -0.017, -0.006, 0.003]:
 		var fraction := inverse_lerp(hinge.z, 0.008, z)
-		var y := lerpf(hinge.y, 0.084, fraction)
+		var y := lerpf(hinge.y, TEMPLE_END_Y, fraction)
 		var x := lerpf(absf(hinge.x), 0.077, fraction)
 		var origin := Vector3(side * 0.25, y, z)
 		var strip := Face.at_height(bands, origin.y)
@@ -2823,7 +4024,7 @@ static func _read_lip_bank(path: String) -> Dictionary:
 	return packet
 
 
-func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
+func _lip_contour(probe: FaceSkinProbe, smile := 0.0, fitted_probe: Callable = Callable()) -> ArrayMesh:
 	# Face id and immutable HEADS preset identify the exact source shape;
 	# include the full skin palette and requested pose, not a rounded key.
 	var key := [face_id, HEADS[face_id], skin, smile]
@@ -2838,6 +4039,8 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 			# bounded cache owns the samples thereafter; meshes stay fresh.
 			_lip_bank.erase(key)
 		else:
+			if probe == null and fitted_probe.is_valid():
+				probe = fitted_probe.call() as FaceSkinProbe
 			samples = _lip_sample_arrays(probe, smile)
 		if _lip_samples.size() >= LIP_SAMPLE_LIMIT:
 			_lip_samples.erase(_lip_samples.keys()[0])
@@ -2847,14 +4050,29 @@ func _lip_contour(probe: FaceSkinProbe, smile := 0.0) -> ArrayMesh:
 	return mesh
 
 
-func _lip_sample_arrays(probe: FaceSkinProbe, smile: float) -> Array:
+func _lip_sample_arrays(probe: FaceSkinProbe, smile: float, natural_survey_mouth := true, mature_older_mouth := true) -> Array:
 	var width: float = [0.017, 0.020, 0.015, 0.021, 0.018, 0.016][face_id]
 	var corner_rise: float = [0.0025, 0.000, 0.0035, -0.0015, 0.001, 0.006][face_id]
 	var upper: float = [0.0037, 0.0029, 0.0046, 0.0031, 0.0038, 0.0042][face_id]
 	var lower: float = [0.0047, 0.0042, 0.0056, 0.0048, 0.0039, 0.0053][face_id]
-	var lower_tint := skin.lerp(Color("#bd7d73"), 0.26)
-	var crease := skin.darkened(0.27 + 0.18 * smile).lerp(Color("#75453f"), 0.20)
-	var upper_tint := skin.lerp(Color("#ad665e"), 0.22).darkened(0.12)
+	# The narrow original surveyor ribbon was 34 mm across. A 44 mm
+	# closed mouth gives the adult face a more legible outline without
+	# adding surfaces, opening the lips or changing the smile animation.
+	var profile_zero := face_id == 0 and natural_survey_mouth
+	if profile_zero:
+		width = 0.022
+		upper = 0.0045
+		lower = 0.0054
+	# The older resident has a broader relaxed mouth with a restrained
+	# thinner upper lip. Keep the existing smile displacement and fitting.
+	var profile_older := face_id == 1 and mature_older_mouth
+	if profile_older:
+		width = 0.0214
+		upper = 0.0033
+		lower = 0.0048
+	var lower_tint := skin.lerp(Color("#bd7d73"), 0.31 if profile_zero else (0.32 if profile_older else 0.26))
+	var crease := skin.darkened((0.31 if profile_older else 0.27) + 0.18 * smile).lerp(Color("#75453f"), 0.20)
+	var upper_tint := skin.lerp(Color("#ad665e"), 0.27 if profile_zero else (0.26 if profile_older else 0.22)).darkened(0.12)
 	var colors: Array[Color] = [skin, lower_tint, crease, crease, upper_tint, skin]
 	var columns: Array[PackedVector3Array] = []
 	for column in 11:
@@ -2929,10 +4147,17 @@ func _take_eye_bank(triangles: PackedVector3Array, spacing: float, y: float) -> 
 	return []
 
 
-func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe, prepared: Variant = null) -> ArrayMesh:
+func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProbe, prepared: Variant = null,
+		fitted_probe: Callable = Callable()) -> ArrayMesh:
 	var key := [face_id, HEADS[face_id], skin, side, center_x, y]
 	if not _lid_samples.has(key):
-		var arrays: Array = _eyelid_sample_arrays(side, center_x, y, probe) if prepared == null or prepared.is_empty() else prepared
+		var arrays: Array
+		if prepared == null or prepared.is_empty():
+			if probe == null and fitted_probe.is_valid():
+				probe = fitted_probe.call() as FaceSkinProbe
+			arrays = _eyelid_sample_arrays(side, center_x, y, probe)
+		else:
+			arrays = prepared
 		if _lid_samples.size() >= LID_SAMPLE_LIMIT:
 			_lid_samples.erase(_lid_samples.keys()[0])
 		_lid_samples[key] = arrays
@@ -2941,7 +4166,7 @@ func _eyelid_contour(side: float, center_x: float, y: float, probe: FaceSkinProb
 	return mesh
 
 
-func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSkinProbe) -> Array:
+func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSkinProbe, dock_lid_finish := true) -> Array:
 	# Profile follows the skin, with separate warm lower and shaded upper
 	# margins in the same surface. A pointed aperture avoids a white bar.
 	var radius_x: float = [0.0106, 0.0101, 0.0103, 0.0105, 0.0098, 0.0108][face_id]
@@ -2949,6 +4174,14 @@ func _eyelid_sample_arrays(side: float, center_x: float, y: float, probe: FaceSk
 	var colors: Array[Color] = [skin.lerp(Color("#bd8c76"), 0.40),
 		skin.lerp(Color("#e4d4b8"), 0.44), skin.lerp(Color("#e4d4b8"), 0.53),
 		skin.lerp(Color("#594941"), 0.58)]
+	if dock_lid_finish and face_id == 3:
+		# Depth at the dock worker's natural eye aperture: a warm lower rim,
+		# slightly brighter lower sclera and the upper lid's soft shade.
+		# No white bar, pupil enlargement or new facial geometry.
+		colors = [skin.lerp(Color("#ab7567"), 0.44),
+			skin.lerp(Color("#e7d9c4"), 0.66),
+			skin.lerp(Color("#d4c1ac"), 0.50),
+			skin.lerp(Color("#544139"), 0.68)]
 	var columns: Array[PackedVector3Array] = []
 	for column in 7:
 		var u := (float(column) - 3.0) / 3.0
@@ -3014,23 +4247,47 @@ func _round_iris(at: Vector2, lid_triangles: PackedVector3Array, prepared: Varia
 	return mesh
 
 
-func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -> Array:
+func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array, human_iris := true) -> Array:
 	# Clip the pupil to each lid facet and reuse that facet's exact depth.
 	# Independently fitting it to the skin below makes the two meshes cross
 	# at grazing angles, breaking one round mark into scattered pixels.
 	var pupil := PackedVector2Array()
+	# Clip with finer projected units to keep rounded contour edges
+	# within the fitted sclera even at extreme gaze.
+	var units := 100000.0 if human_iris else 1000.0
 	for i in 8:
 		var angle := TAU * float(i) / 8.0
-		pupil.append((at + Vector2(0.0024 * cos(angle), 0.00212 * sin(angle))) * 1000.0)
+		# A human iris occupies much more of the aperture than the old
+		# dot-like pupil. Clip its visible portion to the inner lid band.
+		var radius := Vector2(0.00375, 0.0032) if human_iris else Vector2(0.0024, 0.00212)
+		pupil.append((at + radius * Vector2(cos(angle), sin(angle))) * units)
+	var sclera := [1,5,6,11,12,17,18,23,24,28]
+	if human_iris and lid_triangles.size() == 90:
+		var boundary := PackedVector2Array()
+		for t in sclera:
+			for j in 3:
+				var p := lid_triangles[t*3+j]
+				boundary.append(Vector2(p.x,p.y)*units)
+		var hull := Geometry2D.convex_hull(boundary)
+		var inset := Geometry2D.offset_polygon(hull,-0.00015*units)
+		if not inset.is_empty():
+			var patches := Geometry2D.intersect_polygons(pupil,inset[0])
+			if not patches.is_empty():
+				pupil=patches[0]
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in range(0, lid_triangles.size(), 3):
+		# Authored 7-column/4-row ribbon has 30 triangles. Only the
+		# central strip is sclera; the adjacent strips are skin.
+		# Other callers' custom triangle sets retain the generic clip.
+		if human_iris and lid_triangles.size() == 90 and not (index / 3) in sclera:
+			continue
 		var a := lid_triangles[index]
 		var b := lid_triangles[index + 1]
 		var c := lid_triangles[index + 2]
-		var origin := Vector2(a.x, a.y) * 1000.0
-		var ab := Vector2(b.x - a.x, b.y - a.y) * 1000.0
-		var ac := Vector2(c.x - a.x, c.y - a.y) * 1000.0
+		var origin := Vector2(a.x, a.y) * units
+		var ab := Vector2(b.x - a.x, b.y - a.y) * units
+		var ac := Vector2(c.x - a.x, c.y - a.y) * units
 		var area := ab.cross(ac)
 		if area <= 0.00001:
 			continue
@@ -3047,7 +4304,7 @@ func _round_iris_sample_arrays(at: Vector2, lid_triangles: PackedVector3Array) -
 					var offset := point - origin
 					var z := a.z + (b.z - a.z) * offset.cross(ac) / area + (c.z - a.z) * ab.cross(offset) / area
 					builder.set_normal(Vector3.FORWARD)
-					builder.add_vertex(Vector3(point.x / 1000.0, point.y / 1000.0, z - 0.00038))
+					builder.add_vertex(Vector3(point.x / units, point.y / units, z - 0.00038))
 	builder.index()
 	return builder.commit_to_arrays()
 
@@ -3059,10 +4316,15 @@ func _face_line(parent: Node3D, path: PackedVector3Array, width: float, material
 
 func _attach_face_line(parent: Node3D, mesh: ArrayMesh, material: Material,
 		probe: FaceSkinProbe) -> MeshInstance3D:
+	return _attach_fitted_face_line(parent, mesh, material, probe != null and not probe.is_empty())
+
+
+func _attach_fitted_face_line(parent: Node3D, mesh: ArrayMesh, material: Material,
+		fitted: bool) -> MeshInstance3D:
 	var mark := MeshInstance3D.new()
 	mark.mesh = mesh
 	mark.material_override = material
-	if probe != null and not probe.is_empty():
+	if fitted:
 		mark.set_meta("painted_on_skin", true)
 	parent.add_child(mark)
 	return mark
@@ -3134,12 +4396,40 @@ func _material(color: Color) -> StandardMaterial3D:
 # Each ring is (height, half-width, half-depth, fore/aft offset).
 func _form(parent: Node3D, offset: Vector3, rings: Array[Vector4],
 		material: Material, sides := 9, skin_weights := PackedFloat32Array(), caps := 3, smooth_profile := false,
-		relief := Callable(), atlas_rows := PackedFloat32Array()) -> MeshInstance3D:
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
-		false, smooth_profile, relief, atlas_rows)
-	return _finish_form(surface, parent, offset, material)
+		relief := Callable(), atlas_rows := PackedFloat32Array(), tied_hair_paint := false) -> MeshInstance3D:
+	# The waist and ponytail forms have only authored profile inputs.
+	# Keep shaped or skinned alternatives on the regular construction path.
+	if not skin_weights.is_empty() or relief.is_valid() or not atlas_rows.is_empty():
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
+			false, smooth_profile, relief, atlas_rows)
+		return _finish_form(surface, parent, offset, material)
+	var key := [rings.duplicate(), sides, caps, smooth_profile]
+	if not _rigid_form_samples.has(key):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_append_profiles(surface, rings, sides, skin_weights, caps, Vector3.ZERO, 0.0, PackedFloat32Array(),
+			false, smooth_profile)
+		surface.index()
+		if _rigid_form_samples.size() >= RIGID_FORM_SAMPLE_LIMIT:
+			_rigid_form_samples.erase(_rigid_form_samples.keys()[0])
+		_rigid_form_samples[key] = surface.commit_to_arrays()
+	var part := MeshInstance3D.new()
+	part.position = offset
+	var mesh := ArrayMesh.new()
+	var arrays: Array = _rigid_form_samples[key]
+	if tied_hair_paint:
+		arrays = _tied_hair_paint(arrays)
+		var paint := material.duplicate() as StandardMaterial3D
+		paint.vertex_color_use_as_albedo = true
+		paint.vertex_color_is_srgb = true
+		material = paint
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	part.mesh = mesh
+	part.material_override = material
+	parent.add_child(part)
+	return part
 
 
 func _append_profiles(surface: SurfaceTool, rings: Array[Vector4], sides: int, skin_weights: PackedFloat32Array,

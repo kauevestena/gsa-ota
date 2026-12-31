@@ -5,6 +5,9 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_atlas : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D front_cabin : source_color, filter_linear_mipmap, repeat_disable;
 instance uniform bool traffic_front_cabin = false;
+instance uniform bool parked_estate_rear = false;
+instance uniform vec4 survey_lens_light : source_color = vec4(0.0);
+instance uniform float survey_lens_energy = 0.0;
 instance uniform vec2 wheel_basis = vec2(1.0, 0.0);
 instance uniform float brake_level = 0.0;
 instance uniform vec2 chassis_lean_basis = vec2(1.0, 0.0);
@@ -18,9 +21,46 @@ varying vec3 sedan_roof_press;
 
 instance uniform bool cargo_live_role = false;
 varying vec4 cargo_original;
+instance uniform float delivery_turn = 0.0;
+varying float delivery_lens_side;
 
 void vertex() {
-	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) : vec4(0.0);
+	// Dedicated tags for the original amber lenses; wheel steering tags
+	// are ±1 and must never enter the independent light mask.
+	delivery_lens_side = abs(UV2.y) == 0.25 ? UV2.y * 4.0 : 0.0;
+	// Tag only the four existing radiator-pocket corners of the parked estate.
+	// Its two triangles remain in the original opaque vehicle batch.
+	bool radiator = parked_estate_rear && (
+		(abs(abs(VERTEX.x) - 0.263) < 0.0001 && abs(VERTEX.y + 0.025) < 0.0001 && abs(VERTEX.z + 1.950) < 0.0001) ||
+		(abs(abs(VERTEX.x) - 0.310) < 0.0001 && abs(VERTEX.y - 0.076) < 0.0001 && abs(VERTEX.z + 1.938) < 0.0001));
+	// The rearmost quarter pane has no passenger seat. Restrict the
+	// shelf to its rear-side atlas cell and stock quarter-pane vertices.
+	bool estate_quarter = parked_estate_rear && abs(NORMAL.x) > 0.7 &&
+		VERTEX.z > 0.99 && UV.x > 0.75 && UV.y < 0.25;
+	// The existing sedan mouth has exactly these four inward corners.
+	// Leave bumpers, other body styles, lamps, and all mesh arrays alone.
+	bool sedan_grille = abs(VERTEX.z + 1.938) < 0.0001 && NORMAL.z < -0.9 && (
+		(abs(abs(VERTEX.x) - 0.191) < 0.0001 && abs(VERTEX.y - 0.020) < 0.0001) ||
+		(abs(abs(VERTEX.x) - 0.233) < 0.0001 && abs(VERTEX.y - 0.095) < 0.0001));
+	// Match both rows of the compact backlight alone. The rear atlas
+	// cell is also sampled by the sedan and wagon; leave it untouched.
+	bool compact_heater = NORMAL.z > 0.75 && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
+		(abs(VERTEX.y - 0.3342) < 0.0001 && abs(VERTEX.z - 1.6472) < 0.0001) ||
+		(abs(VERTEX.y - 0.69679) < 0.0001 && abs(VERTEX.z - 1.3643) < 0.0001));
+	// The sedan and taxi share the shallow-raked rear pane. Select its
+	// four exact glass corners, not the compact, estate or cargo windows.
+	bool sedan_heater = NORMAL.z > 0.55 && NORMAL.z < 0.60 &&
+		UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25 && (
+		(abs(VERTEX.y - 0.32092) < 0.0001 && abs(VERTEX.z - 1.224) < 0.0001) ||
+		(abs(VERTEX.y - 0.62981) < 0.0001 && abs(VERTEX.z - 0.7895) < 0.0001));
+	// Only the two forward-facing triangles of the original compact bumper belt.
+	bool compact_plate = NORMAL.z < -0.999 && abs(abs(VERTEX.x) - 0.576) < 0.0001 &&
+		abs(VERTEX.z + 1.888) < 0.0001 &&
+		(abs(VERTEX.y + 0.129) < 0.0001 || abs(VERTEX.y + 0.075) < 0.0001);
+	cargo_original = cargo_live_role ? vec4(VERTEX, NORMAL.x) :
+		(radiator ? vec4(VERTEX, 2.0) : (sedan_grille ? vec4(VERTEX, 1.50) :
+		(compact_plate ? vec4(VERTEX, 1.125) :
+		vec4(0.0, 0.0, 0.0, estate_quarter ? 1.75 : (compact_heater ? 1.25 : (sedan_heater ? 1.375 : 0.0))))));
 	// The old sedan bonnet has a slightly weathered finish. Keep a
 	// softer sky return on that entire stamped panel in direct sun.
 	painted_panel = UV2.x == 2.125 ? 0.60 : step(1.5, UV2.x);
@@ -102,9 +142,110 @@ void fragment() {
 	} else {
 		surface_color = texture(albedo_atlas, UV).rgb;
 	}
+	// Thin printed defogger traces sit in the existing opaque glass.
+	// At long distances only the original cabin sample survives.
+	if (!cargo_live_role && cargo_original.w > 1.24 && cargo_original.w < 1.26) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float rows = pane.y * 6.0 + 0.17;
+		float aa = max(0.025, fwidth(rows));
+		float trace = 1.0 - smoothstep(0.055, 0.055 + min(aa, 0.22), abs(fract(rows) - 0.5));
+		float outer = 1.0 - smoothstep(0.40, 0.47, abs(pane.x - 0.5));
+		float inset = smoothstep(0.11, 0.18, pane.y) * (1.0 - smoothstep(0.80, 0.89, pane.y));
+		float readable = 1.0 - smoothstep(0.19, 0.39, aa);
+		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.48, 0.36, 0.25) : vec3(0.196, 0.107, 0.049);
+		surface_color = mix(surface_color, copper, trace * outer * inset * readable * 0.56);
+	}
+	// The notchback rear seat ends in a shallow carpeted parcel shelf
+	// behind the existing rear headrests. The lower edge is a cabin
+	// shading cue only; glass silhouette, rear-view heater and geometry stay.
+	if (!cargo_live_role && abs(1.375 - cargo_original.w) < 0.004) { // sedan parcel shelf
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float across = abs(pane.x - 0.5);
+		float side_fade = 1.0 - smoothstep(0.38, 0.49, across);
+		float shelf_edge = 0.865 - 0.04 * across;
+		float shelf = smoothstep(shelf_edge - 0.016, shelf_edge + 0.028, pane.y) * side_fade;
+		float rim = (1.0 - smoothstep(0.015, 0.048, abs(pane.y - shelf_edge))) * side_fade;
+		float readable = 1.0 - smoothstep(0.025, 0.095, fwidth(pane.y));
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.23, 0.25, 0.23) : vec3(0.043, 0.051, 0.043);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.38, 0.39, 0.35) : vec3(0.119, 0.126, 0.100);
+		surface_color = mix(surface_color, textile, shelf * readable * 0.75);
+		surface_color = mix(surface_color, binding, rim * readable * 0.62);
+	}
+	// Five fine horizontal heater traces on the raked sedan backlight.
+	// Fade them before they alias at ordinary traffic distance.
+	if (!cargo_live_role && abs(cargo_original.w - 1.375) < 0.004) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float rows = pane.y * 5.0 + 0.10;
+		float aa = max(0.025, fwidth(rows));
+		float trace = 1.0 - smoothstep(0.050, 0.050 + min(aa, 0.24), abs(fract(rows) - 0.5));
+		float ends = 1.0 - smoothstep(0.39, 0.47, abs(pane.x - 0.5));
+		float inset = smoothstep(0.10, 0.17, pane.y) * (1.0 - smoothstep(0.82, 0.94, pane.y));
+		float readable = 1.0 - smoothstep(0.20, 0.42, aa);
+		vec3 copper = OUTPUT_IS_SRGB ? vec3(0.47, 0.36, 0.27) : vec3(0.188, 0.107, 0.059);
+		surface_color = mix(surface_color, copper, trace * ends * inset * readable * 0.66);
+	}
+	// The parked estate carries a low cargo shade inside the hatch.
+	// Keep the same upper glass, reflections, material, and vehicle mesh.
+	if (parked_estate_rear && UV.x > 0.25 && UV.x < 0.5 && UV.y < 0.25) {
+		vec2 pane = (UV * 128.0 - vec2(34.0, 2.0)) / 28.0;
+		float side_fade = 1.0 - smoothstep(0.39, 0.49, abs(pane.x - 0.5));
+		float shelf_edge = 0.72 + 0.08 * pow(2.0 * (pane.x - 0.5), 2.0);
+		float shelf = smoothstep(shelf_edge - 0.025, shelf_edge + 0.025, pane.y) * side_fade;
+		float ridge = (1.0 - smoothstep(0.015, 0.046, abs(pane.y - shelf_edge))) * side_fade;
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.29, 0.29, 0.245) : vec3(0.068, 0.068, 0.049);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.39, 0.38, 0.326) : vec3(0.126, 0.119, 0.087);
+		surface_color = mix(surface_color, textile, 0.88 * shelf);
+		surface_color = mix(surface_color, binding, 0.71 * ridge);
+	}
+	if (parked_estate_rear && cargo_original.w > 1.74 && cargo_original.w < 1.76) {
+		vec2 pane = (UV * 128.0 - vec2(98.0, 2.0)) / 28.0;
+		float edge = 0.715 + 0.035 * pow(2.0 * (pane.x - 0.5), 2.0);
+		float shelf = smoothstep(edge - 0.055, edge + 0.06, pane.y);
+		float ridge = 1.0 - smoothstep(0.020, 0.065, abs(pane.y - edge));
+		vec3 textile = OUTPUT_IS_SRGB ? vec3(0.238, 0.243, 0.210) : vec3(0.046, 0.048, 0.036);
+		vec3 binding = OUTPUT_IS_SRGB ? vec3(0.385, 0.376, 0.324) : vec3(0.123, 0.117, 0.086);
+		surface_color = mix(surface_color, textile, 0.96 * shelf);
+		surface_color = mix(surface_color, binding, 0.72 * ridge);
+	}
+	if (!cargo_live_role && abs(cargo_original.w - 1.50) < 0.004) {
+		// Two pressed open slots and the rounded lip above each slot.
+		// Antialias against pixel width so the ribs recede at street distance.
+		float y = cargo_original.y;
+		float end = 1.0 - smoothstep(0.155, 0.203, abs(cargo_original.x));
+		float width = clamp(fwidth(y), 0.0015, 0.018);
+		float hole = min(abs(y - 0.042), abs(y - 0.069));
+		float recess = 1.0 - smoothstep(0.003, 0.007 + width, hole);
+		float edge = 1.0 - smoothstep(0.0015, 0.004 + width, min(abs(y - 0.052), abs(y - 0.079)));
+		surface_color *= 1.0 - 0.61 * end * recess;
+		vec3 steel = OUTPUT_IS_SRGB ? vec3(0.15, 0.17, 0.14) : vec3(0.0196, 0.0245, 0.0174);
+		surface_color += 0.57 * end * edge * steel;
+	}
 	ALBEDO = COLOR.rgb * surface_color;
+	if (!cargo_live_role && abs(cargo_original.w - 1.125) < 0.003) {
+		vec2 at = cargo_original.xy - vec2(0.0, -0.102);
+		vec2 aa = clamp(fwidth(at), vec2(0.001), vec2(0.04, 0.016));
+		vec2 d = abs(at);
+		float pocket = (1.0 - smoothstep(0.172-aa.x, 0.172+aa.x,d.x)) *
+			(1.0 - smoothstep(0.023-aa.y, 0.023+aa.y,d.y));
+		float plate = (1.0 - smoothstep(0.145-aa.x, 0.145+aa.x,d.x)) *
+			(1.0 - smoothstep(0.017-aa.y, 0.017+aa.y,d.y));
+		float marks = (1.0 - smoothstep(0.092-aa.x, 0.092+aa.x,d.x)) *
+			(1.0 - smoothstep(0.003,0.003+aa.y,d.y));
+		vec3 base_plate = OUTPUT_IS_SRGB ? vec3(0.66,0.64,0.58) : vec3(0.393,0.367,0.296);
+		ALBEDO = mix(ALBEDO * (1.0 - 0.36*pocket), base_plate * (1.0 - 0.53*marks), plate);
+	}
+
+	if (parked_estate_rear && cargo_original.w > 1.99) {
+		// Weathered vertical ribs; at oblique or distant views the
+		// antialiasing blends the fins down to black plastic.
+		float slot = cargo_original.x / 0.075 + 0.5;
+		float width = max(0.01, fwidth(slot));
+		float ridge = 1.0 - smoothstep(0.085, 0.085 + width, abs(fract(slot) - 0.5));
+		float detail = ridge * (1.0 - smoothstep(0.21, 0.53, width));
+		ALBEDO *= 0.83 + 0.64 * detail;
+	}
 	if (sedan_roof_press.z > 0.5) {
-		// Shade only the two tagged original sedan roof faces. The car still
+		// Shade only the tagged sedan roof panel. The car still
 		// casts the same silhouette and uses the same neutral atlas sample.
 		vec2 panel = sedan_roof_press.xy - vec2(0.0, 0.08);
 		vec2 breadth = abs(panel);
@@ -118,6 +259,22 @@ void fragment() {
 		steel_normal.yz = pitch * steel_normal.yz;
 		NORMAL = normalize(mat3(VIEW_MATRIX * MODEL_MATRIX) * steel_normal);
 		ALBEDO *= mix(1.105, 0.860, max(shoulder.x, shoulder.y));
+	}
+	// Satin channels suggest pressed steel within the delivery cap's
+	// original two painted triangles. Keep the unmodified cap edges,
+	// model normals, mesh budget and baked fleet arrays.
+	if (cargo_live_role && abs(cargo_original.y - 0.924) < 0.0005 &&
+		abs(cargo_original.x) < 0.36 && cargo_original.z > -0.24 && cargo_original.z < 1.36) {
+		vec2 cap = cargo_original.xz;
+		float pixel_width = fwidth(cap.x);
+		float aa = clamp(pixel_width, 0.002, 0.038);
+		float channel = min(abs(cap.x), abs(abs(cap.x) - 0.278));
+		float center = 1.0 - smoothstep(0.021, 0.021 + aa, channel);
+		float rim = smoothstep(0.039 - aa, 0.045, channel) *
+			(1.0 - smoothstep(0.045, 0.045 + aa, channel));
+		float taper = smoothstep(-0.22, -0.08, cap.y) * (1.0 - smoothstep(1.19, 1.34, cap.y));
+		float readable = 1.0 - smoothstep(0.18, 0.34, pixel_width);
+		ALBEDO *= 1.0 + taper * readable * (0.100 * rim - 0.178 * center);
 	}
 	ROUGHNESS = mix(0.78, 0.53, painted_panel);
 	// Low-cost diffuse clearcoat: a small grazing sheen, not a live reflection.
@@ -136,9 +293,32 @@ void fragment() {
 		vec3 tint = OUTPUT_IS_SRGB ? vec3(0.55, 0.60, 0.56) : vec3(0.265, 0.318, 0.274);
 		ALBEDO = mix(ALBEDO, tint, weight);
 	}
+	// A fixed triangular vent window beside the delivery cab's drop glass.
+	// Restrict the divider to the mirrored side-door glass tile. It adds
+	// no surface and leaves the original aperture and driver silhouette.
+	if (cargo_live_role && abs(cargo_original.w) > 0.98 &&
+			UV.x >= 66.0 / 128.0 && UV.x <= 94.0 / 128.0 &&
+			UV.y >= 2.0 / 128.0 && UV.y <= 30.0 / 128.0) {
+		vec2 pane = (UV * 128.0 - vec2(66.0, 2.0)) / 28.0;
+		float from_front = cargo_original.x > 0.0 ? pane.x : 1.0 - pane.x;
+		float seam = from_front - mix(0.21, 0.29, pane.y);
+		float footprint = fwidth(seam);
+		float aa = clamp(footprint, 0.001, 0.10);
+		float gasket = (1.0 - smoothstep(0.019, 0.019 + aa, abs(seam))) *
+			(1.0 - smoothstep(0.08, 0.17, footprint));
+		float edge = (1.0 - smoothstep(0.002, 0.008 + aa, abs(seam + 0.013))) *
+			(1.0 - smoothstep(0.02, 0.06, aa));
+		vec3 frame = OUTPUT_IS_SRGB ? vec3(0.17, 0.18, 0.16) : vec3(0.025, 0.027, 0.022);
+		ALBEDO = mix(ALBEDO, frame * (1.0 + 0.55 * edge), gasket * 0.84);
+		ROUGHNESS = mix(ROUGHNESS, 0.81, gasket);
+	}
 	// No extra light, material, blend pass, or geometry.
 	vec3 warm_lens = OUTPUT_IS_SRGB ? vec3(0.43, 0.060, 0.035) : vec3(0.43, 0.021, 0.012);
-	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a);
+	EMISSION = warm_lens * brake_level * (1.0 - COLOR.a)
+		+ survey_lens_light.rgb * survey_lens_energy;
+	if (delivery_lens_side * delivery_turn > 0.75) {
+		EMISSION += OUTPUT_IS_SRGB ? vec3(0.84, 0.32, 0.042) : vec3(0.74, 0.17, 0.009);
+	}
 	// Authored 1980s/90s freight mark painted only on this opaque side stamping.
 	// The mark needs no transforms, simulation state or extra material draw.
 	if (cargo_live_role && abs(cargo_original.w)>0.98 && abs(cargo_original.x)>0.62 &&
@@ -149,10 +329,20 @@ void fragment() {
 			float parcel = freight_icon(p-vec2(-1.26,0.012));
 			float dash_long = box_ink(p,vec2(0.40,0.15),vec2(0.80,0.09));
 			float dash_short = box_ink(p,vec2(0.13,-0.15),vec2(0.53,0.071));
-			vec3 ink=OUTPUT_IS_SRGB ? vec3(0.205,0.280,0.294) : vec3(0.034,0.064,0.070);
-			vec3 cream=OUTPUT_IS_SRGB ? vec3(0.69,0.665,0.533) : vec3(0.434,0.399,0.246);
-			float icon=max(parcel,max(dash_long,dash_short));
-			ALBEDO=mix(ALBEDO,mix(ink,cream,icon),0.89*panel);
+			// Make the courier's original crate readable even when the
+			// lower body falls into shade. The border is the old petrol
+			// paint; the inner enamel is a warm, slightly aged ivory.
+			vec3 ink=OUTPUT_IS_SRGB ? vec3(0.205,0.290,0.299) : vec3(0.034,0.069,0.073);
+			vec3 enamel=OUTPUT_IS_SRGB ? vec3(0.76,0.735,0.632) : vec3(0.538,0.499,0.357);
+			vec3 line=OUTPUT_IS_SRGB ? vec3(0.55,0.313,0.198) : vec3(0.265,0.080,0.033);
+			float face=box_ink(p,vec2(0.0),vec2(1.81,0.36));
+			float restrained_stripe=box_ink(p,vec2(0.18,-0.278),vec2(1.46,0.038));
+			float sign_body=box_ink(p,vec2(0.53,0.0),vec2(1.28,0.36));
+			vec3 mark=mix(ink,enamel,face * sign_body);
+			mark=mix(mark,line,restrained_stripe * face);
+			mark=mix(mark,ink,max(dash_long,dash_short));
+			mark=mix(mark,enamel,parcel);
+			ALBEDO=mix(ALBEDO,mark,0.94*panel);
 		}
 	}
 

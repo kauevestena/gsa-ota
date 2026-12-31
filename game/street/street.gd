@@ -1,11 +1,14 @@
 extends Node3D
 
+signal boarding_started
+
+const DisplayFilter = preload("res://presentation/daguerreotype_view.gd")
+const DisplaySettings = preload("res://presentation/street_display_settings.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const Walker = preload("res://street/walker.gd")
 const Pedestrian = preload("res://street/pedestrian.gd")
 const AmbientCar = preload("res://street/ambient_car.gd")
-const ServicePickup = preload("res://street/street_service_pickup.gd")
-const PanelVan = preload("res://street/street_depot_panelvan.gd")
+const ParkedFactory = preload("res://street/street_parked_factory.gd")
 const StreetHuman = preload("res://street/street_human.gd")
 const ResidentContacts = preload("res://street/street_resident_contacts.gd")
 const ContactShadows = preload("res://street/street_contact_shadows.gd")
@@ -27,6 +30,15 @@ const GRAIN_SIZE := 64
 const GRAIN_CACHE_LIMIT := 16
 # Keep the CPU mip bytes, not textures: each street still uploads fresh RIDs.
 static var _grain_mip_bytes: Dictionary[float, PackedByteArray] = {}
+const GRAIN_BANK_PATH := "res://street/street_grain.zst"
+const GRAIN_STOCK := [0.37, 0.22, 0.39, 0.26, 0.32, 0.23, 0.29, 0.20, 0.31, 0.36, 0.24, 0.18, 0.10, 0.19, 0.15]
+const GRAIN_CHAIN_SIZE := 16_383
+const GRAIN_BANK_RAW_SIZE := 245745
+const GRAIN_BANK_PACKED_SIZE := 83023
+const GRAIN_BANK_SHA256 := "09a3179af4c830e967461d34076080b05c0fc6bc9ab7c4373ee41e7662dfbe76"
+static var _grain_bank_attempted := false
+var _grain_preset := PackedByteArray()
+
 
 var _raw_grain: Image
 var _raw_grain_bytes := PackedByteArray()
@@ -44,7 +56,9 @@ const FRONTAGE_FACE_CORNERS := [[4, 7, 5, 6], [1, 2, 0, 3], [5, 3, 1, 7],
 	[0, 6, 4, 2], [6, 3, 7, 2], [0, 5, 1, 4]]
 const FRONTAGE_FACE_NORMALS := [Vector3.BACK, Vector3.FORWARD, Vector3.RIGHT,
 	Vector3.LEFT, Vector3.UP, Vector3.DOWN]
-static var _frontage_arrays: Dictionary = {}
+# The ordered geometry is immutable. Keep only the bounded ArrayMesh, not a
+# second copy of its source arrays. Materials and instances remain scene-local.
+static var _frontage_meshes: Dictionary = {}
 static var _frontage_bytes := 0
 
 var _active_viewport: Viewport
@@ -72,11 +86,22 @@ const EXIT_TRANSFER := 0.98
 const EXIT_STAND := 1.26
 const EXIT_LATCHED := 1.53
 
+# The visible rounded speed often persists for several physics ticks.
+var _hud_speed_kmh := -1
+var _hud_speed_text := ""
+@onready var _controls_label: Label = $HUD/Controls
+@onready var _driving_label: Label = $HUD/Driving
 @onready var _walker: Walker = $Walker
 @onready var _car: SurveyCar = $SurveyCar
 
 
 func _ready() -> void:
+	var display_filter := DisplayFilter.new()
+	display_filter.name = "StreetDisplayFilter"
+	add_child(display_filter)
+	$HUD.add_child(DisplaySettings.new(display_filter))
+	if get_tree().has_meta("depot_shader_palette"):
+		RenderingServer.frame_post_draw.connect(_release_street_shader_palette, CONNECT_ONE_SHOT)
 	# Only Depot supplies conservative occluders. Keep Title/Training on
 	# their original viewport settings and leave physics and light passes alone.
 	_active_viewport = get_viewport()
@@ -125,13 +150,21 @@ func _ready() -> void:
 	_populate_sidewalks()
 	_add_resident_contacts()
 	_start_traffic()
+	_car.reuse_depot_lamp_finish()
 	_add_vehicle_contact_shadows()
 	for point in [Vector3(-14.40, 0, -19), Vector3(-14.40, 0, 18), Vector3(14, 0, 19),
 			Vector3(14, 0, -18), Vector3(-27.7, 0, -4), Vector3(26, 0, 6)]:
 		_street_light(point)
+	_grain_preset = PackedByteArray()
 	_raw_grain = null
 	_raw_grain_bytes = PackedByteArray()
 	_grain_ramp = null
+	# The new Street viewport can present before the deferred skin upload.
+	# Send the initialized pose to the renderer now, without ticking the world,
+	# waiting a frame, or synchronizing the whole render thread.
+	if DisplayServer.get_name() != "headless":
+		for rig: Skeleton3D in find_children("*", "Skeleton3D", true, false):
+			rig.notification(Skeleton3D.NOTIFICATION_UPDATE_SKELETON)
 	if OS.get_cmdline_user_args().has("--boot-street-smoke"):
 		if OS.get_cmdline_user_args().has("--verify-torso-bank"):
 			var torso_source: Script = StreetHuman
@@ -142,6 +175,12 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_TORSO_BANK_ACTIVE %d" % torso_rows)
+			var painter_path: String = StreetHuman.Wardrobe.PAINTER_PATH
+			if ResourceLoader.has_cached(painter_path) or not ResourceLoader.exists(painter_path, "Script"):
+				push_error("Expected the procedural wardrobe painter in the Linux package, unused by stock Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_WARDROBE_PAINTER_LAZY_PASS")
 		if OS.get_cmdline_user_args().has("--verify-headwear-bank"):
 			var headwear_source: Script = StreetHuman
 			var counts := StreetHuman.HeadwearBank.boot_probe_counts()
@@ -152,6 +191,53 @@ func _ready() -> void:
 				get_tree().quit(1)
 				return
 			print("GSA_OTA_HEADWEAR_BANK_ACTIVE %d %d %d" % [counts.x, counts.y, counts.z])
+		if OS.get_cmdline_user_args().has("--verify-parked-geometry-bank"):
+			if (not OS.has_feature("template")
+					or ResourceLoader.has_cached(ParkedFactory.PICKUP_AUTHOR)
+					or ResourceLoader.has_cached(ParkedFactory.VAN_AUTHOR)
+					or ResourceLoader.has_cached(ParkedFactory.Bank.PROCEDURAL_SOURCE)
+					or ResourceLoader.has_cached("res://street/street_vehicle_builder.gd")
+					or not ResourceLoader.exists(ParkedFactory.Bank.PROCEDURAL_SOURCE, "Script")
+					or not ResourceLoader.exists("res://street/street_vehicle_builder.gd", "Script")
+					or not ResourceLoader.exists(ParkedFactory.PICKUP_AUTHOR, "Script")
+					or not ResourceLoader.exists(ParkedFactory.VAN_AUTHOR, "Script")
+					or ParkedFactory._pickup_cache.is_empty() or ParkedFactory._van_cache.is_empty()):
+				push_error("Expected baked parked geometry, with procedural author scripts available but unused")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_PARKED_GEOMETRY_BANK_LAZY_PASS 2")
+		if OS.get_cmdline_user_args().has("--verify-vehicle-atlas-lazy"):
+			var painter_path := "res://street/street_traffic_atlas_painter.gd"
+			if (not OS.has_feature("template") or ResourceLoader.has_cached(painter_path)
+					or not ResourceLoader.exists(painter_path, "Script")):
+				push_error("Expected vehicle atlas authoring script available but unloaded in stock Street")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_VEHICLE_ATLAS_PACKAGED_LAZY_PASS")
+		if OS.get_cmdline_user_args().has("--verify-grain-bank"):
+			if not OS.has_feature("template") or _read_grain_preset(GRAIN_BANK_PATH).is_empty():
+				push_error("Expected the exact street-grain bank in the Linux package")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_STREET_GRAIN_BANK_ACTIVE 15")
+		if OS.get_cmdline_user_args().has("--verify-radio-pack"):
+			if not OS.has_feature("template") or not $StreetRadio.verify_packaged_tracks():
+				push_error("Expected lazy original radio tracks in the source-less package")
+				get_tree().quit(1)
+				return
+			print("GSA_OTA_PACKAGED_RADIO_ASSETS_PASS 3")
+		if OS.get_cmdline_user_args().has("--measure-street-entry"):
+			var tree := get_tree()
+			var start_us: int = tree.get_meta("gsa_street_measure_start_us", -1)
+			var open_us: int = tree.get_meta("gsa_street_measure_open_us", -1)
+			var submit_us: int = tree.get_meta("gsa_street_measure_submit_us", -1)
+			var ready_us := Time.get_ticks_usec()
+			if start_us < 0 or open_us < start_us or submit_us < open_us or ready_us < submit_us:
+				push_error("Invalid Street benchmark timestamps")
+				tree.quit(1)
+				return
+			print("GSA_OTA_STREET_ENTRY_TIMING_US %d %d %d %d" % [
+				open_us - start_us, submit_us - open_us, ready_us - submit_us, ready_us - start_us])
 		print("GSA_OTA_STREET_READY")
 		get_tree().quit()
 
@@ -267,7 +353,7 @@ func _road_batch(batch_name: String, mesh: Mesh, material: Material,
 
 func _park_depot_pickup() -> void:
 	# Leave both east through lanes and the adjoining footway free.
-	var pickup := ServicePickup.new().make_pickup()
+	var pickup := ParkedFactory.make_pickup()
 	pickup.name = "DepotServicePickup"
 	pickup.position = Vector3(16.56, 0.67, 10.8)
 	pickup.rotation.y = PI
@@ -287,6 +373,7 @@ func _park_depot_wagon() -> void:
 	finish.set_shader_parameter(&"albedo_atlas", AmbientCar.VehicleArt.Glass.empty_cabin_atlas())
 	art.material_override = finish
 	art.set_instance_shader_parameter(&"wheel_basis", Vector2.RIGHT)
+	art.set_instance_shader_parameter(&"parked_estate_rear", true)
 	wagon.add_child(art)
 	var collider := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -298,9 +385,9 @@ func _park_depot_wagon() -> void:
 
 
 func _park_depot_van() -> void:
-	var van := PanelVan.new().make_van()
+	var van := ParkedFactory.make_van()
 	van.name = "DepotPanelVan"
-	van.position = PanelVan.CURB_MARK
+	van.position = ParkedFactory.CURB_MARK
 	van.rotation.y = PI
 	add_child(van)
 
@@ -322,7 +409,7 @@ func _start_traffic() -> void:
 	route.add_point(Vector3(-22, 0, 2.0), Vector3.BACK * 2.75, Vector3.FORWARD * 3.0)
 	_traffic_corner(route, Vector3(-22, 0, -22), Vector3.FORWARD)
 	_spawn_traffic("TrafficWest", route, 0.91, "#815c50", AmbientCar.VehicleArt.Style.HATCHBACK)
-	_spawn_traffic("TrafficEast", route, 0.47, "#667782", AmbientCar.VehicleArt.Style.SEDAN)
+	_spawn_traffic("TrafficEast", route, 0.47, "#a58a4d", AmbientCar.VehicleArt.Style.SEDAN, true)
 	_spawn_traffic("TrafficDockVan", route, 0.19, "#8a9986", AmbientCar.VehicleArt.Style.DELIVERY)
 
 
@@ -330,13 +417,14 @@ func _traffic_corner(route: Curve3D, where: Vector3, direction: Vector3) -> void
 	route.add_point(where, -direction * 2.6, direction * 2.6)
 
 
-func _spawn_traffic(id: String, route: Curve3D, phase: float, paint: String, style: int) -> void:
+func _spawn_traffic(id: String, route: Curve3D, phase: float, paint: String, style: int, taxi := false) -> void:
 	var car := AmbientCar.new()
 	car.name = id
 	car.route = route
 	car.start_fraction = phase
 	car.body_paint = paint
 	car.body_style = style as AmbientCar.VehicleArt.Style
+	car.taxi_finish = taxi
 	car.show_survey_mount = false
 	add_child(car)
 
@@ -346,7 +434,7 @@ func _populate_sidewalks() -> void:
 	walkers.name = "Pedestrians"
 	add_child(walkers)
 	# Leave room for the whole arm swing, and turn before the lamp posts.
-	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#84754d", "#3a4340", "#ae8065", 17.1)
+	_add_pedestrian(walkers, -14.27, 0.12, 1.24, "#795445", "#3a4340", "#ae8065", 17.1)
 	_add_pedestrian(walkers, 27.0, 0.71, 1.35, "#536267", "#424247", "#825a4b")
 	_add_pedestrian(walkers, -28.25, 0.28, 1.10, "#735049", "#424950", "#b28465")
 	# The north edge has room to follow the curb past the apartments.
@@ -676,7 +764,11 @@ func _physics_process(delta: float) -> void:
 		if _boarding_blocked_hint > 0.0:
 			driving_text = "Both doors are blocked."
 		else:
-			driving_text = "E  Exit at a stop   ·   %d km/h" % roundi(absf(_car.speed) * 3.6)
+			var speed_kmh := roundi(absf(_car.speed) * 3.6)
+			if speed_kmh != _hud_speed_kmh:
+				_hud_speed_kmh = speed_kmh
+				_hud_speed_text = "E  Exit at a stop   ·   %d km/h" % speed_kmh
+			driving_text = _hud_speed_text
 	else:
 		controls_text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
 		if _boarding_side >= 0:
@@ -685,21 +777,45 @@ func _physics_process(delta: float) -> void:
 			driving_text = "Door blocked. Try the other side."
 		else:
 			driving_text = "E  Enter survey car" if _can_enter_car() else ""
-	if $HUD/Controls.text != controls_text:
-		$HUD/Controls.text = controls_text
-	if $HUD/Driving.text != driving_text:
-		$HUD/Driving.text = driving_text
+	if _controls_label.text != controls_text:
+		_controls_label.text = controls_text
+	if _driving_label.text != driving_text:
+		_driving_label.text = driving_text
 
+
+# Physics queries are synchronous. Keep only the query descriptor on
+# this Street instance; each call still asks the current physics space.
+var _entry_ray: PhysicsRayQueryParameters3D
+var _entry_walker_rid := RID()
+var _entry_car_rid := RID()
 
 func _can_enter_car() -> bool:
 	if _walker.global_position.distance_squared_to(_car.global_position) >= 3.2 * 3.2:
 		return false
 	# Check reach at the door's height, ignoring only the player and target car.
 	# A parked vehicle or a wall in between should block the same prompt and key.
-	var reach := PhysicsRayQueryParameters3D.create(
-		_walker.global_position, _car.global_position + Vector3.UP * 0.26)
-	reach.exclude = [_walker.get_rid(), _car.get_rid()]
-	return get_world_3d().direct_space_state.intersect_ray(reach).is_empty()
+	var from := _walker.global_position
+	var to := _car.global_position + Vector3.UP * 0.26
+	var walker_rid := _walker.get_rid()
+	var car_rid := _car.get_rid()
+	if _entry_ray == null:
+		_entry_ray = PhysicsRayQueryParameters3D.create(from, to)
+		_entry_walker_rid = walker_rid
+		_entry_car_rid = car_rid
+		_entry_ray.exclude = [walker_rid, car_rid]
+	else:
+		_entry_ray.from = from
+		_entry_ray.to = to
+	if _entry_walker_rid != walker_rid or _entry_car_rid != car_rid:
+		_entry_walker_rid = walker_rid
+		_entry_car_rid = car_rid
+		_entry_ray.exclude = [walker_rid, car_rid]
+	return get_world_3d().direct_space_state.intersect_ray(_entry_ray).is_empty()
+
+
+# The survey's optional font worker uses this to retire abandoned attempts.
+func is_entering_survey_car() -> bool:
+	return _boarding_side >= 0 and not _exiting_car
 
 
 func _change_vehicle() -> void:
@@ -717,6 +833,7 @@ func _change_vehicle() -> void:
 			_boarding_seconds = -1.0
 			_boarding_walk_seconds = 0.0
 			_walker.start_door_approach()
+			boarding_started.emit()
 		return
 	if absf(_car.speed) >= 0.35:
 		return
@@ -926,7 +1043,46 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.physical_keycode == KEY_E and event.pressed and not event.echo:
 		_vehicle_toggle_requested = true
 	elif event.is_action_pressed("ui_cancel"):
+		_keep_street_shader_variants()
 		get_tree().change_scene_to_file("res://Title.tscn")
+
+
+func _release_street_shader_palette() -> void:
+	var tree := get_tree()
+	if tree != null and tree.has_meta("depot_shader_palette"):
+		tree.remove_meta("depot_shader_palette")
+
+
+func _keep_street_shader_variants() -> void:
+	# Compatibility discards a generated StandardMaterial3D shader when its
+	# last material goes away. Keep one existing reference for each Depot
+	# finish family while the title is open, but do not use it to draw again.
+	if DisplayServer.get_name() == "headless" or RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		return
+	var palette: Array[StandardMaterial3D] = []
+	var candidates: Array[Material] = [_asphalt]
+	for part: GeometryInstance3D in [
+			get_node_or_null("AsphaltRepairs") as GeometryInstance3D,
+			_walker.find_child("RightIris", true, false) as GeometryInstance3D,
+			_walker.find_child("LipContour", true, false) as GeometryInstance3D,
+			_car.get_node_or_null("SurveyWheelFenders") as GeometryInstance3D,
+			_car.get_node_or_null("CabinPane1") as GeometryInstance3D,
+			_car.get_node_or_null("SurveyBodyShell") as GeometryInstance3D]:
+		if part != null:
+			candidates.append(part.material_override)
+	for candidate: Material in candidates:
+		var material := candidate as StandardMaterial3D
+		if material == null or material.next_pass != null or palette.has(material):
+			continue
+		var pixels := 0
+		for slot: int in BaseMaterial3D.TEXTURE_MAX:
+			var texture := material.get_texture(slot)
+			if texture != null:
+				pixels += texture.get_width() * texture.get_height()
+		# Large future art assets may opt out; their lifecycle is independent.
+		if pixels <= 4096:
+			palette.append(material)
+	get_tree().set_meta("depot_shader_palette", palette)
 
 
 func _setup_light() -> void:
@@ -997,6 +1153,17 @@ func _grain_image(grain: float) -> Image:
 	if _grain_mip_bytes.has(grain):
 		return Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, true, Image.FORMAT_RGB8, _grain_mip_bytes[grain])
 	if _raw_grain == null:
+		var index := GRAIN_STOCK.find(grain)
+		if index >= 0:
+			if not _grain_bank_attempted:
+				_grain_bank_attempted = true
+				_grain_preset = _read_grain_preset(GRAIN_BANK_PATH)
+			if not _grain_preset.is_empty():
+				var offset := index * GRAIN_CHAIN_SIZE
+				var bytes := _grain_preset.slice(offset, offset + GRAIN_CHAIN_SIZE)
+				_remember_grain(grain, bytes)
+				return Image.create_from_data(GRAIN_SIZE, GRAIN_SIZE, true, Image.FORMAT_RGB8, bytes)
+	if _raw_grain == null:
 		var noise := FastNoiseLite.new()
 		noise.seed = 149
 		noise.frequency = 0.25
@@ -1030,10 +1197,30 @@ func _grain_image(grain: float) -> Image:
 				var v := lerpf(1.0 - grain, 1.0, t)
 				image.set_pixel(x, y, Color(v, v, v))
 	image.generate_mipmaps()
+	_remember_grain(grain, image.get_data())
+	return image
+
+
+static func _remember_grain(grain: float, mip_chain: PackedByteArray) -> void:
 	if _grain_mip_bytes.size() >= GRAIN_CACHE_LIMIT:
 		_grain_mip_bytes.erase(_grain_mip_bytes.keys()[0])
-	_grain_mip_bytes[grain] = image.get_data()
-	return image
+	_grain_mip_bytes[grain] = mip_chain
+
+
+static func _read_grain_preset(path: String) -> PackedByteArray:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != GRAIN_BANK_PACKED_SIZE:
+		return PackedByteArray()
+	var packed := file.get_buffer(GRAIN_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != GRAIN_BANK_SHA256:
+		return PackedByteArray()
+	var raw := packed.decompress(GRAIN_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != GRAIN_BANK_RAW_SIZE:
+		return PackedByteArray()
+	return raw
 
 
 func _begin_building_batch() -> void:
@@ -1071,9 +1258,7 @@ func _flush_building_batch(building: Node3D) -> void:
 	for key in _batch_buckets:
 		var bucket: Dictionary = _batch_buckets[key]
 		var geometry := MeshInstance3D.new()
-		var mesh := ArrayMesh.new()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _frontage_samples(bucket["boxes"]))
-		geometry.mesh = mesh
+		geometry.mesh = _frontage_mesh(bucket["boxes"])
 		geometry.material_override = bucket["mat"]
 		if not bucket["shadow"]:
 			geometry.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1126,27 +1311,24 @@ static func _decode_frontage_preset(encoded: PackedByteArray) -> Dictionary:
 	return decoded
 
 
-func _frontage_samples(boxes: Array) -> Array:
-	# Only retain raw CPU arrays, keyed by exact ordered box transforms,
-	# sizes, and UV scales. The visible mesh/material stays scene-local.
-	if _frontage_arrays.has(boxes):
-		return _frontage_arrays[boxes]["arrays"]
-	var arrays: Array
-	if _frontage_preset.has(boxes):
-		arrays = _frontage_preset[boxes]
-	else:
-		arrays = _indexed_frontage_boxes(boxes)
+func _frontage_mesh(boxes: Array) -> ArrayMesh:
+	if _frontage_meshes.has(boxes):
+		return _frontage_meshes[boxes]["mesh"]
+	var arrays: Array = _frontage_preset[boxes] if _frontage_preset.has(boxes) else _indexed_frontage_boxes(boxes)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var bytes: int = (arrays[Mesh.ARRAY_VERTEX].size() + arrays[Mesh.ARRAY_NORMAL].size()) * 12 \
 		+ arrays[Mesh.ARRAY_TEX_UV].size() * 8 + arrays[Mesh.ARRAY_INDEX].size() * 4
 	if bytes > FRONTAGE_SAMPLE_BYTES:
-		return arrays
-	while _frontage_arrays.size() >= FRONTAGE_BATCH_LIMIT or _frontage_bytes + bytes > FRONTAGE_SAMPLE_BYTES:
-		var oldest: Array = _frontage_arrays.keys()[0]
-		_frontage_bytes -= _frontage_arrays[oldest]["bytes"]
-		_frontage_arrays.erase(oldest)
-	_frontage_arrays[boxes] = {"arrays": arrays, "bytes": bytes}
+		return mesh
+	while _frontage_meshes.size() >= FRONTAGE_BATCH_LIMIT or _frontage_bytes + bytes > FRONTAGE_SAMPLE_BYTES:
+		var oldest: Array = _frontage_meshes.keys()[0]
+		_frontage_bytes -= _frontage_meshes[oldest]["bytes"]
+		_frontage_meshes.erase(oldest)
+	_frontage_meshes[boxes] = {"mesh": mesh, "bytes": bytes}
 	_frontage_bytes += bytes
-	return arrays
+	return mesh
+
 
 func _indexed_frontage_boxes(boxes: Array) -> Array:
 	var used: Dictionary[Vector3, bool] = {}

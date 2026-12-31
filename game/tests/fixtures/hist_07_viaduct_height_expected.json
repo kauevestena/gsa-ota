@@ -1,0 +1,11 @@
+{
+  "correct": {"height_gate_passed": true, "reason_key": "cq.viaduct_height_reference_valid", "evaluated_controls": 3, "max_field_error_m": 0.0},
+  "inclusive-separate-limits": {"height_gate_passed": true, "reason_key": "cq.viaduct_height_reference_valid", "evaluated_controls": 3, "max_field_error_m": 0.02},
+  "ellipsoidal-outside": {"height_gate_passed": false, "reason_key": "cq.error.vertical_reference_tolerance_exceeded", "evaluated_controls": 3, "max_field_error_m": 0.021},
+  "orthometric-outside": {"height_gate_passed": false, "reason_key": "cq.error.vertical_reference_tolerance_exceeded", "evaluated_controls": 3, "max_field_error_m": 0.021},
+  "one-control-swapped": {"height_gate_passed": false, "reason_key": "cq.error.vertical_reference_h_and_orthometric_H_swapped", "evaluated_controls": 3, "max_field_error_m": 11.2815},
+  "missing-control": {"height_gate_passed": false, "reason_key": "city.viaduct.incomplete_heights", "evaluated_controls": 2, "max_field_error_m": null},
+  "wrong-id": {"height_gate_passed": false, "reason_key": "city.viaduct.incomplete_heights", "evaluated_controls": 3, "max_field_error_m": null},
+  "duplicate-id": {"height_gate_passed": false, "reason_key": "city.viaduct.incomplete_heights", "evaluated_controls": 3, "max_field_error_m": null},
+  "wrong-binding": {"height_gate_passed": false, "reason_key": "city.viaduct.incomplete_heights", "evaluated_controls": 3, "max_field_error_m": null}
+}

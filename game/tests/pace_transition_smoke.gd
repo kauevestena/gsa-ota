@@ -6,6 +6,12 @@ const StreetHuman = preload("res://street/street_human.gd")
 const AmbientTraffic = preload("res://street/ambient_car.gd")
 
 func _run() -> void:
+	if not await _live_sharp_pace_cut():
+		return
+	if not await _live_boot_edges():
+		return
+	if not await _live_swing_release():
+		return
 	if not await _live_recovery_floor():
 		return
 	if not await _live_opening_plant():
@@ -15,6 +21,8 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var walker: Walker = current_scene.get_node("Walker")
+	if not _verify_toe_brush(walker):
+		return
 	for actor in current_scene.get_children():
 		if actor is AmbientTraffic:
 			actor.queue_free()
@@ -101,6 +109,93 @@ func _run() -> void:
 	quit()
 
 
+func _verify_toe_brush(walker: Walker) -> bool:
+	var at := Transform3D(Basis.IDENTITY, Vector3(1.0, 0.100, 2.0))
+	var brush := walker._release_toe_brush(at, 0.0)
+	var toe := brush * Walker.PACE_RELEASE_TOE
+	var heel := brush * Walker.PACE_RELEASE_HEEL
+	if not brush.origin.is_equal_approx(at.origin) or absf(toe.y - 0.004) > 0.00015 or heel.y < 0.030:
+		_fail("Release brush lost its small toe clearance or moved the ankle")
+		return false
+	var high := Transform3D(Basis.IDENTITY, Vector3(1.0, 0.200, 2.0))
+	if walker._release_toe_brush(high, 0.0) != high:
+		_fail("Release brush must not force a high swing down to the pavement")
+		return false
+	print("GSA_OTA_PACE_TOE_BRUSH_PASS")
+	return true
+
+
+func _live_sharp_pace_cut() -> bool:
+	# Stock button focus, traffic, and player physics for every replay.
+	# Track the whole release, not only the frame where the sole is low.
+	for scenario: Array in [[false, 43, KEY_D, 5, 0.150], [true, 53, KEY_A, 10, 0.235]]:
+		var start_walk: bool = scenario[0]
+		var turn: Key = scenario[2]
+		var offset: int = scenario[3]
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		await process_frame
+		if root.gui_get_focus_owner() != current_scene.get_node("Center/Content/Street"):
+			_fail("Sharp pace cut could not use normal Title focus")
+			return false
+		_opening_title_key(true)
+		await process_frame
+		_opening_title_key(false)
+		if current_scene == null or current_scene.name == &"Title":
+			await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		if start_walk:
+			_press([KEY_SHIFT], true)
+			Input.flush_buffered_events()
+			for tick in 18:
+				await physics_frame
+		_press([KEY_W], true)
+		Input.flush_buffered_events()
+		for tick: int in scenario[1]:
+			await physics_frame
+		var previous := _sharp_pace_sole_edges(walker)
+		var worst := 0.0
+		_press([KEY_SHIFT], not start_walk)
+		Input.flush_buffered_events()
+		for tick in 22:
+			if tick == offset:
+				_press([KEY_W], false)
+				_press([turn], true)
+				Input.flush_buffered_events()
+			elif tick == offset + 10:
+				_press([turn], false)
+				Input.flush_buffered_events()
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+				_fail("Sharp pace cut left the normal camera or clear asphalt")
+				return false
+			var edges := _sharp_pace_sole_edges(walker)
+			for edge in 4:
+				var travel := edges[edge] - previous[edge]
+				worst = maxf(worst, Vector2(travel.x, travel.z).length())
+				if edges[edge].y < walker._avatar.global_position.y - 0.001:
+					_fail("Sharp pace cut pressed a shoe edge through the asphalt")
+					return false
+			previous = edges
+		_press([KEY_W, turn, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		if worst > float(scenario[4]):
+			_fail("Sharp pace cut popped a shoe edge by %.1f mm" % [worst * 1000.0])
+			return false
+		print("Pace cut %s worst %.1f mm" % [str(scenario.slice(0, 4)), worst * 1000.0])
+	print("GSA_OTA_SHARP_PACE_CUT_PASS")
+	return true
+
+
+func _sharp_pace_sole_edges(walker: Walker) -> PackedVector3Array:
+	var edges := PackedVector3Array()
+	for ankle: Node3D in walker._avatar._ankles:
+		edges.append(ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, 0.069)))
+		edges.append(ankle.to_global(Vector3(0.0, -StreetHuman.SOLE_HEIGHT, -0.183)))
+	return edges
+
+
 func _live_opening_plant() -> bool:
 	# Enter normally and sample the vulnerable supporting-foot handoff on
 	# the east crossing. Keep moving traffic, the default camera and the
@@ -164,6 +259,81 @@ func _live_opening_plant() -> bool:
 		return false
 	print("GSA_OTA_OPENING_PACE_PLANT_PASS %.2f mm across %d near-road acquisitions" %
 		[max_ground_step * 1000.0,new_plants])
+	return true
+
+
+func _live_boot_edges() -> bool:
+	# The longest pitched toe reaches the asphalt before the sole centre.
+	# Replay the ordinary release phase without moving the collision capsule.
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	current_scene.get_node("Center/Content/Street").pressed.emit()
+	await scene_changed
+	var walker: Walker = current_scene.get_node("Walker")
+	var camera := root.get_camera_3d()
+	_press([KEY_W], true)
+	Input.flush_buffered_events()
+	for frame in 100:
+		await physics_frame
+	_press([KEY_SHIFT], true)
+	Input.flush_buffered_events()
+	var lowest := 0.0
+	for frame in 18:
+		await physics_frame
+		if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+			_fail("The boot-edge witness left the unobstructed street camera")
+			return false
+		for shoe: MeshInstance3D in walker._avatar._shoes:
+			var floor_y: float = walker._avatar.global_position.y
+			var vertices: PackedVector3Array = shoe.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			for vertex in vertices:
+				lowest = minf(lowest, shoe.to_global(vertex).y - floor_y)
+	_press([KEY_W, KEY_SHIFT], false)
+	Input.flush_buffered_events()
+	if lowest < -0.001:
+		_fail("The rendered boot pierced the asphalt by %.2f mm" % [-lowest * 1000.0])
+		return false
+	print("GSA_OTA_VISIBLE_BOOT_EDGE_PASS %.3f mm lowest visible vertex" % [lowest * 1000.0])
+	return true
+
+
+func _live_swing_release() -> bool:
+	# The second airborne sample is a fast, near-ground advance at this
+	# ordinary pace-change phase. Verify its visible heel and descent in
+	# front and profile, without relocating the player or muting traffic.
+	const HEEL_POINT := Vector3(0, -StreetHuman.SOLE_HEIGHT, 0.069)
+	for direction: Key in [KEY_W, KEY_D]:
+		change_scene_to_file("res://Title.tscn")
+		await scene_changed
+		current_scene.get_node("Center/Content/Street").pressed.emit()
+		await scene_changed
+		var walker: Walker = current_scene.get_node("Walker")
+		var camera := root.get_camera_3d()
+		_press([direction], true)
+		Input.flush_buffered_events()
+		for frame in 88:
+			await physics_frame
+		_press([KEY_SHIFT], true)
+		Input.flush_buffered_events()
+		var shoe: MeshInstance3D = walker._avatar._shoes[1]
+		var arrivals := PackedVector3Array()
+		var floors := PackedFloat32Array()
+		for frame in 5:
+			await physics_frame
+			if not walker.is_on_floor() or walker.is_on_wall() or root.get_camera_3d() != camera:
+				_fail("The release witness did not stay on the ordinary walking camera and pavement")
+				return false
+			arrivals.append(shoe.to_global(HEEL_POINT))
+			floors.append(walker._avatar.global_position.y)
+		_press([direction, KEY_SHIFT], false)
+		Input.flush_buffered_events()
+		var clearance := arrivals[2].y - floors[2]
+		var recovery := Vector2(arrivals[4].x - arrivals[3].x, arrivals[4].z - arrivals[3].z).length()
+		if clearance < 0.021 or clearance > 0.035 or recovery > 0.104:
+			_fail("The swinging heel skimmed or caught up: %.2f mm above road, %.2f mm recovery" %
+				[clearance * 1000.0, recovery * 1000.0])
+			return false
+	print("GSA_OTA_PACE_SWING_RELEASE_PASS")
 	return true
 
 

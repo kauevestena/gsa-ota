@@ -1,0 +1,103 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "projection_card_reference_text",
+  "source": {
+    "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "catalog": "src/Gsa.Missions/Activities/MvpCollectiblesCoordinator.cs",
+    "feature": "specs/features/F18-atividades/spec.md",
+    "en_us": "game/localization/en_US.po",
+    "pt_br": "game/localization/pt_BR.po"
+  },
+  "cards": [
+    {
+      "id": "card_mercator",
+      "title": {
+        "en-US": "Projection Card: Mercator",
+        "pt-BR": "Carta de Projeção: Mercator"
+      },
+      "application": {
+        "en-US": "Marine and urban conformal navigation keeping local angles true.",
+        "pt-BR": "Navegação marítima e urbana conforme preservando ângulos locais."
+      },
+      "distortion": {
+        "en-US": "Area inflation increases rapidly toward high latitudes.",
+        "pt-BR": "Infla fortemente áreas em altas latitudes."
+      }
+    },
+    {
+      "id": "card_robinson",
+      "title": {
+        "en-US": "Projection Card: Robinson",
+        "pt-BR": "Carta de Projeção: Robinson"
+      },
+      "application": {
+        "en-US": "Balanced world thematic atlases trading small shape and area errors.",
+        "pt-BR": "Atlas mundiais equilibrados conciliando forma e área."
+      },
+      "distortion": {
+        "en-US": "Neither strictly conformal nor equal-area.",
+        "pt-BR": "Não é estritamente conforme nem equivalente em área."
+      }
+    },
+    {
+      "id": "card_gall_peters",
+      "title": {
+        "en-US": "Projection Card: Gall-Peters",
+        "pt-BR": "Carta de Projeção: Gall-Peters"
+      },
+      "application": {
+        "en-US": "Equal-area thematic comparisons across continents and latitudes.",
+        "pt-BR": "Comparações temáticas equivalentes em área entre continentes e latitudes."
+      },
+      "distortion": {
+        "en-US": "Stretches shapes north-south near the equator and squashes near poles.",
+        "pt-BR": "Alonga formas norte-sul no equador e achata próximo aos polos."
+      }
+    },
+    {
+      "id": "card_utm",
+      "title": {
+        "en-US": "Projection Card: UTM Transverse Mercator",
+        "pt-BR": "Carta de Projeção: UTM Transversa de Mercator"
+      },
+      "application": {
+        "en-US": "High-precision regional engineering and surveying within 6-degree zones.",
+        "pt-BR": "Engenharia regional e levantamentos em fusos de 6 graus."
+      },
+      "distortion": {
+        "en-US": "Scale factor grows away from central meridian; avoid spanning multiple zones.",
+        "pt-BR": "Fator de escala cresce ao afastar do meridiano central; evitar cruzar fusos."
+      }
+    },
+    {
+      "id": "card_lambert",
+      "title": {
+        "en-US": "Projection Card: Lambert Conformal Conic",
+        "pt-BR": "Carta de Projeção: Cônica Conforme de Lambert"
+      },
+      "application": {
+        "en-US": "East-west mid-latitude corridors and aeronautical charts.",
+        "pt-BR": "Corredores leste-oeste de médias latitudes e cartas aeronáuticas."
+      },
+      "distortion": {
+        "en-US": "Scale distortion increases north and south of standard parallels.",
+        "pt-BR": "Distorção de escala cresce ao norte e sul dos paralelos padrão."
+      }
+    },
+    {
+      "id": "card_stereographic",
+      "title": {
+        "en-US": "Projection Card: Stereographic",
+        "pt-BR": "Carta de Projeção: Estereográfica"
+      },
+      "application": {
+        "en-US": "Polar mapping and true-circle local conformal horizon plots.",
+        "pt-BR": "Cartografia polar e plotagem conforme de círculos no horizonte."
+      },
+      "distortion": {
+        "en-US": "Scale grows radially outward from the point of tangency.",
+        "pt-BR": "Escala cresce radialmente a partir do ponto de tangência."
+      }
+    }
+  ]
+}

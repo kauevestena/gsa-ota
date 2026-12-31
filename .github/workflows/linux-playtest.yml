@@ -4,24 +4,150 @@ on:
   pull_request:
     paths:
       - '.github/workflows/linux-playtest.yml'
+      - '.github/workflows/camera.yml'
       - 'game/export_presets.cfg'
       - 'game/project.godot'
+      - 'game/Title.tscn'
+      - 'game/title.gd'
+      - 'game/training/**'
+      - 'game/campaign/**'
+      - 'game/science/**'
       - 'game/street/street.gd'
+      - 'game/street/street_contact_shadows.gd'
+      - 'game/street/street_resident_contacts.gd'
+      - 'game/tests/resident_shoe_contact_smoke.gd'
+      - 'game/tests/drive_survey_smoke.gd'
+      - 'game/tests/vehicle_road_contact_smoke.gd'
+      - 'game/tests/compact_fuel_seam_smoke.gd'
+      - 'game/street/street.tscn'
+      - 'game/street/street_radio.gd*'
+      - 'game/tests/street_radio_smoke.gd*'
+      - 'game/street/outer_blocks.gd'
+      - 'game/street/walker.gd'
+      - 'game/street/survey_route_map.gd'
+      - 'game/street/street_human.gd'
+      - 'game/tests/satchel_sample_exact_smoke.gd'
+      - 'game/tests/route_anchor_exact_smoke.gd'
+      - 'game/tests/temple_bands_exact_smoke.gd'
+      - 'game/tests/neutral_gaze_exact_smoke.gd'
+      - 'game/tests/steering_query_reuse_smoke.gd'
+      - 'game/tests/sole_query_reuse_smoke.gd'
+      - 'game/tests/traffic_neutral_exact_smoke.gd'
+      - 'game/tests/player_camera_clip_probe.gd'
+      - 'game/street/street_face.gd'
+      - 'game/street/face_shells.zst'
+      - 'game/street/street_footwear.gd'
+      - 'game/street/footwear_samples.zst'
+      - 'game/street/pedestrian.gd'
+      - 'game/street/street_wardrobe.gd'
+      - 'game/street/street_wardrobe_painter.gd*'
+      - 'game/tests/dock_pocket_loft_smoke.gd*'
+      - 'game/street/torso_atlases.zst'
       - 'game/street/survey_car.gd'
+      - 'game/street/survey_road_wheel.gd'
+      - 'game/street/survey_wheel_cover.zst'
       - 'game/street/street_vehicle_art.gd'
+      - 'game/street/street_vehicle_builder.gd'
+      - 'game/street/street_vehicle_procedural.gd*'
+      - 'game/street/street_traffic_glass.gd'
+      - 'game/street/street_traffic_atlas_painter.gd*'
+      - 'game/tests/vehicle_atlas_lazy_smoke.gd*'
+      - 'game/street/*.gdshader'
+      - 'game/street/vehicle_atlases.zst'
+      - 'game/street/street_depot_panelvan.gd'
+      - 'game/street/street_service_pickup.gd'
+      - 'game/street/street_parked_factory.gd'
+      - 'game/street/parked_sample_bank.gd'
+      - 'game/street/parked_pickup_samples.zst'
+      - 'game/street/parked_panelvan_samples.zst'
+      - 'game/tests/parked_geometry_bank_smoke.gd'
+      - 'tools/generate_parked_geometry.gd'
+      - 'game/street/footstep_audio.gd'
+      - 'game/street/street_survey.gd'
+      - 'game/street/survey_status_card.gd'
       - 'game/street/fleet_surfaces.zst'
+      - 'game/street/street_grain.zst'
+      # Also verify the exported build when its East-side camera evidence changes.
+      - 'game/tests/street_cast_east_review.gd*'
+      # The faction witness also checks this exact package revision.
+      - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
+      # Keep the exact exported-package gate on replay-font acquisition changes.
+      - 'tools/download_replay_carlito.sh'
   push:
     branches: [main]
     paths:
       - '.github/workflows/linux-playtest.yml'
+      - '.github/workflows/camera.yml'
       - 'game/export_presets.cfg'
       - 'game/project.godot'
+      - 'game/Title.tscn'
+      - 'game/title.gd'
+      - 'game/training/**'
+      - 'game/campaign/**'
+      - 'game/science/**'
       - 'game/street/street.gd'
+      - 'game/street/street_contact_shadows.gd'
+      - 'game/street/street_resident_contacts.gd'
+      - 'game/tests/resident_shoe_contact_smoke.gd'
+      - 'game/tests/drive_survey_smoke.gd'
+      - 'game/tests/vehicle_road_contact_smoke.gd'
+      - 'game/tests/compact_fuel_seam_smoke.gd'
+      - 'game/street/street.tscn'
+      - 'game/street/street_radio.gd*'
+      - 'game/tests/street_radio_smoke.gd*'
+      - 'game/street/outer_blocks.gd'
+      - 'game/street/walker.gd'
+      - 'game/street/survey_route_map.gd'
+      - 'game/street/street_human.gd'
+      - 'game/tests/satchel_sample_exact_smoke.gd'
+      - 'game/tests/route_anchor_exact_smoke.gd'
+      - 'game/tests/temple_bands_exact_smoke.gd'
+      - 'game/tests/neutral_gaze_exact_smoke.gd'
+      - 'game/tests/steering_query_reuse_smoke.gd'
+      - 'game/tests/sole_query_reuse_smoke.gd'
+      - 'game/tests/traffic_neutral_exact_smoke.gd'
+      - 'game/tests/player_camera_clip_probe.gd'
+      - 'game/street/street_face.gd'
+      - 'game/street/face_shells.zst'
+      - 'game/street/street_footwear.gd'
+      - 'game/street/footwear_samples.zst'
+      - 'game/street/pedestrian.gd'
+      - 'game/street/street_wardrobe.gd'
+      - 'game/street/street_wardrobe_painter.gd*'
+      - 'game/tests/dock_pocket_loft_smoke.gd*'
+      - 'game/street/torso_atlases.zst'
       - 'game/street/survey_car.gd'
+      - 'game/street/survey_road_wheel.gd'
+      - 'game/street/survey_wheel_cover.zst'
       - 'game/street/street_vehicle_art.gd'
+      - 'game/street/street_vehicle_builder.gd'
+      - 'game/street/street_vehicle_procedural.gd*'
+      - 'game/street/street_traffic_glass.gd'
+      - 'game/street/street_traffic_atlas_painter.gd*'
+      - 'game/tests/vehicle_atlas_lazy_smoke.gd*'
+      - 'game/street/*.gdshader'
+      - 'game/street/vehicle_atlases.zst'
+      - 'game/street/street_depot_panelvan.gd'
+      - 'game/street/street_service_pickup.gd'
+      - 'game/street/street_parked_factory.gd'
+      - 'game/street/parked_sample_bank.gd'
+      - 'game/street/parked_pickup_samples.zst'
+      - 'game/street/parked_panelvan_samples.zst'
+      - 'game/tests/parked_geometry_bank_smoke.gd'
+      - 'tools/generate_parked_geometry.gd'
+      - 'game/street/footstep_audio.gd'
+      - 'game/street/street_survey.gd'
+      - 'game/street/survey_status_card.gd'
       - 'game/street/fleet_surfaces.zst'
+      - 'game/street/street_grain.zst'
+      # Also verify the exported build when its East-side camera evidence changes.
+      - 'game/tests/street_cast_east_review.gd*'
+      # The faction witness also checks this exact package revision.
+      - 'game/tests/fixtures/sao-datum-faction-catalog.json'
       - 'tools/export_linux_playtest.sh'
+      # Keep the exact exported-package gate on replay-font acquisition changes.
+      - 'tools/download_replay_carlito.sh'
 
 permissions:
   contents: read
@@ -52,8 +178,612 @@ jobs:
               --output "$inputs/GODOT-$name.txt" "$source/$name.txt"
           done
           echo "GODOT=$inputs/${editor%.zip}" >> "$GITHUB_ENV"
+      - name: Check the pinned faction test fixture
+        shell: bash
+        run: printf '%s  %s\n' 'fabe298c3a347594a7bb00a783ecf379076f11dcb4a75ec9d34d10b7e563a91f' 'game/tests/fixtures/sao-datum-faction-catalog.json' | sha256sum --check
       - name: Export and boot the standalone package
         run: bash tools/export_linux_playtest.sh "$RUNNER_TEMP/godot-playtest" "$RUNNER_TEMP/ota-playtest"
+      - name: Measure stationary Recon in the exact packaged game content
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/recon_world_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_WORLD_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_PHOTO_IDLE_NATIVE_PASS 8' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_SCOUT_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_ROLL_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/recon-world-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure stationary first-visit Office commission in exact package
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/recon_commission_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/recon-commission-idle-package.log"
+          grep -Fxq 'GSA_OTA_RECON_COMMISSION_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/recon-commission-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/recon-commission-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure static original briefing idle in exact package
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/reference_briefing_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/reference-briefing-idle-package.log"
+          grep -Fxq 'GSA_OTA_REFERENCE_BRIEFING_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/reference-briefing-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/reference-briefing-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure idle CPU and draw work in static rain practices
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/rain_practice_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/rain-practice-idle-package.log"
+          grep -Fxq 'GSA_OTA_RAIN_PRACTICE_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/rain-practice-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/rain-practice-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure idle CPU and draw work in static finale practices
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/finale_practice_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/finale-practice-idle-package.log"
+          grep -Fxq 'GSA_OTA_FINALE_PRACTICE_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/finale-practice-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/finale-practice-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure idle CPU and draw work in static Bus Corridor and Viaduct practices
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/bus_viaduct_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/bus-viaduct-idle-package.log"
+          grep -Fxq 'GSA_OTA_BUS_VIADUCT_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/bus-viaduct-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/bus-viaduct-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure idle CPU and draw work in static control and works practices
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/control_works_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/control-works-idle-package.log"
+          grep -Fxq 'GSA_OTA_CONTROL_WORKS_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/control-works-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/control-works-idle-package.log"; then
+            exit 1
+          fi
+      - name: Measure idle CPU and draw work in static campaign introduction and reference layouts
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/intro_layout_idle_native.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/intro-layout-idle-package.log"
+          grep -Fxq 'GSA_OTA_INTRO_LAYOUT_IDLE_NATIVE_PASS 4' "$RUNNER_TEMP/ota-playtest/intro-layout-idle-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/intro-layout-idle-package.log"; then
+            exit 1
+          fi
+      - name: Verify original territory score fixture in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_territory_score_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-territory-score-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SCORE_PASS 17 12' "$RUNNER_TEMP/ota-playtest/original-territory-score-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-territory-score-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact vehicle road contact transforms in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/vehicle_road_contact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/vehicle-road-contact-package.log"
+          grep -Fxq 'GSA_OTA_VEHICLE_ROAD_CONTACT_EXACT_PASS 3507' "$RUNNER_TEMP/ota-playtest/vehicle-road-contact-package.log"
+          grep -Fxq 'GSA_OTA_VEHICLE_ROAD_CONTACT_PASS' "$RUNNER_TEMP/ota-playtest/vehicle-road-contact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/vehicle-road-contact-package.log"; then
+            exit 1
+          fi
+      - name: Verify original territory zones fixture in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_territory_zones_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_ZONES_PASS 13 17 104' "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-territory-zones-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact resident shoe contact transforms and opacity in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/resident_shoe_contact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          grep -Fxq 'GSA_OTA_RESIDENT_SHOE_CONTACT_EXACT_PASS 5010' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          grep -Fxq 'GSA_OTA_RESIDENT_SHOE_CONTACT_PASS' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/resident-shoe-contact-package.log"; then
+            exit 1
+          fi
+      - name: Verify original territory survey context fixture in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_territory_survey_context_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_TERRITORY_SURVEY_CONTEXT_PASS 13 14 3' "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-territory-survey-context-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact upper-body pose batch in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/swing_upper_body_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/swing-upper-body-exact-package.log"
+          grep -Fxq 'GSA_OTA_SWING_UPPER_BODY_EXACT_PASS 3006' "$RUNNER_TEMP/ota-playtest/swing-upper-body-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/swing-upper-body-exact-package.log"; then
+            exit 1
+          fi
+      - name: Verify original F16 and territory score in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_countermeasure_score_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-countermeasure-score-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_COUNTERMEASURE_SCORE_PASS 19 9 12 4' "$RUNNER_TEMP/ota-playtest/original-countermeasure-score-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-countermeasure-score-package.log"; then
+            exit 1
+          fi
+      - name: Verify original Calm City coordinator in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_dmi_zupt_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_PASS 11 12 17' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_dmi_zupt_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_DMI_ZUPT_UI_PASS 4' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-package.log" "$RUNNER_TEMP/ota-playtest/original-dmi-zupt-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_calm_policy_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CALM_POLICY_PASS 18 5' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/faction_identity_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          grep -Fxq 'GSA_OTA_CALM_POLICY_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_FACTION_IDENTITY_PASS 5 10' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/calm-policy-ui-package.log"; then
+            exit 1
+          fi
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/original-calm-policy-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact facade visibility and capture records in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/facade_visibility_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_VISIBILITY_EXACT_PASS 3384 2400' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_STATIONARY_PANEL_EXACT_PASS 4605' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_FIXED_INVERSE_EXACT_PASS 30253' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/facade-visibility-exact-package.log"; then
+            exit 1
+          fi
+      - name: Verify original city-event lifecycle in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_detour_reference_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CITY_DETOUR_REFERENCE_PASS 14' "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-package.log"
+          grep -Fxq 'GSA_OTA_CITY_EVENT_LIFECYCLE_PASS 10 5' "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_event_lifecycle_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-ui-package.log"
+          grep -Fxq 'GSA_OTA_CITY_EVENT_LIFECYCLE_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-package.log" "$RUNNER_TEMP/ota-playtest/city-event-lifecycle-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_van_rig_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-van-rig-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_VAN_RIG_PASS 3 2 5 4' "$RUNNER_TEMP/ota-playtest/original-van-rig-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_van_rig_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-van-rig-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_VAN_RIG_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-van-rig-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-van-rig-package.log" "$RUNNER_TEMP/ota-playtest/original-van-rig-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_pickup_rig_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-pickup-rig-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_PICKUP_RIG_PASS 3 5 4' "$RUNNER_TEMP/ota-playtest/original-pickup-rig-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_pickup_rig_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-pickup-rig-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_PICKUP_RIG_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-pickup-rig-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-pickup-rig-package.log" "$RUNNER_TEMP/ota-playtest/original-pickup-rig-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_kombi_rig_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_KOMBI_RIG_PASS 5 7 8 4' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_kombi_rig_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_KOMBI_RIG_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-kombi-rig-package.log" "$RUNNER_TEMP/ota-playtest/original-kombi-rig-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_octree_store_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_PASS 8 5 6' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_octree_store_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log" "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_l6_scan_clock_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_L6_SCAN_CLOCK_PASS 8 8 3' "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_l6_scan_clock_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_L6_SCAN_CLOCK_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-ui-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-package.log" "$RUNNER_TEMP/ota-playtest/original-l6-scan-clock-ui-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_city_camera_environment_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CITY_CAMERA_ENVIRONMENT_PASS 14 7' "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-city-camera-environment-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/original_city_lens_cleaning_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-city-lens-cleaning-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_CITY_LENS_CLEANING_PASS 4 23 1' "$RUNNER_TEMP/ota-playtest/original-city-lens-cleaning-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-city-lens-cleaning-package.log"; then
+            exit 1
+          fi
+      - name: Verify exact resident gait and yield targets in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/route_gait_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_GAIT_EXACT_PASS 43680' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_GAIT_WALK_EXACT_PASS 3000' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_YIELD_EXACT_PASS 121 68' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_GAIT_NORMAL_EXIT_READY' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/route-gait-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/route_anchor_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_TARGET_EXACT_PASS 6292' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_POSE_EXACT_PASS 4235' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
+          grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/temple_bands_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          grep -Fxq 'GSA_OTA_TEMPLE_BANDS_EXACT_PASS 30' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          grep -Fxq 'GSA_OTA_TEMPLE_BANDS_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/neutral_gaze_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/neutral-gaze-exact-package.log"
+          grep -Fxq 'GSA_OTA_NEUTRAL_GAZE_EXACT_PASS 972' "$RUNNER_TEMP/ota-playtest/neutral-gaze-exact-package.log"
+          grep -Fxq 'GSA_OTA_NEUTRAL_GAZE_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/neutral-gaze-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/neutral-gaze-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/steering_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"
+          grep -Fxq 'GSA_OTA_STEERING_QUERY_EXACT_PASS 441 113 41' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"
+          grep -Fxq 'GSA_OTA_STEERING_QUERY_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"; then
+            exit 1
+          fi
+          timeout 90s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/player_camera_clip_probe.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_SCOPE_PASS 2825 1663 1665 1' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_RIDING_RESET_PASS' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/sole_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/sole-query-exact-package.log"
+          grep -Fxq 'GSA_OTA_SOLE_QUERY_EXACT_PASS 882 36 30' "$RUNNER_TEMP/ota-playtest/sole-query-exact-package.log"
+          grep -Fxq 'GSA_OTA_SOLE_QUERY_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/sole-query-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/sole-query-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/traffic_neutral_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/traffic-neutral-exact-package.log"
+          grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' "$RUNNER_TEMP/ota-playtest/traffic-neutral-exact-package.log"
+          grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/traffic-neutral-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/traffic-neutral-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/shoulder_fit_duplicate_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/shoulder-fit-duplicate-package.log"
+          grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$RUNNER_TEMP/ota-playtest/shoulder-fit-duplicate-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/shoulder-fit-duplicate-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/yield_target_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/yield-target-exact-package.log"
+          grep -Fxq 'GSA_OTA_YIELD_TARGET_EXACT_PASS 1920 726 86' "$RUNNER_TEMP/ota-playtest/yield-target-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/yield-target-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/street_ray_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
+          grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_EXACT_PASS 340 40 289 120' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
+          grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/facade_unit_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/facade-unit-reuse-package.log"
+          grep -Fxq 'GSA_OTA_FACADE_UNIT_REUSE_EXACT_PASS 4812 120' "$RUNNER_TEMP/ota-playtest/facade-unit-reuse-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/facade-unit-reuse-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/pace_release_origin_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/pace-release-origin-package.log"
+          grep -Fxq 'GSA_OTA_PACE_RELEASE_ORIGIN_EXACT_PASS 2048 479' "$RUNNER_TEMP/ota-playtest/pace-release-origin-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/pace-release-origin-package.log"; then
+            exit 1
+          fi
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/hist_01_lifecycle_two_batch_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_LIFECYCLE_TWO_BATCH_PASS' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_READER_PASS 2' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_CURRENT_ASSIGNED_SET_PASS 12' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/hist-01-current-assigned-reader-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/hist_01_assigned_codec_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_CODEC_PASS' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_EXACT_RETAKES_PASS 64' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_DISTINCT_VALIDATION_PASS 16' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_ASSIGNED_RIGID_POSE_PASS 18' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/hist-01-assigned-rigid-pose-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/camera_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
+          grep -Fxq 'GSA_OTA_CAMERA_QUERY_REUSE_EXACT_PASS 1968 84 46' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"; then
+            exit 1
+          fi
+      - name: Verify stock face painter remains lazy in exact Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/face_painter_lazy_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
+          grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/satchel_sample_exact_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_EXACT_PASS 4' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/satchel-sample-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/seated_euler_exact_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          grep -Fxq 'GSA_OTA_SEATED_EULER_EXACT_PASS 3600' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          grep -Fxq 'GSA_OTA_SEATED_EULER_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/seated-euler-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/hist_01_live_retake_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/raw-retake-encoding-package.log"
+          grep -Fxq 'GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS 256' "$RUNNER_TEMP/ota-playtest/raw-retake-encoding-package.log"
+          grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6' "$RUNNER_TEMP/ota-playtest/raw-retake-encoding-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/raw-retake-encoding-package.log"; then
+            exit 1
+          fi
       - name: Upload the Linux playtest package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
