@@ -31,6 +31,7 @@ on:
       - 'game/tests/neutral_gaze_exact_smoke.gd'
       - 'game/tests/steering_query_reuse_smoke.gd'
       - 'game/tests/sole_query_reuse_smoke.gd'
+      - 'game/tests/player_camera_clip_probe.gd'
       - 'game/street/street_face.gd'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
@@ -102,6 +103,7 @@ on:
       - 'game/tests/neutral_gaze_exact_smoke.gd'
       - 'game/tests/steering_query_reuse_smoke.gd'
       - 'game/tests/sole_query_reuse_smoke.gd'
+      - 'game/tests/player_camera_clip_probe.gd'
       - 'game/street/street_face.gd'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
@@ -645,6 +647,15 @@ jobs:
           grep -Fxq 'GSA_OTA_STEERING_QUERY_EXACT_PASS 441 113 41' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"
           grep -Fxq 'GSA_OTA_STEERING_QUERY_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/steering-query-exact-package.log"; then
+            exit 1
+          fi
+          timeout 90s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/player_camera_clip_probe.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_SCOPE_PASS 2825 1663 1665 1' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_RIDING_RESET_PASS' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/player-camera-clip-package.log"; then
             exit 1
           fi
           timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
