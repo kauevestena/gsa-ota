@@ -20,6 +20,7 @@ var _meter_label:Label
 var _sidewalk_surface:StandardMaterial3D
 var _crossing_paint:StandardMaterial3D
 var _parking_pad:StandardMaterial3D
+var _parking_buffer:StandardMaterial3D
 var _parking_line:StandardMaterial3D
 var _curbside_count:=0
 var _closer_frontage_count:=0
@@ -60,6 +61,7 @@ func _ready() -> void:
 	_sidewalk_surface=_surface(Color("#bbb7aa"),.16,25)
 	_crossing_paint=_surface(Color("#c8c5b5"),.04,25)
 	_parking_pad=_surface(Color("#696965"),.23,42)
+	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var ground=_uv_box(self,Vector3(500,-0.15,-500),Vector3(1000,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
@@ -176,12 +178,13 @@ func _build_crossings()->void:
 
 
 # Separate the original 13.5 m avenue into two 3.25 m through
-# lanes and 3.5 m curbside strips. Paint / surface only: the source
+# lanes and 3.5 m curbside strips (2.4 m bay + 1.1 m buffer). Paint / surface only: the source
 # ENU envelope, roads, collision, survey targets, and route stay exact.
 # Leave junctions and the zebra approaches completely unobstructed.
 func _build_curbside_parking()->void:
 	var holder:=Node3D.new();holder.name="CityCurbsideParking";add_child(holder)
 	var pads:=SurfaceTool.new();pads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var buffers:=SurfaceTool.new();buffers.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lines:=SurfaceTool.new();lines.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for road in _roads:
 		var b:Array=road.bounds
@@ -199,11 +202,13 @@ func _build_curbside_parking()->void:
 			if z-a<8:continue
 			for side in [-1.0,1.0]:
 				var inner:float=center+side*3.25
+				var bay_inner:float=center+side*4.35
 				var outer:float=center+side*6.75
-				var lo:=maxf(cross_min,minf(inner,outer))
-				var hi:=minf(cross_max,maxf(inner,outer))
-				if hi-lo<3.45:continue
+				var lo:=maxf(cross_min,minf(bay_inner,outer))
+				var hi:=minf(cross_max,maxf(bay_inner,outer))
+				if hi-lo<2.39:continue
 				_parking_rect(pads,east,a,z,lo,hi,.029,42.0)
+				_parking_rect(buffers,east,a,z,minf(inner,bay_inner),maxf(inner,bay_inner),.029,42.0)
 				# Dashed outlines and regularly spaced parking bays; no
 				# parking instruction, collision or reserved gameplay slot.
 				for mark in range(ceili((z-a)/6.0)):
@@ -212,7 +217,7 @@ func _build_curbside_parking()->void:
 					if mark>0:
 						_parking_rect(lines,east,at-.055,at+.055,lo+.22,hi-.22,.036,25.0)
 				_curbside_count+=1
-	for pair in [[pads,_parking_pad],[lines,_parking_line]]:
+	for pair in [[pads,_parking_pad],[buffers,_parking_buffer],[lines,_parking_line]]:
 		var mesh:=MeshInstance3D.new()
 		mesh.mesh=pair[0].commit()
 		mesh.material_override=pair[1]
@@ -245,14 +250,14 @@ func _populate_curbside_cars()->void:
 	var holder:=Node3D.new();holder.name="CityParkedFleet";add_child(holder)
 	var A:=AmbientCar.VehicleArt
 	var slots:Array=[
-		[125.0,143.0,0.0,A.Style.SEDAN,"#6d7b86"],
-		[115.0,137.0,PI,A.Style.HATCHBACK,"#815c50"],
-		[125.0,173.0,0.0,A.Style.WAGON,"#826f58"],
-		[115.0,185.0,PI,A.Style.DELIVERY,"#8a9986"],
-		[245.0,161.0,0.0,A.Style.HATCHBACK,"#815c50"],
-		[235.0,197.0,PI,A.Style.SEDAN,"#6d7b86"],
-		[167.0,111.0,-PI/2,A.Style.WAGON,"#826f58"],
-		[197.0,121.0,PI/2,A.Style.DELIVERY,"#8a9986"]
+		[125.55,143.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[114.45,137.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[125.55,173.0,0.0,A.Style.WAGON,"#826f58"],
+		[114.45,185.0,PI,A.Style.DELIVERY,"#8a9986"],
+		[245.55,161.0,0.0,A.Style.HATCHBACK,"#815c50"],
+		[234.45,197.0,PI,A.Style.SEDAN,"#6d7b86"],
+		[167.0,110.45,-PI/2,A.Style.WAGON,"#826f58"],
+		[197.0,121.55,PI/2,A.Style.DELIVERY,"#8a9986"]
 	]
 	for slot in slots:
 		var vehicle:=StaticBody3D.new()

@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 1cb4a8ceeb9d1234fcb53990226de6e9dd256298
+          ref: 5b26e3982d6e5165a5b55b6e13889ac062dacbee
           path: baseline
           persist-credentials: false
       - name: Install pinned Godot and X11 render dependencies
