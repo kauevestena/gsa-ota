@@ -524,6 +524,8 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 	var crown_extent := 0.0
 	var back_lip := 0
 	var cloth_face := 0
+	var center_panel := 0
+	var bolsters := Vector2i.ZERO
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 	for i in positions.size():
 		var v := positions[i]
@@ -535,6 +537,14 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 			var fabric := Color("#5f6156")
 			if normals[i].z < -0.99 and shade.distance_to(Vector3(fabric.r, fabric.g, fabric.b)) < 0.008:
 				cloth_face += 1
+			var front := 0.477 if is_equal_approx(v.y, 0.065) else 0.475
+			if absf(v.z - (front + 0.018)) < 0.00001 and absf(v.x) < 0.13 and normals[i].z < -0.97:
+				center_panel += 1
+			if absf(v.z - front) < 0.00001 and absf(v.x) > 0.15 and normals[i].z < -0.7:
+				if v.x < 0:
+					bolsters.x += 1
+				else:
+					bolsters.y += 1
 		if colors[i].is_equal_approx(Color("#7b8072")):
 			post_signs[signf(v.x)] = true
 		if is_equal_approx(v.y, 0.505):
@@ -543,15 +553,16 @@ func _verify_seatbacks(car: SurveyCar) -> bool:
 		push_error("The narrowed headrest crown must sit on two separate rails")
 		return false
 	var faces := left.mesh.get_faces()
-	if faces.size() != 360:
-		push_error("A cloth seatback should contain 120 batched triangles")
+	if faces.size() != 396:
+		push_error("A cloth seatback needs 120 original and 12 bounded bolster triangles")
 		return false
 	for i in range(0, faces.size(), 3):
 		if (faces[i + 1] - faces[i]).cross(faces[i + 2] - faces[i]).length_squared() < 1e-10:
 			push_error("Seatback has a degenerate triangle")
 			return false
-	if back_lip < 4 or cloth_face < 4:
+	if back_lip < 4 or cloth_face < 4 or center_panel < 4 or bolsters.x < 2 or bolsters.y < 2:
 		return _fail("Work seats need contrasting cloth faces and rear padding using the original rings")
+	print("GSA_OTA_SURVEY_SEAT_BACKREST_BOLSTERS_PASS")
 	print("GSA_OTA_SURVEY_SEAT_CLOTH_PASS")
 	print("GSA_OTA_SURVEY_UPHOLSTERY_PASS")
 	return true

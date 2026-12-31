@@ -810,33 +810,7 @@ func _case_lid_face(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
 
 func _build_front_seat(side: float) -> void:
 	if _front_seat_mesh == null:
-		var mesh := SurfaceTool.new()
-		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Muted taupe seat cloth keeps the separate lead-gray equipment
-		# case and dark glass readable under the same 1990s-style light.
-		var cloth := Color("#5f6156")
-		var back := Color("#443f36")
-		var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
-		var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
-		var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
-		var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
-		_seat_join(mesh, foot, lower, cloth.darkened(0.13), back)
-		_seat_join(mesh, lower, shoulder, cloth, back.lightened(0.10))
-		_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back)
-		_octagon_cap(mesh, foot, back, Vector3.DOWN)
-		_octagon_cap(mesh, crest, cloth, Vector3.UP)
-		# Steel posts carry a separate rounded cloth head pad above the shoulders.
-		for post: float in [-0.066, 0.066]:
-			_seat_post(mesh, post, Color("#7b8072"))
-		var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
-		var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
-		var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
-		_seat_join(mesh, underside, pad, cloth, back)
-		_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
-		_octagon_cap(mesh, underside, back, Vector3.DOWN)
-		_octagon_cap(mesh, top, cloth, Vector3.UP)
-		mesh.index()
-		_front_seat_mesh = mesh.commit()
+		_front_seat_mesh = _author_front_seat(true)
 	var finish := StandardMaterial3D.new()
 	finish.vertex_color_use_as_albedo = true
 	finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
@@ -849,6 +823,36 @@ func _build_front_seat(side: float) -> void:
 	add_child(seat)
 
 
+func _author_front_seat(molded_front: bool) -> ArrayMesh:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Muted taupe seat cloth keeps the separate lead-gray equipment
+	# case and dark glass readable under the same 1990s-style light.
+	var cloth := Color("#5f6156")
+	var back := Color("#443f36")
+	var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
+	var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
+	var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
+	var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
+	_seat_join(mesh, foot, lower, cloth.darkened(0.13), back, molded_front)
+	_seat_join(mesh, lower, shoulder, cloth, back.lightened(0.10), molded_front)
+	_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back, molded_front)
+	_octagon_cap(mesh, foot, back, Vector3.DOWN)
+	_octagon_cap(mesh, crest, cloth, Vector3.UP)
+	# Steel posts carry a separate rounded cloth head pad above the shoulders.
+	for post: float in [-0.066, 0.066]:
+		_seat_post(mesh, post, Color("#7b8072"))
+	var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
+	var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
+	var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
+	_seat_join(mesh, underside, pad, cloth, back)
+	_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
+	_octagon_cap(mesh, underside, back, Vector3.DOWN)
+	_octagon_cap(mesh, top, cloth, Vector3.UP)
+	mesh.index()
+	return mesh.commit()
+
+
 func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> PackedVector3Array:
 	var points := _horizontal_octagon(x, depth, y, clip)
 	for i in points.size():
@@ -857,15 +861,41 @@ func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> Pack
 
 
 func _seat_join(mesh: SurfaceTool, low: PackedVector3Array, high: PackedVector3Array,
-		cloth: Color, back: Color) -> void:
+		cloth: Color, back: Color, fitted_front := false) -> void:
 	var center := (low[0] + low[4]) * 0.5
 	for i in low.size():
 		var j := (i + 1) % low.size()
+		if i == 0 and fitted_front:
+			_seat_front_panel(mesh, low, high, cloth)
+			continue
 		var edge := (low[i] + low[j]) * 0.5 - center
 		var color := cloth if i == 0 else back
 		if i == 1 or i == 7:
 			color = cloth.lightened(0.13)
 		_rear_quad(mesh, low[i], low[j], high[j], high[i], color, edge)
+
+
+# Keep every outer upholstery ring and head pad. Shape the front cloth
+# into two rounded side bolsters and a recessed center (18 mm), tapering
+# the depression into the unchanged bottom and shoulder caps.
+func _seat_front_panel(mesh: SurfaceTool, low: PackedVector3Array,
+		high: PackedVector3Array, cloth: Color) -> void:
+	var lower := PackedVector3Array()
+	var upper := PackedVector3Array()
+	for fraction: float in [0.0, 0.21, 0.79, 1.0]:
+		var a := low[0].lerp(low[1], fraction)
+		var b := high[0].lerp(high[1], fraction)
+		if fraction > 0.0 and fraction < 1.0:
+			if is_equal_approx(a.y, 0.065) or is_equal_approx(a.y, 0.313):
+				a.z += 0.018
+			if is_equal_approx(b.y, 0.065) or is_equal_approx(b.y, 0.313):
+				b.z += 0.018
+		lower.append(a)
+		upper.append(b)
+	for column in 3:
+		var paint := cloth if column == 1 else cloth.lightened(0.065)
+		_rear_quad(mesh, lower[column], lower[column + 1], upper[column + 1],
+			upper[column], paint, Vector3.FORWARD)
 
 
 func _seat_post(mesh: SurfaceTool, x: float, shade: Color) -> void:
