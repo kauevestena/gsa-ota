@@ -85,9 +85,17 @@ func _run() -> void:
 			for i in loops:
 				count+=int(street._can_enter_car())
 			print("ENTRY ",Time.get_ticks_usec()-start," ",count)
-	unload_current_scene()
-	await process_frame
-	quit()
+	# Retire the live physics scene through the game's normal title
+	# transition before quitting; a synchronous unload/quit can stall.
+	var street_id := street.get_instance_id()
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	for i in 4:
+		await process_frame
+	if is_instance_id_valid(street_id):
+		return _fail("Street did not retire before process exit")
+	print("GSA_OTA_STREET_RAY_REUSE_NORMAL_EXIT_PASS")
+	quit.call_deferred()
 func _fail(message: String) -> void:
 	printerr(message)
 	quit(1)
