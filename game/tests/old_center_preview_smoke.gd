@@ -1,0 +1,142 @@
+extends SceneTree
+const Layout=preload("res://city/sao_datum_layout.gd")
+const SurveyCar=preload("res://street/survey_car.gd")
+const Title="res://Title.tscn"
+const Preview="res://city/old_center_preview.tscn"
+var _keys:Dictionary={}
+var _distance:=0.0
+var _captures:=OS.get_environment("GSA_OTA_CITY_CAPTURE")
+func _initialize()->void:
+	_run.call_deferred()
+func key(k:Key,on:bool)->void:
+	if _keys.get(k,false)==on:return
+	_keys[k]=on
+	var event:=InputEventKey.new()
+	event.keycode=k;event.physical_keycode=k;event.pressed=on
+	Input.parse_input_event(event);Input.flush_buffered_events()
+func tap(k:Key)->void:
+	key(k,true)
+	for i in 3:await physics_frame
+	key(k,false);await process_frame
+func stop()->void:
+	for k in [KEY_A,KEY_D,KEY_W,KEY_S]:key(k,false)
+	key(KEY_SPACE,true)
+	for i in 90:await physics_frame
+	key(KEY_SPACE,false)
+func fail(msg:String)->void:
+	push_error(msg);quit(1)
+func on_road(p:Vector3)->bool:
+	var e:=Layout.to_enu(p)
+	for row in Layout.clipped_roads(Layout.MVP):
+		if Layout.in_bounds(e[0],e[1],row.bounds):return true
+	return false
+func drive(car:SurveyCar,target:Vector2,city:Node)->bool:
+	for tick in 2200:
+		var delta:=target-Vector2(car.position.x,car.position.z)
+		if delta.length_squared()<1.0:return true
+		var heading:=atan2(-delta.x,-delta.y)
+		var error:=angle_difference(car.rotation.y,heading)
+		key(KEY_A,error>.04);key(KEY_D,error<-.04)
+		var speed:=minf(clampf(delta.length()*1.1,1.5,9.0),3.0 if absf(error)>.14 else 9.0)
+		key(KEY_W,car.speed<speed);key(KEY_SPACE,car.speed>speed+.55)
+		var previous:=car.position
+		await physics_frame
+		var step:=car.position-previous
+		_distance+=Vector2(step.x,step.z).length()
+		if not on_road(car.position) or absf(car.position.y-.62)>.12 or not car.occupied:
+			print("Off road or invalid pose ",car.position," velocity ",car.speed);return false
+		if tick%60==0 and city._meters<0:return false
+	print("Could not reach ",target," from ",car.position)
+	return false
+func capture(name:String)->bool:
+	if _captures.is_empty():return true
+	if DisplayServer.get_name()=="headless":return false
+	RenderingServer.force_draw(true,0.0)
+	var image:=root.get_texture().get_image()
+	return image!=null and image.get_width()==960 and image.save_png(_captures.path_join(name+".png"))==OK
+func _run()->void:
+	if OS.has_feature("template"):
+		var source:Script=Layout
+		if source.has_source_code():fail("Expected tokenized shipped city layout");return
+	var all:=Layout.road_strips()
+	var roads:=Layout.clipped_roads(Layout.MVP)
+	# Independent exact reference bounds; no visual-only blanket coverage.
+	if all.size()!=50 or roads.size()!=9:
+		fail("Unexpected source road-strip counts "+str([all.size(),roads.size()]));return
+	if Layout.CITY!=[498000.0,7400000.0,502000.0,7402000.0] or Layout.sector_at(498040,7400120)!=Vector2i(-20,1):
+		fail("Wrong city frame");return
+	if Layout.to_local(500120,7400116)!=Vector3(120,0,-116):
+		fail("ENU metre scale/orientation");return
+	var check:=Layout.to_enu(Vector3(120,0,-116))
+	if check!=PackedFloat64Array([500120,7400116,99.64]):
+		fail("ENU round trip");return
+	var h:Dictionary=roads.filter(func(r):return r.id=="east_n_120")[0]
+	if h.bounds!=[500000.0,7400109.25,500500.0,7400122.75]:
+		fail("Original avenue width or clipping");return
+	# Use a disposable test directory provided by the verifier. The
+	# preview must not rewrite even an existing marker/save-like receipt.
+	var sandbox:=OS.get_environment("GSA_OTA_CITY_TEST_DATA")
+	if sandbox.is_empty() or sandbox!=OS.get_environment("XDG_DATA_HOME") or not FileAccess.file_exists(sandbox.path_join(".ota-city-test-marker")):
+		fail("Verifier requires isolated user data");return
+	var sentinel:="user://city-preview-save-witness.json"
+	var f:=FileAccess.open(sentinel,FileAccess.WRITE)
+	if f==null:fail("Could not create isolated receipt");return
+	f.store_string('{"prior":"untouched","coords":400}')
+	f.close()
+	var digest:=FileAccess.get_sha256(sentinel)
+	var before:=DirAccess.get_files_at("user://")
+	var dirs:=DirAccess.get_directories_at("user://")
+	change_scene_to_file(Title);await scene_changed
+	for i in 5:await tap(KEY_TAB)
+	if root.gui_get_focus_owner().name!="CityPreview":fail("Keyboard did not reach city preview");return
+	await tap(KEY_ENTER)
+	if current_scene==null or current_scene.scene_file_path!=Preview:await scene_changed
+	var city:=current_scene
+	var block_count:int=city._district_blocks
+	if city.scene_file_path!=Preview or city._district_blocks<20 or city._roads.size()!=9:
+		fail("Actual district not assembled");return
+	var car:SurveyCar=city.get_node("SurveyCar")
+	var walker:CharacterBody3D=city.get_node("Walker")
+	RenderingServer.render_loop_enabled=false
+	for i in 35:await physics_frame
+	if not await capture("old-center-on-foot"):fail("Missing capture");return
+	await tap(KEY_E)
+	for i in 240:
+		if car.occupied:break
+		await physics_frame
+	if not car.occupied:fail("Real door boarding failed");return
+	var targets:Array=[Vector2(122.4,-180),Vector2(122.4,-228),Vector2(124,-232),
+		Vector2(127,-234),Vector2(134,-236),Vector2(180,-236),Vector2(238,-236)]
+	for i in targets.size():
+		if not await drive(car,targets[i],city):fail("Connected avenue route failed");return
+		if i==4 and not await capture("old-center-intersection"):fail("Missing intersection capture");return
+	await stop()
+	if _distance<200 or city._meters<200 or absf(car.speed)>.1:
+		fail("Did not drive a real 200 m route");return
+	if not await capture("old-center-arrival"):fail("Missing arrival capture");return
+	await tap(KEY_E)
+	for i in 110:await physics_frame
+	if car.occupied or not walker.visible or not walker.is_on_floor():
+		fail("Could not leave car on the next street");return
+	var start:=walker.position
+	key(KEY_D,true)
+	for i in 240:await physics_frame
+	key(KEY_D,false)
+	if walker.position.distance_to(start)<12:
+		fail("Walking traversal failed");return
+	if not await capture("old-center-walked"):fail("Missing on-foot arrival");return
+	RenderingServer.render_loop_enabled=true
+	# Let the existing footstep voices finish before releasing the scene.
+	if DisplayServer.get_name()!="headless":
+		var steps:=walker._footsteps as AudioStreamPlayer3D
+		var deadline:=Time.get_ticks_msec()+800
+		while steps!=null and steps.playing and Time.get_ticks_msec()<deadline:
+			OS.delay_msec(4);await process_frame
+	await tap(KEY_ESCAPE)
+	if current_scene==null or current_scene.scene_file_path!=Title:await scene_changed
+	if current_scene.scene_file_path!=Title or DirAccess.get_files_at("user://")!=before or DirAccess.get_directories_at("user://")!=dirs or FileAccess.get_sha256(sentinel)!=digest:
+		fail("Preview touched save files or failed to return");return
+	print("GSA_OTA_OLD_CENTER_LAYOUT_PASS ",all.size()," ",roads.size()," ",block_count)
+	print("GSA_OTA_OLD_CENTER_TRAVERSAL_PASS ",snappedf(_distance,.1))
+	print("GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS")
+	quit()

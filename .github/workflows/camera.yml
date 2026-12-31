@@ -6706,9 +6706,69 @@ jobs:
           path: evidence/
           if-no-files-found: ignore
 
+  city-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+      - name: Import the Godot project for rendered checks
+        shell: bash
+        run: |
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/render-import.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/render-import.log; then
+            exit 1
+          fi
+      - name: Install character replay dependencies if needed
+        timeout-minutes: 6
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/street
+          bash tools/install_replay_dependencies.sh | tee evidence/replay-dependencies.log
+          grep -Fxq GSA_OTA_REPLAY_DEPENDENCIES_READY evidence/replay-dependencies.log
+      - name: Traverse the actual Old Center avenue preview
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME" GSA_OTA_CITY_CAPTURE="$PWD/evidence/city"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_CITY_CAPTURE"
+          touch "$XDG_DATA_HOME/.ota-city-test-marker"
+          timeout 180s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/old_center_preview_smoke.gd 2>&1 | tee evidence/city-route-native.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-route-native.log
+          grep -Fxq 'GSA_OTA_OLD_CENTER_LAYOUT_PASS 50 9 40' evidence/city-route-native.log
+          grep -Eq '^GSA_OTA_OLD_CENTER_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' evidence/city-route-native.log
+          grep -Fxq GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS evidence/city-route-native.log
+          for angle in on-foot intersection arrival walked; do
+            test -s "$GSA_OTA_CITY_CAPTURE/old-center-$angle.png"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ota-city-evidence
+          path: evidence
+          if-no-files-found: error
   camera:
     # Keep the existing check name. A failed, cancelled or skipped lane must not pass.
-    needs: [character-review, character-detail-review, character-motion-review, vehicle-review, vehicle-detail-review, vehicle-finish-review, locomotion-review, survey-review, survey-detail-review, survey-vehicle-headless, capture-review, capture-detail-review]
+    needs: [character-review, character-detail-review, character-motion-review, vehicle-review, vehicle-detail-review, vehicle-finish-review, locomotion-review, survey-review, survey-detail-review, survey-vehicle-headless, capture-review, capture-detail-review, city-review]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -6727,10 +6787,11 @@ jobs:
           CAPTURE_DETAIL_RESULT: ${{ needs.capture-detail-review.result }}
           SURVEY_DETAIL_RESULT: ${{ needs.survey-detail-review.result }}
           SURVEY_VEHICLE_RESULT: ${{ needs.survey-vehicle-headless.result }}
+          CITY_RESULT: ${{ needs.city-review.result }}
         run: |
           printf 'Character review: %s\nVehicle review: %s\nLocomotion review: %s\nSurvey review: %s\nCapture review: %s\n' "$CHARACTER_RESULT" "$VEHICLE_RESULT" "$LOCOMOTION_RESULT" "$SURVEY_RESULT" "$CAPTURE_RESULT"
           printf 'Vehicle finish review: %s\n' "$VEHICLE_FINISH_RESULT"
           printf 'Character detail review: %s\nVehicle detail review: %s\n' "$CHARACTER_DETAIL_RESULT" "$VEHICLE_DETAIL_RESULT"
           printf 'Character motion review: %s\n' "$CHARACTER_MOTION_RESULT"
           printf 'Survey vehicle headless: %s\n' "$SURVEY_VEHICLE_RESULT"
-          [[ "$CHARACTER_RESULT" == success && "$CHARACTER_DETAIL_RESULT" == success && "$CHARACTER_MOTION_RESULT" == success && "$VEHICLE_RESULT" == success && "$VEHICLE_DETAIL_RESULT" == success && "$VEHICLE_FINISH_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success && "$CAPTURE_RESULT" == success && "$CAPTURE_DETAIL_RESULT" == success && "$SURVEY_DETAIL_RESULT" == success && "$SURVEY_VEHICLE_RESULT" == success ]]
+          [[ "$CHARACTER_RESULT" == success && "$CHARACTER_DETAIL_RESULT" == success && "$CHARACTER_MOTION_RESULT" == success && "$VEHICLE_RESULT" == success && "$VEHICLE_DETAIL_RESULT" == success && "$VEHICLE_FINISH_RESULT" == success && "$LOCOMOTION_RESULT" == success && "$SURVEY_RESULT" == success && "$CAPTURE_RESULT" == success && "$CAPTURE_DETAIL_RESULT" == success && "$SURVEY_DETAIL_RESULT" == success && "$SURVEY_VEHICLE_RESULT" == success && "$CITY_RESULT" == success ]]
