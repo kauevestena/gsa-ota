@@ -26,6 +26,7 @@ const PICKUP_ATLAS_SAMPLE := ParkedFactory.PICKUP_ATLAS_SAMPLE
 
 static var _pickup_samples: Array = []
 var lower_coat_finish := true
+var mirror_lens_finish := true
 
 
 # Round only the parked service pickup; preserve the shared tire profile.
@@ -217,9 +218,35 @@ func _pickup_mirror(side: float) -> void:
 	var back := PackedVector3Array([Vector3(inner, 0.332, -0.654),
 		Vector3(tip, 0.350, -0.670), Vector3(tip, 0.441, -0.670), Vector3(inner, 0.454, -0.654)])
 	var case_color := Color("#565751")
-	_quad(front[0], front[1], front[2], front[3], case_color, Vector3.FORWARD)
-	_tinted_quad([back[0], back[1], back[2], back[3]],
-		PackedColorArray([Color("#555c56"), Color("#555c56"), Color("#999f92"), Color("#999f92")]), Vector3.BACK)
+	if mirror_lens_finish:
+		# Round the forward plastic shell within the original mirror case.
+		var front_center := (front[0]+front[1]+front[2]+front[3])*0.25
+		var cap := PackedVector3Array()
+		for corner in front:
+			cap.append(corner.lerp(front_center,0.18)+Vector3.FORWARD*0.004)
+		for i in 4:
+			var j := (i+1)%4
+			var edge_tone := case_color.darkened(0.12) if i==0 else case_color.lightened(0.10)
+			_quad(front[i],front[j],cap[j],cap[i],edge_tone,Vector3.FORWARD)
+		_tinted_quad(cap, PackedColorArray([case_color.darkened(.05),case_color.darkened(.05),
+			case_color.lightened(.14),case_color.lightened(.14)]),Vector3.FORWARD)
+	else:
+		_quad(front[0], front[1], front[2], front[3], case_color, Vector3.FORWARD)
+	if mirror_lens_finish:
+		# Give the existing housing a real dark rubber lip and recessed
+		# glass, retaining its outer silhouette and the unchanged door stem.
+		var center := (back[0]+back[1]+back[2]+back[3])*0.25
+		var lens := PackedVector3Array()
+		for corner in back:
+			lens.append(corner.lerp(center,0.20)+Vector3.FORWARD*0.006)
+		for i in 4:
+			var j := (i+1)%4
+			_quad(back[i],back[j],lens[j],lens[i], WINDOW_SEAL.darkened(0.18),Vector3.BACK)
+		_tinted_quad(lens, PackedColorArray([Color("#4e6260"),Color("#596b65"),
+			Color("#a4b3ac"),Color("#8b9b91")]),Vector3.BACK)
+	else:
+		_tinted_quad([back[0], back[1], back[2], back[3]],
+			PackedColorArray([Color("#555c56"), Color("#555c56"), Color("#999f92"), Color("#999f92")]), Vector3.BACK)
 	_quad(front[1], back[1], back[2], front[2], case_color.darkened(0.10), outward)
 	_quad(front[3], front[2], back[2], back[3], case_color.lightened(0.23), Vector3.UP)
 	_quad(back[0], back[1], front[1], front[0], TRIM, Vector3.DOWN)
