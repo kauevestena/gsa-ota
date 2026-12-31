@@ -94,6 +94,47 @@ func _initialize() -> void:
 				if product.points.has("facade-b"):return _fail("unexpected fitted point")
 			elif not product.points.has("facade-b") or var_to_bytes(product.points["facade-b"])!=var_to_bytes(best.enu_m):
 				return _fail("incremental fit mismatch")
+	# The origin cache preserves Variant arithmetic, including exact int-int
+	# differences above 2^53, instead of narrowing to a floating vector.
+	var ordinary: Array = []
+	var parallel: Array = []
+	var mixed: Array = []
+	for i in 120:
+		var origin := [-8.0 + float(i) * 0.12, 0.0, 1.4 + float(i % 3) * 0.2]
+		var obs := Capture.capture(str(i), "facade-b", Job.SCENE["facade-b"], origin, [0., 0., 0.], float(i))
+		if obs.has("reason"):
+			return _fail("Origin screening fixture lacks capture")
+		ordinary.append(Capture.make_ray(obs))
+		parallel.append({"origin": origin.duplicate(), "direction": [0., 1., 0.]})
+		var e: Variant = 9007199254740992 + i if i % 2 == 0 else 9007199254740992.0 + i
+		mixed.append({"origin": [e, i - 60, i % 4], "direction": [0.02 * (i % 3), 1., -0.02 * (i % 5)]})
+	var matched := 0
+	for collection: Array in [ordinary, parallel, mixed]:
+		var fit := Contract.FeatureFit.new()
+		for i in collection.size():
+			fit.append_ray(collection[i])
+			if (i + 1) % 20 != 0:
+				continue
+			var winner := {}
+			var baseline := 0.0
+			var first := -1
+			for a in i + 1:
+				for b in range(a + 1, i + 1):
+					var x: float = collection[b].origin[0] - collection[a].origin[0]
+					var y: float = collection[b].origin[1] - collection[a].origin[1]
+					var z: float = collection[b].origin[2] - collection[a].origin[2]
+					var square := x * x + y * y + z * z
+					if square < 1.0 or square <= baseline:
+						continue
+					var solved := _old(collection[a], collection[b])
+					if solved.get("ray_separation_m", INF) <= 0.10:
+						winner = solved
+						baseline = square
+						first = a
+			if not _same(winner, fit.best) or baseline != fit.baseline_squared or first != fit.first_index:
+				return _fail("Cached origin pair screening changed legacy selection")
+			matched += 1
+	print("GSA_OTA_FACADE_ORIGIN_PAIR_SCREEN_PASS %d" % matched)
 	print("GSA_OTA_FACADE_UNIT_REUSE_EXACT_PASS ",pairs," 120")
 	if "--benchmark" in OS.get_cmdline_user_args():
 		for rep in 4:
