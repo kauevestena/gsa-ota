@@ -52,7 +52,7 @@ func run() -> void:
 		live_meshes.append(hand.mesh);live_materials.append(hand.material_override)
 		var side:float=-1.0 if i==0 else 1.0
 		var stock:Array=Human._forearm_samples[[false,false,side]]
-		var baseline:=ArrayMesh.new();baseline.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,stock)
+		var baseline:=ArrayMesh.new();baseline.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Human._track_relaxed_hand(stock,side))
 		var old:Array=baseline.surface_get_arrays(0)
 		if stock[Mesh.ARRAY_COLOR]!=null or not hand.material_override.vertex_color_use_as_albedo or not hand.material_override.vertex_color_is_srgb:
 			return _fail("Shared hand cache or track hand material changed")
