@@ -117,7 +117,7 @@ func _route(east:bool,stock:ArrayMesh,trial:ArrayMesh)->String:
 func scope(a:Array,b:Array)->bool:
     var ai:PackedInt32Array=a[Mesh.ARRAY_INDEX]
     var bi:PackedInt32Array=b[Mesh.ARRAY_INDEX]
-    if ai.size()!=3054 or bi.size()!=3054:return false
+    if ai.size()!=3150 or bi.size()!=3150:return false
     var changed:=0
     for slot in Mesh.ARRAY_MAX:
         if slot!=Mesh.ARRAY_COLOR and a[slot]!=b[slot]:return false

@@ -13,7 +13,7 @@ const WAGON_PARKING := Vector3(16.62, 0.67, -7.2)
 const WAGON_PARCEL := Vector3(1.898, 1.432, 3.916)
 const PICKUP_BODY_TRIANGLES := 724
 const PICKUP_WHEEL_TUB_TRIANGLES := 44
-const PICKUP_MIRROR_TRIANGLES := 32
+const PICKUP_MIRROR_TRIANGLES := 64
 const PICKUP_CAB_GUARD_TRIANGLES := 36
 const PICKUP_REAR_STEP_EXTRA_TRIANGLES := 6
 const PICKUP_WIPER_TRIANGLES := 8
@@ -779,20 +779,28 @@ func _verify_pickup_mirrors(pickup: StaticBody3D) -> bool:
 		var glass_faces := 0
 		var cap_faces := 0
 		var tip := 0.0
+		var housing_faces := 0
 		for i in range(0, indices.size(), 3):
 			var belongs := true
 			for j in 3:
 				var v := vertices[indices[i + j]]
 				belongs = belongs and v.x * side >= 0.788 and v.y >= 0.330 and v.y <= 0.455 \
-					and v.z >= -0.771 and v.z <= -0.652
+					and v.z >= -0.773 and v.z <= -0.652
 			if not belongs:
 				continue
+			housing_faces += 1
 			var n := normals[indices[i]]
-			glass_faces += int(n.z > 0.90)
-			cap_faces += int(n.z < -0.90)
+			var center_face := true
+			for j in 3:
+				var v := vertices[indices[i+j]]
+				center_face = center_face and v.x*side > .795 and v.x*side < .925
+			if center_face:
+				glass_faces += int(n.z > 0.90)
+				cap_faces += int(n.z < -0.90)
 			for j in 3:
 				tip = maxf(tip, vertices[indices[i + j]].x * side)
-		if glass_faces != 2 or cap_faces != 2 or not is_equal_approx(tip, 0.928) or tip > PARCEL.x * 0.5:
+		print("MIRROR_FACE_COUNTS ",glass_faces," ",cap_faces," housing ",housing_faces)
+		if glass_faces != 2 or cap_faces != 2 or housing_faces != 28 or not is_equal_approx(tip, 0.928) or tip > PARCEL.x * 0.5:
 			_fail("Both distinct pickup mirrors must face back and stay inside the parked collider")
 			return false
 	print("GSA_OTA_DEPOT_PICKUP_MIRRORS_PASS")
