@@ -1463,6 +1463,14 @@ if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| wa
   exit 1
 fi
 
+run player-camera-clip.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/player_camera_clip_probe.gd
+grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_SCOPE_PASS 2825 1663 1665 1' "$evidence/player-camera-clip.log"
+grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_NORMAL_EXIT_PASS' "$evidence/player-camera-clip.log"
+grep -Fxq 'GSA_OTA_PLAYER_CAMERA_CLIP_RIDING_RESET_PASS' "$evidence/player-camera-clip.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/player-camera-clip.log"; then
+  exit 1
+fi
+
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 

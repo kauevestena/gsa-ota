@@ -4,6 +4,11 @@ const StreetHuman = preload("res://street/street_human.gd")
 const FootstepAudio = preload("res://street/footstep_audio.gd")
 const CameraClearance = preload("res://street/camera_clearance.gd")
 var _camera_clearance := CameraClearance.new()
+# A short wall-compressed view may sit inside the player's rendered body.
+# Hide only our visual rig until clear of it, with hysteresis to avoid flicker.
+const CAMERA_BODY_HIDE_DISTANCE_SQ := 0.85 * 0.85
+const CAMERA_BODY_SHOW_DISTANCE_SQ := 1.05 * 1.05
+var _camera_body_hidden := false
 const WALK_SPEED := 4.5
 const RELAXED_SPEED := 1.55
 const RELAXED_CYCLE := 0.90
@@ -140,6 +145,8 @@ func set_riding(riding: bool) -> void:
 	set_physics_process(not riding)
 	collision_layer = 0 if riding else 1
 	visible = not riding
+	_camera_body_hidden = false
+	_avatar.visible = true
 	velocity = Vector3.ZERO
 	if riding:
 		_stop_seconds = -1.0
@@ -1352,3 +1359,10 @@ func _update_camera(delta: float, max_camera_speed := INF) -> void:
 	_camera.global_position = _camera_clearance.resolve(
 		get_world_3d().direct_space_state, focus, ideal, eased, get_rid(), 0.22)
 	_camera.look_at(focus)
+	var distance_sq := _camera.global_position.distance_squared_to(focus)
+	if not _camera_body_hidden and distance_sq < CAMERA_BODY_HIDE_DISTANCE_SQ:
+		_camera_body_hidden = true
+		_avatar.visible = false
+	elif _camera_body_hidden and distance_sq >= CAMERA_BODY_SHOW_DISTANCE_SQ:
+		_camera_body_hidden = false
+		_avatar.visible = true
