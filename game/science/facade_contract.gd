@@ -213,6 +213,10 @@ class FeatureFit:
 	var cells: Dictionary = {}
 	var rays: Array[Dictionary] = []
 	var unit_directions: Array[PackedFloat64Array] = []
+	# These are references to the same immutable accepted origin arrays.
+	# Preserve Variant integer subtraction as well as ordinary doubles;
+	# converting large integer coordinates to packed floats could round.
+	var origins: Array[Array] = []
 	var best: Dictionary = {}
 	var baseline_squared := 0.0
 	var first_index := -1
@@ -222,13 +226,15 @@ class FeatureFit:
 		# lexicographic (i,j) choice even when adding an equal-baseline pair
 		# with an earlier first view. At the same i, the new j is always last.
 		var origin_b: Array = b.origin
+		var east_b: Variant = origin_b[0]
+		var north_b: Variant = origin_b[1]
+		var up_b: Variant = origin_b[2]
 		var unit_b := Camera._unit(PackedFloat64Array(b.direction))
 		for i in rays.size():
-			var a := rays[i]
-			var origin_a: Array = a.origin
-			var east: float = origin_b[0] - origin_a[0]
-			var north: float = origin_b[1] - origin_a[1]
-			var up: float = origin_b[2] - origin_a[2]
+			var origin_a: Array = origins[i]
+			var east: float = east_b - origin_a[0]
+			var north: float = north_b - origin_a[1]
+			var up: float = up_b - origin_a[2]
 			var distance := east * east + north * north + up * up
 			if distance < 1.0 or distance < baseline_squared or \
 					(distance == baseline_squared and i >= first_index):
@@ -247,4 +253,5 @@ class FeatureFit:
 				baseline_squared = distance
 				first_index = i
 		rays.append(b)
+		origins.append(origin_b)
 		unit_directions.append(unit_b)

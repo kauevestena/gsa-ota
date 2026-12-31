@@ -1229,6 +1229,7 @@ run camera-acute-parallax.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq 'GSA_OTA_CAMERA_ACUTE_PARALLAX_PASS 4' "$evidence/camera-acute-parallax.log"
 run facade-unit-reuse.log timeout -k 5s 60s "$godot" --headless --path "$root/game" --script res://tests/facade_unit_reuse_smoke.gd
 grep -Fxq 'GSA_OTA_FACADE_UNIT_REUSE_EXACT_PASS 4812 120' "$evidence/facade-unit-reuse.log"
+grep -Fxq 'GSA_OTA_FACADE_ORIGIN_PAIR_SCREEN_PASS 18' "$evidence/facade-unit-reuse.log"
 "$python" "$spec/tools/check_facade.py"
 facade="$spec/fixtures/mms-facade/0.3.0"
 rm -f "$evidence/facade-results.json"
