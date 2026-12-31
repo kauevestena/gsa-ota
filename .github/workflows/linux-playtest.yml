@@ -569,10 +569,12 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/original_octree_store_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
           grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_PASS 8 5 6' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log"
           timeout 30s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/original_octree_store_ui_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
           grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_UI_PASS 2' "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/original-octree-store-package.log" "$RUNNER_TEMP/ota-playtest/original-octree-store-ui-package.log"; then
             exit 1
           fi

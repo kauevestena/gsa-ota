@@ -5794,6 +5794,7 @@ jobs:
             --fixed-fps 60 --path game --script res://tests/original_octree_store_ui_smoke.gd \
             2>&1 | tee evidence/original-octree-store-render.log
           grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2' evidence/original-octree-store-render.log
+          grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_UI_PASS 2' evidence/original-octree-store-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' evidence/original-octree-store-render.log; then
             exit 1
           fi

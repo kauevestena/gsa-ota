@@ -1,6 +1,7 @@
 extends SceneTree
 const O=preload("res://science/original_octree_store.gd")
 const F=preload("res://science/original_octree_store.json")
+const PREFLIGHT=preload("res://science/original_octree_preflight.json")
 func _initialize() -> void:
 	var f: Dictionary=F.data
 	if FileAccess.get_sha256("res://science/original_octree_store.json")!="50b67dfff284c6ad0b04121668963975a1ff21e7f7d468616ba37baa6f50e206" or f.source.store_blob!="036ab44fb853e454438577f054226fde1667d7a3":
@@ -36,6 +37,27 @@ func _initialize() -> void:
 	if not O.chunks(-1).is_empty() or not O.overflow(.5).is_empty() or O.visual_budget(0)!=-1:
 		return _fail("invalid")
 	print("GSA_OTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3")
+	var pre: Dictionary=PREFLIGHT.data
+	if FileAccess.get_sha256("res://science/original_octree_preflight.json")!="0c7c7e8bd9ab5d89b9540b08904fa90ec532ce57760bbac42b7750dc632ca75e" or pre.source.store_blob!="80074eab942ea26537c291e07fb27ebbcad5d752":
+		return _fail("preflight source")
+	for r: Dictionary in pre.admission_cases:
+		if O.admission(r.samples,r.budget_bytes,r.weight_bytes_decimal)!=r.fits:
+			return _fail(r.id)
+	for r: Dictionary in pre.revision_cases:
+		var prior: Dictionary=r.duplicate(true)
+		var outcomes:=O.replay_admission(r)
+		if outcomes.size()!=r.steps.size() or prior!=r:
+			return _fail("preflight replay")
+		for i in outcomes.size():
+			var expected: Dictionary=r.steps[i].duplicate()
+			expected.erase("sample_ids")
+			if not _same(outcomes[i],expected):
+				return _fail(r.id)
+	for invalid: String in ["0","01","-1","1e2","9223372036854775808","18446744073709551615"]:
+		if O.admission(0,48,invalid)!=null:
+			return _fail("noncanonical weight")
+	print("GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_PASS 8 5 6")
+
 	quit()
 func _fail(msg: String) -> void:
 	printerr(msg)

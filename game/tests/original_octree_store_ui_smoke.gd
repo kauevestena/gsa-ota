@@ -57,7 +57,7 @@ func _run() -> void:
 		return
 	for pt in [false,true]:
 		var body: String = panel.get_node("Example").text + "\n" + panel.get_node("Explanation").text + "\n" + panel.get_node("Note").text
-		for witness: String in ["65536","18928","3145728","4096","1904","250000","SHA-256"]:
+		for witness: String in ["65536","18928","3145728","4096","1904","250000","SHA-256","48 B","65537"]:
 			if not body.contains(witness):
 				printerr("Missing Octree reference: ",witness);quit(1);return
 		if not root.get_visible_rect().grow(-8).encloses(panel.get_global_rect()) or files != DirAccess.get_files_at("user://") or dirs != DirAccess.get_directories_at("user://"):
@@ -73,4 +73,5 @@ func _run() -> void:
 	if not await _press("L4FanDiagnostic") or not panel.get_node("Example").text.contains("Kombi L4") or panel.get_node("RelatedArticle").visible:
 		printerr("Did not return to LiDAR preview");quit(1);return
 	print("GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2")
+	print("GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_UI_PASS 2")
 	quit()

@@ -215,8 +215,9 @@ const L6_CLOCK_TOGGLE := [["Read original L6 scan clock", "Return to cloud stora
 const L6_CLOCK_NOTE := ["Reference schedule only. Primary rays are not accepted returns or scientific density.", "Apenas referência de programação. Raios primários não são retornos aceitos nem densidade científica."]
 const OCTREE = preload("res://science/original_octree_store.gd")
 const OCTREE_FIXTURE = preload("res://science/original_octree_store.json")
+const OCTREE_PREFLIGHT = preload("res://science/original_octree_preflight.json")
 const OCTREE_TOGGLE := [["Read original cloud storage", "Return to L4 fan"], ["Ler armazenamento original da nuvem", "Voltar ao leque L4"]]
-const OCTREE_NOTE := ["Reference only. No live storage or mission approval; a visual count is not scientific QC.", "Apenas referência. Não armazena dados nem aprova missões; contagem visual não é CQ."]
+const OCTREE_NOTE := ["48 B cache: 1 fits, 2 rejected; prior revision kept. 65537 fit a chunk-sized budget. Visual cap is not QC. Reference only; no live cloud or approval.", "Cache de 48 B: 1 cabe, 2 rejeitados; revisão mantida. 65537 cabem com orçamento de um chunk. Limite visual não é CQ. Referência, sem nuvem real ou aprovação."]
 const LIDAR_PREVIEW_TOPIC := 25
 const BORESIGHT_TOPIC := 26
 const BORESIGHT_ARCHIVE = preload("res://campaign/geopedia_boresight.json")
@@ -944,6 +945,8 @@ func _present() -> void:
 		var leaf_pages := OCTREE.overflow(6000)
 		var verified := OCTREE.digest(OCTREE.serialize(OCTREE_FIXTURE.data.records)) == OCTREE_FIXTURE.data.sha256
 		assert(verified)
+		var preflight: Array = OCTREE.replay_admission(OCTREE_PREFLIGHT.data.revision_cases[0])
+		assert(preflight.size()==3 and preflight[0].accepted and not preflight[1].accepted and preflight[1].revision==preflight[0].revision and OCTREE.admission(65537,3145728,"48")==true)
 		title = ["Original point-cloud storage", "Armazenamento original da nuvem"][_language]
 		example = ["150000 points: %d + %d + %d records in three chunks. First chunk: %d bytes (48 bytes/record). SHA-256 example verified.", "150000 pontos: %d + %d + %d registros em três chunks. Primeiro: %d bytes (48 bytes/registro). Exemplo SHA-256 verificado."][_language] % [plan.sizes[0],plan.sizes[1],plan.sizes[2],plan.bytes[0]]
 		explanation = ["Depth-16 leaf: %d + %d overflow, no lost points. Visual cap %d; scientific queries retain original binary64 coordinates and inclusive bounds.", "Folha de profundidade 16: %d + %d excedentes, sem perdas. Limite visual %d; consultas científicas preservam coordenadas binárias de 64 bits e limites inclusivos."][_language] % [leaf_pages.primary,leaf_pages.overflow_pages[0],OCTREE.visual_budget(500000)]

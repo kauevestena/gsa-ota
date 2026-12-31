@@ -101,3 +101,47 @@ static func replay(c: Dictionary) -> Array:
 			return []
 		results.append({"mru":mru.duplicate(),"resident_bytes":resident,"evictions":evictions,"reloads":reloads})
 	return results
+
+## Detached admission arithmetic: compare the signed-long decimal as text
+## before converting the weight, which may exceed a JSON double's exact range.
+static func admission(n: Variant, budget: Variant, weight: Variant) -> Variant:
+	if not _whole(n) or not _whole(budget) or budget == 0 or budget > RAM_MAX or not weight is String:
+		return null
+	if weight.is_empty() or weight[0] == "0" or weight.length() > 19:
+		return null
+	for i in weight.length():
+		var digit: int = weight.unicode_at(i)
+		if digit < 48 or digit > 57:
+			return null
+	if weight.length() == 19 and weight > "9223372036854775807":
+		return null
+	if n == 0:
+		return true
+	var ceiling := str(int(budget))
+	if weight.length() > ceiling.length() or (weight.length() == ceiling.length() and weight > ceiling):
+		return false
+	return mini(int(n), CHUNK) <= floori(float(budget) / float(weight.to_int()))
+
+## Detached revision witness. Rejection preserves the prior committed IDs
+## and derived validity, without allocating scientific records.
+static func replay_admission(c: Dictionary) -> Array:
+	if not c.get("steps") is Array or admission(0,c.get("budget_bytes"),c.get("weight_bytes_decimal")) != true:
+		return []
+	var revision := 0
+	var committed: Array = []
+	var derived := false
+	var results: Array = []
+	for step: Variant in c.steps:
+		if not step is Dictionary or not step.get("sample_ids") is Array:
+			return []
+		var ids: Array = step.sample_ids
+		for id: Variant in ids:
+			if not _whole(id):
+				return []
+		var accepted: bool = admission(ids.size(),c.budget_bytes,c.weight_bytes_decimal)
+		if accepted:
+			revision += 1
+			committed = ids.duplicate()
+			derived = true
+		results.append({"accepted":accepted,"revision":revision,"committed_ids":committed.duplicate(),"derived_valid":derived})
+	return results
