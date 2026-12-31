@@ -115,6 +115,31 @@ func _initialize() -> void:
 				push_error("HIST-08 cached position identity, support, or raw bytes changed")
 				quit(1)
 				return
+	# Packed doubles must retain exactly the same support/ordering at
+	# ordinary ENU positions and both grid-index fallback magnitudes.
+	for origin: float in [0.0, -7400836.0, 1e12]:
+		var packed_witness: Array = []
+		var expected_bright: Array[String] = []
+		for cluster in 100:
+			var x := origin + 4.0 * cluster
+			var id := "bright-%d" % cluster
+			expected_bright.append(id)
+			packed_witness.append({"id": id, "position_enu_m": [x, 2.0, 3.0], "intensity": 0.8})
+			packed_witness.append({"id": "dim-a-%d" % cluster, "position_enu_m": [x + 0.15, 2.0, 3.0], "intensity": 0.1})
+			packed_witness.append({"id": "dim-b-%d" % cluster, "position_enu_m": [x + 0.30, 2.0, 3.0], "intensity": 0.1})
+			packed_witness.append({"id": "isolated-%d" % cluster, "position_enu_m": [x + 1.5, 2.0, 3.0], "intensity": 0.8})
+		for reversed: bool in [false, true]:
+			if reversed:
+				packed_witness.reverse()
+				expected_bright.reverse()
+			var exact_raw := var_to_bytes(packed_witness)
+			var packed_result := Filter.review(packed_witness, [origin, 1.0, 2.0], [origin + 400, 3.0, 4.0], true)
+			if packed_result.get("retained_ids") != expected_bright or packed_result.get("derived_ids") != expected_bright \
+					or packed_result.get("removed_by_recipe") != 300 or var_to_bytes(packed_witness) != exact_raw:
+				push_error("Packed coordinate support or row ordering changed")
+				quit(1)
+				return
+	print("GSA_OTA_HIST08_PACKED_NEIGHBOR_SUPPORT_PASS 6")
 	print("GSA_OTA_HIST08_POSITION_HANDOFF_PASS 6")
 	print("GSA_OTA_HIST08_RAIN_INTEGER_GRID_PASS 130")
 	print("GSA_OTA_HIST08_RAIN_NEIGHBOR_ORDER_PASS 128")
