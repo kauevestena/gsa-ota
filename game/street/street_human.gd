@@ -3716,7 +3716,7 @@ func _commuter_glasses_lenses() -> ArrayMesh:
 func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
 	if not _temple_samples.is_empty() and _temple_sample_shape == skin_triangles:
 		return _temple_samples
-	var bands := Face.horizontal_bands(skin_triangles)
+	var bands := _temple_bands(skin_triangles)
 	var pair: Array[Array] = [_glasses_arm_samples(-1.0, bands), _glasses_arm_samples(1.0, bands)]
 	if skin_triangles.size() <= Face.SEGMENTS * (13 * 6 + 3):
 		_temple_sample_shape = skin_triangles
@@ -3724,14 +3724,43 @@ func _fitted_temples(skin_triangles: PackedVector3Array) -> Array[Array]:
 	return pair
 
 
+const TEMPLE_HINGE_Y := 0.088
+const TEMPLE_END_Y := 0.084
+
+
+func _temple_bands(skin_triangles: PackedVector3Array) -> Dictionary[int, PackedVector3Array]:
+	# Temple rays have heights interpolated between these fixed endpoints.
+	# Retain only the relevant original 8 mm bands, with the same half-mm
+	# triangle guard and original triangle order. Other scalp users keep
+	# their full original band builder.
+	const HEIGHT := 0.008
+	const GUARD := 0.0005
+	var first := floori((minf(TEMPLE_HINGE_Y,TEMPLE_END_Y)-0.000001) / HEIGHT)
+	var last := floori((maxf(TEMPLE_HINGE_Y,TEMPLE_END_Y)+0.000001) / HEIGHT)
+	var bands: Dictionary[int, PackedVector3Array] = {}
+	for i in range(0,skin_triangles.size(),3):
+		var a := skin_triangles[i]
+		var b := skin_triangles[i+1]
+		var c := skin_triangles[i+2]
+		var lower := maxi(first,floori((minf(a.y,minf(b.y,c.y))-GUARD)/HEIGHT))
+		var upper := mini(last,floori((maxf(a.y,maxf(b.y,c.y))+GUARD)/HEIGHT))
+		for row in range(lower,upper+1):
+			var strip: PackedVector3Array = bands.get(row,PackedVector3Array())
+			strip.append(a)
+			strip.append(b)
+			strip.append(c)
+			bands[row] = strip
+	return bands
+
+
 func _glasses_arm_samples(side: float, bands: Dictionary[int, PackedVector3Array]) -> Array:
-	var hinge := Vector3(side * 0.056, 0.088, -0.099 + 0.056 * 0.19)
+	var hinge := Vector3(side * 0.056, TEMPLE_HINGE_Y, -0.099 + 0.056 * 0.19)
 	var path := PackedVector3Array([hinge])
 	# The old straight arm met the ear at both ends but ran under the
 	# curved temples in between. Wrap around the skull before turning in.
 	for z: float in [-0.077, -0.065, -0.053, -0.041, -0.029, -0.017, -0.006, 0.003]:
 		var fraction := inverse_lerp(hinge.z, 0.008, z)
-		var y := lerpf(hinge.y, 0.084, fraction)
+		var y := lerpf(hinge.y, TEMPLE_END_Y, fraction)
 		var x := lerpf(absf(hinge.x), 0.077, fraction)
 		var origin := Vector3(side * 0.25, y, z)
 		var strip := Face.at_height(bands, origin.y)
