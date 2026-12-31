@@ -39,16 +39,24 @@ func _run()->void:
 		Vector2(600,-716),Vector2(490,-716),Vector2(484,-710),Vector2(480,-702),
 		Vector2(480,-596),Vector2(480,-476),Vector2(480,-356),Vector2(480,-248)]
 	var east_seen:=false
+	var interior_seen:=false
+	var return_capture:=false
 	var reentry_seen:=false
 	for target in targets:
 		if not await drive(car,target,city):fail("Original Waterfront connected grid traversal failed");return
+		if target.x==1200 and target.y==-236 and not interior_seen:
+			interior_seen=true
+			if not await capture("waterfront-west-drive"):fail("Missing Waterfront interior street capture");return
 		if target.x>=1400 and not east_seen:
 			east_seen=city._sector_nodes.keys().any(func(cell):return cell.x>=12)
 			if not east_seen:fail("No populated Waterfront sectors reached");return
-			if not await capture("waterfront-west-drive"):fail("Missing Waterfront street capture");return
+			if not await capture("waterfront-west-edge"):fail("Missing Waterfront preview-edge capture");return
+		if east_seen and target.x==1320 and target.y==-716 and not return_capture:
+			return_capture=true
+			if not await capture("waterfront-west-return"):fail("Missing Waterfront return street capture");return
 		if east_seen and target.x<=960:reentry_seen=true
 	await stop()
-	if not east_seen or not reentry_seen or _distance<2500:
+	if not east_seen or not interior_seen or not return_capture or not reentry_seen or _distance<2500:
 		fail("Insufficient connected route");return
 	var distance:=snappedf(_distance,.1)
 	await tap(KEY_E)

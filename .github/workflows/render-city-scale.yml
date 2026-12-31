@@ -14,7 +14,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: cb41e39d74b3ad4ba3078534650dcab81cfca059
+          ref: e38b5dfd8d05045126146a05c51f24d65764b869
           path: baseline
           persist-credentials: false
       - name: Install pinned Godot and X11 render dependencies
@@ -54,6 +54,8 @@ jobs:
               timeout 180s xvfb-run -a -s '-screen 0 1440x900x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path "$project" --script res://tests/city_waterfront_west_smoke.gd 2>&1 | tee evidence/candidate/waterfront-route.log
               grep -Fq GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS evidence/candidate/waterfront-route.log
               test -s evidence/candidate/waterfront-west-drive.png
+              test -s evidence/candidate/waterfront-west-return.png
+              test -s evidence/candidate/waterfront-west-edge.png
             fi
             rm -rf "$runtime"
           done
