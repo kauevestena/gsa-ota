@@ -1667,6 +1667,11 @@ grep -Fxq 'GSA_OTA_SURVEY_SEAT_BOLSTER_SCOPE_PASS 0' "$evidence/survey-seat-bols
 grep -Fxq 'GSA_OTA_SURVEY_SEAT_BOLSTER_SCOPE_PASS 1' "$evidence/survey-seat-bolster-scope.log"
 grep -Fxq 'GSA_OTA_SURVEY_SEAT_BOLSTER_FRAMING_PASS' "$evidence/survey-seat-bolster-scope.log"
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' "$evidence/survey-seat-bolster-scope.log"
+run survey-headrest-pad-scope.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/survey_headrest_pad_smoke.gd
+grep -Fxq 'GSA_OTA_SURVEY_HEADREST_PAD_SCOPE_PASS 0' "$evidence/survey-headrest-pad-scope.log"
+grep -Fxq 'GSA_OTA_SURVEY_HEADREST_PAD_SCOPE_PASS 1' "$evidence/survey-headrest-pad-scope.log"
+grep -Fxq 'GSA_OTA_SURVEY_HEADREST_PAD_FRAMING_PASS' "$evidence/survey-headrest-pad-scope.log"
+grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' "$evidence/survey-headrest-pad-scope.log"
 run survey-front-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_front_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_DASH_FINISH_PASS' "$evidence/survey-front-art.log"

@@ -823,7 +823,7 @@ func _build_front_seat(side: float) -> void:
 	add_child(seat)
 
 
-func _author_front_seat(molded_front: bool) -> ArrayMesh:
+func _author_front_seat(molded_front: bool, padded_headrest := true) -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Muted taupe seat cloth keeps the separate lead-gray equipment
@@ -842,15 +842,82 @@ func _author_front_seat(molded_front: bool) -> ArrayMesh:
 	# Steel posts carry a separate rounded cloth head pad above the shoulders.
 	for post: float in [-0.066, 0.066]:
 		_seat_post(mesh, post, Color("#7b8072"))
-	var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
-	var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
-	var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
-	_seat_join(mesh, underside, pad, cloth, back)
-	_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
-	_octagon_cap(mesh, underside, back, Vector3.DOWN)
-	_octagon_cap(mesh, top, cloth, Vector3.UP)
+	if padded_headrest:
+		_padded_headrest(mesh, cloth, back)
+	else:
+		var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
+		var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
+		var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
+		_seat_join(mesh, underside, pad, cloth, back)
+		_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
+		_octagon_cap(mesh, underside, back, Vector3.DOWN)
+		_octagon_cap(mesh, top, cloth, Vector3.UP)
 	mesh.index()
 	return mesh.commit()
+
+
+# Four rounded-rectangle rings instead of a single sharp widest belt.
+# Both steel rails and the original clearance envelope remain untouched.
+func _padded_headrest(mesh: SurfaceTool, cloth: Color, back: Color) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for profile: Vector4 in [Vector4(0.082, 0.042, 0.414, 0.531),
+			Vector4(0.120, 0.065, 0.437, 0.530),
+			Vector4(0.120, 0.065, 0.482, 0.530),
+			Vector4(0.092, 0.043, 0.505, 0.532)]:
+		var ring := PackedVector3Array()
+		# Superellipse exponent 1/2 gives a gently rounded rectangle.
+		for i in 12:
+			var angle := TAU * float(i) / 12.0
+			var x := cos(angle)
+			var z := sin(angle)
+			if absf(x) < 0.000001: x = 0.0
+			if absf(z) < 0.000001: z = 0.0
+			ring.append(Vector3(profile.x*signf(x)*sqrt(absf(x)), profile.z,
+				profile.w+profile.y*signf(z)*sqrt(absf(z))))
+		rings.append(ring)
+	# Fit one shared smooth normal and local pigment to each side-ring
+	# vertex. The top and bottom caps retain independent flat normals.
+	var normals: Array[PackedVector3Array] = []
+	var colors: Array[PackedColorArray] = []
+	for row in rings.size():
+		var ring_normals := PackedVector3Array()
+		var ring_colors := PackedColorArray()
+		for i in 12:
+			var p := rings[row][i]
+			var tangent := rings[row][(i+1)%12]-rings[row][(i+11)%12]
+			var rise := rings[mini(3,row+1)][i]-rings[maxi(0,row-1)][i]
+			var n := rise.cross(tangent).normalized()
+			ring_normals.append(n)
+			var weight := smoothstep(-0.06,0.045,0.530-p.z)
+			var color := back.lerp(cloth,weight)
+			ring_colors.append(color.lightened(0.10*inverse_lerp(0.414,0.505,p.y)))
+		normals.append(ring_normals)
+		colors.append(ring_colors)
+	for row in 3:
+		for i in 12:
+			var j := (i+1)%12
+			var a := rings[row][i]
+			var b := rings[row][j]
+			var c := rings[row+1][j]
+			var edge := (a+b)*0.5 - Vector3(0.0,a.y,0.530)
+			var front := (c-a).cross(b-a).dot(edge)>=0.0
+			var winding := [Vector2i(row,i),Vector2i(row,j),Vector2i(row+1,j),
+				Vector2i(row,i),Vector2i(row+1,j),Vector2i(row+1,i)]
+			if not front:
+				winding = [winding[0],winding[2],winding[1],winding[3],winding[5],winding[4]]
+			for at: Vector2i in winding:
+				mesh.set_normal(normals[at.x][at.y])
+				mesh.set_color(colors[at.x][at.y])
+				mesh.add_vertex(rings[at.x][at.y])
+	for row in [0,3]:
+		var ring := rings[row]
+		var normal := Vector3.DOWN if row == 0 else Vector3.UP
+		var forward := (ring[2]-ring[0]).cross(ring[1]-ring[0]).dot(normal)>0.0
+		mesh.set_normal(normal)
+		mesh.set_color(back if row == 0 else cloth.lightened(0.10))
+		for i in range(1,ring.size()-1):
+			for vertex: Vector3 in ([ring[0],ring[i],ring[i+1]] if forward else [ring[0],ring[i+1],ring[i]]):
+				mesh.add_vertex(vertex)
 
 
 func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> PackedVector3Array:

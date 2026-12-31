@@ -15,7 +15,7 @@ func _verify_skin(index: int) -> bool:
 	_original = _car._author_front_seat(false)
 	if _molded != _right.mesh or _molded.get_surface_count() != 1 or _original.get_surface_count() != 1:
 		return _fail("Both seats must share exactly one cloth mesh surface")
-	if _original.get_faces().size() != 360 or _molded.get_faces().size() != 396 or \
+	if _original.get_faces().size() != 504 or _molded.get_faces().size() != 540 or \
 			not _original.get_aabb().is_equal_approx(_molded.get_aabb()):
 		return _fail("Only twelve bounded front panel triangles may be added")
 	var old_points: PackedVector3Array = _original.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
