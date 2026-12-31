@@ -79,7 +79,23 @@ offset_top = 60.0
 offset_right = -18.0
 offset_bottom = 93.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../CityPreview")
 focus_previous = NodePath("../StoryBriefing")
 text = "Gimbalina’s Park Sprint"
 tooltip_text = "Closed-course bicycle practice with its own best time. No career rewards."
+
+
+[node name="CityPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 102.0
+offset_right = -18.0
+offset_bottom = 135.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../ParkSprint")
+text = "Explore São Datum · Old Center"
+tooltip_text = "First 500 m district expansion preview. No career or survey credit."

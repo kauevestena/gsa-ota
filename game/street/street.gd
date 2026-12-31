@@ -747,6 +747,10 @@ func _street_light(point: Vector3) -> void:
 	_box(self, point + Vector3(-reach * 1.23, 5.60, 0), Vector3(0.4, 0.14, 0.24), _paint).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _district_label() -> String:
+	return "São Datum  /  Depot Quarter"
+
+
 func _physics_process(delta: float) -> void:
 	_boarding_blocked_hint = maxf(0.0, _boarding_blocked_hint - delta)
 	if _vehicle_toggle_requested:
@@ -760,7 +764,7 @@ func _physics_process(delta: float) -> void:
 	var controls_text: String
 	var driving_text: String
 	if _car.occupied:
-		controls_text = "São Datum  /  Depot Quarter\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
+		controls_text = _district_label() + "\nWASD  Drive    Space  Brake    R  Rear view    Esc  Title"
 		if _boarding_blocked_hint > 0.0:
 			driving_text = "Both doors are blocked."
 		else:
@@ -770,7 +774,7 @@ func _physics_process(delta: float) -> void:
 				_hud_speed_text = "E  Exit at a stop   ·   %d km/h" % speed_kmh
 			driving_text = _hud_speed_text
 	else:
-		controls_text = "São Datum  /  Depot Quarter\nWASD  Jog    Hold Shift  Walk    Esc  Title"
+		controls_text = _district_label() + "\nWASD  Jog    Hold Shift  Walk    Esc  Title"
 		if _boarding_side >= 0:
 			driving_text = "Getting out…" if _exiting_car else "Getting in…"
 		elif _boarding_blocked_hint > 0.0:

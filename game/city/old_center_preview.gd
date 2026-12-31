@@ -1,0 +1,184 @@
+extends "res://street/street.gd"
+## A playable 500 m Old Center increment. Existing Depot is unaffected.
+## The avenue envelopes and route are original; non-landmark facades are
+## provisional original OTA art, not yet a reproduction of the full city.
+const Layout := preload("res://city/sao_datum_layout.gd")
+var _roads:Array[Dictionary]=[]
+var _district_blocks := 0
+var _meters := 0.0
+var _last_vehicle := Vector3.ZERO
+var _last_occupied := false
+var _meter_label:Label
+
+func _district_label() -> String:
+	return "São Datum  /  Old Center preview"
+
+func _ready() -> void:
+	_active_viewport=get_viewport()
+	_previous_viewport_occlusion=_active_viewport.use_occlusion_culling
+	_active_viewport.use_occlusion_culling=true
+	_setup_light()
+	# The wider connected streets need a longer sightline than Depot.
+	for child in get_children():
+		if child is WorldEnvironment:
+			child.environment.fog_depth_begin=110.0
+			child.environment.fog_depth_end=370.0
+	_asphalt=_surface(Color("#474a49"),0.37,42)
+	_concrete=_surface(Color("#969087"),0.22,33)
+	_glass=_surface(Color("#303e3c"))
+	_steel=_surface(Color("#454c49"))
+	_trim=_surface(Color("#6d6255"))
+	_paint=_surface(Color("#b4a476"))
+	var ground=_uv_box(self,Vector3(250,-0.15,-250),Vector3(500,.3,500),_concrete,true,33)
+	ground.name="OldCenterGround"
+	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_roads=Layout.clipped_roads(Layout.MVP)
+	_build_avenues()
+	_build_blocks()
+	_build_park()
+	_build_preview_edges()
+	# Keep the existing display controls and player and car rigs.
+	var display_filter:=DisplayFilter.new()
+	display_filter.name="CityDisplayFilter"
+	add_child(display_filter)
+	$HUD.add_child(DisplaySettings.new(display_filter))
+	_meter_label=Label.new()
+	_meter_label.position=Vector2(16,85)
+	_meter_label.add_theme_color_override("font_shadow_color",Color(0,0,0,1))
+	_meter_label.add_theme_constant_override("shadow_offset_x",2)
+	_meter_label.add_theme_constant_override("shadow_offset_y",2)
+	$HUD.add_child(_meter_label)
+	_last_vehicle=_car.global_position
+	if get_tree().has_meta("depot_shader_palette"):
+		RenderingServer.frame_post_draw.connect(_release_street_shader_palette,CONNECT_ONE_SHOT)
+
+
+func _physics_process(delta:float)->void:
+	super._physics_process(delta)
+	if _car.occupied and _last_occupied:
+		var step:=_car.global_position-_last_vehicle
+		_meters+=Vector2(step.x,step.z).length()
+	_last_vehicle=_car.global_position
+	_last_occupied=_car.occupied
+	var text:="500 × 500 m district preview · Drive %.0f m · No campaign credit" % _meters
+	if _meter_label.text!=text:_meter_label.text=text
+
+
+func _rect_box(name:String,b:Array,y:float,height:float,mat:StandardMaterial3D,solid:=false)->MeshInstance3D:
+	var center:=Layout.to_local((b[0]+b[2])*.5,(b[1]+b[3])*.5,Layout.ORIGIN[2]+y)
+	var mesh:=_uv_box(self,center,Vector3(b[2]-b[0],height,b[3]-b[1]),mat,solid,42)
+	mesh.name=name
+	return mesh
+
+
+func _build_avenues()->void:
+	for road in _roads:
+		var b:Array=road.bounds
+		var mesh:=_rect_box(road.id,b,.013,.026,_asphalt)
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var stripe:Array=b.duplicate()
+		if road.axis=="east":
+			var n:float=(b[1]+b[3])*.5
+			stripe[1]=n-.175;stripe[3]=n+.175
+		else:
+			var e:float=(b[0]+b[2])*.5
+			# At the clipped west edge, retain the actual center line.
+			if road.id=="east_e_0":e=500000.0
+			stripe[0]=maxf(b[0],e-.175);stripe[2]=minf(b[2],e+.175)
+		_rect_box(road.id+"_marking",stripe,.032,.008,_paint).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Ground is solid and continuous; the road overlays are visual, so
+	# crossings never acquire a collision seam. Keep sidewalks distinct.
+	for row in 3:
+		for col in 4:
+			var e:=500000.0+col*120.0
+			var n:=7400116.0+row*120.0
+			var edges:Array=[
+				[e+6.75,n+6.75,e+113.25,n+10.25],
+				[e+6.75,n+109.75,e+113.25,n+113.25],
+				[e+6.75,n+10.25,e+10.25,n+109.75],
+				[e+109.75,n+10.25,e+113.25,n+109.75],
+			]
+			for b in edges:
+				_rect_box("Sidewalk",b,.024,.035,_concrete).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_blocks()->void:
+	var colors:Array[String]=["#795f4f","#82796b","#6b7367","#766c62","#897858"]
+	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
+	for row in 3:
+		for col in 4:
+			var e0:=500000.0+col*120.0
+			var n0:=7400116.0+row*120.0
+			for face in 2:
+				for bay in 3:
+					var e:=e0+28.0+bay*32.0
+					var n:=n0+31.0+face*58.0
+					var w:=22.0+float((row+col+bay)%3)*2.0
+					var depth:=24.0
+					var b:Array=[e-w*.5,n-depth*.5,e+w*.5,n+depth*.5]
+					if Layout.overlaps(b,reserved,3):continue
+					# Authored survey road reserves are not new building lots.
+					if e-w*.5<500420.0 and (absf(n-7400140.0)<depth*.5+9.0 or absf(n-7400310.0)<depth*.5+9.0 or absf(n-7400362.4)<depth*.5+9.0):continue
+					var clear:=true
+					for road in _roads:
+						if Layout.overlaps(b,road.bounds,4):clear=false;break
+					if not clear:continue
+					var h:=10.0+float((row*7+col*3+bay*5+face*2)%12)
+					var block:=_building(Layout.to_local(e,n),w,h,depth,0.0 if face==0 else PI,colors[(col+row+bay+face)%colors.size()],"")
+					block.name="PreviewBuilding_%d_%d_%d_%d"%[col,row,face,bay]
+					_district_blocks+=1
+
+
+func _build_park()->void:
+	var lawn:=_surface(Color("#65764c"),.29,42)
+	# Exact original park envelope, split at the avenue to keep
+	# both road legs visible during this provisional district increment.
+	for b in [[500285.0,7400366.0,500353.25,7400446.0],[500366.75,7400366.0,500415.0,7400446.0]]:
+		_rect_box("CentralParkLawn",b,.035,.035,lawn)
+	var park:=Layout.to_local(Layout.PARK[0],Layout.PARK[1])
+	var font:=Label3D.new()
+	font.text="PRAÇA CENTRAL"
+	font.font_size=48;font.pixel_size=.012
+	font.position=park+Vector3(0,1.5,6)
+	font.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	add_child(font)
+	# Original crossed footpaths, clipped around the actual avenue.
+	for b in [[500347.75,7400373.0,500352.25,7400447.0],
+			[500288.0,7400407.75,500353.25,7400412.25],
+			[500366.75,7400407.75,500412.0,7400412.25]]:
+		_rect_box("CentralParkPath",b,.065,.04,_concrete)
+	_park_cylinder("CentralParkFountain",park+Vector3.UP*.35,4.5,4.8,.7,14,_concrete)
+	var water:=_surface(Color("#537c85"))
+	water.roughness=.5
+	_park_cylinder("FountainWater",park+Vector3.UP*.55,4.0,4.0,.4,14,water)
+	_park_cylinder("FountainColumn",park+Vector3.UP*2.0,.9,1.3,2.8,8,_concrete)
+	# Small ornamental plantings stay outside both source road strips
+	# and the clear footpaths; they are provisional art, not landmarks.
+	var bark:=_surface(Color("#6b5039"))
+	var leaves:=_surface(Color("#556c3e"))
+	for e in [500299.0,500332.0,500387.0,500402.0]:
+		for n in [7400385.0,7400435.0]:
+			var point:=Layout.to_local(e,n)
+			_park_cylinder("ParkTreeTrunk",point+Vector3.UP*2.0,.16,.21,4.0,7,bark)
+			var crown:=SphereMesh.new();crown.radius=2.4;crown.height=4.5;crown.radial_segments=10;crown.rings=5
+			var tree:=MeshInstance3D.new();tree.mesh=crown;tree.material_override=leaves
+			tree.position=point+Vector3.UP*4.9;tree.name="ParkTreeCrown";add_child(tree)
+	var body:=StaticBody3D.new();body.position=park+Vector3.UP*1.2;add_child(body)
+	var collider:=CollisionShape3D.new()
+	var shape:=BoxShape3D.new();shape.size=Vector3(8.5,2.8,8.5)
+	collider.shape=shape;body.add_child(collider)
+
+
+func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,sides:int,mat:StandardMaterial3D)->void:
+	var cylinder:=CylinderMesh.new()
+	cylinder.top_radius=top;cylinder.bottom_radius=bottom;cylinder.height=height;cylinder.radial_segments=sides
+	var visual:=MeshInstance3D.new()
+	visual.mesh=cylinder;visual.material_override=mat
+	visual.position=at;visual.name=label
+	add_child(visual)
+
+
+func _build_preview_edges()->void:
+	var edge:=_surface(Color("#857354"))
+	for b in [[0.0,-250.0,0.6,500.0],[500.0,-250.0,0.6,500.0],[250.0,0.0,500.0,0.6],[250.0,-500.0,500.0,0.6]]:
+		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
