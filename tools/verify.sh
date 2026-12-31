@@ -788,6 +788,10 @@ run track-hand-curve-framing.log timeout -k 5s 90s "$godot" --headless --fixed-f
 grep -Fxq 'GSA_OTA_TRACK_HAND_CURVE_SCOPE_PASS 237 237' "$evidence/track-hand-curve-framing.log"
 grep -Fxq 'GSA_OTA_TRACK_HAND_CURVE_FRAMING_PASS 2' "$evidence/track-hand-curve-framing.log"
 grep -Fxq 'GSA_OTA_TRACK_HAND_CURVE_NORMAL_EXIT_PASS' "$evidence/track-hand-curve-framing.log"
+run commuter-hand-curve-framing.log timeout -k 5s 90s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_hand_curve_smoke.gd
+grep -Fxq 'GSA_OTA_COMMUTER_HAND_CURVE_SCOPE_PASS 237 237' "$evidence/commuter-hand-curve-framing.log"
+grep -Fxq 'GSA_OTA_COMMUTER_HAND_CURVE_FRAMING_PASS 2' "$evidence/commuter-hand-curve-framing.log"
+grep -Fxq 'GSA_OTA_COMMUTER_HAND_CURVE_NORMAL_EXIT_PASS' "$evidence/commuter-hand-curve-framing.log"
 run commuter-midface-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_midface_smoke.gd -- --census-only
 run commuter-lenses-scope.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/commuter_glasses_lenses_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_COMMUTER_GLASSES_LENSES_SCOPE_PASS 16' "$evidence/commuter-lenses-scope.log"

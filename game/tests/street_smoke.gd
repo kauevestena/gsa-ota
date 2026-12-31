@@ -2813,7 +2813,8 @@ func _verify_arm_cloth(model: StreetHuman) -> bool:
 			return _fail("Dock work tee must reveal the elbow and leave the wrist free")
 		if not _verify_arm_profile_normals(sleeve, hand) or not _verify_hand_shape(hand, -1.0 if side == 0 else 1.0, model.player_jog_hands,
 				not model.surveyor and model.outfit_id == "quilted vest",
-				not model.surveyor and model.outfit_id == "track jacket"):
+				not model.surveyor and model.outfit_id == "track jacket",
+				not model.surveyor and model.outfit_id == "crossbody commuter"):
 			return false
 	if model.outfit_id == "work jacket":
 		print("GSA_OTA_WORK_COAT_ONE_CUFF_PASS")
@@ -2906,7 +2907,7 @@ func _verify_arm_profile_normals(sleeve: MeshInstance3D, forearm: MeshInstance3D
 	return true
 
 
-func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool, quilt_fingers: bool, track_fingers: bool) -> bool:
+func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool, quilt_fingers: bool, track_fingers: bool, commuter_fingers: bool) -> bool:
 	if hand.mesh.get_surface_count() != 1:
 		return _fail("Hand detail exceeded its single-surface budget")
 	var arrays := hand.mesh.surface_get_arrays(0)
@@ -2931,6 +2932,13 @@ func _verify_hand_shape(hand: MeshInstance3D, side: float, player_fingers: bool,
 		tips = [Vector3(-side * 0.020177710, -0.610, -0.043), Vector3(-side * 0.022981504, -0.622, -0.026),
 			Vector3(-side * 0.025569555, -0.615, -0.009), Vector3(-side * 0.024564170, -0.597, 0.007),
 			Vector3(-side * 0.023655552, -0.576, -0.064)]
+	elif commuter_fingers:
+		# Independent numerical witnesses for the satchel-side and free
+		# hand caps. Keep the same positions and bone checks for every digit.
+		var x: Array = [0.019941173,0.023450863,0.026881202,0.026093005,0.023454497] if side < 0.0 else \
+			[0.017294115,0.019633909,0.021920801,0.021395337,0.022302998]
+		for i in tips.size():
+			tips[i].x = -side*x[i]
 	for tip: Vector3 in tips:
 		var found := false
 		for i in points.size():

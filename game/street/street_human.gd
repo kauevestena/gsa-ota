@@ -502,7 +502,7 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		skin_material = hand_skin
 	elif not surveyor and outfit_id == "crossbody commuter":
 		if not _commuter_hand_cache.has(skin_key):
-			_commuter_hand_cache[skin_key] = _commuter_hand_pigment(skin_samples, side)
+			_commuter_hand_cache[skin_key] = _commuter_relaxed_hand(_commuter_hand_pigment(skin_samples, side), side)
 		skin_samples = _commuter_hand_cache[skin_key]
 		var hand_skin := complexion.duplicate() as StandardMaterial3D
 		hand_skin.vertex_color_use_as_albedo = true
@@ -689,6 +689,36 @@ static func _commuter_hand_pigment(stock: Array, side: float) -> Array:
 		var tone := Color.WHITE.lerp(Color("#d6b7af"), palm * 0.48)
 		colors[i] = tone.lerp(Color("#a98988"), crease * 0.32 + knuckle * 0.24)
 	result[Mesh.ARRAY_COLOR] = colors
+	return result
+
+
+# A crossbody resident has a lightly curved free hand and a more
+# relaxed satchel-side hand. The smooth distal shear preserves wrist,
+# proximal palm, original weights and all indices; no pose or joint
+# change. The analytical inverse-transpose keeps the new skin normals.
+static func _commuter_relaxed_hand(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	var amplitude := 0.018 if side < 0.0 else 0.012
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((-p.y - 0.535) / 0.087, 0.0, 1.0)
+		if t <= 0.0:
+			continue
+		var z := clampf((p.z + 0.055) / 0.070, 0.0, 1.0)
+		var flex := t*t*(3.0-2.0*t)
+		var gain := 0.42+0.58*z*z*(3.0-2.0*z)
+		p.x -= side*amplitude*flex*gain
+		vertices[i] = p
+		var dx_dy := side*amplitude*6.0*t*(1.0-t)*gain/0.087
+		var dx_dz := -side*amplitude*flex*3.48*z*(1.0-z)/0.070
+		var n := normals[i]
+		n.y -= dx_dy*n.x
+		n.z -= dx_dz*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
 	return result
 
 
