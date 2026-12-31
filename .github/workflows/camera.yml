@@ -3733,6 +3733,38 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/survey-cargo-strap-$view-before.png"
             test -s "$GSA_OTA_STREET_CAPTURE/survey-cargo-strap-$view-after.png"
           done
+      - name: Compare the molded survey car door pulls during normal boarding
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          mkdir -p evidence/street
+          for phase in before after; do
+            export XDG_DATA_HOME="$runtime/$phase/data" XDG_CONFIG_HOME="$runtime/$phase/config" XDG_CACHE_HOME="$runtime/$phase/cache"
+            export GSA_OTA_STREET_CAPTURE="$runtime/$phase/renders"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+            args=()
+            if [[ "$phase" == before ]]; then args=(-- --old-pull); fi
+            timeout 115s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+              --fixed-fps 60 --verbose --path game --script res://tests/survey_door_pull_smoke.gd "${args[@]}" 2>&1 | tee "evidence/survey-door-pull-$phase.log"
+            grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 0' "evidence/survey-door-pull-$phase.log"
+            grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 1' "evidence/survey-door-pull-$phase.log"
+            grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "evidence/survey-door-pull-$phase.log"
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/survey-door-pull-$phase.log"; then
+              exit 1
+            fi
+            for side in 0 1; do
+              for view in closed opening; do
+                test -s "$GSA_OTA_STREET_CAPTURE/door-$side-$view.png"
+                mv "$GSA_OTA_STREET_CAPTURE/door-$side-$view.png" "evidence/street/survey-door-pull-$side-$view-$phase.png"
+              done
+            done
+          done
+          diff -u <(grep '^DOOR_VIEW ' evidence/survey-door-pull-before.log) <(grep '^DOOR_VIEW ' evidence/survey-door-pull-after.log)
       - name: Compare survey car reflector shading through normal reverse-look views
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
