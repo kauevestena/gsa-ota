@@ -61,31 +61,37 @@ static func _evaluate(raw: Array, intensities: PackedFloat32Array, filtered: boo
 
 	var keys: Array = []
 	var grid := {}
-	var positions: Array[Array] = []
+	var xs := PackedFloat64Array()
+	var ys := PackedFloat64Array()
+	var zs := PackedFloat64Array()
 	if filtered:
-		# The validated rows keep their exact Array references in original order.
-		# Repeated spatial queries need no raw-record dictionary lookup.
-		positions.resize(raw.size())
+		# Use scalar double coordinate storage; Vector3 would round ENU.
+		xs.resize(raw.size())
+		ys.resize(raw.size())
+		zs.resize(raw.size())
 		for index in raw.size():
-			positions[index] = raw[index]["position_enu_m"]
+			var p: Array = raw[index]["position_enu_m"]
+			xs[index] = float(p[0])
+			ys[index] = float(p[1])
+			zs[index] = float(p[2])
 		var width := sqrt(RADIUS_SQUARED) * 1.001
-		if not _fill_grid(positions, width, true, keys, grid):
+		if not _fill_grid(xs, ys, zs, width, true, keys, grid):
 			# Unusual coordinates still use the previous full-width keys.
 			# Never mix key types across neighboring cells.
 			keys.clear()
 			grid.clear()
-			if not _fill_grid(positions, width, false, keys, grid):
+			if not _fill_grid(xs, ys, zs, width, false, keys, grid):
 				keys.clear()
 				grid.clear()
 
 	var retained: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
 	var derived: Array = Array([], TYPE_INT if indexed else TYPE_STRING, &"", null)
 	for index in raw.size():
-		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(positions, index, keys, grid)):
+		if filtered and (intensities[index] < MIN_INTENSITY_F32 or not _supported(xs, ys, zs, index, keys, grid)):
 			continue
 		var id: Variant = index if indexed else raw[index]["id"]
 		retained.append(id)
-		var p: Array = positions[index] if filtered else raw[index]["position_enu_m"]
+		var p: Array = raw[index]["position_enu_m"]
 		if inside.call(p):
 			derived.append(id)
 	var result := {"input_count": raw.size(), "removed_by_recipe": raw.size() - retained.size()}
@@ -98,14 +104,13 @@ static func _evaluate(raw: Array, intensities: PackedFloat32Array, filtered: boo
 	return result
 
 
-static func _fill_grid(positions: Array[Array], width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
+static func _fill_grid(xs: PackedFloat64Array, ys: PackedFloat64Array, zs: PackedFloat64Array, width: float, compact: bool, keys: Array, grid: Dictionary) -> bool:
 	# Reserve neighboring indices on both ends of the signed vector.
 	var limit := 2147483646.0 if compact else GRID_LIMIT
-	for index in positions.size():
-		var p: Array = positions[index]
-		var east := float(p[0]) / width
-		var north := float(p[1]) / width
-		var up := float(p[2]) / width
+	for index in xs.size():
+		var east := xs[index] / width
+		var north := ys[index] / width
+		var up := zs[index] / width
 		if absf(east) >= limit or absf(north) >= limit or absf(up) >= limit:
 			return false
 		var x := floori(east)
@@ -119,22 +124,24 @@ static func _fill_grid(positions: Array[Array], width: float, compact: bool, key
 	return true
 
 
-static func _supported(positions: Array[Array], index: int, keys: Array, grid: Dictionary) -> bool:
-	var p: Array = positions[index]
+static func _supported(xs: PackedFloat64Array, ys: PackedFloat64Array, zs: PackedFloat64Array,
+		index: int, keys: Array, grid: Dictionary) -> bool:
+	var px := xs[index]
+	var py := ys[index]
+	var pz := zs[index]
 	var count := 0
 	if keys.is_empty():
-		for other in positions.size():
-			if other != index and _within(p, positions[other]):
+		for other in xs.size():
+			if other == index:
+				continue
+			var dx := px - xs[other]
+			var dy := py - ys[other]
+			var dz := pz - zs[other]
+			if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
 				count += 1
 				if count == 2:
 					return true
 		return false
-	# Reuse the query point's exact scalar doubles. In the two grid loops,
-	# keep the original squared-distance expression and addition order.
-	# This avoids rematerializing the same Array coordinates at every hit.
-	var px: float = float(p[0])
-	var py: float = float(p[1])
-	var pz: float = float(p[2])
 	var cell: Variant = keys[index]
 	# Dense pavement usually has enough neighbors in this bucket; no
 	# need to allocate lookups for adjacent cells until it falls short.
@@ -142,10 +149,9 @@ static func _supported(positions: Array[Array], index: int, keys: Array, grid: D
 	for other: int in grid[cell]:
 		if other == index:
 			continue
-		var q: Array = positions[other]
-		var dx := px - float(q[0])
-		var dy := py - float(q[1])
-		var dz := pz - float(q[2])
+		var dx := px - xs[other]
+		var dy := py - ys[other]
+		var dz := pz - zs[other]
 		if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
 			count += 1
 			if count == 2:
@@ -165,10 +171,9 @@ static func _supported(positions: Array[Array], index: int, keys: Array, grid: D
 					continue
 				for other: int in bucket:
 					# Brightness and crop do not restrict raw neighbors.
-					var q: Array = positions[other]
-					var dx := px - float(q[0])
-					var dy := py - float(q[1])
-					var dz := pz - float(q[2])
+					var dx := px - xs[other]
+					var dy := py - ys[other]
+					var dz := pz - zs[other]
 					if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
 						count += 1
 						if count == 2:
