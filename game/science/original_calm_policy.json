@@ -1,0 +1,591 @@
+{
+  "version": "0.1.0",
+  "scope": "original_calm_policy_coordinator_reference_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "blob": "e55ddfcbe53d9904d7682576ea668ace3aeacf0a",
+    "path": "src/Gsa.Core/Traffic/UrbanHazardsAndCalmPolicy.cs",
+    "types": [
+      "CalmPolicyCoordinator",
+      "DogPursuitTracker"
+    ]
+  },
+  "steps": [
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_z"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 1,
+        "dogs": [],
+        "result": true
+      }
+    },
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_a"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 2,
+        "dogs": [],
+        "result": true
+      }
+    },
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_a"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 2,
+        "dogs": [],
+        "result": false
+      }
+    },
+    {
+      "operation": "register_dog",
+      "input": {
+        "dog_id": "prepared_dog_1",
+        "distance_m": 18.0
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 2,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": true,
+            "elapsed_s": 0.0,
+            "distance_m": 18.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": null
+          }
+        ],
+        "result": {
+          "dog_id": "prepared_dog_1",
+          "active": true,
+          "elapsed_s": 0.0,
+          "distance_m": 18.0,
+          "pacified_by_treat": false,
+          "suppressed_by_calm": false,
+          "end_reason": null
+        }
+      }
+    },
+    {
+      "operation": "step_dog",
+      "input": {
+        "dog_id": "prepared_dog_1",
+        "dt_s": 2.5,
+        "distance_m": 25.0
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 2,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": true,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": null
+          }
+        ],
+        "result": {
+          "dog_id": "prepared_dog_1",
+          "active": true,
+          "elapsed_s": 2.5,
+          "distance_m": 25.0,
+          "pacified_by_treat": false,
+          "suppressed_by_calm": false,
+          "end_reason": null
+        }
+      }
+    },
+    {
+      "operation": "resolve",
+      "input": {},
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": true,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": null
+          }
+        ],
+        "result": [
+          "prepared_a",
+          "prepared_z"
+        ]
+      }
+    },
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_pending"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 1,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": true,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": null
+          }
+        ],
+        "result": true
+      }
+    },
+    {
+      "operation": "set_city",
+      "input": {
+        "enabled": true
+      },
+      "expected": {
+        "calm_city": true,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": true,
+        "indicator_key": "hud.calm_protection.active",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": null
+      }
+    },
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_blocked"
+      },
+      "expected": {
+        "calm_city": true,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": true,
+        "indicator_key": "hud.calm_protection.active",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": false
+      }
+    },
+    {
+      "operation": "set_contract",
+      "input": {
+        "enabled": true,
+        "reserved_area_id": "prepared_area"
+      },
+      "expected": {
+        "calm_city": true,
+        "calm_contract": true,
+        "reserved_area_id": "prepared_area",
+        "protection_active": true,
+        "indicator_key": "hud.calm_protection.active",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": null
+      }
+    },
+    {
+      "operation": "set_city",
+      "input": {
+        "enabled": false
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": true,
+        "reserved_area_id": "prepared_area",
+        "protection_active": true,
+        "indicator_key": "hud.calm_protection.active",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": null
+      }
+    },
+    {
+      "operation": "register_dog",
+      "input": {
+        "dog_id": "prepared_dog_2",
+        "distance_m": 50.0
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": true,
+        "reserved_area_id": "prepared_area",
+        "protection_active": true,
+        "indicator_key": "hud.calm_protection.active",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": {
+          "dog_id": "prepared_dog_2",
+          "active": false,
+          "elapsed_s": 0.0,
+          "distance_m": 50.0,
+          "pacified_by_treat": false,
+          "suppressed_by_calm": true,
+          "end_reason": "hazard.dog.suppressed_by_calm"
+        }
+      }
+    },
+    {
+      "operation": "set_contract",
+      "input": {
+        "enabled": false,
+        "reserved_area_id": "ignored_area"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": null
+      }
+    },
+    {
+      "operation": "resolve",
+      "input": {},
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": []
+      }
+    },
+    {
+      "operation": "queue",
+      "input": {
+        "event_id": "prepared_new"
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 1,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          }
+        ],
+        "result": true
+      }
+    },
+    {
+      "operation": "register_dog",
+      "input": {
+        "dog_id": "prepared_dog_3",
+        "distance_m": 30.0
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 1,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_3",
+            "active": true,
+            "elapsed_s": 0.0,
+            "distance_m": 30.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": null
+          }
+        ],
+        "result": {
+          "dog_id": "prepared_dog_3",
+          "active": true,
+          "elapsed_s": 0.0,
+          "distance_m": 30.0,
+          "pacified_by_treat": false,
+          "suppressed_by_calm": false,
+          "end_reason": null
+        }
+      }
+    },
+    {
+      "operation": "step_dog",
+      "input": {
+        "dog_id": "prepared_dog_3",
+        "dt_s": 10.0,
+        "distance_m": 40.0
+      },
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 1,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_3",
+            "active": false,
+            "elapsed_s": 10.0,
+            "distance_m": 40.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": "hazard.dog.timeout"
+          }
+        ],
+        "result": {
+          "dog_id": "prepared_dog_3",
+          "active": false,
+          "elapsed_s": 10.0,
+          "distance_m": 40.0,
+          "pacified_by_treat": false,
+          "suppressed_by_calm": false,
+          "end_reason": "hazard.dog.timeout"
+        }
+      }
+    },
+    {
+      "operation": "resolve",
+      "input": {},
+      "expected": {
+        "calm_city": false,
+        "calm_contract": false,
+        "reserved_area_id": null,
+        "protection_active": false,
+        "indicator_key": "hud.calm_protection.inactive",
+        "pending_count": 0,
+        "dogs": [
+          {
+            "dog_id": "prepared_dog_1",
+            "active": false,
+            "elapsed_s": 2.5,
+            "distance_m": 25.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_2",
+            "active": false,
+            "elapsed_s": 0.0,
+            "distance_m": 50.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": true,
+            "end_reason": "hazard.dog.suppressed_by_calm"
+          },
+          {
+            "dog_id": "prepared_dog_3",
+            "active": false,
+            "elapsed_s": 10.0,
+            "distance_m": 40.0,
+            "pacified_by_treat": false,
+            "suppressed_by_calm": false,
+            "end_reason": "hazard.dog.timeout"
+          }
+        ],
+        "result": [
+          "prepared_new"
+        ]
+      }
+    }
+  ]
+}

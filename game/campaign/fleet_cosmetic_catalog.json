@@ -1,0 +1,74 @@
+{
+  "version": "0.1.0",
+  "original_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "defaults": {
+    "paint": "paint_geodetic_yellow",
+    "sticker": "sticker_compass_rose",
+    "horn": "horn_standard"
+  },
+  "entries": [
+    {
+      "id": "paint_geodetic_yellow",
+      "kind": "paint",
+      "title_key": "cosmetic.paint.geodetic_yellow",
+      "reference_price_coords": 0,
+      "visual_tag": "yellow"
+    },
+    {
+      "id": "paint_cobalt_fleet",
+      "kind": "paint",
+      "title_key": "cosmetic.paint.cobalt_fleet",
+      "reference_price_coords": 60,
+      "visual_tag": "cobalt"
+    },
+    {
+      "id": "paint_terracotta_stripe",
+      "kind": "paint",
+      "title_key": "cosmetic.paint.terracotta_stripe",
+      "reference_price_coords": 90,
+      "visual_tag": "terracotta"
+    },
+    {
+      "id": "sticker_compass_rose",
+      "kind": "sticker",
+      "title_key": "cosmetic.sticker.compass_rose",
+      "reference_price_coords": 0,
+      "visual_tag": "compass"
+    },
+    {
+      "id": "sticker_gnss_badge",
+      "kind": "sticker",
+      "title_key": "cosmetic.sticker.gnss_badge",
+      "reference_price_coords": 40,
+      "visual_tag": "gnss"
+    },
+    {
+      "id": "sticker_chicken_mascot",
+      "kind": "sticker",
+      "title_key": "cosmetic.sticker.chicken_mascot",
+      "reference_price_coords": 75,
+      "visual_tag": "gimbalina"
+    },
+    {
+      "id": "horn_standard",
+      "kind": "horn",
+      "title_key": "cosmetic.horn.standard",
+      "reference_price_coords": 0,
+      "visual_tag": "beep"
+    },
+    {
+      "id": "horn_cackle",
+      "kind": "horn",
+      "title_key": "cosmetic.horn.cackle",
+      "reference_price_coords": 45,
+      "visual_tag": "cackle"
+    },
+    {
+      "id": "horn_air_chime",
+      "kind": "horn",
+      "title_key": "cosmetic.horn.air_chime",
+      "reference_price_coords": 70,
+      "visual_tag": "chime"
+    }
+  ]
+}

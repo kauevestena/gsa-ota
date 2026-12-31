@@ -1,0 +1,354 @@
+{
+  "version": "0.1.0",
+  "scope": "original_detached_l6_scan_clock_and_snapshot_selection",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "optimizer_blob": "de133dfa11d7a7c1613bc44c13733163123ecfed",
+    "profile_blob": "0acb59d7b0e45d95814efaa17e9dd5bcb339aa32",
+    "test_blob": "809c6a6a424502be409e33bce1c9db59595d063d"
+  },
+  "profile": {
+    "sensor_units": 2,
+    "channels_each": 16,
+    "azimuths_per_scan": 100,
+    "scan_hz": 5,
+    "primary_rays_per_scan": 3200,
+    "primary_rays_per_s": 16000,
+    "snapshot_max_skew_s": 0.05,
+    "tolerance_s": 1e-09
+  },
+  "schedule_cases": [
+    {
+      "id": "fps20",
+      "render_fps": 20,
+      "duration_s": 2.0,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [
+        [
+          "stale",
+          99.0
+        ]
+      ],
+      "expected": {
+        "render_ticks": 40,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1.0,
+          1.2,
+          1.4,
+          1.6,
+          1.8
+        ],
+        "scan_count": 10,
+        "scheduled_primary_rays": 32000,
+        "expired_snapshot_epochs": 10
+      }
+    },
+    {
+      "id": "fps60",
+      "render_fps": 60,
+      "duration_s": 2.0,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [
+        [
+          "stale",
+          99.0
+        ]
+      ],
+      "expected": {
+        "render_ticks": 120,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1.0,
+          1.2,
+          1.4,
+          1.6,
+          1.8
+        ],
+        "scan_count": 10,
+        "scheduled_primary_rays": 32000,
+        "expired_snapshot_epochs": 10
+      }
+    },
+    {
+      "id": "fps120",
+      "render_fps": 120,
+      "duration_s": 2.0,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [
+        [
+          "stale",
+          99.0
+        ]
+      ],
+      "expected": {
+        "render_ticks": 240,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1.0,
+          1.2,
+          1.4,
+          1.6,
+          1.8
+        ],
+        "scan_count": 10,
+        "scheduled_primary_rays": 32000,
+        "expired_snapshot_epochs": 10
+      }
+    },
+    {
+      "id": "matched-and-stale",
+      "render_fps": 10,
+      "duration_s": 1.0,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [
+        [
+          "start",
+          0.0
+        ],
+        [
+          "next",
+          0.23
+        ]
+      ],
+      "expected": {
+        "render_ticks": 10,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6,
+          0.8
+        ],
+        "scan_count": 5,
+        "scheduled_primary_rays": 16000,
+        "expired_snapshot_epochs": 3
+      }
+    },
+    {
+      "id": "rounded-window",
+      "render_fps": 10,
+      "duration_s": 1.05,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [],
+      "expected": {
+        "render_ticks": 10,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1.0
+        ],
+        "scan_count": 6,
+        "scheduled_primary_rays": 19200,
+        "expired_snapshot_epochs": 0
+      }
+    },
+    {
+      "id": "zero-render-ticks",
+      "render_fps": 10,
+      "duration_s": 0.04,
+      "trajectory_window": [
+        0,
+        2.4
+      ],
+      "snapshots": [],
+      "expected": {
+        "render_ticks": 0,
+        "scan_times_s": [],
+        "scan_count": 0,
+        "scheduled_primary_rays": 0,
+        "expired_snapshot_epochs": 0
+      }
+    },
+    {
+      "id": "missing-start-pose",
+      "render_fps": 60,
+      "duration_s": 2.0,
+      "trajectory_window": [
+        0.4,
+        2.4
+      ],
+      "snapshots": [],
+      "expected": {
+        "render_ticks": 120,
+        "scan_times_s": [],
+        "scan_count": 0,
+        "scheduled_primary_rays": 0,
+        "expired_snapshot_epochs": 0
+      }
+    },
+    {
+      "id": "trajectory-ends",
+      "render_fps": 20,
+      "duration_s": 2.0,
+      "trajectory_window": [
+        0,
+        0.7
+      ],
+      "snapshots": [],
+      "expected": {
+        "render_ticks": 40,
+        "scan_times_s": [
+          0.0,
+          0.2,
+          0.4,
+          0.6
+        ],
+        "scan_count": 4,
+        "scheduled_primary_rays": 12800,
+        "expired_snapshot_epochs": 0
+      }
+    }
+  ],
+  "snapshot_cases": [
+    {
+      "id": "empty",
+      "query_s": 1.0,
+      "snapshots": [],
+      "expected": {
+        "selected": null,
+        "dropped": 1
+      }
+    },
+    {
+      "id": "exact",
+      "query_s": 1,
+      "snapshots": [
+        [
+          "exact",
+          1
+        ]
+      ],
+      "expected": {
+        "selected": "exact",
+        "dropped": 0
+      }
+    },
+    {
+      "id": "near-past",
+      "query_s": 1,
+      "snapshots": [
+        [
+          "past",
+          0.96
+        ],
+        [
+          "future",
+          1.03
+        ]
+      ],
+      "expected": {
+        "selected": "future",
+        "dropped": 0
+      }
+    },
+    {
+      "id": "tie-first",
+      "query_s": 1,
+      "snapshots": [
+        [
+          "before",
+          0.96875
+        ],
+        [
+          "after",
+          1.03125
+        ]
+      ],
+      "expected": {
+        "selected": "before",
+        "dropped": 0
+      }
+    },
+    {
+      "id": "tie-reversed",
+      "query_s": 1,
+      "snapshots": [
+        [
+          "after",
+          1.03125
+        ],
+        [
+          "before",
+          0.96875
+        ]
+      ],
+      "expected": {
+        "selected": "after",
+        "dropped": 0
+      }
+    },
+    {
+      "id": "inside-tolerance",
+      "query_s": 0,
+      "snapshots": [
+        [
+          "edge",
+          0.0500000005
+        ]
+      ],
+      "expected": {
+        "selected": "edge",
+        "dropped": 0
+      }
+    },
+    {
+      "id": "outside-tolerance",
+      "query_s": 0,
+      "snapshots": [
+        [
+          "late",
+          0.050000002
+        ]
+      ],
+      "expected": {
+        "selected": null,
+        "dropped": 1
+      }
+    },
+    {
+      "id": "expired",
+      "query_s": 0,
+      "snapshots": [
+        [
+          "stale",
+          99
+        ]
+      ],
+      "expected": {
+        "selected": null,
+        "dropped": 1
+      }
+    }
+  ]
+}

@@ -16,6 +16,8 @@ func _run() -> void:
 	var van: StaticBody3D = current_scene.get_node_or_null("DepotPanelVan")
 	if not _stock and not _verify_van(van):
 		return
+	if not _stock and not _verify_rebuilt_body(van):
+		return
 	walker.global_position = Vector3(21.0, 0.93, -8.4)
 	await _ticks(38)
 	var camera := root.get_camera_3d()
@@ -55,6 +57,26 @@ func _run() -> void:
 	quit()
 
 
+func _verify_rebuilt_body(original: StaticBody3D) -> bool:
+	var rebuilt := PanelVan.new().make_van()
+	var original_mesh := original.get_node("PanelVanBody") as MeshInstance3D
+	var rebuilt_mesh := rebuilt.get_node("PanelVanBody") as MeshInstance3D
+	var original_box := original.get_child(1) as CollisionShape3D
+	var rebuilt_box := rebuilt.get_child(1) as CollisionShape3D
+	var equal: bool = original_mesh.mesh != rebuilt_mesh.mesh \
+		and original_mesh.mesh.surface_get_arrays(0) == rebuilt_mesh.mesh.surface_get_arrays(0) \
+		and original_mesh.mesh.get_aabb() == rebuilt_mesh.mesh.get_aabb() \
+		and original_mesh.material_override != rebuilt_mesh.material_override \
+		and original_mesh.material_override.albedo_texture == rebuilt_mesh.material_override.albedo_texture \
+		and original_box.transform == rebuilt_box.transform \
+		and original_box.shape != rebuilt_box.shape \
+		and original_box.shape.size == rebuilt_box.shape.size
+	rebuilt.free()
+	if not equal:
+		_fail("Parked shell rebuild changed geometry, material or collision ownership")
+	return equal
+
+
 func _verify_van(van: StaticBody3D) -> bool:
 	if van == null or not van.position.is_equal_approx(PanelVan.CURB_MARK):
 		return _reject("Missing original curbside depot van")
@@ -80,13 +102,422 @@ func _verify_van(van: StaticBody3D) -> bool:
 	if cargo_sheet < 20 or cargo_glass != 0:
 		return _reject("Panel van must read as a blind-sided cargo box, not another station wagon")
 	var triangles := body.mesh.get_faces().size() / 3
-	if triangles != 738 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
+	if triangles != 958 or not bbox.is_equal_approx(AABB(Vector3(-0.949, -0.67, -1.953),
 			Vector3(1.898, 1.749, 3.906))):
-		return _reject("Parked van changed its 738-triangle envelope")
-	if not _verify_cargo_press(body, arrays):
+		return _reject("Parked van must keep its envelope and keep the original 802 faces plus eight hinge faces, 64 wheel faces, 52 net roof-press faces and 32 cab pull faces")
+	if not _verify_utility_mirrors(arrays):
+		return false
+	if not _verify_eaves(arrays) or not _verify_wipers(arrays):
+		return false
+	if not _verify_utility_rims(arrays):
+		return false
+	if not _verify_front_lens_seats(arrays) or not _verify_upright_lenses(arrays):
+		return false
+	if not _verify_loading_bumper(arrays):
+		return false
+	if not _verify_door_number(arrays) or not _verify_side_depot_mark(arrays):
+		return false
+	if not _verify_cargo_press(body, arrays) or not _verify_slider(arrays):
+		return false
+	if not _verify_cargo_rear_surround(arrays) or not _verify_rear_door_hinges(arrays):
 		return false
 	print("Depot panel van: %d triangles, one opaque draw surface; %.3f m highest roof." %
 		[triangles, bbox.end.y + van.position.y])
+	return true
+
+
+func _verify_rear_door_hinges(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	const PALETTE := ["52584e", "555b50", "99a087", "9ea38a"]
+	var faces := [0, 0, 0, 0]
+	var corners := [0, 0, 0, 0]
+	for start in range(0, indices.size(), 3):
+		var first := indices[start]
+		if colors[first].to_html(false) not in PALETTE:
+			continue
+		var hinge := int(points[first].x > 0.0) + 2 * int(points[first].y > 0.60)
+		var bottom := 0.722 if hinge >= 2 else 0.362
+		for i in 3:
+			var slot := indices[start + i]
+			var point := points[slot]
+			var x := absf(point.x)
+			var high := is_equal_approx(point.y, bottom + 0.048)
+			var far := is_equal_approx(x, 0.633)
+			var rake := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, point.y)) + 0.004
+			var matching := int(point.x > 0.0) + 2 * int(point.y > 0.60) == hinge
+			var right_vertex := far if point.x > 0.0 else not far
+			var palette_at := int(high) * 2 + int(right_vertex if not high else not right_vertex)
+			if not matching or not (far or is_equal_approx(x, 0.535)) \
+					or not (high or is_equal_approx(point.y, bottom)) \
+					or absf(point.z - rake) > 0.00001 or normals[slot].z < 0.99 \
+					or not uv[slot].is_equal_approx(Glass.SOLID_UV) \
+					or colors[slot].to_html(false) != PALETTE[palette_at]:
+				return _reject("Parked van hinge escaped its two-tone rear-door footprint")
+			corners[hinge] |= 1 << (int(high) * 2 + int(far))
+		faces[hinge] += 1
+	if faces != [2, 2, 2, 2] or corners != [15, 15, 15, 15]:
+		return _reject("Both cargo doors need two complete narrow hinge plates")
+	print("GSA_OTA_PARKED_VAN_REAR_HINGES_PASS 4")
+	return true
+
+
+func _verify_utility_mirrors(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counted := Vector2i.ZERO
+	var tall := Vector2.ZERO
+	for start in range(0, indices.size(), 3):
+		var side := 0
+		var top := 0.0
+		for offset in 3:
+			var point := points[indices[start + offset]]
+			var sign_x := int(signf(point.x))
+			if absf(point.x) < 0.743 or absf(point.x) > 0.931 or point.y < 0.295 or \
+					point.y > 0.508 or point.z < -0.978 or point.z > -0.851 or (side != 0 and sign_x != side):
+				side = 0
+				break
+			side = sign_x
+			top = maxf(top, point.y)
+		if side != 0:
+			var i := 0 if side < 0 else 1
+			counted[i] += 1
+			tall[i] = maxf(tall[i], top)
+	if counted != Vector2i(16, 16) or absf(tall.x - 0.507) > 0.00001 or absf(tall.y - 0.507) > 0.00001:
+		return _reject("Both parked van mirrors must be the 16-face tall utility housings inside the wheel envelope")
+	print("GSA_OTA_PANELVAN_UTILITY_MIRRORS_PASS 32")
+	return true
+
+
+func _verify_eaves(arrays: Array) -> bool:
+	var vertices := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counts := Vector2i.ZERO
+	var corners := 0
+	var lip := "99a28b"
+	for i in range(0, indices.size(), 3):
+		var side := 0
+		var dark := 0
+		for v in 3:
+			var j := indices[i+v]
+			if colors[j].is_equal_approx(Color("#555f51")):
+				dark += 1
+				side = -1 if vertices[j].x < 0.0 else 1
+		if dark == 0:
+			continue
+		corners += dark
+		for v in 3:
+			var j := indices[i+v]
+			var p := vertices[j]
+			if p.x * side < 0.58 or p.x * side > 0.741 or p.y < 0.95 or p.y > 1.080 \
+					or p.z < -0.731 or p.z > 1.831 or normals[j].x * side <= 0.2 or normals[j].y <= 0.2 \
+					or not uv[j].is_equal_approx(Glass.SOLID_UV) \
+					or not (colors[j].to_html(false) == lip or colors[j].is_equal_approx(Color("#555f51"))):
+				return _reject("Parked van eave paint escaped the original opaque roof bevel")
+		counts[0 if side < 0 else 1] += 1
+	if counts != Vector2i(6, 6) or corners != 18:
+		return _reject("The parked van needs both continuous six-triangle roof gutters")
+	print("GSA_OTA_PARKED_VAN_EAVES_PASS")
+	return true
+
+
+func _verify_wipers(arrays: Array) -> bool:
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var by_pivot := [0, 0]
+	for start in range(0, indices.size(), 3):
+		var count := 0
+		var left := false
+		for corner in 3:
+			var i := indices[start + corner]
+			var tone := colors[i]
+			if not (tone.is_equal_approx(Color("#586859")) \
+					or tone.is_equal_approx(Color("#60685b")) or tone.is_equal_approx(Color("#4e5d4f"))):
+				continue
+			var p := pts[i]
+			var pane_z := lerpf(-1.12, -0.73, inverse_lerp(0.272, 0.984, p.y))
+			if p.y < 0.32 or p.y > 0.46 or absf(p.x) > 0.56 \
+					or pane_z - p.z < 0.005 or pane_z - p.z > 0.011:
+				return _reject("Parked wiper escaped its windscreen envelope")
+			if count == 0:
+				left = p.x < 0
+			elif left != (p.x < 0):
+				return _reject("A parked wiper spans both pivots")
+			count += 1
+		if count == 3:
+			by_pivot[0 if left else 1] += 1
+		elif count != 0:
+			return _reject("A parked wiper changed an existing van triangle")
+	if by_pivot != [6, 6]:
+		return _reject("Expected two independent six-triangle parked wipers")
+	print("GSA_OTA_PANELVAN_WIPERS_PASS 12")
+	return true
+
+
+func _verify_loading_bumper(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var old_plane := 0
+	var lower := 0
+	var upper := 0
+	for start in range(0, indices.size(), 3):
+		var full := true
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			if absf(p.z - 1.953) > 0.0001 or absf(absf(p.x) - 0.735) > 0.0001:
+				full = false
+		if not full:
+			continue
+		old_plane += 1
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			if normals[at].z < 0.999:
+				return _reject("Loading bumper changed the original outward plane")
+			if absf(p.y + 0.195) < 0.0001 and colors[at].to_html(false) == "272a27":
+				lower += 1
+			elif absf(p.y + 0.076) < 0.0001 and colors[at].to_html(false) == "656d64":
+				upper += 1
+			else:
+				return _reject("Loading bumper finish must stay on its original rear-facing plane")
+	if old_plane != 2 or lower != 3 or upper != 3:
+		return _reject("Expected one shaded loading bumper without extra geometry")
+	print("GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS")
+	return true
+
+
+func _verify_utility_rims(arrays: Array) -> bool:
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var faces := {}
+	for start in range(0, indices.size(), 3):
+		var hits := 0
+		var centers := 0
+		var wheel := Vector2i.ZERO
+		for i in 3:
+			var index := indices[start + i]
+			var tone := colors[index].to_html(false)
+			if tone not in ["606660", "b1b3a7"]:
+				continue
+			var point := vertices[index]
+			var side := -1 if point.x < 0.0 else 1
+			var axle := -1 if point.z < 0.0 else 1
+			var centered := uv[index].is_equal_approx(Glass.RIM_ORIGIN)
+			var key := Vector2i(side, axle)
+			if (hits != 0 and key != wheel) or absf(point.x) < 0.9409 \
+					or absf(point.x) > 0.950 or normals[index].x * side < 0.98:
+				return _reject("Wheel finish escaped a steel outer rim")
+			if centered:
+				if tone != "b1b3a7" or absf(point.y + 0.33) > 0.001 or absf(point.z - 1.2 * axle) > 0.001:
+					return _reject("Wheel cap moved away from the original axle")
+			elif tone != "606660" or not is_equal_approx(uv[index].distance_to(Glass.RIM_ORIGIN), Glass.RIM_UV_RADIUS):
+				return _reject("Rim should retain the stamped wheel texture and dark steel outer dish")
+			centers += int(centered)
+			hits += 1
+			wheel = key
+		if hits != 0:
+			if hits != 3 or centers != 1:
+				return _reject("The pressed wheel should use its original rim triangles")
+			faces[wheel] = faces.get(wheel, 0) + 1
+	if faces.size() != 4:
+		return _reject("All four fixed depot wheels need the utility finish")
+	for count: int in faces.values():
+		if count != 12:
+			return _reject("A steel rim must use its twelve triangles")
+	print("GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS")
+	return true
+
+
+func _verify_slider(arrays: Array) -> bool:
+	var pts := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var counts := Vector3i.ZERO
+	for i in range(0, indices.size(), 3):
+		var match_count := 0
+		for j in 3:
+			var k := indices[i + j]
+			var c := colors[k].to_html(false)
+			var p := pts[k]
+			if p.y < 0.35 or p.y > 0.94 or p.z < 0.0 or p.z > 1.28 or \
+					not c in ["657268", "84907f", "414e45", "8c9788"]:
+				continue
+			if p.x < 0.74 or p.x > 0.80 or normals[k].x < 0.99 or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _reject("The cargo slider must stay on the kerb-side solid panel.")
+			match_count += 1
+		if match_count == 3:
+			var c := colors[indices[i]].to_html(false)
+			counts[2 if c == "8c9788" else (1 if c == "414e45" else 0)] += 1
+		elif match_count != 0:
+			return _reject("The cargo gap must not cross into unrelated faces.")
+	if counts != Vector3i(14, 2, 2):
+		return _reject("The cargo door needs a folded outline and two separate grip tones.")
+	print("GSA_OTA_PARKED_CARGO_SLIDER_PASS")
+	return true
+
+
+func _verify_side_depot_mark(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var tones := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var ink := colors[indices[i]].to_html(false)
+		if ink not in ["bec3aa", "aeb9a0"]:
+			continue
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			if colors[k].to_html(false) != ink or normals[k].x > -0.99 or \
+					p.x < -0.773 or p.x > -0.752 or p.y < 0.442 or p.y > 0.748 or \
+					p.z < 0.388 or p.z > 1.089 or not uv[k].is_equal_approx(Glass.SOLID_UV):
+				return _reject("The 07 mark must stay on the solid road-side flank")
+		tones[0 if ink == "bec3aa" else 1] += 1
+	if tones != Vector2i(14, 4):
+		return _reject("Expected a bounded 07 stencil with two aged paint tones")
+	print("GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS")
+	return true
+
+
+func _verify_door_number(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	for start in range(0, indices.size(), 3):
+		if colors[indices[start]].to_html(false) != "d2cbb3":
+			continue
+		for corner in 3:
+			var at := indices[start + corner]
+			var p := points[at]
+			var expected_z := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, p.y)) + 0.004
+			if (colors[at].to_html(false) != "d2cbb3" or normals[at].z < 0.99
+					or p.x < -0.5151 or p.x > -0.1819 or p.y < 0.5909 or p.y > 0.7881
+					or absf(p.z - expected_z) > 0.0001):
+				return _reject("Depot number must stay flush inside the one cargo door")
+		faces += 1
+	if faces != 12:
+		return _reject("Depot number should use only six flat opaque quads")
+	return true
+
+
+func _verify_front_lens_seats(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var indices := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var gaskets := Vector2i.ZERO
+	var lenses := Vector2i.ZERO
+	for i in range(0, indices.size(), 3):
+		var first := indices[i]
+		var seal := colors[first].is_equal_approx(Color("#353d36"))
+		var lens := absf(points[first].z + 1.936) < 0.00001 and absf(points[first].x) >= 0.463
+		if not seal and not lens:
+			continue
+		var side := -1 if points[first].x < 0.0 else 1
+		var low := Vector3(0.435, -0.041, -1.934) if seal else Vector3(0.464, -0.011, -1.936)
+		var high := Vector2(0.720, 0.137) if seal else Vector2(0.690, 0.105)
+		for j in 3:
+			var k := indices[i + j]
+			var p := points[k]
+			var x := p.x * side
+			var expected_tint := Color("#353d36") if seal else (
+				Color("#a9a89a") if is_equal_approx(p.y, low.y) else Color("#eee5c4"))
+			if (not is_equal_approx(x, low.x) and not is_equal_approx(x, high.x)) \
+					or (not is_equal_approx(p.y, low.y) and not is_equal_approx(p.y, high.y)) \
+					or not is_equal_approx(p.z, low.z) or not normals[k].is_equal_approx(Vector3.FORWARD) \
+					or not uv[k].is_equal_approx(Glass.SOLID_UV) or not colors[k].is_equal_approx(expected_tint):
+				return _reject("Parked van sealed-beam trim left its original front-light pocket")
+		if seal:
+			gaskets[0 if side < 0 else 1] += 1
+		else:
+			lenses[0 if side < 0 else 1] += 1
+	if gaskets != Vector2i(2, 2) or lenses != Vector2i(2, 2):
+		return _reject("Parked van needs four gasket faces with both original lens quads proud of the rubber")
+	print("GSA_OTA_PANELVAN_FRONT_SEATS_PASS 4")
+	print("GSA_OTA_PARKED_VAN_LENS_TONE_PASS 4")
+	return true
+
+
+func _verify_upright_lenses(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var colors := arrays[Mesh.ARRAY_COLOR] as PackedColorArray
+	var ix := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var lenses := {Vector2i(-1, 0): 0, Vector2i(-1, 1): 0,
+		Vector2i(1, 0): 0, Vector2i(1, 1): 0}
+	for start in range(0, ix.size(), 3):
+		var first := ix[start]
+		var paint := colors[first].to_html(false)
+		if paint not in ["773c31", "c05c4a", "95663c", "d7aa65"]:
+			continue
+		var side := -1 if points[first].x < 0.0 else 1
+		var amber := int(paint in ["95663c", "d7aa65"])
+		var y_limits := Vector2(0.472, 0.523) if amber else Vector2(0.272, 0.465)
+		for corner in 3:
+			var at := ix[start+corner]
+			var g := points[at]
+			var expected_z := lerpf(1.88, 1.83, inverse_lerp(0.253, 0.952, g.y)) + 0.004
+			var expected_tint := (Color("#95663c") if absf(g.y-y_limits.x)<0.0001 else Color("#d7aa65")) if amber \
+				else (Color("#773c31") if absf(g.y-y_limits.x)<0.0001 else Color("#c05c4a"))
+			if (not colors[at].is_equal_approx(expected_tint) or signf(g.x) != side
+					or minf(absf(absf(g.x)-0.605),absf(absf(g.x)-0.704)) > 0.0001
+					or minf(absf(g.y-y_limits.x),absf(g.y-y_limits.y)) > 0.0001
+					or absf(g.z-expected_z) > 0.0001 or normals[at].z < 0.99):
+				return _reject("Rear lens moved out of the original van shell")
+		lenses[Vector2i(side, amber)] += 1
+	for count: int in lenses.values():
+		if count != 2:
+			return _reject("Each rear lens needs only its original two triangles")
+	return true
+
+
+func _verify_cargo_rear_surround(arrays: Array) -> bool:
+	var points := arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var normals := arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+	var uv := arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+	var ix := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var faces := 0
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for start in range(0, ix.size(), 3):
+		var rear := true
+		var left := INF
+		var right := -INF
+		for j in 3:
+			var k := ix[start + j]
+			var p := points[k]
+			rear = rear and normals[k].z > 0.98 and p.z > 1.82 and p.z < 1.885 and p.y > 0.252 and p.y < 0.953
+			left = minf(left, p.x)
+			right = maxf(right, p.x)
+		if not rear or right - left < 1.35:
+			continue
+		faces += 1
+		for j in 3:
+			var pixel := uv[ix[start + j]] * 128.0
+			low = low.min(pixel)
+			high = high.max(pixel)
+	if faces != 2 or low.distance_to(Vector2(73.5, 76.4)) > 0.01 or high.distance_to(Vector2(122.5, 91.0)) > 0.01:
+		return _reject("Only the two original solid rear faces should sample the groove below its existing grip.")
 	return true
 
 

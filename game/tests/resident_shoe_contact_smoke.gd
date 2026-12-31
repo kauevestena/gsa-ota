@@ -56,9 +56,59 @@ func _run() -> void:
 	if _pose(batch, 0).origin.y >= 0.0 or _opacity(batch, 0) > 0.01:
 		_fail("A hidden resident left a visible shadow.")
 		return
+	if not _verify_exact_refresh(batch, residents):
+		return
 	print("Resident shoe contacts: %d planted and %d faded samples across five residents." % [lit, faded])
 	print("GSA_OTA_RESIDENT_SHOE_CONTACT_PASS")
 	quit()
+
+
+func _verify_exact_refresh(batch: MultiMeshInstance3D, residents: Array[Node]) -> bool:
+	# A deterministic sequence after the normal walking route. The
+	# reference below keeps the original per-foot computation and
+	# approximate transform/float32 opacity write policy intact.
+	batch.set_process(false)
+	var expected: Array[Transform3D] = []
+	expected.resize(residents.size()*2)
+	var weights := PackedFloat32Array()
+	weights.resize(expected.size())
+	var parent := residents[0].get_parent() as Node3D
+	for step in 501:
+		parent.visible = step % 37 != 0
+		for i in residents.size():
+			var resident: Variant = residents[i]
+			resident.visible = (step+i)%13 != 0
+			resident.position.y = 0.06 + sin(step*0.013+i)*0.002
+			for side in 2:
+				resident._avatar._ankles[side].rotation.x = sin(step*0.021+i+side)*0.4
+		var force := step % 17 == 0
+		for i in residents.size():
+			var resident: Variant = residents[i]
+			for side in 2:
+				var slot := i*2+side
+				var sample := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.DOWN)
+				var weight := 0.0
+				if is_instance_valid(resident) and resident.is_visible_in_tree():
+					var ankle: Node3D = resident._avatar._ankles[side]
+					var toe := ankle.to_global(Vector3(0, -Human.SOLE_HEIGHT, -0.183))
+					var heel := ankle.to_global(Vector3(0, -Human.SOLE_HEIGHT, 0.069))
+					var foot := heel.lerp(toe, 0.55)
+					var axis := Vector3(heel.x-toe.x, 0.0, heel.z-toe.z).normalized()
+					var pavement: float = resident.position.y
+					weight = 1.0-smoothstep(0.005,0.105,minf(toe.y,heel.y)-pavement)
+					var size := Vector3(0.34,1.0,0.52)*lerpf(1.15,1.0,weight)
+					var basis := Basis(Vector3.UP,atan2(axis.x,axis.z))*Basis.from_scale(size)
+					sample = Transform3D(basis,Vector3(foot.x,pavement+0.009,foot.z))
+				if force or not sample.is_equal_approx(expected[slot]):
+					expected[slot] = sample
+				if force or absf(weight-weights[slot])>0.005:
+					weights[slot] = weight
+		batch.refresh_contacts(force)
+		if batch.get("_poses") != expected or batch.get("_weights") != weights:
+			_fail("Resident contact exact transform/opacity mismatch at %d" % step)
+			return false
+	print("GSA_OTA_RESIDENT_SHOE_CONTACT_EXACT_PASS 5010")
+	return true
 
 
 func _on_pavement(p: Vector3) -> bool:

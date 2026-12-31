@@ -1,0 +1,96 @@
+{
+  "suite": "hist-08-original-office-panels/0.1.0",
+  "cases": {
+    "nominal-panels": {
+      "in_office": 15,
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute_status": "passed",
+      "worst_plane_rmse_m": 0,
+      "relative_status": "passed",
+      "relative_rmse_m": 0,
+      "relative_pair_count": 2
+    },
+    "common-height-bias": {
+      "in_office": 15,
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute_status": "failed",
+      "worst_plane_rmse_m": 0.25,
+      "relative_status": "passed",
+      "relative_rmse_m": 0,
+      "relative_pair_count": 2
+    },
+    "alternating-height-bias": {
+      "in_office": 15,
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute_status": "passed",
+      "worst_plane_rmse_m": 0.07,
+      "relative_status": "failed",
+      "relative_rmse_m": 0.14,
+      "relative_pair_count": 2
+    },
+    "third-panel-three-hits": {
+      "in_office": 13,
+      "plane_counts": [
+        5,
+        5,
+        3
+      ],
+      "absolute_status": "passed",
+      "worst_plane_rmse_m": 0,
+      "relative_status": "insufficient_data",
+      "relative_rmse_m": null,
+      "relative_pair_count": 1
+    },
+    "first-panel-no-hits": {
+      "in_office": 10,
+      "plane_counts": [
+        0,
+        5,
+        5
+      ],
+      "absolute_status": "failed",
+      "worst_plane_rmse_m": null,
+      "relative_status": "insufficient_data",
+      "relative_rmse_m": null,
+      "relative_pair_count": 0
+    },
+    "panel-support-is-not-whole-crop": {
+      "in_office": 17,
+      "plane_counts": [
+        6,
+        5,
+        5
+      ],
+      "absolute_status": "passed",
+      "worst_plane_rmse_m": 0,
+      "relative_status": "passed",
+      "relative_rmse_m": 0,
+      "relative_pair_count": 2
+    },
+    "mean-does-not-replace-point-rmse": {
+      "in_office": 15,
+      "plane_counts": [
+        5,
+        5,
+        5
+      ],
+      "absolute_status": "failed",
+      "worst_plane_rmse_m": 0.21,
+      "relative_status": "passed",
+      "relative_rmse_m": 0,
+      "relative_pair_count": 2
+    }
+  }
+}

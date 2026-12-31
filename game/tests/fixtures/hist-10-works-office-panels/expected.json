@@ -1,0 +1,11 @@
+{
+  "suite": "hist-10-works-office-panels/0.1.0",
+  "cases": {
+    "nominal": {"plane_counts": [5, 5, 5, 5], "absolute": "passed", "relative": "passed", "relative_pair_count": 3, "relative_rmse_m": 0},
+    "common-up-bias": {"plane_counts": [5, 5, 5, 5], "absolute": "failed", "relative": "passed", "relative_pair_count": 3, "relative_rmse_m": 0},
+    "same-key-new-id": {"plane_counts": [5, 5, 4, 5], "absolute": "passed", "relative": "passed", "relative_pair_count": 3, "relative_rmse_m": 0},
+    "missing-north-id": {"plane_counts": [5, 5, 4, 5], "absolute": "passed", "relative": "insufficient_data", "relative_pair_count": 1, "relative_rmse_m": null},
+    "signed-height-difference": {"plane_counts": [5, 5, 5, 5], "absolute": "passed", "relative": "passed", "relative_pair_count": 3, "relative_rmse_m": 0.0653197264742181},
+    "differential-bias": {"plane_counts": [5, 5, 5, 5], "absolute": "passed", "relative": "failed", "relative_pair_count": 3, "relative_rmse_m": 0.1697056274847714}
+  }
+}

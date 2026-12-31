@@ -1,0 +1,151 @@
+{
+  "suite": "hist-08-original-range-replay/0.1.0",
+  "cases": {
+    "west-even-midpoint": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 0,
+        "front": {
+          "origin": 7.074655089372186,
+          "east": 4.434132611863803,
+          "north": 6.7993784891785864,
+          "up": 8.171675186195706
+        },
+        "rear": {
+          "origin": 5.836298369595507,
+          "east": 4.05444834202449,
+          "north": 5.500721064155263,
+          "up": 7.126082883259916
+        }
+      },
+      "solve": {
+        "time_s": 1.25,
+        "position_enu_m": [
+          501355.0008149947,
+          7400835.749222262,
+          99.90973691779665
+        ],
+        "heading_rad": -0.0006081561064156908
+      }
+    },
+    "east-even-midpoint": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 2,
+        "front": {
+          "origin": 6.500486347954675,
+          "east": 9.914187180943292,
+          "north": 6.0768818396951545,
+          "up": 7.527306761192149
+        },
+        "rear": {
+          "origin": 5.617584693523229,
+          "east": 9.355076116309792,
+          "north": 7.1095212949921125,
+          "up": 6.779206926754708
+        }
+      },
+      "solve": {
+        "time_s": 4.5,
+        "position_enu_m": [
+          501365.00031399674,
+          7400836.449348861,
+          100.19972418225022
+        ],
+        "heading_rad": -1.5766248569082153
+      }
+    },
+    "nominal-lane": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 4,
+        "front": {
+          "origin": 2.946733892718014,
+          "east": 4.003652745312299,
+          "north": 4.978494147517445,
+          "up": 5.007956277224195
+        },
+        "rear": {
+          "origin": 3.0988466416730898,
+          "east": 5.4278044153724485,
+          "north": 4.566165031991687,
+          "up": 5.09991928871969
+        }
+      },
+      "solve": {
+        "time_s": 7.0,
+        "position_enu_m": [
+          501390.29973719164,
+          7400836.8996439455,
+          99.94983051981608
+        ],
+        "heading_rad": 0.20145744555106954
+      }
+    },
+    "last-station-on-approach": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 30,
+        "front": {
+          "origin": 8.04992643673378,
+          "east": 4.977489095542859,
+          "north": 7.885607595667734,
+          "up": 9.024225450551338
+        },
+        "rear": {
+          "origin": 9.486586993579454,
+          "east": 6.102329067272406,
+          "north": 9.320397511534724,
+          "up": 10.326496600246564
+        }
+      },
+      "solve": {
+        "time_s": 22.75,
+        "position_enu_m": [
+          501657.7989269176,
+          7400835.811051595,
+          99.92021696289338
+        ],
+        "heading_rad": 3.1206350860955596
+      }
+    },
+    "recovered-center-too-far-north": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 14,
+        "front": {
+          "origin": 1.273068305143149,
+          "east": 3.5193878839740904,
+          "north": 6.54005834821075,
+          "up": 4.197739372518023
+        },
+        "rear": {
+          "origin": 2.1139196295884957,
+          "east": 5.069039178216911,
+          "north": 5.630268558312868,
+          "up": 4.524710591833212
+        }
+      },
+      "solve": null
+    },
+    "recovered-center-too-high": {
+      "observation": {
+        "corridor": "waterfront_rain_avenue",
+        "station": 25,
+        "front": {
+          "origin": 4.344664720509903,
+          "east": 4.951221914134707,
+          "north": 6.014640202164096,
+          "up": 3.0711086953027102
+        },
+        "rear": {
+          "origin": 4.016384075315628,
+          "east": 5.8728619867025795,
+          "north": 6.070180756260516,
+          "up": 2.5876247276690183
+        }
+      },
+      "solve": null
+    }
+  }
+}

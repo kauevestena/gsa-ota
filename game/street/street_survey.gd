@@ -3,12 +3,17 @@ extends Node3D
 const Job = preload("res://training/facade_job.gd")
 const SurveyCar = preload("res://street/survey_car.gd")
 const SurveyMap = preload("res://street/survey_route_map.gd")
+const StatusCard = preload("res://street/survey_status_card.gd")
 const STREET_ORIGIN := Vector3(-25.84, 0.33, 1.0)
 const SLOT := "user://depot-quarter-survey.json"
 const CONFIRM_SAMPLE_RATE := 22050
+const COVERAGE_WARMUP_DELAY_TICKS := 12
+# Cache only fixed samples; every entry still creates its own one-shot resource.
+static var _confirmation_pcm := PackedByteArray()
 
 var _job: Job
-var _hud: Label
+var _coverage_warmup_attempt := 0
+var _hud := StatusCard.new()
 var _shutter := AudioStreamPlayer.new()
 var _route_map := SurveyMap.new()
 
@@ -20,26 +25,11 @@ func _ready() -> void:
 	_shutter.stream = _shutter_click()
 	_shutter.volume_db = -10.0
 	add_child(_shutter)
-	_hud = Label.new()
-	_hud.name = "StreetSurveyStatus"
-	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_hud.add_theme_font_size_override("font_size", 15)
-	_hud.add_theme_color_override("font_color", Color("#eee8d8"))
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("#161c1be8")
-	plate.border_color = Color("#b19457")
-	plate.border_width_top = 2
-	plate.content_margin_left = 10.0
-	plate.content_margin_right = 10.0
-	plate.content_margin_top = 6.0
-	plate.content_margin_bottom = 8.0
-	_hud.add_theme_stylebox_override("normal", plate)
 	$"../HUD".add_child(_hud)
-	_hud.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hud.visible = false
+	get_parent().boarding_started.connect(_prepare_coverage_font)
 	_route_map.car = _car
 	_route_map.visible = false
-	$"../HUD".add_child(_route_map)
 	for feature in Job.Contract.FEATURES:
 		var center: Array = Job.SCENE[feature]
 		_marker(_street_position(Vector3(center[0], center[1], center[2])),
@@ -51,6 +41,30 @@ func _ready() -> void:
 	var overview := _street_position(Vector3(0, 0, -0.288))
 	_marker(overview, Vector3(0.49, 0.018, 0.49), Color("#668b99"))
 	_route_map.overview = overview
+	$"../HUD".add_child(_route_map)
+
+
+func _prepare_coverage_font() -> void:
+	if _job != null:
+		return
+	_coverage_warmup_attempt += 1
+	var attempt := _coverage_warmup_attempt
+	var tree := get_tree()
+	var street := get_parent()
+	var remaining := COVERAGE_WARMUP_DELAY_TICKS
+	# Leave the first boarding frames free of the existing font worker.
+	# Do not wait for it at the survey prompt, nor let an old attempt
+	# start it when the player leaves or switches to another approach.
+	while remaining > 0:
+		await tree.physics_frame
+		if not is_instance_valid(street) or not is_inside_tree() or _job != null \
+				or attempt != _coverage_warmup_attempt:
+			return
+		if not _car.occupied and not street.is_entering_survey_car():
+			return
+		if not tree.paused:
+			remaining -= 1
+	_hud.prepare_coverage_font()
 
 
 func _process(_delta: float) -> void:
@@ -95,27 +109,28 @@ func _confirm_saved_capture(_observation_count: int) -> void:
 
 
 func _shutter_click() -> AudioStreamWAV:
-	# Two short mechanical transients, no external sample or screen flash.
-	var length := roundi(CONFIRM_SAMPLE_RATE * 0.10)
-	var samples := PackedByteArray()
-	samples.resize(length * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 9307
-	var previous := 0.0
-	for index in length:
-		var t := float(index) / CONFIRM_SAMPLE_RATE
-		var noise := rng.randf_range(-1.0, 1.0)
-		var edge := (noise - previous) * 0.5
-		previous = noise
-		var first := exp(-t * 170.0) * minf(1.0, t * 1600.0)
-		var tail := t - 0.036
-		var second := 0.50 * exp(-maxf(tail, 0.0) * 140.0) * clampf(tail * 1600.0, 0.0, 1.0)
-		var sample := (0.50 * edge + 0.46 * sin(TAU * 1150.0 * t)) * (first + second)
-		samples.encode_s16(index * 2, roundi(sample * 32767.0))
+	if _confirmation_pcm.is_empty():
+		var length := roundi(CONFIRM_SAMPLE_RATE * 0.10)
+		var samples := PackedByteArray()
+		samples.resize(length * 2)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 9307
+		var previous := 0.0
+		for index in length:
+			var t := float(index) / CONFIRM_SAMPLE_RATE
+			var noise := rng.randf_range(-1.0, 1.0)
+			var edge := (noise - previous) * 0.5
+			previous = noise
+			var first := exp(-t * 170.0) * minf(1.0, t * 1600.0)
+			var tail := t - 0.036
+			var second := 0.50 * exp(-maxf(tail, 0.0) * 140.0) * clampf(tail * 1600.0, 0.0, 1.0)
+			var sample := (0.50 * edge + 0.46 * sin(TAU * 1150.0 * t)) * (first + second)
+			samples.encode_s16(index * 2, roundi(sample * 32767.0))
+		_confirmation_pcm = samples
 	var wave := AudioStreamWAV.new()
 	wave.format = AudioStreamWAV.FORMAT_16_BITS
 	wave.mix_rate = CONFIRM_SAMPLE_RATE
-	wave.data = samples
+	wave.data = _confirmation_pcm
 	return wave
 
 
@@ -145,14 +160,7 @@ func _refresh(status: String) -> void:
 
 
 func _show_status(message: String) -> void:
-	if message == _hud.text:
-		return
-	_hud.text = message
-	var card_size := _hud.get_combined_minimum_size()
-	_hud.offset_left = 16.0
-	_hud.offset_right = 16.0 + card_size.x
-	_hud.offset_top = -12.0 - card_size.y
-	_hud.offset_bottom = -12.0
+	_hud.show_status(message)
 
 
 func _to_enu(street: Vector3) -> Vector3:

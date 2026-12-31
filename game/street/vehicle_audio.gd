@@ -3,6 +3,9 @@ extends Node
 const SurveyCar = preload("res://street/survey_car.gd")
 const SAMPLE_RATE := 22050
 const SCRUB_FLOOR_DB := -60.0
+# Three fixed mono PCM loops (~130 KiB). Only playback nodes change
+# pitch and volume; the wave resources themselves are immutable.
+static var _waves: Array[AudioStreamWAV] = []
 
 var _scrub := AudioStreamPlayer.new()
 var _scrub_gain := 0.0
@@ -13,11 +16,13 @@ var _scrub_gain := 0.0
 
 
 func _ready() -> void:
-	_engine.stream = _engine_loop()
-	_tires.stream = _road_loop()
+	if _waves.is_empty():
+		_waves = _vehicle_waves()
+	_engine.stream = _waves[0]
+	_tires.stream = _waves[1]
 	_scrub.name = "CornerScrub"
 	_scrub.volume_db = SCRUB_FLOOR_DB
-	_scrub.stream = _scrub_loop()
+	_scrub.stream = _waves[2]
 	add_child(_scrub)
 
 
@@ -55,14 +60,34 @@ func _exit_tree() -> void:
 	_scrub.stop()
 
 
+func _vehicle_waves() -> Array[AudioStreamWAV]:
+	# Two generated mono 16-bit sample buffers, road first, scrub second.
+	# Fall back to the original procedure in source-only builds without it.
+	const BANK := "res://street/road_scrub.pcm"
+	const LOOP_BYTES := SAMPLE_RATE * 2
+	if FileAccess.file_exists(BANK):
+		var bytes := FileAccess.get_file_as_bytes(BANK)
+		if bytes.size() == LOOP_BYTES * 2:
+			return [_engine_loop(), _loop(bytes.slice(0, LOOP_BYTES)), _loop(bytes.slice(LOOP_BYTES))]
+	return [_engine_loop(), _road_loop(), _scrub_loop()]
+
+
 func _engine_loop() -> AudioStreamWAV:
-	var samples := PackedByteArray()
-	samples.resize(SAMPLE_RATE * 2)
-	for index in SAMPLE_RATE:
+	# All engine frequencies are multiples of 27 Hz. At 22,050 Hz
+	# three pulse cycles are exactly 2,450 whole samples, and nine
+	# identical PCM periods make the original one-second loop.
+	const PERIODS := 9
+	var period_frames := roundi(float(SAMPLE_RATE) / PERIODS)
+	var period := PackedByteArray()
+	period.resize(period_frames * 2)
+	for index in period_frames:
 		var t := TAU * float(index) / SAMPLE_RATE
 		var pulse := 0.5 + 0.5 * cos(t * 27.0)
 		var sound := sin(t * 54.0) * 0.53 + sin(t * 108.0) * 0.20 + sin(t * 162.0) * 0.10
-		samples.encode_s16(index * 2, roundi(sound * (0.42 + pulse * 0.44) * 32767.0))
+		period.encode_s16(index * 2, roundi(sound * (0.42 + pulse * 0.44) * 32767.0))
+	var samples := PackedByteArray()
+	for n in PERIODS:
+		samples.append_array(period)
 	return _loop(samples)
 
 

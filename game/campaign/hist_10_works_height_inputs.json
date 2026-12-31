@@ -1,0 +1,11 @@
+{
+  "suite": "hist-10-works-office-panels/0.1.0",
+  "cases": [
+    {"id": "nominal", "residuals_m": [0, 0, 0, 0]},
+    {"id": "common-up-bias", "residuals_m": [0.21, 0.21, 0.21, 0.21]},
+    {"id": "same-key-new-id", "residuals_m": [0, 0, 0, 0], "north_last_shares_key": true},
+    {"id": "missing-north-id", "residuals_m": [0, 0, 0, 0], "omit_north_last": true},
+    {"id": "signed-height-difference", "residuals_m": [0, -0.08, 0, 0]},
+    {"id": "differential-bias", "residuals_m": [0, -0.12, 0.12, 0]}
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "contract": "hist-02-delivery-qc",
+  "base_input": {
+    "resolved_ids": [
+      "manhole_01",
+      "manhole_02",
+      "manhole_03",
+      "manhole_04",
+      "manhole_05",
+      "manhole_06",
+      "manhole_07",
+      "manhole_08",
+      "manhole_09",
+      "manhole_10",
+      "manhole_11"
+    ],
+    "usable_images": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false
+    ],
+    "check_residuals_enu_m": [
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        -2
+      ],
+      [
+        0.0,
+        1.2,
+        1.6
+      ]
+    ],
+    "privacy_redacted": true,
+    "format_valid": true,
+    "weather_label": "dry"
+  },
+  "cases": [
+    {
+      "id": "all_inclusive_boundaries",
+      "input": {},
+      "expected_failures": []
+    },
+    {
+      "id": "same_evidence_in_rain",
+      "input": {
+        "weather_label": "wet"
+      },
+      "expected_failures": []
+    },
+    {
+      "id": "ten_of_twelve",
+      "input": {
+        "resolved_ids": [
+          "manhole_01",
+          "manhole_02",
+          "manhole_03",
+          "manhole_04",
+          "manhole_05",
+          "manhole_06",
+          "manhole_07",
+          "manhole_08",
+          "manhole_09",
+          "manhole_10"
+        ]
+      },
+      "expected_failures": [
+        "feature_completeness"
+      ]
+    },
+    {
+      "id": "duplicates_and_other_assets_do_not_count",
+      "input": {
+        "resolved_ids": [
+          "manhole_01",
+          "manhole_02",
+          "manhole_03",
+          "manhole_04",
+          "manhole_05",
+          "manhole_06",
+          "manhole_07",
+          "manhole_08",
+          "manhole_09",
+          "manhole_10",
+          "manhole_10",
+          "another_asset"
+        ]
+      },
+      "expected_failures": [
+        "feature_completeness"
+      ]
+    },
+    {
+      "id": "seven_of_ten_images",
+      "input": {
+        "usable_images": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          false,
+          false,
+          false
+        ]
+      },
+      "expected_failures": [
+        "valid_image_fraction"
+      ]
+    },
+    {
+      "id": "empty_observations",
+      "input": {
+        "usable_images": []
+      },
+      "expected_failures": [
+        "valid_image_fraction"
+      ]
+    },
+    {
+      "id": "just_above_two_metres",
+      "input": {
+        "check_residuals_enu_m": [
+          [
+            2.01,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            -2
+          ],
+          [
+            0,
+            1.2,
+            1.6
+          ]
+        ]
+      },
+      "expected_failures": [
+        "absolute_rmse"
+      ]
+    },
+    {
+      "id": "too_few_independent_checks",
+      "input": {
+        "check_residuals_enu_m": [
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0
+          ]
+        ]
+      },
+      "expected_failures": [
+        "insufficient_checkpoints"
+      ]
+    },
+    {
+      "id": "unredacted",
+      "input": {
+        "privacy_redacted": false
+      },
+      "expected_failures": [
+        "privacy_redacted"
+      ]
+    },
+    {
+      "id": "invalid_bundle",
+      "input": {
+        "format_valid": false
+      },
+      "expected_failures": [
+        "format_valid"
+      ]
+    }
+  ]
+}

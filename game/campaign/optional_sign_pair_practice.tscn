@@ -1,0 +1,90 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://campaign/optional_sign_pair_practice.gd" id="1"]
+
+[ext_resource type="Script" path="res://campaign/static_reading_panel.gd" id="idle"]
+
+[node name="OptionalSignPairPractice" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Content" type="VBoxContainer" parent="Center"]
+custom_minimum_size = Vector2(790, 0)
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 28
+
+[node name="Status" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 17
+
+[node name="Rule" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="CaseLabel" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Positions" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="Pairs" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="Result" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 23
+
+[node name="Diagnostic" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 3
+
+[node name="Coverage" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+
+[node name="Limit" type="Label" parent="Center/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.93, 0.80, 0.57, 1)
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="Options" type="HBoxContainer" parent="Center/Content"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Case" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+
+[node name="Language" type="Button" parent="Center/Content/Options"]
+layout_mode = 2
+
+[node name="Back" type="Button" parent="Center/Content"]
+layout_mode = 2
+size_flags_horizontal = 0
+
+[node name="StaticReadingPanel" type="Node" parent="."]
+script = ExtResource("idle")

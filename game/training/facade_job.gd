@@ -33,7 +33,7 @@ func capture(origin: Array, velocity: Array) -> String:
 		return "Save slot unavailable. No capture kept."
 	if _session.is_settled():
 		return "This contract was already delivered."
-	var saved := _session.save_json()
+	var rollback := _session.capture_rollback()
 	var count := 0
 	var failures: Array[String] = []
 	var now_s := Time.get_unix_time_from_system()
@@ -52,7 +52,7 @@ func capture(origin: Array, velocity: Array) -> String:
 	if count == 0:
 		return "No image accepted: " + ", ".join(failures)
 	if Save.write_slot(_slot, _session, _sequence + 1) != OK:
-		_session.restore_json(saved)
+		rollback.call()
 		return "Capture could not be saved. No observations from that exposure were kept."
 	_sequence += 1
 	capture_saved.emit(count)
@@ -62,13 +62,13 @@ func capture(origin: Array, velocity: Array) -> String:
 func deliver() -> String:
 	if _save_blocked:
 		return "Save slot unavailable. No payment committed."
-	var old := _session.save_json()
+	var rollback := _session.settlement_rollback()
 	var report := Quality.evaluate(_session.process(), CHECKS)
 	var result := _session.settle(report.qc)
 	match result:
 		"approved":
 			if Save.write_slot(_slot, _session, _sequence) != OK:
-				_session.restore_json(old)
+				rollback.call()
 				return "Delivery could not be saved. No payment committed."
 			return "Delivery accepted. 400 Coords deposited."
 		"already_settled":
