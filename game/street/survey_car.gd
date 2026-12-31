@@ -529,6 +529,7 @@ func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector
 const DASH_CENTER := Vector3(0, 0.258, -0.77)
 const DASH_SIZE := Vector3(1.29, 0.105, 0.23)
 const DASH_CASTER_START := 2.0 / 3.0
+const DASH_DETAIL_INDICES := 336 # 112 decorative triangles, no separate draw call.
 const WINDSCREEN_WIPER_INDICES := 36 # Six quads, emitted last on the shell.
 
 
@@ -580,6 +581,7 @@ func _build_cabin() -> void:
 	for side in [-1.0, 1.0]:
 		_build_front_seat(side)
 	_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
+	_build_dashboard_instruments(_body_surface)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -625,6 +627,54 @@ func _build_cabin() -> void:
 	add_child(_driver)
 	_update_wheel_pose(true)
 	_driver.visible = occupied
+
+
+# Original analog instrument cluster, heater vents and glovebox seam.
+# Keep the stock dash, wheel/column transform, body batch and collision.
+func _build_dashboard_instruments(mesh: SurfaceTool) -> void:
+	var face_z := DASH_CENTER.z + DASH_SIZE.z * 0.5
+	var bezel := Color("#3b423b")
+	var black := Color("#232a27")
+	# Recessed-looking instrument hood; two octagonal dials sit below the
+	# original crash-pad top, not in the windshield or the driver's reach.
+	_dash_rect(mesh, -0.506, -0.134, 0.216, 0.302, face_z + 0.003, bezel)
+	_dash_rect(mesh, -0.492, -0.148, 0.223, 0.295, face_z + 0.004, black)
+	for center_x: float in [-0.406, -0.234]:
+		var center := Vector3(center_x, 0.259, face_z + 0.006)
+		for k in 12:
+			var a := TAU * k / 12.0
+			var b := TAU * (k + 1) / 12.0
+			var outer_a := Vector3(cos(a) * 0.042, sin(a) * 0.032, 0)
+			var outer_b := Vector3(cos(b) * 0.042, sin(b) * 0.032, 0)
+			_rear_quad(mesh, center + outer_a, center + outer_b,
+				center + outer_b * 0.91, center + outer_a * 0.91, Color("#8c8d77"), Vector3.BACK)
+			if k % 2 == 0:
+				var tick := center + outer_a * 0.72
+				_dash_rect(mesh, tick.x - 0.003, tick.x + 0.003, tick.y - 0.002,
+					tick.y + 0.002, face_z + 0.007, Color("#bfbda3"))
+		_roof_triangle(mesh, center + Vector3(-0.003, -0.003, 0.002),
+			center + Vector3(0.003, 0.003, 0.002), center + Vector3(-0.021, 0.021, 0.002),
+			Vector3.BACK, Color("#c18a65"))
+	# Simple louvered heater vents and muted radio face in the center.
+	for x: float in [-0.105, 0.025]:
+		_dash_rect(mesh, x, x + 0.109, 0.251, 0.300, face_z + 0.003, black)
+		for row in 4:
+			var y := 0.257 + row * 0.010
+			_dash_rect(mesh, x + 0.009, x + 0.100, y, y + 0.003, face_z + 0.005, Color("#727a6b"))
+	_dash_rect(mesh, -0.102, 0.132, 0.215, 0.244, face_z + 0.003, bezel)
+	_dash_rect(mesh, -0.068, 0.098, 0.223, 0.237, face_z + 0.005, Color("#202b28"))
+	# Glovebox seam and latch: decoration stays within the stock fascia.
+	_dash_rect(mesh, 0.198, 0.612, 0.216, 0.219, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.198, 0.201, 0.219, 0.289, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.609, 0.612, 0.219, 0.289, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.198, 0.612, 0.289, 0.292, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.367, 0.443, 0.276, 0.285, face_z + 0.004, black)
+
+
+func _dash_rect(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
+		z: float, shade: Color) -> void:
+	_rear_quad(mesh, Vector3(x0, y0, z), Vector3(x1, y0, z),
+		Vector3(x1, y1, z), Vector3(x0, y1, z), shade, Vector3.BACK)
 
 
 func _build_windscreen_wipers(mesh: SurfaceTool) -> void:
@@ -1634,6 +1684,12 @@ func _use_dashboard_shadow() -> bool:
 	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
 
 
+static func _is_dash_detail_vertex(p: Vector3) -> bool:
+	var face := DASH_CENTER.z + DASH_SIZE.z * 0.5
+	return p.z > face + 0.001 and p.z < face + 0.010 and p.y >= 0.210 \
+		and p.y <= 0.303 and p.x >= -0.510 and p.x <= 0.615
+
+
 func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 	# The lower front of the dashboard can cast patterned self-shadow
 	# through the windshield. Keep its upper exterior caster and the
@@ -1656,10 +1712,13 @@ func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 			panel = panel and is_equal_approx(point.z, front) \
 				and is_equal_approx(absf(point.x - DASH_CENTER.x), half.x) \
 				and point.y >= lower and point.y <= split
-		if not panel:
+		var detail := true
+		for k in 3:
+			detail = detail and _is_dash_detail_vertex(vertices[source[i + k]])
+		if not panel and not detail:
 			for k in 3:
 				indices.append(source[i + k])
-	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES:
+	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES + DASH_DETAIL_INDICES:
 		# A reshaped dash should keep its original shadow until reviewed.
 		return
 	var data := []
