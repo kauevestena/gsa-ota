@@ -5,6 +5,34 @@ extends RefCounted
 const RADIUS_SQUARED := 0.45 * 0.45 + 1e-12
 const MIN_INTENSITY_F32 := 0.23999999463558197
 const GRID_LIMIT := 1099511627776.0
+const COMPACT_NEIGHBORS := [
+	Vector3i(-1, -1, -1),
+	Vector3i(-1, -1, 0),
+	Vector3i(-1, -1, 1),
+	Vector3i(-1, 0, -1),
+	Vector3i(-1, 0, 0),
+	Vector3i(-1, 0, 1),
+	Vector3i(-1, 1, -1),
+	Vector3i(-1, 1, 0),
+	Vector3i(-1, 1, 1),
+	Vector3i(0, -1, -1),
+	Vector3i(0, -1, 0),
+	Vector3i(0, -1, 1),
+	Vector3i(0, 0, -1),
+	Vector3i(0, 0, 1),
+	Vector3i(0, 1, -1),
+	Vector3i(0, 1, 0),
+	Vector3i(0, 1, 1),
+	Vector3i(1, -1, -1),
+	Vector3i(1, -1, 0),
+	Vector3i(1, -1, 1),
+	Vector3i(1, 0, -1),
+	Vector3i(1, 0, 0),
+	Vector3i(1, 0, 1),
+	Vector3i(1, 1, -1),
+	Vector3i(1, 1, 0),
+	Vector3i(1, 1, 1),
+]
 
 
 static func review(raw: Array, low: Array, high: Array, filtered: bool) -> Dictionary:
@@ -156,7 +184,21 @@ static func _supported(xs: PackedFloat64Array, ys: PackedFloat64Array, zs: Packe
 			count += 1
 			if count == 2:
 				return true
-	var compact := cell is Vector3i
+	if cell is Vector3i:
+		var compact_cell: Vector3i = cell
+		for delta: Vector3i in COMPACT_NEIGHBORS:
+			var bucket: Variant = grid.get(compact_cell + delta)
+			if bucket == null:
+				continue
+			for other: int in bucket:
+				var dx := px - xs[other]
+				var dy := py - ys[other]
+				var dz := pz - zs[other]
+				if dx * dx + dy * dy + dz * dz <= RADIUS_SQUARED:
+					count += 1
+					if count == 2:
+						return true
+		return false
 	var e: int = cell[0]
 	var n: int = cell[1]
 	var z: int = cell[2]
@@ -165,7 +207,7 @@ static func _supported(xs: PackedFloat64Array, ys: PackedFloat64Array, zs: Packe
 			for up in range(z - 1, z + 2):
 				if east == e and north == n and up == z:
 					continue
-				var neighbor: Variant = Vector3i(east, north, up) if compact else [east, north, up]
+				var neighbor := [east, north, up]
 				var bucket: Variant = grid.get(neighbor)
 				if bucket == null:
 					continue
