@@ -537,6 +537,7 @@ run hist-01-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" -
 grep -Fxq GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS "$evidence/hist-01-support.log"
 run hist-01-live-retake.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_live_retake_smoke.gd
 grep -Fxq 'GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS 256' "$evidence/hist-01-live-retake.log"
+grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6' "$evidence/hist-01-live-retake.log"
 grep -Fxq GSA_OTA_HIST01_REVIEW_CALIBRATION_PASS "$evidence/hist-01-support.log"
 run hist-01-photo-band-reference.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_photo_band_reference.gd
 grep -Fxq 'GSA_OTA_SCOUT_BAND_REFERENCE_PASS 12000' "$evidence/hist-01-photo-band-reference.log"

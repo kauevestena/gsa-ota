@@ -54,6 +54,10 @@ func capture_id_at(index: int) -> String:
 func image_at(index: int) -> Image:
 	return null if not _valid_index(index) else _records[index].decoded_image(_recent_encoding)
 
+func same_encoding(first: int, second: int) -> bool:
+	return _valid_index(first) and _valid_index(second) and _records[first].same_png(_records[second])
+
+
 
 func _valid_index(index: int) -> bool:
 	return index >= 0 and index < _records.size()
