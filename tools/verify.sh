@@ -1443,6 +1443,13 @@ if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| wa
   exit 1
 fi
 
+run sole-query-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/sole_query_reuse_smoke.gd
+grep -Fxq 'GSA_OTA_SOLE_QUERY_EXACT_PASS 882 36 30' "$evidence/sole-query-exact.log"
+grep -Fxq 'GSA_OTA_SOLE_QUERY_NORMAL_EXIT_PASS' "$evidence/sole-query-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/sole-query-exact.log"; then
+  exit 1
+fi
+
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 

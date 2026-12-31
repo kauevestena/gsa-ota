@@ -93,6 +93,9 @@ var _in_stance := [false, false]
 var _shoe_held := [false, false]
 var _planted_shoes: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 var _capsule := CapsuleShape3D.new()
+var _sole_query: PhysicsRayQueryParameters3D
+var _sole_query_rid := RID()
+var _sole_query_mask := 0
 var _footsteps: FootstepAudio
 var _door_walk_start := Vector3.ZERO
 var _door_walk_distance := 0.0
@@ -707,8 +710,23 @@ func _show_grounded_turn_sole() -> void:
 func _sole_floor(state: PhysicsDirectSpaceState3D, edge: Vector3, ground: float) -> float:
 	var start := Vector3(edge.x, ground + 0.080, edge.z)
 	var end := Vector3(edge.x, ground - 0.080, edge.z)
-	var query := PhysicsRayQueryParameters3D.create(start, end, collision_mask, [get_rid()])
-	var hit := state.intersect_ray(query)
+	# Each heel/toe probe still intersects the current floor and mask.
+	# Keep only its private query descriptor, not the returned height.
+	var subject := get_rid()
+	if _sole_query == null:
+		_sole_query = PhysicsRayQueryParameters3D.create(start, end, collision_mask, [subject])
+		_sole_query_rid = subject
+		_sole_query_mask = collision_mask
+	else:
+		_sole_query.from = start
+		_sole_query.to = end
+		if _sole_query_rid != subject:
+			_sole_query_rid = subject
+			_sole_query.exclude = [subject]
+		if _sole_query_mask != collision_mask:
+			_sole_query_mask = collision_mask
+			_sole_query.collision_mask = collision_mask
+	var hit := state.intersect_ray(_sole_query)
 	if hit.is_empty() or hit.normal.dot(Vector3.UP) < 0.98 or absf(hit.position.y - ground) > 0.018:
 		return INF
 	return hit.position.y
