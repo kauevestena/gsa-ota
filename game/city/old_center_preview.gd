@@ -1,13 +1,14 @@
 extends "res://street/street.gd"
-## A playable 500 × 1,000 m Old Center increment. Existing Depot is unaffected.
+## A playable 1,000 × 1,000 m Old Center increment. Existing Depot is unaffected.
 ## The avenue envelopes and route are original; non-landmark facades are
 ## provisional original OTA art, not yet a reproduction of the full city.
 const Layout := preload("res://city/sao_datum_layout.gd")
 const Stream := preload("res://city/sector_stream.gd")
-const ACTIVE_BOUNDS := [500000.0,7400000.0,500500.0,7401000.0]
+const ACTIVE_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
+var _pending_sectors:Array[Vector2i]=[]
 var _last_stream_cell:=Vector2i(-999,-999)
 var _stream_counter:=0
 var _roads:Array[Dictionary]=[]
@@ -16,6 +17,22 @@ var _meters := 0.0
 var _last_vehicle := Vector3.ZERO
 var _last_occupied := false
 var _meter_label:Label
+var _sidewalk_surface:StandardMaterial3D
+var _crossing_paint:StandardMaterial3D
+var _street_fixture_count:=0
+var _facade_detail_count:=0
+
+var _wall_materials:Dictionary[Color,StandardMaterial3D]={}
+
+# Fixed building wall materials are read-only. All other materials
+# retain the original allocation behavior, including mutable park water.
+func _surface(color:Color,grain:float=0.0,scale:float=1.0,triplanar:bool=false)->StandardMaterial3D:
+	if grain!=0.32 or scale!=29.0 or triplanar:
+		return super._surface(color,grain,scale,triplanar)
+	if not _wall_materials.has(color):
+		_wall_materials[color]=super._surface(color,grain,scale,triplanar)
+	return _wall_materials[color]
+
 
 func _district_label() -> String:
 	return "São Datum  /  Old Center preview"
@@ -36,7 +53,9 @@ func _ready() -> void:
 	_steel=_surface(Color("#454c49"))
 	_trim=_surface(Color("#6d6255"))
 	_paint=_surface(Color("#b4a476"))
-	var ground=_uv_box(self,Vector3(250,-0.15,-500),Vector3(500,.3,1000),_concrete,true,33)
+	_sidewalk_surface=_surface(Color("#bbb7aa"),.16,25)
+	_crossing_paint=_surface(Color("#c8c5b5"),.04,25)
+	var ground=_uv_box(self,Vector3(500,-0.15,-500),Vector3(1000,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
@@ -70,7 +89,7 @@ func _physics_process(delta:float)->void:
 	_last_vehicle=_car.global_position
 	_last_occupied=_car.occupied
 	_stream_step()
-	var text:="500 × 1,000 m district preview · Drive %.0f m · No campaign credit" % _meters
+	var text:="1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit" % _meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -99,7 +118,7 @@ func _build_avenues()->void:
 	# Ground is solid and continuous; the road overlays are visual, so
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
 	for row in 7:
-		for col in 4:
+		for col in 8:
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
 			var edges:Array=[
@@ -109,14 +128,73 @@ func _build_avenues()->void:
 				[e+109.75,n+10.25,e+113.25,n+109.75],
 			]
 			for b in edges:
-				_rect_box("Sidewalk",b,.024,.035,_concrete).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				_rect_box("Sidewalk",b,.04,.06,_sidewalk_surface).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# A thin strip immediately outside the carriageway, purely visual.
+				var curb:Array=b.duplicate()
+				if b[2]-b[0]>b[3]-b[1]:
+					if b[1]<n+60.0:curb[3]=curb[1]+.18
+					else:curb[1]=curb[3]-.18
+				else:
+					if b[0]<e+60.0:curb[2]=curb[0]+.18
+					else:curb[0]=curb[2]-.18
+				_rect_box("CurbEdge",curb,.057,.052,_trim).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_build_crossings()
+
+
+func _build_crossings()->void:
+	# All stripes fit the source physical road rectangles; no new road,
+	# collision body, traffic rule or survey feature is introduced.
+	var holder:=Node3D.new();holder.name="CityCrossingPaint";add_child(holder)
+	_begin_building_batch()
+	for e in [120.0,240.0,360.0,480.0,600.0,720.0,840.0,960.0]:
+		for n in range(116,957,120):
+			for side in [-1.0,1.0]:
+				for lane in range(-5,6):
+					var x:float=e+float(lane)*1.14
+					var y:float=float(n)+side*9.2
+					var p:=Layout.to_local(500000.0+x,7400000.0+y)
+					_box_batched(holder,p+Vector3.UP*.045,Vector3(.68,.007,2.5),_crossing_paint,false,false)
+					_street_fixture_count+=1
+				# Transverse zebra on each east-west approach.
+				for lane in range(-5,6):
+					var x:float=e+side*9.2
+					var y:float=float(n)+float(lane)*1.14
+					var p:=Layout.to_local(500000.0+x,7400000.0+y)
+					_box_batched(holder,p+Vector3.UP*.045,Vector3(2.5,.007,.68),_crossing_paint,false,false)
+					_street_fixture_count+=1
+	_flush_building_batch(holder)
+
+
+func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
+	# The existing frontage has windows only on +Z. Add restrained
+	# fenestration on the otherwise blank flank walls and rear. Geometry
+	# is batched by existing materials; no extra physics/occlusion shapes.
+	for face in [-1,1,2]:
+		var flank:bool=face!=2
+		var span:float=depth if flank else width
+		var offset:=width*.5 if flank else depth*.5
+		var turn:float=PI/2.0*float(face)
+		var direction:=Basis(Vector3.UP,turn)
+		var center:=direction*Vector3(0,0,offset)
+		var base:=Transform3D(direction,center)
+		var bays:=maxi(2,int(span/4.2))
+		for floor_number in range(1,int(height/2.65)):
+			var level:=1.75+floor_number*2.65
+			_box_xform(base*Transform3D(Basis.IDENTITY,Vector3(0,level-.94,.06)),Vector3(span,.11,.16),_trim,false)
+			for bay in bays:
+				var x:float=-span*.5+(float(bay)+.5)*span/float(bays)
+				_box_xform(base*Transform3D(Basis.IDENTITY,Vector3(x,level,.055)),Vector3(1.38,1.54,.13),_trim,false)
+				_box_xform(base*Transform3D(Basis.IDENTITY,Vector3(x,level,.137)),Vector3(1.13,1.30,.055),_glass,false)
+				_box_xform(base*Transform3D(Basis.IDENTITY,Vector3(x,level,.17)),Vector3(.06,1.30,.045),_trim,false)
+		_box_xform(base*Transform3D(Basis.IDENTITY,Vector3(0,.43,.06)),Vector3(span,.65,.14),_concrete,false,33.0)
+	_facade_detail_count+=1
 
 
 func _plan_blocks()->void:
 	var colors:Array[String]=["#795f4f","#82796b","#6b7367","#766c62","#897858"]
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
 	for row in 7:
-		for col in 4:
+		for col in 8:
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
 			for face in 2:
@@ -130,6 +208,9 @@ func _plan_blocks()->void:
 					# Original municipal plaza and civic hall, plus existing
 					# north approach, are reserved from provisional lots.
 					if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):continue
+					# Reserve the original viaduct footprint, including both
+					# ground approaches, before adding provisional facades.
+					if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):continue
 					# Authored survey road reserves are not new building lots.
 					if e-w*.5<500420.0 and (absf(n-7400140.0)<depth*.5+9.0 or absf(n-7400310.0)<depth*.5+9.0 or absf(n-7400362.4)<depth*.5+9.0):continue
 					var clear:=true
@@ -164,6 +245,7 @@ func _stream_initial()->void:
 	_last_stream_cell=Layout.sector_at(p[0],p[1])
 	_wanted=Stream.wanted(p[0],p[1],ACTIVE_BOUNDS)
 	for cell in _wanted:_load_sector(cell)
+	_pending_sectors=Stream.missing(_wanted,_sector_specs,_sector_nodes)
 
 func _stream_step()->void:
 	var p:=_observer_enu()
@@ -178,15 +260,12 @@ func _stream_step()->void:
 			if Stream.sector_distance_squared(p[0],p[1],active)>Stream.UNLOAD_M*Stream.UNLOAD_M:
 				var holder:Node3D=_sector_nodes[active]
 				_sector_nodes.erase(active);holder.queue_free()
-	# Load one candidate per tick, nearest first, hundreds of metres
-	# before it can affect a real route or enter the fog-free foreground.
-	var nearest:Variant=null
-	var distance:=INF
-	for candidate in _wanted:
-		if not _sector_specs.has(candidate) or _sector_nodes.has(candidate):continue
-		var d:=Stream.sector_distance_squared(p[0],p[1],candidate)
-		if d<distance:distance=d;nearest=candidate
-	if nearest!=null:_load_sector(nearest)
+		_pending_sectors=Stream.missing(_wanted,_sector_specs,_sector_nodes)
+	# Same nearest-first rule, including dynamic distance within a cell.
+	# Empty/loaded sectors need not be visited again on every physics tick.
+	if not _pending_sectors.is_empty():
+		var nearest:Variant=Stream.take_nearest(_pending_sectors,p[0],p[1])
+		if nearest!=null:_load_sector(nearest)
 
 func _build_city_hall()->void:
 	# Original authored City Hall visual anchor and envelope, not a
@@ -194,9 +273,17 @@ func _build_city_hall()->void:
 	var hall:=Layout.to_local(Layout.CITY_HALL[0],Layout.CITY_HALL[1],Layout.CITY_HALL[2])
 	var marble:=_surface(Color(0.84,0.82,0.78),.23,33)
 	var dome:=_surface(Color(0.24,0.46,0.40))
-	_box(self,hall+Vector3(0,.17,0),Vector3(42,.35,36),_concrete,true).name="CityHallPlaza"
-	_box(self,hall+Vector3(0,.55,12),Vector3(26,.8,8),_concrete,true).name="CityHallSteps"
-	_box(self,hall+Vector3(0,6.4,-2),Vector3(28,12,20),marble,true).name="CityHallMain"
+	# Original CityHall_Main is the only source Hall obstacle.
+	# Clip the purely visual plaza at the existing E480 avenue curb
+	# (E473.25), instead of blocking a paved through-route with it.
+	var plaza_width:=473.25-441.0
+	_box(self,hall+Vector3(-21.0+plaza_width*.5,.17,0),Vector3(plaza_width,.35,36),_concrete).name="CityHallPlaza"
+	_box(self,hall+Vector3(0,.55,12),Vector3(26,.8,8),_concrete).name="CityHallSteps"
+	_box(self,hall+Vector3(0,6.4,-2),Vector3(28,12,20),marble).name="CityHallMain"
+	var body:=StaticBody3D.new();body.name="CityHallMainCollider"
+	body.position=Layout.to_local(500462,7400507,106.4)
+	var collider:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(28,12.8,20);collider.shape=shape;body.add_child(collider)
+	add_child(body)
 	for x in [-10.0,-6.0,-2.0,2.0,6.0,10.0]:
 		_park_cylinder("CityHallColumn",hall+Vector3(x,6.2,9.5),.45,.55,10.5,8,marble)
 	_box(self,hall+Vector3(0,12.2,9.5),Vector3(26,1.8,3.2),marble).name="CityHallPortico"
@@ -256,5 +343,5 @@ func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,
 
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
-	for b in [[0.0,-500.0,0.6,1000.0],[500.0,-500.0,0.6,1000.0],[250.0,0.0,500.0,0.6],[250.0,-1000.0,500.0,0.6]]:
+	for b in [[0.0,-500.0,0.6,1000.0],[1000.0,-500.0,0.6,1000.0],[500.0,0.0,1000.0,0.6],[500.0,-1000.0,1000.0,0.6]]:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"

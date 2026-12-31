@@ -515,18 +515,48 @@ jobs:
           timeout 100s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/old_center_preview_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-route-package.log"
-          grep -Fxq 'GSA_OTA_OLD_CENTER_NORTH_LAYOUT_PASS 50 13 135' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+          grep -Fxq 'GSA_OTA_FULL_OLD_CENTER_LAYOUT_PASS 50 17 303' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           grep -Eq '^GSA_OTA_CITY_STREAM_TRAVERSED_PASS [1-9][0-9]* [1-9][0-9]*$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           grep -Eq '^GSA_OTA_CITY_STREAM_RETURN_PASS [1-9][0-9]*$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           grep -Eq '^GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+          grep -Eq '^GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+          grep -Fxq 'GSA_OTA_CITY_STREET_ART_PASS 2816 52' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+          grep -Fxq 'GSA_OTA_CITY_WALL_MATERIAL_REUSE_PASS 52 5' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           timeout 30s "$GODOT" --headless --audio-driver Dummy \
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/city_sector_stream_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-sector-package.log"
           grep -Fxq 'GSA_OTA_CITY_SECTOR_EXACT_PASS 216' "$RUNNER_TEMP/ota-playtest/city-sector-package.log"
+          timeout 30s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_sector_pending_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-pending-package.log"
+          grep -Fxq 'GSA_OTA_CITY_PENDING_EXACT_PASS 5000 1536 1485' "$RUNNER_TEMP/ota-playtest/city-pending-package.log"
+          timeout 120s "$GODOT" --headless --audio-driver Dummy \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_frontage_batch_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-frontage-batch-package.log"
+          grep -Fxq 'GSA_OTA_CITY_FRONTAGE_BATCH_EXACT_PASS 52 364 203472 ec09aed532acd044f62588cf02b1a64d75d901d1542df4b9e317c1ef8273989e' "$RUNNER_TEMP/ota-playtest/city-frontage-batch-package.log"
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/city-frontage-batch-package.log"
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/city-pending-package.log"
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/city-sector-package.log"
           grep -Eq '^GSA_OTA_OLD_CENTER_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           grep -Fxq GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+      - name: Verify dense city traversal and City Hall through-route in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          touch "$XDG_DATA_HOME/.ota-city-test-marker"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          timeout 180s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_dense_traversal_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
+          grep -Fxq GSA_OTA_CITY_HALL_COLLISION_PASS "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
+          grep -Fxq 'GSA_OTA_CITY_DENSE_TRAVERSAL_PASS 65 58 216' "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
       - name: Verify exact facade visibility and capture records in Linux package
         shell: bash
         run: |
