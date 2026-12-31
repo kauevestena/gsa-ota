@@ -6755,10 +6755,16 @@ jobs:
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
             --path game --script res://tests/old_center_preview_smoke.gd 2>&1 | tee evidence/city-route-native.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-route-native.log
-          grep -Fxq 'GSA_OTA_OLD_CENTER_LAYOUT_PASS 50 9 40' evidence/city-route-native.log
+          grep -Fxq 'GSA_OTA_OLD_CENTER_NORTH_LAYOUT_PASS 50 13 135' evidence/city-route-native.log
+          grep -Eq '^GSA_OTA_CITY_STREAM_TRAVERSED_PASS [1-9][0-9]* [1-9][0-9]*$' evidence/city-route-native.log
+          grep -Eq '^GSA_OTA_CITY_STREAM_RETURN_PASS [1-9][0-9]*$' evidence/city-route-native.log
+          grep -Eq '^GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' evidence/city-route-native.log
+          timeout 30s "$GODOT" --headless --path game --script res://tests/city_sector_stream_smoke.gd 2>&1 | tee evidence/city-sector-exact.log
+          grep -Fxq 'GSA_OTA_CITY_SECTOR_EXACT_PASS 216' evidence/city-sector-exact.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-sector-exact.log
           grep -Eq '^GSA_OTA_OLD_CENTER_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' evidence/city-route-native.log
           grep -Fxq GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS evidence/city-route-native.log
-          for angle in on-foot intersection arrival walked; do
+          for angle in on-foot intersection north return arrival walked; do
             test -s "$GSA_OTA_CITY_CAPTURE/old-center-$angle.png"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

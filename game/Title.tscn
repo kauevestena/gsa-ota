@@ -98,4 +98,4 @@ grow_horizontal = 0
 focus_next = NodePath("../Center/Content/Street")
 focus_previous = NodePath("../ParkSprint")
 text = "Explore São Datum · Old Center"
-tooltip_text = "First 500 m district expansion preview. No career or survey credit."
+tooltip_text = "500 × 1,000 m district expansion preview. No career or survey credit."

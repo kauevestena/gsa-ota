@@ -27,7 +27,7 @@ func fail(msg:String)->void:
 	push_error(msg);quit(1)
 func on_road(p:Vector3)->bool:
 	var e:=Layout.to_enu(p)
-	for row in Layout.clipped_roads(Layout.MVP):
+	for row in current_scene._roads:
 		if Layout.in_bounds(e[0],e[1],row.bounds):return true
 	return false
 func drive(car:SurveyCar,target:Vector2,city:Node)->bool:
@@ -93,12 +93,14 @@ func _run()->void:
 	if current_scene==null or current_scene.scene_file_path!=Preview:await scene_changed
 	var city:=current_scene
 	var block_count:int=city._district_blocks
-	if city.scene_file_path!=Preview or city._district_blocks<20 or city._roads.size()!=9:
+	if city.scene_file_path!=Preview or city._district_blocks!=135 or city._roads.size()!=13:
 		fail("Actual district not assembled");return
 	var car:SurveyCar=city.get_node("SurveyCar")
 	var walker:CharacterBody3D=city.get_node("Walker")
 	RenderingServer.render_loop_enabled=false
 	for i in 35:await physics_frame
+	var initial_sectors:Array=city._sector_nodes.keys()
+	if initial_sectors.is_empty():fail("Missing initial streamed buildings");return
 	if not await capture("old-center-on-foot"):fail("Missing capture");return
 	await tap(KEY_E)
 	for i in 240:
@@ -110,18 +112,55 @@ func _run()->void:
 	for i in targets.size():
 		if not await drive(car,targets[i],city):fail("Connected avenue route failed");return
 		if i==4 and not await capture("old-center-intersection"):fail("Missing intersection capture");return
+	# Keep the first drive exactly, then cross the old 500 m district
+	# boundary via the same avenue, reaching the new northern half.
+	var first_leg:=_distance
+	if first_leg<200:fail("Original route regression");return
+	var path:Array=[Vector2(240,-242),Vector2(240,-300),Vector2(240,-420),
+		Vector2(240,-530),Vector2(240,-650),Vector2(240,-715)]
+	for target in path:
+		if not await drive(car,target,city):fail("North extension crossing failed");return
+	if car.position.z>-700 or _distance<650:
+		fail("Did not reach the streamed north extension");return
+	var active_sectors:Array=city._sector_nodes.keys()
+	var loaded:=0
+	var unloaded:=0
+	for c in active_sectors:
+		if not initial_sectors.has(c):loaded+=1
+	for c in initial_sectors:
+		if not active_sectors.has(c):unloaded+=1
+	if loaded<1 or unloaded<1:
+		fail("Actual sector streaming did not load and unload buildings");return
+	print("GSA_OTA_CITY_STREAM_TRAVERSED_PASS ",loaded," ",unloaded)
+	if not await capture("old-center-north"):fail("Missing north capture");return
+	# Continue on an actual crossing and return via the parallel avenue.
+	# Ensure original unloaded sectors are rebuilt, not only removed.
+	var north_sectors:Array=city._sector_nodes.keys()
+	var returning:Array=[Vector2(238,-717),Vector2(232,-718),Vector2(220,-716),
+		Vector2(180,-716),Vector2(124,-716),Vector2(120,-710),Vector2(120,-690),
+		Vector2(120,-570),Vector2(120,-450),Vector2(120,-330),Vector2(120,-210)]
+	for target in returning:
+		if not await drive(car,target,city):fail("North-to-south return failed");return
+	var reloaded:=0
+	for c in initial_sectors:
+		if not north_sectors.has(c) and city._sector_nodes.has(c):
+			reloaded+=1
+	if reloaded<1 or car.position.z<-220 or _distance<1200:
+		fail("Evicted buildings were not reloaded on the actual return route");return
+	print("GSA_OTA_CITY_STREAM_RETURN_PASS ",reloaded)
+	if not await capture("old-center-return"):fail("Missing return capture");return
 	await stop()
-	if _distance<200 or city._meters<200 or absf(car.speed)>.1:
-		fail("Did not drive a real 200 m route");return
+	if _distance<1200 or city._meters<1200 or absf(car.speed)>.1:
+		fail("Did not drive the full north-and-back route");return
 	if not await capture("old-center-arrival"):fail("Missing arrival capture");return
 	await tap(KEY_E)
 	for i in 110:await physics_frame
 	if car.occupied or not walker.visible or not walker.is_on_floor():
 		fail("Could not leave car on the next street");return
 	var start:=walker.position
-	key(KEY_D,true)
+	key(KEY_W,true)
 	for i in 240:await physics_frame
-	key(KEY_D,false)
+	key(KEY_W,false)
 	if walker.position.distance_to(start)<12:
 		fail("Walking traversal failed");return
 	if not await capture("old-center-walked"):fail("Missing on-foot arrival");return
@@ -136,7 +175,8 @@ func _run()->void:
 	if current_scene==null or current_scene.scene_file_path!=Title:await scene_changed
 	if current_scene.scene_file_path!=Title or DirAccess.get_files_at("user://")!=before or DirAccess.get_directories_at("user://")!=dirs or FileAccess.get_sha256(sentinel)!=digest:
 		fail("Preview touched save files or failed to return");return
-	print("GSA_OTA_OLD_CENTER_LAYOUT_PASS ",all.size()," ",roads.size()," ",block_count)
-	print("GSA_OTA_OLD_CENTER_TRAVERSAL_PASS ",snappedf(_distance,.1))
+	print("GSA_OTA_OLD_CENTER_NORTH_LAYOUT_PASS ",all.size()," ",city._roads.size() if is_instance_valid(city) else 13," ",block_count)
+	print("GSA_OTA_OLD_CENTER_TRAVERSAL_PASS ",snappedf(first_leg,.1))
+	print("GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS ",snappedf(_distance,.1))
 	print("GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS")
 	quit()
