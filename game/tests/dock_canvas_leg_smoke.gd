@@ -90,11 +90,32 @@ func _run():
 	if hits.size()!=2:return _fail("Need two normal views")
 	if not _framing and not await _finish_footstep_mix():return _fail("Final audio did not finish")
 	print("GSA_OTA_DOCK_CANVAS_LEG_VIEW ",JSON.stringify(hits))
-	unload_current_scene()
+	# Release the harness-held render resources before returning to the
+	# ordinary Title scene. Assert real scene retirement before quit.
+	var street_id:=current_scene.get_instance_id()
+	walker=null
+	resident=null
+	model=null
+	camera=null
+	legs.clear()
+	a.clear()
+	b.clear()
+	stock_meshes.clear()
+	next_meshes.clear()
+	live_meshes.clear()
+	original_vertices.clear()
+	next_vertices.clear()
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
 	for i in 4:await process_frame
-	if not _framing:await RenderingServer.frame_post_draw
+	if is_instance_id_valid(street_id) or current_scene.scene_file_path!="res://Title.tscn":
+		return _fail("Dock canvas Street failed to retire")
+	if not _framing:
+		await RenderingServer.frame_post_draw
+		await process_frame
 	print("GSA_OTA_DOCK_CANVAS_LEG_FRAMING_PASS 2" if _framing else "GSA_OTA_DOCK_CANVAS_LEG_NATIVE_PASS 2")
-	quit()
+	print("GSA_OTA_DOCK_CANVAS_LEG_NORMAL_EXIT_PASS")
+	quit.call_deferred()
 func snapshot()->Image:
 	RenderingServer.force_draw(true,0.0)
 	return root.get_texture().get_image()

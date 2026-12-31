@@ -64,15 +64,29 @@ func _run() -> void:
 			var playback: AudioStreamPlayback=child.get_stream_playback()
 			if playback!=null:playback_refs.append(weakref(playback))
 	if not _census and playback_refs.size()!=3:return _fail("Normal vehicle audio not active")
-	unload_current_scene()
+	# Return via the normal Title transition and release test-owned
+	# mesh/scene references before the renderer and mixer retire them.
+	var street_id:=current_scene.get_instance_id()
+	car=null
+	shell=null
+	live=null
+	stock=null
+	camera=null
+	a.clear()
+	b.clear()
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
 	for i in 4:await process_frame
+	if is_instance_id_valid(street_id) or current_scene.scene_file_path!="res://Title.tscn":
+		return _fail("Front lens Street failed to retire")
 	var deadline:=Time.get_ticks_msec()+2000
 	while playback_refs.any(func(ref):return ref.get_ref()!=null) and Time.get_ticks_msec()<deadline:
 		OS.delay_msec(10)
 		await process_frame
 	if playback_refs.any(func(ref):return ref.get_ref()!=null):return _fail("Vehicle audio teardown incomplete")
 	print("GSA_OTA_SURVEY_FRONT_LENS_FRAMING_PASS 2" if _census else "GSA_OTA_SURVEY_FRONT_LENS_NATIVE_PASS 2")
-	quit()
+	print("GSA_OTA_SURVEY_FRONT_LENS_NORMAL_EXIT_PASS")
+	quit.call_deferred()
 
 func _compare(mesh: MeshInstance3D,live:ArrayMesh,stock:ArrayMesh,camera:Camera3D,scoped:Array[Vector3],label:String)->bool:
 	var rect:=Rect2(camera.unproject_position(mesh.to_global(scoped[0])),Vector2.ZERO)
