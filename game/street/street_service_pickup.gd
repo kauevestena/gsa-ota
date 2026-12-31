@@ -25,6 +25,7 @@ const PICKUP_ATLAS_SOURCE := ParkedFactory.PICKUP_ATLAS_SOURCE
 const PICKUP_ATLAS_SAMPLE := ParkedFactory.PICKUP_ATLAS_SAMPLE
 
 static var _pickup_samples: Array = []
+var lower_coat_finish := true
 
 
 # Round only the parked service pickup; preserve the shared tire profile.
@@ -89,6 +90,8 @@ func _pickup_body() -> void:
 	rows.sort()
 	for side: float in [-1.0, 1.0]:
 		var outward := side * Vector3.RIGHT
+		# Dark road-facing edge of the textured anti-chip coating.
+		var lower_tone := LOWER_COAT.darkened(0.21) if lower_coat_finish else LOWER_COAT
 		for index in range(rows.size() - 1):
 			var za := rows[index]
 			var zb := rows[index + 1]
@@ -104,11 +107,12 @@ func _pickup_body() -> void:
 				_tinted_quad([mid_a, mid_b, top_b, top_a], PackedColorArray([
 					OCHRE.lightened(0.30 * flare_a), OCHRE.lightened(0.30 * flare_b), OCHRE, OCHRE]), outward)
 				_tinted_quad([_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a],
-					PackedColorArray([LOWER_COAT, LOWER_COAT,
+					PackedColorArray([lower_tone, lower_tone,
 						LOWER_COAT.darkened(0.27 * flare_b), LOWER_COAT.darkened(0.27 * flare_a)]), outward)
 			else:
 				_quad(mid_a, mid_b, top_b, top_a, OCHRE, outward)
-				_quad(_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a, LOWER_COAT, outward)
+				_tinted_quad([_lower_edge(a, za, side), _lower_edge(b, zb, side), mid_b, mid_a],
+					PackedColorArray([lower_tone,lower_tone,LOWER_COAT,LOWER_COAT]),outward)
 		_quad(Vector3(side * 0.869, 0.056, -0.68), Vector3(side * 0.869, 0.056, 0.24),
 			Vector3(side * 0.869, 0.087, 0.24), Vector3(side * 0.869, 0.087, -0.68), TRIM, outward)
 		_quad(Vector3(side * 0.869, 0.087, 0.203), Vector3(side * 0.869, 0.087, 0.227),
