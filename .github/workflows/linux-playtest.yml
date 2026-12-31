@@ -35,6 +35,9 @@ on:
       - 'game/tests/traffic_neutral_exact_smoke.gd'
       - 'game/tests/player_camera_clip_probe.gd'
       - 'game/street/street_face.gd'
+      - 'game/tests/face_painter_lazy_smoke.gd*'
+      - 'game/tests/survey_front_lens_smoke.gd*'
+      - 'game/tests/dock_canvas_leg_smoke.gd*'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
       - 'game/street/footwear_samples.zst'
@@ -109,6 +112,9 @@ on:
       - 'game/tests/traffic_neutral_exact_smoke.gd'
       - 'game/tests/player_camera_clip_probe.gd'
       - 'game/street/street_face.gd'
+      - 'game/tests/face_painter_lazy_smoke.gd*'
+      - 'game/tests/survey_front_lens_smoke.gd*'
+      - 'game/tests/dock_canvas_leg_smoke.gd*'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
       - 'game/street/footwear_samples.zst'
@@ -783,6 +789,7 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/face_painter_lazy_smoke.gd" -- --expect-tokenized 2>&1 | tee "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
           grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
+          grep -Fxq 'GSA_OTA_FACE_PAINTER_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/face-painter-lazy-package.log"; then
             exit 1
           fi
