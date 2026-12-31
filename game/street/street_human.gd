@@ -2617,7 +2617,8 @@ func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 	_fit_neck()
 	# Positive local yaw looks toward -X. Shift both irises in the same
 	# direction within the existing eye paint, without rotating the eyelids.
-	var step := roundi(clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0) * EYE_STEPS)
+	var bias := clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0)
+	var step := roundi(bias * EYE_STEPS)
 	if step != _eye_step:
 		_eye_step = step
 		for side in 2:
@@ -2626,9 +2627,13 @@ func look_sideways(yaw: float, eye_yaw := 0.0, notice := 0.0) -> void:
 		return
 	# A brief asymmetric brow lift accompanies noticing someone, not the
 	# whole head turn. Swap only cached, individually fitted paint poses.
-	var bias := clampf(-eye_yaw / EYE_YAW_LIMIT, -1.0, 1.0)
+	# In the common neutral-expression state, both cached brow meshes
+	# already match the exact zero strength. A release still resets them.
+	if notice == 0.0 and is_finite(bias) and _brow_steps[0] == 0 and _brow_steps[1] == 0:
+		return
+	var notice_weight := clampf(notice, 0.0, 1.0)
 	for side in 2:
-		var strength := clampf(notice, 0.0, 1.0) * (0.72 + 0.28 * bias * float(2 * side - 1))
+		var strength := notice_weight * (0.72 + 0.28 * bias * float(2 * side - 1))
 		var raised := roundi(strength * BROW_STEPS)
 		if raised != _brow_steps[side]:
 			_brow_steps[side] = raised

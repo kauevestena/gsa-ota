@@ -1430,6 +1430,12 @@ grep -Fxq 'GSA_OTA_TEMPLE_BANDS_NORMAL_EXIT_PASS' "$evidence/temple-bands-exact.
 if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/temple-bands-exact.log"; then
   exit 1
 fi
+run neutral-gaze-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/neutral_gaze_exact_smoke.gd
+grep -Fxq 'GSA_OTA_NEUTRAL_GAZE_EXACT_PASS 972' "$evidence/neutral-gaze-exact.log"
+grep -Fxq 'GSA_OTA_NEUTRAL_GAZE_NORMAL_EXIT_PASS' "$evidence/neutral-gaze-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/neutral-gaze-exact.log"; then
+  exit 1
+fi
 
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
