@@ -1451,6 +1451,7 @@ grep -Fxq 'GSA_OTA_YIELD_TARGET_EXACT_PASS 1920 726 86' "$evidence/yield-target-
 
 run street-ray-reuse.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/street_ray_reuse_smoke.gd
 grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_EXACT_PASS 340 40 289 120' "$evidence/street-ray-reuse.log"
+grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_NORMAL_EXIT_PASS' "$evidence/street-ray-reuse.log"
 run camera-query-reuse.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/camera_query_reuse_smoke.gd
 grep -Fxq 'GSA_OTA_CAMERA_QUERY_REUSE_EXACT_PASS 1968 84 46' "$evidence/camera-query-reuse.log"
 grep -Fxq 'GSA_OTA_DEFAULT_TRAFFIC_TWO_LOOPS_PASS' "$evidence/traffic-loop.log"

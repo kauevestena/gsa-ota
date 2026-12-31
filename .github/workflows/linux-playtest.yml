@@ -663,6 +663,7 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/street_ray_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
           grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_EXACT_PASS 340 40 289 120' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
+          grep -Fxq 'GSA_OTA_STREET_RAY_REUSE_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/street-ray-reuse-package.log"; then
             exit 1
           fi
