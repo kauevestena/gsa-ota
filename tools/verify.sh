@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Boot the standalone title and evaluate the shared camera inputs.
 set -euo pipefail
-if [[ $# -ne 1 ]]; then
-  echo "usage: bash tools/verify.sh SHARED_SPEC_CHECKOUT" >&2
+if [[ $# -lt 1 || $# -gt 2 ]]; then
+  echo "usage: bash tools/verify.sh SHARED_SPEC_CHECKOUT [all|campaign-character|vehicle-survey]" >&2
   exit 2
 fi
+shard=${2:-all}
+case "$shard" in
+  all|campaign-character|vehicle-survey) ;;
+  *) echo "Unknown verification shard: $shard" >&2; exit 2 ;;
+esac
 spec=$(cd "$1" && pwd -P)
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 godot=${GODOT:-godot}
@@ -35,6 +40,7 @@ run() {
   fi
 }
 run import.log "$godot" --headless --path "$root/game" --editor --import
+if [[ "$shard" != vehicle-survey ]]; then
 run boot.log "$godot" --headless --path "$root/game" -- --boot-smoke
 grep -Fxq GSA_OTA_TITLE_READY "$evidence/boot.log"
 run survey-later-panels.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_later_panels_smoke.gd
@@ -921,6 +927,9 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/face_painter_lazy_smoke.gd
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
+fi
+
+if [[ "$shard" != campaign-character ]]; then
 run fleet-source-bank.log "$godot" --headless --path "$root/game" \
   --script "$root/tools/generate_fleet_surfaces.gd" -- "$runtime/fleet_surfaces.zst"
 grep -Fxq 'GSA_OTA_FLEET_BANK_GENERATED 5 804064 69303' "$evidence/fleet-source-bank.log"
@@ -1700,3 +1709,4 @@ export XDG_DATA_HOME="$runtime/review-survey" GSA_OTA_TEST_DATA="$runtime/review
 run review-survey.log "$godot" --headless --fixed-fps 30 --path "$root/game" \
   --script res://tests/drive_survey_smoke.gd -- --review-route
 grep -Fxq GSA_OTA_DRIVEN_SURVEY_DELIVERED "$evidence/review-survey.log"
+fi
