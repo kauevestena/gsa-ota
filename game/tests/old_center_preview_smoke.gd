@@ -92,8 +92,12 @@ func _run()->void:
 	await tap(KEY_ENTER)
 	if current_scene==null or current_scene.scene_file_path!=Preview:await scene_changed
 	var city:=current_scene
-	var block_count:int=city._district_blocks
-	if city.scene_file_path!=Preview or city._district_blocks!=303 or city._roads.size()!=17:
+	var block_count:=0
+	for cell in city._sector_specs:
+		for block in city._sector_specs[cell]:
+			if int(block.name.split("_")[1])<8:block_count+=1
+	var old_road_count:int=Layout.clipped_roads(city.OLD_CENTER_BOUNDS).size()
+	if city.scene_file_path!=Preview or block_count!=303 or old_road_count!=17 or city._district_blocks!=469 or city._roads.size()!=21:
 		fail("Actual district not assembled");return
 	var car:SurveyCar=city.get_node("SurveyCar")
 	var walker:CharacterBody3D=city.get_node("Walker")
@@ -115,11 +119,11 @@ func _run()->void:
 			if bodies!=1 or blockers!=1:
 				fail("Street art changed building collision/occlusion");return
 	var crossing:=city.get_node("CityCrossingPaint")
-	if city._street_fixture_count!=2816 or crossing.get_child_count()!=1 or not crossing.get_child(0) is MeshInstance3D:
+	if city._old_center_crossing_count!=2816 or city._street_fixture_count!=4224 or crossing.get_child_count()!=1 or not crossing.get_child(0) is MeshInstance3D:
 		fail("Crosswalk mesh count or layout mismatch");return
 	if city._facade_detail_count!=initial_buildings:
 		fail("Missing flank/rear treatment for streamed buildings");return
-	print("GSA_OTA_CITY_STREET_ART_PASS ",city._street_fixture_count," ",initial_buildings)
+	print("GSA_OTA_CITY_STREET_ART_PASS ",city._old_center_crossing_count," ",initial_buildings)
 	var walls:Dictionary={}
 	var buildings:=0
 	for cell in initial_sectors:
@@ -221,7 +225,7 @@ func _run()->void:
 	if current_scene==null or current_scene.scene_file_path!=Title:await scene_changed
 	if current_scene.scene_file_path!=Title or DirAccess.get_files_at("user://")!=before or DirAccess.get_directories_at("user://")!=dirs or FileAccess.get_sha256(sentinel)!=digest:
 		fail("Preview touched save files or failed to return");return
-	print("GSA_OTA_FULL_OLD_CENTER_LAYOUT_PASS ",all.size()," ",city._roads.size() if is_instance_valid(city) else 17," ",block_count)
+	print("GSA_OTA_FULL_OLD_CENTER_LAYOUT_PASS ",all.size()," ",old_road_count," ",block_count)
 	print("GSA_OTA_OLD_CENTER_TRAVERSAL_PASS ",snappedf(first_leg,.1))
 	print("GSA_OTA_OLD_CENTER_NORTH_TRAVERSAL_PASS ",snappedf(north_distance,.1))
 	print("GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS ",snappedf(_distance,.1))

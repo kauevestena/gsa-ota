@@ -97,5 +97,5 @@ offset_bottom = 135.0
 grow_horizontal = 0
 focus_next = NodePath("../Center/Content/Street")
 focus_previous = NodePath("../ParkSprint")
-text = "Explore São Datum · Old Center"
-tooltip_text = "1,000 × 1,000 m district expansion preview. No career or survey credit."
+text = "Explore São Datum · West Waterfront"
+tooltip_text = "1,500 × 1,000 m Old Center and western Waterfront preview. No career or survey credit."

@@ -1,10 +1,12 @@
 extends "res://street/street.gd"
-## A playable 1,000 × 1,000 m Old Center increment. Existing Depot is unaffected.
+## A playable 1,500 × 1,000 m Old Center and western Waterfront increment. Existing Depot is unaffected.
 ## The avenue envelopes and route are original; non-landmark facades are
 ## provisional original OTA art, not yet a reproduction of the full city.
 const Layout := preload("res://city/sao_datum_layout.gd")
 const Stream := preload("res://city/sector_stream.gd")
-const ACTIVE_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
+const ACTIVE_BOUNDS := [500000.0,7400000.0,501500.0,7401000.0]
+const OLD_CENTER_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
+const FULL_BLOCK_COLS := 12
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
@@ -25,6 +27,7 @@ var _parking_line:StandardMaterial3D
 var _curbside_count:=0
 var _closer_frontage_count:=0
 var _street_fixture_count:=0
+var _old_center_crossing_count:=0
 var _facade_detail_count:=0
 
 var _wall_materials:Dictionary[Color,StandardMaterial3D]={}
@@ -40,7 +43,7 @@ func _surface(color:Color,grain:float=0.0,scale:float=1.0,triplanar:bool=false)-
 
 
 func _district_label() -> String:
-	return "São Datum  /  Old Center preview"
+	return "São Datum  /  Old Center + western Waterfront preview"
 
 func _ready() -> void:
 	_active_viewport=get_viewport()
@@ -63,7 +66,7 @@ func _ready() -> void:
 	_parking_pad=_surface(Color("#696965"),.23,42)
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
-	var ground=_uv_box(self,Vector3(500,-0.15,-500),Vector3(1000,.3,1000),_concrete,true,33)
+	var ground=_uv_box(self,Vector3(750,-0.15,-500),Vector3(1500,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
@@ -99,7 +102,7 @@ func _physics_process(delta:float)->void:
 	_last_vehicle=_car.global_position
 	_last_occupied=_car.occupied
 	_stream_step()
-	var text:="1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit" % _meters
+	var text:="1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" % _meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -128,7 +131,7 @@ func _build_avenues()->void:
 	# Ground is solid and continuous; the road overlays are visual, so
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
 	for row in 7:
-		for col in 8:
+		for col in FULL_BLOCK_COLS:
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
 			var edges:Array=[
@@ -157,7 +160,7 @@ func _build_crossings()->void:
 	# collision body, traffic rule or survey feature is introduced.
 	var holder:=Node3D.new();holder.name="CityCrossingPaint";add_child(holder)
 	_begin_building_batch()
-	for e in [120.0,240.0,360.0,480.0,600.0,720.0,840.0,960.0]:
+	for e in range(120,1441,120):
 		for n in range(116,957,120):
 			for side in [-1.0,1.0]:
 				for lane in range(-5,6):
@@ -166,6 +169,7 @@ func _build_crossings()->void:
 					var p:=Layout.to_local(500000.0+x,7400000.0+y)
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(.68,.007,2.5),_crossing_paint,false,false)
 					_street_fixture_count+=1
+					if e<=960:_old_center_crossing_count+=1
 				# Transverse zebra on each east-west approach.
 				for lane in range(-5,6):
 					var x:float=e+side*9.2
@@ -173,6 +177,7 @@ func _build_crossings()->void:
 					var p:=Layout.to_local(500000.0+x,7400000.0+y)
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(2.5,.007,.68),_crossing_paint,false,false)
 					_street_fixture_count+=1
+					if e<=960:_old_center_crossing_count+=1
 	_flush_building_batch(holder)
 
 
@@ -196,7 +201,7 @@ func _build_curbside_parking()->void:
 		var center:float=(cross_min+cross_max)*.5
 		if road.id=="east_e_0":center=500000.0
 		var start:float=500000.0 if east else 7400116.0
-		for j in range(-1,9):
+		for j in range(-1,13 if east else 9):
 			var a:=maxf(along_min,start+120.0*j+12.0)
 			var z:=minf(along_max,start+120.0*(j+1)-12.0)
 			if z-a<8:continue
@@ -336,7 +341,7 @@ func _plan_blocks()->void:
 	var colors:Array[String]=["#795f4f","#82796b","#6b7367","#766c62","#897858"]
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
 	for row in 7:
-		for col in 8:
+		for col in FULL_BLOCK_COLS:
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
 			for face in 2:
@@ -375,6 +380,13 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 	if Layout.overlaps(b,reserved,3):return false
 	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
 	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
+	# Source Waterfront region portal, promenade curb and pier control
+	# remain reserved for their actual authored geometry/mission gates.
+	if b[2]>501000.0:
+		for reserve in [[500985.0,7400435.0,501015.0,7400465.0],
+			[501160.0,7400218.5,501200.0,7400221.5],
+			[501319.6,7400309.6,501320.4,7400310.4]]:
+			if Layout.overlaps(b,reserve,3):return false
 	var n:float=(b[1]+b[3])*.5
 	var half_depth:float=(b[3]-b[1])*.5
 	if b[0]<500420.0 and (absf(n-7400140.0)<half_depth+9.0 or absf(n-7400310.0)<half_depth+9.0 or absf(n-7400362.4)<half_depth+9.0):return false
@@ -500,5 +512,5 @@ func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,
 
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
-	for b in [[0.0,-500.0,0.6,1000.0],[1000.0,-500.0,0.6,1000.0],[500.0,0.0,1000.0,0.6],[500.0,-1000.0,1000.0,0.6]]:
+	for b in [[0.0,-500.0,0.6,1000.0],[1500.0,-500.0,0.6,1000.0],[750.0,0.0,1500.0,0.6],[750.0,-1000.0,1500.0,0.6]]:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
