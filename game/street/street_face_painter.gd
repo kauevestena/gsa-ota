@@ -9,10 +9,10 @@ const JAW_ABOVE_RIM := Face.JAW_ABOVE_RIM
 
 
 static func _painted_shell(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true) -> Array:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true, commuter_lower_face := true) -> Array:
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face)
+	var samples := _surface_samples(jaw, nose, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface, older_bridge, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face, commuter_lower_face)
 	var points: PackedVector3Array = samples.points
 	var normals: PackedVector3Array = samples.normals
 	var pigments: PackedColorArray = samples.pigments
@@ -38,7 +38,7 @@ static func _painted_shell(jaw: float, nose: float, character: int, complexion: 
 
 
 static func _surface_samples(jaw: float, nose: float, character: int, complexion: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true) -> Dictionary:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, older_bridge := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true, commuter_lower_face := true) -> Dictionary:
 	var rings: Array[Vector4] = [
 		Vector4(NECK_RIM.x, NECK_RIM.y * jaw, NECK_RIM.z, NECK_RIM.w),
 		Vector4(JAW_ABOVE_RIM.x, JAW_ABOVE_RIM.y * jaw, JAW_ABOVE_RIM.z, JAW_ABOVE_RIM.w),
@@ -79,7 +79,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 				var below := Vector3(p.x * 0.95, p.y - 0.020, lerpf(0.002, p.z, 0.74))
 				across = across.normalized() + (p - below).normalized()
 			normals[idx] = across.cross(tangent).normalized()
-			pigments[idx] = _complexion(p, angle, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face)
+			pigments[idx] = _complexion(p, angle, character, complexion, dock_jaw_pigment, commuter_midface, older_brow, surveyor_midface, track_midface, quilt_midface, surveyor_jaw, older_lower_face, dock_midface, quilt_lower_face, track_lower_face, commuter_lower_face)
 	var cap := points.slice(sample_count - SEGMENTS)
 	var crown := rings[-1]
 	return {"rows": rings.size(), "points": points, "normals": normals, "pigments": pigments,
@@ -87,7 +87,7 @@ static func _surface_samples(jaw: float, nose: float, character: int, complexion
 
 
 static func _complexion(p: Vector3, angle: float, character: int, base: Color,
-		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true) -> Color:
+		dock_jaw_pigment := true, commuter_midface := true, older_brow := true, surveyor_midface := true, track_midface := true, quilt_midface := true, surveyor_jaw := true, older_lower_face := true, dock_midface := true, quilt_lower_face := true, track_lower_face := true, commuter_lower_face := true) -> Color:
 	# Small amounts of original diffuse pigment. Blend down to the exact neck
 	# swatch at the open rim, so movement cannot reveal a colored jaw seam.
 	var front := smoothstep(0.18, 0.82, -sin(angle)) * smoothstep(-0.010, 0.036, p.y)
@@ -252,6 +252,18 @@ static func _complexion(p: Vector3, angle: float, character: int, base: Color,
 		var shadow := Color(base.r*0.76,base.g*0.89,base.b*0.97,base.a)
 		var bounce := Color(clampf(base.r+0.12,0.0,1.0),clampf(base.g+0.082,0.0,1.0),clampf(base.b+0.045,0.0,1.0),base.a)
 		skin_tone = skin_tone.lerp(shadow,front*(hollow*0.76+jawline*0.52)).lerp(bounce,front*chin*0.39)
+		var offset := Vector3(skin_tone.r-base.r,skin_tone.g-base.g,skin_tone.b-base.b)
+		if offset.length() > 0.079:
+			skin_tone = base.lerp(skin_tone,0.079/offset.length())
+	if commuter_lower_face and character == 2 and p.y > 0.0 and p.y < 0.041 and p.z < -0.039:
+		# The commuter's rounded chin catches reflected daylight below
+		# the lower lip; muted warm jaw plane preserves her complexion.
+		var hollow := _soft_peak(absf(p.x),0.019,0.030) * _soft_peak(p.y,0.019,0.023)
+		var jawline := _soft_peak(absf(p.x),0.046,0.021) * _soft_peak(p.y,0.023,0.020)
+		var chin := _soft_peak(p.x,0.0,0.027) * _soft_peak(p.y,0.034,0.018)
+		var shadow := Color(base.r*0.75,base.g*0.88,base.b*0.95,base.a)
+		var daylight := Color(clampf(base.r+0.12,0.0,1.0),clampf(base.g+0.079,0.0,1.0),clampf(base.b+0.051,0.0,1.0),base.a)
+		skin_tone = skin_tone.lerp(shadow,front*(hollow*0.74+jawline*0.49)).lerp(daylight,front*chin*0.44)
 		var offset := Vector3(skin_tone.r-base.r,skin_tone.g-base.g,skin_tone.b-base.b)
 		if offset.length() > 0.079:
 			skin_tone = base.lerp(skin_tone,0.079/offset.length())
