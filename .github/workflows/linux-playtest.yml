@@ -557,6 +557,18 @@ jobs:
           grep -Fxq GSA_OTA_CITY_HALL_COLLISION_PASS "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
           grep -Fxq 'GSA_OTA_CITY_DENSE_TRAVERSAL_PASS 65 58 216' "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/city-dense-package.log"
+          for test in city_curbside_parking_smoke city_parked_fleet_smoke city_frontage_near_smoke old_center_pedestrians_smoke; do
+            timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+              --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+              --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
+          done
+          grep -Fxq 'GSA_OTA_CITY_CURBSIDE_PARKING_PASS 297 [297, 297, 8447]' "$RUNNER_TEMP/ota-playtest/city_curbside_parking_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_PARKED_FLEET_PASS 8' "$RUNNER_TEMP/ota-playtest/city_parked_fleet_smoke-package.log"
+          grep -Fq 'GSA_OTA_CITY_PARKED_VISIBILITY_CANARY_PASS midblock=blocked corner=clear ray_height_m=1.49 roof_m=1.594 high_ray_hits_parked=true' "$RUNNER_TEMP/ota-playtest/city_parked_fleet_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_CLOSER_FRONTAGE_PASS 303 273' "$RUNNER_TEMP/ota-playtest/city_frontage_near_smoke-package.log"
+          grep -Eq '^GSA_OTA_CITY_PEDESTRIAN_ROUTES_PASS 10 5 10 [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/old_center_pedestrians_smoke-package.log"
+          grep -Fxq GSA_OTA_CITY_PEDESTRIAN_NORMAL_EXIT_PASS "$RUNNER_TEMP/ota-playtest/old_center_pedestrians_smoke-package.log"
       - name: Verify exact facade visibility and capture records in Linux package
         shell: bash
         run: |

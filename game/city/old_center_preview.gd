@@ -19,6 +19,11 @@ var _last_occupied := false
 var _meter_label:Label
 var _sidewalk_surface:StandardMaterial3D
 var _crossing_paint:StandardMaterial3D
+var _parking_pad:StandardMaterial3D
+var _parking_buffer:StandardMaterial3D
+var _parking_line:StandardMaterial3D
+var _curbside_count:=0
+var _closer_frontage_count:=0
 var _street_fixture_count:=0
 var _facade_detail_count:=0
 
@@ -55,11 +60,16 @@ func _ready() -> void:
 	_paint=_surface(Color("#b4a476"))
 	_sidewalk_surface=_surface(Color("#bbb7aa"),.16,25)
 	_crossing_paint=_surface(Color("#c8c5b5"),.04,25)
+	_parking_pad=_surface(Color("#696965"),.23,42)
+	_parking_buffer=_surface(Color("#807d72"),.22,42)
+	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var ground=_uv_box(self,Vector3(500,-0.15,-500),Vector3(1000,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
 	_build_avenues()
+	_populate_curbside_cars()
+	_populate_city_sidewalks()
 	_plan_blocks()
 	_stream_initial()
 	_build_park()
@@ -139,6 +149,7 @@ func _build_avenues()->void:
 					else:curb[0]=curb[2]-.18
 				_rect_box("CurbEdge",curb,.057,.052,_trim).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_crossings()
+	_build_curbside_parking()
 
 
 func _build_crossings()->void:
@@ -163,6 +174,137 @@ func _build_crossings()->void:
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(2.5,.007,.68),_crossing_paint,false,false)
 					_street_fixture_count+=1
 	_flush_building_batch(holder)
+
+
+
+# Separate the original 13.5 m avenue into two 3.25 m through
+# lanes and 3.5 m curbside strips (2.4 m bay + 1.1 m buffer). Paint / surface only: the source
+# ENU envelope, roads, collision, survey targets, and route stay exact.
+# Leave junctions and the zebra approaches completely unobstructed.
+func _build_curbside_parking()->void:
+	var holder:=Node3D.new();holder.name="CityCurbsideParking";add_child(holder)
+	var pads:=SurfaceTool.new();pads.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var buffers:=SurfaceTool.new();buffers.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var lines:=SurfaceTool.new();lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for road in _roads:
+		var b:Array=road.bounds
+		var east:bool=road.axis=="east"
+		var along_min:float=b[0] if east else b[1]
+		var along_max:float=b[2] if east else b[3]
+		var cross_min:float=b[1] if east else b[0]
+		var cross_max:float=b[3] if east else b[2]
+		var center:float=(cross_min+cross_max)*.5
+		if road.id=="east_e_0":center=500000.0
+		var start:float=500000.0 if east else 7400116.0
+		for j in range(-1,9):
+			var a:=maxf(along_min,start+120.0*j+12.0)
+			var z:=minf(along_max,start+120.0*(j+1)-12.0)
+			if z-a<8:continue
+			for side in [-1.0,1.0]:
+				var inner:float=center+side*3.25
+				var bay_inner:float=center+side*4.35
+				var outer:float=center+side*6.75
+				var lo:=maxf(cross_min,minf(bay_inner,outer))
+				var hi:=minf(cross_max,maxf(bay_inner,outer))
+				if hi-lo<2.39:continue
+				_parking_rect(pads,east,a,z,lo,hi,.029,42.0)
+				_parking_rect(buffers,east,a,z,minf(inner,bay_inner),maxf(inner,bay_inner),.029,42.0)
+				# Dashed outlines and regularly spaced parking bays; no
+				# parking instruction, collision or reserved gameplay slot.
+				for mark in range(ceili((z-a)/6.0)):
+					var at:=a+float(mark)*6.0
+					_parking_rect(lines,east,at,minf(at+2.7,z),inner-.055,inner+.055,.036,25.0)
+					if mark>0:
+						_parking_rect(lines,east,at-.055,at+.055,lo+.22,hi-.22,.036,25.0)
+				_curbside_count+=1
+	for pair in [[pads,_parking_pad],[buffers,_parking_buffer],[lines,_parking_line]]:
+		var mesh:=MeshInstance3D.new()
+		mesh.mesh=pair[0].commit()
+		mesh.material_override=pair[1]
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mesh)
+
+
+func _parking_rect(builder:SurfaceTool,east:bool,a:float,z:float,lo:float,hi:float,y:float,scale:float)->void:
+	# Single upward-facing plane, not a 3D box; no extra collision,
+	# occluder, underside, walls or individual render nodes.
+	var e0:=a if east else lo
+	var e1:=z if east else hi
+	var n0:=lo if east else a
+	var n1:=hi if east else z
+	var points:=[Layout.to_local(e0,n0),Layout.to_local(e1,n0),
+		Layout.to_local(e1,n1),Layout.to_local(e0,n1)]
+	for i in [0,2,1,0,3,2]:
+		var point:Vector3=points[i]
+		point.y=y
+		builder.set_normal(Vector3.UP)
+		builder.set_uv(Vector2(point.x,point.z)*(16.0/scale))
+		builder.add_vertex(point)
+
+
+
+# A small, original-art parked fleet in marked curbside bays. All
+# vehicle envelopes are confined to those bays, outside through lanes,
+# crossings and sidewalks. Normal driving and survey physics remain.
+func _populate_curbside_cars()->void:
+	var holder:=Node3D.new();holder.name="CityParkedFleet";add_child(holder)
+	var A:=AmbientCar.VehicleArt
+	var slots:Array=[
+		[125.55,143.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[114.45,137.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[125.55,173.0,0.0,A.Style.WAGON,"#826f58"],
+		[114.45,185.0,PI,A.Style.DELIVERY,"#8a9986"],
+		[245.55,161.0,0.0,A.Style.HATCHBACK,"#815c50"],
+		[234.45,197.0,PI,A.Style.SEDAN,"#6d7b86"],
+		[167.0,110.45,-PI/2,A.Style.WAGON,"#826f58"],
+		[197.0,121.55,PI/2,A.Style.DELIVERY,"#8a9986"]
+	]
+	for slot in slots:
+		var vehicle:=StaticBody3D.new()
+		vehicle.name="CityParked_%02d"%holder.get_child_count()
+		vehicle.position=Layout.to_local(500000.0+slot[0],7400000.0+slot[1])+Vector3.UP*.67
+		vehicle.rotation.y=slot[2]
+		var art:=A.make_fleet_car(slot[3],Color(slot[4]),slot[3]==A.Style.WAGON)
+		art.name="ParkedShell"
+		var finish:=art.material_override.duplicate() as ShaderMaterial
+		finish.set_shader_parameter(&"albedo_atlas",A.Glass.empty_cabin_atlas())
+		art.material_override=finish
+		art.set_instance_shader_parameter(&"wheel_basis",Vector2.RIGHT)
+		if slot[3]==A.Style.WAGON:art.set_instance_shader_parameter(&"parked_estate_rear",true)
+		vehicle.add_child(art)
+		var envelope:AABB=art.mesh.get_aabb()
+		var collider:=CollisionShape3D.new();collider.name="ParkedCollider"
+		var shape:=BoxShape3D.new();shape.size=envelope.size
+		collider.shape=shape;collider.position=envelope.get_center()
+		vehicle.add_child(collider)
+		holder.add_child(vehicle)
+
+func _populate_city_sidewalks()->void:
+	# Reuse the refined resident rigs on physical sidewalks only, not
+	# provisional road crossings. These are local citizens, not a
+	# claim that original crowd density or pedestrian AI is complete.
+	var parent:=Node3D.new();parent.name="CityPedestrians";add_child(parent)
+	var routes:Array=[
+		[128.5,130.0,128.5,222.0,.03,1.23,"#795445","#3a4340","#ae8065"],
+		[111.5,130.0,111.5,222.0,.32,1.36,"#536267","#424247","#825a4b"],
+		[248.5,130.0,248.5,222.0,.12,1.16,"#735049","#424950","#b28465"],
+		[231.5,250.0,231.5,342.0,.65,1.40,"#3a625d","#343d3f","#855942"],
+		[368.5,250.0,368.5,342.0,.22,1.18,"#585e53","#a09278","#b79471"],
+		[254.0,244.5,346.0,244.5,.52,1.36,"#5d694e","#4b4341","#c18c68"],
+		[128.5,610.0,128.5,702.0,.23,1.24,"#89695b","#4d4b43","#a97854"],
+		[248.5,610.0,248.5,702.0,.55,1.19,"#49606e","#414b45","#8c6054"],
+		[608.5,130.0,608.5,222.0,.46,1.28,"#6d5f46","#48504b","#ad7957"],
+		[848.5,130.0,848.5,222.0,.15,1.36,"#65705c","#7a6951","#d29970"]
+	]
+	for row in routes:
+		var actor:=Pedestrian.new()
+		actor.name="CityResident_%02d"%parent.get_child_count()
+		actor.start=Vector3(row[0],.072,-row[1]);actor.finish=Vector3(row[2],.072,-row[3])
+		actor.phase=row[4];actor.pace=row[5]
+		actor.jacket=Color(row[6]);actor.trousers=Color(row[7]);actor.skin=Color(row[8])
+		actor.variant=parent.get_child_count()%5
+		actor.attention_target=_walker
+		parent.add_child(actor)
 
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
@@ -204,19 +346,20 @@ func _plan_blocks()->void:
 					var w:=22.0+float((row+col+bay)%3)*2.0
 					var depth:=24.0
 					var b:Array=[e-w*.5,n-depth*.5,e+w*.5,n+depth*.5]
-					if Layout.overlaps(b,reserved,3):continue
-					# Original municipal plaza and civic hall, plus existing
-					# north approach, are reserved from provisional lots.
-					if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):continue
-					# Reserve the original viaduct footprint, including both
-					# ground approaches, before adding provisional facades.
-					if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):continue
-					# Authored survey road reserves are not new building lots.
-					if e-w*.5<500420.0 and (absf(n-7400140.0)<depth*.5+9.0 or absf(n-7400310.0)<depth*.5+9.0 or absf(n-7400362.4)<depth*.5+9.0):continue
-					var clear:=true
-					for road in _roads:
-						if Layout.overlaps(b,road.bounds,4):clear=false;break
-					if not clear:continue
+					if not _available_provisional_lot(b,reserved):continue
+					# Only provisional shells move. Aim for a 5 m gap from
+					# road edge (3.5 m sidewalk + 1.5 m frontage), never
+					# inside the canonical roads or reserved survey features.
+					var proposed_e:=e
+					if bay==0:proposed_e=e0+11.75+w*.5
+					elif bay==2:proposed_e=e0+120.0-11.75-w*.5
+					var proposed_n:=n0+23.75 if face==0 else n0+96.25
+					var proposed:Array=[proposed_e-w*.5,proposed_n-depth*.5,proposed_e+w*.5,proposed_n+depth*.5]
+					# Keep the same streaming cell and an east-side pedestrian
+					# arrival forecourt, so walking access remains intact.
+					var east_footway:Array=[500890.0,7400122.75,500910.0,7400134.0]
+					if Layout.sector_at(proposed_e,proposed_n)==Layout.sector_at(e,n) and not Layout.overlaps(proposed,east_footway,.5) and _available_provisional_lot(proposed,reserved):
+						e=proposed_e;n=proposed_n;_closer_frontage_count+=1
 					var h:=10.0+float((row*7+col*3+bay*5+face*2)%12)
 					var cell:=Layout.sector_at(e,n)
 					if not _sector_specs.has(cell):_sector_specs[cell]=[]
@@ -224,6 +367,20 @@ func _plan_blocks()->void:
 						"depth":depth,"yaw":0.0 if face==0 else PI,"color":colors[(col+row+bay+face)%colors.size()],
 						"name":"PreviewBuilding_%d_%d_%d_%d"%[col,row,face,bay]})
 					_district_blocks+=1
+
+
+# The original lot acceptance rules apply to both the existing position
+# and the candidate. Do not move or newly fill source-reserved lots.
+func _available_provisional_lot(b:Array,reserved:Array)->bool:
+	if Layout.overlaps(b,reserved,3):return false
+	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
+	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
+	var n:float=(b[1]+b[3])*.5
+	var half_depth:float=(b[3]-b[1])*.5
+	if b[0]<500420.0 and (absf(n-7400140.0)<half_depth+9.0 or absf(n-7400310.0)<half_depth+9.0 or absf(n-7400362.4)<half_depth+9.0):return false
+	for road in _roads:
+		if Layout.overlaps(b,road.bounds,4):return false
+	return true
 
 
 # Bounded buildings stream by canonical 100 m ENU sector. Roads and
