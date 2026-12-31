@@ -124,10 +124,12 @@ static func _triangulate_units(origin_a: Variant, origin_b: Variant,
 		u: PackedFloat64Array, v: PackedFloat64Array, max_forward_m: float = INF) -> Dictionary:
 	if u.is_empty() or v.is_empty():
 		return _reject("invalid_direction")
-	var base := PackedFloat64Array()
-	for i in range(3):
-		base.append(float(origin_b[i]) - float(origin_a[i]))
-	var baseline := _length(base)
+	# Use the same binary64 scalar operations as the temporary arrays,
+	# without constructing a baseline or separation vector for each pair.
+	var east := float(origin_b[0]) - float(origin_a[0])
+	var north := float(origin_b[1]) - float(origin_a[1])
+	var up := float(origin_b[2]) - float(origin_a[2])
+	var baseline := sqrt(east * east + north * north + up * up)
 	if not is_finite(baseline):
 		return _reject("invalid_input")
 	if baseline <= 1e-9:
@@ -135,8 +137,8 @@ static func _triangulate_units(origin_a: Variant, origin_b: Variant,
 	var c := clampf(_dot(u, v), -1.0, 1.0)
 	if _insufficient_parallax(c):
 		return _reject("insufficient_parallax")
-	var d := _dot(u, base)
-	var e := _dot(v, base)
+	var d := u[0] * east + u[1] * north + u[2] * up
+	var e := v[0] * east + v[1] * north + v[2] * up
 	var denominator := 1.0 - c * c
 	var s := (d - c * e) / denominator
 	var t := (c * d - e) / denominator
@@ -146,14 +148,21 @@ static func _triangulate_units(origin_a: Variant, origin_b: Variant,
 		return _reject("behind_ray")
 	if s > max_forward_m or t > max_forward_m:
 		return _reject("outside_range")
-	var midpoint: Array[float] = []
-	var separation := PackedFloat64Array()
-	for i in range(3):
-		var left := s * u[i]
-		var right := base[i] + t * v[i]
-		midpoint.append(float(origin_a[i]) + 0.5 * (left + right))
-		separation.append(left - right)
-	var separation_m := _length(separation)
-	if not _valid_vector(midpoint, 3) or not is_finite(separation_m):
+	var left_e := s * u[0]
+	var left_n := s * u[1]
+	var left_u := s * u[2]
+	var right_e := east + t * v[0]
+	var right_n := north + t * v[1]
+	var right_u := up + t * v[2]
+	var midpoint_e := float(origin_a[0]) + 0.5 * (left_e + right_e)
+	var midpoint_n := float(origin_a[1]) + 0.5 * (left_n + right_n)
+	var midpoint_u := float(origin_a[2]) + 0.5 * (left_u + right_u)
+	var error_e := left_e - right_e
+	var error_n := left_n - right_n
+	var error_u := left_u - right_u
+	var separation_m := sqrt(error_e * error_e + error_n * error_n + error_u * error_u)
+	if not is_finite(midpoint_e) or not is_finite(midpoint_n) or not is_finite(midpoint_u) \
+			or not is_finite(separation_m):
 		return _reject("invalid_input")
+	var midpoint: Array[float] = [midpoint_e, midpoint_n, midpoint_u]
 	return {"enu_m": midpoint, "ray_separation_m": separation_m}

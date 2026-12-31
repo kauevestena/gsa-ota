@@ -108,6 +108,26 @@ func _initialize() -> void:
 		parallel.append({"origin": origin.duplicate(), "direction": [0., 1., 0.]})
 		var e: Variant = 9007199254740992 + i if i % 2 == 0 else 9007199254740992.0 + i
 		mixed.append({"origin": [e, i - 60, i % 4], "direction": [0.02 * (i % 3), 1., -0.02 * (i % 5)]})
+	# Scalar baseline and separation components must match the independent
+	# original array-based public solver byte-for-byte, not just its verdict.
+	var scalar_pairs := 0
+	for i in ordinary.size():
+		for j in range(i + 1, ordinary.size()):
+			if not _same(_old(ordinary[i], ordinary[j]), Camera.triangulate(ordinary[i], ordinary[j])):
+				return _fail("Scalar ray pair changed the original binary64 report")
+			scalar_pairs += 1
+	# At large coordinates retain original subtraction order and midpoint.
+	for shift: float in [-7400836.0, 7400836.0, 1.0e12]:
+		for i in [0, 31, 70]:
+			var a: Dictionary = ordinary[i].duplicate(true)
+			var b: Dictionary = ordinary[i+30].duplicate(true)
+			for k in 3:
+				a.origin[k] += shift
+				b.origin[k] += shift
+			if not _same(_old(a,b,250.0), Camera.triangulate(a,b,250.0)):
+				return _fail("Scalar ray pair changed translated ENU")
+			scalar_pairs += 1
+	print("GSA_OTA_TRIANGULATE_SCALAR_EXACT_PASS %d" % scalar_pairs)
 	var matched := 0
 	for collection: Array in [ordinary, parallel, mixed]:
 		var fit := Contract.FeatureFit.new()
