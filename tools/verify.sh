@@ -1436,6 +1436,12 @@ grep -Fxq 'GSA_OTA_NEUTRAL_GAZE_NORMAL_EXIT_PASS' "$evidence/neutral-gaze-exact.
 if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/neutral-gaze-exact.log"; then
   exit 1
 fi
+run steering-query-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/steering_query_reuse_smoke.gd
+grep -Fxq 'GSA_OTA_STEERING_QUERY_EXACT_PASS 441 113 41' "$evidence/steering-query-exact.log"
+grep -Fxq 'GSA_OTA_STEERING_QUERY_NORMAL_EXIT_PASS' "$evidence/steering-query-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/steering-query-exact.log"; then
+  exit 1
+fi
 
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"

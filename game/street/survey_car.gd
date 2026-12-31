@@ -72,6 +72,8 @@ var _seated_pose_gesture := 0.0
 var _seated_pose_reverse := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
+var _steering_query: PhysicsShapeQueryParameters3D
+var _steering_query_rid := RID()
 var _brake_lenses: Array[MeshInstance3D] = []
 var _brake_lamps_on := false
 var _reverse_lenses: Array[MeshInstance3D] = []
@@ -986,13 +988,26 @@ func _read_driver(delta: float) -> void:
 	var yaw := steering * steering_response * steering_rate * signf(speed) * delta
 	if not is_zero_approx(yaw):
 		# Sweep a conservative perimeter when rotating in close quarters.
-		var wall_check := PhysicsShapeQueryParameters3D.new()
-		wall_check.shape = _steering_clearance
-		wall_check.transform = Transform3D(Basis(Vector3.UP, rotation.y + yaw), global_position)
-		wall_check.exclude = [get_rid()]
-		if get_world_3d().direct_space_state.intersect_shape(wall_check, 1).is_empty():
+		if _steering_open(get_world_3d().direct_space_state,
+				Transform3D(Basis(Vector3.UP, rotation.y + yaw), global_position)):
 			rotation.y += yaw
 			steering_yaw_rate = absf(yaw) / delta
+
+
+# Reuse only the private query descriptor. Each requested swept pose still
+# intersects the current physics world, including newly moved obstructions.
+func _steering_open(space: PhysicsDirectSpaceState3D, target: Transform3D) -> bool:
+	if _steering_query == null:
+		_steering_query = PhysicsShapeQueryParameters3D.new()
+		_steering_query.shape = _steering_clearance
+	elif _steering_query.shape != _steering_clearance:
+		_steering_query.shape = _steering_clearance
+	var subject := get_rid()
+	if _steering_query_rid != subject:
+		_steering_query_rid = subject
+		_steering_query.exclude = [subject]
+	_steering_query.transform = target
+	return space.intersect_shape(_steering_query, 1).is_empty()
 
 
 func confirm_saved_exposure() -> void:
