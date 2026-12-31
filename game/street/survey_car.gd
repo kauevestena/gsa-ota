@@ -1326,7 +1326,12 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
 				Vector3(side * card_up.x, upper.z, end) - pivot.position,
 				Vector3(side * upper.x, upper.z, end) - pivot.position, Color(upper_paint))
-		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
+		var handle := _part(Vector3(side * 0.843, 0.226, 0.103), _author_door_pull(side), "#2c3331")
+		var handle_finish := StandardMaterial3D.new()
+		handle_finish.vertex_color_use_as_albedo = true
+		handle_finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		handle_finish.roughness = 0.78
+		handle.material_override = handle_finish
 		handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		handle.reparent(pivot)
 		_build_door_mirror(pivot, side)
@@ -1377,6 +1382,40 @@ func _door_skin_point(side: float, bottom: Vector4, middle: Vector4, upper: Vect
 	var high := middle if y < middle.z else upper
 	var x := lerpf(low.x, high.x, inverse_lerp(low.z, high.z, y))
 	return Vector3(side * (x + relief * _door_stamp_fade(along)), y, lerpf(nose, tail, along))
+
+
+func _door_pull_ring(side: float, depth: float, height: float, half_length: float,
+		clip_y: float, clip_z: float) -> PackedVector3Array:
+	var x := side * depth
+	return PackedVector3Array([
+		Vector3(x, -height, -half_length + clip_z), Vector3(x, -height, half_length - clip_z),
+		Vector3(x, -height + clip_y, half_length), Vector3(x, height - clip_y, half_length),
+		Vector3(x, height, half_length - clip_z), Vector3(x, height, -half_length + clip_z),
+		Vector3(x, height - clip_y, -half_length), Vector3(x, -height + clip_y, -half_length)])
+
+
+func _author_door_pull(side: float) -> ArrayMesh:
+	# A molded horizontal pull replaces the old rectangular block. The
+	# unchanged node origin remains the boarding hand target on both doors.
+	# The full shape stays inside the former .048 x .035 x .15 m envelope.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var backing := _door_pull_ring(side, -.024, .0175, .075, .006, .010)
+	var shoulder := _door_pull_ring(side, .012, .016, .072, .006, .011)
+	var face := _door_pull_ring(side, .024, .010, .060, .005, .008)
+	for i in 8:
+		var j := (i + 1) % 8
+		var outward := (shoulder[i] + shoulder[j]) * 0.5
+		outward.x = 0.0
+		var shine := clampf(outward.y / .016 * .5 + .5, 0.0, 1.0)
+		_rear_quad(mesh, backing[i], backing[j], shoulder[j], shoulder[i],
+			Color("#272e29"), outward)
+		_rear_quad(mesh, shoulder[i], shoulder[j], face[j], face[i],
+			Color("#2b332e").lerp(Color("#798076"), shine * .55), outward + Vector3.RIGHT * side * .012)
+	_octagon_cap(mesh, face, Color("#424944"), Vector3.RIGHT * side)
+	_octagon_cap(mesh, backing, Color("#2c3331"), Vector3.LEFT * side)
+	mesh.index()
+	return mesh.commit()
 
 
 func _build_door_mirror(hinge: Node3D, side: float) -> void:
