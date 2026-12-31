@@ -127,8 +127,10 @@ grep -Fxq 'GSA_OTA_ORIGINAL_KOMBI_RIG_UI_PASS 2' "$evidence/original-kombi-rig-u
 printf '%s  %s\n' '50b67dfff284c6ad0b04121668963975a1ff21e7f7d468616ba37baa6f50e206' "$root/game/science/original_octree_store.json" | sha256sum -c -
 run original-octree-store.log "$godot" --headless --path "$root/game" --script res://tests/original_octree_store_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_PASS 5 4 3 7 3 3' "$evidence/original-octree-store.log"
+grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_PASS 8 5 6' "$evidence/original-octree-store.log"
 run original-octree-store-ui.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/original_octree_store_ui_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_STORE_UI_PASS 2' "$evidence/original-octree-store-ui.log"
+grep -Fxq 'GSA_OTA_ORIGINAL_OCTREE_PREFLIGHT_UI_PASS 2' "$evidence/original-octree-store-ui.log"
 printf '%s  %s\n' '79fdd54b57664ac457b6bbce6a9808b797cc5693959144c63af7947981d6f26f' "$root/game/science/original_l6_scan_clock.json" | sha256sum -c -
 run original-l6-scan-clock.log "$godot" --headless --path "$root/game" --script res://tests/original_l6_scan_clock_smoke.gd
 grep -Fxq 'GSA_OTA_ORIGINAL_L6_SCAN_CLOCK_PASS 8 8 3' "$evidence/original-l6-scan-clock.log"
