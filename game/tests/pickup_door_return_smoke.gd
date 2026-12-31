@@ -5,9 +5,9 @@ const CENTER := Vector3(-0.845, -0.07, -0.215)
 const CORNERS := [Vector3(-0.827, -0.226, -0.656), Vector3(-0.827, -0.226, 0.227),
 	Vector3(-0.868, 0.055, 0.227), Vector3(-0.868, 0.055, -0.656)]
 const ROUTE := [[KEY_D,545], [KEY_W,190], [KEY_A,45], [KEY_NONE,150]]
-const ORIGINAL_TRIANGLES := 1006
+const ORIGINAL_TRIANGLES := 1038
 const ADDED_TRIANGLES := 12
-const INSERT_AT := 922
+const INSERT_AT := 954
 var _output := OS.get_environment("GSA_OTA_STREET_CAPTURE")
 var _census := DisplayServer.get_name() == "headless"
 
@@ -47,7 +47,7 @@ func _run() -> void:
 	var live := shell.mesh as ArrayMesh
 	if collision != body.get_child(1).shape.size or not _scope(prior,live):
 		return _fail("Unexpected pickup geometry or collider change")
-	print("GSA_OTA_PICKUP_DOOR_RETURN_SCOPE_PASS 1006 1018")
+	print("GSA_OTA_PICKUP_DOOR_RETURN_SCOPE_PASS 1038 1050")
 	var walker := current_scene.get_node("Walker") as CharacterBody3D
 	var camera := root.get_camera_3d()
 	var center := body.to_global(CENTER)

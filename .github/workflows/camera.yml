@@ -3076,7 +3076,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pickup-filler-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 942 964' evidence/pickup-filler-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_FILLER_SCOPE_PASS 974 996' evidence/pickup-filler-render.log
           grep -Fxq 'GSA_OTA_PICKUP_FILLER_NATIVE_PASS 2' evidence/pickup-filler-render.log
           for view in direct oblique; do
             test -s "$GSA_OTA_STREET_CAPTURE/pickup-filler-$view-before.png"
@@ -3099,7 +3099,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pickup-door-return-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_PICKUP_DOOR_RETURN_SCOPE_PASS 1006 1018' evidence/pickup-door-return-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_DOOR_RETURN_SCOPE_PASS 1038 1050' evidence/pickup-door-return-render.log
           grep -Fxq 'GSA_OTA_PICKUP_DOOR_RETURN_NATIVE_PASS 2' evidence/pickup-door-return-render.log
           for view in direct oblique; do
             test -s "$GSA_OTA_STREET_CAPTURE/pickup-door-return-$view-before.png"
@@ -3122,7 +3122,7 @@ jobs:
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/pickup-plate-render.log; then
             exit 1
           fi
-          grep -Fxq 'GSA_OTA_PICKUP_PLATE_SCOPE_PASS 964 1018' evidence/pickup-plate-render.log
+          grep -Fxq 'GSA_OTA_PICKUP_PLATE_SCOPE_PASS 996 1050' evidence/pickup-plate-render.log
           grep -Fxq 'GSA_OTA_PICKUP_PLATE_NATIVE_PASS 2' evidence/pickup-plate-render.log
           for view in far near; do
             test -s "$GSA_OTA_STREET_CAPTURE/pickup-plate-$view-before.png"
