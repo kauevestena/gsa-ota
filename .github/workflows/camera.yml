@@ -6780,6 +6780,21 @@ jobs:
           for angle in on-foot intersection north return east arrival walked; do
             test -s "$GSA_OTA_CITY_CAPTURE/old-center-$angle.png"
           done
+          for test in city_curbside_parking_smoke city_parked_fleet_smoke city_frontage_near_smoke; do
+            timeout 90s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+          done
+          grep -Fxq 'GSA_OTA_CITY_CURBSIDE_PARKING_PASS 297 [297, 297, 8447]' evidence/city_curbside_parking_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_PARKED_FLEET_PASS 8' evidence/city_parked_fleet_smoke.log
+          grep -Fq 'GSA_OTA_CITY_PARKED_VISIBILITY_CANARY_PASS midblock=blocked corner=clear ray_height_m=1.49 roof_m=1.594 high_ray_hits_parked=true' evidence/city_parked_fleet_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_CLOSER_FRONTAGE_PASS 303 273' evidence/city_frontage_near_smoke.log
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/old_center_pedestrians_smoke.gd 2>&1 | tee evidence/city-pedestrian-native.log
+          grep -Eq '^GSA_OTA_CITY_PEDESTRIAN_ROUTES_PASS 10 5 10 [0-9]+(\.[0-9]+)?$' evidence/city-pedestrian-native.log
+          grep -Fxq GSA_OTA_CITY_PEDESTRIAN_NORMAL_EXIT_PASS evidence/city-pedestrian-native.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-pedestrian-native.log
+          test -s "$GSA_OTA_CITY_CAPTURE/city-resident-normal-distance.png"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ota-city-evidence
