@@ -1647,10 +1647,12 @@ grep -Fxq 'GSA_OTA_SURVEY_CARGO_TEARDOWN_PASS' "$evidence/survey-cargo-strap-sco
 grep -Fxq 'GSA_OTA_SURVEY_CARGO_TIE_DOWN_FRAMING_PASS 2' "$evidence/survey-cargo-strap-scope.log"
 run survey-door-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_door_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-art.log"
+grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' "$evidence/survey-door-art.log"
 run survey-door-pull-scope.log "$godot" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/survey_door_pull_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 0' "$evidence/survey-door-pull-scope.log"
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_PULL_SCOPE_PASS 1' "$evidence/survey-door-pull-scope.log"
 grep -Fxq 'GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS' "$evidence/survey-door-pull-scope.log"
+grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' "$evidence/survey-door-pull-scope.log"
 run survey-front-art.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/survey_front_art_smoke.gd
 grep -Fxq 'GSA_OTA_SURVEY_FRONT_ART_PASS' "$evidence/survey-front-art.log"
 grep -Fxq 'GSA_OTA_SURVEY_DASH_FINISH_PASS' "$evidence/survey-front-art.log"
