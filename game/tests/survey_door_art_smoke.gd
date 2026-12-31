@@ -36,7 +36,19 @@ func _run() -> void:
 		if not await _board(index):
 			return
 		var street_id := current_scene.get_instance_id()
-		var playbacks: Array[WeakRef] = _active_playbacks(current_scene)
+		var playbacks: Array[WeakRef] = []
+		if DisplayServer.get_name() != "headless":
+			# Occupation is first observed on a physics tick. Let the
+			# engine, tires and scrub nodes start in the normal process
+			# callback before the test witnesses their retirement.
+			for attempt in 12:
+				await process_frame
+				playbacks = _active_playbacks(current_scene)
+				if playbacks.size() >= 3:
+					break
+			if playbacks.size() < 3:
+				_fail("Expected all three occupied vehicle audio playbacks")
+				return
 		_key(KEY_ESCAPE, true)
 		var returned := false
 		for tick in 30:
