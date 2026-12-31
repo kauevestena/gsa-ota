@@ -1420,6 +1420,13 @@ if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| wa
   exit 1
 fi
 
+run temple-bands-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/temple_bands_exact_smoke.gd
+grep -Fxq 'GSA_OTA_TEMPLE_BANDS_EXACT_PASS 30' "$evidence/temple-bands-exact.log"
+grep -Fxq 'GSA_OTA_TEMPLE_BANDS_NORMAL_EXIT_PASS' "$evidence/temple-bands-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/temple-bands-exact.log"; then
+  exit 1
+fi
+
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 

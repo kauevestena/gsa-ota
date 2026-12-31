@@ -27,6 +27,7 @@ on:
       - 'game/street/survey_route_map.gd'
       - 'game/street/street_human.gd'
       - 'game/tests/route_anchor_exact_smoke.gd'
+      - 'game/tests/temple_bands_exact_smoke.gd'
       - 'game/street/street_face.gd'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
@@ -94,6 +95,7 @@ on:
       - 'game/street/survey_route_map.gd'
       - 'game/street/street_human.gd'
       - 'game/tests/route_anchor_exact_smoke.gd'
+      - 'game/tests/temple_bands_exact_smoke.gd'
       - 'game/street/street_face.gd'
       - 'game/street/face_shells.zst'
       - 'game/street/street_footwear.gd'
@@ -613,6 +615,14 @@ jobs:
           grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_POSE_EXACT_PASS 4235' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
           grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/route-anchor-exact-package.log"; then
+            exit 1
+          fi
+          timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/temple_bands_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          grep -Fxq 'GSA_OTA_TEMPLE_BANDS_EXACT_PASS 30' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          grep -Fxq 'GSA_OTA_TEMPLE_BANDS_NORMAL_EXIT_PASS' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/temple-bands-exact-package.log"; then
             exit 1
           fi
           timeout 60s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
