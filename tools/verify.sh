@@ -964,6 +964,10 @@ run pickup-coat-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x
 grep -Fxq 'GSA_OTA_PICKUP_LOWER_COAT_SCOPE_PASS 114' "$evidence/pickup-coat-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_LOWER_COAT_FRAMING_PASS 2' "$evidence/pickup-coat-framing.log"
 grep -Fxq 'GSA_OTA_PICKUP_LOWER_COAT_NORMAL_EXIT_PASS' "$evidence/pickup-coat-framing.log"
+run pickup-mirror-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/pickup_mirror_lens_smoke.gd -- --census-only
+grep -Fxq 'GSA_OTA_PICKUP_MIRROR_LENS_SCOPE_PASS 8 40' "$evidence/pickup-mirror-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_MIRROR_LENS_FRAMING_PASS 2' "$evidence/pickup-mirror-framing.log"
+grep -Fxq 'GSA_OTA_PICKUP_MIRROR_LENS_NORMAL_EXIT_PASS' "$evidence/pickup-mirror-framing.log"
 run panelvan-wheel-silhouette-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/parked_panelvan_wheel_smoke.gd -- --census-only
 grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_SCOPE_PASS 4 10 12 64' "$evidence/panelvan-wheel-silhouette-framing.log"
 grep -Fxq 'GSA_OTA_PARKED_PANELVAN_WHEEL_FRAMING_PASS 2' "$evidence/panelvan-wheel-silhouette-framing.log"
