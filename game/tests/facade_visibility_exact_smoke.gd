@@ -67,6 +67,45 @@ func _initialize() -> void:
 		if C.capture("test","facade-a",center,origin,velocity,12.0)!=_stock_capture(center,origin,velocity):
 			push_error("Capture record mismatch "+str(n));quit(1);return
 		samples.append([center,origin,velocity])
+	# Stationary whole-panel fast path: compare all original sample
+	# decisions at the frame boundaries, both guard thresholds and ENU
+	# translation. The near-boundary partial cases must not become full.
+	var stationary_count := 0
+	var complete_count := 0
+	var partial_count := 0
+	for center: Array in [[0.0,0.0,0.0],[999999.0,0.0,-999999.0],[.25,0.0,-.25]]:
+		for forward: float in [0.0,-1.0,1e-155,1e-151,1e-150,0.25,1.0,2.0,12.0,1e150,1e151,1e154,1e308,INF,NAN]:
+			for edge_x: float in [-1.00000001,-1.0,-.99999999,0.0,.99999999,1.0,1.00000001]:
+				for edge_z: float in [-.75000001,-.75,-.74999999,0.0,.74999999,.75,.75000001]:
+					var origin: Array = [center[0]+edge_x*forward,-forward,center[2]+edge_z*forward]
+					var still := [0.0,-0.0,0.0]
+					var expected := _stock_cells(center,origin,still)
+					var actual := C._visible_cells_shared(center,origin,still)
+					if actual != expected:
+						push_error("Stationary panel mismatch "+str([center,origin]));quit(1);return
+					if center[0] == floorf(center[0]) and center[2] == floorf(center[2]) and is_finite(origin[0]) and is_finite(origin[1]) and is_finite(origin[2]):
+						if var_to_bytes(C.capture("test","facade-a",center,origin,still,12.0)) != var_to_bytes(_stock_capture(center,origin,still)):
+							push_error("Stationary capture record mismatch");quit(1);return
+					if expected.size()==4:complete_count+=1
+					elif not expected.is_empty():partial_count+=1
+					stationary_count+=1
+	# Ordinary stationary captures near all four image edges, with
+	# both full and clipped columns/rows and an independent full record.
+	for n in 2400:
+		var center:Array=[float((n%3-1)*3),12.0,2.0]
+		var d:=0.8+fposmod(n*0.037,2.2)
+		var origin:Array=[center[0]+sin(n*.731)*d*.98,12.0-d,2.0+cos(n*.193)*d*.74]
+		var still: Array = [0.0,0.0,0.0]
+		var expected:=_stock_cells(center,origin,still)
+		if C._visible_cells_shared(center,origin,still)!=expected or \
+				var_to_bytes(C.capture("test","facade-a",center,origin,still,12.0))!=var_to_bytes(_stock_capture(center,origin,still)):
+			push_error("Stationary clipping record mismatch "+str(n));quit(1);return
+		if expected.size()==4:complete_count+=1
+		elif not expected.is_empty():partial_count+=1
+		stationary_count+=1
+	if complete_count==0 or partial_count==0:
+		push_error("Stationary witness must exercise full and partial visibility");quit(1);return
+	print("GSA_OTA_FACADE_STATIONARY_PANEL_EXACT_PASS ",stationary_count)
 	print("GSA_OTA_FACADE_VISIBILITY_EXACT_PASS ",count," ",samples.size())
 	if "--benchmark" in OS.get_cmdline_user_args():
 		for mode in ["visibility","capture"]:
