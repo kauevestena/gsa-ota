@@ -537,6 +537,7 @@ run hist-01-support.log "$godot" --headless --fixed-fps 60 --path "$root/game" -
 grep -Fxq GSA_OTA_HIST01_REAL_SUPPORT_GEOMETRY_PASS "$evidence/hist-01-support.log"
 run hist-01-live-retake.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/hist_01_live_retake_smoke.gd
 grep -Fxq 'GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS 256' "$evidence/hist-01-live-retake.log"
+grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6' "$evidence/hist-01-live-retake.log"
 grep -Fxq GSA_OTA_HIST01_REVIEW_CALIBRATION_PASS "$evidence/hist-01-support.log"
 run hist-01-photo-band-reference.log "$godot" --headless --path "$root/game" --script res://tests/hist_01_photo_band_reference.gd
 grep -Fxq 'GSA_OTA_SCOUT_BAND_REFERENCE_PASS 12000' "$evidence/hist-01-photo-band-reference.log"
@@ -911,6 +912,12 @@ run field-sleeve-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_SCOPE_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_FRAMING_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_AUDIO_DRAIN_PASS 0' "$evidence/field-sleeve-scope.log"
+run field-shoulder-join-scope.log timeout -k 5s 80s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/field_shoulder_join_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_SCOPE_PASS 2' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_FRAMING_PASS 2' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_AUDIO_DRAIN_PASS 0' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_NORMAL_EXIT_PASS' "$evidence/field-shoulder-join-scope.log"
+
 grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
@@ -1710,6 +1717,12 @@ grep -Fxq GSA_OTA_SURVEY_PRESSED_HUB_PASS "$evidence/survey-road-wheels.log"
 grep -Fxq 'GSA_OTA_FRONT_WHEEL_STEER_PASS' "$evidence/survey-road-wheels.log"
 run stationary-driver-pose.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/stationary_driver_pose_smoke.gd
 grep -Fxq 'GSA_OTA_STATIONARY_DRIVER_POSE_EXACT_PASS 3600' "$evidence/stationary-driver-pose.log"
+run seated-euler-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/seated_euler_exact_smoke.gd
+grep -Fxq 'GSA_OTA_SEATED_EULER_EXACT_PASS 3600' "$evidence/seated-euler-exact.log"
+grep -Fxq 'GSA_OTA_SEATED_EULER_NORMAL_EXIT_PASS' "$evidence/seated-euler-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/seated-euler-exact.log"; then
+  exit 1
+fi
 run exit-motion.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/exit_motion_smoke.gd
 grep -Fxq 'GSA_OTA_CONTINUOUS_EXIT_PASS' "$evidence/exit-motion.log"
 grep -Fxq 'GSA_OTA_EXIT_BOTH_DOORS_BLOCKED_PASS' "$evidence/exit-motion.log"
