@@ -21,7 +21,8 @@ func _run() -> void:
 	current_scene.get_node("Center/Content/Street").pressed.emit()
 	await scene_changed
 	var car := current_scene.get_node("SurveyCar") as SurveyCar
-	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car) or not _verify_glass_gradient(car)):
+	if not _stock_control and (not _verify_mesh(car) or not _verify_bonnet(car) or \
+			not _verify_glass_gradient(car) or not _verify_dash_finish(car)):
 		return
 	_key(KEY_E, true)
 	await _wait(2)
@@ -45,13 +46,53 @@ func _run() -> void:
 	quit()
 
 
+func _verify_dash_finish(car: SurveyCar) -> bool:
+	var body := car.get_node_or_null("SurveyBodyShell") as MeshInstance3D
+	if body == null or body.mesh == null or body.mesh.get_surface_count() != 1:
+		return _fail("The cabin finish must stay on the original opaque shell")
+	var arrays := body.mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var norm: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tones: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var sizes := SurveyCar.DASH_SIZE * 0.5
+	var low := SurveyCar.DASH_CENTER - sizes
+	var high := SurveyCar.DASH_CENTER + sizes
+	var faces := Vector3i.ZERO
+	for i in points.size():
+		var at := points[i]
+		if not is_equal_approx(absf(at.x), sizes.x):
+			continue
+		var inward := is_equal_approx(at.z, high.z)
+		var windshield := is_equal_approx(at.z, low.z)
+		var cap := is_equal_approx(at.y, high.y)
+		var foot := is_equal_approx(at.y, low.y)
+		var shade := tones[i].to_html(false)
+		if norm[i].z > 0.995 and inward and (cap or foot):
+			if shade != ("4b4f43" if cap else "716f5e"):
+				return _fail("Dashboard fascia lost the muted lower insert")
+			faces.x += 1
+		elif norm[i].y > 0.995 and cap and (inward or windshield):
+			if shade != ("51584d" if inward else "34423d"):
+				return _fail("Dashboard crash pad lost its original broad slope of tone")
+			faces.y += 1
+		elif norm[i].z < -0.995 and windshield and at.y >= low.y - 0.00001 and at.y <= high.y + 0.00001:
+			if shade != "333a36":
+				return _fail("Interior paint spilled onto the retained windshield-side dash caster")
+			faces.z += 1
+	var split := RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	if faces != Vector3i(4, 4, 6 if split else 4):
+		return _fail("The original cabin and windshield-side dash faces were changed")
+	print("GSA_OTA_SURVEY_DASH_FINISH_PASS")
+	return true
+
+
 func _verify_glass_gradient(car: SurveyCar) -> bool:
 	var shared: StandardMaterial3D
 	var floor_alpha := INF
 	var crown_alpha := 0.0
 	for i in 8:
 		var pane := car.find_child("CabinPane%d" % i, true, false) as MeshInstance3D
-		if pane == null or pane.mesh.get_surface_count() != 1 or pane.mesh.get_faces().size() != 6:
+		if pane == null or pane.mesh.get_surface_count() != 1 or pane.mesh.get_faces().size() != (54 if i == 2 else 6):
 			return _fail("Survey glazing added a surface or lost its articulated pane")
 		var glass := pane.material_override as StandardMaterial3D
 		if glass == null or (shared != null and glass != shared) or not glass.vertex_color_use_as_albedo or \
@@ -77,7 +118,7 @@ func _verify_glass_gradient(car: SurveyCar) -> bool:
 			return _fail("The brighter roof tint must leave the lower cabin and driver readable")
 		floor_alpha = minf(floor_alpha, low)
 		crown_alpha = maxf(crown_alpha, high)
-	print("Survey glass gradient: eight two-triangle panes; %.3f lower / %.3f upper opacity." %
+	print("Survey glass gradient: eight single-surface panes; %.3f lower / %.3f upper opacity." %
 		[floor_alpha, crown_alpha])
 	print("GSA_OTA_SURVEY_GLASS_GRADIENT_PASS")
 	return true
@@ -97,11 +138,37 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	var triangles := trim.mesh.get_faces().size() / 3
 	if triangles > 48:
 		return _fail("Front styling exceeded the stock four-box triangle budget")
+	if triangles != 46 or not _verify_grille_rails(trim.mesh):
+		return _fail("Two folded grille rails must sit in the original opaque nose")
 	var colliders := car.find_children("*", "CollisionShape3D", false, false)
 	if colliders.size() != 1 or not (colliders[0].shape as BoxShape3D).size.is_equal_approx(Vector3(1.73, 1.24, 3.82)) or \
 			not colliders[0].transform.is_equal_approx(Transform3D.IDENTITY):
 		return _fail("Vehicle physics envelope was changed by art")
 	print("Survey front: %d/48 triangles; single surface, stock collider." % triangles)
+	return true
+
+
+func _verify_grille_rails(surface: Mesh) -> bool:
+	var faces := surface.get_faces()
+	var rail_faces := [0, 0]
+	var outermost := [INF, INF]
+	for i in range(0, faces.size(), 3):
+		for rail in 2:
+			var bottom := 0.038 if rail == 0 else 0.093
+			var top := 0.067 if rail == 0 else 0.122
+			var in_rail := true
+			for j in 3:
+				var v := faces[i + j]
+				in_rail = in_rail and absf(absf(v.x) - 0.361) < 0.00001 and \
+					v.y >= bottom - 0.00001 and v.y <= top + 0.00001
+			if in_rail:
+				rail_faces[rail] += 1
+				for j in 3:
+					outermost[rail] = minf(outermost[rail], faces[i + j].z)
+	if rail_faces != [4, 4] or absf(outermost[0] + 1.933) > 0.00001 or \
+			absf(outermost[1] + 1.917) > 0.00001:
+		return false
+	print("GSA_OTA_SURVEY_GRILLE_RAILS_PASS")
 	return true
 
 

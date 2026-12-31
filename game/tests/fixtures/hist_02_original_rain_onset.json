@@ -1,0 +1,127 @@
+{
+  "contract": "hist-02-original-rain-onset",
+  "unit": "elapsed game-calendar seconds",
+  "cases": [
+    {
+      "id": "one_second_before_with_twenty_four_exposures",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 89999,
+      "exposure_count": 24,
+      "starts_rain": false
+    },
+    {
+      "id": "onset_at_01_00_without_exposures",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90000,
+      "exposure_count": 0,
+      "starts_rain": true
+    },
+    {
+      "id": "onset_at_01_00_with_twenty_four_exposures",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90000,
+      "exposure_count": 24,
+      "starts_rain": true
+    },
+    {
+      "id": "after_onset_before_expiry",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90100,
+      "exposure_count": 5,
+      "starts_rain": true
+    },
+    {
+      "id": "at_expiry_if_still_active",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 93600,
+      "exposure_count": 0,
+      "starts_rain": true
+    },
+    {
+      "id": "after_expiry",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 93601,
+      "exposure_count": 0,
+      "starts_rain": false
+    },
+    {
+      "id": "settled_job",
+      "mission": "HIST-02",
+      "active": false,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90000,
+      "exposure_count": 24,
+      "starts_rain": false
+    },
+    {
+      "id": "different_mission",
+      "mission": "HIST-01",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90000,
+      "exposure_count": 0,
+      "starts_rain": false
+    },
+    {
+      "id": "already_raining",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": true,
+      "accepted_game_seconds": 79200,
+      "expiry_game_seconds": 93600,
+      "current_game_seconds": 90000,
+      "exposure_count": 0,
+      "starts_rain": false
+    },
+    {
+      "id": "accepted_at_01_00_on_next_day",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 90000,
+      "expiry_game_seconds": 104400,
+      "current_game_seconds": 90000,
+      "exposure_count": 0,
+      "starts_rain": false
+    },
+    {
+      "id": "onset_at_04_00_on_next_day",
+      "mission": "HIST-02",
+      "active": true,
+      "already_raining": false,
+      "accepted_game_seconds": 90000,
+      "expiry_game_seconds": 104400,
+      "current_game_seconds": 100800,
+      "exposure_count": 0,
+      "starts_rain": true
+    }
+  ]
+}

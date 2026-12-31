@@ -1,0 +1,312 @@
+{
+  "version": "0.1.0",
+  "scope": "original_score_and_idle_state_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "path": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs",
+    "blob": "5541f92d766a5f6a7485dcb22b16a40527af2a10",
+    "method": "TerritoryAttentionTracker.Step"
+  },
+  "zones": [
+    "zone_old_center_ring",
+    "zone_old_center_marco"
+  ],
+  "rates": {
+    "active_points_per_second": 1,
+    "decay_points_per_second": 2,
+    "idle_threshold_seconds": 10,
+    "minimum_score": 0,
+    "maximum_score": 100
+  },
+  "steps": [
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 20,
+      "expected": {
+        "scores": [
+          20,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 9.75,
+      "expected": {
+        "scores": [
+          20,
+          0
+        ],
+        "idle_s": [
+          9.75,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 0.25,
+      "expected": {
+        "scores": [
+          19.5,
+          0
+        ],
+        "idle_s": [
+          10,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 1,
+      "expected": {
+        "scores": [
+          17.5,
+          0
+        ],
+        "idle_s": [
+          11,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 0.5,
+      "suppressed": false,
+      "dt_s": 4,
+      "expected": {
+        "scores": [
+          19.5,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 3,
+      "expected": {
+        "scores": [
+          19.5,
+          0
+        ],
+        "idle_s": [
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": true,
+      "dt_s": 2,
+      "expected": {
+        "scores": [
+          15.5,
+          0
+        ],
+        "idle_s": [
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 7,
+      "expected": {
+        "scores": [
+          1.5,
+          0
+        ],
+        "idle_s": [
+          10,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 20,
+      "expected": {
+        "scores": [
+          21.5,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_marco",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 5,
+      "expected": {
+        "scores": [
+          11.5,
+          5
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 1,
+      "expected": {
+        "scores": [
+          11.5,
+          3
+        ],
+        "idle_s": [
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "zone": null,
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 2,
+      "expected": {
+        "scores": [
+          7.5,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 200,
+      "expected": {
+        "scores": [
+          100,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 1,
+      "suppressed": true,
+      "dt_s": 1,
+      "expected": {
+        "scores": [
+          98,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 0.25,
+      "suppressed": false,
+      "dt_s": 8,
+      "expected": {
+        "scores": [
+          100,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": "zone_old_center_ring",
+      "active_capture": true,
+      "gain_multiplier": 0,
+      "suppressed": false,
+      "dt_s": 1,
+      "expected": {
+        "scores": [
+          100,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "zone": null,
+      "active_capture": false,
+      "gain_multiplier": 1,
+      "suppressed": false,
+      "dt_s": 60,
+      "expected": {
+        "scores": [
+          0,
+          0
+        ],
+        "idle_s": [
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

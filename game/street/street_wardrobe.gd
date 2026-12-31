@@ -3,6 +3,17 @@ extends RefCounted
 ## back is x=24, front x=72. Details are cloth colour, not decal meshes.
 
 const LOOKS := ["work jacket", "crossbody commuter", "dock worker", "track jacket", "quilted vest"]
+# Keep stock Street loading on the exact baked textures. Only the
+# editor generators, alternate palettes, or a missing bank need the painter.
+const PAINTER_PATH := "res://street/street_wardrobe_painter.gd"
+static var _painter: Script
+
+static func _procedural_painter() -> Script:
+	if _painter == null:
+		_painter = load(PAINTER_PATH)
+	return _painter
+
+
 # In texture pixels, ordered bottom-to-top, with the first at seam center.
 const QUILT_BAFFLES := [72.0, 58.0, 44.0, 30.0, 17.0]
 # Field vest pocket outlines in the same wrapped 96 px atlas used by
@@ -14,61 +25,32 @@ const FIELD_POCKETS := [Vector4(64, 6, 35, 52.156197), Vector4(80, 7, 35, 52.156
 
 const TROUSER_LOOKS := ["worn denim", "pressed slacks", "dock canvas", "track stripes", "chino seams"]
 static var _trouser_patterns: Dictionary = {}
+# Each entry is one immutable 96×96 diffuse texture, including mipmaps.
+# A fixed limit also bounds retention during alternate palette auditions.
+const TORSO_CACHE_LIMIT := 8
+static var _torso_patterns: Array[Dictionary] = []
+const TORSO_BANK_PATH := "res://street/torso_atlases.zst"
+const TORSO_BANK_RAW_SIZE := 221480
+const TORSO_BANK_PACKED_SIZE := 72778
+const TORSO_BANK_SHA256 := "81744d87112aac5900f4e32c164856146f1029e743b45c36030126edbdeb1e69"
+const TORSO_ATLAS_BYTES := 36858 # 96×96 RGB8 and all six smaller mip levels.
+static var _torso_bank_checked := false
+static var _torso_bank: Dictionary = {}
 
 
 # The seam wraps at x=0/64; x=16 is the back of each leg and x=48 the
 # front. Each thigh mirrors its UVs so the same map fits both sides.
-static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
+static func trouser_texture(base: Color, look: int, surveyor: bool,
+		short_skin := Color.TRANSPARENT) -> ImageTexture:
 	var key := "%s:%d:%s" % [base.to_html(false), look, surveyor]
+	var shorts := not surveyor and look == 3 and short_skin.a > 0.0
+	if shorts:
+		key += ":shorts:" + short_skin.to_html(false)
 	if _trouser_patterns.has(key):
 		return _trouser_patterns[key]
-	var img := Image.create(64, 80, false, Image.FORMAT_RGB8)
-	var shade := base.darkened(0.32)
-	var crease := base.lightened(0.13)
-	for y in 80:
-		for x in 64:
-			var grain := (float((x * 17 + y * 23 + x * y * 3) % 17) - 8.0) / 420.0
-			var knee := maxf(0.0, 1.0 - absf(float(y) - 42.0) / 15.0)
-			var front := maxf(0.0, 1.0 - absf(float(x) - 48.0) / 17.0)
-			var fade := knee * front * (0.14 if look == 0 and not surveyor else 0.07)
-			var cloth := base.lightened(fade + maxf(grain, 0.0)).darkened(maxf(-grain, 0.0))
-			if surveyor and y >= 43 and y < 74:
-				cloth = _field_cloth_fold(cloth, x, y)
-			img.set_pixel(x, y, cloth)
-	_block(img, 0, 74, 64, 1, shade)
-	_block(img, 0, 75, 64, 2, crease)
-	_block(img, 31, 13, 2, 63, shade)
-	_block(img, 0, 15, 1, 60, shade)
-	_block(img, 63, 15, 1, 60, shade)
-	for y in range(18, 75, 4):
-		_block(img, 2, y, 1, 2, crease)
-	if surveyor:
-		# A utility pocket straddles the outside seam, below the jacket.
-		for x in [0, 58]:
-			_block(img, x, 22, 6, 18, base.darkened(0.20))
-			_block(img, x, 22, 6, 3, base.lightened(0.25))
-			_block(img, x, 38, 6, 2, shade)
-		_block(img, 0, 34, 3, 2, shade)
-		_block(img, 61, 34, 3, 2, shade)
-	else:
-		match look:
-			0:
-				_pocket(img, 9, 10, 14, 15, shade, crease)
-				_block(img, 13, 21, 7, 1, crease)
-			1:
-				_block(img, 47, 18, 1, 54, crease)
-				_block(img, 48, 20, 1, 52, shade)
-			2:
-				_pocket(img, 49, 25, 11, 15, shade, base.lightened(0.21))
-				_block(img, 42, 46, 13, 2, base.darkened(0.17))
-			3:
-				for x in [0, 61]:
-					_block(img, x, 15, 3, 59, base.lerp(Color("#a2a79a"), 0.69))
-			4:
-				for n in 7:
-					_block(img, 43 + n, 10 + n, 2, 1, shade)
-				_block(img, 12, 13, 13, 2, crease)
-	img.generate_mipmaps()
+	var img := _take_walkwear(["trousers", base, look, surveyor, short_skin])
+	if img == null:
+		img = _paint_trousers(base, look, surveyor, short_skin)
 	var cloth := ImageTexture.create_from_image(img)
 	# The playable cast is fixed. Bound the cache for diagnostic alternate palettes.
 	if _trouser_patterns.size() >= 24:
@@ -77,51 +59,94 @@ static func trouser_texture(base: Color, look: int, surveyor: bool) -> ImageText
 	return cloth
 
 
-static func _field_cloth_fold(cloth: Color, x: int, y: int) -> Color:
-	# Wide, feathered cloth breaks survive the street camera. Keep the
-	# rolled cuffs, outseams and raised cargo pockets in their own ink.
-	var rear := x < 32
-	var cross := float(x - (16 if rear else 48))
-	var panel := 1.0 - smoothstep(6.0, 13.0, absf(cross))
-	var fold := 50.5 + cross * (0.25 if rear else -0.24)
-	var trough := (1.0 - smoothstep(0.8, 3.7, absf(float(y) - fold))) * panel
-	var lip := (1.0 - smoothstep(0.7, 4.0, absf(float(y) - fold + 4.0))) * panel
-	var shin := smoothstep(54.0, 62.0, y) * (1.0 - smoothstep(66.0, 73.0, y)) * panel
-	var worn := cloth.lightened((0.105 if rear else 0.085) * lip + 0.075 * shin)
-	return worn.darkened((0.23 if rear else 0.18) * trough)
+static func _paint_trousers(base: Color, look: int, surveyor: bool, short_skin: Color) -> Image:
+	return _procedural_painter()._paint_trousers(base, look, surveyor, short_skin)
+
+
+# Cut the stripe cleanly at the warm-weather nylon hem and keep the
+# calves and ribbed socks on the existing 64×80 leg atlas and sole rig.
+# Same immutable authored swatches on repeated Street entry. Materials
+# themselves remain per actor; exact Color keys do not quantize palette tests.
+const SLEEVE_CACHE_LIMIT := 4
+static var _track_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _dock_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _coat_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _field_sleeves: Dictionary[Color, ImageTexture] = {}
+static var _quilt_sleeves: Dictionary[Color, ImageTexture] = {}
+
+
+static func _remember_sleeve(cache: Dictionary[Color, ImageTexture],
+		base: Color, image: Image) -> ImageTexture:
+	var texture := ImageTexture.create_from_image(image)
+	if cache.size() >= SLEEVE_CACHE_LIMIT:
+		cache.erase(cache.keys()[0])
+	cache[base] = texture
+	return texture
 
 
 static func track_sleeve_texture(base: Color) -> ImageTexture:
-	# One low-resolution swatch for both sleeves. U=0 wraps around the
-	# outside seam, leaving one muted piping strip visible front or back.
-	var img := Image.create_empty(64, 96, false, Image.FORMAT_RGB8)
-	var piping := base.lerp(Color("#b8bea4"), 0.83)
-	for y in 96:
-		for x in 64:
-			var edge := mini(x, 63 - x)
-			var grain := (float((x * 13 + y * 17 + x * y * 3) % 13) - 6.0) / 520.0
-			var tone := base.lightened(0.032 * sin(PI * y / 96.0) + maxf(0.0, grain)).darkened(maxf(0.0, -grain))
-			if y >= 90:
-				tone = base.darkened(0.18 if y % 2 == 0 else 0.12)
-			elif edge >= 3 and edge <= 6:
-				var taper := smoothstep(7.0, 16.0, y) * (1.0 - smoothstep(87.0, 90.0, y))
-				tone = tone.lerp(piping.darkened(0.13 if edge == 3 or edge == 6 else 0.0), taper)
-			img.set_pixel(x, y, tone)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	if _track_sleeves.has(base):
+		return _track_sleeves[base]
+	var img := _take_walkwear(["track", base])
+	if img == null:
+		img = _paint_track_sleeve(base)
+	return _remember_sleeve(_track_sleeves, base, img)
+
+
+static func _paint_track_sleeve(base: Color) -> Image:
+	return _procedural_painter()._paint_track_sleeve(base)
 
 
 static func dock_sleeve_texture(base: Color) -> ImageTexture:
-	var ink := _dock_yoke_tone(base)
-	var img := Image.create_empty(48, 48, false, Image.FORMAT_RGB8)
-	for y in 48:
-		for x in 48:
-			var thread := float((x * 29 + y * 11 + x * y) % 17 - 8) / 520.0
-			var faded := 0.06 * smoothstep(9.0, 33.0, y)
-			var shade := 0.13 if y >= 43 else 0.0
-			img.set_pixel(x, y, ink.lightened(faded + maxf(thread, 0.0)).darkened(shade + maxf(-thread, 0.0)))
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	if _dock_sleeves.has(base):
+		return _dock_sleeves[base]
+	var img := _take_walkwear(["dock", base])
+	if img == null:
+		img = _paint_dock_sleeve(base)
+	return _remember_sleeve(_dock_sleeves, base, img)
+
+
+static func _paint_dock_sleeve(base: Color) -> Image:
+	return _procedural_painter()._paint_dock_sleeve(base)
+
+
+static func coat_sleeve_texture(base: Color) -> ImageTexture:
+	if _coat_sleeves.has(base):
+		return _coat_sleeves[base]
+	var img := _take_walkwear(["coat", base])
+	if img == null:
+		img = _paint_coat_sleeve(base)
+	return _remember_sleeve(_coat_sleeves, base, img)
+
+
+static func field_sleeve_texture(base: Color) -> ImageTexture:
+	if _field_sleeves.has(base):
+		return _field_sleeves[base]
+	var img := _take_walkwear(["field", base])
+	if img == null:
+		img = _paint_field_sleeve(base)
+	return _remember_sleeve(_field_sleeves, base, img)
+
+
+static func _paint_field_sleeve(base: Color) -> Image:
+	return _procedural_painter()._paint_field_sleeve(base)
+
+
+static func quilt_sleeve_texture(base: Color) -> ImageTexture:
+	if _quilt_sleeves.has(base):
+		return _quilt_sleeves[base]
+	var img := _take_walkwear(["quilt", base])
+	if img == null:
+		img = _paint_quilt_sleeve(base)
+	return _remember_sleeve(_quilt_sleeves, base, img)
+
+
+static func _paint_quilt_sleeve(base: Color) -> Image:
+	return _procedural_painter()._paint_quilt_sleeve(base)
+
+
+static func _paint_coat_sleeve(base: Color) -> Image:
+	return _procedural_painter()._paint_coat_sleeve(base)
 
 
 static func _dock_yoke_tone(base: Color) -> Color:
@@ -136,275 +161,128 @@ static func cloth_tone(color: Color, look: int, surveyor: bool) -> Color:
 	if look == 3:
 		return color.lerp(Color("#204846"), 0.65)
 	if look == 4:
-		return color.darkened(0.13)
+		# Slate knit distinguishes the rolled sleeves from bare skin while
+		# keeping the tobacco canvas and sand trousers visually separate.
+		return color.lerp(Color("#667780"), 0.79)
 	return color
 
 
 static func texture(base: Color, look: int, surveyor: bool) -> ImageTexture:
-	var img := Image.create(96, 96, false, Image.FORMAT_RGB8)
-	img.fill(base)
-	for y in 96:
-		for x in 96:
-			var grain := (float((x * 29 + y * 37 + x * y * 7) % 19) - 9.0) / 350.0
-			var fade := 0.044 * sin(PI * y / 96.0)
-			img.set_pixel(x, y, base.lightened(fade + maxf(0.0, grain)).darkened(maxf(0.0, -grain)))
-	var shade := base.darkened(0.24)
-	var thread := base.lightened(0.16)
-	_block(img, 0, 88, 96, 2, shade)
-	_block(img, 0, 90, 96, 5, base.darkened(0.12))
-	match look:
-		0:
-			if surveyor:
-				_block(img, 71, 14, 2, 74, shade)
-				_pocket(img, 61, 42, 8, 15, shade, thread)
-				_pocket(img, 76, 42, 8, 15, shade, thread)
-			else:
-				_work_jacket(img, base, shade, thread)
-		1:
-			_commuter_shell(img, base)
-			# Keep the bag and its fabric shadow above the jacket finish.
-			for y in range(23, 85):
-				_block(img, 64 + floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
-				_block(img, 32 - floori((y - 23) * 0.26), y, 4, 1, Color("#463a31"))
-		2:
-			# The two slate raglan panels reach the sleeve-side seam.
-			# The clay chest and back stay distinct at walking-camera distance.
-			var yoke := _dock_yoke_tone(base)
-			for x in 96:
-				var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-				var seam := roundi(lerpf(47.0, 12.0, smoothstep(0.0, 18.0, side)))
-				for y in range(seam):
-					var weight := smoothstep(0.0, 2.0, float(seam - y))
-					var yarn := float((x * 17 + y * 31 + x * y) % 13) / 430.0
-					img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke.lightened(yarn), weight))
-				_block(img, x, seam, 1, 1, base.darkened(0.20))
-			_pocket(img, 77, 39, 8, 13, shade, thread)
-			var underlayer := base.lerp(Color("#c1b9a5"), 0.72)
-			for x in 96:
-				# Soft rise at each side seam, lower around the front and back.
-				var edge := 91 + roundi(2.0 * absf(sin(TAU * x / 96.0)))
-				_block(img, x, edge - 1, 1, 1, shade)
-				_block(img, x, edge, 1, 96 - edge, underlayer)
-		3:
-			_track_jacket(img, base)
-		4:
-			_bound_quilt(img, base)
-	if surveyor:
-		_field_canvas(img, base)
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	# Use the full color, not quantized HTML, so fractional palettes do
+	# not collide. The walker and seated driver can share the same vest.
+	for painted in _torso_patterns:
+		if painted.base == base and painted.look == look and painted.surveyor == surveyor:
+			return painted.texture
+	var img := _read_torso_template(base, look, surveyor)
+	if img == null:
+		img = _paint_torso(base, look, surveyor)
+	var painted := ImageTexture.create_from_image(img)
+	if _torso_patterns.size() >= TORSO_CACHE_LIMIT:
+		_torso_patterns.pop_front()
+	_torso_patterns.append({"base": base, "look": look, "surveyor": surveyor, "texture": painted})
+	return painted
 
 
-static func _bound_quilt(img: Image, shirt: Color) -> void:
-	# The armholes and neck expose the same knit as the sleeves. Keep the
-	# puffed bands and seams aligned with the existing skinned torso rings.
-	var vest := shirt.lerp(Color("#97705b"), 0.79)
-	var piping := vest.darkened(0.35)
-	for y in range(2, 89):
-		for x in 96:
-			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-			var armhole := 0.75 + 11.0 * (1.0 - smoothstep(7.0, 46.0, y))
-			var neck := 10.0 * (1.0 - smoothstep(4.0, 27.0, y))
-			var edge := minf(side - armhole, minf(float(y) - 3.0, 86.0 - y))
-			var front := x >= 48
-			var center := absf(x - (72.0 if front else 24.0))
-			var neck_depth := neck if front else neck * (1.0 - smoothstep(2.0, 13.0, y))
-			if neck_depth > 0.0:
-				edge = minf(edge, center - neck_depth)
-			if edge < -1.0:
-				continue
-			if edge < 1.0:
-				img.set_pixel(x, y, piping)
-				continue
-			var tone := vest
-			for seam: float in QUILT_BAFFLES:
-				if absf(seam - y) <= 1.0:
-					tone = vest.darkened(0.21)
-					break
-			for band in QUILT_BAFFLES.size() - 1:
-				var mid: float = (QUILT_BAFFLES[band] + QUILT_BAFFLES[band + 1]) * 0.5
-				if absf(y - mid) < 2.0:
-					tone = vest.lightened(0.105)
-					break
-			var grain := float((x * 13 + y * 17 + x * y) % 13 - 6) / 400.0
-			img.set_pixel(x, y, tone.lightened(maxf(grain, 0.0)).darkened(maxf(-grain, 0.0)))
-	# The front zip ends at the bound hem, leaving the knit visible below.
-	_block(img, 70, 24, 5, 61, piping)
-	_block(img, 72, 25, 1, 58, vest.lightened(0.18))
-	_block(img, 72, 23, 2, 4, Color("#ad9d80"))
+const WALKWEAR_PATH := "res://street/walkwear_swatches.zst"
+const WALKWEAR_LAYOUT := {"trousers": Vector3i(64, 80, 20475), "dock": Vector3i(48, 48, 9210), "track": Vector3i(64, 96, 24573), "coat": Vector3i(48, 48, 9210), "field": Vector3i(48, 48, 9210), "quilt": Vector3i(48, 48, 9210)}
+const WALKWEAR_RAW_SIZE := 185068
+const WALKWEAR_PACKED_SIZE := 44267
+const WALKWEAR_SHA256 := "41278f5f50421081df9b837e242e5cb284ea697e0554f347201f5f3787a3fe1e"
+static var _walkwear_checked := false
+static var _walkwear: Dictionary = {}
 
 
-static func _field_canvas(img: Image, shirt: Color) -> void:
-	# Read as two garments even when the torso is only a few dozen pixels
-	# tall. Paint the hem, side cutouts and open neck into the existing map.
-	# A dusty sand outer layer stays lighter than the sage work shirt
-	# in shade; the contrast is carried by the whole vest, not the tape.
-	var canvas := Color("#a89a71")
-	var binding := Color("#514e3d")
-	var tape := Color("#b9aa78")
-	var stitch := canvas.lightened(0.16)
-	for y in range(6, 91):
-		for x in 96:
-			var side := minf(float(posmod(x, 48)), float(posmod(-x, 48)))
-			var armhole := 2.0 + 9.0 * (1.0 - smoothstep(15.0, 44.0, y))
-			var neck := maxf(0.0, 11.0 * (1.0 - smoothstep(7.0, 35.0, y)))
-			var seam := side - armhole
-			if x >= 56 and x < 88 and y < 35:
-				seam = minf(seam, absf(x - 72.0) - neck)
-			# End higher over the sides, a little lower over the back.
-			var hem := 87.0 + 2.0 * smoothstep(6.0, 24.0, side)
-			seam = minf(seam, hem - y)
-			var fleck := (float((x * 11 + y * 7 + x * y) % 17) - 8.0) / 390.0
-			if seam < -1.0:
-				img.set_pixel(x, y, shirt.darkened(0.13).lightened(maxf(fleck, 0.0)))
-			elif seam < 1.0:
-				img.set_pixel(x, y, binding.lightened(0.05 * float((x + y) % 3)))
-			else:
-				var fade := 0.025 * sin(PI * y / 96.0)
-				var fold := 0.065 * (1.0 - smoothstep(4.0, 11.0, seam))
-				var hem_wear := smoothstep(59.0, 88.0, y) * 0.085
-				var cloth := canvas.lerp(Color("#78674f"), hem_wear)
-				img.set_pixel(x, y, cloth.lightened(fade + maxf(fleck, 0.0)).darkened(fold + maxf(-fleck, 0.0)))
-	# A narrow grey shoulder yoke and a warm binding arc give the crew
-	# vest a recognisable rear collar without a large painted rectangle.
-	for x in range(13, 36):
-		var span := absf(x - 24.0) / 11.0
-		var edge := 17 + roundi(5.0 * (1.0 - span * span))
-		for y in range(9, edge):
-			var grain := float((x * 23 + y * 41) % 11) / 450.0
-			img.set_pixel(x, y, img.get_pixel(x, y).lerp(Color("#71735b").lightened(grain),
-				minf(1.0 - span * 0.32, smoothstep(8.0, 12.0, y))))
-		_block(img, x, edge, 1, 2, binding.darkened(0.05))
-		_block(img, x, edge + 2, 1, 3, tape.darkened(span * 0.09))
-	# Two worn strips on the rear panel and a little front tape. Stop at
-	# the vest opening instead of projecting the paint into either sleeve.
-	for x in [15, 31]:
-		_block(img, x, 23, 2, 46, tape)
-	_block(img, 13, 64, 22, 3, tape)
-	for x in [60, 83]:
-		_block(img, x, 27, 2, 35, tape)
-	_block(img, 71, 35, 2, 50, binding)
-	_block(img, 72, 36, 1, 8, stitch)
-	for pocket: Vector4 in FIELD_POCKETS:
-		_pocket(img, roundi(pocket.x - pocket.y), roundi(pocket.z), roundi(2.0 * pocket.y),
-			roundi(pocket.w - pocket.z + 1.0), binding, stitch)
-	_block(img, 18, 27, 12, 4, Color("#b9b48f"))
-	_block(img, 75, 29, 6, 4, Color("#b9b48f"))
+static func _read_walkwear(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() != WALKWEAR_PACKED_SIZE:
+		return {}
+	var packed := f.get_buffer(WALKWEAR_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != WALKWEAR_SHA256:
+		return {}
+	var raw := packed.decompress(WALKWEAR_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != WALKWEAR_RAW_SIZE:
+		return {}
+	var data: Variant = bytes_to_var(raw) # Data only.
+	if not (data is Dictionary and data.size() == LOOKS.size() + 6):
+		return {}
+	var styles := {"trousers": 0, "dock": 0, "track": 0, "coat": 0, "field": 0, "quilt": 0}
+	for key in data:
+		if not (key is Array and key.size() >= 2 and key[0] is String and WALKWEAR_LAYOUT.has(key[0])
+				and key[1] is Color and data[key] is PackedByteArray):
+			return {}
+		if key[0] == "trousers":
+			if not (key.size() == 5 and key[2] is int and key[2] >= 0 and key[2] < LOOKS.size()
+					and key[3] is bool and key[4] is Color):
+				return {}
+		elif key.size() != 2:
+			return {}
+		var spec: Vector3i = WALKWEAR_LAYOUT[key[0]]
+		if data[key].size() != spec.z:
+			return {}
+		styles[key[0]] += 1
+	if styles != {"trousers": LOOKS.size() + 1, "dock": 1, "track": 1, "coat": 1, "field": 1, "quilt": 1}:
+		return {}
+	return data
 
 
-static func _pocket(img: Image, x: int, y: int, w: int, h: int, shade: Color, thread: Color) -> void:
-	_block(img, x, y, w, h, shade)
-	_block(img, x + 1, y + 2, w - 2, h - 3, shade.lightened(0.16))
-	_block(img, x, y, w, 2, thread)
+static func _take_walkwear(key: Array) -> Image:
+	if not _walkwear_checked:
+		_walkwear_checked = true
+		_walkwear = _read_walkwear(WALKWEAR_PATH)
+	if not _walkwear.has(key):
+		return null
+	var spec: Vector3i = WALKWEAR_LAYOUT[key[0]]
+	var pixels: PackedByteArray = _walkwear[key]
+	_walkwear.erase(key)
+	return Image.create_from_data(spec.x, spec.y, true, Image.FORMAT_RGB8, pixels)
 
 
-static func _track_jacket(img: Image, base: Color) -> void:
-	# Split the aged nylon into shoulder and chest panels. Both chevrons
-	# meet at shoulder height on the side seams to avoid a broken band.
-	# Large warm panel against deep petrol nylon reads even in street shade.
-	var yoke := base.lerp(Color("#b6a383"), 0.91)
-	var stripe := base.lerp(Color("#ded0ad"), 0.91)
-	var binding := base.darkened(0.42)
-	for x in 96:
-		var u := float(x % 48) / 24.0 - 1.0
-		var center_depth := 15.0 if x >= 48 else 10.0
-		var edge := 25 + roundi(center_depth * (1.0 - absf(u)))
-		for y in range(edge):
-			# Keep the texture grain, rather than filling the yoke with flat paint.
-			img.set_pixel(x, y, img.get_pixel(x, y).lerp(yoke, 0.82))
-		_block(img, x, edge, 1, 4, stripe)
-		_block(img, x, edge + 4, 1, 1, base.darkened(0.20))
-	_block(img, 70, 9, 4, 78, binding)
-	_block(img, 72, 13, 1, 73, stripe.darkened(0.12))
-	_block(img, 71, 15, 2, 5, Color("#aeaa97"))
-	for y in range(64, 77):
-		var slope := floori(float(y - 64) * 0.43)
-		_block(img, 62 - slope, y, 2, 1, binding)
-		_block(img, 80 + slope, y, 2, 1, binding)
-		_block(img, 64 - slope, y, 1, 1, base.lightened(0.18))
-		_block(img, 79 + slope, y, 1, 1, base.lightened(0.18))
+static func _read_torso_bank(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null or file.get_length() != TORSO_BANK_PACKED_SIZE:
+		return {}
+	var packed := file.get_buffer(TORSO_BANK_PACKED_SIZE)
+	var digest := HashingContext.new()
+	digest.start(HashingContext.HASH_SHA256)
+	digest.update(packed)
+	if digest.finish().hex_encode() != TORSO_BANK_SHA256:
+		return {}
+	var raw := packed.decompress(TORSO_BANK_RAW_SIZE, FileAccess.COMPRESSION_ZSTD)
+	if raw.size() != TORSO_BANK_RAW_SIZE:
+		return {}
+	var data: Variant = bytes_to_var(raw) # Data only.
+	if not (data is Dictionary and data.size() == LOOKS.size() + 1):
+		return {}
+	for key in data:
+		if not (key is Array and key.size() == 3 and key[0] is Color and key[1] is int and key[2] is bool
+				and key[1] >= 0 and key[1] < LOOKS.size() and (not key[2] or key[1] == 0)):
+			return {}
+		if not (data[key] is PackedByteArray and data[key].size() == TORSO_ATLAS_BYTES):
+			return {}
+	return data
 
 
-static func _commuter_shell(img: Image, base: Color) -> void:
-	# A half-zipped nylon shell, different from the open work jacket and
-	# track top. Its seams and pocket welts are painted on the same cloth.
-	var inside := Color("#969587")
-	var fold := base.lightened(0.18)
-	var trim := base.darkened(0.38)
-	var seam := base.darkened(0.18)
-	for y in range(2, 34):
-		var opening := maxi(1, roundi(9.0 * (1.0 - smoothstep(5.0, 35.0, float(y)))))
-		_block(img, 72 - opening, y, opening * 2, 1, inside.darkened(0.025 * float(y % 3)))
-		var facing := 4 if y < 16 else 2
-		_block(img, 72 - opening - facing, y, facing, 1, fold)
-		_block(img, 72 + opening, y, facing, 1, fold)
-	_block(img, 70, 32, 4, 57, trim)
-	_block(img, 72, 36, 1, 50, base.lightened(0.24))
-	_block(img, 71, 32, 2, 5, Color("#b6ad86"))
-	for y in range(58, 74):
-		var rise := floori(float(y - 58) * 0.32)
-		_block(img, 60 - rise, y, 2, 1, trim)
-		_block(img, 82 + rise, y, 2, 1, trim)
-		_block(img, 62 - rise, y, 1, 1, fold)
-		_block(img, 81 + rise, y, 1, 1, fold)
-	for x in range(5, 43):
-		var y := 24 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
-		_block(img, x, y, 1, 2, seam)
-		_block(img, x, y - 1, 1, 1, fold)
-
-	# Broad soft hood cloth under the neck; leave the lower yoke seam intact.
-	for y in range(3, 24):
-		var half := roundi(3.0 + 10.0 * sin(PI * float(y) / 25.0))
-		for x in range(24 - half, 25 + half):
-			var edge := absf(float(x - 24)) / maxf(1.0, float(half))
-			var rim := smoothstep(0.58, 0.91, edge)
-			var ridge := (1.0 - smoothstep(0.04, 0.36, edge)) * smoothstep(5.0, 12.0, y)
-			var washed := base.lerp(Color("#8aa0a8"), 0.74 * (1.0 - ridge))
-			var tone := washed.darkened(0.12 * rim + 0.25 * ridge)
-			img.set_pixel(x, y, tone)
+static func _read_torso_template(base: Color, look: int, surveyor: bool) -> Image:
+	if not _torso_bank_checked:
+		_torso_bank_checked = true
+		_torso_bank = _read_torso_bank(TORSO_BANK_PATH)
+	var key := [base, look, surveyor]
+	if not _torso_bank.has(key):
+		return null
+	var pixels: PackedByteArray = _torso_bank[key]
+	# The normal bounded texture cache owns the result after first use.
+	_torso_bank.erase(key)
+	return Image.create_from_data(96, 96, true, Image.FORMAT_RGB8, pixels)
 
 
-	# The dropped rain hem is bound with a wider strip of waxed cloth,
-	# fading around the sides rather than circling the front pockets.
-	for y in range(84, 96):
-		for x in range(3, 46):
-			var across := smoothstep(2.0, 12.0, float(x)) * (1.0 - smoothstep(35.0, 45.0, float(x)))
-			var depth := smoothstep(83.0, 91.0, float(y))
-			var old := img.get_pixel(x, y)
-			img.set_pixel(x, y, old.lerp(base.lerp(Color("#7f8a86"), 0.69), across * depth))
+static func _paint_torso(base: Color, look: int, surveyor: bool) -> Image:
+	return _procedural_painter()._paint_torso(base, look, surveyor)
 
 
-static func _work_jacket(img: Image, base: Color, shade: Color, thread: Color) -> void:
-	# Separate the old jacket from its faded undershirt with a wide collar
-	# opening that still reads when the whole resident is only 65 px tall.
-	var shirt := Color("#aaa89a")
-	var facing := base.darkened(0.35)
-	var collar := base.lerp(Color("#c1b48c"), 0.44)
-	for y in range(3, 52):
-		var opening := roundi(lerpf(10.0, 0.0, smoothstep(13.0, 51.0, y)))
-		if opening > 0:
-			_block(img, 72 - opening, y, opening * 2, 1, shirt.darkened(0.024 * float(y % 3)))
-		var fold := roundi(lerpf(6.0, 1.0, smoothstep(24.0, 43.0, y)))
-		if y >= 11:
-			_block(img, 72 - opening - fold, y, fold, 1, collar)
-			_block(img, 72 + opening, y, fold, 1, collar)
-			_block(img, 71 - opening, y, 1, 1, facing)
-			_block(img, 72 + opening, y, 1, 1, facing)
-	_block(img, 70, 51, 4, 37, facing)
-	for y in [56, 68, 80]:
-		_block(img, 71, y, 2, 2, base.lightened(0.31))
-	_pocket(img, 58, 45, 9, 13, shade, thread)
-	_pocket(img, 77, 45, 9, 13, shade, thread)
-	# The back is closed cloth, with a shallow shoulder yoke between seams.
-	for x in range(5, 43):
-		var y := 25 + roundi(4.0 * (1.0 - absf(float(x - 24)) / 19.0))
-		var strength := 0.19 * smoothstep(0.0, 6.0, float(mini(x - 5, 43 - x)))
-		for row in range(6, y - 1):
-			var grain := smoothstep(6.0, 15.0, float(row))
-			img.set_pixel(x, row, img.get_pixel(x, row).darkened(strength * grain))
-		_block(img, x, y - 1, 1, 1, thread)
-		_block(img, x, y, 1, 1, shade)
+# The original art diagnostic compares generated grain with the baked atlas.
+static func _torso_grain_image(base: Color) -> Image:
+	return _procedural_painter()._torso_grain_image(base)
 
-
-static func _block(img: Image, x: int, y: int, w: int, h: int, color: Color) -> void:
-	img.fill_rect(Rect2i(x, y, w, h), color)

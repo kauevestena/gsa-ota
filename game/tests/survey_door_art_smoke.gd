@@ -35,6 +35,20 @@ func _run() -> void:
 			return
 		if not await _board(index):
 			return
+		var street_id := current_scene.get_instance_id()
+		var playbacks: Array[WeakRef] = []
+		if DisplayServer.get_name() != "headless":
+			# Occupation is first observed on a physics tick. Let the
+			# engine, tires and scrub nodes start in the normal process
+			# callback before the test witnesses their retirement.
+			for attempt in 12:
+				await process_frame
+				playbacks = _active_playbacks(current_scene)
+				if playbacks.size() >= 3:
+					break
+			if playbacks.size() < 3:
+				_fail("Expected all three occupied vehicle audio playbacks")
+				return
 		_key(KEY_ESCAPE, true)
 		var returned := false
 		for tick in 30:
@@ -46,8 +60,55 @@ func _run() -> void:
 		if not returned:
 			_fail("Esc did not return from the occupied survey car to the title")
 			return
+		_car = null
+		if not await _retire_street(street_id, playbacks):
+			return
+	print("GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2")
 	print("GSA_OTA_SURVEY_DOOR_OUTER_SKIN_BASELINE_CAPTURED" if _baseline else "GSA_OTA_SURVEY_DOOR_OUTER_SKIN_PASS")
-	quit()
+	quit.call_deferred()
+
+
+func _active_playbacks(street: Node) -> Array[WeakRef]:
+	var result: Array[WeakRef] = []
+	var players := street.find_children("*", "AudioStreamPlayer", true, false)
+	players.append_array(street.find_children("*", "AudioStreamPlayer3D", true, false))
+	for player in players:
+		if player.playing:
+			var playback: AudioStreamPlayback = player.get_stream_playback()
+			if playback != null:
+				result.append(weakref(playback))
+	return result
+
+
+func _remaining_playbacks(playbacks: Array[WeakRef]) -> int:
+	var count := 0
+	for playback in playbacks:
+		if playback.get_ref() != null:
+			count += 1
+	return count
+
+
+func _retire_street(street_id: int, playbacks: Array[WeakRef]) -> bool:
+	# The normal title transition must free the scene before the next
+	# route. Let the actual mixer release playback refs; never bypass its
+	# teardown or weaken the workflow's leak/error guard.
+	for i in 4:
+		await process_frame
+	if is_instance_id_valid(street_id):
+		return _fail("The boarded Street did not retire")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		var quiet_until := Time.get_ticks_msec() + 300
+		while Time.get_ticks_msec() < quiet_until:
+			await process_frame
+	var deadline := Time.get_ticks_msec() + 2000
+	while _remaining_playbacks(playbacks) > 0 and Time.get_ticks_msec() < deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if _remaining_playbacks(playbacks) != 0:
+		return _fail("Street audio playback survived title transition")
+	print("Door route retired %d audio playbacks" % playbacks.size())
+	return true
 
 
 func _verify_skin(index: int) -> bool:
@@ -61,6 +122,24 @@ func _verify_skin(index: int) -> bool:
 			finish.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 		return _fail("The outer door must use a single opaque material")
 	var points: PackedVector3Array = skin.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var buffers := skin.mesh.surface_get_arrays(0)
+	var indices: PackedInt32Array = buffers[Mesh.ARRAY_INDEX]
+	var colors: PackedColorArray = buffers[Mesh.ARRAY_COLOR]
+	var inner_low := 0
+	var inner_high := 0
+	for at in indices:
+		var point := _car.to_local(skin.to_global(points[at]))
+		var shade := colors[at].to_html(false)
+		if shade not in ["3c4039", "716b59"]:
+			continue
+		var width := lerpf(BELT.y, TOP.y, inverse_lerp(BELT.x, TOP.x, point.y)) if point.y > BELT.x else \
+			lerpf(0.808, BELT.y, inverse_lerp(-0.2008, BELT.x, point.y))
+		if side * point.x > width - 0.025:
+			return _fail("Color from the inside door card reached the exterior skin")
+		inner_low += int(shade == "3c4039")
+		inner_high += int(shade == "716b59")
+	if inner_low != 6 or inner_high != 6:
+		return _fail("Both two-triangle interior card panels must retain their dedicated colors")
 	var deepest := 0.0
 	var relief := 0.0
 	var edge_hits := 0
@@ -92,6 +171,7 @@ func _verify_skin(index: int) -> bool:
 		return _fail("Door art changed the vehicle collider")
 	if deepest < 0.016 or relief < 0.008 or edge_hits < 20:
 		return _fail("Door skin lacks stamped relief or continuous original edges")
+	print("GSA_OTA_SURVEY_DOOR_INTERIOR_PASS %d" % index)
 	print("Front door %d: %.0f/160 batched triangles, %.1f mm inset, %.1f mm molding, %d fixed edge samples." %
 		[index, skin.mesh.get_faces().size() / 3, deepest * 1000.0, relief * 1000.0, edge_hits])
 	return true

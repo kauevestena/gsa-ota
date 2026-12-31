@@ -28,16 +28,18 @@ func _run() -> void:
 				quit(1)
 				return
 			worst = maxf(worst, drift)
-	for keys: Array in [[KEY_W], [KEY_D], [KEY_S]]:
-		if not await _restart(walker, keys):
-			quit(1)
-			return
+	for release_ticks: int in [3, 6, 10, 14]:
+		for keys: Array in [[KEY_W], [KEY_D], [KEY_S]]:
+			if not await _restart(walker, keys, release_ticks):
+				quit(1)
+				return
 	print("Worst grounded shoe drift: %.2f mm/tick." % (worst * 1000.0))
 	if worst > 0.008:
 		push_error("Jog release drags a grounded shoe rather than stepping to rest")
 		quit(1)
 		return
 	print("GSA_OTA_PLANTED_JOG_STOP_PASS")
+	print("GSA_OTA_JOG_BRAKE_POSE_PASS")
 	quit()
 
 
@@ -64,12 +66,14 @@ func _stop(walker: Walker, camera: Camera3D, keys: Array, run_ticks: int) -> flo
 	var slide := 0.0
 	var lift := 0.0
 	var head_step := 0.0
+	var peak_load := 0.0
 	for tick in STOP_SAMPLES:
 		await physics_frame
 		var current := _soles(walker)
 		var floor_y := walker.global_position.y + walker._avatar.position.y
 		var head := walker._avatar._head_pivot.global_position
 		head_step = maxf(head_step, head.distance_to(previous_head))
+		peak_load = maxf(peak_load, walker._display_stop_load)
 		for side in 2:
 			lift = maxf(lift, current[side].y - floor_y)
 			if maxf(current[side].y, previous[side].y) <= floor_y + SOLE_TOLERANCE:
@@ -92,26 +96,41 @@ func _stop(walker: Walker, camera: Camera3D, keys: Array, run_ticks: int) -> flo
 		previous_head = head
 	print("%s / %d ticks: %.2f mm grounded drift, %.2f mm lift, %.2f mm head step" %
 		[str(keys), run_ticks, slide * 1000.0, lift * 1000.0, head_step * 1000.0])
+	if peak_load < 0.80 or walker._display_stop_load != 0.0:
+		push_error("The braking pose must read on the first step and release by idle")
+		return -1.0
 	if lift < 0.045 or head_step > 0.075:
 		push_error("Stop lost the visible recovery step or popped the upper body")
 		return -1.0
 	return slide
 
 
-func _restart(walker: Walker, keys: Array) -> bool:
+func _restart(walker: Walker, keys: Array, release_ticks: int) -> bool:
 	await _ready_to_run(walker)
 	_press([KEY_W], true)
 	for tick in 36:
 		await physics_frame
 	_press([KEY_W], false)
-	for tick in 6:
+	for tick in release_ticks:
 		await physics_frame
 	_press(keys, true)
 	var previous := walker.global_position
+	var last_head := walker._avatar._head_pivot.global_position - previous
+	var head_step := 0.0
 	var intended := Vector3.FORWARD if keys[0] == KEY_W else (Vector3.RIGHT if keys[0] == KEY_D else Vector3.BACK)
 	for tick in 5:
 		await physics_frame
+		var new_head := walker._avatar._head_pivot.global_position - walker.global_position
+		head_step = maxf(head_step, new_head.distance_to(last_head))
+		last_head = new_head
 	_press(keys, false)
+	# The earliest fresh key can interrupt a lifted foot. Do not conflate
+	# capsule travel with the upper-body step, or relax the input checks.
+	var limit := 0.064 if release_ticks == 3 else 0.039
+	if head_step > limit:
+		push_error("Braking added a head snap at %d ticks toward %s: %.2f mm" %
+			[release_ticks, str(keys), head_step * 1000.0])
+		return false
 	var distance := (walker.global_position - previous).dot(intended)
 	print("Restart %s: %.3f m in five ticks" % [str(keys), distance])
 	if distance < 0.295 or distance > 0.377 or walker._stop_seconds >= 0.0:

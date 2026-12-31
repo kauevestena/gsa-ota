@@ -1,0 +1,12 @@
+{
+  "metric_rows": [
+    ["lidar_coverage", "serra", "failed", 0.87],
+    ["lidar_density_points_per_m2", "old_center", "passed", 21],
+    ["plane_to_plane_rmse_m", "waterfront", "failed", 0.071],
+    ["pavement_coverage", "waterfront", "passed", 0.95],
+    ["pavement_cross_slope_rmse", "port", "passed", 0.0048],
+    ["pavement_iri_rmse_m_per_km", "waterfront", "insufficient_data", null]
+  ],
+  "reasons": ["cq.failure.lidar_density", "cq.failure.lidar_coverage", "cq.failure.plane_rmse_exceeded", "cq.failure.pavement_iri_roughness", "city.finale.upload_required"],
+  "areas": ["old:c_7_0", "port:c_2_1", "plane:port_02", "plane:water_01", "water:station_08", "serra:c_18_1", "serra:station_11"]
+}

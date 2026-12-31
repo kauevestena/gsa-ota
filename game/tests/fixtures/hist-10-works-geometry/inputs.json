@@ -1,0 +1,32 @@
+{
+  "suite": "hist-10-works-geometry/0.1.0",
+  "area_id": "port_clandestine_perimeter",
+  "sides": [
+    {"id": "south", "start_enu_m": [500220, 7401360, 100], "end_enu_m": [500320, 7401360, 100]},
+    {"id": "east", "start_enu_m": [500320, 7401360, 100], "end_enu_m": [500320, 7401460, 100]},
+    {"id": "north", "start_enu_m": [500320, 7401460, 100], "end_enu_m": [500220, 7401460, 100]},
+    {"id": "west", "start_enu_m": [500220, 7401460, 100], "end_enu_m": [500220, 7401360, 100]}
+  ],
+  "stations_per_side": 10,
+  "station_up_offset_m": 0.28,
+  "upload_pads_enu_m": [[500327, 7401360, 100], [500213, 7401460, 100]],
+  "upload_radius_m": 5,
+  "driving_half_width_m": 3,
+  "driving_up_m": [98, 103],
+  "cases": [
+    {"id": "south-duplicate-corner-avoided", "point_enu_m": [500220, 7401360, 100]},
+    {"id": "south-midpoint-tie", "point_enu_m": [500225, 7401360, 100]},
+    {"id": "north-and-west-wrap-tie", "point_enu_m": [500220, 7401365, 100]},
+    {"id": "north-side-goes-west", "point_enu_m": [500290, 7401460, 100]},
+    {"id": "west-final-station", "point_enu_m": [500220, 7401370, 100]},
+    {"id": "southeast-pad-center", "point_enu_m": [500327, 7401360, 100]},
+    {"id": "northwest-pad-center", "point_enu_m": [500213, 7401460, 100]},
+    {"id": "pad-inclusive-three-four-five", "point_enu_m": [500330, 7401360, 104]},
+    {"id": "pad-outside-on-elevation", "point_enu_m": [500330, 7401360, 104.001]},
+    {"id": "inside-lane-boundary", "point_enu_m": [500255, 7401363, 103]},
+    {"id": "outside-lane-without-solver-tolerance", "point_enu_m": [500255, 7401363.05, 103.05]},
+    {"id": "inside-lane-with-solver-tolerance", "point_enu_m": [500255, 7401363.05, 103.05], "lane_tolerance_m": 0.1},
+    {"id": "middle-of-site-not-lane", "point_enu_m": [500270, 7401410, 100]},
+    {"id": "outside-extended-corner-box", "point_enu_m": [500322, 7401356, 100]}
+  ]
+}

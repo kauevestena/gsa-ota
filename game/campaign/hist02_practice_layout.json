@@ -1,0 +1,190 @@
+{
+  "source": {
+    "repository": "kauevestena/gsa",
+    "revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+    "region": "old_center",
+    "area": "commerce_street_drainage"
+  },
+  "units": "m",
+  "origin_enu_m": [
+    500020,
+    7400025,
+    100
+  ],
+  "area_enu_m": [
+    [
+      500010,
+      7400010
+    ],
+    [
+      500230,
+      7400010
+    ],
+    [
+      500230,
+      7400050
+    ],
+    [
+      500010,
+      7400050
+    ]
+  ],
+  "targets": [
+    {
+      "id": "manhole_01",
+      "position_enu_m": [
+        500020,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_02",
+      "position_enu_m": [
+        500035,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        15,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_03",
+      "position_enu_m": [
+        500050,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        30,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_04",
+      "position_enu_m": [
+        500065,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        45,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_05",
+      "position_enu_m": [
+        500080,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        60,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_06",
+      "position_enu_m": [
+        500095,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        75,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_07",
+      "position_enu_m": [
+        500110,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        90,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_08",
+      "position_enu_m": [
+        500125,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        105,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_09",
+      "position_enu_m": [
+        500140,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        120,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_10",
+      "position_enu_m": [
+        500155,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        135,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_11",
+      "position_enu_m": [
+        500170,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        150,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "manhole_12",
+      "position_enu_m": [
+        500185,
+        7400025,
+        100
+      ],
+      "position_local_enu_m": [
+        165,
+        0,
+        0
+      ]
+    }
+  ]
+}

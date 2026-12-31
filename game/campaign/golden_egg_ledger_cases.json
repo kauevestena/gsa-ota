@@ -1,0 +1,168 @@
+{
+  "schema_version": "0.1.0",
+  "scope": "original_prepared_golden_egg_ledger",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "rules": {
+    "slots_per_day": 5,
+    "reward_coords": 10,
+    "initial_balance_coords": 100
+  },
+  "cases": [
+    {
+      "id": "five-including-blocked",
+      "op": "list",
+      "day_index": 3,
+      "blocked_slots": [
+        2
+      ],
+      "expected": {
+        "active_ids": [
+          "egg_day_003_slot_00",
+          "egg_day_003_slot_01",
+          "egg_day_003_slot_02",
+          "egg_day_003_slot_03",
+          "egg_day_003_slot_04"
+        ],
+        "blocked_ids": [
+          "egg_day_003_slot_02"
+        ],
+        "balance_coords": 100
+      }
+    },
+    {
+      "id": "blocked-not-consumed",
+      "op": "collect",
+      "day_index": 3,
+      "slot": 2,
+      "temporarily_blocked": true,
+      "expected": {
+        "egg_id": "egg_day_003_slot_02",
+        "succeeded": false,
+        "already_claimed": false,
+        "reward_coords": 0,
+        "reason": "collectible.area_temporarily_blocked",
+        "balance_coords": 100
+      }
+    },
+    {
+      "id": "open-same-identity",
+      "op": "list",
+      "day_index": 3,
+      "blocked_slots": [],
+      "expected": {
+        "active_ids": [
+          "egg_day_003_slot_00",
+          "egg_day_003_slot_01",
+          "egg_day_003_slot_02",
+          "egg_day_003_slot_03",
+          "egg_day_003_slot_04"
+        ],
+        "blocked_ids": [],
+        "balance_coords": 100
+      }
+    },
+    {
+      "id": "first-open-pickup",
+      "op": "collect",
+      "day_index": 3,
+      "slot": 2,
+      "temporarily_blocked": false,
+      "expected": {
+        "egg_id": "egg_day_003_slot_02",
+        "succeeded": true,
+        "already_claimed": false,
+        "reward_coords": 10,
+        "reason": null,
+        "balance_coords": 110
+      }
+    },
+    {
+      "id": "restore-original-ledger-and-claims",
+      "op": "reload",
+      "expected": {
+        "claimed_ids": [
+          "egg_day_003_slot_02"
+        ],
+        "balance_coords": 110
+      }
+    },
+    {
+      "id": "restore-removes-claimed-id",
+      "op": "list",
+      "day_index": 3,
+      "blocked_slots": [],
+      "expected": {
+        "active_ids": [
+          "egg_day_003_slot_00",
+          "egg_day_003_slot_01",
+          "egg_day_003_slot_03",
+          "egg_day_003_slot_04"
+        ],
+        "blocked_ids": [],
+        "balance_coords": 110
+      }
+    },
+    {
+      "id": "restored-duplicate-is-no-pay",
+      "op": "collect",
+      "day_index": 3,
+      "slot": 2,
+      "temporarily_blocked": false,
+      "expected": {
+        "egg_id": "egg_day_003_slot_02",
+        "succeeded": true,
+        "already_claimed": true,
+        "reward_coords": 0,
+        "reason": "collectible.already_claimed",
+        "balance_coords": 110
+      }
+    },
+    {
+      "id": "next-campaign-day-new-ids",
+      "op": "list",
+      "day_index": 4,
+      "blocked_slots": [],
+      "expected": {
+        "active_ids": [
+          "egg_day_004_slot_00",
+          "egg_day_004_slot_01",
+          "egg_day_004_slot_02",
+          "egg_day_004_slot_03",
+          "egg_day_004_slot_04"
+        ],
+        "blocked_ids": [],
+        "balance_coords": 110
+      }
+    },
+    {
+      "id": "same-slot-next-day-pays-once",
+      "op": "collect",
+      "day_index": 4,
+      "slot": 2,
+      "temporarily_blocked": false,
+      "expected": {
+        "egg_id": "egg_day_004_slot_02",
+        "succeeded": true,
+        "already_claimed": false,
+        "reward_coords": 10,
+        "reason": null,
+        "balance_coords": 120
+      }
+    },
+    {
+      "id": "next-day-repeat-is-no-pay",
+      "op": "collect",
+      "day_index": 4,
+      "slot": 2,
+      "temporarily_blocked": false,
+      "expected": {
+        "egg_id": "egg_day_004_slot_02",
+        "succeeded": true,
+        "already_claimed": true,
+        "reward_coords": 0,
+        "reason": "collectible.already_claimed",
+        "balance_coords": 120
+      }
+    }
+  ]
+}

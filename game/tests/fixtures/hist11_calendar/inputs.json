@@ -1,0 +1,20 @@
+{
+  "suite": "hist-11-calendar-window/0.1.0",
+  "source_revision": "bb4b6fc15fde66c893e6b1059a47b3425388e0f4",
+  "mission": "HIST-11",
+  "clock": "in_game_calendar_seconds",
+  "recommended_elapsed_s": 86400,
+  "expiry_elapsed_s": 108000,
+  "penalty_per_late_hour": 0.05,
+  "penalty_cap": 0.5,
+  "cases": [
+    {"id": "one-second-before-due", "accepted_s": 72000, "office_s": 158399},
+    {"id": "exactly-due", "accepted_s": 72000, "office_s": 158400},
+    {"id": "one-second-late", "accepted_s": 72000, "office_s": 158401},
+    {"id": "half-hour-late", "accepted_s": 72000, "office_s": 160200},
+    {"id": "one-hour-late", "accepted_s": 72000, "office_s": 162000},
+    {"id": "exactly-at-expiry-boundary", "accepted_s": 72000, "office_s": 180000},
+    {"id": "one-second-past-expiry", "accepted_s": 72000, "office_s": 180001},
+    {"id": "same-offset-on-another-day", "accepted_s": 158400, "office_s": 248400}
+  ]
+}

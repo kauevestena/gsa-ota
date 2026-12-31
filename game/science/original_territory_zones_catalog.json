@@ -1,0 +1,286 @@
+{
+  "version": "0.1.0",
+  "scope": "original_region_filtered_zone_membership_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "blob": "5541f92d766a5f6a7485dcb22b16a40527af2a10",
+    "path": "src/Gsa.Core/Traffic/FactionsAndTerritoryAttention.cs",
+    "catalog": "FactionCatalog.DefaultTerritoryZones",
+    "lookup": "FactionCatalog.FindZonesContaining"
+  },
+  "bounds_order": [
+    "min_east",
+    "min_north",
+    "max_east",
+    "max_north"
+  ],
+  "zones": [
+    {
+      "zone_id": "zone_old_center_ring",
+      "region_id": "old_center",
+      "faction_id": "mapa_velho",
+      "bounds_enu_m": [
+        500320,
+        7400320,
+        500820,
+        7400820
+      ]
+    },
+    {
+      "zone_id": "zone_old_center_marco",
+      "region_id": "old_center",
+      "faction_id": "marco_torto",
+      "bounds_enu_m": [
+        500040,
+        7400420,
+        500300,
+        7400820
+      ]
+    },
+    {
+      "zone_id": "zone_port_cimento",
+      "region_id": "port",
+      "faction_id": "cimento",
+      "bounds_enu_m": [
+        500040,
+        7401040,
+        500480,
+        7401520
+      ]
+    },
+    {
+      "zone_id": "zone_port_mapafacil",
+      "region_id": "port",
+      "faction_id": "mapafacil",
+      "bounds_enu_m": [
+        500500,
+        7401040,
+        500980,
+        7401960
+      ]
+    },
+    {
+      "zone_id": "zone_waterfront_terra_plana",
+      "region_id": "waterfront",
+      "faction_id": "terra_plana",
+      "bounds_enu_m": [
+        501040,
+        7400040,
+        501500,
+        7400500
+      ]
+    },
+    {
+      "zone_id": "zone_waterfront_marco",
+      "region_id": "waterfront",
+      "faction_id": "marco_torto",
+      "bounds_enu_m": [
+        501520,
+        7400120,
+        501960,
+        7400920
+      ]
+    },
+    {
+      "zone_id": "zone_hills_cimento",
+      "region_id": "hills",
+      "faction_id": "cimento",
+      "bounds_enu_m": [
+        501050,
+        7401050,
+        501500,
+        7401500
+      ]
+    },
+    {
+      "zone_id": "zone_hills_terra_plana",
+      "region_id": "hills",
+      "faction_id": "terra_plana",
+      "bounds_enu_m": [
+        501520,
+        7401050,
+        501960,
+        7401900
+      ]
+    },
+    {
+      "zone_id": "zone_serra_cimento",
+      "region_id": "serra",
+      "faction_id": "cimento",
+      "bounds_enu_m": [
+        501050,
+        7401050,
+        501480,
+        7401480
+      ]
+    },
+    {
+      "zone_id": "zone_serra_terra_plana",
+      "region_id": "serra",
+      "faction_id": "terra_plana",
+      "bounds_enu_m": [
+        501520,
+        7401050,
+        501960,
+        7401520
+      ]
+    },
+    {
+      "zone_id": "zone_serra_divisas_marco",
+      "region_id": "serra",
+      "faction_id": "marco_torto",
+      "bounds_enu_m": [
+        501280,
+        7401540,
+        501940,
+        7401940
+      ]
+    },
+    {
+      "zone_id": "zone_serra_tunnel_mafia",
+      "region_id": "serra",
+      "faction_id": "mapa_velho",
+      "bounds_enu_m": [
+        501020,
+        7401680,
+        501260,
+        7401960
+      ]
+    },
+    {
+      "zone_id": "zone_serra_ridge_mapafacil",
+      "region_id": "serra",
+      "faction_id": "mapafacil",
+      "bounds_enu_m": [
+        501020,
+        7401490,
+        501270,
+        7401670
+      ]
+    }
+  ],
+  "probes": [
+    {
+      "region_id": "old_center",
+      "east_m": 500320,
+      "north_m": 7400320,
+      "zone_ids": [
+        "zone_old_center_ring"
+      ]
+    },
+    {
+      "region_id": "old_center",
+      "east_m": 500820,
+      "north_m": 7400820,
+      "zone_ids": [
+        "zone_old_center_ring"
+      ]
+    },
+    {
+      "region_id": "old_center",
+      "east_m": 500319.99,
+      "north_m": 7400320,
+      "zone_ids": []
+    },
+    {
+      "region_id": "old_center",
+      "east_m": 500820.01,
+      "north_m": 7400820,
+      "zone_ids": []
+    },
+    {
+      "region_id": "old_center",
+      "east_m": 500300,
+      "north_m": 7400820,
+      "zone_ids": [
+        "zone_old_center_marco"
+      ]
+    },
+    {
+      "region_id": "old_center",
+      "east_m": 500310,
+      "north_m": 7400500,
+      "zone_ids": []
+    },
+    {
+      "region_id": "port",
+      "east_m": 500320,
+      "north_m": 7400320,
+      "zone_ids": []
+    },
+    {
+      "region_id": "port",
+      "east_m": 500480,
+      "north_m": 7401520,
+      "zone_ids": [
+        "zone_port_cimento"
+      ]
+    },
+    {
+      "region_id": "port",
+      "east_m": 500490,
+      "north_m": 7401300,
+      "zone_ids": []
+    },
+    {
+      "region_id": "port",
+      "east_m": 500500,
+      "north_m": 7401040,
+      "zone_ids": [
+        "zone_port_mapafacil"
+      ]
+    },
+    {
+      "region_id": "hills",
+      "east_m": 501100,
+      "north_m": 7401100,
+      "zone_ids": [
+        "zone_hills_cimento"
+      ]
+    },
+    {
+      "region_id": "serra",
+      "east_m": 501100,
+      "north_m": 7401100,
+      "zone_ids": [
+        "zone_serra_cimento"
+      ]
+    },
+    {
+      "region_id": "hills",
+      "east_m": 501490,
+      "north_m": 7401490,
+      "zone_ids": [
+        "zone_hills_cimento"
+      ]
+    },
+    {
+      "region_id": "serra",
+      "east_m": 501490,
+      "north_m": 7401490,
+      "zone_ids": []
+    },
+    {
+      "region_id": "hills",
+      "east_m": 501520,
+      "north_m": 7401540,
+      "zone_ids": [
+        "zone_hills_terra_plana"
+      ]
+    },
+    {
+      "region_id": "serra",
+      "east_m": 501520,
+      "north_m": 7401540,
+      "zone_ids": [
+        "zone_serra_divisas_marco"
+      ]
+    },
+    {
+      "region_id": "unknown",
+      "east_m": 501100,
+      "north_m": 7401100,
+      "zone_ids": []
+    }
+  ]
+}

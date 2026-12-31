@@ -1,0 +1,12 @@
+{
+  "suite": "hist-10-works-range/0.1.0",
+  "area_id": "port_clandestine_perimeter",
+  "cases": [
+    {"id": "south-eastbound", "pose_enu_m": [500254.9, 7401361.1, 99.95], "heading_rad": 0, "tick": 31, "time_s": 4.0},
+    {"id": "east-northbound", "pose_enu_m": [500319.1, 7401386, 100.12], "heading_rad": 1.5707963267948966, "tick": 127, "time_s": 12.5},
+    {"id": "north-westbound", "pose_enu_m": [500296, 7401459, 100.25], "heading_rad": -3.13, "tick": 355, "time_s": 24.25},
+    {"id": "west-southbound", "pose_enu_m": [500221, 7401434, 100.3], "heading_rad": -1.5707963267948966, "tick": 533, "time_s": 40.75},
+    {"id": "station-tie", "pose_enu_m": [500225, 7401360, 100.1], "heading_rad": 0.15, "tick": 55, "time_s": 5.0},
+    {"id": "geometry-consistency-outside-lane", "pose_enu_m": [500254.9, 7401364, 99.95], "heading_rad": 0.05, "tick": 77, "time_s": 7.0}
+  ]
+}

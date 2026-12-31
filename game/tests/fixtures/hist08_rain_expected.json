@@ -1,0 +1,17 @@
+{
+  "same-upload-reprocessing": [
+    {"recipe":"unfiltered","input_count":11,"removed_by_recipe":0,"retained_ids":["A","B","C","D","E","F","G","H","I","J","K"],"derived_ids":["A","D","E","F","G","K"]},
+    {"recipe":"filtered","input_count":11,"removed_by_recipe":4,"retained_ids":["A","D","E","F","H","I","J"],"derived_ids":["A","D","E","F"]},
+    {"recipe":"filtered","input_count":11,"removed_by_recipe":4,"retained_ids":["A","D","E","F","H","I","J"],"derived_ids":["A","D","E","F"]},
+    {"recipe":"unfiltered","input_count":11,"removed_by_recipe":0,"retained_ids":["A","B","C","D","E","F","G","H","I","J","K"],"derived_ids":["A","D","E","F","G","K"]}
+  ],
+  "hidden-labels-irrelevant": [
+    {"recipe":"filtered","input_count":11,"removed_by_recipe":4,"retained_ids":["A","D","E","F","H","I","J"],"derived_ids":["A","D","E","F"]}
+  ],
+  "reversed-intake": [
+    {"recipe":"filtered","input_count":11,"removed_by_recipe":4,"retained_ids":["J","I","H","F","E","D","A"],"derived_ids":["F","E","D","A"]}
+  ],
+  "distance-is-3d": [
+    {"recipe":"filtered","input_count":4,"removed_by_recipe":3,"retained_ids":["A"],"derived_ids":["A"]}
+  ]
+}

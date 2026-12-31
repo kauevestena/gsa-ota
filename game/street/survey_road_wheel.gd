@@ -7,6 +7,9 @@ const OUTER_FACE := 0.12
 const SHOULDER := 0.085
 const SIDEWALL_RADIUS := 0.315
 const ATLAS_SIZE := 128
+const COVER_BANK_PATH := "res://street/survey_wheel_cover.zst"
+# 128x128 RGB8 plus its full mip chain down to 1x1.
+const COVER_MIP_BYTES := 65_535
 
 static var _mesh: ArrayMesh
 static var _finish: StandardMaterial3D
@@ -82,6 +85,16 @@ static func _uv(point: Vector3) -> Vector2:
 
 
 static func _build_cover() -> ImageTexture:
+	var packed := FileAccess.get_file_as_bytes(COVER_BANK_PATH) if FileAccess.file_exists(COVER_BANK_PATH) else PackedByteArray()
+	if not packed.is_empty():
+		var bytes := packed.decompress(COVER_MIP_BYTES, FileAccess.COMPRESSION_ZSTD)
+		if bytes.size() == COVER_MIP_BYTES:
+			return ImageTexture.create_from_image(Image.create_from_data(
+				ATLAS_SIZE, ATLAS_SIZE, true, Image.FORMAT_RGB8, bytes))
+	return ImageTexture.create_from_image(_paint_cover())
+
+
+static func _paint_cover() -> Image:
 	var image := Image.create_empty(ATLAS_SIZE, ATLAS_SIZE, false, Image.FORMAT_RGB8)
 	var rubber := Color("#333630")
 	var steel := Color("#8e948b")
@@ -90,6 +103,11 @@ static func _build_cover() -> ImageTexture:
 		for x in ATLAS_SIZE:
 			var uv := (Vector2(x + 0.5, y + 0.5) / ATLAS_SIZE - Vector2(0.5, 0.5)) / 0.47
 			var radius := uv.length()
+			# No pigment extends past radius 1. The outer band ends at
+			# 0.965 + 0.021; even the offset valve stays inside 0.674.
+			if radius >= 1.0:
+				image.set_pixel(x, y, rubber)
+				continue
 			var angle := atan2(uv.y, uv.x)
 			var color := rubber
 			# Two faint molded sidewall bands and a weathered satin edge.
@@ -102,14 +120,21 @@ static func _build_cover() -> ImageTexture:
 			var slots := (1.0 - smoothstep(0.12, 0.23, slot_angle)) * \
 				smoothstep(0.32, 0.37, radius) * (1.0 - smoothstep(0.54, 0.59, radius))
 			color = color.lerp(deep, slots * 0.96)
-			color = color.lerp(Color("#656d64"), 1.0 - smoothstep(0.16, 0.23, radius))
-			color = color.lerp(Color("#a6ab9e"), _band(radius, 0.145, 0.031))
+			# A darker press around the small hub sets it into the outer
+			# steel dish. The shoulder of the hub catches a matte highlight.
+			color = color.lerp(Color("#626960"), _band(radius, 0.295, 0.032))
+			color = color.lerp(Color("#646d64"), 1.0 - smoothstep(0.16, 0.23, radius))
+			color = color.lerp(Color("#aeb3a5"), _band(radius, 0.143, 0.032))
+			var bearing := absf(wrapf(angle - PI * 0.25, -PI * 0.25, PI * 0.25))
+			var stud := Vector2(radius * cos(bearing) - 0.219, radius * sin(bearing)).length()
+			color = color.lerp(Color("#484f48"), 1.0 - smoothstep(0.027, 0.047, stud))
+			color = color.lerp(Color("#b7b7a1"), 1.0 - smoothstep(0.014, 0.029, stud))
 			# An off-center black valve mark breaks the fourfold symmetry.
 			var valve := uv.distance_to(Vector2(-0.57, 0.235))
 			color = color.lerp(Color("#30352f"), 1.0 - smoothstep(0.026, 0.057, valve))
 			image.set_pixel(x, y, color)
 	image.generate_mipmaps()
-	return ImageTexture.create_from_image(image)
+	return image
 
 
 static func _band(value: float, center: float, width: float) -> float:

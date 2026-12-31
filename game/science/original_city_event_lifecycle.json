@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "scope": "original_detached_city_event_records_only",
+  "source": {
+    "revision": "1f7aa32c804eb4b7e59c6071059f27b480e4560a",
+    "path": "src/Gsa.Core/Traffic/AbsurdUrbanEventsCoordinator.cs",
+    "blob": "97e220a07d8bf24a9295573a9f573d916bee89fa"
+  },
+  "graph_fixture": "urban-event-detours/0.1.0/cases.json",
+  "entry": "seg_entry",
+  "destination": "seg_loop_back",
+  "steps": [
+    {"operation":"start","input":{"id":"pigeons","kind":"pigeon-flock","closed":["seg_main"],"duration_s":180,"calm_contract":false},"result":"event.started","city":false,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,0,120,false,true,true,0.035,null]]},
+    {"operation":"step","input":{"dt_s":21},"result":null,"city":false,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,21,120,false,true,true,0.035,null]]},
+    {"operation":"set_city","input":{"enabled":true},"result":null,"city":true,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,21,120,true,false,false,0.035,null]]},
+    {"operation":"start","input":{"id":"denied","kind":"street-marathon","closed":["seg_detour_out"],"duration_s":90,"calm_contract":false},"result":"event.rejected.seals_unique_contract_route","city":true,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,21,120,true,false,false,0.035,null]]},
+    {"operation":"set_city","input":{"enabled":false},"result":null,"city":false,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,21,120,true,false,false,0.035,null]]},
+    {"operation":"start","input":{"id":"trio","kind":"trio-eletrico","closed":["seg_main"],"duration_s":90,"calm_contract":false},"result":"event.started","city":false,"active":["pigeons","trio"],"closures":["seg_main"],"records":[["pigeons",true,21,120,true,false,false,0.035,null],["trio",true,0,90,false,true,true,0,null]]},
+    {"operation":"step","input":{"dt_s":90},"result":null,"city":false,"active":["pigeons"],"closures":["seg_main"],"records":[["pigeons",true,111,120,true,false,false,0.035,null],["trio",false,90,90,false,false,false,0,"event.ended.duration_completed"]]},
+    {"operation":"step","input":{"dt_s":9},"result":null,"city":false,"active":[],"closures":[],"records":[["pigeons",false,120,120,true,false,false,0.035,"event.ended.duration_completed"],["trio",false,90,90,false,false,false,0,"event.ended.duration_completed"]]},
+    {"operation":"start","input":{"id":"marathon","kind":"street-marathon","closed":["seg_detour_out"],"duration_s":35,"calm_contract":true},"result":"event.started","city":false,"active":["marathon"],"closures":["seg_detour_out"],"records":[["pigeons",false,120,120,true,false,false,0.035,"event.ended.duration_completed"],["trio",false,90,90,false,false,false,0,"event.ended.duration_completed"],["marathon",true,0,35,true,false,false,0,null]]},
+    {"operation":"step","input":{"dt_s":35.25},"result":null,"city":false,"active":[],"closures":[],"records":[["pigeons",false,120,120,true,false,false,0.035,"event.ended.duration_completed"],["trio",false,90,90,false,false,false,0,"event.ended.duration_completed"],["marathon",false,35,35,true,false,false,0,"event.ended.duration_completed"]]}
+  ],
+  "record_columns": ["id","active","elapsed_s","duration_s","spectacle_only","threat","hostile_stress","pigeon_clutter_rate","end_reason"]
+}

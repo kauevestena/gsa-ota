@@ -1,0 +1,82 @@
+{
+  "suite": "hist-07-height-form/0.1.0",
+  "mission": "HIST-07",
+  "published_controls": [
+    {"id": "V01", "h_m": 100.8, "n_g_m": 11.2235},
+    {"id": "V02", "h_m": 101.0, "n_g_m": 11.2815},
+    {"id": "V03", "h_m": 101.2, "n_g_m": 11.3395}
+  ],
+  "cases": [
+    {
+      "id": "correct",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "inclusive-separate-limits",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.82, "reported_orthometric_m": 89.5565},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "ellipsoidal-outside",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.821, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "orthometric-outside",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8815}
+      ]
+    },
+    {
+      "id": "one-control-swapped",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 89.7185, "reported_orthometric_m": 101.0},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "missing-control",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "wrong-id",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V04", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "duplicate-id",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V02", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V02", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    },
+    {
+      "id": "wrong-binding",
+      "submissions": [
+        {"id": "V01", "bound_control": "V01", "reported_h_m": 100.8, "reported_orthometric_m": 89.5765},
+        {"id": "V02", "bound_control": "V03", "reported_h_m": 101.0, "reported_orthometric_m": 89.7185},
+        {"id": "V03", "bound_control": "V03", "reported_h_m": 101.2, "reported_orthometric_m": 89.8605}
+      ]
+    }
+  ]
+}

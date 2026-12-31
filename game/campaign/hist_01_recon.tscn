@@ -1,0 +1,305 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://campaign/hist_01_recon.gd" id="1"]
+[ext_resource type="PackedScene" path="res://campaign/hist_01_custody_view.tscn" id="2"]
+
+[node name="CommerceStreetRecon" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Cart" type="Node3D" parent="."]
+position = Vector3(15.0, 0, 0)
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+fov = 62.0
+far = 115.0
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="ColorRect" parent="HUD"]
+offset_right = 960.0
+offset_bottom = 137.0
+color = Color(0.022, 0.052, 0.056, 0.92)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 10.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 22
+text = "HIST-01 · Commerce Street reconnaissance"
+
+[node name="Controls" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 44.0
+text = "A/D, ←/→: cart   Space: inspect   C: photo   R: review   F: framing   Esc: briefing"
+
+[node name="Status" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 74.0
+text = "Stop alongside a numbered frontage to inspect or preview a photo."
+
+[node name="Register" type="Label" parent="HUD"]
+offset_left = 710.0
+offset_top = 13.0
+offset_right = 942.0
+theme_override_font_sizes/font_size = 19
+text = "Recon visits: 0 / 20"
+horizontal_alignment = 2
+
+[node name="Waypoint" type="Label" parent="HUD"]
+offset_left = 632.0
+offset_top = 45.0
+offset_right = 942.0
+horizontal_alignment = 2
+
+[node name="CaptureCount" type="Label" parent="HUD"]
+offset_left = 790.0
+offset_top = 74.0
+offset_right = 942.0
+text = "Raw photos: 0"
+horizontal_alignment = 2
+
+[node name="Optic" type="Label" parent="HUD"]
+offset_left = 16.0
+offset_top = 101.0
+text = "Q/E: yaw   T: pitch   ·   N, level"
+
+[node name="Setback" type="Label" parent="HUD"]
+offset_left = 305.0
+offset_top = 101.0
+text = "W/S: near / back off · 0.0 m south"
+
+[node name="CustodyControls" type="Label" parent="HUD"]
+offset_left = 580.0
+offset_top = 101.0
+offset_right = 942.0
+text = "U: protect roll   O: protected copies"
+horizontal_alignment = 2
+
+[node name="Revisit" type="ColorRect" parent="HUD"]
+visible = false
+offset_top = 137.0
+offset_right = 960.0
+offset_bottom = 168.0
+mouse_filter = 2
+color = Color(0.022, 0.052, 0.056, 0.92)
+
+[node name="Text" type="Label" parent="HUD/Revisit"]
+offset_left = 16.0
+offset_top = 2.0
+offset_right = 942.0
+theme_override_colors/font_color = Color(0.92, 0.86, 0.66, 1)
+
+[node name="PhotoPreview" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 18.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "Simulated raw image"
+
+[node name="Ordinal" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 650.0
+offset_top = 26.0
+offset_right = 800.0
+horizontal_alignment = 2
+
+[node name="Calibration" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 56.0
+offset_right = 800.0
+text = "640 × 360 · Pinhole · Ideal pose (not GNSS) · level"
+
+[node name="Image" type="TextureRect" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 88.0
+offset_right = 800.0
+offset_bottom = 448.0
+mouse_filter = 2
+
+[node name="Footer" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 453.0
+offset_right = 800.0
+text = "Raw preview only. QC and privacy not evaluated.
+Left/Right: browse photos   C, R or Esc: back to the cart"
+
+[node name="FrameCandidates" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 501.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 15
+
+[node name="VisibleFacades" type="Label" parent="HUD/PhotoPreview"]
+offset_left = 160.0
+offset_top = 520.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 13
+
+[node name="PhotoPair" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 18.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 24
+text = "Compare two live raw photos"
+
+[node name="ReferenceId" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 65.0
+
+[node name="CompareId" type="Label" parent="HUD/PhotoPair"]
+offset_left = 504.0
+offset_top = 65.0
+
+[node name="ReferenceImage" type="TextureRect" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 93.0
+offset_right = 456.0
+offset_bottom = 330.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="CompareImage" type="TextureRect" parent="HUD/PhotoPair"]
+offset_left = 504.0
+offset_top = 93.0
+offset_right = 924.0
+offset_bottom = 330.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Separation" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 350.0
+theme_override_font_sizes/font_size = 20
+
+[node name="Displacement" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 384.0
+
+[node name="Meaning" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 422.0
+
+[node name="Close" type="Label" parent="HUD/PhotoPair"]
+offset_left = 36.0
+offset_top = 481.0
+text = "Ideal simulated poses, not GNSS or quality checks.   P/Esc: back to photo"
+
+[node name="RollSummary" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 58.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 25
+text = "Current roll · Provisional lower-strip framing"
+
+[node name="Count" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 111.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 21
+
+[node name="FrontageHeading" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 162.0
+offset_right = 800.0
+text = "Frontage groups with at least one candidate cell"
+
+[node name="FrontageIds" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 194.0
+offset_right = 800.0
+theme_override_constants/line_spacing = 5
+
+[node name="Visibility" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 329.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+
+[node name="Limits" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 361.0
+offset_right = 800.0
+text = "Live cart roll only; retakes don't add the same cell twice.\nScene visibility is not feature detection, QC, or credited coverage.\nUpper windows add no strip cells. Protected copies are not included."
+
+[node name="Close" type="Label" parent="HUD/RollSummary"]
+offset_left = 160.0
+offset_top = 464.0
+offset_right = 800.0
+text = "F or Esc: back to the cart"
+
+[node name="Commission" type="ColorRect" parent="HUD"]
+visible = false
+offset_right = 960.0
+offset_bottom = 540.0
+color = Color(0.025, 0.052, 0.057, 1)
+mouse_filter = 2
+
+[node name="Heading" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 79.0
+offset_right = 800.0
+theme_override_colors/font_color = Color(0.79, 0.96, 0.86, 1)
+theme_override_font_sizes/font_size = 28
+text = "Dona Clara · Office commission"
+
+[node name="Client" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 137.0
+offset_right = 800.0
+text = "HIST-01 · City Hall · Commerce Street"
+
+[node name="Proposal" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 192.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 20
+text = "“City Hall needs photographs of all twenty Commerce Street facades. The handcart, initial camera and basic GNSS are enough for this commission.”"
+autowrap_mode = 3
+
+[node name="Limits" type="Label" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 284.0
+offset_right = 800.0
+theme_override_font_sizes/font_size = 18
+text = "In the story, accept at Dispatch, then offload photos to protect them. Return to the Office for review. Offloading is not approval or payment.\n\nScout preview only. Reading this does not accept the job."
+autowrap_mode = 3
+
+[node name="Back" type="Button" parent="HUD/Commission"]
+offset_left = 160.0
+offset_top = 454.0
+offset_right = 340.0
+offset_bottom = 488.0
+text = "Back to the cart"
+
+[node name="Hint" type="Label" parent="HUD/Commission"]
+offset_left = 362.0
+offset_top = 458.0
+text = "Enter or Esc to return"
+
+[node name="CustodyView" parent="HUD" instance=ExtResource("2")]

@@ -27,6 +27,11 @@ const WALL_COLORS := [Color("#757771"), Color("#727e79"), Color("#827669")]
 
 
 var _batches: Dictionary = {}
+# This layout, roof list, and glazing never change across Depot entries.
+# Only share the immutable visible batches. Keep instance materials and all collision local.
+static var _stock_meshes: Dictionary[int, ArrayMesh] = {}
+static var _stock_windows: MultiMesh
+
 
 
 func _ready() -> void:
@@ -39,11 +44,19 @@ func _ready() -> void:
 	var roof := StandardMaterial3D.new()
 	roof.albedo_color = Color("#606761")
 	var windows: Array[Transform3D] = []
+	var reuse := _stock_meshes.size() == WALL_COLORS.size() + 1 and _stock_windows != null
+	var palette: Array[Material] = []
+	for wall in materials:
+		palette.append(wall)
+	palette.append(roof)
 	for index in BLOCKS.size():
 		var ground: Vector3 = BLOCKS[index][0]
 		var size: Vector3 = BLOCKS[index][1]
-		_add_box(ground + Vector3.UP * size.y * 0.5, size,
-			materials[index % materials.size()], true)
+		var center := ground + Vector3.UP * size.y * 0.5
+		if reuse:
+			_add_collision(center, size)
+			continue
+		_add_box(center, size, materials[index % materials.size()], true)
 		_add_box(ground + Vector3.UP * size.y, Vector3(size.x + 0.2, 0.4, size.z + 0.2),
 			roof, false)
 		_add_inward_windows(windows, ground, size, index % 3)
@@ -51,7 +64,12 @@ func _ready() -> void:
 			_add_box(ground + Vector3(-size.x * 0.15, size.y + 0.9, 0),
 				Vector3(size.x * 0.38, 1.8, size.z * 0.31), roof, false)
 
-	_flush_batches()
+	if reuse:
+		# Keep the original material-bucket order: first wall, roof, then walls 2/3.
+		for key in _stock_meshes:
+			_add_visual_batch(_stock_meshes[key], palette[key])
+	else:
+		_flush_batches(palette)
 	_build_window_batch(windows)
 
 
@@ -73,18 +91,20 @@ func _add_inward_windows(windows: Array[Transform3D], ground: Vector3,
 
 
 func _build_window_batch(windows: Array[Transform3D]) -> void:
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = BoxMesh.new()
-	batch.instance_count = windows.size()
-	for index in windows.size():
-		batch.set_instance_transform(index, windows[index])
+	if _stock_windows == null:
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = BoxMesh.new()
+		batch.instance_count = windows.size()
+		for index in windows.size():
+			batch.set_instance_transform(index, windows[index])
+		_stock_windows = batch
 	var glass := StandardMaterial3D.new()
 	glass.albedo_color = Color("#454e48")
 	glass.roughness = 0.96
 	var instances := MultiMeshInstance3D.new()
 	instances.name = "OuterFacadeWindows"
-	instances.multimesh = batch
+	instances.multimesh = _stock_windows
 	instances.material_override = glass
 	instances.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instances)
@@ -112,24 +132,34 @@ func _add_box(center: Vector3, size: Vector3, material: Material, solid: bool) -
 		for idx in [0, 2, 1, 0, 3, 2]:
 			st.add_vertex(center + (face[idx] as Vector3))
 	if solid:
-		var body := StaticBody3D.new()
-		body.position = center
-		add_child(body)
-		var collision := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		collision.shape = shape
-		body.add_child(collision)
+		_add_collision(center, size)
 
 
-func _flush_batches() -> void:
+func _add_collision(center: Vector3, size: Vector3) -> void:
+	var body := StaticBody3D.new()
+	body.position = center
+	add_child(body)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+
+
+func _add_visual_batch(mesh: ArrayMesh, material: Material) -> void:
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	model.material_override = material
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(model)
+
+
+func _flush_batches(palette: Array[Material]) -> void:
 	for id in _batches:
 		var entry: Dictionary = _batches[id]
 		var st: SurfaceTool = entry["st"]
 		st.index()
-		var model := MeshInstance3D.new()
-		model.mesh = st.commit()
-		model.material_override = entry["mat"]
-		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(model)
+		var mesh := st.commit()
+		_stock_meshes[palette.find(entry["mat"])] = mesh
+		_add_visual_batch(mesh, entry["mat"])
 	_batches.clear()

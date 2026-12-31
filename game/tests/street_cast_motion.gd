@@ -43,6 +43,19 @@ func _run() -> void:
 	var dock_departure_z := dock.global_position.z
 	var early_swing_samples := [0, 0]
 	var early_swing_min := INF
+	# Sample actual torso height before and after the dock worker's planted
+	# turnaround. Ignore the reported turn itself, which has its own guard.
+	var dock_peak_step := 0.0
+	var dock_peak_accel := 0.0
+	var dock_last_height: float = dock_model._body.global_position.y
+	var dock_last_step := 0.0
+	var dock_samples := 0
+	var dock_free_roll := 0.0
+	var dock_support_roll := 0.0
+	var dock_arm_samples := 0
+	var jacket_trailing_elbow := [0.0, 0.0]
+	var jacket_elbow_samples := [0, 0]
+	var jacket_last_swing := [0.0, 0.0]
 	for leg in _ROUTE:
 		var key: Key = leg[0]
 		if key != 0:
@@ -50,6 +63,15 @@ func _run() -> void:
 		for _tick in leg[1]:
 			await physics_frame
 			ticks += 1
+			var torso_height: float = dock_model._body.global_position.y
+			var torso_step := torso_height - dock_last_height
+			if (ticks >= 868 and ticks <= 909) or (ticks >= 1005 and ticks <= 1035):
+				dock_peak_step = maxf(dock_peak_step, absf(torso_step))
+				dock_peak_accel = maxf(dock_peak_accel, absf(torso_step - dock_last_step))
+				dock_samples += 1
+			dock_last_step = torso_step
+			dock_last_height = torso_height
+
 			if camera != root.get_camera_3d() or camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 				if key != 0:
 					_key(key, false)
@@ -87,8 +109,27 @@ func _run() -> void:
 				longest_runs[index] = maxi(longest_runs[index], current_runs[index])
 				minimum_heights[index] = minf(minimum_heights[index], height)
 				maximum_heights[index] = maxf(maximum_heights[index], height)
+				if index == 0 and jacket._wait_shift < 0.001:
+					for side in 2:
+						var swing: float = jacket_model._shoulders[side].rotation.x
+						# Observe the forward shoulder crossing neutral and
+						# returning; the elbow should still carry its lag.
+						if absf(swing) <= 0.025 and jacket_last_swing[side] > swing + 0.004:
+							var rig: Skeleton3D = jacket_model._arm_rigs[side]
+							var flex := rig.get_bone_pose_rotation(1).get_angle()
+							jacket_trailing_elbow[side] = maxf(jacket_trailing_elbow[side], flex)
+							jacket_elbow_samples[side] += 1
+						jacket_last_swing[side] = swing
 				if index == 1:
 					var heading_change := absf(angle_difference(0.0, dock.rotation.y))
+					# In the side-on middle support step only the free arm
+					# should separate from the body, not the planted side.
+					if heading_change > 1.30 and heading_change < 1.85:
+						var free_baseline: float = dock_model._shoulder_rest[1].basis.orthonormalized().get_euler().z
+						var support_baseline: float = dock_model._shoulder_rest[0].basis.orthonormalized().get_euler().z
+						dock_free_roll = maxf(dock_free_roll, dock_model._shoulders[1].rotation.z - free_baseline)
+						dock_support_roll = maxf(dock_support_roll, absf(dock_model._shoulders[0].rotation.z - support_baseline))
+						dock_arm_samples += 1
 					if heading_change > 0.12 and heading_change < 2.98 and dock_turn_start == -1:
 						dock_turn_start = ticks
 					if dock_turn_start >= 0 and heading_change >= 3.0 and dock_turn_finish == -1:
@@ -118,6 +159,24 @@ func _run() -> void:
 		return
 	print("GSA_OTA_EARLY_JOG_HEEL_PASS %.1f mm minimum over %s side-view samples" %
 		[1000.0 * early_swing_min, str(early_swing_samples)])
+	if dock_samples != 73 or dock_peak_step < 0.006 or dock_peak_step > 0.022 or dock_peak_accel > 0.015:
+		_fail("Dock worker needs a continuous turnout load: %.1f mm/frame, %.1f mm/frame²" %
+			[1000.0 * dock_peak_step, 1000.0 * dock_peak_accel])
+		return
+	print("GSA_OTA_DOCK_ENDPOINT_SUPPORT_PASS")
+	if dock_arm_samples < 4 or dock_free_roll < 0.15 or dock_free_roll > 0.171 or dock_support_roll > 0.0001:
+		_fail("Dock turn should open only the unloaded arm: %.2f / %.2f degrees across %d views" % [
+			rad_to_deg(dock_free_roll), rad_to_deg(dock_support_roll), dock_arm_samples])
+		return
+	print("GSA_OTA_DOCK_TURN_ARM_PASS %.2f degrees over %d ordinary views" % [rad_to_deg(dock_free_roll), dock_arm_samples])
+	if mini(jacket_elbow_samples[0], jacket_elbow_samples[1]) < 3 \
+			or minf(jacket_trailing_elbow[0], jacket_trailing_elbow[1]) < 0.11 \
+			or maxf(jacket_trailing_elbow[0], jacket_trailing_elbow[1]) > 0.25:
+		_fail("Work jacket elbows should ease through the forward swing: %s over %s" %
+			[str(jacket_trailing_elbow), str(jacket_elbow_samples)])
+		return
+	print("GSA_OTA_WORK_JACKET_ELBOW_FOLLOW_PASS %.3f/%.3f rad across %s views" %
+		[jacket_trailing_elbow[0], jacket_trailing_elbow[1], str(jacket_elbow_samples)])
 	print("GSA_OTA_LIVE_CAST_MOTION_PASS")
 	quit()
 

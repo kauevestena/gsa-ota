@@ -1,0 +1,30 @@
+{
+  "suite": "hist-10-works-geometry/0.1.0",
+  "station_count": 40,
+  "station_witnesses": {
+    "0": [500220, 7401360, 100.28],
+    "9": [500310, 7401360, 100.28],
+    "10": [500320, 7401360, 100.28],
+    "19": [500320, 7401450, 100.28],
+    "20": [500320, 7401460, 100.28],
+    "29": [500230, 7401460, 100.28],
+    "30": [500220, 7401460, 100.28],
+    "39": [500220, 7401370, 100.28]
+  },
+  "geometry": {
+    "south-duplicate-corner-avoided": [0, null, true],
+    "south-midpoint-tie": [0, null, true],
+    "north-and-west-wrap-tie": [0, null, true],
+    "north-side-goes-west": [23, null, true],
+    "west-final-station": [39, null, true],
+    "southeast-pad-center": [10, 0, false],
+    "northwest-pad-center": [30, 1, false],
+    "pad-inclusive-three-four-five": [10, 0, false],
+    "pad-outside-on-elevation": [10, null, false],
+    "inside-lane-boundary": [3, null, true],
+    "outside-lane-without-solver-tolerance": [3, null, false],
+    "inside-lane-with-solver-tolerance": [3, null, true],
+    "middle-of-site-not-lane": [5, null, false],
+    "outside-extended-corner-box": [10, null, false]
+  }
+}

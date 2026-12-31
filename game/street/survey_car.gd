@@ -1,13 +1,23 @@
 extends CharacterBody3D
 
 const CameraClearance = preload("res://street/camera_clearance.gd")
+var _camera_clearance := CameraClearance.new()
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
+const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
+const TAIL_PAINT_PLAIN := Vector2(0.0175, 0.035)
+
+static var _tail_garnish: ImageTexture
+
 const TOP_SPEED := 16.0
 const REVERSE_SPEED := 4.5
 const ACCELERATION := 5.6
 const BRAKING := 12.5
 const COASTING := 2.6
+const BRAKE_LENS_ENERGY := 1.35
+const REVERSE_LENS_ENERGY := 1.12
+const BRAKE_LENS_TINT := Color("#f1291c")
+const REVERSE_LENS_TINT := Color("#eee6ca")
 const SURVEY_MOUNT := Vector3(0, 0.858, 0.42)
 const WHEEL_LEFT := Vector3(-0.084, 0.0, -0.046)
 const WHEEL_RIGHT := Vector3(0.084, 0.0, -0.046)
@@ -24,14 +34,19 @@ const ROAD_VISUAL_CURVATURE_LIMIT := 0.15
 var occupied := false:
 	set(value):
 		occupied = value
+		_seated_pose_valid = false
 		if not value:
 			_driver_roll = 0.0
 			_capture_gesture_age = CAPTURE_GESTURE_SECONDS
 			_reverse_look = 0.0
 		if _driver != null:
 			_driver.visible = value
-var body_paint := "#61755b"
+const DEFAULT_BODY_PAINT := "#61755b"
+var body_paint := DEFAULT_BODY_PAINT
 var show_survey_mount := true
+# Internal art comparison control; the normal wagon always uses its straps.
+var _cargo_tie_downs := true
+@export var wait_for_depot_fleet_finish := false
 var speed := 0.0
 var steering_yaw_rate := 0.0
 var _viewing_rear := false
@@ -47,12 +62,28 @@ var _road_wheel_angle := 0.0
 var _road_steer := PackedFloat32Array([0.0, 0.0])
 var _driver_roll := 0.0
 var _reverse_look := 0.0
+# Exact stationary witness; moving transforms and every changed visual input
+# still use the complete original arm fit. Occupancy resets the witness.
+var _seated_pose_valid := false
+var _seated_pose_car := Transform3D.IDENTITY
+var _seated_pose_wheel := 0.0
+var _seated_pose_roll := 0.0
+var _seated_pose_gesture := 0.0
+var _seated_pose_reverse := 0.0
 var _capture_gesture_age := CAPTURE_GESTURE_SECONDS
 var _steering_clearance := BoxShape3D.new()
-var _brake_lenses := StandardMaterial3D.new()
-var _reverse_lenses := StandardMaterial3D.new()
-static var _plate_atlas: ImageTexture
+var _steering_query: PhysicsShapeQueryParameters3D
+var _steering_query_rid := RID()
+var _brake_lenses: Array[MeshInstance3D] = []
+var _brake_lamps_on := false
+var _reverse_lenses: Array[MeshInstance3D] = []
+var _reverse_lamps_on := false
 var _part_materials: Dictionary = {}
+# Fixed art resources only: the scene still creates every visual node,
+# transform, material override and collider independently on every entry.
+static var _receiver_mesh: ArrayMesh
+static var _default_fenders_mesh: ArrayMesh
+static var _default_mirror_meshes: Dictionary[float, ArrayMesh] = {}
 var _body_surface: SurfaceTool
 var _door_surfaces: Array[SurfaceTool] = []
 
@@ -69,15 +100,9 @@ func _ready() -> void:
 	shape.size = Vector3(1.73, 1.24, 3.82)
 	collider.shape = shape
 	add_child(collider)
-	_brake_lenses.albedo_color = Color("#973d30")
-	_brake_lenses.roughness = 0.78
-	_brake_lenses.emission = Color("#f1291c")
-	_brake_lenses.emission_energy_multiplier = 1.35
-	_reverse_lenses.albedo_color = Color("#888578")
-	_reverse_lenses.roughness = 0.78
-	_reverse_lenses.emission = Color("#eee6ca")
-	_reverse_lenses.emission_energy_multiplier = 1.12
 	_build_visual()
+	if not wait_for_depot_fleet_finish:
+		reuse_depot_lamp_finish()
 
 
 func _build_visual() -> void:
@@ -101,10 +126,13 @@ func _build_visual() -> void:
 		_body_part(Vector3(0, 0.736, 0.25), Vector3(1.24, 0.075, 1.74), body_paint)
 	if show_survey_mount:
 		_build_roof_skin(_body_surface)
-		_emit_or_part(Vector3(0, 0.77, 0.42), Vector3(1.29, 0.065, 0.12), "#323b39")
+		_build_rack_extrusion(_body_surface)
 		_build_survey_receiver()
+		_build_windscreen_wipers(_body_surface)
 		_commit_body_surface()
 	_build_rear_fascia(Color(belt_paint))
+	if show_survey_mount:
+		_build_center_stop_lens()
 	_build_front_fascia(Color(belt_paint))
 	for side in [-1, 1]:
 		if not show_survey_mount:
@@ -145,12 +173,15 @@ func _build_roof_skin(mesh: SurfaceTool) -> void:
 	var crown := Vector3(0.0, 0.7735, 0.25)
 	var under := Vector3(0.0, 0.6985, 0.25)
 	var paint := Color(body_paint)
+	# The fleet wagon has a lighter enamel cap. The folded outer seam
+	# stays body-colored, keeping the original glass-to-roof boundary.
+	var cap := paint.lerp(Color("#9d9c82"), 0.66)
 	for index in 8:
 		var next := (index + 1) % 8
 		var outer := (hem[index] + hem[next] - Vector3.BACK * 0.50) * Vector3(1, 0, 1)
 		_rear_quad(mesh, sill[index], sill[next], hem[next], hem[index], paint.darkened(0.10), outer)
-		_rear_quad(mesh, hem[index], hem[next], deck[next], deck[index], paint.lightened(0.04), outer + Vector3.UP)
-		_roof_triangle(mesh, crown, deck[index], deck[next], Vector3.UP, paint)
+		_rear_quad(mesh, hem[index], hem[next], deck[next], deck[index], cap.darkened(0.105), outer + Vector3.UP)
+		_roof_triangle(mesh, crown, deck[index], deck[next], Vector3.UP, cap)
 		_roof_triangle(mesh, under, sill[index], sill[next], Vector3.DOWN, paint.darkened(0.37))
 
 
@@ -167,6 +198,24 @@ func _roof_triangle(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
 func _build_survey_receiver() -> void:
 	# This housing is only the visible receiver. SURVEY_MOUNT remains the
 	# observation origin and the crossbar and vehicle collision are unchanged.
+	if _receiver_mesh == null:
+		_receiver_mesh = _author_receiver_mesh()
+	var art := _receiver_mesh
+	var housing := MeshInstance3D.new()
+	housing.name = "SurveyReceiverHousing"
+	housing.position = SURVEY_MOUNT
+	housing.mesh = art
+	# Compatibility already shades in sRGB. Use the same shader variant
+	# as the other painted surfaces without changing Forward+ or Mobile.
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	finish.roughness = 0.76
+	housing.material_override = finish
+	add_child(housing)
+
+
+func _author_receiver_mesh() -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lower := _horizontal_octagon(0.097, 0.070, -0.060, 0.020)
@@ -185,15 +234,7 @@ func _build_survey_receiver() -> void:
 		_receiver_cap_triangle(mesh, lower[j], lower[i], Vector3.DOWN, shell.darkened(0.22))
 		_receiver_cap_triangle(mesh, crown[i], crown[j], Vector3.UP, shell.lightened(0.09))
 	mesh.index()
-	var housing := MeshInstance3D.new()
-	housing.name = "SurveyReceiverHousing"
-	housing.position = SURVEY_MOUNT
-	housing.mesh = mesh.commit()
-	var finish := StandardMaterial3D.new()
-	finish.vertex_color_use_as_albedo = true
-	finish.roughness = 0.76
-	housing.material_override = finish
-	add_child(housing)
+	return mesh.commit()
 
 
 func _horizontal_octagon(x: float, z: float, y: float, clip: float) -> PackedVector3Array:
@@ -214,7 +255,7 @@ func _receiver_cap_triangle(mesh: SurfaceTool, a: Vector3, b: Vector3,
 		mesh.add_vertex(vertex)
 
 
-func _build_front_fascia(hood_paint: Color) -> void:
+func _build_front_fascia(hood_paint: Color, shaded_lenses := true) -> void:
 	# Replace the four cosmetic boxes with one closed-looking, inset nose.
 	# Reuse the fascia triangle emitter with front-facing or bevel normals.
 	var mesh := SurfaceTool.new()
@@ -229,12 +270,15 @@ func _build_front_fascia(hood_paint: Color) -> void:
 			hood_paint.darkened(0.19), Vector3(side, 0.0, -0.52))
 		# Cream reflector, narrow glass glint, and an independent amber corner.
 		# All sit in the mask, behind the leading edge of the molded bumper.
-		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894, Color("#afb09c"))
+		# A soft cream-to-smoke gradient on the existing reflector triangles.
+		# Retains the 46-triangle stock fascia budget.
+		_front_panel(mesh, side * 0.418, side * 0.674, 0.014, 0.156, -1.945, -1.894,
+			Color("#929482") if shaded_lenses else Color("#afb09c"), Color("#afb09c") if shaded_lenses else Color.TRANSPARENT)
 		_front_panel(mesh, side * 0.426, side * 0.667, 0.105, 0.143, -1.915, -1.899, Color("#dad8ba"))
 		_front_panel(mesh, side * 0.688, side * 0.766, 0.014, 0.125, -1.945, -1.905, Color("#b3864f"))
 	_front_panel(mesh, -0.382, 0.382, 0.006, 0.153, -1.934, -1.888, Color("#292f2a"))
-	_front_panel(mesh, -0.361, 0.361, 0.047, 0.062, -1.924, -1.920, Color("#616558"))
-	_front_panel(mesh, -0.361, 0.361, 0.100, 0.116, -1.909, -1.902, Color("#55594e"))
+	_front_grille_rail(mesh, 0.038, 0.067, -1.928, -1.916)
+	_front_grille_rail(mesh, 0.093, 0.122, -1.912, -1.898)
 	# The three runs form a soft upper bevel, rubber band and lower tuck.
 	var widths := [-0.836, -0.686, 0.686, 0.836]
 	var depths := [-1.876, -1.985, -1.985, -1.876]
@@ -261,10 +305,57 @@ func _build_front_fascia(hood_paint: Color) -> void:
 	add_child(trim)
 
 
+func _front_grille_rail(mesh: SurfaceTool, bottom: float, top: float, low_z: float, high_z: float) -> void:
+	# Two simple presses inside the same bumper opening. The shoulder
+	# catches light and the return stays dark against the air slot.
+	var lip := lerpf(bottom, top, 0.54)
+	var proud := low_z - 0.005
+	_front_panel(mesh, -0.361, 0.361, bottom, lip, low_z, proud, Color("#494e44"))
+	_front_panel(mesh, -0.361, 0.361, lip, top, proud, high_z, Color("#888e7c"))
+
+
 func _front_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
-		z0: float, z1: float, paint: Color) -> void:
+		z0: float, z1: float, paint: Color, upper_paint := Color.TRANSPARENT) -> void:
 	_rear_quad(mesh, Vector3(x0, y0, z0), Vector3(x1, y0, z0),
-		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD)
+		Vector3(x1, y1, z1), Vector3(x0, y1, z1), paint, Vector3.FORWARD, upper_paint)
+
+
+static func _tail_garnish_texture() -> ImageTexture:
+	if _tail_garnish == null:
+		# Stock steel tint runs underneath this painted hatch garnish. White
+		# leaves the surrounding deck, plate and separate lamps unchanged.
+		var mask := Image.create_empty(256, 64, false, Image.FORMAT_RGB8)
+		mask.fill(Color.WHITE)
+		# Roll the new satin lip into the broader lower ends of the
+		# existing hatch inset. Leave the separate lamps and lid steel.
+		for y in range(11, 57):
+			var above := y - 11
+			var below := 56 - y
+			var inset := maxi(0, 8 - mini(above, below))
+			var nameplate := lerpf(0.76, 0.56, float(above) / 45.0)
+			var roll := 0.15 * (1.0 - smoothstep(0.0, 8.0, float(above)))
+			var flare := roundi(7.0 * smoothstep(8.0, 31.0, float(above)))
+			var half := 24 + flare - inset
+			var x := 64 - half
+			var width := half * 2
+			var edge := minf(1.0, nameplate + roll + 0.08)
+			mask.fill_rect(Rect2i(x, y, width, 1), Color(edge, edge, edge))
+			var middle := nameplate + roll
+			mask.fill_rect(Rect2i(x + 2, y, width - 4, 1), Color(middle, middle, middle))
+		# Left 128 columns retain the original hatch mask byte for byte.
+		# Place the plate print well inside the separate white right tile.
+		mask.fill_rect(Rect2i(154, 28, 34, 2), Color("#9aa8a4"))
+		var marks := ["### ###   #   ##  # #", "#   #  #  ## #  # # #",
+			"### #  #  #  #  # ###", "  # #  #  #  #  #   #",
+			"### ###   #   ##    #"]
+		for row in marks.size():
+			for column in marks[row].length():
+				if marks[row][column] == "#":
+					mask.set_pixel(160 + column, 30 + row, Color("#555d55"))
+		mask.set_pixel(156, 31, Color("#59645d"))
+		mask.set_pixel(185, 31, Color("#59645d"))
+		_tail_garnish = ImageTexture.create_from_image(mask)
+	return _tail_garnish
 
 
 func _build_rear_fascia(deck_paint: Color) -> void:
@@ -272,20 +363,37 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	# cabin, steering and survey mount stay in their original coordinates.
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	mesh.set_uv(Vector2(0.0625, 0.125)) # Neutral atlas texel for all non-plate faces.
-	var panel := Color("#3b4238")
+	# Carry the painted steel across the tail, distinct from the graphite
+	# bumper and separate light assemblies. The lower return is shaded
+	# within the exact original panel polygon and opaque surface.
 	var rubber := Color("#373a34")
 	var molding := Color("#696e61")
 	var crease := deck_paint.darkened(0.24)
-	_rear_panel(mesh, -0.789, 0.789, -0.057, 0.148, 1.932, 1.902, panel)
+	var low := deck_paint.darkened(0.44)
+	var high := deck_paint.darkened(0.19)
+	var lower_left := Vector3(-0.789, -0.057, 1.932)
+	var lower_right := Vector3(0.789, -0.057, 1.932)
+	var upper_right := Vector3(0.789, 0.148, 1.902)
+	var upper_left := Vector3(-0.789, 0.148, 1.902)
+	var normal := (upper_right - lower_left).cross(lower_right - lower_left).normalized()
+	var front := normal.dot(Vector3.BACK) >= 0.0
+	mesh.set_normal(normal if front else -normal)
+	for vertex: Vector3 in ([lower_left, lower_right, upper_right, lower_left, upper_right, upper_left] if front else [lower_left, upper_right, lower_right, lower_left, upper_left, upper_right]):
+		mesh.set_color(low if vertex == lower_left or vertex == lower_right else high)
+		if show_survey_mount:
+			mesh.set_uv(Vector2(0.5 * inverse_lerp(-0.789, 0.789, vertex.x),
+				inverse_lerp(0.148, -0.057, vertex.y)))
+		mesh.add_vertex(vertex)
+	if show_survey_mount:
+		mesh.set_uv(TAIL_PAINT_PLAIN)
 	for side: float in [-1.0, 1.0]:
 		# A chamfered end cap leads back into the existing rear quarter.
 		_rear_quad(mesh, Vector3(side * 0.789, -0.057, 1.932), Vector3(side * 0.873, -0.046, 1.817),
 			Vector3(side * 0.855, 0.126, 1.811), Vector3(side * 0.789, 0.148, 1.902),
 			deck_paint.darkened(0.22), Vector3(side, 0.0, 0.55))
 		var prefix := "Left" if side < 0.0 else "Right"
-		_rear_light(prefix + "BrakeLens", side, 0.536, 0.790, -0.006, 0.116, _brake_lenses)
-		_rear_light(prefix + "ReverseLens", side, 0.455, 0.519, -0.006, 0.092, _reverse_lenses)
+		_rear_light(prefix + "BrakeLens", side, 0.536, 0.790, -0.006, 0.116, true)
+		_rear_light(prefix + "ReverseLens", side, 0.455, 0.519, -0.006, 0.092, false)
 		_rear_panel(mesh, side * 0.555, side * 0.780, 0.122, 0.148, 1.934, 1.922, Color("#ae774c"))
 		# Feather the deck-line onto the retained hull behind the backlight.
 		_rear_quad(mesh, Vector3(side * 0.688, 0.282, 1.405), Vector3(side * 0.708, 0.282, 1.405),
@@ -308,24 +416,42 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 			Vector3(x1, -0.083, z1), Vector3(x0, -0.083, z0), rubber, Vector3.BACK)
 		_rear_quad(mesh, Vector3(x0, -0.164, z0 - 0.026), Vector3(x1, -0.164, z1 - 0.026),
 			Vector3(x1, -0.122, z1), Vector3(x0, -0.122, z0), molding.darkened(0.21), Vector3.DOWN)
+	# A molded pull sits over the plate, inset from the bumper's rear plane.
+	# Keep the pull in the opaque fascia batch and soften the two ends.
+	var pull_bottom := [Vector3(-0.182, 0.085, 1.918), Vector3(-0.145, 0.073, 1.934),
+		Vector3(0.145, 0.073, 1.934), Vector3(0.182, 0.085, 1.918)]
+	var pull_top := [Vector3(-0.182, 0.111, 1.912), Vector3(-0.145, 0.125, 1.934),
+		Vector3(0.145, 0.125, 1.934), Vector3(0.182, 0.111, 1.912)]
+	for span in 3:
+		_rear_quad(mesh, pull_bottom[span], pull_bottom[span + 1], pull_top[span + 1], pull_top[span],
+			rubber.darkened(0.24), Vector3.BACK)
+		var a: Vector3 = pull_top[span]
+		var b: Vector3 = pull_top[span + 1]
+		_rear_quad(mesh, a, b, Vector3(b.x, b.y + 0.008, 1.907), Vector3(a.x, a.y + 0.008, 1.907),
+			molding.darkened(0.34), Vector3.UP)
 	_rear_panel(mesh, -0.173, 0.173, -0.057, 0.048, 1.943, 1.943, rubber.darkened(0.22))
-	_survey_plate_quad(mesh, -0.148, 0.148, -0.041, 0.031, 1.947)
-	_survey_plate_quad(mesh, -0.102, 0.102, -0.014, 0.000, 1.949)
+	if show_survey_mount:
+		_survey_plate_quad(mesh, -0.148, 0.148, -0.041, 0.031, 1.947)
+		_survey_plate_quad(mesh, -0.102, 0.102, -0.014, 0.000, 1.949)
+	else:
+		_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
+		_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
 	paint.roughness = 0.78
-	paint.albedo_texture = _survey_plate_atlas()
-	paint.texture_repeat = false
-	paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mesh.index()
 	var trim := MeshInstance3D.new()
+	if show_survey_mount:
+		paint.albedo_texture = _tail_garnish_texture()
+		paint.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	trim.name = "SurveyRearFascia"
 	trim.mesh = mesh.commit()
 	trim.material_override = paint
 	add_child(trim)
 
 
+# Original plate polygons and normals; only UV and printed pigment change.
 func _survey_plate_quad(mesh: SurfaceTool, x0: float, x1: float,
 		y0: float, y1: float, z: float) -> void:
 	var points: Array[Vector3] = [Vector3(x0, y0, z), Vector3(x1, y0, z),
@@ -334,45 +460,81 @@ func _survey_plate_quad(mesh: SurfaceTool, x0: float, x1: float,
 	mesh.set_normal(Vector3.BACK)
 	for i in [0, 2, 1, 0, 3, 2]:
 		var p := points[i]
-		var x := 26.5 + 33.0 * inverse_lerp(-0.148, 0.148, p.x)
-		var y := 4.5 + 7.0 * inverse_lerp(0.031, -0.041, p.y)
-		mesh.set_uv(Vector2(x / 64.0, y / 16.0))
+		var x := 154.5 + 33.0 * inverse_lerp(-0.148, 0.148, p.x)
+		var y := 28.5 + 7.0 * inverse_lerp(0.031, -0.041, p.y)
+		mesh.set_uv(Vector2(x / 256.0, y / 64.0))
 		mesh.add_vertex(p)
 
 
-static func _survey_plate_atlas() -> ImageTexture:
-	if _plate_atlas == null:
-		var rgb := Image.create_empty(64, 16, false, Image.FORMAT_RGB8)
-		rgb.fill(Color.WHITE)
-		# A fictional São Datum municipal strip, not a replicated licence.
-		rgb.fill_rect(Rect2i(26, 4, 34, 2), Color("#9aa8a4"))
-		var marks := ["### ###   #   ##  # #", "#   #  #  ## #  # # #",
-			"### #  #  #  #  # ###", "  # #  #  #  #  #   #",
-			"### ###   #   ##    #"]
-		for row in marks.size():
-			for column in marks[row].length():
-				if marks[row][column] == "#":
-					rgb.set_pixel(32 + column, 6 + row, Color("#555d55"))
-		rgb.set_pixel(28, 7, Color("#59645d"))
-		rgb.set_pixel(57, 7, Color("#59645d"))
-		rgb.generate_mipmaps()
-		_plate_atlas = ImageTexture.create_from_image(rgb)
-	return _plate_atlas
-
-
 func _rear_light(lens_name: String, side: float, lo: float, hi: float,
-		bottom: float, top: float, material: Material) -> void:
+		bottom: float, top: float, brake: bool) -> void:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.set_uv(DepotVehicleArt.Glass.SOLID_UV)
 	_rear_quad(mesh, Vector3(side * lo, bottom, 1.951), Vector3(side * hi, bottom, 1.944),
 		Vector3(side * (hi - 0.014), top, 1.926), Vector3(side * lo, top, 1.932),
-		Color.WHITE, Vector3.BACK)
+		Color("#7b372f" if brake else "#888578"), Vector3.BACK,
+		Color("#9c493d") if brake else Color.TRANSPARENT)
 	var lens := MeshInstance3D.new()
 	lens.name = lens_name
 	lens.mesh = mesh.commit()
-	lens.material_override = material
+	if brake:
+		_brake_lenses.append(lens)
+	else:
+		_reverse_lenses.append(lens)
 	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lens)
+
+
+func _build_center_stop_lens() -> void:
+	# Seat a narrow, solid capsule at the top of the fixed backlight.
+	# This shares the existing service-brake signal, not reverse or tail.
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_uv(DepotVehicleArt.Glass.SOLID_UV)
+	var lo := Vector2(-0.153, 0.660)
+	var hi := Vector2(0.153, 0.700)
+	var lower_left := Vector2(lo.x + 0.011, lo.y + 0.009)
+	var lower_right := Vector2(hi.x - 0.011, lo.y + 0.009)
+	var upper_left := Vector2(lo.x + 0.011, hi.y - 0.009)
+	var upper_right := Vector2(hi.x - 0.011, hi.y - 0.009)
+	_rear_quad(surface, _hatch_wiper_point(lower_left, 0.014), _hatch_wiper_point(lower_right, 0.014),
+		_hatch_wiper_point(upper_right, 0.014), _hatch_wiper_point(upper_left, 0.014),
+		Color("#973d30"), Vector3(0, 0.24, 0.448))
+	var outer_left := Vector2(lo.x, lo.y)
+	var outer_right := Vector2(hi.x, lo.y)
+	var up_left := Vector2(lo.x, hi.y)
+	var up_right := Vector2(hi.x, hi.y)
+	var molded_lens_edge := Color("#642b28")
+	for outer: Array in [[outer_left, outer_right, lower_right, lower_left],
+		[outer_right, up_right, upper_right, lower_right],
+		[up_right, up_left, upper_left, upper_right],
+		[up_left, outer_left, lower_left, upper_left]]:
+		_rear_quad(surface, _hatch_wiper_point(outer[0], 0.010), _hatch_wiper_point(outer[1], 0.010),
+			_hatch_wiper_point(outer[2], 0.014), _hatch_wiper_point(outer[3], 0.014),
+			molded_lens_edge, Vector3(0, 0.24, 0.448))
+	var lens := MeshInstance3D.new()
+	lens.name = "CenterStopLens"
+	lens.mesh = surface.commit()
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_brake_lenses.append(lens)
+	add_child(lens)
+
+
+func reuse_depot_lamp_finish() -> void:
+	# Street calls this after the fleet has established its shared finish.
+	# Do not reorder the first fleet registration to create lamp materials.
+	if _brake_lenses.is_empty() or _reverse_lenses.is_empty():
+		return # Ambient vehicles supply their own opaque shell.
+	var material := DepotVehicleArt.opaque_finish()
+	for lens in _brake_lenses:
+		lens.material_override = material
+		lens.set_instance_shader_parameter(&"survey_lens_light", BRAKE_LENS_TINT)
+		lens.set_instance_shader_parameter(&"survey_lens_energy", BRAKE_LENS_ENERGY if _brake_lamps_on else 0.0)
+	for lens in _reverse_lenses:
+		lens.material_override = material
+		lens.set_instance_shader_parameter(&"survey_lens_light", REVERSE_LENS_TINT)
+		lens.set_instance_shader_parameter(&"survey_lens_energy", REVERSE_LENS_ENERGY if _reverse_lamps_on else 0.0)
 
 
 func _rear_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
@@ -382,13 +544,24 @@ func _rear_panel(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
 
 
 func _rear_quad(mesh: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		paint: Color, outward: Vector3) -> void:
+		paint: Color, outward: Vector3, upper_paint := Color.TRANSPARENT) -> void:
 	var normal := (c - a).cross(b - a).normalized()
 	var front := normal.dot(outward) >= 0.0
 	mesh.set_normal(normal if front else -normal)
+	# The two independent red stop lenses retain their planar shape; their
+	# molded pigment darkens toward the lower lip without another atlas.
 	mesh.set_color(paint)
-	for vertex in ([a, b, c, a, c, d] if front else [a, c, b, a, d, c]):
+	for vertex: Vector3 in ([a, b, c, a, c, d] if front else [a, c, b, a, d, c]):
+		if upper_paint.a > 0.0:
+			mesh.set_color(upper_paint if vertex.y > a.y else paint)
 		mesh.add_vertex(vertex)
+
+
+const DASH_CENTER := Vector3(0, 0.258, -0.77)
+const DASH_SIZE := Vector3(1.29, 0.105, 0.23)
+const DASH_CASTER_START := 2.0 / 3.0
+const DASH_DETAIL_INDICES := 336 # 112 decorative triangles, no separate draw call.
+const WINDSCREEN_WIPER_INDICES := 36 # Six quads, emitted last on the shell.
 
 
 func _build_cabin() -> void:
@@ -438,7 +611,8 @@ func _build_cabin() -> void:
 		_door_frame(pivot, latch_high, latch_low)
 	for side in [-1.0, 1.0]:
 		_build_front_seat(side)
-	_emit_or_part(Vector3(0, 0.258, -0.77), Vector3(1.29, 0.105, 0.23), "#333a36")
+	_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
+	_build_dashboard_instruments(_body_surface)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -482,8 +656,82 @@ func _build_cabin() -> void:
 	_driver.position = Vector3(-0.32, -0.472, 0.16)
 	_driver.scale = Vector3.ONE * 0.66
 	add_child(_driver)
-	_update_wheel_pose()
+	_update_wheel_pose(true)
 	_driver.visible = occupied
+
+
+# Original analog instrument cluster, heater vents and glovebox seam.
+# Keep the stock dash, wheel/column transform, body batch and collision.
+func _build_dashboard_instruments(mesh: SurfaceTool) -> void:
+	var face_z := DASH_CENTER.z + DASH_SIZE.z * 0.5
+	var bezel := Color("#3b423b")
+	var black := Color("#232a27")
+	# Recessed-looking instrument hood; two octagonal dials sit below the
+	# original crash-pad top, not in the windshield or the driver's reach.
+	_dash_rect(mesh, -0.506, -0.134, 0.216, 0.302, face_z + 0.003, bezel)
+	_dash_rect(mesh, -0.492, -0.148, 0.223, 0.295, face_z + 0.004, black)
+	for center_x: float in [-0.406, -0.234]:
+		var center := Vector3(center_x, 0.259, face_z + 0.006)
+		for k in 12:
+			var a := TAU * k / 12.0
+			var b := TAU * (k + 1) / 12.0
+			var outer_a := Vector3(cos(a) * 0.042, sin(a) * 0.032, 0)
+			var outer_b := Vector3(cos(b) * 0.042, sin(b) * 0.032, 0)
+			_rear_quad(mesh, center + outer_a, center + outer_b,
+				center + outer_b * 0.91, center + outer_a * 0.91, Color("#8c8d77"), Vector3.BACK)
+			if k % 2 == 0:
+				var tick := center + outer_a * 0.72
+				_dash_rect(mesh, tick.x - 0.003, tick.x + 0.003, tick.y - 0.002,
+					tick.y + 0.002, face_z + 0.007, Color("#bfbda3"))
+		_roof_triangle(mesh, center + Vector3(-0.003, -0.003, 0.002),
+			center + Vector3(0.003, 0.003, 0.002), center + Vector3(-0.021, 0.021, 0.002),
+			Vector3.BACK, Color("#c18a65"))
+	# Simple louvered heater vents and muted radio face in the center.
+	for x: float in [-0.105, 0.025]:
+		_dash_rect(mesh, x, x + 0.109, 0.251, 0.300, face_z + 0.003, black)
+		for row in 4:
+			var y := 0.257 + row * 0.010
+			_dash_rect(mesh, x + 0.009, x + 0.100, y, y + 0.003, face_z + 0.005, Color("#727a6b"))
+	_dash_rect(mesh, -0.102, 0.132, 0.215, 0.244, face_z + 0.003, bezel)
+	_dash_rect(mesh, -0.068, 0.098, 0.223, 0.237, face_z + 0.005, Color("#202b28"))
+	# Glovebox seam and latch: decoration stays within the stock fascia.
+	_dash_rect(mesh, 0.198, 0.612, 0.216, 0.219, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.198, 0.201, 0.219, 0.289, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.609, 0.612, 0.219, 0.289, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.198, 0.612, 0.289, 0.292, face_z + 0.002, Color("#3c443a"))
+	_dash_rect(mesh, 0.367, 0.443, 0.276, 0.285, face_z + 0.004, black)
+
+
+func _dash_rect(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
+		z: float, shade: Color) -> void:
+	_rear_quad(mesh, Vector3(x0, y0, z), Vector3(x1, y0, z),
+		Vector3(x1, y1, z), Vector3(x0, y1, z), shade, Vector3.BACK)
+
+
+func _build_windscreen_wipers(mesh: SurfaceTool) -> void:
+	# Rest two original, low swept blades across the base of the fixed glass.
+	# They follow its rake in the existing opaque body, not the camera mount.
+	for x: float in [-0.595, 0.102]:
+		var pivot := Vector2(x, 0.302)
+		var tip := pivot + Vector2(0.262, 0.058)
+		_windscreen_wiper_strip(mesh, pivot, tip, 0.026, 0.008, Color("#3a423a"))
+		_windscreen_wiper_strip(mesh, tip - Vector2(0.113, 0.005),
+			tip + Vector2(0.302, 0.014), 0.029, 0.012, Color("#2d342e"))
+		_windscreen_wiper_strip(mesh, pivot - Vector2(0.025, 0.0),
+			pivot + Vector2(0.025, 0.0), 0.038, 0.012, Color("#303a32"))
+
+
+func _windscreen_wiper_strip(mesh: SurfaceTool, a: Vector2, b: Vector2,
+		width: float, proud: float, paint: Color) -> void:
+	var edge := (b - a).orthogonal().normalized() * width * 0.5
+	_rear_quad(mesh, _windscreen_wiper_point(a - edge, proud),
+		_windscreen_wiper_point(b - edge, proud), _windscreen_wiper_point(b + edge, proud),
+		_windscreen_wiper_point(a + edge, proud), paint, Vector3(0.0, 0.46, -0.448))
+
+
+func _windscreen_wiper_point(point: Vector2, proud: float) -> Vector3:
+	var front := lerpf(-1.08, -0.62, inverse_lerp(0.278, 0.726, point.y))
+	return Vector3(point.x, point.y, front - proud)
 
 
 func _build_hatch_wiper(mesh: SurfaceTool) -> void:
@@ -518,11 +766,11 @@ func _build_equipment_tray(mesh: SurfaceTool) -> void:
 	# sit behind the driver and never participate in mounting or collision.
 	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0, 0.282, 0.938)),
 		Vector3(1.23, 0.040, 0.53), Color("#303a37"))
-	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"))
+	_equipment_case(mesh, Vector3(-0.315, 0.303, 0.943), Vector3(0.46, 0.179, 0.41), Color("#536260"), true, _cargo_tie_downs)
 	_equipment_case(mesh, Vector3(0.165, 0.303, 0.987), Vector3(0.29, 0.100, 0.25), Color("#827750"))
 
 
-func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Color) -> void:
+func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Color, molded_lid := false, tie_downs := true) -> void:
 	var bottom := _horizontal_octagon(size.x * 0.50, size.z * 0.50, 0.0, 0.043)
 	var seam := _horizontal_octagon(size.x * 0.50, size.z * 0.50, size.y * 0.67, 0.043)
 	var lid := _horizontal_octagon(size.x * 0.453, size.z * 0.447, size.y, 0.036)
@@ -533,8 +781,15 @@ func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Col
 			paint.darkened(0.19), outward)
 		_rear_quad(mesh, base + seam[side], base + seam[next], base + lid[next], base + lid[side],
 			paint.lightened(0.14), outward + Vector3.UP * 0.3)
-		_roof_triangle(mesh, base + Vector3.UP * size.y, base + lid[side], base + lid[next],
-			Vector3.UP, paint.lightened(0.22))
+		var crown := base + Vector3.UP * size.y
+		if molded_lid:
+			# Shade the original top fan like a pressed hard-case lid.
+			# Keep the envelope, shared surface and cargo silhouette.
+			_case_lid_face(mesh, crown, base + lid[side], base + lid[next],
+				Color("#485754"), Color("#84918a"))
+		else:
+			_roof_triangle(mesh, crown, base + lid[side], base + lid[next],
+				Vector3.UP, paint.lightened(0.22))
 	var front := base.z + size.z * 0.5 + 0.0015
 	var handle_half := minf(0.097, size.x * 0.24)
 	_rear_panel(mesh, base.x - handle_half, base.x + handle_half, base.y + size.y * 0.29, base.y + size.y * 0.46,
@@ -542,37 +797,54 @@ func _equipment_case(mesh: SurfaceTool, base: Vector3, size: Vector3, paint: Col
 	for side: float in [-1.0, 1.0]:
 		_rear_panel(mesh, base.x + side * size.x * 0.34 - 0.019, base.x + side * size.x * 0.34 + 0.019,
 			base.y + size.y * 0.56, base.y + size.y * 0.79, front, front, Color("#b1a590"))
+	if molded_lid and tie_downs:
+		# The field hard case is secured to the cargo tray by two webbing
+		# straps rather than loose equipment. Keep the original lid and
+		# handle, and add only the narrow folded strips to the existing mesh.
+		for side: float in [-1.0, 1.0]:
+			_case_tie_down(mesh, base, size, side * 0.108)
+
+
+func _case_tie_down(mesh: SurfaceTool, base: Vector3, size: Vector3, offset: float) -> void:
+	var seam_z := size.z * 0.50 + 0.002
+	var lid_z := size.z * 0.447
+	var seam_y := size.y * 0.67
+	var top := size.y + 0.002
+	var points := [
+		Vector2(-seam_z, 0.002), Vector2(-seam_z, seam_y),
+		Vector2(-lid_z, top), Vector2(lid_z, top),
+		Vector2(seam_z, seam_y), Vector2(seam_z, 0.002)]
+	var shades := [Color("#463e2c"), Color("#61573d"), Color("#75684c"),
+		Color("#61573d"), Color("#463e2c")]
+	var outward := [Vector3.FORWARD, Vector3(0,0.5,-0.5), Vector3.UP,
+		Vector3(0,0.5,0.5), Vector3.BACK]
+	for i in 5:
+		var a: Vector2 = points[i]
+		var b: Vector2 = points[i+1]
+		_rear_quad(mesh, base + Vector3(offset-0.017,a.y,a.x),
+			base + Vector3(offset+0.017,a.y,a.x), base + Vector3(offset+0.017,b.y,b.x),
+			base + Vector3(offset-0.017,b.y,b.x), shades[i], outward[i])
+
+
+
+func _case_lid_face(mesh: SurfaceTool, tip: Vector3, a: Vector3, b: Vector3,
+		center: Color, rim: Color) -> void:
+	var normal := (b - tip).cross(a - tip).normalized()
+	var front := normal.dot(Vector3.UP) >= 0.0
+	mesh.set_normal(normal if front else -normal)
+	mesh.set_color(center)
+	mesh.add_vertex(tip)
+	mesh.set_color(rim)
+	mesh.add_vertex(a if front else b)
+	mesh.add_vertex(b if front else a)
 
 
 func _build_front_seat(side: float) -> void:
 	if _front_seat_mesh == null:
-		var mesh := SurfaceTool.new()
-		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var cloth := Color("#4c5851")
-		var back := Color("#3d493f")
-		var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
-		var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
-		var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
-		var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
-		_seat_join(mesh, foot, lower, cloth.darkened(0.13), back)
-		_seat_join(mesh, lower, shoulder, cloth, back)
-		_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back)
-		_octagon_cap(mesh, foot, back, Vector3.DOWN)
-		_octagon_cap(mesh, crest, cloth, Vector3.UP)
-		# Steel posts carry a separate rounded cloth head pad above the shoulders.
-		for post: float in [-0.066, 0.066]:
-			_seat_post(mesh, post, Color("#7b8072"))
-		var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
-		var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
-		var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
-		_seat_join(mesh, underside, pad, cloth, back)
-		_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
-		_octagon_cap(mesh, underside, back, Vector3.DOWN)
-		_octagon_cap(mesh, top, cloth, Vector3.UP)
-		mesh.index()
-		_front_seat_mesh = mesh.commit()
+		_front_seat_mesh = _author_front_seat(true)
 	var finish := StandardMaterial3D.new()
 	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	finish.roughness = 0.92
 	var seat := MeshInstance3D.new()
 	seat.name = "LeftClothSeatback" if side < 0.0 else "RightClothSeatback"
@@ -580,6 +852,103 @@ func _build_front_seat(side: float) -> void:
 	seat.mesh = _front_seat_mesh
 	seat.material_override = finish
 	add_child(seat)
+
+
+func _author_front_seat(molded_front: bool, padded_headrest := true) -> ArrayMesh:
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Muted taupe seat cloth keeps the separate lead-gray equipment
+	# case and dark glass readable under the same 1990s-style light.
+	var cloth := Color("#5f6156")
+	var back := Color("#443f36")
+	var foot := _seat_ring(0.173, 0.054, 0.012, 0.552, 0.025)
+	var lower := _seat_ring(0.215, 0.073, 0.065, 0.550, 0.035)
+	var shoulder := _seat_ring(0.198, 0.071, 0.313, 0.546, 0.034)
+	var crest := _seat_ring(0.145, 0.048, 0.402, 0.552, 0.035)
+	_seat_join(mesh, foot, lower, cloth.darkened(0.13), back, molded_front)
+	_seat_join(mesh, lower, shoulder, cloth, back.lightened(0.10), molded_front)
+	_seat_join(mesh, shoulder, crest, cloth.lightened(0.10), back, molded_front)
+	_octagon_cap(mesh, foot, back, Vector3.DOWN)
+	_octagon_cap(mesh, crest, cloth, Vector3.UP)
+	# Steel posts carry a separate rounded cloth head pad above the shoulders.
+	for post: float in [-0.066, 0.066]:
+		_seat_post(mesh, post, Color("#7b8072"))
+	if padded_headrest:
+		_padded_headrest(mesh, cloth, back)
+	else:
+		var underside := _seat_ring(0.092, 0.048, 0.414, 0.531, 0.020)
+		var pad := _seat_ring(0.120, 0.065, 0.452, 0.530, 0.028)
+		var top := _seat_ring(0.092, 0.047, 0.505, 0.532, 0.024)
+		_seat_join(mesh, underside, pad, cloth, back)
+		_seat_join(mesh, pad, top, cloth.lightened(0.13), back.lightened(0.05))
+		_octagon_cap(mesh, underside, back, Vector3.DOWN)
+		_octagon_cap(mesh, top, cloth, Vector3.UP)
+	mesh.index()
+	return mesh.commit()
+
+
+# Four rounded-rectangle rings instead of a single sharp widest belt.
+# Both steel rails and the original clearance envelope remain untouched.
+func _padded_headrest(mesh: SurfaceTool, cloth: Color, back: Color) -> void:
+	var rings: Array[PackedVector3Array] = []
+	for profile: Vector4 in [Vector4(0.082, 0.042, 0.414, 0.531),
+			Vector4(0.120, 0.065, 0.437, 0.530),
+			Vector4(0.120, 0.065, 0.482, 0.530),
+			Vector4(0.092, 0.043, 0.505, 0.532)]:
+		var ring := PackedVector3Array()
+		# Superellipse exponent 1/2 gives a gently rounded rectangle.
+		for i in 12:
+			var angle := TAU * float(i) / 12.0
+			var x := cos(angle)
+			var z := sin(angle)
+			if absf(x) < 0.000001: x = 0.0
+			if absf(z) < 0.000001: z = 0.0
+			ring.append(Vector3(profile.x*signf(x)*sqrt(absf(x)), profile.z,
+				profile.w+profile.y*signf(z)*sqrt(absf(z))))
+		rings.append(ring)
+	# Fit one shared smooth normal and local pigment to each side-ring
+	# vertex. The top and bottom caps retain independent flat normals.
+	var normals: Array[PackedVector3Array] = []
+	var colors: Array[PackedColorArray] = []
+	for row in rings.size():
+		var ring_normals := PackedVector3Array()
+		var ring_colors := PackedColorArray()
+		for i in 12:
+			var p := rings[row][i]
+			var tangent := rings[row][(i+1)%12]-rings[row][(i+11)%12]
+			var rise := rings[mini(3,row+1)][i]-rings[maxi(0,row-1)][i]
+			var n := rise.cross(tangent).normalized()
+			ring_normals.append(n)
+			var weight := smoothstep(-0.06,0.045,0.530-p.z)
+			var color := back.lerp(cloth,weight)
+			ring_colors.append(color.lightened(0.10*inverse_lerp(0.414,0.505,p.y)))
+		normals.append(ring_normals)
+		colors.append(ring_colors)
+	for row in 3:
+		for i in 12:
+			var j := (i+1)%12
+			var a := rings[row][i]
+			var b := rings[row][j]
+			var c := rings[row+1][j]
+			var edge := (a+b)*0.5 - Vector3(0.0,a.y,0.530)
+			var front := (c-a).cross(b-a).dot(edge)>=0.0
+			var winding := [Vector2i(row,i),Vector2i(row,j),Vector2i(row+1,j),
+				Vector2i(row,i),Vector2i(row+1,j),Vector2i(row+1,i)]
+			if not front:
+				winding = [winding[0],winding[2],winding[1],winding[3],winding[5],winding[4]]
+			for at: Vector2i in winding:
+				mesh.set_normal(normals[at.x][at.y])
+				mesh.set_color(colors[at.x][at.y])
+				mesh.add_vertex(rings[at.x][at.y])
+	for row in [0,3]:
+		var ring := rings[row]
+		var normal := Vector3.DOWN if row == 0 else Vector3.UP
+		var forward := (ring[2]-ring[0]).cross(ring[1]-ring[0]).dot(normal)>0.0
+		mesh.set_normal(normal)
+		mesh.set_color(back if row == 0 else cloth.lightened(0.10))
+		for i in range(1,ring.size()-1):
+			for vertex: Vector3 in ([ring[0],ring[i],ring[i+1]] if forward else [ring[0],ring[i+1],ring[i]]):
+				mesh.add_vertex(vertex)
 
 
 func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> PackedVector3Array:
@@ -590,15 +959,41 @@ func _seat_ring(x: float, depth: float, y: float, z: float, clip: float) -> Pack
 
 
 func _seat_join(mesh: SurfaceTool, low: PackedVector3Array, high: PackedVector3Array,
-		cloth: Color, back: Color) -> void:
+		cloth: Color, back: Color, fitted_front := false) -> void:
 	var center := (low[0] + low[4]) * 0.5
 	for i in low.size():
 		var j := (i + 1) % low.size()
+		if i == 0 and fitted_front:
+			_seat_front_panel(mesh, low, high, cloth)
+			continue
 		var edge := (low[i] + low[j]) * 0.5 - center
 		var color := cloth if i == 0 else back
 		if i == 1 or i == 7:
 			color = cloth.lightened(0.13)
 		_rear_quad(mesh, low[i], low[j], high[j], high[i], color, edge)
+
+
+# Keep every outer upholstery ring and head pad. Shape the front cloth
+# into two rounded side bolsters and a recessed center (18 mm), tapering
+# the depression into the unchanged bottom and shoulder caps.
+func _seat_front_panel(mesh: SurfaceTool, low: PackedVector3Array,
+		high: PackedVector3Array, cloth: Color) -> void:
+	var lower := PackedVector3Array()
+	var upper := PackedVector3Array()
+	for fraction: float in [0.0, 0.21, 0.79, 1.0]:
+		var a := low[0].lerp(low[1], fraction)
+		var b := high[0].lerp(high[1], fraction)
+		if fraction > 0.0 and fraction < 1.0:
+			if is_equal_approx(a.y, 0.065) or is_equal_approx(a.y, 0.313):
+				a.z += 0.018
+			if is_equal_approx(b.y, 0.065) or is_equal_approx(b.y, 0.313):
+				b.z += 0.018
+		lower.append(a)
+		upper.append(b)
+	for column in 3:
+		var paint := cloth if column == 1 else cloth.lightened(0.065)
+		_rear_quad(mesh, lower[column], lower[column + 1], upper[column + 1],
+			upper[column], paint, Vector3.FORWARD)
 
 
 func _seat_post(mesh: SurfaceTool, x: float, shade: Color) -> void:
@@ -618,12 +1013,17 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sky := Color(0.65, 0.76, 0.73, 0.82)
 	var lower := Color(0.30, 0.42, 0.40, 0.43)
-	for point in [a, b, c, a, c, d]:
-		# Color by vehicle-local height so doors and fixed panes meet
-		# at the same gradient, including while a door is open.
-		var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
-		surface.set_color(lower.lerp(sky, height))
-		surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
+	if index == 2 and hinge == null:
+		# Fine heating traces on the fixed hatch glass. Split the existing
+		# pane, without adding a transparent draw or another depth layer.
+		_emit_hatch_glass(surface, a, b, c, d, lower, sky)
+	else:
+		for point in [a, b, c, a, c, d]:
+			# Color by vehicle-local height so doors and fixed panes meet
+			# at the same gradient, including while a door is open.
+			var height := clampf(inverse_lerp(0.278, 0.726, point.y), 0.0, 1.0)
+			surface.set_color(lower.lerp(sky, height))
+			surface.add_vertex(point - (hinge.position if hinge != null else Vector3.ZERO))
 	surface.generate_normals()
 	var pane := MeshInstance3D.new()
 	pane.name = "CabinPane%d" % index
@@ -634,6 +1034,30 @@ func _window_pane(a: Vector3, b: Vector3, c: Vector3, d: Vector3, material: Mate
 		add_child(pane)
 	else:
 		hinge.add_child(pane)
+
+
+func _emit_hatch_glass(surface: SurfaceTool, a: Vector3, b: Vector3,
+		c: Vector3, d: Vector3, lower: Color, sky: Color) -> void:
+	var rows := PackedFloat32Array([0.0, 0.354, 0.384, 0.503, 0.533,
+		0.651, 0.681, 0.799, 0.829, 1.0])
+	for row in range(rows.size() - 1):
+		var t := rows[row]
+		var u := rows[row + 1]
+		var e := a.lerp(d, t)
+		var f := b.lerp(c, t)
+		var g := b.lerp(c, u)
+		var h := a.lerp(d, u)
+		var is_trace := row % 2 == 1
+		var near := lower.lerp(sky, t)
+		var far := lower.lerp(sky, u)
+		if is_trace:
+			var metal := Color(0.66, 0.49, 0.35)
+			near = near.lerp(Color(metal, near.a), 0.48)
+			far = far.lerp(Color(metal, far.a), 0.48)
+		var points := [e, f, g, e, g, h]
+		for i in 6:
+			surface.set_color(near if i in [0, 1, 3] else far)
+			surface.add_vertex(points[i])
 
 
 func _cabin_pillar(lower: Vector3, upper: Vector3, width: float) -> void:
@@ -647,7 +1071,7 @@ func _physics_process(delta: float) -> void:
 	if occupied:
 		_read_driver(delta)
 	else:
-		_brake_lenses.emission_enabled = false
+		_set_brake_lamps(false)
 	velocity = -transform.basis.z * speed + Vector3.DOWN * 2.0
 	move_and_slide()
 	if occupied:
@@ -658,7 +1082,7 @@ func _physics_process(delta: float) -> void:
 	for index in get_slide_collision_count():
 		if absf(get_slide_collision(index).get_normal().y) < 0.5:
 			speed = move_toward(speed, 0.0, BRAKING * delta * 2.0)
-	_reverse_lenses.emission_enabled = occupied and speed < -0.05
+	_set_reverse_lamps(occupied and speed < -0.05)
 	if occupied:
 		if _driver != null:
 			# Steering the wheel at rest or against a wall should not throw
@@ -704,6 +1128,22 @@ func _update_road_wheels(signed_travel: float, heading_change: float, delta: flo
 		tire.basis = pose * roll * Basis(Vector3.UP, PI if side < 0.0 else 0.0)
 
 
+func _set_brake_lamps(active: bool) -> void:
+	if _brake_lamps_on == active:
+		return
+	_brake_lamps_on = active
+	for lens in _brake_lenses:
+		lens.set_instance_shader_parameter(&"survey_lens_energy", BRAKE_LENS_ENERGY if active else 0.0)
+
+
+func _set_reverse_lamps(active: bool) -> void:
+	if _reverse_lamps_on == active:
+		return
+	_reverse_lamps_on = active
+	for lens in _reverse_lenses:
+		lens.set_instance_shader_parameter(&"survey_lens_energy", REVERSE_LENS_ENERGY if active else 0.0)
+
+
 func _read_driver(delta: float) -> void:
 	var throttle := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	var target := throttle * (TOP_SPEED if throttle >= 0 else REVERSE_SPEED)
@@ -716,7 +1156,7 @@ func _read_driver(delta: float) -> void:
 	elif signf(speed) != signf(throttle) and not is_zero_approx(speed):
 		target = 0.0
 		rate = BRAKING
-	_brake_lenses.emission_enabled = rate == BRAKING
+	_set_brake_lamps(rate == BRAKING)
 	speed = move_toward(speed, target, rate * delta)
 	var steering := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	if _driver != null:
@@ -726,13 +1166,26 @@ func _read_driver(delta: float) -> void:
 	var yaw := steering * steering_response * steering_rate * signf(speed) * delta
 	if not is_zero_approx(yaw):
 		# Sweep a conservative perimeter when rotating in close quarters.
-		var wall_check := PhysicsShapeQueryParameters3D.new()
-		wall_check.shape = _steering_clearance
-		wall_check.transform = Transform3D(Basis(Vector3.UP, rotation.y + yaw), global_position)
-		wall_check.exclude = [get_rid()]
-		if get_world_3d().direct_space_state.intersect_shape(wall_check, 1).is_empty():
+		if _steering_open(get_world_3d().direct_space_state,
+				Transform3D(Basis(Vector3.UP, rotation.y + yaw), global_position)):
 			rotation.y += yaw
 			steering_yaw_rate = absf(yaw) / delta
+
+
+# Reuse only the private query descriptor. Each requested swept pose still
+# intersects the current physics world, including newly moved obstructions.
+func _steering_open(space: PhysicsDirectSpaceState3D, target: Transform3D) -> bool:
+	if _steering_query == null:
+		_steering_query = PhysicsShapeQueryParameters3D.new()
+		_steering_query.shape = _steering_clearance
+	elif _steering_query.shape != _steering_clearance:
+		_steering_query.shape = _steering_clearance
+	var subject := get_rid()
+	if _steering_query_rid != subject:
+		_steering_query_rid = subject
+		_steering_query.exclude = [subject]
+	_steering_query.transform = target
+	return space.intersect_shape(_steering_query, 1).is_empty()
 
 
 func confirm_saved_exposure() -> void:
@@ -740,15 +1193,32 @@ func confirm_saved_exposure() -> void:
 		_capture_gesture_age = 0.0
 
 
-func _update_wheel_pose() -> void:
-	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
+func _update_wheel_pose(fit_seated_legs := false) -> void:
 	var gesture := smoothstep(0.0, 0.14, _capture_gesture_age) * \
 		(1.0 - smoothstep(0.19, CAPTURE_GESTURE_SECONDS, _capture_gesture_age))
 	# A quick glance toward the dash after confirmation, not another input.
 	# Release the glance if the player immediately drives away.
 	gesture *= 1.0 - smoothstep(0.8, 2.0, absf(speed))
+	var glance := gesture * (1.0 - _reverse_look)
+	# Restrict the witness to a truly stopped vehicle; driving still takes
+	# the unmodified wheel/arm path without transform bookkeeping.
+	if speed == 0.0:
+		var car_pose := global_transform
+		if (not fit_seated_legs and _seated_pose_valid and car_pose == _seated_pose_car
+				and _wheel_roll == _seated_pose_wheel and _driver_roll == _seated_pose_roll
+				and glance == _seated_pose_gesture and _reverse_look == _seated_pose_reverse):
+			return
+		_seated_pose_valid = true
+		_seated_pose_car = car_pose
+		_seated_pose_wheel = _wheel_roll
+		_seated_pose_roll = _driver_roll
+		_seated_pose_gesture = glance
+		_seated_pose_reverse = _reverse_look
+	else:
+		_seated_pose_valid = false
+	_wheel.basis = Basis(Vector3.RIGHT, deg_to_rad(53.0)) * Basis(Vector3.UP, _wheel_roll * 0.62)
 	_driver.seated_at_wheel(_wheel_roll, _wheel.to_global(WHEEL_LEFT), _wheel.to_global(WHEEL_RIGHT),
-		_driver_roll, gesture * (1.0 - _reverse_look), _reverse_look)
+		_driver_roll, glance, _reverse_look, fit_seated_legs)
 
 
 func _update_camera(delta: float) -> void:
@@ -760,7 +1230,7 @@ func _update_camera(delta: float) -> void:
 	var eased := desired
 	if viewing_rear == _viewing_rear:
 		eased = _camera.global_position.lerp(desired, minf(1.0, delta * 6.0))
-	var candidate := CameraClearance.resolve(
+	var candidate := _camera_clearance.resolve(
 		get_world_3d().direct_space_state, focus, desired, eased, get_rid(), 0.24)
 	var look_ahead := 1.8 * camera_side if candidate.is_equal_approx(eased) else 0.0
 	_viewing_rear = viewing_rear
@@ -894,23 +1364,30 @@ func _build_front_bonnet(front: float, rear: float, half: float, belt_y: float, 
 	# slab. Shape a shallow crease inside it rather than adding decals.
 	var stops := PackedFloat32Array([0.0, 0.04, 0.065, 0.21, 0.66, 0.966, 1.0])
 	var width := PackedFloat32Array([-1.0, -0.91, -0.882, -0.72, 0.0, 0.72, 0.882, 0.91, 1.0])
-	var shades := PackedColorArray([
-		paint.darkened(0.035), paint.darkened(0.20), paint.darkened(0.04), paint.lightened(0.041),
-		paint.lightened(0.041), paint.darkened(0.04), paint.darkened(0.20), paint.darkened(0.035)])
+	# Keep the recessed channels but let the paint turn continuously into
+	# them rather than coloring each whole grid cell a different stripe.
+	var tones := PackedColorArray([
+		paint, paint.darkened(0.07), paint.darkened(0.16), paint.lightened(0.018),
+		paint.lightened(0.041), paint.lightened(0.018), paint.darkened(0.16), paint.darkened(0.07), paint])
+	var fade := PackedFloat32Array([0.0, 0.55, 0.84, 1.0, 1.0, 0.28, 0.0])
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row in range(stops.size() - 1):
 		for col in range(width.size() - 1):
-			var shade := shades[col]
-			if row == 1:
-				shade = shade.darkened(0.20)
-			elif row == 0 or row == 5:
-				shade = paint
-			_rear_quad(mesh, _bonnet_point(width[col], stops[row], front, rear, half, belt_y),
+			var points := [
+				_bonnet_point(width[col], stops[row], front, rear, half, belt_y),
 				_bonnet_point(width[col + 1], stops[row], front, rear, half, belt_y),
 				_bonnet_point(width[col + 1], stops[row + 1], front, rear, half, belt_y),
-				_bonnet_point(width[col], stops[row + 1], front, rear, half, belt_y),
-				shade, Vector3.UP)
+				_bonnet_point(width[col], stops[row + 1], front, rear, half, belt_y)]
+			var normal: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized()
+			var front_face := normal.dot(Vector3.UP) >= 0.0
+			mesh.set_normal(normal if front_face else -normal)
+			var shades := [
+				paint.lerp(tones[col], fade[row]), paint.lerp(tones[col + 1], fade[row]),
+				paint.lerp(tones[col + 1], fade[row + 1]), paint.lerp(tones[col], fade[row + 1])]
+			for vertex in ([0, 1, 2, 0, 2, 3] if front_face else [0, 2, 1, 0, 3, 2]):
+				mesh.set_color(shades[vertex])
+				mesh.add_vertex(points[vertex])
 	mesh.index()
 	var surface := MeshInstance3D.new()
 	surface.name = "SurveyFrontBonnet"
@@ -933,6 +1410,26 @@ func _bonnet_point(x: float, t: float, front: float, rear: float, half: float, h
 
 
 func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
+	var canonical := (body_paint == DEFAULT_BODY_PAINT
+		and lower == Vector4(0.79, 1.83, -0.28, 0)
+		and upper == Vector4(0.88, 1.91, 0.08, 0) and paint == _lower_work_paint())
+	var art: ArrayMesh = _default_fenders_mesh if canonical else null
+	if art == null:
+		art = _author_fenders_mesh(lower, upper, paint)
+		if canonical:
+			_default_fenders_mesh = art
+	var fenders := MeshInstance3D.new()
+	fenders.name = "SurveyWheelFenders"
+	fenders.mesh = art
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	material.roughness = 0.80
+	fenders.material_override = material
+	add_child(fenders)
+
+
+func _author_fenders_mesh(lower: Vector4, upper: Vector4, paint: Color) -> ArrayMesh:
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var liner := Color("#3a4037")
@@ -965,14 +1462,7 @@ func _build_wheel_fenders(lower: Vector4, upper: Vector4, paint: Color) -> void:
 					axle - (p.z + q.z) * 0.5)
 				_rear_quad(mesh, p, p + inward, q + inward, q, liner, into_opening)
 	mesh.index()
-	var fenders := MeshInstance3D.new()
-	fenders.name = "SurveyWheelFenders"
-	fenders.mesh = mesh.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.80
-	fenders.material_override = material
-	add_child(fenders)
+	return mesh.commit()
 
 
 func _wheel_arch_point(side: float, axle: float, radius: float, angle: float,
@@ -1001,8 +1491,10 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 		var card_lo := Vector4(sill.x - 0.035, sill.y, bottom.z, 0)
 		var card_mid := Vector4(middle.x - 0.035, middle.y, middle.z, 0)
 		var card_up := Vector4(upper.x - 0.035, upper.y, upper.z, 0)
-		_panel_strip_to(door_surface, -pivot.position, side, card_lo, card_mid, nose, tail, nose, tail, "#474942")
-		_panel_strip_to(door_surface, -pivot.position, side, card_mid, card_up, nose, tail, nose, tail, "#52564c")
+		# The upper cloth insert reads above the molded dark pocket panel.
+		# Both remain on the original interior plane of the moving door.
+		_panel_strip_to(door_surface, -pivot.position, side, card_lo, card_mid, nose, tail, nose, tail, "#3c4039")
+		_panel_strip_to(door_surface, -pivot.position, side, card_mid, card_up, nose, tail, nose, tail, "#716b59")
 		for end in [nose, tail]:
 			_emit_quad(door_surface, Vector3(side * bottom.x, bottom.z, end) - pivot.position,
 				Vector3(side * card_lo.x, bottom.z, end) - pivot.position,
@@ -1012,7 +1504,12 @@ func _build_front_doors(lower: Vector4, middle: Vector4, upper: Vector4, upper_p
 				Vector3(side * card_mid.x, middle.z, end) - pivot.position,
 				Vector3(side * card_up.x, upper.z, end) - pivot.position,
 				Vector3(side * upper.x, upper.z, end) - pivot.position, Color(upper_paint))
-		var handle := _body_part(Vector3(side * 0.843, 0.226, 0.103), Vector3(0.048, 0.035, 0.15), "#2c3331")
+		var handle := _part(Vector3(side * 0.843, 0.226, 0.103), _author_door_pull(side), "#2c3331")
+		var handle_finish := StandardMaterial3D.new()
+		handle_finish.vertex_color_use_as_albedo = true
+		handle_finish.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+		handle_finish.roughness = 0.78
+		handle.material_override = handle_finish
 		handle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		handle.reparent(pivot)
 		_build_door_mirror(pivot, side)
@@ -1065,7 +1562,61 @@ func _door_skin_point(side: float, bottom: Vector4, middle: Vector4, upper: Vect
 	return Vector3(side * (x + relief * _door_stamp_fade(along)), y, lerpf(nose, tail, along))
 
 
+func _door_pull_ring(side: float, depth: float, height: float, half_length: float,
+		clip_y: float, clip_z: float) -> PackedVector3Array:
+	var x := side * depth
+	return PackedVector3Array([
+		Vector3(x, -height, -half_length + clip_z), Vector3(x, -height, half_length - clip_z),
+		Vector3(x, -height + clip_y, half_length), Vector3(x, height - clip_y, half_length),
+		Vector3(x, height, half_length - clip_z), Vector3(x, height, -half_length + clip_z),
+		Vector3(x, height - clip_y, -half_length), Vector3(x, -height + clip_y, -half_length)])
+
+
+func _author_door_pull(side: float) -> ArrayMesh:
+	# A molded horizontal pull replaces the old rectangular block. The
+	# unchanged node origin remains the boarding hand target on both doors.
+	# The full shape stays inside the former .048 x .035 x .15 m envelope.
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var backing := _door_pull_ring(side, -.024, .0175, .075, .006, .010)
+	var shoulder := _door_pull_ring(side, .012, .016, .072, .006, .011)
+	var face := _door_pull_ring(side, .024, .010, .060, .005, .008)
+	for i in 8:
+		var j := (i + 1) % 8
+		var outward := (shoulder[i] + shoulder[j]) * 0.5
+		outward.x = 0.0
+		var shine := clampf(outward.y / .016 * .5 + .5, 0.0, 1.0)
+		_rear_quad(mesh, backing[i], backing[j], shoulder[j], shoulder[i],
+			Color("#272e29"), outward)
+		_rear_quad(mesh, shoulder[i], shoulder[j], face[j], face[i],
+			Color("#2b332e").lerp(Color("#798076"), shine * .55), outward + Vector3.RIGHT * side * .012)
+	_octagon_cap(mesh, face, Color("#424944"), Vector3.RIGHT * side)
+	_octagon_cap(mesh, backing, Color("#2c3331"), Vector3.LEFT * side)
+	mesh.index()
+	return mesh.commit()
+
+
 func _build_door_mirror(hinge: Node3D, side: float) -> void:
+	var canonical := body_paint == DEFAULT_BODY_PAINT and absf(side) == 1.0
+	var art: ArrayMesh = _default_mirror_meshes.get(side) if canonical else null
+	if art == null:
+		art = _author_mirror_mesh(side)
+		if canonical:
+			_default_mirror_meshes[side] = art
+	var mirror := MeshInstance3D.new()
+	mirror.name = "DoorMirror"
+	mirror.position = -hinge.position
+	mirror.mesh = art
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	material.roughness = 0.72
+	mirror.material_override = material
+	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hinge.add_child(mirror)
+
+
+func _author_mirror_mesh(side: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Old block: x 0.695–0.925, y 0.295–0.405, z -0.735–-0.585.
@@ -1096,16 +1647,7 @@ func _build_door_mirror(hinge: Node3D, side: float) -> void:
 	_octagon_cap(surface, nose, shell.darkened(0.09), Vector3.FORWARD)
 	_octagon_cap(surface, lens, Color("#8b9b96"), Vector3.BACK)
 	surface.index()
-	var mirror := MeshInstance3D.new()
-	mirror.name = "DoorMirror"
-	mirror.position = -hinge.position
-	mirror.mesh = surface.commit()
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 0.72
-	mirror.material_override = material
-	mirror.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	hinge.add_child(mirror)
+	return surface.commit()
 
 
 func _mirror_ring(side: float, x: float, y: float, dx: float, dy: float, z: float,
@@ -1182,7 +1724,7 @@ func _emit_quad(surface: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vec
 		surface.add_vertex(point)
 
 
-func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color) -> void:
+func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: Color, dashboard := false) -> void:
 	var h := size * 0.5
 	var faces := [
 		[Vector3(-h.x, -h.y, h.z), Vector3(h.x, -h.y, h.z), Vector3(h.x, h.y, h.z), Vector3(-h.x, h.y, h.z), Vector3.BACK],
@@ -1194,9 +1736,66 @@ func _emit_box(surface: SurfaceTool, xform: Transform3D, size: Vector3, color: C
 	]
 	surface.set_color(color)
 	for face in faces:
+		if dashboard:
+			surface.set_color(color)
 		surface.set_normal(xform.basis * (face[4] as Vector3))
+		if dashboard and _use_dashboard_shadow() and face[4] == Vector3.FORWARD:
+			# Split this same plane only in height. The upper caster
+			# remains in place, including when seen from outside.
+			for row in 2:
+				var start := 0.0 if row == 0 else DASH_CASTER_START
+				var end := DASH_CASTER_START if row == 0 else 1.0
+				var lo_right: Vector3 = face[0].lerp(face[3], start)
+				var lo_left: Vector3 = face[1].lerp(face[2], start)
+				var hi_left: Vector3 = face[1].lerp(face[2], end)
+				var hi_right: Vector3 = face[0].lerp(face[3], end)
+				for point in [lo_right,lo_left,hi_left,lo_right,hi_left,hi_right]:
+					surface.add_vertex(xform * point)
+			continue
 		for idx in [0, 1, 2, 0, 2, 3]:
-			surface.add_vertex(xform * (face[idx] as Vector3))
+			var point: Vector3 = face[idx]
+			if dashboard:
+				# Matte crash pad above a faded cabin-facing fascia.
+				# Keep every dash face, caster and surrounding glass in place.
+				var tone := color
+				if face[4] == Vector3.UP:
+					tone = Color("#34423d").lerp(Color("#51584d"), inverse_lerp(-h.z, h.z, point.z))
+				elif face[4] == Vector3.BACK:
+					tone = Color("#716f5e").lerp(Color("#4b4f43"), inverse_lerp(-h.y, h.y, point.y))
+				elif face[4] == Vector3.LEFT or face[4] == Vector3.RIGHT:
+					tone = color.lerp(Color("#4d5145"), inverse_lerp(-h.z, h.z, point.z) * 0.60)
+				surface.set_color(tone)
+			surface.add_vertex(xform * point)
+
+
+func _build_rack_extrusion(surface: SurfaceTool) -> void:
+	# Keep the original forward face, middle attachment pad and roof
+	# seating face. Face the original polygons outwards so the extrusion
+	# stays solid rather than showing its back wall through the top.
+	var paint := Color("#323b39")
+	var rail := Color("#657069")
+	var end_cap := Color("#414741")
+	var back_edge := Color("#565e54")
+	var fl := Vector3(-0.645, 0.8025, 0.360)
+	var fr := Vector3(0.645, 0.8025, 0.360)
+	var bl := Vector3(-0.645, 0.8025, 0.455)
+	var br := Vector3(0.645, 0.8025, 0.455)
+	var il := Vector3(-0.16, 0.8025, 0.480)
+	var ir := Vector3(0.16, 0.8025, 0.480)
+	var lf := Vector3(-0.645, 0.7375, 0.360)
+	var rf := Vector3(0.645, 0.7375, 0.360)
+	var lb := Vector3(-0.645, 0.7375, 0.480)
+	var rb := Vector3(0.645, 0.7375, 0.480)
+	_rear_quad(surface, il, ir, fr, fl, rail, Vector3.UP)
+	_roof_triangle(surface, bl, il, fl, Vector3.UP, end_cap)
+	_roof_triangle(surface, ir, br, fr, Vector3.UP, end_cap)
+	_rear_quad(surface, rf, lf, fl, fr, paint, Vector3.FORWARD)
+	_rear_quad(surface, lb, rb, ir, il, back_edge, Vector3.BACK)
+	_roof_triangle(surface, lb, il, bl, Vector3(-0.025, 0.0, 0.485), end_cap)
+	_roof_triangle(surface, rb, br, ir, Vector3(0.025, 0.0, 0.485), end_cap)
+	_rear_quad(surface, lf, rf, rb, lb, paint, Vector3.DOWN)
+	_rear_quad(surface, lf, lb, bl, fl, paint, Vector3.LEFT)
+	_rear_quad(surface, rb, rf, fr, br, paint, Vector3.RIGHT)
 
 
 func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
@@ -1204,6 +1803,59 @@ func _emit_or_part(center: Vector3, size: Vector3, color: String) -> void:
 		_emit_box(_body_surface, Transform3D(Basis.IDENTITY, center), size, Color(color))
 	else:
 		_body_part(center, size, color)
+
+
+func _use_dashboard_shadow() -> bool:
+	# Compatibility uses this proxy only for light shadows. Other
+	# renderers can also use it for camera depth, so keep the closed
+	# stock box on those backends.
+	return RenderingServer.get_current_rendering_method() == "gl_compatibility"
+
+
+static func _is_dash_detail_vertex(p: Vector3) -> bool:
+	var face := DASH_CENTER.z + DASH_SIZE.z * 0.5
+	return p.z > face + 0.001 and p.z < face + 0.010 and p.y >= 0.210 \
+		and p.y <= 0.303 and p.x >= -0.510 and p.x <= 0.615
+
+
+func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
+	# The lower front of the dashboard can cast patterned self-shadow
+	# through the windshield. Keep its upper exterior caster and the
+	# original shell casters. The thin parked wiper strips are decorative
+	# and stay out of the directional shadow pass.
+	var surface := mesh.surface_get_arrays(0)
+	var vertices: PackedVector3Array = surface[Mesh.ARRAY_VERTEX]
+	var source: PackedInt32Array = surface[Mesh.ARRAY_INDEX]
+	var indices := PackedInt32Array()
+	var half := DASH_SIZE * 0.5
+	var front := DASH_CENTER.z - half.z
+	var lower := DASH_CENTER.y - half.y - 0.00001
+	var split := DASH_CENTER.y - half.y + DASH_SIZE.y * DASH_CASTER_START + 0.00001
+	if source.size() < WINDSCREEN_WIPER_INDICES:
+		return
+	for i in range(0, source.size() - WINDSCREEN_WIPER_INDICES, 3):
+		var panel := true
+		for k in 3:
+			var point := vertices[source[i + k]]
+			panel = panel and is_equal_approx(point.z, front) \
+				and is_equal_approx(absf(point.x - DASH_CENTER.x), half.x) \
+				and point.y >= lower and point.y <= split
+		var detail := true
+		for k in 3:
+			detail = detail and _is_dash_detail_vertex(vertices[source[i + k]])
+		if not panel and not detail:
+			for k in 3:
+				indices.append(source[i + k])
+	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES + DASH_DETAIL_INDICES:
+		# A reshaped dash should keep its original shadow until reviewed.
+		return
+	var data := []
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_INDEX] = indices
+	var proxy := ArrayMesh.new()
+	proxy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data)
+	mesh.shadow_mesh = proxy
 
 
 func _commit_body_surface() -> void:
@@ -1216,7 +1868,10 @@ func _commit_body_surface() -> void:
 		_body_surface.index()
 		var body_mesh := MeshInstance3D.new()
 		body_mesh.name = "SurveyBodyShell"
-		body_mesh.mesh = _body_surface.commit()
+		var shell := _body_surface.commit()
+		if _use_dashboard_shadow():
+			_set_dashboard_shadow(shell)
+		body_mesh.mesh = shell
 		body_mesh.material_override = finish
 		add_child(body_mesh)
 		_body_surface = null
@@ -1280,3 +1935,4 @@ func _part(center: Vector3, mesh: Mesh, color: String) -> MeshInstance3D:
 	part.material_override = _part_materials[color]
 	add_child(part)
 	return part
+

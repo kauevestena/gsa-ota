@@ -44,9 +44,13 @@ var skin := Color("#a97e61")
 var variant := 0
 var attention_target: CharacterBody3D
 
+var _glance_ray: PhysicsRayQueryParameters3D
+var _glance_target_rid := RID()
 var _glance_time := 0.0
 var _glance_yaw := 0.0
 var _glance_chest := 0.0
+var _turn_head_yaw := 0.0
+var _turn_eye_yaw := 0.0
 var _eye_yaw := 0.0
 var _notice_expression := 0.0
 var _noticed := false
@@ -68,6 +72,11 @@ class WalkLeg:
 	var travel_time: float
 	var ease_time: float
 	var turn_time: float
+	var corner_center: Vector3
+	var corner_start_offset: Vector3
+	var corner_exit: Vector3
+	var corner_outgoing: Vector3
+	var corner_samples := PackedVector3Array()
 
 	func _init(from: Vector3, to: Vector3, speed: float, clock: float) -> void:
 		start = from
@@ -133,6 +142,15 @@ func _build_route() -> void:
 		if leg.corner_radius > 0.0:
 			var metres := leg.corner_radius * absf(leg.turn_angle)
 			leg.turn_time = maxf(leg.turn_time, metres / (_walk_speed * (1.0 - CORNER_SPEED_RAMP)))
+			# Same authored arc samples needed whenever a passerby might
+			# block this corner. Draw and route use the same immutable center.
+			var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
+			leg.corner_center = leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
+			leg.corner_start_offset = leg.finish - leg.corner_center
+		leg.corner_exit = _turn_path(leg, 1.0)
+		leg.corner_outgoing = Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+		for sample in 12:
+			leg.corner_samples.append(_turn_path(leg, sample / 12.0))
 		_legs.append(leg)
 		_cycle += leg.travel_time + leg.turn_time
 		itinerary_length += leg.length
@@ -198,7 +216,11 @@ func _process(delta: float) -> void:
 		_avatar.clear_curved_walk_arm()
 	_sample_pose(_elapsed, _yield_rate)
 	if variant == 3:
-		_display_curved_walk_arm()
+		var waiting := 1.0 - smoothstep(0.02, 0.34, _yield_rate)
+		if _ack_smile * waiting > 0.04:
+			_avatar.acknowledge_track_wait(_ack_smile * waiting)
+		else:
+			_display_curved_walk_arm()
 
 
 func _display_curved_walk_arm() -> void:
@@ -207,13 +229,15 @@ func _display_curved_walk_arm() -> void:
 	var on_leg := _elapsed - leg.starts_at
 	var until := leg.travel_time - on_leg
 	var balance := 0.0
+	var body_bank := 0.0
 	var turn_angle := leg.turn_angle
 	if leg.corner_radius > 0.0 and until <= 0.32:
 		if until >= 0.0:
 			balance = 0.55 * (1.0 - smoothstep(0.0, 0.32, until))
 		else:
 			var arc := clampf(-until / leg.turn_time, 0.0, 1.0)
-			balance = 0.55 + 0.45 * sin(PI * arc) * sin(PI * arc)
+			body_bank = sin(PI * arc) * sin(PI * arc)
+			balance = 0.55 + 0.45 * body_bank
 	elif on_leg < 0.32:
 		var last := _legs[posmod(slot - 1, _legs.size())]
 		if last.corner_radius > 0.0:
@@ -225,9 +249,12 @@ func _display_curved_walk_arm() -> void:
 	# Avoid widening into a person; never influence the path or feet.
 	if is_instance_valid(attention_target) and attention_target.visible:
 		var player := attention_target.global_position - global_position
-		balance *= smoothstep(1.20, 1.75, Vector2(player.x, player.z).length())
-	balance *= smoothstep(0.42, 0.86, _yield_rate)
-	_avatar.show_curved_walk_arm(balance, 1 if turn_angle > 0.0 else 0)
+		var clearance := smoothstep(1.20, 1.75, Vector2(player.x, player.z).length())
+		balance *= clearance
+		body_bank *= clearance
+	var walking := smoothstep(0.42, 0.86, _yield_rate)
+	_avatar.display_track_corner_bank(body_bank * walking * signf(turn_angle))
+	_avatar.show_curved_walk_arm(balance * walking, 1 if turn_angle > 0.0 else 0)
 
 
 func _update_yield_mark(leg: WalkLeg) -> void:
@@ -244,13 +271,16 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 	var ahead := offset.dot(heading)
 	var side := absf(offset.dot(global_basis.x))
 	var leg_time := _elapsed - leg.starts_at
-	var target := global_position + offset
-	var parent := get_parent_node_3d()
-	if parent != null:
-		target = parent.to_local(target)
 	if _yield_mark >= 0.0:
-		# A wider release lane avoids oscillation at the edge of the path.
-		var off_route := _corner_route_distance(leg, target, 0.65) < 0.0 if _yield_at_corner else side > 0.70
+		# Only a corner hold uses the parent's route frame; straight
+		# release and rejected encounters never consume this coordinate.
+		var off_route := side > 0.70
+		if _yield_at_corner:
+			var target := global_position + offset
+			var parent := get_parent_node_3d()
+			if parent != null:
+				target = parent.to_local(target)
+			off_route = _corner_route_distance(leg, target, 0.65) < 0.0
 		if off_route or ahead < 0.15 or ahead > 1.80:
 			_yield_mark = -1.0
 		return
@@ -262,7 +292,12 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 	var current_walked := _distance_at_time(leg, leg_time)
 	var distance_to_corner := leg.length - current_walked
 	var corner_distance := -1.0
+	var target := Vector3.ZERO
 	if distance_to_corner < YIELD_LOOKAHEAD and leg.corner_radius > 0.0:
+		target = global_position + offset
+		var parent := get_parent_node_3d()
+		if parent != null:
+			target = parent.to_local(target)
 		corner_distance = _corner_route_distance(leg, target, YIELD_HALF_WIDTH)
 	var corner_block := corner_distance >= 0.0 and distance_to_corner + corner_distance <= YIELD_LOOKAHEAD
 	corner_block = corner_block and offset.length() >= YIELD_MIN_GAP
@@ -296,14 +331,14 @@ func _update_yield_mark(leg: WalkLeg) -> void:
 # This runs only for a nearby stationary player and an actual rounded bend.
 func _corner_route_distance(leg: WalkLeg, target: Vector3, tolerance: float) -> float:
 	var arc_length := leg.corner_radius * absf(leg.turn_angle)
-	var exit := _turn_path(leg, 1.0)
-	var outgoing := Vector3.FORWARD.rotated(Vector3.UP, leg.heading + leg.turn_angle)
+	var exit := leg.corner_exit
+	var outgoing := leg.corner_outgoing
 	var onward := clampf((target - exit).dot(outgoing), 0.0, 0.65)
 	var best := target.distance_squared_to(exit + outgoing * onward)
 	var distance := arc_length + onward
 	for slot in range(12):
 		var fraction := slot / 12.0
-		var gap := target.distance_squared_to(_turn_path(leg, fraction))
+		var gap := target.distance_squared_to(leg.corner_samples[slot])
 		if gap < best:
 			best = gap
 			distance = fraction * arc_length
@@ -324,9 +359,7 @@ func _physics_process(delta: float) -> void:
 	var held := _yield_mark >= 0.0 and _yield_rate < 0.005
 	var visible := false
 	if nearby and (not _noticed or _glance_time > 0.0 or (held and (not _ack_spent or _ack_time >= 0.0))):
-		var ray := PhysicsRayQueryParameters3D.create(eye, target_eye)
-		ray.exclude = [attention_target.get_rid()]
-		visible = get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		visible = _attention_ray_clear(eye, target_eye, attention_target.get_rid())
 	if not nearby:
 		_noticed = false
 	if not visible:
@@ -355,8 +388,51 @@ func _physics_process(delta: float) -> void:
 	var chest_target := clampf(_glance_yaw * 0.30, -GLANCE_CHEST_LIMIT, GLANCE_CHEST_LIMIT) \
 		if attending and visible and _glance_time < _glance_duration() - 0.13 else 0.0
 	_glance_chest = move_toward(_glance_chest, chest_target, delta * 0.95)
-	_avatar.look_sideways(_glance_yaw - _avatar.applied_glance_chest, _eye_yaw, _notice_expression)
+	# Keep the return glance out of the attention state: a visitor
+	# appearing partway through the turn must not inherit its chest twist.
+	if variant == 3:
+		var returning := _track_return_look() if not attending and _yield_mark < 0.0 else Vector2.ZERO
+		var head_rate := 5.0 if attending else 2.5
+		_turn_head_yaw = move_toward(_turn_head_yaw, returning.x, delta * head_rate)
+		var residual := returning.y - _turn_head_yaw if returning.y != 0.0 else 0.0
+		_turn_eye_yaw = move_toward(_turn_eye_yaw, residual, delta * 12.0)
+	_avatar.look_sideways(_display_gaze_yaw() - _avatar.applied_glance_chest,
+		clampf(_eye_yaw + _turn_eye_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT), _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
+
+
+# Reuse only a private query descriptor, never its result. The current
+# endpoints and excluded visitor RID remain authoritative on every query.
+func _attention_ray_clear(eye: Vector3, target_eye: Vector3, target_rid: RID) -> bool:
+	if _glance_ray == null:
+		_glance_ray = PhysicsRayQueryParameters3D.create(eye, target_eye)
+		_glance_target_rid = target_rid
+		_glance_ray.exclude = [target_rid]
+	else:
+		_glance_ray.from = eye
+		_glance_ray.to = target_eye
+	if _glance_target_rid != target_rid:
+		_glance_target_rid = target_rid
+		_glance_ray.exclude = [target_rid]
+	return get_world_3d().direct_space_state.intersect_ray(_glance_ray).is_empty()
+
+
+func _display_gaze_yaw() -> float:
+	return clampf(_glance_yaw + _turn_head_yaw, -GLANCE_LIMIT, GLANCE_LIMIT) if variant == 3 else _glance_yaw
+
+
+func _track_return_look() -> Vector2:
+	if _legs.is_empty():
+		return Vector2.ZERO
+	var leg := _legs[_active_leg(_elapsed)]
+	if leg.corner_radius > 0.0 or absf(leg.turn_angle) <= deg_to_rad(165.0):
+		return Vector2.ZERO
+	# The eyes sight the exit first. The head follows the first change
+	# of support rather than trying to complete the turn before the feet.
+	var pivot := clampf((_elapsed - leg.starts_at - leg.travel_time) / leg.turn_time, 0.0, 1.0)
+	var eyes := smoothstep(0.015, 0.22, pivot) * (1.0 - smoothstep(0.29, 0.53, pivot))
+	var head := smoothstep(0.09, 0.32, pivot) * (1.0 - smoothstep(0.36, 0.61, pivot))
+	return Vector2(deg_to_rad(18.0) * head, deg_to_rad(32.0) * eyes) * signf(leg.turn_angle)
 
 
 func _glance_duration() -> float:
@@ -368,10 +444,48 @@ func _corner_look() -> Vector2:
 		return Vector2.ZERO
 	var leg := _legs[_active_leg(_elapsed)]
 	var angle := absf(leg.turn_angle)
-	# Don't stare behind the shoulder during an ordinary dead-end turnaround.
+	var until := leg.starts_at + leg.travel_time - _elapsed
+	if variant == 0 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# The older resident locates the return path just before stepping,
+		# then lets their torso and feet finish the turn. Visitor gaze
+		# and path yielding remain authoritative.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var release := 1.0 - smoothstep(0.12, 0.57, pivot)
+		var head := (1.0 - smoothstep(0.0, 0.29, until)) * release
+		var focus := (1.0 - smoothstep(0.06, 0.40, until)) * release
+		return Vector2(deg_to_rad(22.0) * head, deg_to_rad(32.0) * focus) * signf(leg.turn_angle)
+	if variant == 1 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# Look along the return path before the bag carrier's first step.
+		# Keep this a small eye-led check; the strap hand and both planted
+		# soles still use the normal turn, and visitors take priority.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var fade := 1.0 - smoothstep(0.19, 0.55, pivot)
+		var eyes := (1.0 - smoothstep(0.015, 0.30, until)) * fade
+		var head := (1.0 - smoothstep(-0.02, 0.18, until)) * fade
+		return Vector2(deg_to_rad(18.0) * head, deg_to_rad(28.0) * eyes) * signf(leg.turn_angle)
+	if variant == 2 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		# The dock worker briefly looks into the first part of a
+		# planted U-turn, without trying to look over the far shoulder
+		# before the body moves. Let the eyes lead the head and return
+		# both by the final step. A nearby person still takes priority.
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		if pivot <= 0.05 or pivot >= 0.71:
+			return Vector2.ZERO
+		var eye_arc := sin(PI * smoothstep(0.05, 0.63, pivot))
+		var eye_fade := 1.0 - smoothstep(0.60, 0.65, pivot)
+		var head_arc := sin(PI * smoothstep(0.13, 0.71, pivot))
+		return Vector2(deg_to_rad(23.0) * head_arc, deg_to_rad(33.0) * eye_arc * eye_fade) * signf(leg.turn_angle)
+	# The quilted-vest resident checks the return while shifting weight.
+	# Unlike the early work-coat check, the head follows the first step.
+	if variant == 4 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
+		var pivot := clampf(-until / leg.turn_time, 0.0, 1.0)
+		var fade := 1.0 - smoothstep(0.24, 0.62, pivot)
+		var eyes := (1.0 - smoothstep(0.0, 0.15, until)) * fade
+		var head := smoothstep(0.04, 0.24, pivot) * fade
+		return Vector2(deg_to_rad(20.0) * head, deg_to_rad(26.0) * eyes) * signf(leg.turn_angle)
+	# Other ordinary dead-end turns don't look over a shoulder.
 	if angle < deg_to_rad(30.0) or angle > deg_to_rad(125.0):
 		return Vector2.ZERO
-	var until := leg.starts_at + leg.travel_time - _elapsed
 	if until >= CORNER_EYE_LEAD:
 		return Vector2.ZERO
 	var turn := _turn_progress(leg, clampf(-until / leg.turn_time, 0.0, 1.0))
@@ -417,7 +531,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 		position = start
 		_avatar.stride(0.0, 0.0, 0.0)
 		_avatar.rest(_rest_clock, 1.0)
-		_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+		_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
 		return
 	var time := fposmod(elapsed, _cycle)
 	var index := _active_leg(time)
@@ -435,8 +549,16 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	var walked := _distance_at_time(leg, leg_time)
 	position = leg.start.lerp(leg.finish, walked / leg.length)
 	rotation.y = leg.heading
-	_avatar.walk(walked, speed_ratio, leg.length)
-	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch)
+	# A commuter can steady the strap while yielding. Ordinary endpoint
+	# stops have travel rate 1 and keep their own pose and handoff.
+	var strap_pause := 1.0 - smoothstep(0.12, 0.94, travel_rate) if variant == 1 else 0.0
+	_avatar.walk(walked, speed_ratio, leg.length, strap_pause)
+	# The dock worker inclines his head slightly toward the visitor when
+	# making room. The same acknowledgment eases back out with his nod.
+	var ack_roll := 0.0
+	if _avatar.outfit_id == "dock worker" and _ack_smile > 0.0:
+		ack_roll = deg_to_rad(9.0) * clampf(_glance_yaw / 0.38, -1.0, 1.0) * _ack_smile
+	_avatar.rest(_rest_clock, 1.0 - speed_ratio, _ack_pitch, ack_roll)
 	_avatar.balance_walking_head(speed_ratio)
 	if _wait_shift > 0.0001:
 		_avatar.settle_wait(_wait_shift, _wait_side)
@@ -444,7 +566,10 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	# route speed makes the hand snap back if the visitor steps aside.
 	if _ack_smile > 0.0:
 		_avatar.offer_sidewalk_space(_ack_smile)
-	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
+	if variant == 1 and _ack_smile > 0.04:
+		var steady := (1.0 - smoothstep(0.12, 0.62, travel_rate))
+		_avatar.acknowledge_commuter_space(_ack_smile * steady)
 
 
 func _turn_progress(leg: WalkLeg, time: float) -> float:
@@ -463,9 +588,7 @@ func _turn_progress(leg: WalkLeg, time: float) -> float:
 func _turn_path(leg: WalkLeg, progress: float) -> Vector3:
 	if leg.corner_radius <= 0.0:
 		return leg.finish
-	var ahead := Vector3.FORWARD.rotated(Vector3.UP, leg.heading)
-	var center := leg.finish + Vector3.UP.cross(ahead) * (signf(leg.turn_angle) * leg.corner_radius)
-	return center + (leg.finish - center).rotated(Vector3.UP, leg.turn_angle * progress)
+	return leg.corner_center + leg.corner_start_offset.rotated(Vector3.UP, leg.turn_angle * progress)
 
 
 # Three alternating steps keep one whole sole on the sidewalk as the
@@ -504,9 +627,20 @@ func _turn_feet(pivot: float, leg: WalkLeg, leg_index: int) -> void:
 		var foot_origin := _turn_path(leg, arc) + basis_at * (ankle_at * _avatar.scale.x)
 		soles.append(frame * Transform3D(basis_at, foot_origin))
 	var support := first if step == 1 else 1 - first
-	_avatar.turn_steps(pivot, soles[0], soles[1], support, load)
+	_avatar.turn_steps(pivot, soles[0], soles[1], support, load, leg.corner_radius > 0.0)
 	_avatar.rest(_rest_clock, 1.0 - sin(PI * pivot))
-	_avatar.turn_chest_for_glance(_glance_chest, _glance_yaw)
+	_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
+	if variant == 0 and support == 1 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
+		var free := 1.0 - smoothstep(0.03, 0.20, absf(_glance_chest))
+		_avatar.display_work_jacket_turn_release(pivot, signf(angle), free * load)
+	if variant == 2 and leg.corner_radius <= 0.0 and absf(angle) > deg_to_rad(165.0):
+		var free := 1.0 - smoothstep(0.008, 0.10, absf(_glance_chest))
+		_avatar.display_dock_turn_weight(pivot, signf(angle) * free, _glance_yaw)
+	if variant == 4 and leg.corner_radius <= 0.0:
+		# Make room for the ordinary eye-led glance without snapping the
+		# shoulders back on the first frame a passerby comes into range.
+		var attention := maxf(absf(_eye_yaw), absf(_glance_yaw))
+		_avatar.display_quilted_turn_lead(pivot, signf(angle) * (1.0 - smoothstep(0.018, 0.15, attention)))
 
 
 func _distance_at_time(leg: WalkLeg, leg_time: float) -> float:
