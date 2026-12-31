@@ -927,6 +927,12 @@ run face-shell-bank-smoke.log "$godot" --headless --path "$root/game" --script r
 grep -Fxq GSA_OTA_FACE_BANK_EXACT_PASS "$evidence/face-shell-bank-smoke.log"
 run face-painter-lazy.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/face_painter_lazy_smoke.gd
 grep -Fxq 'GSA_OTA_FACE_PAINTER_LAZY_PASS 6' "$evidence/face-painter-lazy.log"
+run satchel-sample-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/satchel_sample_exact_smoke.gd
+grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_EXACT_PASS 4' "$evidence/satchel-sample-exact.log"
+grep -Fxq 'GSA_OTA_SATCHEL_SAMPLE_NORMAL_EXIT_PASS' "$evidence/satchel-sample-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/satchel-sample-exact.log"; then
+  exit 1
+fi
 fi
 
 if [[ "$shard" != campaign-character ]]; then
