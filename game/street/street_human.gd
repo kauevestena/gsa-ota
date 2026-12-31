@@ -469,6 +469,10 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 		if _commuter_sleeve_cache.is_empty():
 			_commuter_sleeve_cache = _commuter_sleeve_pigment(sleeve_arrays)
 		sleeve_arrays = _commuter_sleeve_cache
+	if surveyor and rolled and not short and not track:
+		if not _field_shoulder_cache.has(side):
+			_field_shoulder_cache[side] = _field_shoulder_join(sleeve_arrays, side)
+		sleeve_arrays = _field_shoulder_cache[side]
 	var sleeve := _sampled_cloth_form(shoulder, cloth, sleeve_arrays)
 	_attach_cloth(sleeve, rig, "Sleeve", AABB(Vector3(-0.13, -0.62, -0.40), Vector3(0.26, 0.78, 0.57)))
 	var skin_key := [short, rolled, side]
@@ -521,6 +525,40 @@ func _clothed_arm(shoulder: Node3D, cloth: Material, complexion: Material, side:
 	var skin_mesh := _sampled_cloth_form(shoulder, skin_material, skin_samples)
 	_attach_cloth(skin_mesh, rig, "ForearmAndHand", AABB(Vector3(-0.08, -0.64, -0.49), Vector3(0.16, 0.74, 0.59)))
 	return rig
+
+
+# The surveyor's vest sits over the field shirt. Extend only the inboard
+# proximal sleeve cap under that vest opening so it reads as connected
+# fabric, not an exposed circular arm joint. The outward silhouette,
+# cuff, skin, skinning influences, original triangles and UVs stay fixed.
+static var _field_shoulder_cache: Dictionary = {}
+static func _field_shoulder_join(stock: Array, side: float) -> Array:
+	var result := stock.duplicate()
+	var vertices: PackedVector3Array = stock[Mesh.ARRAY_VERTEX].duplicate()
+	var normals: PackedVector3Array = stock[Mesh.ARRAY_NORMAL].duplicate()
+	for i in vertices.size():
+		var p := vertices[i]
+		var t := clampf((p.y + 0.13) / 0.17, 0.0, 1.0)
+		var q := clampf(-side * p.x / 0.052, 0.0, 1.0)
+		if t <= 0.0 or q <= 0.0:
+			continue
+		var y_weight := t*t*(3.0-2.0*t)
+		var inward := q*q*(3.0-2.0*q)
+		var shift := 0.024 * y_weight * inward
+		if shift <= 0.0000001:
+			continue
+		p.x -= side * shift
+		vertices[i] = p
+		# Analytic inverse-transpose of the local smooth shear.
+		var xx := 1.0 + 0.024 * y_weight * 6.0*q*(1.0-q)/0.052
+		var xy := -side*0.024*6.0*t*(1.0-t)*inward/0.17
+		var n := normals[i]
+		n.x /= xx
+		n.y -= xy*n.x
+		normals[i] = n.normalized()
+	result[Mesh.ARRAY_VERTEX] = vertices
+	result[Mesh.ARRAY_NORMAL] = normals
+	return result
 
 
 # The commuter's light shell gathers near the elbow and ends at a

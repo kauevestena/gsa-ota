@@ -911,6 +911,12 @@ run field-sleeve-scope.log "$godot" --headless --fixed-fps 60 --resolution 960x5
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_SCOPE_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_FRAMING_PASS 2' "$evidence/field-sleeve-scope.log"
 grep -Fxq 'GSA_OTA_FIELD_SLEEVE_AUDIO_DRAIN_PASS 0' "$evidence/field-sleeve-scope.log"
+run field-shoulder-join-scope.log timeout -k 5s 80s "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" --script res://tests/field_shoulder_join_smoke.gd -- --framing-only
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_SCOPE_PASS 2' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_FRAMING_PASS 2' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_AUDIO_DRAIN_PASS 0' "$evidence/field-shoulder-join-scope.log"
+grep -Fxq 'GSA_OTA_FIELD_SHOULDER_JOIN_NORMAL_EXIT_PASS' "$evidence/field-shoulder-join-scope.log"
+
 grep -Fxq GSA_OTA_WORK_DENIM_BREAK_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_WORK_COAT_CANVAS_SLEEVE_PASS "$evidence/walkwear-swatches.log"
 grep -Fxq GSA_OTA_TRACK_CREW_SOCK_PASS "$evidence/walkwear-swatches.log"
