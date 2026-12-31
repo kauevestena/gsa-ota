@@ -5,6 +5,7 @@ var _surface := SurfaceTool.new()
 var _paint: Color
 var _taxi_mark_panels: Array[Array] = []
 var sedan_rocker_press := true
+var sedan_deck_press := true
 var sedan_rub_profile := true
 var compact_rub_profile := true
 var parked_wagon_rub_profile := true
@@ -59,6 +60,8 @@ func _body(hatch: bool, pressed_shoulder: bool, compact_sill := false,
 				_compact_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
 			elif sedan_hood and zb <= -0.879:
 				_sedan_hood_quad(shoulder_a, shoulder_b, center_a, center_b, nose)
+			elif sedan_hood and sedan_deck_press and za >= 1.3399:
+				_sedan_deck_quad(shoulder_a, shoulder_b, center_a, center_b, tail)
 			elif delivery and za < -1.38:
 				_delivery_bonnet(shoulder_a, shoulder_b, center_a, center_b, nose)
 			elif engraved_wagon and zb <= -0.879:
@@ -367,6 +370,25 @@ func _sedan_hood_quad(a: Vector3, b: Vector3, center_a: Vector3, center_b: Vecto
 		Glass.hood_texcoord(b.z, 1.0), Glass.hood_texcoord(a.z, 1.0)])
 	_surface.set_uv2(SEDAN_BONNET_TAG)
 	_tinted_quad(points, tones, Vector3.UP, uv)
+	_surface.set_uv2(SHELL_TAG)
+
+# A gently crowned stamped trunk lid instead of the flat rear deck.
+# The ends meet the stock rear glass and tail, the shoulders are unchanged,
+# and the original panel triangles remain the entire surface.
+func _sedan_deck_quad(a: Vector3, b: Vector3, ca: Vector3, cb: Vector3, tail: float) -> void:
+	var fa := smoothstep(1.34, 1.53, a.z) * (1.0 - smoothstep(1.77, tail, a.z))
+	var fb := smoothstep(1.34, 1.53, b.z) * (1.0 - smoothstep(1.77, tail, b.z))
+	ca.y += 0.036 * fa
+	cb.y += 0.036 * fb
+	var stock := _paint.lightened(0.062)
+	var side := signf(a.x)
+	var na := Vector3(side * 0.18 * fa, 1.0, 0.0).normalized()
+	var nb := Vector3(side * 0.18 * fb, 1.0, 0.0).normalized()
+	_surface.set_uv2(PAINT_TAG)
+	_tinted_quad([a,b,cb,ca], PackedColorArray([
+		stock.darkened(0.09 * fa), stock.darkened(0.09 * fb),
+		stock.lightened(0.06 * fb), stock.lightened(0.06 * fa)]),
+		Vector3.UP, PackedVector2Array(), PackedVector3Array([na,nb,Vector3.UP,Vector3.UP]))
 	_surface.set_uv2(SHELL_TAG)
 
 
