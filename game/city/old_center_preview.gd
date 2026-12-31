@@ -1,8 +1,15 @@
 extends "res://street/street.gd"
-## A playable 500 m Old Center increment. Existing Depot is unaffected.
+## A playable 500 × 1,000 m Old Center increment. Existing Depot is unaffected.
 ## The avenue envelopes and route are original; non-landmark facades are
 ## provisional original OTA art, not yet a reproduction of the full city.
 const Layout := preload("res://city/sao_datum_layout.gd")
+const Stream := preload("res://city/sector_stream.gd")
+const ACTIVE_BOUNDS := [500000.0,7400000.0,500500.0,7401000.0]
+var _sector_specs:Dictionary={}
+var _sector_nodes:Dictionary={}
+var _wanted:Array[Vector2i]=[]
+var _last_stream_cell:=Vector2i(-999,-999)
+var _stream_counter:=0
 var _roads:Array[Dictionary]=[]
 var _district_blocks := 0
 var _meters := 0.0
@@ -29,13 +36,15 @@ func _ready() -> void:
 	_steel=_surface(Color("#454c49"))
 	_trim=_surface(Color("#6d6255"))
 	_paint=_surface(Color("#b4a476"))
-	var ground=_uv_box(self,Vector3(250,-0.15,-250),Vector3(500,.3,500),_concrete,true,33)
+	var ground=_uv_box(self,Vector3(250,-0.15,-500),Vector3(500,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_roads=Layout.clipped_roads(Layout.MVP)
+	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
 	_build_avenues()
-	_build_blocks()
+	_plan_blocks()
+	_stream_initial()
 	_build_park()
+	_build_city_hall()
 	_build_preview_edges()
 	# Keep the existing display controls and player and car rigs.
 	var display_filter:=DisplayFilter.new()
@@ -60,7 +69,8 @@ func _physics_process(delta:float)->void:
 		_meters+=Vector2(step.x,step.z).length()
 	_last_vehicle=_car.global_position
 	_last_occupied=_car.occupied
-	var text:="500 × 500 m district preview · Drive %.0f m · No campaign credit" % _meters
+	_stream_step()
+	var text:="500 × 1,000 m district preview · Drive %.0f m · No campaign credit" % _meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -88,7 +98,7 @@ func _build_avenues()->void:
 		_rect_box(road.id+"_marking",stripe,.032,.008,_paint).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Ground is solid and continuous; the road overlays are visual, so
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
-	for row in 3:
+	for row in 7:
 		for col in 4:
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
@@ -102,10 +112,10 @@ func _build_avenues()->void:
 				_rect_box("Sidewalk",b,.024,.035,_concrete).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-func _build_blocks()->void:
+func _plan_blocks()->void:
 	var colors:Array[String]=["#795f4f","#82796b","#6b7367","#766c62","#897858"]
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
-	for row in 3:
+	for row in 7:
 		for col in 4:
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
@@ -117,6 +127,9 @@ func _build_blocks()->void:
 					var depth:=24.0
 					var b:Array=[e-w*.5,n-depth*.5,e+w*.5,n+depth*.5]
 					if Layout.overlaps(b,reserved,3):continue
+					# Original municipal plaza and civic hall, plus existing
+					# north approach, are reserved from provisional lots.
+					if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):continue
 					# Authored survey road reserves are not new building lots.
 					if e-w*.5<500420.0 and (absf(n-7400140.0)<depth*.5+9.0 or absf(n-7400310.0)<depth*.5+9.0 or absf(n-7400362.4)<depth*.5+9.0):continue
 					var clear:=true
@@ -124,9 +137,72 @@ func _build_blocks()->void:
 						if Layout.overlaps(b,road.bounds,4):clear=false;break
 					if not clear:continue
 					var h:=10.0+float((row*7+col*3+bay*5+face*2)%12)
-					var block:=_building(Layout.to_local(e,n),w,h,depth,0.0 if face==0 else PI,colors[(col+row+bay+face)%colors.size()],"")
-					block.name="PreviewBuilding_%d_%d_%d_%d"%[col,row,face,bay]
+					var cell:=Layout.sector_at(e,n)
+					if not _sector_specs.has(cell):_sector_specs[cell]=[]
+					_sector_specs[cell].append({"position":Layout.to_local(e,n),"width":w,"height":h,
+						"depth":depth,"yaw":0.0 if face==0 else PI,"color":colors[(col+row+bay+face)%colors.size()],
+						"name":"PreviewBuilding_%d_%d_%d_%d"%[col,row,face,bay]})
 					_district_blocks+=1
+
+
+# Bounded buildings stream by canonical 100 m ENU sector. Roads and
+# their ground collision are never removed under a player or vehicle.
+func _observer_enu()->PackedFloat64Array:
+	return Layout.to_enu(_car.global_position if _car.occupied else _walker.global_position)
+
+func _load_sector(cell:Vector2i)->void:
+	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
+	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
+	add_child(holder);_sector_nodes[cell]=holder
+	for item:Dictionary in _sector_specs[cell]:
+		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
+		block.name=item.name
+		block.reparent(holder,true)
+
+func _stream_initial()->void:
+	var p:=_observer_enu()
+	_last_stream_cell=Layout.sector_at(p[0],p[1])
+	_wanted=Stream.wanted(p[0],p[1],ACTIVE_BOUNDS)
+	for cell in _wanted:_load_sector(cell)
+
+func _stream_step()->void:
+	var p:=_observer_enu()
+	var cell:=Layout.sector_at(p[0],p[1])
+	_stream_counter+=1
+	# Refresh on cell crossing and once every 30 physics ticks:
+	# motion within a cell can also bring a sector across the radius.
+	if cell!=_last_stream_cell or _stream_counter>=30:
+		_stream_counter=0;_last_stream_cell=cell
+		_wanted=Stream.wanted(p[0],p[1],ACTIVE_BOUNDS)
+		for active in _sector_nodes.keys():
+			if Stream.sector_distance_squared(p[0],p[1],active)>Stream.UNLOAD_M*Stream.UNLOAD_M:
+				var holder:Node3D=_sector_nodes[active]
+				_sector_nodes.erase(active);holder.queue_free()
+	# Load one candidate per tick, nearest first, hundreds of metres
+	# before it can affect a real route or enter the fog-free foreground.
+	var nearest:Variant=null
+	var distance:=INF
+	for candidate in _wanted:
+		if not _sector_specs.has(candidate) or _sector_nodes.has(candidate):continue
+		var d:=Stream.sector_distance_squared(p[0],p[1],candidate)
+		if d<distance:distance=d;nearest=candidate
+	if nearest!=null:_load_sector(nearest)
+
+func _build_city_hall()->void:
+	# Original authored City Hall visual anchor and envelope, not a
+	# new commission or interactable interior.
+	var hall:=Layout.to_local(Layout.CITY_HALL[0],Layout.CITY_HALL[1],Layout.CITY_HALL[2])
+	var marble:=_surface(Color(0.84,0.82,0.78),.23,33)
+	var dome:=_surface(Color(0.24,0.46,0.40))
+	_box(self,hall+Vector3(0,.17,0),Vector3(42,.35,36),_concrete,true).name="CityHallPlaza"
+	_box(self,hall+Vector3(0,.55,12),Vector3(26,.8,8),_concrete,true).name="CityHallSteps"
+	_box(self,hall+Vector3(0,6.4,-2),Vector3(28,12,20),marble,true).name="CityHallMain"
+	for x in [-10.0,-6.0,-2.0,2.0,6.0,10.0]:
+		_park_cylinder("CityHallColumn",hall+Vector3(x,6.2,9.5),.45,.55,10.5,8,marble)
+	_box(self,hall+Vector3(0,12.2,9.5),Vector3(26,1.8,3.2),marble).name="CityHallPortico"
+	_park_cylinder("CityHallDome",hall+Vector3(0,15.5,-2),5.5,6.2,6.5,10,dome)
+	var label:=Label3D.new();label.text="PREFEITURA";label.font_size=60;label.pixel_size=.015
+	label.position=hall+Vector3(0,10.2,8.45);add_child(label)
 
 
 func _build_park()->void:
@@ -180,5 +256,5 @@ func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,
 
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
-	for b in [[0.0,-250.0,0.6,500.0],[500.0,-250.0,0.6,500.0],[250.0,0.0,500.0,0.6],[250.0,-500.0,500.0,0.6]]:
+	for b in [[0.0,-500.0,0.6,1000.0],[500.0,-500.0,0.6,1000.0],[250.0,0.0,500.0,0.6],[250.0,-1000.0,500.0,0.6]]:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
