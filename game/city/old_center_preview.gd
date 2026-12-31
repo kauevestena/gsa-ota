@@ -65,6 +65,7 @@ func _ready() -> void:
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=Layout.clipped_roads(ACTIVE_BOUNDS)
 	_build_avenues()
+	_populate_curbside_cars()
 	_plan_blocks()
 	_stream_initial()
 	_build_park()
@@ -233,6 +234,43 @@ func _parking_rect(builder:SurfaceTool,east:bool,a:float,z:float,lo:float,hi:flo
 		builder.set_uv(Vector2(point.x,point.z)*(16.0/scale))
 		builder.add_vertex(point)
 
+
+
+# A small, original-art parked fleet in marked curbside bays. All
+# vehicle envelopes are confined to those bays, outside through lanes,
+# crossings and sidewalks. Normal driving and survey physics remain.
+func _populate_curbside_cars()->void:
+	var holder:=Node3D.new();holder.name="CityParkedFleet";add_child(holder)
+	var A:=AmbientCar.VehicleArt
+	var slots:Array=[
+		[125.0,143.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[115.0,137.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[125.0,173.0,0.0,A.Style.WAGON,"#826f58"],
+		[115.0,185.0,PI,A.Style.DELIVERY,"#8a9986"],
+		[245.0,161.0,0.0,A.Style.HATCHBACK,"#815c50"],
+		[235.0,197.0,PI,A.Style.SEDAN,"#6d7b86"],
+		[167.0,111.0,-PI/2,A.Style.WAGON,"#826f58"],
+		[197.0,121.0,PI/2,A.Style.DELIVERY,"#8a9986"]
+	]
+	for slot in slots:
+		var vehicle:=StaticBody3D.new()
+		vehicle.name="CityParked_%02d"%holder.get_child_count()
+		vehicle.position=Layout.to_local(500000.0+slot[0],7400000.0+slot[1])+Vector3.UP*.67
+		vehicle.rotation.y=slot[2]
+		var art:=A.make_fleet_car(slot[3],Color(slot[4]),slot[3]==A.Style.WAGON)
+		art.name="ParkedShell"
+		var finish:=art.material_override.duplicate() as ShaderMaterial
+		finish.set_shader_parameter(&"albedo_atlas",A.Glass.empty_cabin_atlas())
+		art.material_override=finish
+		art.set_instance_shader_parameter(&"wheel_basis",Vector2.RIGHT)
+		if slot[3]==A.Style.WAGON:art.set_instance_shader_parameter(&"parked_estate_rear",true)
+		vehicle.add_child(art)
+		var envelope:AABB=art.mesh.get_aabb()
+		var collider:=CollisionShape3D.new();collider.name="ParkedCollider"
+		var shape:=BoxShape3D.new();shape.size=envelope.size
+		collider.shape=shape;collider.position=envelope.get_center()
+		vehicle.add_child(collider)
+		holder.add_child(vehicle)
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
 	# The existing frontage has windows only on +Z. Add restrained
