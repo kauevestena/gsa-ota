@@ -40,7 +40,7 @@ func run() -> void:
 			var rolled:bool=h.surveyor or h.variant==4 or (h.outfit_id=="work jacket" and side<0.0)
 			var stock:Array=Human._forearm_samples[[short,rolled,side]]
 			var baseline:=ArrayMesh.new()
-			baseline.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Human._track_relaxed_hand(stock,side) if h.outfit_id=="track jacket" else stock)
+			baseline.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,Human._track_relaxed_hand(stock,side) if h.outfit_id=="track jacket" else (Human._commuter_relaxed_hand(stock,side) if h.outfit_id=="crossbody commuter" else stock))
 			var old:Array=baseline.surface_get_arrays(0)
 			var part:MeshInstance3D=h._shoulders[i].get_node("ForearmAndHand")
 			var actual:Array=part.mesh.surface_get_arrays(0)
