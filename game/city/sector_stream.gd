@@ -27,3 +27,24 @@ static func wanted(e:float,n:float,bounds:Array,radius:float=LOAD_M)->Array[Vect
 			if sector_distance_squared(e,n,cell)<=radius*radius:
 				result.append(cell)
 	return result
+
+
+# Called on the original refresh cadence; preserve the exact wanted
+# ordering so ties in the closest sector retain their original winner.
+static func missing(wanted_cells:Array[Vector2i],specs:Dictionary,active:Dictionary)->Array[Vector2i]:
+	var result:Array[Vector2i]=[]
+	for cell in wanted_cells:
+		if specs.has(cell) and not active.has(cell):result.append(cell)
+	return result
+
+static func take_nearest(pending:Array[Vector2i],e:float,n:float)->Variant:
+	var best:=INF
+	var index:=-1
+	for i in pending.size():
+		var d:=sector_distance_squared(e,n,pending[i])
+		if d<best:
+			best=d;index=i
+	if index<0:return null
+	var cell:=pending[index]
+	pending.remove_at(index)
+	return cell
