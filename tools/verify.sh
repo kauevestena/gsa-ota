@@ -1404,6 +1404,14 @@ if grep -Fq 'ObjectDB instances were leaked at exit' "$evidence/route-gait-exact
   exit 1
 fi
 
+run route-anchor-exact.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/route_anchor_exact_smoke.gd
+grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_TARGET_EXACT_PASS 6292' "$evidence/route-anchor-exact.log"
+grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_POSE_EXACT_PASS 4235' "$evidence/route-anchor-exact.log"
+grep -Fxq 'GSA_OTA_ROUTE_ANCHOR_NORMAL_EXIT_PASS' "$evidence/route-anchor-exact.log"
+if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$evidence/route-anchor-exact.log"; then
+  exit 1
+fi
+
 run shoulder-fit-duplicate.log timeout -k 5s 60s "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/shoulder_fit_duplicate_smoke.gd
 grep -Fxq 'GSA_OTA_SHOULDER_DUPLICATE_EXACT_PASS 1024' "$evidence/shoulder-fit-duplicate.log"
 
