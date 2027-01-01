@@ -9,6 +9,7 @@ const WATERFRONT_BOUNDS := [500000.0,7400000.0,501500.0,7401000.0]
 const WATERFRONT_EAST_BOUNDS := [500000.0,7400000.0,502000.0,7401000.0]
 @export var expand_waterfront := false
 @export var expand_waterfront_east := false
+@export var expand_waterfront_pier := false
 func _active_bounds()->Array:
 	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
 func _block_cols()->int:
@@ -99,6 +100,7 @@ func _building(origin:Vector3,width:float,height:float,depth:float,
 	return building
 
 func _district_label() -> String:
+	if expand_waterfront_pier:return "São Datum  /  Waterfront pier preview"
 	return "São Datum  /  Old Center + Waterfront grid preview" if expand_waterfront_east else ("São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview")
 
 func _ready() -> void:
@@ -122,7 +124,7 @@ func _ready() -> void:
 	_parking_pad=_surface(Color("#696965"),.23,42)
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
-	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
+	var span:=1880.0 if expand_waterfront_pier else (2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0))
 	var ground=_uv_box(self,Vector3(span*.5,-0.15,-500),Vector3(span,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -135,6 +137,7 @@ func _ready() -> void:
 	_build_park()
 	_build_city_hall()
 	if expand_waterfront_east:_build_waterfront_bridge()
+	if expand_waterfront_pier:_build_waterfront_pier()
 	_build_preview_edges()
 	# Keep the existing display controls and player and car rigs.
 	var display_filter:=DisplayFilter.new()
@@ -610,7 +613,7 @@ func _build_waterfront_bridge()->void:
 	var yellow:=_surface(Color("#c3a24c"))
 	var builder:=SurfaceTool.new();builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var points:=[Vector2(1734,Layout.ORIGIN[2]),Vector2(1740,100.0),
-		Vector2(1810,105.2),Vector2(1880,100.0),Vector2(1886,Layout.ORIGIN[2])]
+		Vector2(1810,105.2),Vector2(1880,100.0),Vector2(1882.5,100.75) if expand_waterfront_pier else Vector2(1886,Layout.ORIGIN[2])]
 	for i in range(points.size()-1):
 		var a:Vector2=points[i];var b:Vector2=points[i+1]
 		var v:=[Layout.to_local(500000+a.x,7400440,a.y),Layout.to_local(500000+b.x,7400440,b.y),
@@ -627,7 +630,7 @@ func _build_waterfront_bridge()->void:
 	# Painted center line and slender rails follow the same slope; no
 	# invented survey target or mission transfer is added.
 	for pair in [[1734.0,Layout.ORIGIN[2],1740.0,100.0],[1740.0,100.0,1810.0,105.2],
-			[1810.0,105.2,1880.0,100.0],[1880.0,100.0,1886.0,Layout.ORIGIN[2]]]:
+			[1810.0,105.2,1880.0,100.0],[1880.0,100.0,1882.5,100.75] if expand_waterfront_pier else [1880.0,100.0,1886.0,Layout.ORIGIN[2]]]:
 		var slope:=atan2(pair[3]-pair[1],pair[2]-pair[0])
 		var length:=Vector2(pair[2]-pair[0],pair[3]-pair[1]).length()
 		var center:float=(pair[0]+pair[2])*.5
@@ -648,6 +651,41 @@ func _build_waterfront_bridge()->void:
 				var strut:=_box(parent,Layout.to_local(e+sign*11,n,111.4),Vector3(26,.16,.16),cable)
 				strut.rotation.z=deg_to_rad(sign*30)
 		_box(parent,Layout.to_local(e,7400448,117.5),Vector3(1.6,1.8,14.5),steel)
+
+# Original pier and boat visual geometry from the pinned Waterfront
+# landmark builder. The shoreline clipping, safety rail and short deck
+# connector are explicit provisional OTA traversal adaptations. Do not
+# treat them as authored survey targets, a campaign unlock, or exact
+# original collision geometry beyond the source bridge elevation.
+func _build_waterfront_pier()->void:
+	var parent:=Node3D.new();parent.name="WaterfrontPier";add_child(parent)
+	var water:=_surface(Color("#587a83"),.12,42)
+	var wood:=_surface(Color("#8b674a"),.21,18)
+	var steel:=_surface(Color("#3e5550"))
+	var white:=_surface(Color("#d7dedb"))
+	var teal:=_surface(Color("#357e8b"))
+	var cabin:=_surface(Color("#394b50"))
+	var yellow:=_surface(Color("#d4bc58"))
+	# Water only beyond E1880; all canonical road strips end at or
+	# before E1860. The bounded underwater floor is not a driving route.
+	var shore:=_box(parent,Layout.to_local(501940,7400500,97.6),Vector3(120,.18,1000),water)
+	shore.name="ProvisionalWaterfrontWater";shore.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_box(parent,Layout.to_local(501940,7400500,96.9),Vector3(120,.3,1000),_concrete,true).name="PreviewWaterBed"
+	_box(parent,Layout.to_local(501930,7400448,100.3),Vector3(95,.9,18),wood,true).name="OriginalPierDeck"
+	# Distinct provisional safety rails keep the preview on the deck
+	# and stop the player from driving into the unfinished shoreline.
+	for n in [7400439.4,7400456.6]:
+		_box(parent,Layout.to_local(501930,n,101.2),Vector3(95,.9,.18),steel,true)
+	_box(parent,Layout.to_local(501977.4,7400448,101.2),Vector3(.18,.9,17.2),steel,true)
+	for span in [[7400000.0,7400439.0],[7400457.0,7401000.0]]:
+		_box(parent,Layout.to_local(501879.7,(span[0]+span[1])*.5,100.1),Vector3(.30,1.2,span[1]-span[0]),steel,true)
+	# Exact visible survey boat components, floating in the provisional
+	# water, no vehicle or gameplay/mission interaction.
+	var boat:=Layout.to_local(501945,7400468,98.4)
+	_box(parent,boat+Vector3(0,.6,0),Vector3(11.5,1.8,4.2),white).name="OriginalSurveyBoatHull"
+	_box(parent,boat+Vector3(0,1.1,0),Vector3(11.6,.35,4.3),teal).name="OriginalSurveyBoatStripe"
+	_box(parent,boat+Vector3(-1.2,1.8,0),Vector3(4.2,1.6,2.8),cabin).name="OriginalSurveyBoatCabin"
+	_box(parent,boat+Vector3(-1.2,3.2,0),Vector3(.25,2.2,.25),yellow).name="OriginalSurveyBoatMast"
 
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
