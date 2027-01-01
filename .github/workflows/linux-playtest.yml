@@ -821,6 +821,7 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/camera_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
           grep -Fxq 'GSA_OTA_CAMERA_QUERY_REUSE_EXACT_PASS 1968 84 46' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
+          grep -Fxq GSA_OTA_CAMERA_QUERY_RETIRE_PASS "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"; then
             exit 1
           fi

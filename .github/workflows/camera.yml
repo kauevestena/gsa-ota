@@ -3830,6 +3830,7 @@ jobs:
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_SCOPE_PASS 1' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_FRAMING_PASS' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_NATIVE_PASS' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_RESTORE_PASS' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' evidence/survey-dash-detail-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-dash-detail-render.log; then
             exit 1
@@ -3838,6 +3839,55 @@ jobs:
             test -s "$GSA_OTA_STREET_CAPTURE/survey-dash-detail-$phase.png"
             mv "$GSA_OTA_STREET_CAPTURE/survey-dash-detail-$phase.png" evidence/street/
           done
+      - name: Review manual center console after normal E boarding
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$runtime/renders"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE" evidence/street
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/survey_console_detail_smoke.gd 2>&1 | tee evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_CONSOLE_DETAIL_SCOPE_PASS 0' evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_CONSOLE_DETAIL_SCOPE_PASS 1' evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_CONSOLE_DETAIL_FRAMING_PASS' evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_CONSOLE_DETAIL_RESTORE_PASS' evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_CONSOLE_DETAIL_NATIVE_PASS' evidence/survey-console-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' evidence/survey-console-detail-render.log
+          if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-console-detail-render.log; then
+            exit 1
+          fi
+          for phase in before after; do
+            test -s "$GSA_OTA_STREET_CAPTURE/survey-console-detail-$phase.png"
+            mv "$GSA_OTA_STREET_CAPTURE/survey-console-detail-$phase.png" evidence/street/
+          done
+      - name: Repeat center console evidence in a fresh native process
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_STREET_CAPTURE="$runtime/renders"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_STREET_CAPTURE"
+          timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --resolution 960x540 \
+            --fixed-fps 60 --verbose --path game --script res://tests/survey_console_detail_smoke.gd 2>&1 | tee evidence/survey-console-detail-repeat.log
+          grep -Fxq GSA_OTA_SURVEY_CONSOLE_DETAIL_RESTORE_PASS evidence/survey-console-detail-repeat.log
+          grep -Fxq GSA_OTA_SURVEY_CONSOLE_DETAIL_NATIVE_PASS evidence/survey-console-detail-repeat.log
+          grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' evidence/survey-console-detail-repeat.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-console-detail-repeat.log
+          for phase in before after; do
+            cmp "$GSA_OTA_STREET_CAPTURE/survey-console-detail-$phase.png" "evidence/street/survey-console-detail-$phase.png"
+          done
+          echo GSA_OTA_SURVEY_CONSOLE_DETAIL_REPEAT_PASS | tee -a evidence/survey-console-detail-repeat.log
       - name: Compare molded seatbacks after normal E boarding
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
