@@ -64,7 +64,17 @@ func _run()->void:
 		review.global_position=Layout.to_local(501960,7400478,113)
 		review.look_at(Layout.to_local(501880,7400448,100.5))
 		review.fov=67;review.far=530;review.make_current()
+		# Isolate the review camera from the old driving occlusion state;
+		# ordinary route images and all gameplay settings stay unchanged.
+		paused=true
+		var prior_occlusion:=root.use_occlusion_culling
+		root.use_occlusion_culling=false
+		RenderingServer.render_loop_enabled=true
+		for i in 4:await process_frame
+		await RenderingServer.frame_post_draw
 		if not await capture("waterfront-pier-overview"):fail("Missing native pier overview");return
+		root.use_occlusion_culling=prior_occlusion
+		paused=false
 		review.queue_free()
 	RenderingServer.render_loop_enabled=true
 	var id:=city.get_instance_id();city=null;walker=null;car=null
