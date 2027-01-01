@@ -6850,6 +6850,13 @@ jobs:
           grep -Fxq GSA_OTA_CITY_PEDESTRIAN_NORMAL_EXIT_PASS evidence/city-pedestrian-native.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-pedestrian-native.log
           test -s "$GSA_OTA_CITY_CAPTURE/city-resident-normal-distance.png"
+          timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
+            --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --path game --script res://tests/city_waterfront_west_smoke.gd 2>&1 | tee evidence/waterfront-west-native.log
+          grep -Fxq 'GSA_OTA_WATERFRONT_WEST_LAYOUT_PASS 21 303 166 4224 433' evidence/waterfront-west-native.log
+          grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' evidence/waterfront-west-native.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/waterfront-west-native.log
+          for angle in drive edge return; do test -s "$GSA_OTA_CITY_CAPTURE/waterfront-west-$angle.png"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ota-city-evidence

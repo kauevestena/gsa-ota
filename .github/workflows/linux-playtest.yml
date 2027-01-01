@@ -540,6 +540,35 @@ jobs:
           grep -Eq '^GSA_OTA_OLD_CENTER_TRAVERSAL_PASS [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           grep -Fxq GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS "$RUNNER_TEMP/ota-playtest/city-route-package.log"
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instances were leaked at exit' "$RUNNER_TEMP/ota-playtest/city-route-package.log"
+      - name: Verify separate connected Waterfront title entry in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          touch "$XDG_DATA_HOME/.ota-city-test-marker"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          # Tests are excluded from export. Combine the exact source-only
+          # inherited test helper with its override for this external runner.
+          python - "$runtime/drive-waterfront.gd" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          test = Path("game/tests")
+          base = (test / "old_center_preview_smoke.gd").read_text()
+          west = (test / "city_waterfront_west_smoke.gd").read_text()
+          assert west.startswith('extends "res://tests/old_center_preview_smoke.gd"\nfunc _run()->void:')
+          assert base.count("func _run()->void:") == 1
+          Path(sys.argv[1]).write_text(base.split("func _run()->void:")[0] + west.split("\n", 1)[1])
+          PYTHON
+          timeout 180s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$runtime/drive-waterfront.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/waterfront-west-package.log"
+          grep -Fxq 'GSA_OTA_WATERFRONT_WEST_LAYOUT_PASS 21 303 166 4224 433' "$RUNNER_TEMP/ota-playtest/waterfront-west-package.log"
+          grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' "$RUNNER_TEMP/ota-playtest/waterfront-west-package.log"
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/waterfront-west-package.log"
       - name: Verify dense city traversal and City Hall through-route in Linux package
         shell: bash
         run: |
