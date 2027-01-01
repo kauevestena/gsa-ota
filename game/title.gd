@@ -15,6 +15,7 @@ func _ready() -> void:
 	$ParkSprint.pressed.connect(_open_park_sprint)
 	$CityPreview.pressed.connect(_open_city_preview)
 	$WaterfrontPreview.pressed.connect(_open_waterfront_preview)
+	$WaterfrontEastPreview.pressed.connect(_open_waterfront_east_preview)
 	if DisplayServer.get_name() != "headless":
 		var status: Label = $Center/Content/BuildStatus
 		_loading_status = status.duplicate() as Label
@@ -240,3 +241,10 @@ func _open_waterfront_preview() -> void:
 		return
 	_restore_render_loop_mode()
 	get_tree().change_scene_to_file("res://city/waterfront_preview.tscn")
+
+
+func _open_waterfront_east_preview() -> void:
+	if _opening_street:
+		return
+	_restore_render_loop_mode()
+	get_tree().change_scene_to_file("res://city/waterfront_east_preview.tscn")
