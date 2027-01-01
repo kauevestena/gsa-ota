@@ -95,7 +95,23 @@ offset_top = 102.0
 offset_right = -18.0
 offset_bottom = 135.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../WaterfrontPreview")
 focus_previous = NodePath("../ParkSprint")
 text = "Explore São Datum · Old Center"
 tooltip_text = "1,000 × 1,000 m district expansion preview. No career or survey credit."
+
+
+[node name="WaterfrontPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 144.0
+offset_right = -18.0
+offset_bottom = 177.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../CityPreview")
+text = "Explore São Datum · Waterfront"
+tooltip_text = "1,500 × 1,000 m connected district preview. No career or survey credit."
