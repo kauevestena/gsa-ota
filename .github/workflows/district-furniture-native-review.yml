@@ -1,0 +1,79 @@
+name: Review lamps and benches in every connected district
+on:
+  push:
+    branches: [dot/district-furniture-native-jan1]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 6d46bd0b00b6e33ebfb060ad340943f053a3fc31
+          path: baseline
+          persist-credentials: false
+      - name: Install pinned Godot and X11 render dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Capture current release and polished candidate in matched cameras
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/current evidence/candidate
+          for variant in current candidate; do
+            project=game
+            if [ "$variant" = current ]; then project=baseline/game; fi
+            runtime=$(mktemp -d)
+            export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+            export GSA_OTA_SCALE_CAPTURE="$PWD/evidence/$variant" GSA_OTA_CITY_CAPTURE="$PWD/evidence/$variant" GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            "$GODOT" --headless --path "$project" --editor --import 2>&1 | tee "evidence/$variant/import.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "evidence/$variant/import.log"
+            timeout 120s xvfb-run -a -s '-screen 0 1440x900x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path "$project" --script "$PWD/game/tests/city_scale_west_furniture_review.gd" 2>&1 | tee "evidence/$variant/scale.log"
+            grep -Fq GSA_OTA_CITY_SCALE_RENDER_PASS "evidence/$variant/scale.log"
+            for image in gameplay human-and-car street-eye-level overhead frontage sidewalk lamp-avenue bench; do test -s "evidence/$variant/$image.png"; done
+            if [ "$variant" = candidate ]; then
+              timeout 90s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path "$project" --script res://tests/city_streetlamp_smoke.gd 2>&1 | tee evidence/candidate/streetlamp-test.log
+              grep -Fxq 'GSA_OTA_CITY_STREETLAMP_PASS 32 3' evidence/candidate/streetlamp-test.log
+              timeout 90s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path "$project" --script res://tests/city_bench_smoke.gd 2>&1 | tee evidence/candidate/bench-test.log
+              grep -Fxq 'GSA_OTA_CITY_BENCH_PASS 8 48 16 3.5' evidence/candidate/bench-test.log
+              timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path "$project" --script res://tests/city_district_furniture_smoke.gd 2>&1 | tee evidence/candidate/district-furniture.log
+              grep -Fxq 'GSA_OTA_CITY_DISTRICT_FURNITURE_PASS 32 8 56 16 80 24' evidence/candidate/district-furniture.log
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/candidate/district-furniture.log
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/candidate/bench-test.log
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/candidate/streetlamp-test.log
+            fi
+            for test in old_center_preview_smoke old_center_pedestrians_smoke city_waterfront_west_smoke city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke; do
+              timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$project" --script "res://tests/$test.gd" 2>&1 | tee "evidence/$variant/$test.log"
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$variant/$test.log"
+            done
+            grep -Fxq 'GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS 2193.8' "evidence/$variant/old_center_preview_smoke.log"
+            grep -Fxq 'GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS' "evidence/$variant/old_center_preview_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' "evidence/$variant/city_waterfront_west_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS 4023.9' "evidence/$variant/city_waterfront_east_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_DRIVE_PASS 209.0 6.18' "evidence/$variant/city_waterfront_bridge_drive_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_NEAR_PORTAL_SEAM_PASS 237.1 19.25' "evidence/$variant/city_waterfront_seam_smoke.log"
+            grep -Fxq 'GSA_OTA_CITY_PEDESTRIAN_ROUTES_PASS 10 5 10 2.7' "evidence/$variant/old_center_pedestrians_smoke.log"
+            rm -rf "$runtime"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-district-furniture-native-renderings
+          path: evidence
+          if-no-files-found: error
