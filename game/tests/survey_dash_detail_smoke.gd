@@ -33,6 +33,11 @@ func _verify_skin(index: int) -> bool:
 				if normals[k].z < 0.995:
 					return _fail("Instrument face does not face the cabin")
 				tones[colors[k].to_html(false)] = true
+			# Degenerate only the exact ornament triangles, retaining the
+			# original index-buffer length and the rest of its ordering.
+			# In particular, keep the newer console's vertex/index layout.
+			for j in 3:
+				stock.append(old_indices[i])
 		else:
 			for j in 3:
 				stock.append(old_indices[i + j])
