@@ -307,11 +307,18 @@ func _verify_quarter_shoulder(car: SurveyCar) -> bool:
 			instruments += 1
 	if instruments != 112:
 		return _fail("Exactly 112 bounded cabin-facing instrument triangles are required")
-	if indices.size() - (wipers + retainers + instruments) * 3 > 380 * 3:
+	var console := 0
+	for i in range(0,indices.size(),3):
+		if SurveyCar._is_console_detail_vertex(points[indices[i]]) and SurveyCar._is_console_detail_vertex(points[indices[i+1]]) \
+				and SurveyCar._is_console_detail_vertex(points[indices[i+2]]):
+			console += 1
+	if console*3 != SurveyCar.CONSOLE_DETAIL_INDICES:
+		return _fail("Exactly 108 bounded console triangles are required")
+	if indices.size() - (wipers + retainers + instruments + console) * 3 > 380 * 3:
 		return _fail("The original opaque shell, excluding only bounded additions, exceeds its triangle budget")
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		var proxy := (body.mesh as ArrayMesh).shadow_mesh
-		if proxy == null or proxy.get_faces().size() != indices.size() - (wipers + instruments) * 3 - 6:
+		if proxy == null or proxy.get_faces().size() != indices.size() - (wipers + instruments + console) * 3 - 6:
 			return _fail("Keep the original shell shadow without casting the decorative wipers or instruments")
 	for side: float in [-1.0, 1.0]:
 		var mid := Vector3(side * 0.85426, 0.198, 1.804413)
