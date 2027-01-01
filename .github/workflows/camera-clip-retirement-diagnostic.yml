@@ -1,0 +1,67 @@
+name: Diagnose native camera clip scene retirement
+on:
+  push:
+    branches: [dot/camera-clip-retirement-jan1]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Compare exact main probe and retirement candidate
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --editor --import --path game > evidence/import.log 2>&1 || exit 1
+          for i in 1 2 3 4 5 6 7 8; do
+            if (( i % 2 )); then order="baseline candidate"; else order="candidate baseline"; fi
+            for version in $order; do
+              d=$(mktemp -d)
+              export XDG_DATA_HOME="$d/data" XDG_CACHE_HOME="$d/cache" XDG_CONFIG_HOME="$d/config"
+              export GSA_OTA_STREET_CAPTURE="$PWD/evidence/$i-$version"
+              mkdir -p "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_CONFIG_HOME" "$GSA_OTA_STREET_CAPTURE"
+              script=player_camera_clip_probe
+              if [ "$version" = candidate ]; then script=player_camera_clip_repair_probe; fi
+              timeout 100s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --verbose --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$script.gd" > "$GSA_OTA_STREET_CAPTURE/probe.log" 2>&1
+              rc=$?
+              printf '%s %s %s\n' "$i" "$version" "$rc" | tee -a evidence/status.txt
+              grep -E 'GSA_OTA_PLAYER_CAMERA_CLIP_.*PASS|Leaked instance|ObjectDB instance|ERROR:' "$GSA_OTA_STREET_CAPTURE/probe.log" || true
+              rm -rf "$d"
+            done
+          done
+          # Keep diagnostic evidence even when exact baseline leaks. Strictly
+          # require all candidate checks, no leaks, and every paired raster.
+          for i in 1 2 3 4 5 6 7 8; do
+            grep -Fxq "$i candidate 0" evidence/status.txt || exit 1
+            log="evidence/$i-candidate/probe.log"
+            for marker in 'SCOPE_PASS 2825 1663 1665 1' 'RIDING_RESET_PASS' 'NORMAL_EXIT_PASS' 'NATIVE_PASS 2 1' 'AUDIO_DRAIN_PASS'; do
+              grep -Fxq "GSA_OTA_PLAYER_CAMERA_CLIP_$marker" "$log" || exit 1
+            done
+            if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak|Leaked instance' "$log"; then exit 1; fi
+            for pic in 1502-before 1502-after 1563-before 1563-after clear-restored; do
+              cmp "evidence/$i-baseline/player-camera-clip-$pic.png" "evidence/$i-candidate/player-camera-clip-$pic.png" || exit 1
+            done
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: camera-clip-teardown-diagnostic
+          path: evidence
+          if-no-files-found: error
