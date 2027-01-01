@@ -120,6 +120,8 @@ func _ready() -> void:
 	_build_avenues()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
+	_build_city_streetlamps()
+	_build_city_benches()
 	_plan_blocks()
 	_stream_initial()
 	_build_park()
@@ -357,6 +359,70 @@ func _populate_city_sidewalks()->void:
 		parent.add_child(actor)
 
 
+
+# Original-proportion street furniture. Thin poles stand at the edge
+# of the 3.5 m sidewalk, not in travel lanes, bays or the main walking
+# strip. Preview-only fixtures, not canonical survey features.
+func _build_city_streetlamps()->void:
+	var holder:=Node3D.new();holder.name="CityStreetlamps";add_child(holder)
+	var poles:Array[Transform3D]=[]
+	var arms:Array[Transform3D]=[]
+	var heads:Array[Transform3D]=[]
+	var positions:Array=[]
+	for e in [120.0,240.0,480.0,720.0]:
+		for n in [164.0,204.0,284.0,324.0]:
+			for side in [-1.0,1.0]:
+				positions.append([e+side*7.05,n,-side])
+	var pole_material:=_surface(Color("#474846"))
+	var bulb_material:=_surface(Color("#c7bd98"))
+	var pole_mesh:=CylinderMesh.new();pole_mesh.top_radius=.065;pole_mesh.bottom_radius=.09
+	pole_mesh.height=5.2;pole_mesh.radial_segments=8;pole_mesh.rings=0
+	var arm_mesh:=BoxMesh.new();arm_mesh.size=Vector3(1.10,.10,.10)
+	var head_mesh:=BoxMesh.new();head_mesh.size=Vector3(.34,.10,.22)
+	for row in positions:
+		var point:=Layout.to_local(500000.0+row[0],7400000.0+row[1])+Vector3.UP*.07
+		poles.append(Transform3D(Basis.IDENTITY,point+Vector3.UP*2.6))
+		arms.append(Transform3D(Basis.IDENTITY,point+Vector3(row[2]*.50,5.15,0)))
+		heads.append(Transform3D(Basis.IDENTITY,point+Vector3(row[2]*.98,5.06,0)))
+		var body:=StaticBody3D.new()
+		body.name="LampPole_%02d"%holder.get_child_count()
+		body.position=point+Vector3.UP*2.6
+		var collider:=CollisionShape3D.new()
+		var shape:=CylinderShape3D.new();shape.radius=.09;shape.height=5.2
+		collider.shape=shape;body.add_child(collider);holder.add_child(body)
+	_road_batch("CityLampPoles",pole_mesh,pole_material,poles)
+	_road_batch("CityLampArms",arm_mesh,pole_material,arms)
+	_road_batch("CityLampHeads",head_mesh,bulb_material,heads)
+
+# Provisional seats in the 1.5 m building-side frontage strip, not
+# in the 3.5 m clear sidewalk or the canonical paved road. No survey
+# feature or mission credit. Eight benches share two art batches.
+func _build_city_benches()->void:
+	var holder:=Node3D.new();holder.name="CityBenches";add_child(holder)
+	var slats:Array[Transform3D]=[]
+	var legs:Array[Transform3D]=[]
+	var metal:=_surface(Color("#4b514c"))
+	var wood:=_surface(Color("#82694b"))
+	var strip:=BoxMesh.new();strip.size=Vector3(.105,.055,1.6)
+	var support:=BoxMesh.new();support.size=Vector3(.48,.40,.085)
+	for e in [120.0,240.0]:
+		for n in [158.0,278.0]:
+			for side in [-1.0,1.0]:
+				var point:=Layout.to_local(500000+e+side*11.0,7400000+n)
+				for x in [-.16,-.045,.07,.185]:
+					slats.append(Transform3D(Basis.IDENTITY,point+Vector3(x,.46,0)))
+				for y in [.63,.755]:
+					var back_basis:=Basis(Vector3.FORWARD,PI/2)
+					slats.append(Transform3D(back_basis,point+Vector3(side*.245,y,0)))
+				for z in [-.60,.60]:
+					legs.append(Transform3D(Basis.IDENTITY,point+Vector3(0,.22,z)))
+				var body:=StaticBody3D.new();body.name="CityBench_%02d"%holder.get_child_count()
+				body.position=point+Vector3.UP*.42
+				var collider:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(.65,.84,1.6);collider.shape=box
+				body.add_child(collider);holder.add_child(body)
+	_road_batch("CityBenchSlats",strip,wood,slats)
+	_road_batch("CityBenchSupports",support,metal,legs)
+
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
 	# The existing frontage has windows only on +Z. Add restrained
 	# fenestration on the otherwise blank flank walls and rear. Geometry
@@ -446,6 +512,33 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
+		_add_provisional_shopfront(block,item)
+
+# Six small businesses add pedestrian-scale frontage to provisional
+# shells only. The awning remains within the building-side strip and
+# retires with its sector; it contributes no collision or survey IDs.
+const SHOPFRONTS := {
+	"PreviewBuilding_1_0_1_0":["PADARIA","#846044"],
+	"PreviewBuilding_1_0_1_1":["CAFÉ","#73604f"],
+	"PreviewBuilding_1_1_0_1":["LIVRARIA","#536d68"],
+	"PreviewBuilding_2_0_1_0":["MERCEARIA","#6b7050"],
+	"PreviewBuilding_2_1_0_1":["BARBEARIA","#6c5650"],
+	"PreviewBuilding_3_1_0_1":["FARMÁCIA","#52716b"]
+}
+func _add_provisional_shopfront(block:Node3D,item:Dictionary)->void:
+	if not SHOPFRONTS.has(item.name):return
+	var entry:Array=SHOPFRONTS[item.name]
+	var parent:=Node3D.new();parent.name="ProvisionalShopfront";block.add_child(parent)
+	var front:float=item.depth*.5
+	var canopy:=_box(parent,Vector3(0,2.81,front+.60),Vector3(4.8,.12,1.15),_surface(Color(entry[1])))
+	canopy.name="CanvasAwning";canopy.rotation.x=.14
+	var fascia:=_box(parent,Vector3(0,2.64,front+1.15),Vector3(4.8,.25,.07),_surface(Color(entry[1]).darkened(.14)))
+	fascia.name="AwningFascia"
+	var label:=Label3D.new();label.name="OriginalFictionalShopLabel";label.text=entry[0]
+	label.font_size=64;label.pixel_size=.0065;label.modulate=Color("#e9dcc0")
+	label.position=Vector3(0,2.64,front+1.19);label.no_depth_test=false
+	parent.add_child(label)
+
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
