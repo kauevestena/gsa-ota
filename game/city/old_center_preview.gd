@@ -123,6 +123,7 @@ func _ready() -> void:
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
+	_build_frontage_trees()
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
@@ -422,6 +423,42 @@ func _build_city_benches()->void:
 				body.add_child(collider);holder.add_child(body)
 	_road_batch("CityBenchSlats",strip,wood,slats)
 	_road_batch("CityBenchSupports",support,metal,legs)
+
+# Small planters in the separate building-side frontage band.
+# The clear sidewalk remains 3.5 m; crowns begin above pedestrian head
+# height. Art is provisional and has no survey/mission feature ID.
+func _build_frontage_trees()->void:
+	var holder:=Node3D.new();holder.name="CityFrontageTrees";add_child(holder)
+	var pots:Array[Transform3D]=[]
+	var soils:Array[Transform3D]=[]
+	var trunks:Array[Transform3D]=[]
+	var dark_crowns:Array[Transform3D]=[]
+	var light_crowns:Array[Transform3D]=[]
+	var pot:=CylinderMesh.new();pot.top_radius=.37;pot.bottom_radius=.31;pot.height=.37;pot.radial_segments=10;pot.rings=0
+	var soil:=CylinderMesh.new();soil.top_radius=.32;soil.bottom_radius=.32;soil.height=.025;soil.radial_segments=10;soil.rings=0
+	var trunk:=CylinderMesh.new();trunk.top_radius=.07;trunk.bottom_radius=.12;trunk.height=3.02;trunk.radial_segments=8;trunk.rings=0
+	var crown:=SphereMesh.new();crown.radius=1.0;crown.height=2.0;crown.radial_segments=9;crown.rings=4
+	for e in [120.0,240.0,480.0,720.0]:
+		for n in [180.0,300.0]:
+			for side in [-1.0,1.0]:
+				var at:=Layout.to_local(500000+e+side*11.0,7400000+n)
+				pots.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.20))
+				soils.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.39))
+				trunks.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*1.91))
+				dark_crowns.append(Transform3D(Basis.from_scale(Vector3(.68,1.05,.95)),at+Vector3.UP*3.68))
+				light_crowns.append(Transform3D(Basis(Vector3.UP,.4*side).scaled(Vector3(.47,.82,.47)),at+Vector3(.06*side,4.00,.26)))
+				var body:=StaticBody3D.new();body.name="Planter_%02d"%holder.get_child_count()
+				body.position=at+Vector3.UP*.20
+				var collider:=CollisionShape3D.new();var shape:=CylinderShape3D.new();shape.radius=.37;shape.height=.37
+				collider.shape=shape;body.add_child(collider);holder.add_child(body)
+	_road_batch("CityTreePlanters",pot,_surface(Color("#908574"),.16,25),pots)
+	_road_batch("CityTreeSoil",soil,_surface(Color("#514739")),soils)
+	_road_batch("CityTreeTrunks",trunk,_surface(Color("#69523b"),.19,25),trunks)
+	_road_batch("CityTreeDarkCrowns",crown,_surface(Color("#4c653d"),.15,25),dark_crowns)
+	_road_batch("CityTreeLightCrowns",crown,_surface(Color("#678052"),.15,25),light_crowns)
+	for label in ["CityTreeDarkCrowns","CityTreeLightCrowns","CityTreeTrunks"]:
+		get_node(label).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
 	# The existing frontage has windows only on +Z. Add restrained
