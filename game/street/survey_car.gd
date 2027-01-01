@@ -530,6 +530,7 @@ const DASH_CENTER := Vector3(0, 0.258, -0.77)
 const DASH_SIZE := Vector3(1.29, 0.105, 0.23)
 const DASH_CASTER_START := 2.0 / 3.0
 const DASH_DETAIL_INDICES := 336 # 112 decorative triangles, no separate draw call.
+const CONSOLE_DETAIL_INDICES := 324 # 108 bounded cabin triangles, same shell.
 const WINDSCREEN_WIPER_INDICES := 36 # Six quads, emitted last on the shell.
 
 
@@ -582,6 +583,7 @@ func _build_cabin() -> void:
 		_build_front_seat(side)
 	_emit_box(_body_surface, Transform3D(Basis.IDENTITY, DASH_CENTER), DASH_SIZE, Color("#333a36"), true)
 	_build_dashboard_instruments(_body_surface)
+	_build_center_console(_body_surface)
 	var rim := TorusMesh.new()
 	rim.inner_radius = 0.084
 	rim.outer_radius = 0.108
@@ -669,6 +671,42 @@ func _build_dashboard_instruments(mesh: SurfaceTool) -> void:
 	_dash_rect(mesh, 0.609, 0.612, 0.219, 0.289, face_z + 0.002, Color("#3c443a"))
 	_dash_rect(mesh, 0.198, 0.612, 0.289, 0.292, face_z + 0.002, Color("#3c443a"))
 	_dash_rect(mesh, 0.367, 0.443, 0.276, 0.285, face_z + 0.004, black)
+
+
+# Manual center tunnel, gathered rubber shift boot, short lever and
+# parking brake. This is cabin-only trim between the seats, not a new
+# transmission mechanic, collider, driver animation, or surface draw.
+func _build_center_console(mesh: SurfaceTool) -> void:
+	var tunnel_base := _seat_ring(0.104, 0.455, -0.228, -0.070, 0.026)
+	var tunnel_top := _seat_ring(0.080, 0.418, -0.084, -0.070, 0.028)
+	_console_join(mesh, tunnel_base, tunnel_top, Color("#3b4037"), Color("#515548"))
+	_octagon_cap(mesh, tunnel_top, Color("#515548"), Vector3.UP)
+	var boot_base := _seat_ring(0.060, 0.078, -0.082, -0.345, 0.019)
+	var boot_top := _seat_ring(0.021, 0.024, -0.018, -0.345, 0.007)
+	_console_join(mesh, boot_base, boot_top, Color("#282d29"), Color("#3a3f36"))
+	_octagon_cap(mesh, boot_top, Color("#2b302b"), Vector3.UP)
+	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.025, -0.345)),
+		Vector3(0.018, 0.086, 0.018), Color("#8b8b78"))
+	var knob_bottom := _seat_ring(0.027, 0.026, 0.060, -0.345, 0.008)
+	var knob_top := _seat_ring(0.034, 0.033, 0.102, -0.345, 0.011)
+	_console_join(mesh, knob_bottom, knob_top, Color("#363c33"), Color("#55594c"))
+	_octagon_cap(mesh, knob_bottom, Color("#363c33"), Vector3.DOWN)
+	_octagon_cap(mesh, knob_top, Color("#626555"), Vector3.UP)
+	# Low handbrake pivot and slim grip, separate from the gear lever.
+	_emit_box(mesh, Transform3D(Basis.IDENTITY, Vector3(0.025,-0.060,0.168)),
+		Vector3(0.034,0.046,0.135), Color("#353a31"))
+	_emit_box(mesh, Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-8.0)), Vector3(0.025,-0.032,0.128)),
+		Vector3(0.038,0.028,0.172), Color("#54574a"))
+
+
+func _console_join(mesh: SurfaceTool, low: PackedVector3Array, high: PackedVector3Array,
+		dark: Color, light: Color) -> void:
+	var center := (low[0]+low[4])*0.5
+	for i in 8:
+		var j := (i+1)%8
+		var edge := (low[i]+low[j])*0.5-center
+		var paint := dark.lerp(light, 0.64 if i%2==1 else 0.2)
+		_rear_quad(mesh,low[i],low[j],high[j],high[i],paint,Vector3(edge.x,0.0,edge.z))
 
 
 func _dash_rect(mesh: SurfaceTool, x0: float, x1: float, y0: float, y1: float,
@@ -1787,6 +1825,11 @@ static func _is_dash_detail_vertex(p: Vector3) -> bool:
 		and p.y <= 0.303 and p.x >= -0.510 and p.x <= 0.615
 
 
+static func _is_console_detail_vertex(p: Vector3) -> bool:
+	return absf(p.x) <= 0.10401 and p.y >= -0.22801 and p.y <= 0.10201 \
+		and p.z >= -0.52501 and p.z <= 0.38501
+
+
 func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 	# The lower front of the dashboard can cast patterned self-shadow
 	# through the windshield. Keep its upper exterior caster and the
@@ -1810,12 +1853,14 @@ func _set_dashboard_shadow(mesh: ArrayMesh) -> void:
 				and is_equal_approx(absf(point.x - DASH_CENTER.x), half.x) \
 				and point.y >= lower and point.y <= split
 		var detail := true
+		var console := true
 		for k in 3:
 			detail = detail and _is_dash_detail_vertex(vertices[source[i + k]])
-		if not panel and not detail:
+			console = console and _is_console_detail_vertex(vertices[source[i + k]])
+		if not panel and not detail and not console:
 			for k in 3:
 				indices.append(source[i + k])
-	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES + DASH_DETAIL_INDICES:
+	if source.size() - indices.size() != 6 + WINDSCREEN_WIPER_INDICES + DASH_DETAIL_INDICES + CONSOLE_DETAIL_INDICES:
 		# A reshaped dash should keep its original shadow until reviewed.
 		return
 	var data := []
