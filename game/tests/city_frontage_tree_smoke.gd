@@ -7,7 +7,7 @@ func _run()->void:
 	for i in 5:await physics_frame
 	var city:=current_scene
 	var trees:=city.get_node("CityFrontageTrees")
-	if trees.get_child_count()!=16 or city.get_node("CityTreePlanters").multimesh.instance_count!=16 or city.get_node("CityTreeTrunks").multimesh.instance_count!=16 or city.get_node("CityTreeDarkCrowns").multimesh.instance_count!=16 or city.get_node("CityTreeLightCrowns").multimesh.instance_count!=16 or city.get_node("CityTreeSoil").multimesh.instance_count!=16:
+	if trees.get_child_count()!=16 or city.get_node("CityTreePlanters").multimesh.instance_count!=16 or city.get_node("CityTreeTrunks").multimesh.instance_count!=16 or city.get_node("CityTreeDarkCrowns").multimesh.instance_count!=16 or city.get_node("CityTreeLightCrowns").multimesh.instance_count!=16 or city.get_node("CityTreeSoil").multimesh.instance_count!=16 or city.get_node("CityTreeMidCrowns").multimesh.instance_count!=16 or city.get_node("CityTreeBranches").multimesh.instance_count!=32:
 		fail("Missing tree art or independent bodies");return
 	for tree in trees.get_children():
 		var col:=tree.get_child(0) as CollisionShape3D
@@ -31,7 +31,7 @@ func _run()->void:
 	# Dummy renderer cannot return real MultiMesh transforms; require
 	# these precise geometry checks in the native render lane.
 	if DisplayServer.get_name()!="headless":
-		for name in ["CityTreeDarkCrowns","CityTreeLightCrowns"]:
+		for name in ["CityTreeDarkCrowns","CityTreeLightCrowns","CityTreeMidCrowns"]:
 			var batch:MultiMeshInstance3D=city.get_node(name)
 			if batch.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON:fail("Crown shadow missing");return
 			var bounds:=batch.multimesh.mesh.get_aabb()
@@ -40,10 +40,10 @@ func _run()->void:
 				for corner in 8:
 					var point:=transform*(bounds.position+Vector3(bounds.size.x if corner&1 else 0,bounds.size.y if corner&2 else 0,bounds.size.z if corner&4 else 0))
 					var offset:=absf(point.x-roundf(point.x/120.0)*120.0)
-					if point.y<2.4 or offset<10.25 or offset>11.75:
+					if point.y<2.4 or offset<6.75 or offset>11.75:
 						fail("Crown enters pedestrian/lot envelope "+str([name,transform,bounds,point]));return
-		print("GSA_OTA_CITY_FRONTAGE_TREE_NATIVE_CLEARANCE_PASS 32")
-	print("GSA_OTA_CITY_FRONTAGE_TREE_PASS 16 5 3.5")
+		print("GSA_OTA_CITY_FRONTAGE_TREE_NATIVE_CLEARANCE_PASS 48")
+	print("GSA_OTA_CITY_FRONTAGE_TREE_PASS 16 7 3.5")
 	var id:=city.get_instance_id();city=null;trees=null
 	change_scene_to_file("res://Title.tscn");await scene_changed
 	for i in 4:await process_frame

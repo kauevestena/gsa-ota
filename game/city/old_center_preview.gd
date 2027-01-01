@@ -434,9 +434,12 @@ func _build_frontage_trees()->void:
 	var trunks:Array[Transform3D]=[]
 	var dark_crowns:Array[Transform3D]=[]
 	var light_crowns:Array[Transform3D]=[]
+	var mid_crowns:Array[Transform3D]=[]
+	var branches:Array[Transform3D]=[]
 	var pot:=CylinderMesh.new();pot.top_radius=.37;pot.bottom_radius=.31;pot.height=.37;pot.radial_segments=10;pot.rings=0
 	var soil:=CylinderMesh.new();soil.top_radius=.32;soil.bottom_radius=.32;soil.height=.025;soil.radial_segments=10;soil.rings=0
 	var trunk:=CylinderMesh.new();trunk.top_radius=.07;trunk.bottom_radius=.12;trunk.height=3.02;trunk.radial_segments=8;trunk.rings=0
+	var twig:=CylinderMesh.new();twig.top_radius=.035;twig.bottom_radius=.075;twig.height=1.0;twig.radial_segments=6;twig.rings=0
 	var crown:=SphereMesh.new();crown.radius=1.0;crown.height=2.0;crown.radial_segments=9;crown.rings=4
 	for e in [120.0,240.0,480.0,720.0]:
 		for n in [180.0,300.0]:
@@ -445,8 +448,19 @@ func _build_frontage_trees()->void:
 				pots.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.20))
 				soils.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.39))
 				trunks.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*1.91))
-				dark_crowns.append(Transform3D(Basis.from_scale(Vector3(.68,1.05,.95)),at+Vector3.UP*3.68))
-				light_crowns.append(Transform3D(Basis(Vector3.UP,.4*side).scaled(Vector3(.47,.82,.47)),at+Vector3(.06*side,4.00,.26)))
+				# Canopies extend over the sidewalk only ABOVE a 2.4 m
+				# clear band. Their asymmetric branches lean toward the curb,
+				# away from the provisional facade and outside road space.
+				dark_crowns.append(Transform3D(Basis.from_scale(Vector3(1.35,1.00,1.45)),at+Vector3(-1.15*side,3.72,-.25)))
+				light_crowns.append(Transform3D(Basis(Vector3.UP,.35*side).scaled(Vector3(.98,.85,1.10)),at+Vector3(-1.65*side,4.13,.48)))
+				mid_crowns.append(Transform3D(Basis(Vector3.UP,-.25*side).scaled(Vector3(.92,.95,1.05)),at+Vector3(-.55*side,4.00,.75)))
+				for tip in [Vector3(-1.30*side,3.14,-.20),Vector3(-.60*side,3.34,.60)]:
+					var a:=at+Vector3.UP*2.16
+					var b:Vector3=at+tip
+					var y:Vector3=(b-a).normalized()
+					var x:=y.cross(Vector3.FORWARD).normalized()
+					var z:=x.cross(y).normalized()
+					branches.append(Transform3D(Basis(x,y,z).scaled_local(Vector3(1.0,a.distance_to(b),1.0)),(a+b)*.5))
 				var body:=StaticBody3D.new();body.name="Planter_%02d"%holder.get_child_count()
 				body.position=at+Vector3.UP*.20
 				var collider:=CollisionShape3D.new();var shape:=CylinderShape3D.new();shape.radius=.37;shape.height=.37
@@ -456,7 +470,9 @@ func _build_frontage_trees()->void:
 	_road_batch("CityTreeTrunks",trunk,_surface(Color("#69523b"),.19,25),trunks)
 	_road_batch("CityTreeDarkCrowns",crown,_surface(Color("#4c653d"),.15,25),dark_crowns)
 	_road_batch("CityTreeLightCrowns",crown,_surface(Color("#678052"),.15,25),light_crowns)
-	for label in ["CityTreeDarkCrowns","CityTreeLightCrowns","CityTreeTrunks"]:
+	_road_batch("CityTreeMidCrowns",crown,_surface(Color("#587448"),.15,25),mid_crowns)
+	_road_batch("CityTreeBranches",twig,_surface(Color("#69523b"),.19,25),branches)
+	for label in ["CityTreeDarkCrowns","CityTreeLightCrowns","CityTreeMidCrowns","CityTreeTrunks","CityTreeBranches"]:
 		get_node(label).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
