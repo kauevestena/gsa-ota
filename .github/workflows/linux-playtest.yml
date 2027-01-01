@@ -573,7 +573,7 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/city_mesh_bundle_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
           grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_EXACT_PASS 303 303 303 fd29c1190b7a0e5d3e2326a62103d62d7e5f95e76d9886c21add56b0ae479b72' "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
-          grep -Fq GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
+          grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS 36 10823616 268' "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
       - name: Verify exact facade visibility and capture records in Linux package
         shell: bash
@@ -821,6 +821,7 @@ jobs:
             --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
             --script "$PWD/game/tests/camera_query_reuse_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
           grep -Fxq 'GSA_OTA_CAMERA_QUERY_REUSE_EXACT_PASS 1968 84 46' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
+          grep -Fxq GSA_OTA_CAMERA_QUERY_RETIRE_PASS "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit' "$RUNNER_TEMP/ota-playtest/camera-query-reuse-package.log"; then
             exit 1
           fi

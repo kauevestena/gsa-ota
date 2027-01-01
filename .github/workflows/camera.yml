@@ -3830,6 +3830,7 @@ jobs:
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_SCOPE_PASS 1' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_FRAMING_PASS' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_NATIVE_PASS' evidence/survey-dash-detail-render.log
+          grep -Fxq 'GSA_OTA_SURVEY_DASH_DETAIL_RESTORE_PASS' evidence/survey-dash-detail-render.log
           grep -Fxq 'GSA_OTA_SURVEY_DOOR_AUDIO_DRAIN_PASS 2' evidence/survey-dash-detail-render.log
           if grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/survey-dash-detail-render.log; then
             exit 1
@@ -6840,7 +6841,7 @@ jobs:
           grep -Fxq 'GSA_OTA_CITY_CLOSER_FRONTAGE_PASS 303 273' evidence/city_frontage_near_smoke.log
           timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game --script res://tests/city_mesh_bundle_exact_smoke.gd 2>&1 | tee evidence/city-mesh-bundle-exact.log
           grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_EXACT_PASS 303 303 303 fd29c1190b7a0e5d3e2326a62103d62d7e5f95e76d9886c21add56b0ae479b72' evidence/city-mesh-bundle-exact.log
-          grep -Fq GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS evidence/city-mesh-bundle-exact.log
+          grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS 36 10823616 268' evidence/city-mesh-bundle-exact.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-mesh-bundle-exact.log
           timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \

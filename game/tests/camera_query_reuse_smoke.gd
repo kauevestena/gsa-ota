@@ -67,9 +67,36 @@ func _run() -> void:
 					var v:=resolver_a.resolve(space,r[0],r[1],r[2],subjects[0],.22) if fast else _stock(space,r[0],r[1],r[2],subjects[0],.22)
 					sum+=v
 				print("CAMERA_BENCH ",fast," ",Time.get_ticks_usec()-start," ",sum)
-	unload_current_scene()
-	await process_frame
-	quit()
+	# Preserve the query comparison, but retire the actual scene and
+	# its audio mixer before exiting the external package verifier.
+	var street_id:=street.get_instance_id()
+	var playbacks:Array[WeakRef]=[]
+	var players:=street.find_children("*","AudioStreamPlayer",true,false)
+	players.append_array(street.find_children("*","AudioStreamPlayer3D",true,false))
+	for player in players:
+		if player.playing:
+			var playback:AudioStreamPlayback=player.get_stream_playback()
+			if playback!=null:playbacks.append(weakref(playback))
+	players.clear()
+	street=null;car=null;walker=null;space=null;blocker=null;resolver_a=null;resolver_b=null
+	change_scene_to_file("res://Title.tscn")
+	await scene_changed
+	for i in 4:await process_frame
+	if is_instance_id_valid(street_id):
+		return _fail("Camera-query Street did not retire")
+	var deadline:=Time.get_ticks_msec()+2000
+	while _remaining(playbacks)>0 and Time.get_ticks_msec()<deadline:
+		OS.delay_msec(10)
+		await process_frame
+	if _remaining(playbacks)!=0:
+		return _fail("Camera-query audio did not retire before quit")
+	print("GSA_OTA_CAMERA_QUERY_RETIRE_PASS")
+	quit.call_deferred()
+func _remaining(playbacks:Array[WeakRef])->int:
+	var count:=0
+	for playback in playbacks:
+		if playback.get_ref()!=null:count+=1
+	return count
 func _fail(msg: String) -> void:
 	printerr(msg)
 	quit(1)
