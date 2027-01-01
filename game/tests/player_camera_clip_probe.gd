@@ -55,6 +55,15 @@ func run()->void:
 	RenderingServer.render_loop_enabled=true
 	if hidden==0 or restored==0 or compared!=2 or clear_witness!=1:return _fail("Missing near/clear witnesses")
 	print("GSA_OTA_PLAYER_CAMERA_CLIP_SCOPE_PASS ",tick," ",close," ",hidden," ",restored)
+	# Retain only weak references to mixer playbacks before any stop/scene
+	# transition. A fixed-fps replay can outrun the native audio thread.
+	var playbacks:Array[WeakRef]=[]
+	if _native:
+		for kind in ["AudioStreamPlayer","AudioStreamPlayer3D"]:
+			for audio in current_scene.find_children("*",kind,true,false):
+				if audio.playing:
+					var playback:AudioStreamPlayback=audio.get_stream_playback()
+					if playback!=null:playbacks.append(weakref(playback))
 	# Check the actual presentation ownership API after the route. It
 	# must not leave the walker hidden on a normal disembarkation.
 	w.set_riding(true)
@@ -70,9 +79,21 @@ func run()->void:
 			OS.delay_msec(4);await process_frame
 		if w._footsteps.playing:return _fail("Walking audio did not retire")
 	var street_id:=current_scene.get_instance_id()
+	w=null
+	c=null
 	key(KEY_ESCAPE,true);await scene_changed;key(KEY_ESCAPE,false)
 	for i in 4:await process_frame
-	if is_instance_id_valid(street_id):return _fail("Street did not retire")
+	if is_instance_id_valid(street_id) or current_scene.scene_file_path!="res://Title.tscn":return _fail("Street did not retire")
+	if _native:
+		# Let the mix thread and renderer retire the old resources before
+		# quitting. Do not skip native raster or audio checks on a timeout.
+		await RenderingServer.frame_post_draw
+		var deadline:=Time.get_ticks_msec()+2000
+		var drain_until:=Time.get_ticks_msec()+120
+		while (playbacks.any(func(ref):return ref.get_ref()!=null) or Time.get_ticks_msec()<drain_until) and Time.get_ticks_msec()<deadline:
+			OS.delay_msec(10);await process_frame
+		if playbacks.any(func(ref):return ref.get_ref()!=null):return _fail("Camera clip scene audio did not retire")
+		print("GSA_OTA_PLAYER_CAMERA_CLIP_AUDIO_DRAIN_PASS")
 	print("GSA_OTA_PLAYER_CAMERA_CLIP_NORMAL_EXIT_PASS")
 	if _native:print("GSA_OTA_PLAYER_CAMERA_CLIP_NATIVE_PASS 2 1")
 	quit.call_deferred()
