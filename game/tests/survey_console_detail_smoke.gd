@@ -63,16 +63,21 @@ func _board(index: int) -> bool:
 		return true
 	var camera := Camera3D.new()
 	camera.name = "ConsoleReviewCamera"
-	camera.fov = 70.0
+	camera.fov = 55.0
 	camera.near = 0.04
 	_car.add_child(camera)
-	camera.position = Vector3(0.02, 0.65, 0.68)
-	camera.look_at(_car.to_global(Vector3(0.0, -0.04, -0.18)), Vector3.UP)
+	camera.position = Vector3(0.02, 0.55, 0.53)
+	camera.look_at(_car.to_global(Vector3(0.0, -0.04, -0.16)), Vector3.UP)
 	camera.make_current()
+	if not _output.is_empty():
+		paused = true
+		await process_frame
+		await RenderingServer.frame_post_draw
 	var left := camera.unproject_position(_car.to_global(Vector3(-0.104, -0.084, -0.345)))
 	var right := camera.unproject_position(_car.to_global(Vector3(0.104, -0.084, -0.345)))
+	print("Console diagnostic projection ",left," ",right," viewport ",root.get_visible_rect()," width ",absf(left.x-right.x)," behind ",camera.is_position_behind(_car.to_global(Vector3(0.0,-0.228,0.385))))
 	if camera.is_position_behind(_car.to_global(Vector3(0.0,-0.228,0.385))) or not root.get_visible_rect().grow(-4).has_point(left) or not root.get_visible_rect().grow(-4).has_point(right) \
-			or absf(left.x - right.x) < root.size.x * 0.09:
+			or absf(left.x - right.x) < root.get_visible_rect().size.x * 0.09:
 		return _fail("Console camera did not frame the trim")
 	if not _output.is_empty():
 		var bounds := Rect2(left, Vector2.ZERO)
