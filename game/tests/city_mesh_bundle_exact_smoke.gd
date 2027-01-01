@@ -56,7 +56,8 @@ func _run()->void:
 	var digest:=h.finish().hex_encode()
 	if digest!="fd29c1190b7a0e5d3e2326a62103d62d7e5f95e76d9886c21add56b0ae479b72":
 		push_error("Fixed original visual/collision witness changed "+digest);quit(1);return
-	if city._city_mesh_bundle_hits<200 or city._city_mesh_bundle_bytes>city.CITY_MESH_BUNDLE_BYTES:
+	if city._city_mesh_bundles.size()!=36 or city._city_mesh_bundle_hits!=268 \
+			or city._city_mesh_bundle_bytes!=10823616 or city._city_mesh_bundle_bytes>city.CITY_MESH_BUNDLE_BYTES:
 		push_error("Expected bounded immutable bundle reuse");quit(1);return
 	print("GSA_OTA_CITY_MESH_BUNDLE_EXACT_PASS ",before.size()," ",bodies," ",occluders," ",digest)
 	print("GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS ",city._city_mesh_bundles.size()," ",city._city_mesh_bundle_bytes," ",city._city_mesh_bundle_hits)

@@ -43,7 +43,7 @@ func _surface(color:Color,grain:float=0.0,scale:float=1.0,triplanar:bool=false)-
 # width/height/depth combinations use the same local mesh arrays even
 # with different wall colors or world yaw. Keep independent nodes and
 # physics shapes; reuse only identical geometry resources.
-const CITY_MESH_BUNDLE_BYTES := 8 * 1024 * 1024
+const CITY_MESH_BUNDLE_BYTES := 12 * 1024 * 1024
 var _city_mesh_bundles:Dictionary={}
 var _city_mesh_bundle_bytes:=0
 var _city_mesh_bundle_hits:=0
