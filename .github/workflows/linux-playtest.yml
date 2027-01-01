@@ -569,6 +569,12 @@ jobs:
           grep -Fxq 'GSA_OTA_CITY_CLOSER_FRONTAGE_PASS 303 273' "$RUNNER_TEMP/ota-playtest/city_frontage_near_smoke-package.log"
           grep -Eq '^GSA_OTA_CITY_PEDESTRIAN_ROUTES_PASS 10 5 10 [0-9]+(\.[0-9]+)?$' "$RUNNER_TEMP/ota-playtest/old_center_pedestrians_smoke-package.log"
           grep -Fxq GSA_OTA_CITY_PEDESTRIAN_NORMAL_EXIT_PASS "$RUNNER_TEMP/ota-playtest/old_center_pedestrians_smoke-package.log"
+          timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+            --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" \
+            --script "$PWD/game/tests/city_mesh_bundle_exact_smoke.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
+          grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_EXACT_PASS 303 303 303 fd29c1190b7a0e5d3e2326a62103d62d7e5f95e76d9886c21add56b0ae479b72' "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
+          grep -Fq GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/city-mesh-bundle-package.log"
       - name: Verify exact facade visibility and capture records in Linux package
         shell: bash
         run: |

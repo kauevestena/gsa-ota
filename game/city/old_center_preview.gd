@@ -39,6 +39,56 @@ func _surface(color:Color,grain:float=0.0,scale:float=1.0,triplanar:bool=false)-
 	return _wall_materials[color]
 
 
+# Per-scene immutable visual mesh bundles. The source city's repeated
+# width/height/depth combinations use the same local mesh arrays even
+# with different wall colors or world yaw. Keep independent nodes and
+# physics shapes; reuse only identical geometry resources.
+const CITY_MESH_BUNDLE_BYTES := 8 * 1024 * 1024
+var _city_mesh_bundles:Dictionary={}
+var _city_mesh_bundle_bytes:=0
+var _city_mesh_bundle_hits:=0
+
+func _building(origin:Vector3,width:float,height:float,depth:float,
+		yaw:float,color:String,sign:String)->Node3D:
+	if not sign.is_empty():
+		return super._building(origin,width,height,depth,yaw,color,sign)
+	var key:=Vector3(width,height,depth)
+	var wall:=_surface(Color(color),.32,29)
+	if not _city_mesh_bundles.has(key):
+		var building:=super._building(origin,width,height,depth,yaw,color,sign)
+		var records:Array=[]
+		var bytes:=0
+		for child in building.get_children():
+			if child is MeshInstance3D:
+				records.append({"mesh":child.mesh,"material":child.material_override,
+					"wall":child.material_override==wall,"shadow":child.cast_shadow})
+				# Same nominal vertex/index storage accounting as the base cache.
+				for surface in child.mesh.get_surface_count():
+					bytes+=child.mesh.surface_get_array_len(surface)*32+child.mesh.surface_get_array_index_len(surface)*4
+		if bytes<=CITY_MESH_BUNDLE_BYTES-_city_mesh_bundle_bytes:
+			_city_mesh_bundles[key]=records
+			_city_mesh_bundle_bytes+=bytes
+		return building
+	var building:=Node3D.new()
+	building.position=origin;building.rotation.y=yaw;add_child(building)
+	var body:=StaticBody3D.new()
+	body.position=Vector3(0,height/2,0);building.add_child(body)
+	var collision:=CollisionShape3D.new()
+	var shape:=BoxShape3D.new();shape.size=Vector3(width,height,depth)
+	collision.shape=shape;body.add_child(collision)
+	var core:=BoxOccluder3D.new();core.size=Vector3(width,height,depth)-Vector3(.20,.20,.20)
+	var blocker:=OccluderInstance3D.new();blocker.occluder=core
+	blocker.position=Vector3(0,height/2,0);building.add_child(blocker)
+	for record:Dictionary in _city_mesh_bundles[key]:
+		var geometry:=MeshInstance3D.new()
+		geometry.mesh=record.mesh
+		geometry.material_override=wall if record.wall else record.material
+		geometry.cast_shadow=record.shadow
+		building.add_child(geometry)
+	_facade_detail_count+=1
+	_city_mesh_bundle_hits+=1
+	return building
+
 func _district_label() -> String:
 	return "São Datum  /  Old Center preview"
 
