@@ -1707,6 +1707,8 @@ grep -Fxq 'GSA_OTA_PARKED_VAN_STEEL_RIMS_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_LOADING_BUMPER_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_DEPOT_SIDE_MARK_PASS' "$evidence/depot-panelvan.log"
 grep -Fxq 'GSA_OTA_PARKED_VAN_CARGO_PRESS_PASS' "$evidence/depot-panelvan.log"
+run depot-runabout.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/depot_runabout_smoke.gd
+grep -Fxq 'GSA_OTA_DEPOT_RUNABOUT_PASS' "$evidence/depot-runabout.log"
 run pickup-rail-framing.log "$godot" --headless --fixed-fps 60 --path "$root/game" --script res://tests/pickup_bed_rail_smoke.gd
 grep -Fxq 'GSA_OTA_PICKUP_BED_RAIL_FRAMING_PASS 2' "$evidence/pickup-rail-framing.log"
 run pickup-rear-lens-framing.log "$godot" --headless --fixed-fps 60 --resolution 960x540 --path "$root/game" \
