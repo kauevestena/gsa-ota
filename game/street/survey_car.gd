@@ -5,7 +5,7 @@ var _camera_clearance := CameraClearance.new()
 const StreetHuman = preload("res://street/street_human.gd")
 const SurveyRoadWheel = preload("res://street/survey_road_wheel.gd")
 const DepotVehicleArt = preload("res://street/street_vehicle_art.gd")
-const TAIL_PAINT_PLAIN := Vector2(0.035, 0.035)
+const TAIL_PAINT_PLAIN := Vector2(0.0175, 0.035)
 
 static var _tail_garnish: ImageTexture
 
@@ -324,7 +324,7 @@ static func _tail_garnish_texture() -> ImageTexture:
 	if _tail_garnish == null:
 		# Stock steel tint runs underneath this painted hatch garnish. White
 		# leaves the surrounding deck, plate and separate lamps unchanged.
-		var mask := Image.create_empty(128, 64, false, Image.FORMAT_RGB8)
+		var mask := Image.create_empty(256, 64, false, Image.FORMAT_RGB8)
 		mask.fill(Color.WHITE)
 		# Roll the new satin lip into the broader lower ends of the
 		# existing hatch inset. Leave the separate lamps and lid steel.
@@ -342,6 +342,18 @@ static func _tail_garnish_texture() -> ImageTexture:
 			mask.fill_rect(Rect2i(x, y, width, 1), Color(edge, edge, edge))
 			var middle := nameplate + roll
 			mask.fill_rect(Rect2i(x + 2, y, width - 4, 1), Color(middle, middle, middle))
+		# Left 128 columns retain the original hatch mask byte for byte.
+		# Place the plate print well inside the separate white right tile.
+		mask.fill_rect(Rect2i(154, 28, 34, 2), Color("#9aa8a4"))
+		var marks := ["### ###   #   ##  # #", "#   #  #  ## #  # # #",
+			"### #  #  #  #  # ###", "  # #  #  #  #  #   #",
+			"### ###   #   ##    #"]
+		for row in marks.size():
+			for column in marks[row].length():
+				if marks[row][column] == "#":
+					mask.set_pixel(160 + column, 30 + row, Color("#555d55"))
+		mask.set_pixel(156, 31, Color("#59645d"))
+		mask.set_pixel(185, 31, Color("#59645d"))
 		_tail_garnish = ImageTexture.create_from_image(mask)
 	return _tail_garnish
 
@@ -369,7 +381,7 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	for vertex: Vector3 in ([lower_left, lower_right, upper_right, lower_left, upper_right, upper_left] if front else [lower_left, upper_right, lower_right, lower_left, upper_left, upper_right]):
 		mesh.set_color(low if vertex == lower_left or vertex == lower_right else high)
 		if show_survey_mount:
-			mesh.set_uv(Vector2(inverse_lerp(-0.789, 0.789, vertex.x),
+			mesh.set_uv(Vector2(0.5 * inverse_lerp(-0.789, 0.789, vertex.x),
 				inverse_lerp(0.148, -0.057, vertex.y)))
 		mesh.add_vertex(vertex)
 	if show_survey_mount:
@@ -418,8 +430,12 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 		_rear_quad(mesh, a, b, Vector3(b.x, b.y + 0.008, 1.907), Vector3(a.x, a.y + 0.008, 1.907),
 			molding.darkened(0.34), Vector3.UP)
 	_rear_panel(mesh, -0.173, 0.173, -0.057, 0.048, 1.943, 1.943, rubber.darkened(0.22))
-	_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
-	_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
+	if show_survey_mount:
+		_survey_plate_quad(mesh, -0.148, 0.148, -0.041, 0.031, 1.947)
+		_survey_plate_quad(mesh, -0.102, 0.102, -0.014, 0.000, 1.949)
+	else:
+		_rear_panel(mesh, -0.148, 0.148, -0.041, 0.031, 1.947, 1.947, Color("#b8b3a3"))
+		_rear_panel(mesh, -0.102, 0.102, -0.014, 0.000, 1.949, 1.949, Color("#55584e"))
 	var paint := StandardMaterial3D.new()
 	paint.vertex_color_use_as_albedo = true
 	paint.vertex_color_is_srgb = true
@@ -433,6 +449,21 @@ func _build_rear_fascia(deck_paint: Color) -> void:
 	trim.mesh = mesh.commit()
 	trim.material_override = paint
 	add_child(trim)
+
+
+# Original plate polygons and normals; only UV and printed pigment change.
+func _survey_plate_quad(mesh: SurfaceTool, x0: float, x1: float,
+		y0: float, y1: float, z: float) -> void:
+	var points: Array[Vector3] = [Vector3(x0, y0, z), Vector3(x1, y0, z),
+		Vector3(x1, y1, z), Vector3(x0, y1, z)]
+	mesh.set_color(Color("#b8b3a3"))
+	mesh.set_normal(Vector3.BACK)
+	for i in [0, 2, 1, 0, 3, 2]:
+		var p := points[i]
+		var x := 154.5 + 33.0 * inverse_lerp(-0.148, 0.148, p.x)
+		var y := 28.5 + 7.0 * inverse_lerp(0.031, -0.041, p.y)
+		mesh.set_uv(Vector2(x / 256.0, y / 64.0))
+		mesh.add_vertex(p)
 
 
 func _rear_light(lens_name: String, side: float, lo: float, hi: float,

@@ -162,6 +162,7 @@ func _verify_mesh(car: SurveyCar) -> bool:
 	print("GSA_OTA_SURVEY_REAR_GARNISH_LIP_PASS")
 
 	var panel_faces := 0
+	var plate_faces := 0
 	var body_green := Color(car.body_paint).lightened(0.15).to_html(false)
 	var lower_steel := Color(body_green).darkened(0.44)
 	var upper_steel := Color(body_green).darkened(0.19)
@@ -174,13 +175,27 @@ func _verify_mesh(car: SurveyCar) -> bool:
 			var high := absf(point.y - 0.148) < 0.00001 and absf(point.z - 1.902) < 0.00001
 			on_panel = on_panel and at_side and (low or high)
 		if not on_panel:
+			var plate_corners := 0
 			for corner in 3:
-				if not uv[indices[i + corner]].is_equal_approx(SurveyCar.TAIL_PAINT_PLAIN):
-					return _fail("Apply the garnish only to the two hatch steel triangles")
+				var idx := indices[i + corner]
+				if uv[idx].is_equal_approx(SurveyCar.TAIL_PAINT_PLAIN):
+					continue
+				var p := points[idx]
+				var expected_plate_uv := Vector2(
+					(154.5 + 33.0 * inverse_lerp(-0.148, 0.148, p.x)) / 256.0,
+					(28.5 + 7.0 * inverse_lerp(0.031, -0.041, p.y)) / 64.0)
+				if absf(p.x) > 0.149 or p.y < -0.042 or p.y > 0.032 \
+						or p.z < 1.946 or p.z > 1.950 or not uv[idx].is_equal_approx(expected_plate_uv):
+					return _fail("Only the original plate faces may use the separate ink tile")
+				plate_corners += 1
+			if plate_corners == 3:
+				plate_faces += 1
+			elif plate_corners != 0:
+				return _fail("Keep atlas tile selection constant across each face")
 			continue
 		for corner in 3:
 			var index := indices[i + corner]
-			var expected_uv := Vector2(0.0 if points[index].x < 0.0 else 1.0,
+			var expected_uv := Vector2(0.0 if points[index].x < 0.0 else 0.5,
 				1.0 if points[index].y < 0.0 else 0.0)
 			if not uv[index].is_equal_approx(expected_uv):
 				return _fail("The hatch garnish UVs must cover the original steel rectangle")
@@ -194,6 +209,14 @@ func _verify_mesh(car: SurveyCar) -> bool:
 		panel_faces += 1
 	if panel_faces != 2:
 		return _fail("Keep the original two rear panel triangles")
+	var ink := 0
+	for y in range(30, 35):
+		for x in range(160, 183):
+			if mask.get_pixel(x, y).get_luminance() < 0.45:
+				ink += 1
+	if mask.get_size() != Vector2i(256, 64) or plate_faces != 4 or ink < 35:
+		return _fail("The same four plate triangles need a readable original registration")
+	print("GSA_OTA_SURVEY_REGISTRATION_PASS")
 	print("GSA_OTA_SURVEY_REAR_STEEL_PASS")
 	print("GSA_OTA_SURVEY_TAIL_GARNISH_PASS")
 	var grip := 0
