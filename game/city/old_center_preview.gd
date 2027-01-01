@@ -124,6 +124,7 @@ func _ready() -> void:
 	_build_city_benches()
 	_plan_blocks()
 	_build_frontage_trees()
+	_build_pocket_greens()
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
@@ -474,6 +475,48 @@ func _build_frontage_trees()->void:
 	_road_batch("CityTreeBranches",twig,_surface(Color("#69523b"),.19,25),branches)
 	for label in ["CityTreeDarkCrowns","CityTreeLightCrowns","CityTreeMidCrowns","CityTreeTrunks","CityTreeBranches"]:
 		get_node(label).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+# A few visually distinct open lots soften the otherwise uniform
+# provisional ground. These are not new roads, buildings, targets or
+# designated parks. Choose only clear parcels outside the walkway and
+# source reserves, with no physical or survey effect.
+var _pocket_green_bounds:Array=[]
+func _build_pocket_greens()->void:
+	var grass:Array[Transform3D]=[]
+	var border:Array[Transform3D]=[]
+	var reserve:Array=[500281.0,7400358.0,500419.0,7400450.0]
+	for row in range(7):
+		var row_start:=_pocket_green_bounds.size()
+		for slot in range(7):
+			var col:=1+posmod(row*3+slot,7)
+			for side in [-1.0,1.0]:
+				for along in [40.0,60.0,80.0]:
+					for offset in [18.0,32.0,46.0] if row%2==0 else [46.0,18.0,32.0]:
+						if _pocket_green_bounds.size()>=24 or _pocket_green_bounds.size()-row_start>=4:break
+						var e:float=500000.0+col*120.0+side*offset
+						var n:float=7400116.0+row*120.0+along
+						var b:Array=[e-4.5,n-8.0,e+4.5,n+8.0]
+						if not _available_provisional_lot(b,reserve):continue
+						var overlap:=false
+						for items in _sector_specs.values():
+							for item in items:
+								var q:=Layout.to_enu(item.position)
+								var envelope:=[q[0]-item.width*.5,q[1]-item.depth*.5,q[0]+item.width*.5,q[1]+item.depth*.5]
+								if Layout.overlaps(b,envelope,.40):overlap=true;break
+							if overlap:break
+						if overlap:continue
+						for previous in _pocket_green_bounds:
+							if Layout.overlaps(b,previous,.5):overlap=true;break
+						if overlap:continue
+						_pocket_green_bounds.append(b)
+						var at:=Layout.to_local(e,n)
+						border.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.021))
+						grass.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.029))
+	var stone:=BoxMesh.new();stone.size=Vector3(9,.012,16)
+	var lawn:=BoxMesh.new();lawn.size=Vector3(8.55,.010,15.55)
+	_road_batch("CityPocketGreenBorders",stone,_surface(Color("#9b9788"),.21,33),border)
+	_road_batch("CityPocketGreenGrass",lawn,_surface(Color("#758052"),.23,42),grass)
 
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
