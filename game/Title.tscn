@@ -111,7 +111,23 @@ offset_top = 144.0
 offset_right = -18.0
 offset_bottom = 177.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../WaterfrontEastPreview")
 focus_previous = NodePath("../CityPreview")
 text = "Explore São Datum · Waterfront"
 tooltip_text = "1,500 × 1,000 m connected district preview. No career or survey credit."
+
+
+[node name="WaterfrontEastPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 186.0
+offset_right = -18.0
+offset_bottom = 219.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../WaterfrontPreview")
+text = "Explore São Datum · East Bridge"
+tooltip_text = "Connected Waterfront grid and source bridge preview. No campaign credit."

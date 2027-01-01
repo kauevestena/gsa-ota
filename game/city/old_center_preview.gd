@@ -6,11 +6,13 @@ const Layout := preload("res://city/sao_datum_layout.gd")
 const Stream := preload("res://city/sector_stream.gd")
 const ACTIVE_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
 const WATERFRONT_BOUNDS := [500000.0,7400000.0,501500.0,7401000.0]
+const WATERFRONT_EAST_BOUNDS := [500000.0,7400000.0,502000.0,7401000.0]
 @export var expand_waterfront := false
+@export var expand_waterfront_east := false
 func _active_bounds()->Array:
-	return WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS
+	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
 func _block_cols()->int:
-	return 12 if expand_waterfront else 8
+	return 15 if expand_waterfront_east else (12 if expand_waterfront else 8)
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
@@ -97,7 +99,7 @@ func _building(origin:Vector3,width:float,height:float,depth:float,
 	return building
 
 func _district_label() -> String:
-	return "São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview"
+	return "São Datum  /  Old Center + Waterfront grid preview" if expand_waterfront_east else ("São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview")
 
 func _ready() -> void:
 	_active_viewport=get_viewport()
@@ -120,7 +122,7 @@ func _ready() -> void:
 	_parking_pad=_surface(Color("#696965"),.23,42)
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
-	var span:=1500.0 if expand_waterfront else 1000.0
+	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
 	var ground=_uv_box(self,Vector3(span*.5,-0.15,-500),Vector3(span,.3,1000),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -132,6 +134,7 @@ func _ready() -> void:
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
+	if expand_waterfront_east:_build_waterfront_bridge()
 	_build_preview_edges()
 	# Keep the existing display controls and player and car rigs.
 	var display_filter:=DisplayFilter.new()
@@ -157,7 +160,7 @@ func _physics_process(delta:float)->void:
 	_last_vehicle=_car.global_position
 	_last_occupied=_car.occupied
 	_stream_step()
-	var text:=("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit") % _meters
+	var text:=("Old Center + Waterfront grid preview · Drive %.0f m · No campaign credit" if expand_waterfront_east else ("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit")) % _meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -215,7 +218,7 @@ func _build_crossings()->void:
 	# collision body, traffic rule or survey feature is introduced.
 	var holder:=Node3D.new();holder.name="CityCrossingPaint";add_child(holder)
 	_begin_building_batch()
-	for e in range(120,1441 if expand_waterfront else 961,120):
+	for e in range(120,1801 if expand_waterfront_east else (1441 if expand_waterfront else 961),120):
 		for n in range(116,957,120):
 			for side in [-1.0,1.0]:
 				for lane in range(-5,6):
@@ -256,7 +259,7 @@ func _build_curbside_parking()->void:
 		var center:float=(cross_min+cross_max)*.5
 		if road.id=="east_e_0":center=500000.0
 		var start:float=500000.0 if east else 7400116.0
-		for j in range(-1,13 if east and expand_waterfront else 9):
+		for j in range(-1,16 if east and expand_waterfront_east else (13 if east and expand_waterfront else 9)):
 			var a:=maxf(along_min,start+120.0*j+12.0)
 			var z:=minf(along_max,start+120.0*(j+1)-12.0)
 			if z-a<8:continue
@@ -322,9 +325,13 @@ func _populate_curbside_cars()->void:
 		[1194.45,257.0,PI,A.Style.HATCHBACK,"#815c50"],
 		[1325.55,383.0,0.0,A.Style.WAGON,"#826f58"],
 		[1251.0,230.45,-PI/2,A.Style.DELIVERY,"#8a9986"],
-		[1371.0,721.55,PI/2,A.Style.SEDAN,"#6d7b86"]
+		[1371.0,721.55,PI/2,A.Style.SEDAN,"#6d7b86"],
+		[1565.55,263.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[1674.45,257.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[1805.55,623.0,0.0,A.Style.WAGON,"#826f58"],
+		[1731.0,230.45,-PI/2,A.Style.DELIVERY,"#8a9986"]
 	]
-	if not expand_waterfront:slots.resize(8)
+	if not expand_waterfront_east:slots.resize(13 if expand_waterfront else 8)
 	for slot in slots:
 		var vehicle:=StaticBody3D.new()
 		vehicle.name="CityParked_%02d"%holder.get_child_count()
@@ -366,9 +373,13 @@ func _populate_city_sidewalks()->void:
 		[1328.5,250.0,1328.5,342.0,.12,1.22,"#3a625d","#343d3f","#855942"],
 		[1214.0,244.5,1306.0,244.5,.52,1.36,"#5d694e","#4b4341","#c18c68"],
 		[1328.5,610.0,1328.5,702.0,.23,1.24,"#89695b","#4d4b43","#a97854"],
-		[1334.0,707.5,1426.0,707.5,.56,1.18,"#49606e","#414b45","#8c6054"]
+		[1334.0,707.5,1426.0,707.5,.56,1.18,"#49606e","#414b45","#8c6054"],
+		[1568.5,250.0,1568.5,342.0,.09,1.25,"#536267","#424247","#825a4b"],
+		[1671.5,250.0,1671.5,342.0,.28,1.36,"#735049","#424950","#b28465"],
+		[1808.5,610.0,1808.5,702.0,.15,1.22,"#3a625d","#343d3f","#855942"],
+		[1694.0,244.5,1786.0,244.5,.52,1.36,"#5d694e","#4b4341","#c18c68"]
 	]
-	if not expand_waterfront:routes.resize(10)
+	if not expand_waterfront_east:routes.resize(16 if expand_waterfront else 10)
 	for row in routes:
 		var actor:=Pedestrian.new()
 		actor.name="CityResident_%02d"%parent.get_child_count()
@@ -454,6 +465,16 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 		for reserve in [[500985.0,7400435.0,501015.0,7400465.0],
 			[501160.0,7400218.5,501200.0,7400221.5],
 			[501319.6,7400309.6,501320.4,7400310.4]]:
+			if Layout.overlaps(b,reserve,3):return false
+	if expand_waterfront_east and b[2]>501500.0:
+		for reserve in [[501609.6,7400519.6,501610.4,7400520.4],
+			[501668.0,7400350.0,501692.0,7400370.0],
+			[501808.0,7400630.0,501832.0,7400650.0],
+			[501730.0,7400476.0,501754.0,7400500.0],
+			[501730.0,7400396.0,501754.0,7400420.0],
+			[501674.0,7400438.0,501890.0,7400458.0],
+			[501784.0,7400030.0,501796.0,7400950.0],
+			[501882.5,7400439.0,501977.5,7400457.0]]:
 			if Layout.overlaps(b,reserve,3):return false
 	var n:float=(b[1]+b[3])*.5
 	var half_depth:float=(b[3]-b[1])*.5
@@ -578,8 +599,58 @@ func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,
 	add_child(visual)
 
 
+# Collision surface follows the source SampleDriveableElevationEnu
+# (not the decorative approximation of the original visible deck).
+# Existing E1800 avenue passes below the elevated deck.
+func _build_waterfront_bridge()->void:
+	var parent:=Node3D.new();parent.name="WaterfrontBridge";add_child(parent)
+	var mat:=_surface(Color("#464b49"),.37,42)
+	var steel:=_surface(Color("#366858"))
+	var cable:=_surface(Color("#454b49"))
+	var yellow:=_surface(Color("#c3a24c"))
+	var builder:=SurfaceTool.new();builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var points:=[Vector2(1734,Layout.ORIGIN[2]),Vector2(1740,100.0),
+		Vector2(1810,105.2),Vector2(1880,100.0),Vector2(1886,Layout.ORIGIN[2])]
+	for i in range(points.size()-1):
+		var a:Vector2=points[i];var b:Vector2=points[i+1]
+		var v:=[Layout.to_local(500000+a.x,7400440,a.y),Layout.to_local(500000+b.x,7400440,b.y),
+			Layout.to_local(500000+b.x,7400456,b.y),Layout.to_local(500000+a.x,7400456,a.y)]
+		var normal:=Vector3(-(b.y-a.y)/(b.x-a.x),1,0).normalized()
+		for index in [0,2,1,0,3,2]:
+			var point:Vector3=v[index]
+			builder.set_normal(normal);builder.set_uv(Vector2(point.x,point.z)*.14);builder.add_vertex(point)
+	var deck:=MeshInstance3D.new();deck.name="SourceHeightDeck"
+	deck.mesh=builder.commit();deck.material_override=mat;parent.add_child(deck)
+	var body:=StaticBody3D.new();body.name="SourceHeightDeckCollider";parent.add_child(body)
+	var shape:=deck.mesh.create_trimesh_shape();shape.backface_collision=true
+	var coll:=CollisionShape3D.new();coll.shape=shape;body.add_child(coll)
+	# Painted center line and slender rails follow the same slope; no
+	# invented survey target or mission transfer is added.
+	for pair in [[1734.0,Layout.ORIGIN[2],1740.0,100.0],[1740.0,100.0,1810.0,105.2],
+			[1810.0,105.2,1880.0,100.0],[1880.0,100.0,1886.0,Layout.ORIGIN[2]]]:
+		var slope:=atan2(pair[3]-pair[1],pair[2]-pair[0])
+		var length:=Vector2(pair[2]-pair[0],pair[3]-pair[1]).length()
+		var center:float=(pair[0]+pair[2])*.5
+		var u:float=(pair[1]+pair[3])*.5
+		var line:=_box(parent,Layout.to_local(500000+center,7400448,u+.018),Vector3(length,.024,.32),yellow)
+		line.rotation.z=slope
+		if pair[0]>=1740 and pair[2]<=1880:
+			for n in [7400441.2,7400454.8]:
+				var rail:=_box(parent,Layout.to_local(500000+center,n,u+.65),Vector3(length,1.0,.35),steel)
+				rail.rotation.z=slope
+	for e in [501780.0,501840.0]:
+		for n in [7400441.5,7400454.5]:
+			_box(parent,Layout.to_local(e,n,109),Vector3(1.6,18,1.6),steel)
+			var tower:=StaticBody3D.new();tower.name="SourceBridgeTowerCollider";tower.position=Layout.to_local(e,n,104)
+			var collider:=CollisionShape3D.new();var box:=BoxShape3D.new();box.size=Vector3(1.6,14,1.6);collider.shape=box
+			tower.add_child(collider);parent.add_child(tower)
+			for sign in [-1.0,1.0]:
+				var strut:=_box(parent,Layout.to_local(e+sign*11,n,111.4),Vector3(26,.16,.16),cable)
+				strut.rotation.z=deg_to_rad(sign*30)
+		_box(parent,Layout.to_local(e,7400448,117.5),Vector3(1.6,1.8,14.5),steel)
+
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
-	var span:=1500.0 if expand_waterfront else 1000.0
+	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
 	for b in [[0.0,-500.0,0.6,1000.0],[span,-500.0,0.6,1000.0],[span*.5,0.0,span,0.6],[span*.5,-1000.0,span,0.6]]:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
