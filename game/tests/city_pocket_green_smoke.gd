@@ -26,6 +26,29 @@ func _run()->void:
 	for name in ["CityPocketGreenBorders","CityPocketGreenGrass"]:
 		if city.get_node(name).find_children("*","CollisionObject3D",true,false).size()!=0:
 			fail("Green area introduced physical collision");return
+
+	var foliage_count:=0
+	for entry in [["CityPocketPlantingBeds",48,.725,6.65],["CityPocketShrubBases",240,.4,.4],["CityPocketShrubTips",240,.25,.28]]:
+		var holder:MultiMeshInstance3D=city.get_node(entry[0])
+		if holder.multimesh.instance_count!=entry[1] or holder.find_children("*","CollisionObject3D",true,false).size()!=0:
+			fail("Unexpected pocket planting density or collision");return
+		foliage_count+=holder.multimesh.instance_count
+		if DisplayServer.get_name()!="headless":
+			var mesh_bounds:=holder.multimesh.mesh.get_aabb()
+			for i in holder.multimesh.instance_count:
+				var transform:=holder.multimesh.get_instance_transform(i)
+				for corner in 8:
+					var point:=transform*(mesh_bounds.position+Vector3(mesh_bounds.size.x if corner&1 else 0,mesh_bounds.size.y if corner&2 else 0,mesh_bounds.size.z if corner&4 else 0))
+					var enu:=Layout.to_enu(point)
+					var inside:=false
+					for b in bounds:
+						if enu[0]>=b[0] and enu[0]<=b[2] and enu[1]>=b[1] and enu[1]<=b[3]:
+							inside=true;break
+					if not inside or point.y>.46 or point.y<0:
+						fail("Planting extends beyond its decorative plot");return
+	if DisplayServer.get_name()!="headless":
+		print("GSA_OTA_CITY_POCKET_PLANTING_NATIVE_BOUNDS_PASS ",foliage_count)
+	print("GSA_OTA_CITY_POCKET_PLANTING_PASS ",foliage_count, " 3")
 	print("GSA_OTA_CITY_POCKET_GREEN_PASS 24 2")
 	var id:=city.get_instance_id();city=null
 	change_scene_to_file("res://Title.tscn");await scene_changed

@@ -485,6 +485,9 @@ var _pocket_green_bounds:Array=[]
 func _build_pocket_greens()->void:
 	var grass:Array[Transform3D]=[]
 	var border:Array[Transform3D]=[]
+	var shrubs:Array[Transform3D]=[]
+	var shrub_tips:Array[Transform3D]=[]
+	var mulch:Array[Transform3D]=[]
 	var reserve:Array=[500281.0,7400358.0,500419.0,7400450.0]
 	for row in range(7):
 		var row_start:=_pocket_green_bounds.size()
@@ -513,10 +516,25 @@ func _build_pocket_greens()->void:
 						var at:=Layout.to_local(e,n)
 						border.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.021))
 						grass.append(Transform3D(Basis.IDENTITY,at+Vector3.UP*.029))
+						# Low ground cover within the plot; preserve a walkable
+						# center, with no new physical or survey targets.
+						for edge in [-1.0,1.0]:
+							mulch.append(Transform3D(Basis.IDENTITY,at+Vector3(edge*3.25,.042,0)))
+							for j in range(5):
+								var z:float=-5.4+2.7*j
+								var phase:float=sin(float(row*7+col*3+j)*1.7)
+								var x:float=edge*(3.20+.15*phase)
+								shrubs.append(Transform3D(Basis.from_scale(Vector3(.72+.08*phase,.35,.78)),at+Vector3(x,.20,z)))
+								shrub_tips.append(Transform3D(Basis.from_scale(Vector3(.49,.26,.55)),at+Vector3(x-edge*.19,.32,z+.13)))
 	var stone:=BoxMesh.new();stone.size=Vector3(9,.012,16)
 	var lawn:=BoxMesh.new();lawn.size=Vector3(8.55,.010,15.55)
 	_road_batch("CityPocketGreenBorders",stone,_surface(Color("#9b9788"),.21,33),border)
 	_road_batch("CityPocketGreenGrass",lawn,_surface(Color("#758052"),.23,42),grass)
+	var bed:=BoxMesh.new();bed.size=Vector3(1.45,.012,13.3)
+	var shrub:=SphereMesh.new();shrub.radius=.5;shrub.height=1.0;shrub.radial_segments=7;shrub.rings=3
+	_road_batch("CityPocketPlantingBeds",bed,_surface(Color("#766353"),.22,31),mulch)
+	_road_batch("CityPocketShrubBases",shrub,_surface(Color("#48633c"),.12,24),shrubs)
+	_road_batch("CityPocketShrubTips",shrub,_surface(Color("#68874c"),.10,24),shrub_tips)
 
 
 func _append_building_details(_block:Node3D,width:float,height:float,depth:float)->void:
