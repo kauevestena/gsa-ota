@@ -69,6 +69,10 @@ func _board(index: int) -> bool:
 	camera.position = Vector3(0.02, 0.60, 0.23)
 	camera.look_at(_car.to_global(Vector3(0.0, 0.26, -0.655)), Vector3.UP)
 	camera.make_current()
+	if not _output.is_empty():
+		paused = true
+		await process_frame
+		await RenderingServer.frame_post_draw
 	var left := camera.unproject_position(_car.to_global(Vector3(-0.506, 0.260, -0.65)))
 	var right := camera.unproject_position(_car.to_global(Vector3(0.612, 0.260, -0.65)))
 	if not root.get_visible_rect().grow(-4).has_point(left) or not root.get_visible_rect().grow(-4).has_point(right) \
@@ -83,15 +87,19 @@ func _board(index: int) -> bool:
 		bounds = bounds.grow(4)
 		var before: Image
 		paused = true
-		for phase in ["before", "after"]:
-			_body.mesh = _stock_mesh if phase == "before" else _detail
+		for phase in ["before", "after", "restored"]:
+			_body.mesh = _detail if phase == "after" else _stock_mesh
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
-			if shot == null or shot.save_png(_output.path_join("survey-dash-detail-%s.png" % phase)) != OK:
+			if shot == null or (phase != "restored" and shot.save_png(_output.path_join("survey-dash-detail-%s.png" % phase)) != OK):
 				return _fail("Could not capture the dashboard inspection")
 			if phase == "before":
 				before = shot
+			elif phase == "restored":
+				if shot.get_data() != before.get_data():
+					return _fail("Dashboard stock restoration is not pixel-exact")
+				print("GSA_OTA_SURVEY_DASH_DETAIL_RESTORE_PASS")
 			else:
 				var changed := 0
 				for y in shot.get_height():
