@@ -243,9 +243,9 @@ func _build_crossings()->void:
 # Leave junctions and the zebra approaches completely unobstructed.
 func _build_curbside_parking()->void:
 	var holder:=Node3D.new();holder.name="CityCurbsideParking";add_child(holder)
-	var pads:=SurfaceTool.new();pads.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var buffers:=SurfaceTool.new();buffers.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lines:=SurfaceTool.new();lines.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pads:=ParkingPaintMesh.new()
+	var buffers:=ParkingPaintMesh.new()
+	var lines:=ParkingPaintMesh.new()
 	for road in _roads:
 		var b:Array=road.bounds
 		var east:bool=road.axis=="east"
@@ -285,21 +285,43 @@ func _build_curbside_parking()->void:
 		holder.add_child(mesh)
 
 
-func _parking_rect(builder:SurfaceTool,east:bool,a:float,z:float,lo:float,hi:float,y:float,scale:float)->void:
-	# Single upward-facing plane, not a 3D box; no extra collision,
-	# occluder, underside, walls or individual render nodes.
-	var e0:=a if east else lo
-	var e1:=z if east else hi
-	var n0:=lo if east else a
-	var n1:=hi if east else z
-	var points:=[Layout.to_local(e0,n0),Layout.to_local(e1,n0),
-		Layout.to_local(e1,n1),Layout.to_local(e0,n1)]
-	for i in [0,2,1,0,3,2]:
-		var point:Vector3=points[i]
-		point.y=y
-		builder.set_normal(Vector3.UP)
-		builder.set_uv(Vector2(point.x,point.z)*(16.0/scale))
-		builder.add_vertex(point)
+# Construct the original nonindexed triangle arrays directly rather than
+# making six SurfaceTool calls per vertex. Vertex order, normals, UVs
+# and the mesh representation remain identical to the original.
+class ParkingPaintMesh extends RefCounted:
+	var vertices:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var uvs:=PackedVector2Array()
+
+	func rectangle(e0:float,e1:float,n0:float,n1:float,y:float,scale:float)->void:
+		# Exact same ENU → Godot transform as Layout.to_local for the
+		# horizontal components; the paint already sets its local height.
+		var x0:=e0-Layout.ORIGIN[0]
+		var x1:=e1-Layout.ORIGIN[0]
+		var z0:=Layout.ORIGIN[1]-n0
+		var z1:=Layout.ORIGIN[1]-n1
+		var points:=[Vector3(x0,y,z0),Vector3(x1,y,z0),Vector3(x1,y,z1),Vector3(x0,y,z1)]
+		var uv_scale:=16.0/scale
+		for index in [0,2,1,0,3,2]:
+			var point:Vector3=points[index]
+			vertices.append(point)
+			normals.append(Vector3.UP)
+			uvs.append(Vector2(point.x,point.z)*uv_scale)
+
+	func commit()->ArrayMesh:
+		var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX]=vertices
+		arrays[Mesh.ARRAY_NORMAL]=normals
+		arrays[Mesh.ARRAY_TEX_UV]=uvs
+		var mesh:=ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		return mesh
+
+
+func _parking_rect(builder:ParkingPaintMesh,east:bool,a:float,z:float,lo:float,hi:float,y:float,scale:float)->void:
+	# Single upward-facing plane, not a 3D box; no new collision.
+	builder.rectangle(a if east else lo,z if east else hi,
+		lo if east else a,hi if east else z,y,scale)
 
 
 
