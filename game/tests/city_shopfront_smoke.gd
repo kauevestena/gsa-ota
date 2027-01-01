@@ -15,8 +15,26 @@ func _run()->void:
 			var canvas:=art.get_node("CanvasAwning") as MeshInstance3D
 			var fascia:=art.get_node("AwningFascia") as MeshInstance3D
 			var label:=art.get_node("OriginalFictionalShopLabel") as Label3D
-			if art.find_children("*","CollisionObject3D",true,false).size()!=0 or art.get_child_count()!=3 or not city.SHOPFRONTS.has(str(block.name)):
+			if art.find_children("*","CollisionObject3D",true,false).size()!=0 or art.get_child_count()!=4 or not city.SHOPFRONTS.has(str(block.name)):
 				fail("Art changes physical survey geometry");return
+			var detail:=art.get_node("WindowAndDoorTrim") as Node3D
+			if detail.get_child_count()!=4 or detail.find_children("*","CollisionObject3D",true,false).size()!=0:
+				fail("Shop trim must retain exactly four bounded visual material-height batches");return
+			var triangles:=0
+			for visual in detail.get_children():
+				if not visual is MeshInstance3D:
+					fail("Shop window trim is not visual-only");return
+				var bounds:AABB=visual.mesh.get_aabb()
+				for i in 8:
+					var world:Vector3=visual.global_transform*(bounds.position+Vector3(bounds.size.x if i&1 else 0,bounds.size.y if i&2 else 0,bounds.size.z if i&4 else 0))
+					var enu:=Layout.to_enu(world)
+					if world.y<.60 or world.y>2.62 or absf(enu[1]-7400236.0)<10.25:
+						fail("Window/door trim outside public frontage");return
+				for surf in visual.mesh.get_surface_count():
+					var count:int=visual.mesh.surface_get_array_index_len(surf)
+					triangles+=(count if count>0 else visual.mesh.surface_get_array_len(surf))/3
+			if triangles!=264:
+				fail("Unexpected bounded shop trim triangles "+str(triangles));return
 			var low:=INF
 			var near:=INF
 			for mesh in [canvas,fascia]:

@@ -539,6 +539,31 @@ func _add_provisional_shopfront(block:Node3D,item:Dictionary)->void:
 	label.position=Vector3(0,2.64,front+1.19);label.no_depth_test=false
 	parent.add_child(label)
 
+	# Thin frames make the previously featureless ground-floor panes
+	# read as individual display windows at ordinary walking height.
+	# The opaque core, original glass panels, entry and sidewalks remain.
+	var detail:=Node3D.new();detail.name="WindowAndDoorTrim";parent.add_child(detail)
+	var frame:=_surface(Color("#4d524c"))
+	var handle:=_surface(Color("#a7a28c"))
+	var door_glass:=_surface(Color("#3d5355"))
+	var opening:float=item.width*.34
+	_begin_building_batch()
+	for side in [-1.0,1.0]:
+		var x:float=side*item.width*.29
+		for offset in [-.5,-.167,.167,.5]:
+			_box_batched(detail,Vector3(x+opening*offset,1.63,front+.154),Vector3(.085,1.86,.075),frame,false,false)
+		for y in [.70,2.03,2.56]:
+			_box_batched(detail,Vector3(x,y,front+.154),Vector3(opening+.085,.085,.075),frame,false,false)
+		_box_batched(detail,Vector3(x,.68,front+.20),Vector3(opening+.12,.06,.22),handle,false,false)
+	# Glass is an opaque original-style inset, never an interior view.
+	_box_batched(detail,Vector3(0,1.78,front+.225),Vector3(.86,1.22,.04),door_glass,false,false)
+	for x in [-.46,.46]:
+		_box_batched(detail,Vector3(x,1.78,front+.255),Vector3(.065,1.29,.055),frame,false,false)
+	for y in [1.13,2.43]:
+		_box_batched(detail,Vector3(0,y,front+.255),Vector3(.97,.065,.055),frame,false,false)
+	_box_batched(detail,Vector3(.42,1.05,front+.27),Vector3(.085,.19,.09),handle,false,false)
+	_flush_building_batch(detail)
+
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
