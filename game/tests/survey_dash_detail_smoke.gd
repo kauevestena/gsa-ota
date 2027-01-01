@@ -5,6 +5,8 @@ extends "res://tests/survey_door_art_smoke.gd"
 var _stock_mesh: ArrayMesh
 var _body: MeshInstance3D
 var _detail: ArrayMesh
+var _stock_index_bytes: PackedByteArray
+var _original_index_bytes: PackedByteArray
 
 
 func _verify_skin(index: int) -> bool:
@@ -54,6 +56,24 @@ func _verify_skin(index: int) -> bool:
 	_stock_mesh = ArrayMesh.new()
 	_stock_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_stock_mesh.shadow_mesh = _detail.shadow_mesh
+	if not _output.is_empty():
+		# Patch only the diagnostic mesh's raw GPU index buffer instead
+		# of repacking its vertex/normal/color/tangent attributes.
+		var surface := RenderingServer.mesh_get_surface(_detail.get_rid(), 0)
+		_original_index_bytes = surface.get("index_data", PackedByteArray())
+		var stride := _original_index_bytes.size() / old_indices.size()
+		if (stride != 2 and stride != 4) or _original_index_bytes.size() != old_indices.size() * stride:
+			return _fail("Could not verify dash index-buffer layout")
+		_stock_index_bytes = _original_index_bytes.duplicate()
+		for i in stock.size():
+			if stride == 2:
+				if _original_index_bytes.decode_u16(i * stride) != old_indices[i]:
+					return _fail("Original packed dash indices mismatch")
+				_stock_index_bytes.encode_u16(i * stride, stock[i])
+			else:
+				if _original_index_bytes.decode_u32(i * stride) != old_indices[i]:
+					return _fail("Original packed dash indices mismatch")
+				_stock_index_bytes.encode_u32(i * stride, stock[i])
 	print("GSA_OTA_SURVEY_DASH_DETAIL_SCOPE_PASS %d" % index)
 	return true
 
@@ -93,7 +113,8 @@ func _board(index: int) -> bool:
 		var before: Image
 		paused = true
 		for phase in ["before", "after", "restored"]:
-			_body.mesh = _detail if phase == "after" else _stock_mesh
+			var packed := _original_index_bytes if phase == "after" else _stock_index_bytes
+			RenderingServer.mesh_surface_update_index_region(_detail.get_rid(), 0, 0, packed)
 			await RenderingServer.frame_post_draw
 			await RenderingServer.frame_post_draw
 			var shot := root.get_texture().get_image()
@@ -117,6 +138,10 @@ func _board(index: int) -> bool:
 					return _fail("Dashboard instrumentation is not visible in the inspection")
 				print("Dashboard inspection changed %d pixels within %s" % [changed, bounds])
 				print("GSA_OTA_SURVEY_DASH_DETAIL_NATIVE_PASS")
+		# Restore exactly the original packed geometry before returning
+		# to the normal camera; A/B/A must already have matched stock.
+		RenderingServer.mesh_surface_update_index_region(_detail.get_rid(), 0, 0, _original_index_bytes)
+		await RenderingServer.frame_post_draw
 		paused = false
 	_body.mesh = _detail
 	current_scene.get_node("Camera").make_current()
