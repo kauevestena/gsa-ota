@@ -26,6 +26,24 @@ var _turn_side := 0.0
 var _turn_clock := 0.0
 var _turn_lit := 0.0
 
+# Opt-in ordinary city preview traffic. Depot retains the existing
+# route speed and collision behaviour until independently validated.
+var city_walker:CharacterBody3D
+var city_survey_car:CharacterBody3D
+var city_route_peers:Array[Node3D]=[]
+var _city_speed:=SPEED
+var _city_waiting_for_player:=false
+
+static func player_lane_cap(displacement:Vector3,tangent:Vector3,desired:float)->Vector2:
+	var forward:=Vector2(tangent.x,tangent.z).normalized()
+	var relative:=Vector2(displacement.x,displacement.z)
+	var ahead:=relative.dot(forward)
+	var lateral:=relative.dot(Vector2(-forward.y,forward.x))
+	if ahead>0.0 and ahead<=22.0 and absf(lateral)<=Vector2(1.7,0).x:
+		return Vector2(minf(desired,sqrt(10.0*maxf(0.0,ahead-3.5))),1.0 if ahead<=4.0 else 0.0)
+	return Vector2(desired,0.0)
+
+
 
 func _ready() -> void:
 	super._ready()
@@ -52,17 +70,34 @@ func _build_visual() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var next := fposmod(_distance + SPEED * delta, _route_length)
+	var speed:=SPEED
+	var intended_yield:=false
+	var tangent := (_sample(_distance + 1.5) - position).normalized()
+	if is_instance_valid(city_walker) and is_instance_valid(city_survey_car):
+		var target:Node3D=city_survey_car if city_survey_car.occupied else city_walker
+		var cap:=player_lane_cap(target.global_position-global_position,tangent,SPEED)
+		# Same-loop cars are ordered by actual baked path distance, so a
+		# follower reacts to queued traffic even around a nearby corner.
+		for peer in city_route_peers:
+			if peer==self or not is_instance_valid(peer):continue
+			var gap:=fposmod(float(peer._distance)-_distance,_route_length)
+			if gap>0.0 and gap<22.0:cap.x=minf(cap.x,sqrt(10.0*maxf(0.0,gap-5.5)))
+		_city_waiting_for_player=cap.y>0.0
+		intended_yield=cap.x<SPEED
+		_city_speed=move_toward(_city_speed,cap.x,(3.0 if cap.x>_city_speed else 6.5)*delta)
+		speed=_city_speed
+	var next := fposmod(_distance + speed * delta, _route_length)
 	var point := _sample(next)
 	_sample_corner_signal(delta,point)
-	var tangent := (_sample(_distance + 1.5) - position).normalized()
 	var blocked := test_move(global_transform, point - position + tangent)
-	_set_chassis_pitch(0.0 if blocked else SPEED, delta)
-	var lamp := move_toward(_brake_level, 1.0 if blocked else 0.0, (12.5 if blocked else 8.0) * delta)
+	_set_chassis_pitch(0.0 if blocked else speed, delta)
+	var braking:=blocked or intended_yield
+	var lamp := move_toward(_brake_level, 1.0 if braking else 0.0, (12.5 if braking else 8.0) * delta)
 	if not is_equal_approx(lamp, _brake_level):
 		_brake_level = lamp
 		_shell.set_instance_shader_parameter(&"brake_level", lamp)
 	if blocked:
+		if is_instance_valid(city_walker):_city_speed=0.0
 		_set_chassis_lean(0.0, delta)
 		_set_front_steer(0.0, delta)
 		return
