@@ -183,6 +183,7 @@ func _ready() -> void:
 		_build_market_population()
 		_build_market_midblock_population()
 	_build_city_streetlamps()
+	if expand_market_east:_build_market_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
 	if preview_street_infill:
@@ -637,6 +638,57 @@ func _build_city_streetlamps()->void:
 	_road_batch("CityLampPoles",pole_mesh,pole_material,poles)
 	_road_batch("CityLampArms",arm_mesh,pole_material,arms)
 	_road_batch("CityLampHeads",head_mesh,bulb_material,heads)
+
+# Use the existing city lamp silhouette on physical Market sidewalk edges,
+# away from intersections and the reserved original Market Hall cell.
+# These are provisional visual streetscape fixtures, not survey controls.
+func _build_market_streetlamps()->void:
+	var holder:=Node3D.new();holder.name="MarketStreetlamps";add_child(holder)
+	var poles:Array[Transform3D]=[]
+	var arms:Array[Transform3D]=[]
+	var heads:Array[Transform3D]=[]
+	var pole_material:=_surface(Color("#474846"))
+	var bulb_material:=_surface(Color("#c7bd98"))
+	var pole_mesh:=CylinderMesh.new();pole_mesh.top_radius=.065;pole_mesh.bottom_radius=.09
+	pole_mesh.height=5.2;pole_mesh.radial_segments=8;pole_mesh.rings=0
+	var arm_mesh:=BoxMesh.new();arm_mesh.size=Vector3(1.10,.10,.10)
+	var head_mesh:=BoxMesh.new();head_mesh.size=Vector3(.34,.10,.22)
+	var canonical:Dictionary={}
+	for row in Layout.road_strips():canonical[row.id]=row.bounds
+	for road in _market_roads:
+		var box:Array=road.bounds
+		var along:int=0 if road.axis=="east" else 1
+		var cross:int=1-along
+		var source:Array=canonical[road.id]
+		var center:float=(source[cross]+source[cross+2])*.5
+		# Every 80 m, staggered along each original road. Never place a
+		# pole on an intersection or on a clipped-away sidewalk.
+		var start:=ceilf((box[along]+20.0)/80.0)*80.0
+		for at in range(ceili((box[along+2]-20.0-start)/80.0)):
+			var longitudinal:=start+float(at)*80.0
+			for side in [-1.0,1.0]:
+				var lateral:float=center+float(side)*7.05
+				var e:float=longitudinal if along==0 else lateral
+				var n:float=lateral if along==0 else longitudinal
+				if e<499000.25 or e>499999.75 or n<7400000.25 or n>7400499.75:continue
+				if Layout.sector_at(e,n)==Vector2i(-8,3):continue
+				var margin:Array=[e-.10,n-.10,e+.10,n+.10]
+				if _roads.any(func(r):return r.id!=road.id and Layout.overlaps(margin,r.bounds,7.5)):continue
+				var point:=Layout.to_local(e,n,99.79)
+				var inward:=Vector3(0,0,side) if along==0 else Vector3(-side,0,0)
+				var basis:=Basis(Vector3.UP,-PI*.5) if along==0 else Basis.IDENTITY
+				poles.append(Transform3D(Basis.IDENTITY,point+Vector3.UP*2.6))
+				arms.append(Transform3D(basis,point+inward*.50+Vector3.UP*5.15))
+				heads.append(Transform3D(basis,point+inward*.98+Vector3.UP*5.06))
+				var body:=StaticBody3D.new();body.name="MarketLamp_%03d"%holder.get_child_count()
+				body.position=point+Vector3.UP*2.6
+				var collider:=CollisionShape3D.new()
+				var shape:=CylinderShape3D.new();shape.radius=.09;shape.height=5.2
+				collider.shape=shape;body.add_child(collider);holder.add_child(body)
+	_road_batch("MarketLampPoles",pole_mesh,pole_material,poles)
+	_road_batch("MarketLampArms",arm_mesh,pole_material,arms)
+	_road_batch("MarketLampHeads",head_mesh,bulb_material,heads)
+
 
 # Provisional seats in the 1.5 m building-side frontage strip, not
 # in the 3.5 m clear sidewalk or the canonical paved road. No survey
