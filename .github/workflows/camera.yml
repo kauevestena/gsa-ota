@@ -6862,7 +6862,7 @@ jobs:
           grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' evidence/waterfront-west-native.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/waterfront-west-native.log
           for angle in drive edge return; do test -s "$GSA_OTA_CITY_CAPTURE/waterfront-west-$angle.png"; done
-          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke; do
+          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke city_port_approach_inventory_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
           done
@@ -6879,7 +6879,7 @@ jobs:
           grep -Fq GSA_OTA_CITY_SCALE_RENDER_PASS evidence/city-district-furniture-scale.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-district-furniture-scale.log
           for image in gameplay human-and-car street-eye-level overhead frontage sidewalk lamp-avenue bench; do test -s "$GSA_OTA_SCALE_CAPTURE/$image.png"; done
-          for test in city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke city_waterfront_pier_title_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_connected_smoke; do
+          for test in city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke city_waterfront_pier_title_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_connected_smoke city_port_approach_smoke; do
             timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
               --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
@@ -6899,6 +6899,13 @@ jobs:
             if (NF != 4 || $2 !~ /^[0-9]+\.[0-9]+$/ || $3 !~ /^[0-9]+\.[0-9]+$/ || $4 !~ /^[0-9]+\.[0-9]+$/ ||
                 $2 < 2145.8 || $2 > 2146.2 || $3 < 1869.9 || $3 > 1870.1 || $4 < 6.17 || $4 > 6.19) bad=1
           } END {exit (count != 1 || bad)}' evidence/city_waterfront_pier_connected_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_FURNITURE_PASS 64 16' evidence/city_port_approach_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_POPULATION_PASS 12 14' evidence/city_port_approach_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_INVENTORY_WITNESS 21 303 176 4180 429 80994 cf64ffe553774e083f84ad140ae4fb144d3a08ff43fc566e5b66e74b9e610bda' evidence/city_port_approach_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_CROSS_STREET_CLEARANCE_PASS 240 108' evidence/city_port_approach_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_LAYOUT_WITNESS 303 176 21' evidence/city_port_approach_smoke.log
+          awk '$1 == "GSA_OTA_PORT_APPROACH_TRAVERSAL_PASS" { count++; if (NF != 2 || $2 !~ /^[0-9]+\.[0-9]+$/ || $2 < 4002.8 || $2 > 4003.8) bad=1 } END {exit (count != 1 || bad)}' evidence/city_port_approach_smoke.log
+          for shot in port-approach-drive port-approach-arrival port-approach-walk port-cross-street-clearance; do test -s "$GSA_OTA_CITY_CAPTURE/$shot.png"; done
           for shot in waterfront-east-approach waterfront-east-grid waterfront-east-return waterfront-bridge-summit waterfront-near-portal-east waterfront-pier-drive waterfront-pier-overview waterfront-pier-connected-drive waterfront-pier-connected-overview; do
             test -s "$GSA_OTA_CITY_CAPTURE/$shot.png"
           done

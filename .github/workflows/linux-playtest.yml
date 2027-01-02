@@ -586,17 +586,22 @@ jobs:
           test = Path("game/tests")
           base = (test / "old_center_preview_smoke.gd").read_text()
           assert base.count("func _run()->void:") == 1
-          for name in ("city_waterfront_east_smoke", "city_waterfront_bridge_drive_smoke", "city_waterfront_seam_smoke", "city_waterfront_pier_title_smoke", "city_waterfront_pier_drive_smoke", "city_waterfront_pier_connected_smoke"):
+          for name in ("city_waterfront_east_smoke", "city_waterfront_bridge_drive_smoke", "city_waterfront_seam_smoke", "city_waterfront_pier_title_smoke", "city_waterfront_pier_drive_smoke", "city_waterfront_pier_connected_smoke", "city_port_approach_smoke"):
               child = (test / (name + ".gd")).read_text()
               assert child.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
               (Path(sys.argv[1]) / (name + ".gd")).write_text(base.split("func _run()->void:")[0] + child.split("\n", 1)[1])
+          furniture = (test / "city_district_furniture_smoke.gd").read_text()
+          assert furniture.count("func _run()->void:") == 1
+          port_inventory = (test / "city_port_approach_inventory_smoke.gd").read_text()
+          assert port_inventory.startswith('extends "res://tests/city_district_furniture_smoke.gd"\n')
+          (Path(sys.argv[1]) / "city_port_approach_inventory_smoke.gd").write_text(furniture.split("func _run()->void:")[0] + port_inventory.split("\n", 1)[1])
           PYTHON
           for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
           done
-          for test in city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke city_waterfront_pier_title_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_connected_smoke; do
+          for test in city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke city_waterfront_pier_title_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_connected_smoke city_port_approach_smoke city_port_approach_inventory_smoke; do
             timeout 180s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$runtime/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
@@ -621,6 +626,12 @@ jobs:
             if (NF != 4 || $2 !~ /^[0-9]+\.[0-9]+$/ || $3 !~ /^[0-9]+\.[0-9]+$/ || $4 !~ /^[0-9]+\.[0-9]+$/ ||
                 $2 < 2145.8 || $2 > 2146.2 || $3 < 1869.9 || $3 > 1870.1 || $4 < 6.17 || $4 > 6.19) bad=1
           } END {exit (count != 1 || bad)}' "$RUNNER_TEMP/ota-playtest/city_waterfront_pier_connected_smoke-package.log"
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_FURNITURE_PASS 64 16' "$RUNNER_TEMP/ota-playtest/city_port_approach_inventory_smoke-package.log"
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_POPULATION_PASS 12 14' "$RUNNER_TEMP/ota-playtest/city_port_approach_inventory_smoke-package.log"
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_INVENTORY_WITNESS 21 303 176 4180 429 80994 cf64ffe553774e083f84ad140ae4fb144d3a08ff43fc566e5b66e74b9e610bda' "$RUNNER_TEMP/ota-playtest/city_port_approach_inventory_smoke-package.log"
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_CROSS_STREET_CLEARANCE_PASS 240 108' "$RUNNER_TEMP/ota-playtest/city_port_approach_smoke-package.log"
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_LAYOUT_WITNESS 303 176 21' "$RUNNER_TEMP/ota-playtest/city_port_approach_smoke-package.log"
+          awk '$1 == "GSA_OTA_PORT_APPROACH_TRAVERSAL_PASS" { count++; if (NF != 2 || $2 !~ /^[0-9]+\.[0-9]+$/ || $2 < 4002.8 || $2 > 4003.8) bad=1 } END {exit (count != 1 || bad)}' "$RUNNER_TEMP/ota-playtest/city_port_approach_smoke-package.log"
       - name: Verify dense city traversal and City Hall through-route in Linux package
         shell: bash
         run: |
