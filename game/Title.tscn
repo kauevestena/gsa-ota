@@ -127,7 +127,23 @@ offset_top = 186.0
 offset_right = -18.0
 offset_bottom = 219.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../WaterfrontPierPreview")
 focus_previous = NodePath("../WaterfrontPreview")
 text = "Explore São Datum · East Bridge"
 tooltip_text = "Connected Waterfront grid and source bridge preview. No campaign credit."
+
+
+[node name="WaterfrontPierPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 228.0
+offset_right = -18.0
+offset_bottom = 261.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../WaterfrontEastPreview")
+text = "Explore São Datum · Pier"
+tooltip_text = "Connected source bridge and pier; provisional shoreline. No campaign credit."
