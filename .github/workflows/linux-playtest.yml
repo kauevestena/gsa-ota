@@ -595,11 +595,6 @@ jobs:
           port_inventory = (test / "city_port_approach_inventory_smoke.gd").read_text()
           assert port_inventory.startswith('extends "res://tests/city_district_furniture_smoke.gd"\n')
           (Path(sys.argv[1]) / "city_port_approach_inventory_smoke.gd").write_text(furniture.split("func _run()->void:")[0] + port_inventory.split("\n", 1)[1])
-          market = (test / "city_market_east_smoke.gd").read_text()
-          assert market.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
-          density = (test / "city_market_density_walk_smoke.gd").read_text()
-          assert density.startswith('extends "res://tests/city_market_east_smoke.gd"\n')
-          (Path(sys.argv[1]) / "city_market_density_walk_smoke.gd").write_text(base.split("func _run()->void:")[0] + market.split("func _run()->void:")[0].split("\n",1)[1] + density.split("\n",1)[1])
           middle = (test / "city_waterfront_pier_connected_smoke.gd").read_text()
           assert middle.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
           child = (test / "city_connected_east_smoke.gd").read_text()
@@ -684,6 +679,11 @@ jobs:
           child = (test / "city_lively_east_traversal_smoke.gd").read_text()
           assert child.startswith('extends "res://tests/city_waterfront_pier_connected_smoke.gd"\n')
           (Path(sys.argv[1]) / "city_lively_east_traversal_smoke.gd").write_text(base.split("func _run()->void:")[0] + middle.split("func _run()->void:")[0].split("\n", 1)[1] + child.split("\n", 1)[1])
+          market = (test / "city_market_east_smoke.gd").read_text()
+          assert market.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
+          density = (test / "city_market_density_walk_smoke.gd").read_text()
+          assert density.startswith('extends "res://tests/city_market_east_smoke.gd"\n')
+          (Path(sys.argv[1]) / "city_market_density_walk_smoke.gd").write_text(base.split("func _run()->void:")[0] + market.split("func _run()->void:")[0].split("\n",1)[1] + density.split("\n",1)[1])
           PYTHON
           for test in city_market_east_inventory_smoke city_market_visit_smoke city_infill_inventory_exact_smoke city_street_infill_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
