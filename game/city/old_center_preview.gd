@@ -570,6 +570,7 @@ func _add_corner_shop(block:Node3D,item:Dictionary)->void:
 			for i in arrays[Mesh.ARRAY_VERTEX].size():colors.append(mat.albedo_color)
 			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(offset+index)
 		geometry.free()
+	_append_shop_lettering(style,vertices,normals,uvs,colors,indices)
 	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX]=vertices
 	arrays[Mesh.ARRAY_NORMAL]=normals
@@ -588,6 +589,47 @@ func _add_corner_shop(block:Node3D,item:Dictionary)->void:
 	shop.add_child(detail)
 	_corner_shop_meshes[style]=[{"mesh":merged,"material":_corner_shop_color_material}]
 
+
+
+# Original, generic Portuguese storefront labels. The deliberately
+# coarse 5x7 lettering is clipped to the two decorative fascia faces.
+# It shares the shop's one mesh/material, with no label node, collider,
+# survey target, dynamic text rasterization or additional draw call.
+const SHOP_LETTERS := {
+	"A":[14,17,17,31,17,17,17], "C":[14,17,16,16,16,17,14],
+	"D":[30,17,17,17,17,17,30], "E":[31,16,16,30,16,16,31],
+	"É":[2,4,31,16,30,16,31], "F":[31,16,16,30,16,16,16],
+	"I":[31,4,4,4,4,4,31], "M":[17,27,21,21,17,17,17],
+	"N":[17,25,21,19,17,17,17], "O":[14,17,17,17,17,17,14],
+	"P":[30,17,17,30,16,16,16], "R":[30,17,17,30,20,18,17],
+	"S":[15,16,16,14,1,1,30], "T":[31,4,4,4,4,4,4],
+	"U":[17,17,17,17,17,17,14], "Ç":[14,17,16,16,17,14,4],
+}
+const SHOP_WORDS := [["CAFÉ","PADARIA"],["MERCADO","FRUTAS"],["OFICINA","PEÇAS"]]
+
+func _append_shop_lettering(style:int,vertices:PackedVector3Array,normals:PackedVector3Array,
+		uvs:PackedVector2Array,colors:PackedColorArray,indices:PackedInt32Array)->void:
+	var pixel:=.048
+	var ink:=Color("#eadfbc")
+	for side in 2:
+		var word:String=SHOP_WORDS[style][side]
+		var start_x:=(-4.0 if side==0 else 4.0)-float(word.length()*6-1)*pixel*.5
+		for i in word.length():
+			var rows:Array=SHOP_LETTERS[word[i]]
+			for row in 7:
+				var column:=0
+				while column<5:
+					if (int(rows[row]) & (1 << (4-column)))==0:column+=1;continue
+					var first:=column
+					column+=1
+					while column<5 and (int(rows[row]) & (1 << (4-column)))!=0:column+=1
+					var x:=start_x+float(i*6+first)*pixel
+					var right:=start_x+float(i*6+column)*pixel
+					var y:=2.78+3.5*pixel-float(row+1)*pixel
+					var offset:=vertices.size()
+					for p in [Vector3(x,y,.152),Vector3(right,y,.152),Vector3(right,y+pixel,.152),Vector3(x,y+pixel,.152)]:
+						vertices.append(p);normals.append(Vector3.BACK);uvs.append(Vector2(p.x,p.y));colors.append(ink)
+					for index in [0,2,1,0,3,2]:indices.append(offset+index)
 
 
 func _load_sector(cell:Vector2i)->void:

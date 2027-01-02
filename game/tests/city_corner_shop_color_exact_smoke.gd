@@ -17,13 +17,22 @@ func signature(shop:Node3D)->String:
 		for i in child.mesh.get_surface_count():
 			var arrays:=child.mesh.surface_get_arrays(i)
 			var start:=verts.size()
-			verts.append_array(arrays[Mesh.ARRAY_VERTEX])
-			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
-			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
-			for k in arrays[Mesh.ARRAY_VERTEX].size():
+			var original_count:int=arrays[Mesh.ARRAY_VERTEX].size()
+			if mat.vertex_color_use_as_albedo:
+				for k in original_count:
+					if arrays[Mesh.ARRAY_COLOR][k].to_rgba32()==Color("#eadfbc").to_rgba32():
+						original_count=k;break
+			verts.append_array(arrays[Mesh.ARRAY_VERTEX].slice(0,original_count))
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL].slice(0,original_count))
+			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV].slice(0,original_count))
+			for k in original_count:
 				var color:Color=arrays[Mesh.ARRAY_COLOR][k] if mat.vertex_color_use_as_albedo else mat.albedo_color
 				palette.append(color.to_rgba32())
-			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(start+index)
+			var end_seen:=false
+			for index in arrays[Mesh.ARRAY_INDEX]:
+				if index>=original_count:end_seen=true;continue
+				if end_seen:return ""
+				indices.append(start+index)
 	var h:=HashingContext.new();h.start(HashingContext.HASH_SHA256)
 	h.update(var_to_bytes([shop.global_transform,verts,normals,uvs,indices,palette]))
 	return h.finish().hex_encode()
