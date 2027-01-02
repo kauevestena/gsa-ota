@@ -9,9 +9,9 @@ func _run()->void:
 	# This witness uses the ordinary title and car spawn, then the
 	# connected street grid and the same provisional bridge approach.
 	change_scene_to_file(Title);await scene_changed
-	for i in 10:await tap(KEY_TAB)
-	if root.gui_get_focus_owner()==null or root.gui_get_focus_owner().name!="ConnectedEastPreview":
-		fail("Keyboard did not reach connected city menu");return
+	for i in 11:await tap(KEY_TAB)
+	if root.gui_get_focus_owner()==null or root.gui_get_focus_owner().name!="QuietEastPreview":
+		fail("Keyboard did not reach quiet connected city menu");return
 	await tap(KEY_ENTER)
 	if current_scene==null or current_scene.scene_file_path!="res://city/connected_east_preview.tscn":await scene_changed
 	var city:=current_scene
