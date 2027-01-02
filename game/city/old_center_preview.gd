@@ -11,8 +11,10 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 const MARKET_EAST_BOUNDS := [499000.0,7400000.0,500000.0,7400500.0]
 @export var expand_market_east:=false
 @export var expand_market_north:=false
+@export var expand_market_full:=false
+func _market_west()->float:return 498000.0 if expand_market_full else 499000.0
 func _market_extent()->float:return 1000.0 if expand_market_north else 500.0
-func _market_bounds()->Array:return [499000.0,7400000.0,500000.0,7400000.0+_market_extent()]
+func _market_bounds()->Array:return [_market_west(),7400000.0,500000.0,7400000.0+_market_extent()]
 @export var expand_waterfront := false
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
@@ -186,6 +188,7 @@ func _ready() -> void:
 		_build_market_population()
 		_build_market_midblock_population()
 	if expand_market_north:_build_market_north_population()
+	if expand_market_full:_build_market_full_population()
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
@@ -234,6 +237,7 @@ func _physics_process(delta:float)->void:
 	if expand_connected_east:text="Old Center + Waterfront + Port · Drive %.0f m · No campaign credit"%_meters
 	if expand_market_east:text="Eastern City + Market Quarter · Drive %.0f m · No campaign credit"%_meters
 	if expand_market_north:text="Eastern City + North Market · Drive %.0f m · No campaign credit"%_meters
+	if expand_market_full:text="Eastern City + Full Market · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 	var hint:Label=$HUD.get_node_or_null("OrbitHint")
 	if hint!=null:hint.visible=not _car.occupied
@@ -1449,14 +1453,16 @@ func _build_market_east()->void:
 	# Preserve the actual south access strip outside the nominal mapped
 	# city, and the source west ground top of 99.72 m.
 	var extent:=_market_extent()
-	var ground:=_uv_box(self,Layout.to_local(499497,7400000+(extent-24)*.5,99.62),Vector3(994,.2,extent+24),_concrete,false,33)
+	var west:=_market_west()
+	var width:=500000.0-west
+	var ground:=_uv_box(self,Layout.to_local(west+(width-6)*.5,7400000+(extent-24)*.5,99.62),Vector3(width-6,.2,extent+24),_concrete,false,33)
 	ground.name="MarketGround";ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The original west ground is 8 cm above the current east plane.
 	# This preview connects the two by a 6 m, 1.33% seam approach.
 	# Build a continuous surface collider with no exposed vertical lip.
 	var seam:=SurfaceTool.new();seam.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var faces:=PackedVector3Array()
-	for pair in [[-1000.0,.08,-6.0,.08],[-6.0,.08,0.0,0.0],[0.0,0.0,6.0,-.08]]:
+	for pair in [[-width,.08,-6.0,.08],[-6.0,.08,0.0,0.0],[0.0,0.0,6.0,-.08]]:
 		var v:Array=[Vector3(pair[0],pair[1],24),Vector3(pair[2],pair[3],24),
 			Vector3(pair[2],pair[3],-extent),Vector3(pair[0],pair[1],-extent)]
 		var normal:=Vector3(-(pair[3]-pair[1])/(pair[2]-pair[0]),1,0).normalized()
@@ -1469,7 +1475,7 @@ func _build_market_east()->void:
 	var body:=StaticBody3D.new();body.name="MarketContinuousGround";add_child(body)
 	var coll:=CollisionShape3D.new();var shape:=ConcavePolygonShape3D.new()
 	shape.set_faces(faces);shape.backface_collision=true;coll.shape=shape;body.add_child(coll)
-	for row in Layout.clipped_roads([499000.0,7399976.0,500000.0,7400000.0+extent]):
+	for row in Layout.clipped_roads([west,7399976.0,500000.0,7400000.0+extent]):
 		if not String(row.id).begins_with("west_"):continue
 		_market_roads.append(row)
 		_roads.append(row)
@@ -1494,7 +1500,7 @@ func _build_market_east()->void:
 			else:
 				var edge:float=b[0] if side<0 else b[2]
 				walk[0]=edge-3.5 if side<0 else edge;walk[2]=edge if side<0 else edge+3.5
-			if walk[0]>=499000 and walk[2]<=500000 and walk[1]>=7399976 and walk[3]<=7400000.0+extent:
+			if walk[0]>=west and walk[2]<=500000 and walk[1]>=7399976 and walk[3]<=7400000.0+extent:
 				var axis:int=0 if row.axis=="east" else 1
 				var spans:Array=[[walk[axis],walk[axis+2]]]
 				for cross in _market_roads:
@@ -1644,6 +1650,44 @@ func _build_market_north_population()->void:
 		holder.add_child(actor)
 
 
+
+# Small independent ordinary circuits at the eastern approach and western
+# extension, spread over the original grid rather than concentrated at the hall.
+func _build_market_full_population()->void:
+	var circuits:Array=[[-280.0,116.0],[-1240.0,116.0],[-1720.0,116.0],[-1480.0,596.0],[-1000.0,596.0]]
+	var holder:=Node3D.new();holder.name="MarketFullResidents";add_child(holder)
+	for index in circuits.size():
+		var e:float=circuits[index][0];var n:float=circuits[index][1]
+		var route:=Curve3D.new()
+		for row in [[Vector3(e+1.625,0,-n-4),Vector3.FORWARD],[Vector3(e+1.625,0,-n-230),Vector3.FORWARD],
+			[Vector3(e+10,0,-n-238.375),Vector3.RIGHT],[Vector3(e+230,0,-n-238.375),Vector3.RIGHT],
+			[Vector3(e+238.375,0,-n-230),Vector3.BACK],[Vector3(e+238.375,0,-n-10),Vector3.BACK],
+			[Vector3(e+230,0,-n-1.625),Vector3.LEFT],[Vector3(e+10,0,-n-1.625),Vector3.LEFT],
+			[Vector3(e+1.625,0,-n-4),Vector3.FORWARD]]:
+			_traffic_corner(route,row[0],row[1])
+		var peers:Array[Node3D]=[]
+		for i in 4:
+			var car:=AmbientCar.new();car.name="MarketFullTraffic_%02d_%02d"%[index,i]
+			car.route=route;car.start_fraction=.045+float(i)*.25
+			car.body_paint=["#7a8578","#a17962","#5e7784","#968879"][(i+index)%4]
+			car.body_style=(i%4) as AmbientCar.VehicleArt.Style
+			car.show_survey_mount=false;car.city_ground_offset=.08
+			car.city_walker=_walker;car.city_survey_car=_car;car.city_route_peers=peers
+			peers.append(car);add_child(car)
+		for i in 8:
+			var actor:=Pedestrian.new();actor.name="MarketFullResident_%02d_%02d"%[index,i]
+			var north:float=n if i<4 else n+240.0
+			var side:float=-8.5 if i%2==0 else 8.5
+			var start:float=e+28.0+float(int(i%4/2))*112.0
+			actor.start=Vector3(start,.152,-north-side);actor.finish=Vector3(start+65.0,.152,-north-side)
+			actor.phase=float((i+index)%5)*.17;actor.pace=1.13+float(i%4)*.09
+			actor.jacket=Color(["#9e735f","#4f6974","#81715a","#6e7b69","#a38d72"][(i+index)%5])
+			actor.trousers=Color(["#4d555a","#797061","#55524e"][i%3])
+			actor.skin=Color(["#ac7d5d","#805342","#c0987d","#986b50"][i%4])
+			actor.variant=(i+index)%5;actor.attention_target=_walker;actor.city_pose_camera=$Camera
+			holder.add_child(actor)
+
+
 # Fill the previously quiet midblock between the old Market loop and
 # the next original vertical street. The two circuits share a junction
 # but have opposite travel lanes on their common vertical avenue.
@@ -1687,8 +1731,22 @@ func _plan_market_east()->void:
 	# preview margin for a usable sidewalk. Reserve the entire canonical
 	# Market sector (-8,3), not simply the hall footprint.
 	var colors:Array[String]=["#ae9878","#8b7867","#a58c73","#87918a","#9b7b69"]
+	_plan_market_base(colors,-10,0)
+	_plan_market_frontages(colors,0,5)
+	if expand_market_north:_plan_market_frontages(colors,5,10)
+	_plan_market_rows(0,5)
+	if expand_market_north:_plan_market_rows(5,10)
+	if expand_market_full:
+		_plan_market_base(colors,-20,-10)
+		_plan_market_frontages(colors,0,5,-20,-10)
+		_plan_market_frontages(colors,5,10,-20,-10)
+		_plan_market_rows(0,5,-20,-10)
+		_plan_market_rows(5,10,-20,-10)
+
+
+func _plan_market_base(colors:Array[String],first_col:int,last_col:int)->void:
 	for y in range(int(_market_extent()/100.0)):
-		for x in range(-10,0):
+		for x in range(first_col,last_col):
 			var cell:=Vector2i(x,y)
 			if cell==Vector2i(-8,3):continue
 			var min_e:=500000.0+100*x;var min_n:=7400000.0+100*y
@@ -1704,17 +1762,13 @@ func _plan_market_east()->void:
 						"yaw":0.0 if slot<2 else PI,"color":colors[absi(x+y+slot)%colors.size()],"name":"MarketInfill_%d_%d_%d"%[x,y,slot]})
 					_market_lots+=1;_district_blocks+=1;break
 			if not lots.is_empty():_sector_specs[cell]=lots
-	_plan_market_frontages(colors,0,5)
-	if expand_market_north:_plan_market_frontages(colors,5,10)
-	_plan_market_rows(0,5)
-	if expand_market_north:_plan_market_rows(5,10)
 
 # Put smaller buildings at the street-facing edge in the broad western
 # blocks, without touching the existing lot inventory or landmark reserve.
-func _plan_market_frontages(colors:Array[String],first_row:int,last_row:int)->void:
+func _plan_market_frontages(colors:Array[String],first_row:int,last_row:int,first_col:int=-10,last_col:int=0)->void:
 	var lower:=7399976.0 if first_row==0 else 7400000.0+100.0*first_row
 	var upper:=7400000.0+100.0*last_row
-	for road in Layout.clipped_roads([499000.0,lower,500000.0,upper]):
+	for road in Layout.clipped_roads([500000.0+100.0*first_col,lower,500000.0+100.0*last_col,upper]):
 		if not String(road.id).begins_with("west_"):continue
 		var r:Array=road.bounds
 		var east:bool=road.axis=="east"
@@ -1729,7 +1783,7 @@ func _plan_market_frontages(colors:Array[String],first_row:int,last_row:int)->vo
 				var e:float=along if east else cross_center
 				var n:float=cross_center if east else along
 				var cell:=Vector2i(floori((e-500000)/100.0),floori((n-7400000)/100.0))
-				if cell.x< -10 or cell.x>=0 or cell.y<first_row or cell.y>=last_row or cell==Vector2i(-8,3):continue
+				if cell.x<first_col or cell.x>=last_col or cell.y<first_row or cell.y>=last_row or cell==Vector2i(-8,3):continue
 				var w:=14.0 if east else 12.0
 				var d:=12.0 if east else 14.0
 				var b:Array=[e-w*.5,n-d*.5,e+w*.5,n+d*.5]
@@ -1757,7 +1811,7 @@ func _plan_market_frontages(colors:Array[String],first_row:int,last_row:int)->vo
 # Continuous small street-facing properties in remaining legal gaps.
 # Preserve the entire Market Hall cell and every pre-existing building.
 # ENU interval arrays use double precision, not float32 Vector2.
-func _plan_market_rows(first_row:int,last_row:int)->void:
+func _plan_market_rows(first_row:int,last_row:int,first_col:int=-10,last_col:int=0)->void:
 	var occupied:Array[Array]=[]
 	for cell in _sector_specs:
 		for lot:Dictionary in _sector_specs[cell]:
@@ -1766,15 +1820,15 @@ func _plan_market_rows(first_row:int,last_row:int)->void:
 	var colors:Array[String]=["#b3a18b","#a98d78","#b9b5a0","#939e8f","#c4aa87","#959a9c"]
 	var lower:=7399976.0 if first_row==0 else 7400000.0+first_row*100.0
 	var upper:=7400000.0+last_row*100.0
-	for road in Layout.clipped_roads([499000.0,lower,500000.0,upper]):
+	for road in Layout.clipped_roads([500000.0+100.0*first_col,lower,500000.0+100.0*last_col,upper]):
 		if not String(road.id).begins_with("west_"):continue
 		var r:Array=road.bounds
 		var east:bool=road.axis=="east"
 		var axis:int=0 if east else 1;var cross:int=1-axis
-		var cross_origin:=499000.0 if cross==0 else 7400000.0
-		var cross_limit:=500000.0 if cross==0 else upper
-		var along_origin:=499000.0 if axis==0 else 7400000.0
-		var along_cells:=range(10) if axis==0 else range(first_row,last_row)
+		var cross_origin:=500000.0+100.0*first_col if cross==0 else 7400000.0
+		var cross_limit:=500000.0+100.0*last_col if cross==0 else upper
+		var along_origin:=500000.0+100.0*first_col if axis==0 else 7400000.0
+		var along_cells:=range(last_col-first_col) if axis==0 else range(first_row,last_row)
 		for side in [-1,1]:
 			var edge:float=r[cross] if side<0 else r[cross+2]
 			var c0:=0.0;var c1:=0.0;var ccell:=-1
@@ -1792,7 +1846,7 @@ func _plan_market_rows(first_row:int,last_row:int)->void:
 				ccell=k;break
 			if ccell<0 or (cross==1 and (ccell<first_row or ccell>=last_row)):continue
 			for acell in along_cells:
-				var cell:=Vector2i(acell-10,ccell) if east else Vector2i(ccell-10,acell)
+				var cell:=Vector2i(acell+first_col,ccell) if east else Vector2i(ccell+first_col,acell)
 				if cell==Vector2i(-8,3):continue
 				var lo:=maxf(r[axis]+4.0,along_origin+100.0*acell+2.0)
 				var hi:=minf(r[axis+2]-4.0,along_origin+100.0*(acell+1)-2.0)
@@ -1846,6 +1900,6 @@ func _build_preview_edges()->void:
 	if expand_market_east:
 		var extent:=_market_extent()
 		boundary[0]=[0.0,-(1500.0+extent)*.5,.6,1500.0-extent]
-		boundary.append_array([[-1000.,-(extent-24)*.5,.6,extent+24],[-500.,24.,1000.,.6],[-500.,-extent,1000.,.6],[0.,12.,.6,24.]])
+		boundary.append_array([[_market_west()-500000.,-(extent-24)*.5,.6,extent+24],[(_market_west()-500000.)*.5,24.,500000.-_market_west(),.6],[(_market_west()-500000.)*.5,-extent,500000.-_market_west(),.6],[0.,12.,.6,24.]])
 	for b in boundary:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"

@@ -1,0 +1,74 @@
+name: Review full original Market and distributed population
+on:
+  push:
+    branches: [dot/market-full-native-jan2]
+permissions:
+  contents: read
+jobs:
+  lively-city-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Verify native Market Quarter geometry, ordinary population and connected route
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
+          for test in city_market_full_inventory_smoke city_market_full_smoke city_market_north_inventory_smoke city_market_north_smoke city_market_east_inventory_smoke city_market_visit_smoke city_market_east_smoke; do
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
+            export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            timeout 480s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$d"
+          done
+          grep -Fxq 'GSA_OTA_FULL_MARKET_INVENTORY_PASS 2466 3644 1178 100 14' evidence/city_market_full_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_FULL_MARKET_GROUND_PASS 3' evidence/city_market_full_smoke.log
+          awk '$1 == "GSA_OTA_FULL_MARKET_ROUTE_PASS" {count++; if (NF!=5 || $2<4400 || $2>4700 || $3<40 || $4<18 || $5<36) bad=1} END {exit(count!=1 || bad)}' evidence/city_market_full_smoke.log
+          for shot in full-market-east-approach full-market-hall-corridor full-market-west-approach full-market-west-street; do test -s "evidence/$shot.png"; done
+          grep -Fxq 'GSA_OTA_NORTH_MARKET_PREVIOUS_INVENTORY_PASS 1919 2466' evidence/city_market_north_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_NORTH_MARKET_INVENTORY_PASS 547 50 10' evidence/city_market_north_smoke.log
+          grep -Fxq 'GSA_OTA_NORTH_MARKET_SEAM_PASS 5' evidence/city_market_north_smoke.log
+          awk '$1 == "GSA_OTA_NORTH_MARKET_ROUTE_PASS" {count++; if (NF!=5 || $2<3000 || $2>3200 || $3<10 || $4<7 || $5<10) bad=1} END {exit(count!=1 || bad)}' evidence/city_market_north_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 613 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_EAST_INVENTORY_EXACT_PASS 1306' evidence/city_market_east_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_TITLE_PASS' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_SAVE_SCOPE_PASS' evidence/city_market_east_smoke.log
+          grep -Eq '^GSA_OTA_MARKET_SHOPS_PASS ([1-9][0-9]+)$' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_ROW_PASS 369' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_ROAD_FRONTAGE_PASS 1921.4 6042.5' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_FRONTAGE_PASS 142 102' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_VISIT_PASS 6.75 240 1.25' evidence/city_market_visit_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_STREETSCAPE_PASS 12 3' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_HALL_WALK_PASS' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_MIDBLOCK_POPULATION_PASS 8 16' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_POPULATION_PASS 8 12' evidence/city_market_east_smoke.log
+          awk '$1 == "GSA_OTA_MARKET_CONNECTED_PASS" {count++; if (NF!=3 || $2<2200 || $2>2300 || $3<10) bad=1} END {exit(count!=1 || bad)}' evidence/city_market_east_smoke.log
+          for shot in north-market-arrival market-frontage-drive market-hall-arrival market-hall-walk market-east-return; do test -s "evidence/$shot.png"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: market-full-native
+          path: evidence
+          if-no-files-found: error
