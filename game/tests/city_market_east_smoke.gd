@@ -29,6 +29,33 @@ func drive_market(car:SurveyCar,target:Vector2,city:Node)->bool:
 	print("Market could not reach ",target," from ",car.position)
 	return false
 
+# Sum street-facing orthogonal lot projections at 5–13 m setback.
+# Report only the existing road sides inside the owned preview.
+func frontage_m(lots:Array,roads:Array)->float:
+	var total:=0.0
+	for road in roads:
+		var b:Array=road.bounds
+		var axis:int=0 if road.axis=="east" else 1;var cross:int=1-axis
+		for side in [-1,1]:
+			var edge:float=b[cross] if side<0 else b[cross+2]
+			var low:=edge-13.0 if side<0 else edge+4.99
+			var high:=edge-4.99 if side<0 else edge+13.0
+			if (cross==0 and (low<499000.0 or high>500000.0)) or (cross==1 and (low<7400000.0 or high>7400500.0)):continue
+			var segments:Array[Array]=[]
+			for lot in lots:
+				var box:Array=lot.bounds
+				var face:float=box[cross+2] if side<0 else box[cross]
+				if face<low or face>high:continue
+				var left:=maxf(b[axis],box[axis]);var right:=minf(b[axis+2],box[axis+2])
+				if left<right:segments.append([left,right])
+			segments.sort_custom(func(a:Array,z:Array):return a[0]<z[0])
+			var tail:float=b[axis]
+			for segment in segments:
+				var begin:=maxf(tail,segment[0])
+				if segment[1]>begin:total+=segment[1]-begin
+				tail=maxf(tail,segment[1])
+	return total
+
 func _run()->void:
 	var sandbox:=OS.get_environment("GSA_OTA_CITY_TEST_DATA")
 	if sandbox.is_empty() or sandbox!=OS.get_environment("XDG_DATA_HOME") or not FileAccess.file_exists(sandbox.path_join(".ota-city-test-marker")):
@@ -48,7 +75,7 @@ func _run()->void:
 	if hall==null or not hall.position.is_equal_approx(Layout.to_local(499272,7400329,100)):fail("Original Market anchor missing");return
 	if not hall.get_node("Hall").mesh.get_aabb().size.is_equal_approx(Vector3(32,6,16)) or not hall.get_node("Tower").mesh.get_aabb().size.is_equal_approx(Vector3(5.5,8,5.5)):fail("Source market dimensions changed");return
 	if city._sector_specs.has(Vector2i(-8,3)):fail("Original Market reserve filled");return
-	var count:=0;var cells:=0;var old:=0;var frontage:Array=[];var all_lots:Array=[]
+	var count:=0;var cells:=0;var old:=0;var frontage:Array=[];var rows:Array=[];var all_lots:Array=[]
 	for cell in city._sector_specs:
 		if cell.x>=0:continue
 		if cell.x< -10 or cell.y<0 or cell.y>=5:fail("Outside first Market rectangle");return
@@ -58,17 +85,26 @@ func _run()->void:
 			var b:Array=[pos[0]-lot.width*.5,pos[1]-lot.depth*.5,pos[0]+lot.width*.5,pos[1]+lot.depth*.5]
 			for road in city._market_roads:
 				if Layout.overlaps(b,road.bounds,4.0):fail("Market lot crosses source road clearance");return
-			var record:Dictionary={"name":lot.name,"bounds":b}
+			var record:Dictionary={"name":lot.name,"bounds":b,"cell":[cell.x,cell.y],"height":lot.height}
 			all_lots.append(record)
 			if String(lot.name).begins_with("MarketFrontage_"):frontage.append(record)
+			elif String(lot.name).begins_with("MarketRow_"):rows.append(record)
 			else:old+=1
 			count+=1
 	if count!=city._market_lots or cells<45 or count<140:fail("Insufficient Market buildings "+str([count,cells]));return
 	if old!=142 or frontage.size()!=city._market_frontage_lots or frontage.size()<50:fail("Market frontage density missing "+str([old,frontage.size()]));return
-	for row in frontage:
+	if rows.size()!=city._market_row_lots or rows.size()!=369:fail("Market row density missing "+str(rows.size()));return
+	for row in frontage+rows:
 		for other in all_lots:
 			if other.name!=row.name and Layout.overlaps(row.bounds,other.bounds,2.0):fail("Frontage overlaps "+str([row.name,other.name]));return
 	print("GSA_OTA_MARKET_FRONTAGE_PASS ",old," ",frontage.size())
+	print("GSA_OTA_MARKET_ROW_PASS ",rows.size())
+	var baseline:=all_lots.filter(func(row):return not String(row.name).begins_with("MarketRow_"))
+	var baseline_digest:=JSON.stringify(baseline).sha256_text()
+	if baseline_digest!="5185979721ff81f019993f3178759f0c528e79e1d53102445592a666ebc1c108":fail("Previous Market lot inventory changed "+baseline_digest);return
+	var before:=frontage_m(baseline,city._market_roads);var after:=frontage_m(all_lots,city._market_roads)
+	if absf(before-1921.4)>.1 or absf(after-6042.5)>.2:fail("Market frontage length changed "+str([before,after]));return
+	print("GSA_OTA_MARKET_ROAD_FRONTAGE_PASS ",snappedf(before,.1)," ",snappedf(after,.1))
 	print("GSA_OTA_MARKET_INVENTORY_PASS ",count," ",cells," ",city._market_roads.size())
 	var parking:=city.get_node_or_null("MarketCurbsideParking")
 	if parking==null or parking.get_child_count()!=3:fail("Missing Market curbside paint");return

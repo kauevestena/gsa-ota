@@ -970,14 +970,33 @@ func _add_aligned_shop(block:Node3D,item:Dictionary)->void:
 
 # Only selected provisional Market lots get a pedestrian-scale shop;
 # other lots retain their residential fronts. Same cached visual meshes.
+var _market_row_door:BoxMesh
+var _market_row_frame:BoxMesh
 func _add_market_shop(block:Node3D,item:Dictionary)->void:
 	var id:=int(String(item.name).get_slice("_",1))
-	if id%3==0:return
+	var row_house:=String(item.name).begins_with("MarketRow_")
 	var facing:Vector3=item.market_frontage_direction
 	var extent:float=float(item.depth) if absf(facing.x)>.5 else float(item.width)
-	if extent<12.2:return
 	var anchor:=Vector3(facing.x*float(item.width)*.5,0,facing.z*float(item.depth)*.5)
-	_add_shop_front(block,int(id/3.0)%3,anchor,atan2(facing.x,facing.z),"MarketShopFront")
+	var angle:=atan2(facing.x,facing.z)
+	if row_house and id%3==0:
+		# Simple residential entrances alternate with shopfronts. Two
+		# shared visual meshes only, never new collision geometry.
+		if _market_row_door==null:
+			_market_row_door=BoxMesh.new();_market_row_door.size=Vector3(.92,2.05,.055)
+			_market_row_frame=BoxMesh.new();_market_row_frame.size=Vector3(1.16,2.2,.08)
+		var entry:=Node3D.new();entry.name="MarketResidentialEntry";entry.position=anchor;entry.rotation.y=angle
+		block.add_child(entry)
+		for record in [[_market_row_frame,_trim,Vector3(0,1.1,.035)],[_market_row_door,_steel,Vector3(0,1.025,.095)]]:
+			var part:=MeshInstance3D.new();part.mesh=record[0];part.material_override=record[1];part.position=record[2]
+			part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;entry.add_child(part)
+		return
+	if id%3==0 or (not row_house and extent<12.2):return
+	_add_shop_front(block,int(id/3.0)%3,anchor,angle,"MarketShopFront")
+	if row_house and extent<12.2:
+		# Narrow small businesses still have a clear, readable door;
+		# the entire cached frontage stays within the physical facade.
+		block.get_node("MarketShopFront").scale.x=extent/12.2
 
 func _add_shop_front(block:Node3D,style:int,origin:Vector3,angle:float,node_name:String)->void:
 	var shop:=Node3D.new();shop.name=node_name
@@ -1405,6 +1424,7 @@ func _build_port_approach_warehouses()->void:
 var _market_roads:Array[Dictionary]=[]
 var _market_lots:=0
 var _market_frontage_lots:=0
+var _market_row_lots:=0
 func _build_market_east()->void:
 	# Preserve the actual south access strip outside the nominal mapped
 	# city, and the source west ground top of 99.72 m.
@@ -1593,6 +1613,7 @@ func _plan_market_east()->void:
 					_market_lots+=1;_district_blocks+=1;break
 			if not lots.is_empty():_sector_specs[cell]=lots
 	_plan_market_frontages(colors)
+	_plan_market_rows()
 
 # Put smaller buildings at the street-facing edge in the broad western
 # blocks, without touching the existing lot inventory or landmark reserve.
@@ -1634,6 +1655,83 @@ func _plan_market_frontages(colors:Array[String])->void:
 					"yaw":0.0,"color":colors[style%colors.size()],"name":"MarketFrontage_%d"%_market_frontage_lots,
 					"market_frontage_direction":Vector3(0,0,float(side)) if east else Vector3(-float(side),0,0)})
 				_market_frontage_lots+=1;_market_lots+=1;_district_blocks+=1
+
+
+# Continuous small street-facing properties in remaining legal gaps.
+# Preserve the entire Market Hall cell and every pre-existing building.
+# ENU interval arrays use double precision, not float32 Vector2.
+func _plan_market_rows()->void:
+	var occupied:Array[Array]=[]
+	for cell in _sector_specs:
+		for lot:Dictionary in _sector_specs[cell]:
+			var at:=Layout.to_enu(lot.position)
+			occupied.append([at[0]-float(lot.width)*.5,at[1]-float(lot.depth)*.5,at[0]+float(lot.width)*.5,at[1]+float(lot.depth)*.5])
+	var colors:Array[String]=["#b3a18b","#a98d78","#b9b5a0","#939e8f","#c4aa87","#959a9c"]
+	for road in _market_roads:
+		var r:Array=road.bounds
+		var east:bool=road.axis=="east"
+		var axis:int=0 if east else 1;var cross:int=1-axis
+		var cross_origin:=499000.0 if cross==0 else 7400000.0
+		var cross_limit:=500000.0 if cross==0 else 7400500.0
+		var along_origin:=499000.0 if axis==0 else 7400000.0
+		var along_cells:=10 if axis==0 else 5
+		for side in [-1,1]:
+			var edge:float=r[cross] if side<0 else r[cross+2]
+			var c0:=0.0;var c1:=0.0;var ccell:=-1
+			# Thinner lots (still >=6 m usable depth) fit near cell edges.
+			# Move back only when the nearest safe strip cannot fit.
+			for setback in [5.0,7.0,9.0,11.5,12.5]:
+				var face:float=edge+float(side)*setback
+				var k:=floori((face-cross_origin)/100.0)
+				var mn:=cross_origin+k*100.0+2;var mx:=cross_origin+(k+1)*100.0-2
+				if face<mn or face>mx:continue
+				var depth:=minf(10.0,face-mn if side<0 else mx-face)
+				if depth<6.0:continue
+				c0=minf(face,face+side*depth);c1=maxf(face,face+side*depth)
+				if c0<cross_origin or c1>cross_limit:continue
+				ccell=k;break
+			if ccell<0:continue
+			for acell in along_cells:
+				var cell:=Vector2i(acell-10,ccell) if east else Vector2i(ccell-10,acell)
+				if cell==Vector2i(-8,3):continue
+				var lo:=maxf(r[axis]+4.0,along_origin+100.0*acell+2.0)
+				var hi:=minf(r[axis+2]-4.0,along_origin+100.0*(acell+1)-2.0)
+				if hi-lo<7.0:continue
+				var spans:Array[Array]=[]
+				for other in occupied:
+					if c0<other[cross+2]+2.0 and c1>other[cross]-2.0:
+						var a:=maxf(lo,other[axis]-2.0);var b:=minf(hi,other[axis+2]+2.0)
+						if a<b:spans.append([a,b])
+				for other in _roads:
+					var b:Array=other.bounds
+					if c0<b[cross+2]+4.0 and c1>b[cross]-4.0:
+						var left:=maxf(lo,b[axis]-4.0);var right:=minf(hi,b[axis+2]+4.0)
+						if left<right:spans.append([left,right])
+				spans.sort_custom(func(a:Array,b:Array):return a[0]<b[0])
+				var gaps:Array[Array]=[];var at:=lo
+				for span in spans:
+					if span[0]-at>=7.0:gaps.append([at,span[0]])
+					at=maxf(at,span[1])
+				if hi-at>=7.0:gaps.append([at,hi])
+				for gap in gaps:
+					var length:float=gap[1]-gap[0]
+					var units:=maxi(1,ceili((length+2.0)/16.0))
+					var width:float=(length-2.0*(units-1))/units
+					if width<7.0:
+						units=maxi(1,units-1);width=minf(14.0,(length-2.0*(units-1))/units)
+					for slot in units:
+						var left:float=gap[0]+slot*(width+2.0);var right:=left+width
+						# Safety margin covers float32 scene transforms; the
+						# original strict scientific clearances remain 2/4 m.
+						var b:Array=[left+.02,c0+.02,right-.02,c1-.02] if east else [c0+.02,left+.02,c1-.02,right-.02]
+						if _roads.any(func(other):return Layout.overlaps(b,other.bounds,4.0)):continue
+						if occupied.any(func(other):return Layout.overlaps(b,other,2.0)):continue
+						var style:=absi(cell.x*31+cell.y*13+_market_row_lots)
+						if not _sector_specs.has(cell):_sector_specs[cell]=[]
+						_sector_specs[cell].append({"position":Layout.to_local((b[0]+b[2])*.5,(b[1]+b[3])*.5,99.72),"width":b[2]-b[0],"depth":b[3]-b[1],
+							"height":5.5+float(style%5)*1.4,"yaw":0.0,"color":colors[style%colors.size()],"name":"MarketRow_%d"%_market_row_lots,
+							"market_frontage_direction":Vector3(0,0,float(side)) if east else Vector3(-float(side),0,0)})
+						occupied.append(b);_market_row_lots+=1;_market_lots+=1;_district_blocks+=1
 
 
 func _build_preview_edges()->void:
