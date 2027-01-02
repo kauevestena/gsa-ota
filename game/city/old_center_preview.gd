@@ -511,6 +511,85 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 func _observer_enu()->PackedFloat64Array:
 	return Layout.to_enu(_car.global_position if _car.occupied else _walker.global_position)
 
+# Corner shops dress only the otherwise blank street-facing flank of
+# a provisional outer-bay building. The shallow visual layer stays
+# within the existing frontage strip and is not a survey feature.
+# Three immutable original-art styles share a small local mesh bundle.
+var _corner_shop_meshes:Dictionary={}
+var _corner_shop_color_material:StandardMaterial3D
+
+func _add_corner_shop(block:Node3D,item:Dictionary)->void:
+	var parts:=String(item.name).split("_")
+	var bay:=int(parts[4])
+	if bay==1:return
+	var flank:float=(-1.0 if bay==0 else 1.0)*(1.0 if item.yaw==0.0 else -1.0)
+	var style: int=(int(parts[1])+2*int(parts[2])+int(parts[3]))%3
+	var shop:=Node3D.new();shop.name="CornerShopFront"
+	shop.position=Vector3(flank*float(item.width)*.5,0,0)
+	shop.rotation.y=flank*PI*.5
+	block.add_child(shop)
+	if _corner_shop_meshes.has(style):
+		for record:Dictionary in _corner_shop_meshes[style]:
+			var geometry:=MeshInstance3D.new()
+			geometry.mesh=record.mesh;geometry.material_override=record.material
+			geometry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shop.add_child(geometry)
+		return
+	var painted:=_surface(Color(["#696e59","#865f4d","#597077"][style]))
+	var border:=_surface(Color("#c3b79c"))
+	_begin_building_batch()
+	for x in [-4.0,4.0]:
+		# 1.8 m show windows and a 2.35 m entry at pedestrian scale.
+		_box_batched(shop,Vector3(x,1.47,.045),Vector3(3.8,1.85,.10),border,false,false)
+		_box_batched(shop,Vector3(x,1.47,.106),Vector3(3.46,1.52,.045),_glass,false,false)
+		_box_batched(shop,Vector3(x,1.47,.138),Vector3(.09,1.52,.04),_trim,false,false)
+		_box_batched(shop,Vector3(x,.48,.10),Vector3(3.8,.16,.16),_trim,false,false)
+		_box_batched(shop,Vector3(x,2.78,.075),Vector3(3.8,.48,.15),painted,false,false)
+	_box_batched(shop,Vector3(0,1.20,.105),Vector3(1.34,2.35,.17),_steel,false,false)
+	_box_batched(shop,Vector3(0,1.64,.202),Vector3(.86,1.20,.025),_glass,false,false)
+	_box_batched(shop,Vector3(.45,1.06,.21),Vector3(.12,.065,.035),border,false,false)
+	_flush_building_batch(shop)
+	# All five source materials share untextured roughness and UV
+	# settings; only their exact 8-bit palette colors differ. Keep
+	# every indexed vertex/normal/UV and triangle, combining colors
+	# into one immutable surface per shop style instead of five draws.
+	var vertices:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var uvs:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var colors:=PackedColorArray()
+	for geometry:MeshInstance3D in shop.get_children():
+		var mat:=geometry.material_override as StandardMaterial3D
+		assert(mat.albedo_texture==null and is_equal_approx(mat.roughness,.94))
+		for surface in geometry.mesh.get_surface_count():
+			var arrays:=geometry.mesh.surface_get_arrays(surface)
+			var offset:=vertices.size()
+			vertices.append_array(arrays[Mesh.ARRAY_VERTEX])
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+			for i in arrays[Mesh.ARRAY_VERTEX].size():colors.append(mat.albedo_color)
+			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(offset+index)
+		geometry.free()
+	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TEX_UV]=uvs
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var merged:=ArrayMesh.new()
+	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	if _corner_shop_color_material==null:
+		_corner_shop_color_material=_surface(Color.WHITE)
+		_corner_shop_color_material.vertex_color_use_as_albedo=true
+		_corner_shop_color_material.vertex_color_is_srgb=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	var detail:=MeshInstance3D.new()
+	detail.mesh=merged;detail.material_override=_corner_shop_color_material
+	detail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shop.add_child(detail)
+	_corner_shop_meshes[style]=[{"mesh":merged,"material":_corner_shop_color_material}]
+
+
+
 func _load_sector(cell:Vector2i)->void:
 	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
 	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
@@ -519,6 +598,7 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
+		_add_corner_shop(block,item)
 
 func _stream_initial()->void:
 	var p:=_observer_enu()

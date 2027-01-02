@@ -1,0 +1,61 @@
+extends SceneTree
+const EXPECTED={
+"old_center_preview":[203,"e6eae4771c405bbb223ce4f935af2ea1ba14ab12d3f3659c826044be942f9d47"],
+"waterfront_preview":[314,"e4bf0b890c171370f06ca8dec71c577308330c437512cf7fb2e7d7b1591c4a61"],
+"waterfront_east_preview":[383,"65e443f134a68e5abb43a4d244bb4925c8212d9c12f1f7b5d23d530ac65c8b75"]
+}
+func _initialize()->void:_run.call_deferred()
+func fail(s:String)->void:push_error(s);quit(1)
+# Canonical per-shop geometry independent of face material batching.
+func signature(shop:Node3D)->String:
+	var verts:=PackedVector3Array();var normals:=PackedVector3Array()
+	var uvs:=PackedVector2Array();var indices:=PackedInt32Array()
+	var palette:=PackedInt64Array()
+	for child:MeshInstance3D in shop.get_children():
+		var mat:=child.material_override as StandardMaterial3D
+		if mat==null or mat.albedo_texture!=null or not is_equal_approx(mat.roughness,.94):return ""
+		for i in child.mesh.get_surface_count():
+			var arrays:=child.mesh.surface_get_arrays(i)
+			var start:=verts.size()
+			verts.append_array(arrays[Mesh.ARRAY_VERTEX])
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+			for k in arrays[Mesh.ARRAY_VERTEX].size():
+				var color:Color=arrays[Mesh.ARRAY_COLOR][k] if mat.vertex_color_use_as_albedo else mat.albedo_color
+				palette.append(color.to_rgba32())
+			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(start+index)
+	var h:=HashingContext.new();h.start(HashingContext.HASH_SHA256)
+	h.update(var_to_bytes([shop.global_transform,verts,normals,uvs,indices,palette]))
+	return h.finish().hex_encode()
+func _run()->void:
+	for scene in ["old_center_preview","waterfront_preview","waterfront_east_preview"]:
+		change_scene_to_file("res://city/"+scene+".tscn");await scene_changed
+		var city:=current_scene
+		RenderingServer.render_loop_enabled=false
+		for cell in city._sector_specs.keys():city._load_sector(cell)
+		var values:Array[String]=[]
+		var nodes:=0;var unique:Dictionary={}
+		for holder in city._sector_nodes.values():
+			for block in holder.get_children():
+				var shop:=block.get_node_or_null("CornerShopFront") as Node3D
+				if shop==null:continue
+				var digest:=signature(shop)
+				if digest.is_empty():fail("Missing palette or geometry");return
+				values.append(digest)
+				for child in shop.get_children():
+					if child.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF or not child.material_override.vertex_color_use_as_albedo or child.mesh.get_surface_count()!=1:
+						fail("Incorrect merged art or shadows");return
+					nodes+=1;unique[child.mesh.get_instance_id()]=true
+		values.sort()
+		var h:=HashingContext.new();h.start(HashingContext.HASH_SHA256)
+		for digest in values:h.update(digest.to_utf8_buffer())
+		var digest:=h.finish().hex_encode()
+		if [values.size(),digest]!=EXPECTED[scene] or nodes!=values.size() or unique.size()!=3:
+			fail("Merged palette geometry differs "+str([scene,values.size(),digest,nodes,unique.size()]));return
+		print("GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS ",scene," ",values.size()," ",digest," ",nodes," ",unique.size())
+		var id:=city.get_instance_id();city=null
+		RenderingServer.render_loop_enabled=true
+		change_scene_to_file("res://Title.tscn");await scene_changed
+		for i in 4:await process_frame
+		if is_instance_id_valid(id):fail("City did not retire");return
+	quit.call_deferred()

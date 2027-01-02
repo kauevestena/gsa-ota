@@ -1,0 +1,79 @@
+name: Review single-surface corner storefronts against original per-building art
+on:
+  push:
+    branches: [dot/corner-shop-color-native-jan2]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c0c34a4d1d3352c707e102dbd18f5adaa3b4294e
+          path: baseline
+          persist-credentials: false
+      - name: Install pinned Godot and X11 render dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Capture current release and polished candidate in matched cameras
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/current evidence/candidate
+          for variant in current candidate; do
+            project=game
+            if [ "$variant" = current ]; then project=baseline/game; fi
+            runtime=$(mktemp -d)
+            export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+            export GSA_OTA_SCALE_CAPTURE="$PWD/evidence/$variant" GSA_OTA_CITY_CAPTURE="$PWD/evidence/$variant" GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            "$GODOT" --headless --path "$project" --editor --import 2>&1 | tee "evidence/$variant/import.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "evidence/$variant/import.log"
+            timeout 120s xvfb-run -a -s '-screen 0 1440x900x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 --path "$project" --script "$PWD/game/tests/city_corner_shop_render.gd" 2>&1 | tee "evidence/$variant/scale.log"
+            grep -Fq GSA_OTA_CITY_CORNER_SHOP_RENDER_PASS "evidence/$variant/scale.log"
+            for image in gameplay human-and-car street-eye-level overhead frontage sidewalk lamp-avenue bench corner-shop-eye-level corner-shop-oblique; do test -s "evidence/$variant/$image.png"; done
+            if [ "$variant" = candidate ]; then
+              timeout 120s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --path "$project" --script res://tests/city_corner_shop_color_exact_smoke.gd 2>&1 | tee evidence/candidate/corner-shop-test.log
+              grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS old_center_preview 203 e6eae4771c405bbb223ce4f935af2ea1ba14ab12d3f3659c826044be942f9d47 203 3' evidence/candidate/corner-shop-test.log
+              grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_preview 314 e4bf0b890c171370f06ca8dec71c577308330c437512cf7fb2e7d7b1591c4a61 314 3' evidence/candidate/corner-shop-test.log
+              grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_east_preview 383 65e443f134a68e5abb43a4d244bb4925c8212d9c12f1f7b5d23d530ac65c8b75 383 3' evidence/candidate/corner-shop-test.log
+              timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path "$project" --script res://tests/city_mesh_bundle_exact_smoke.gd 2>&1 | tee evidence/candidate/mesh-bundle.log
+              grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_EXACT_PASS 303 303 303 fd29c1190b7a0e5d3e2326a62103d62d7e5f95e76d9886c21add56b0ae479b72' evidence/candidate/mesh-bundle.log
+              grep -Fxq 'GSA_OTA_CITY_MESH_BUNDLE_LIMIT_PASS 36 10823616 268' evidence/candidate/mesh-bundle.log
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/candidate/{corner-shop-test,mesh-bundle}.log
+            fi
+            for test in old_center_preview_smoke old_center_pedestrians_smoke city_waterfront_west_smoke city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke; do
+              timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$project" --script "res://tests/$test.gd" 2>&1 | tee "evidence/$variant/$test.log"
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$variant/$test.log"
+            done
+            grep -Fxq 'GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS 2193.8' "evidence/$variant/old_center_preview_smoke.log"
+            grep -Fxq 'GSA_OTA_OLD_CENTER_SAVE_ISOLATION_PASS' "evidence/$variant/old_center_preview_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' "evidence/$variant/city_waterfront_west_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS 4023.9' "evidence/$variant/city_waterfront_east_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_DRIVE_PASS 209.0 6.18' "evidence/$variant/city_waterfront_bridge_drive_smoke.log"
+            grep -Fxq 'GSA_OTA_WATERFRONT_NEAR_PORTAL_SEAM_PASS 237.1 19.25' "evidence/$variant/city_waterfront_seam_smoke.log"
+            grep -Fxq 'GSA_OTA_CITY_PEDESTRIAN_ROUTES_PASS 10 5 10 2.7' "evidence/$variant/old_center_pedestrians_smoke.log"
+            rm -rf "$runtime"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: gsa-corner-shop-color-native-renderings
+          path: evidence
+          if-no-files-found: error
+
