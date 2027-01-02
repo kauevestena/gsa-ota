@@ -1,4 +1,5 @@
 extends "res://tests/hist_01_photo_support_smoke.gd"
+const DynamicStore:=preload("res://campaign/hist_01_evidence_store.gd")
 func _run()->void:
 	if DisplayServer.get_name()=="headless":return _fail("Native render required")
 	if change_scene_to_file(TITLE)!=OK or not await _wait_for(TITLE):return _fail("No title")
@@ -39,5 +40,30 @@ func _run()->void:
 	for i in 4:
 		if scene.camera_observation_at(i)!=records[i] or scene.photo_support_at(i)!=receipts[i]:
 			return _fail("Recollection modified prior raw exposure")
+	for row in records:
+		if row.metadata.schema!=Sensor.ENVIRONMENT_SCHEMA or not Sensor.valid_photo_environment(row.metadata.photo_environment):
+			return _fail("Exposure-time environment missing")
+	await _tap(KEY_U)
+	var stored:=DynamicStore.load_slot(1)
+	if stored.status!="verified" or stored.records!=records:return _fail("Actual custody did not preserve environmental evidence")
+	# A malformed schema-3 environment cannot be accepted; existing
+	# schema-2 records still follow the exact prior validation.
+	var tampered:Array=records.duplicate(true)
+	tampered[2].metadata.photo_environment.dynamic_blockers[0].bounds=AABB(Vector3.ZERO,Vector3(-1,1,1))
+	if DynamicStore._valid_records(tampered):return _fail("Invalid blocker bounds entered protected custody")
+	blocker.queue_free();await process_frame
+	# Reenter the real Office after the car is gone. Select only the
+	# dirty shutter; the review must retain captured geometry, not
+	# the now-clear street or the warmed same-pose receipt.
+	await _drive(300);await _tap(KEY_SPACE)
+	var desk:Control=scene.get_node("HUD/CustodyView")
+	if not desk.visible:return _fail("Real Office review not reached")
+	await _tap(KEY_S);await _tap(KEY_RIGHT);await _tap(KEY_S);await _tap(KEY_RIGHT);await _tap(KEY_RIGHT);await _tap(KEY_S)
+	if desk.selected_photo_ids()!=[records[2].metadata.capture_id]:return _fail("Dirty exposure selection failed "+str(desk.selected_photo_ids()))
+	await _tap(KEY_J)
+	var expected:="Geometry only: visible facades %d · candidate cells %d"%[receipts[2].simulated_visible_facades.size(),receipts[2].candidate_cell_ids.size()]
+	if desk.get_node("ReviewStatus/Geometry").text!=expected:return _fail("Office recomputed current street instead of exposure geometry")
+	if DynamicStore.load_slot(1).records!=records:return _fail("Review changed archived exposure")
+	print("GSA_OTA_HIST01_DYNAMIC_CUSTODY_REVIEW_PASS ",records.size()," ",receipts[2].candidate_cell_ids.size())
 	print("GSA_OTA_HIST01_DYNAMIC_NATIVE_SHUTTERS_PASS ",receipts[0].candidate_cell_ids.size()," ",receipts[2].candidate_cell_ids.size()," ",receipts[3].candidate_cell_ids.size())
 	quit()

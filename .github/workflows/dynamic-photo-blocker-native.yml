@@ -44,6 +44,7 @@ jobs:
           grep -Fxq 'GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS 256' evidence/hist_01_live_retake_smoke.log
           grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6' evidence/hist_01_live_retake_smoke.log
           grep -Eq '^GSA_OTA_HIST01_DYNAMIC_NATIVE_SHUTTERS_PASS [1-4] [0-3] [1-4]$' evidence/hist_01_dynamic_blocker_render_smoke.log
+          grep -Fxq 'GSA_OTA_HIST01_DYNAMIC_CUSTODY_REVIEW_PASS 4 0' evidence/hist_01_dynamic_blocker_render_smoke.log
           grep -Fq GSA_OTA_SCOUT_RAW_RETAKE_TEXTURE_PASS evidence/hist_01_photo_support_smoke.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()

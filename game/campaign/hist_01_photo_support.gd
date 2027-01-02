@@ -33,19 +33,37 @@ var _dynamic_bounds: Array[AABB] = []
 var _dynamic_names: Array[String] = []
 
 
-func set_dynamic_blockers(snapshot: Array[Dictionary]) -> bool:
-	var bounds: Array[AABB] = []
+static func valid_dynamic_blockers(snapshot: Variant) -> bool:
+	if not snapshot is Array or snapshot.size() > 64:
+		return false
 	var names: Array[String] = []
 	for row in snapshot:
-		if not row.get("bounds") is AABB or not row.get("id") is String:
+		if not row is Dictionary or row.size() != 2 or not row.get("bounds") is AABB or not row.get("id") is String:
 			return false
 		var b: AABB = row.bounds
 		var id: String = row.id
-		if id.is_empty() or id in names or not b.position.is_finite() or not b.size.is_finite() \
+		if id.is_empty() or id.length() > 256 or id in names or not b.position.is_finite() or not b.size.is_finite() \
 				or b.size.x <= 0.0 or b.size.y <= 0.0 or b.size.z <= 0.0:
 			return false
-		bounds.append(b)
 		names.append(id)
+	return true
+
+
+func dynamic_blocker_snapshot() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for i in _dynamic_bounds.size():
+		result.append({"id":_dynamic_names[i],"bounds":_dynamic_bounds[i]})
+	return result
+
+
+func set_dynamic_blockers(snapshot: Array) -> bool:
+	if not valid_dynamic_blockers(snapshot):
+		return false
+	var bounds: Array[AABB] = []
+	var names: Array[String] = []
+	for row: Dictionary in snapshot:
+		bounds.append(row.bounds)
+		names.append(row.id)
 	if bounds != _dynamic_bounds or names != _dynamic_names:
 		_dynamic_bounds = bounds
 		_dynamic_names = names

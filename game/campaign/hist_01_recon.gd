@@ -335,7 +335,9 @@ func _project_review_selection(verified_digest: String, metadata: Array[Dictiona
 			# At a stationary retake, only the validated lens and pose drive
 			# the geometry. Keep their facts in this batch; a photo retains
 			# its own ID, custody, mask, and quality result.
-			var key := var_to_bytes([item.pose, item.intrinsics_px])
+			var context := [item.pose, item.intrinsics_px]
+			if item.has("photo_environment"):context.append(item.photo_environment)
+			var key := var_to_bytes(context)
 			var matched: Dictionary = _review_geometry_by_lens_pose.get(key, {})
 			if matched.is_empty():
 				geometry = _project_review_photo(item)
@@ -390,10 +392,18 @@ func _project_review_photo(item: Dictionary) -> Dictionary:
 		return {}
 	var position := Frame.to_local(PackedFloat64Array(pose.origin_enu_m), PackedFloat64Array(Route.ORIGIN_ENU))
 	var optic := Transform3D(basis, position)
-	return {
+	var previous := _photo_support.dynamic_blocker_snapshot()
+	var captured: Array = []
+	if item.has("photo_environment"):
+		if not RawImage.valid_photo_environment(item.photo_environment):return {}
+		captured = item.photo_environment.dynamic_blockers
+	if not _photo_support.set_dynamic_blockers(captured):return {}
+	var geometry := {
 		"receipt": _photo_support.receipt(item.capture_id, optic, item.intrinsics_px),
 		"visible": _photo_support.visible_facades(optic, item.intrinsics_px),
 	}
+	_photo_support.set_dynamic_blockers(previous)
+	return geometry
 
 static func _local_view_axis(enu: Array) -> Vector3:
 	return Vector3(enu[0], enu[2], -enu[1])
@@ -637,7 +647,10 @@ func _take_photo() -> void:
 		return
 
 	var pixels := sensor.get_texture().get_image()
-	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	var environment := {}
+	if live:
+		environment = {"dynamic_blockers":_photo_support.dynamic_blocker_snapshot(),"lens_obstruction_fraction":0.0}
+	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger, environment)
 	sensor.queue_free()
 	_shot_pending = false
 	if outcome == "full":
