@@ -161,7 +161,7 @@ permissions:
 jobs:
   linux-playtest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -653,6 +653,58 @@ jobs:
           grep -Eq '^GSA_OTA_CONNECTED_EAST_PORT_STREAM_PASS ([8-9]|[1-9][0-9]+)$' "$RUNNER_TEMP/ota-playtest/city_connected_east_smoke-package.log"
           grep -Fxq GSA_OTA_CONNECTED_EAST_PORT_EVICTION_PASS "$RUNNER_TEMP/ota-playtest/city_connected_east_smoke-package.log"
           awk '$1 == "GSA_OTA_CONNECTED_EAST_DRIVE_PASS" { count++; if (NF != 4 || $2 !~ /^[0-9]+\.[0-9]+$/ || $3 !~ /^[0-9]+\.[0-9]+$/ || $4 !~ /^[0-9]+\.[0-9]+$/ || $2 < 4052.8 || $2 > 4053.8 || $3 < 3776.9 || $3 > 3777.9 || $4 < 6.17 || $4 > 6.19) bad=1 } END {exit (count != 1 || bad)}' "$RUNNER_TEMP/ota-playtest/city_connected_east_smoke-package.log"
+      - name: Verify lively eastern city and original Commerce in Linux package
+        shell: bash
+        run: |
+          set -euo pipefail
+          runtime=$(mktemp -d)
+          trap 'rm -rf "$runtime"' EXIT
+          export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+          export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+          mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+          touch "$XDG_DATA_HOME/.ota-city-test-marker"
+          tar -xzf "$RUNNER_TEMP/ota-playtest/gsa-ota-linux-x86_64.tar.gz" -C "$runtime"
+          python - "$runtime" <<'PYTHON'
+          from pathlib import Path
+          import sys
+          test = Path("game/tests")
+          base = (test / "old_center_preview_smoke.gd").read_text()
+          assert base.count("func _run()->void:") == 1
+          for name in ("city_commerce_block_smoke", "city_vivid_movement_smoke"):
+              child = (test / (name + ".gd")).read_text()
+              assert child.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
+              (Path(sys.argv[1]) / (name + ".gd")).write_text(base.split("func _run()->void:")[0] + child.split("\n", 1)[1])
+          middle = (test / "city_waterfront_pier_connected_smoke.gd").read_text()
+          assert middle.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
+          child = (test / "city_lively_east_traversal_smoke.gd").read_text()
+          assert child.startswith('extends "res://tests/city_waterfront_pier_connected_smoke.gd"\n')
+          (Path(sys.argv[1]) / "city_lively_east_traversal_smoke.gd").write_text(base.split("func _run()->void:")[0] + middle.split("func _run()->void:")[0].split("\n", 1)[1] + child.split("\n", 1)[1])
+          PYTHON
+          for test in city_street_infill_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
+            timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
+              --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
+          done
+          for test in city_commerce_block_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
+            timeout 240s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
+              --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$runtime/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
+          done
+          grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 554 60 46 1306' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
+          grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
+          grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
+          grep -Fxq GSA_OTA_COMMERCE_ORBIT_PASS "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
+          grep -Fxq 'GSA_OTA_STREET_OWNED_OCCUPANCY_PASS 209 209' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
+          grep -Fxq 'GSA_OTA_STREET_CORNER_INFILL_PASS 5' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
+          grep -Fxq 'GSA_OTA_STREET_INFILL_COLLISION_PASS 17' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
+          grep -Eq '^GSA_OTA_VIVID_MOVEMENT_PASS 48 72 [0-9.]+ [0-9.]+$' "$RUNNER_TEMP/ota-playtest/city_vivid_movement_smoke-package.log"
+          grep -Eq '^GSA_OTA_VIVID_DRIVE_PASS 32[0-1]\.[0-9]$' "$RUNNER_TEMP/ota-playtest/city_vivid_movement_smoke-package.log"
+          grep -Eq '^GSA_OTA_VIVID_QUEUE_PASS 5\.5 [0-9.]+ [0-9.]+$' "$RUNNER_TEMP/ota-playtest/city_vivid_queue_smoke-package.log"
+          grep -Fq GSA_OTA_CITY_MOVING_TRAFFIC_YIELD_PASS "$RUNNER_TEMP/ota-playtest/city_moving_traffic_smoke-package.log"
+          grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' "$RUNNER_TEMP/ota-playtest/traffic_neutral_exact_smoke-package.log"
+          grep -Eq '^GSA_OTA_LIVELY_EAST_PORT_STREAM_PASS ([8-9]|[1-9][0-9]+)$' "$RUNNER_TEMP/ota-playtest/city_lively_east_traversal_smoke-package.log"
+          grep -Fxq GSA_OTA_LIVELY_EAST_PORT_EVICTION_PASS "$RUNNER_TEMP/ota-playtest/city_lively_east_traversal_smoke-package.log"
+          awk '$1 == "GSA_OTA_LIVELY_EAST_DRIVE_PASS" { count++; if (NF != 4 || $2 < 4054 || $2 > 4057 || $3 < 3778 || $3 > 3782 || $4 < 6.17 || $4 > 6.19) bad=1 } END {exit (count != 1 || bad)}' "$RUNNER_TEMP/ota-playtest/city_lively_east_traversal_smoke-package.log"
       - name: Verify dense city traversal and City Hall through-route in Linux package
         shell: bash
         run: |

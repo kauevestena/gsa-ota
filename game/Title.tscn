@@ -175,7 +175,23 @@ offset_top = 312.0
 offset_right = -18.0
 offset_bottom = 345.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../QuietEastPreview")
 focus_previous = NodePath("../PortApproachPreview")
 text = "Explore São Datum · Eastern City"
-tooltip_text = "Connected Old Center, Port approach and Waterfront pier. No campaign credit."
+tooltip_text = "Connected city with people, ordinary traffic, buildings and Commerce. No campaign credit."
+
+
+[node name="QuietEastPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 354.0
+offset_right = -18.0
+offset_bottom = 387.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../ConnectedEastPreview")
+text = "Eastern City · Quiet tour"
+tooltip_text = "Previous connected geometry review without live traffic. No campaign credit."
