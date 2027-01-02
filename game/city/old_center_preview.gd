@@ -7,13 +7,18 @@ const Stream := preload("res://city/sector_stream.gd")
 const ACTIVE_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
 const WATERFRONT_BOUNDS := [500000.0,7400000.0,501500.0,7401000.0]
 const WATERFRONT_EAST_BOUNDS := [500000.0,7400000.0,502000.0,7401000.0]
+const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var expand_waterfront := false
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
+@export var expand_port_approach := false
 func _active_bounds()->Array:
+	if expand_port_approach:return PORT_APPROACH_BOUNDS
 	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
 func _block_cols()->int:
 	return 15 if expand_waterfront_east else (12 if expand_waterfront else 8)
+func _block_rows()->int:
+	return 11 if expand_port_approach else 7
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
@@ -100,6 +105,7 @@ func _building(origin:Vector3,width:float,height:float,depth:float,
 	return building
 
 func _district_label() -> String:
+	if expand_port_approach:return "São Datum  /  Port approach preview"
 	if expand_waterfront_pier:return "São Datum  /  Waterfront pier preview"
 	return "São Datum  /  Old Center + Waterfront grid preview" if expand_waterfront_east else ("São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview")
 
@@ -125,7 +131,8 @@ func _ready() -> void:
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var span:=1880.0 if expand_waterfront_pier else (2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0))
-	var ground=_uv_box(self,Vector3(span*.5,-0.15,-500),Vector3(span,.3,1000),_concrete,true,33)
+	var length:=1500.0 if expand_port_approach else 1000.0
+	var ground=_uv_box(self,Vector3(span*.5,-0.15,-length*.5),Vector3(span,.3,length),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=Layout.clipped_roads(_active_bounds())
@@ -140,6 +147,7 @@ func _ready() -> void:
 	_build_city_hall()
 	if expand_waterfront_east:_build_waterfront_bridge()
 	if expand_waterfront_pier:_build_waterfront_pier()
+	if expand_port_approach:_build_port_approach_warehouses()
 	_build_preview_edges()
 	# Keep the existing display controls and player and car rigs.
 	var display_filter:=DisplayFilter.new()
@@ -166,6 +174,7 @@ func _physics_process(delta:float)->void:
 	_last_occupied=_car.occupied
 	_stream_step()
 	var text:=("Old Center + Waterfront grid preview · Drive %.0f m · No campaign credit" if expand_waterfront_east else ("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit")) % _meters
+	if expand_port_approach:text="Old Center + Port approach preview · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -193,7 +202,7 @@ func _build_avenues()->void:
 		_rect_box(road.id+"_marking",stripe,.032,.008,_paint).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Ground is solid and continuous; the road overlays are visual, so
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
-	for row in 7:
+	for row in _block_rows():
 		for col in _block_cols():
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
@@ -224,7 +233,7 @@ func _build_crossings()->void:
 	var holder:=Node3D.new();holder.name="CityCrossingPaint";add_child(holder)
 	_begin_building_batch()
 	for e in range(120,1801 if expand_waterfront_east else (1441 if expand_waterfront else 961),120):
-		for n in range(116,957,120):
+		for n in range(116,1437 if expand_port_approach else 957,120):
 			for side in [-1.0,1.0]:
 				for lane in range(-5,6):
 					var x:float=e+float(lane)*1.14
@@ -232,15 +241,17 @@ func _build_crossings()->void:
 					var p:=Layout.to_local(500000.0+x,7400000.0+y)
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(.68,.007,2.5),_crossing_paint,false,false)
 					_street_fixture_count+=1
-					if e<=960:_old_center_crossing_count+=1
-				# Transverse zebra on each east-west approach.
+					if e<=960 and n<=956:_old_center_crossing_count+=1
+				# Transverse zebra on each east-west approach. The original
+				# north-of-1000 horizontal avenues end at E960.
+				if expand_port_approach and n>1000 and e==960 and side>0:continue
 				for lane in range(-5,6):
 					var x:float=e+side*9.2
 					var y:float=float(n)+float(lane)*1.14
 					var p:=Layout.to_local(500000.0+x,7400000.0+y)
 					_box_batched(holder,p+Vector3.UP*.045,Vector3(2.5,.007,.68),_crossing_paint,false,false)
 					_street_fixture_count+=1
-					if e<=960:_old_center_crossing_count+=1
+					if e<=960 and n<=956:_old_center_crossing_count+=1
 	_flush_building_batch(holder)
 
 
@@ -264,7 +275,7 @@ func _build_curbside_parking()->void:
 		var center:float=(cross_min+cross_max)*.5
 		if road.id=="east_e_0":center=500000.0
 		var start:float=500000.0 if east else 7400116.0
-		for j in range(-1,16 if east and expand_waterfront_east else (13 if east and expand_waterfront else 9)):
+		for j in range(-1,12 if not east and expand_port_approach else (16 if east and expand_waterfront_east else (13 if east and expand_waterfront else 9))):
 			var a:=maxf(along_min,start+120.0*j+12.0)
 			var z:=minf(along_max,start+120.0*(j+1)-12.0)
 			if z-a<8:continue
@@ -359,6 +370,11 @@ func _populate_curbside_cars()->void:
 		[1731.0,230.45,-PI/2,A.Style.DELIVERY,"#8a9986"]
 	]
 	if not expand_waterfront_east:slots.resize(13 if expand_waterfront else 8)
+	if expand_port_approach:slots.append_array([
+		[365.55,1107.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[354.45,1140.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[485.55,1243.0,0.0,A.Style.DELIVERY,"#8a9986"],
+		[441.0,1190.45,-PI/2,A.Style.WAGON,"#826f58"]])
 	for slot in slots:
 		var vehicle:=StaticBody3D.new()
 		vehicle.name="CityParked_%02d"%holder.get_child_count()
@@ -407,6 +423,11 @@ func _populate_city_sidewalks()->void:
 		[1694.0,244.5,1786.0,244.5,.52,1.36,"#5d694e","#4b4341","#c18c68"]
 	]
 	if not expand_waterfront_east:routes.resize(16 if expand_waterfront else 10)
+	if expand_port_approach:routes.append_array([
+		[368.5,1090.0,368.5,1182.0,.06,1.26,"#536267","#424247","#825a4b"],
+		[351.5,1090.0,351.5,1182.0,.28,1.36,"#735049","#424950","#b28465"],
+		[488.5,1210.0,488.5,1302.0,.12,1.22,"#3a625d","#343d3f","#855942"],
+		[471.5,1210.0,471.5,1302.0,.52,1.36,"#5d694e","#4b4341","#c18c68"]])
 	for row in routes:
 		var actor:=Pedestrian.new()
 		actor.name="CityResident_%02d"%parent.get_child_count()
@@ -440,6 +461,11 @@ func _build_city_streetlamps()->void:
 		for n in [284.0,324.0,644.0,684.0]:
 			for side in [-1.0,1.0]:
 				positions.append([e+side*7.05,n,-side])
+	if expand_port_approach:
+		for e in [120.0,360.0,480.0,600.0]:
+			for n in [1100.0,1148.0,1220.0,1260.0]:
+				for side in [-1.0,1.0]:
+					positions.append([e+side*7.05,n,-side])
 	var pole_material:=_surface(Color("#474846"))
 	var bulb_material:=_surface(Color("#c7bd98"))
 	var pole_mesh:=CylinderMesh.new();pole_mesh.top_radius=.065;pole_mesh.bottom_radius=.09
@@ -481,6 +507,9 @@ func _build_city_benches()->void:
 		for n in [158.0,278.0]:bench_positions.append([e,n])
 	for e in district_columns:
 		for n in [278.0,638.0]:bench_positions.append([e,n])
+	if expand_port_approach:
+		for e in [360.0,480.0]:
+			for n in [1098.0,1218.0]:bench_positions.append([e,n])
 	for position in bench_positions:
 		var e:float=position[0]
 		var n:float=position[1]
@@ -528,7 +557,7 @@ func _append_building_details(_block:Node3D,width:float,height:float,depth:float
 func _plan_blocks()->void:
 	var colors:Array[String]=["#795f4f","#82796b","#6b7367","#766c62","#897858"]
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
-	for row in 7:
+	for row in _block_rows():
 		for col in _block_cols():
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
@@ -554,6 +583,7 @@ func _plan_blocks()->void:
 					if Layout.sector_at(proposed_e,proposed_n)==Layout.sector_at(e,n) and not Layout.overlaps(proposed,east_footway,.5) and _available_provisional_lot(proposed,reserved):
 						e=proposed_e;n=proposed_n;_closer_frontage_count+=1
 					var h:=10.0+float((row*7+col*3+bay*5+face*2)%12)
+					if expand_port_approach and row>=8:h=8.0+float((row*7+col*3+bay*5+face*2)%8)
 					var cell:=Layout.sector_at(e,n)
 					if not _sector_specs.has(cell):_sector_specs[cell]=[]
 					_sector_specs[cell].append({"position":Layout.to_local(e,n),"width":w,"height":h,
@@ -568,6 +598,20 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 	if Layout.overlaps(b,reserved,3):return false
 	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
 	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
+	# New northern preview lots respect original survey corridors and
+	# landmark envelopes. Existing Old Center lots are kept unchanged;
+	# blocked source areas are reserved rather than assigned new targets.
+	if expand_port_approach and b[1]>7400956.0:
+		for reserve in [
+			[500285.0,7400985.0,500315.0,7401015.0],
+			[500891.0,7400900.0,500909.0,7401139.0],
+			[500146.0,7401171.0,500174.0,7401189.0],
+			[500307.0,7401272.0,500333.0,7401288.0],
+			[500608.0,7401189.0,500752.0,7401211.0],
+			[500679.6,7401319.9,500680.4,7401320.1],
+			[500469.25,7401308.0,500490.75,7401332.0],
+			[500202.0,7401346.0,500338.0,7401474.0]]:
+			if Layout.overlaps(b,reserve,3.0):return false
 	# Source Waterfront region portal, promenade curb and pier control
 	# remain reserved for their actual authored geometry/mission gates.
 	if expand_waterfront and b[2]>501000.0:
@@ -793,8 +837,21 @@ func _build_waterfront_pier()->void:
 	_box(parent,boat+Vector3(-1.2,1.8,0),Vector3(4.2,1.6,2.8),cabin).name="OriginalSurveyBoatCabin"
 	_box(parent,boat+Vector3(-1.2,3.2,0),Vector3(.25,2.2,.25),yellow).name="OriginalSurveyBoatMast"
 
+# Pinned RegionalCityExpansion warehouse boxes are source geometry;
+# this separate approach preview does not activate the survey targets,
+# semantic campaign portal, viaduct or tunnel.
+func _build_port_approach_warehouses()->void:
+	var metal:=_surface(Color("#848981"),.23,29)
+	var concrete:=_surface(Color("#95918b"),.23,33)
+	_box(self,Layout.to_local(500160,7401180,104),Vector3(28,9,18),metal,true).name="port_warehouse_01"
+	_box(self,Layout.to_local(500320,7401280,104),Vector3(26,8,16),concrete,true).name="port_warehouse_02"
+	# Source warehouse base is U=100 m, the preview avenue floor is
+	# U=99.64 m. Fill the gap without shifting the authored box.
+	_box(self,Layout.to_local(500320,7401280,99.82),Vector3(26,.36,16),concrete,true).name="PortWarehouse02Support"
+
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
 	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
-	for b in [[0.0,-500.0,0.6,1000.0],[span,-500.0,0.6,1000.0],[span*.5,0.0,span,0.6],[span*.5,-1000.0,span,0.6]]:
+	var length:=1500.0 if expand_port_approach else 1000.0
+	for b in [[0.0,-length*.5,0.6,length],[span,-length*.5,0.6,length],[span*.5,0.0,span,0.6],[span*.5,-length,span,0.6]]:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
