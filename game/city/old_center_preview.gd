@@ -679,10 +679,18 @@ func _load_sector(cell:Vector2i)->void:
 		block.name=item.name
 		block.reparent(holder,true)
 
+# The northern half is a separate rectangle, not Serra. Match the
+# source radius and stable row-major ordering across the owned union.
+func _wanted_cells(e:float,n:float)->Array[Vector2i]:
+	var wanted:=Stream.wanted(e,n,_active_bounds())
+	if expand_connected_east:
+		wanted.append_array(Stream.wanted(e,n,[500000.0,7401000.0,501000.0,7401500.0]))
+	return wanted
+
 func _stream_initial()->void:
 	var p:=_observer_enu()
 	_last_stream_cell=Layout.sector_at(p[0],p[1])
-	_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+	_wanted=_wanted_cells(p[0],p[1])
 	for cell in _wanted:_load_sector(cell)
 	_pending_sectors=Stream.missing(_wanted,_sector_specs,_sector_nodes)
 
@@ -694,7 +702,7 @@ func _stream_step()->void:
 	# motion within a cell can also bring a sector across the radius.
 	if cell!=_last_stream_cell or _stream_counter>=30:
 		_stream_counter=0;_last_stream_cell=cell
-		_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+		_wanted=_wanted_cells(p[0],p[1])
 		for active in _sector_nodes.keys():
 			if Stream.sector_distance_squared(p[0],p[1],active)>Stream.UNLOAD_M*Stream.UNLOAD_M:
 				var holder:Node3D=_sector_nodes[active]

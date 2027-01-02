@@ -41,6 +41,11 @@ func _run()->void:
 		if not await drive(car,target,city):fail("Connected eastern city drive failed");return
 		if target==Vector2(122.4,-1076):
 			port_crossed=true
+			var northern:=0
+			for cell in city._sector_nodes.keys():
+				if cell.y>=10 and city._sector_nodes[cell].get_child_count()>0:northern+=1
+			if northern<8:fail("Port was reached without streamed buildings");return
+			print("GSA_OTA_CONNECTED_EAST_PORT_STREAM_PASS ",northern)
 			if not await capture("connected-east-port"):fail("Missing connected Port image");return
 		if target==Vector2(600,-956):
 			seam_back=true
@@ -53,6 +58,9 @@ func _run()->void:
 		max_height=maxf(max_height,car.position.y)
 		if e==1930 and not await capture("connected-east-pier-drive"):fail("Missing bridge capture");return
 	await stop()
+	for cell in city._sector_nodes.keys():
+		if cell.y>=10:fail("Remote Port buildings were not evicted");return
+	print("GSA_OTA_CONNECTED_EAST_PORT_EVICTION_PASS")
 	if _distance-approach_distance<270 or approach_distance<3500 or max_height<5.8 or absf(car.position.y-1.73)>.15:fail("Bridge summit or descent missing");return
 	print("GSA_OTA_CONNECTED_EAST_DRIVE_PASS ",snappedf(_distance,.1)," ",snappedf(approach_distance,.1)," ",snappedf(max_height,.01))
 	# Optional native overview uses a test-only camera after the actual

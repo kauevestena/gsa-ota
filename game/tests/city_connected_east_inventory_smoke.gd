@@ -23,6 +23,20 @@ func _run()->void:
 		fail("Combined city furniture clearance");return
 	if city.get_node("CityParkedFleet").get_child_count()!=21 or city.get_node("CityPedestrians").get_child_count()!=24:
 		fail("Combined street population");return
+	# A wanted cell is a physical preview-domain cell, not a guarantee
+	# that the cell has a generic lot. Independently brute-force the
+	# clipped L-shaped grid using distance from a point to a rectangle.
+	for q in [[500360.0,7400956.0],[500600.0,7401196.0],[501680.0,7400448.0]]:
+		var expected_cells:Array[Vector2i]=[]
+		for y in 15:
+			for x in 20:
+				if y>=10 and x>=10:continue
+				var e0:=500000.0+x*100.0;var n0:=7400000.0+y*100.0
+				var dx:float=q[0]-clampf(q[0],e0,e0+100.0)
+				var dy:float=q[1]-clampf(q[1],n0,n0+100.0)
+				if dx*dx+dy*dy<=380.0*380.0:expected_cells.append(Vector2i(x,y))
+		if city._wanted_cells(q[0],q[1])!=expected_cells:fail("Combined wanted sectors differ");return
+	print("GSA_OTA_CONNECTED_EAST_WANTED_UNION_PASS 3")
 	var space:PhysicsDirectSpaceState3D=city.get_world_3d().direct_space_state
 	for enu in [[500360,7400990],[500360,7401010],[501100,7400990]]:
 		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Layout.to_local(enu[0],enu[1],100.2),Layout.to_local(enu[0],enu[1],99)))
