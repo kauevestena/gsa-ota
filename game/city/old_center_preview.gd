@@ -511,14 +511,90 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 func _observer_enu()->PackedFloat64Array:
 	return Layout.to_enu(_car.global_position if _car.occupied else _walker.global_position)
 
+# Corner shops dress only the otherwise blank street-facing flank of
+# a provisional outer-bay building. The shallow visual layer stays
+# within the existing frontage strip and is not a survey feature.
+# Three immutable original-art styles share a small local mesh bundle.
+var _corner_shop_meshes:Dictionary={}
+
+var _corner_shop_border:StandardMaterial3D
+
+func _corner_shop_records(style:int)->Array:
+	if _corner_shop_meshes.has(style):return _corner_shop_meshes[style]
+	var shop:=Node3D.new()
+	var painted:=_surface(Color(["#696e59","#865f4d","#597077"][style]))
+	var border:=_corner_shop_border
+	if border==null:
+		border=_surface(Color("#c3b79c"));_corner_shop_border=border
+	_begin_building_batch()
+	for x in [-4.0,4.0]:
+		# 1.8 m show windows and a 2.35 m entry at pedestrian scale.
+		_box_batched(shop,Vector3(x,1.47,.045),Vector3(3.8,1.85,.10),border,false,false)
+		_box_batched(shop,Vector3(x,1.47,.106),Vector3(3.46,1.52,.045),_glass,false,false)
+		_box_batched(shop,Vector3(x,1.47,.138),Vector3(.09,1.52,.04),_trim,false,false)
+		_box_batched(shop,Vector3(x,.48,.10),Vector3(3.8,.16,.16),_trim,false,false)
+		_box_batched(shop,Vector3(x,2.78,.075),Vector3(3.8,.48,.15),painted,false,false)
+	_box_batched(shop,Vector3(0,1.20,.105),Vector3(1.34,2.35,.17),_steel,false,false)
+	_box_batched(shop,Vector3(0,1.64,.202),Vector3(.86,1.20,.025),_glass,false,false)
+	_box_batched(shop,Vector3(.45,1.06,.21),Vector3(.12,.065,.035),border,false,false)
+	_flush_building_batch(shop)
+	var records:Array=[]
+	for geometry:MeshInstance3D in shop.get_children():
+		records.append({"mesh":geometry.mesh,"material":geometry.material_override})
+	_corner_shop_meshes[style]=records
+	shop.free()
+	return records
+
+
+# Group the same shallow surfaces into per-sector mesh/material instances.
+# The holder is a child of one existing building, so the streamed sector
+# still contains only its independent canonical building nodes. The top-
+# level visual holder uses the same original world transforms, with no
+# extra collisions or occluders, and retires with the sector.
+func _batch_corner_shop(block:Node3D,item:Dictionary,groups:Dictionary)->void:
+	var parts:=String(item.name).split("_")
+	var bay:=int(parts[4])
+	if bay==1:return
+	var flank:float=(-1.0 if bay==0 else 1.0)*(1.0 if item.yaw==0.0 else -1.0)
+	var style:int=(int(parts[1])+2*int(parts[2])+int(parts[3]))%3
+	var at:=block.global_transform*Transform3D(Basis(Vector3.UP,flank*PI*.5),Vector3(flank*float(item.width)*.5,0,0))
+	for record:Dictionary in _corner_shop_records(style):
+		var key:="%d:%d"%[record.mesh.get_instance_id(),record.material.get_instance_id()]
+		if not groups.has(key):
+			groups[key]={"mesh":record.mesh,"material":record.material,"transforms":[]}
+		groups[key].transforms.append(at)
+
+func _flush_corner_shops(holder:Node3D,groups:Dictionary)->void:
+	if groups.is_empty():return
+	var anchor:=holder.get_child(0)
+	var batch_holder:=Node3D.new();batch_holder.name="CornerShopSector"
+	anchor.add_child(batch_holder)
+	batch_holder.top_level=true;batch_holder.global_transform=Transform3D.IDENTITY
+	for row in groups.values():
+		var batch:=MultiMesh.new()
+		batch.transform_format=MultiMesh.TRANSFORM_3D;batch.mesh=row.mesh
+		batch.instance_count=row.transforms.size()
+		for index in batch.instance_count:batch.set_instance_transform(index,row.transforms[index])
+		var detail:=MultiMeshInstance3D.new()
+		detail.multimesh=batch;detail.material_override=row.material
+		detail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# The dummy renderer returns identity for MultiMesh readback.
+		# Preserve submitted poses only in headless verification.
+		if DisplayServer.get_name()=="headless":detail.set_meta("logical_shop_transforms",row.transforms)
+		batch_holder.add_child(detail)
+
+
 func _load_sector(cell:Vector2i)->void:
 	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
 	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
 	add_child(holder);_sector_nodes[cell]=holder
+	var groups:Dictionary={}
 	for item:Dictionary in _sector_specs[cell]:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
+		_batch_corner_shop(block,item,groups)
+	_flush_corner_shops(holder,groups)
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
