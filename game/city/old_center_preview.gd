@@ -12,8 +12,9 @@ const MARKET_EAST_BOUNDS := [499000.0,7400000.0,500000.0,7400500.0]
 @export var expand_market_east:=false
 @export var expand_market_north:=false
 @export var expand_market_full:=false
+@export var expand_freight_approach:=false
 func _market_west()->float:return 498000.0 if expand_market_full else 499000.0
-func _market_extent()->float:return 1000.0 if expand_market_north else 500.0
+func _market_extent()->float:return 1500.0 if expand_freight_approach else (1000.0 if expand_market_north else 500.0)
 func _market_bounds()->Array:return [_market_west(),7400000.0,500000.0,7400000.0+_market_extent()]
 @export var expand_waterfront := false
 @export var expand_waterfront_east := false
@@ -238,6 +239,7 @@ func _physics_process(delta:float)->void:
 	if expand_market_east:text="Eastern City + Market Quarter · Drive %.0f m · No campaign credit"%_meters
 	if expand_market_north:text="Eastern City + North Market · Drive %.0f m · No campaign credit"%_meters
 	if expand_market_full:text="Eastern City + Full Market · Drive %.0f m · No campaign credit"%_meters
+	if expand_freight_approach:text="Eastern City + Freight approach · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 	var hint:Label=$HUD.get_node_or_null("OrbitHint")
 	if hint!=null:hint.visible=not _car.occupied
@@ -1003,6 +1005,10 @@ func _add_market_shop(block:Node3D,item:Dictionary)->void:
 	var extent:float=float(item.depth) if absf(facing.x)>.5 else float(item.width)
 	var anchor:=Vector3(facing.x*float(item.width)*.5,0,facing.z*float(item.depth)*.5)
 	var angle:=atan2(facing.x,facing.z)
+	if Layout.to_enu(item.position)[1]>=7401000.0:
+		_add_shop_front(block,3+id%2,anchor,angle,"MarketShopFront")
+		if extent<12.2:block.get_node("MarketShopFront").scale.x=extent/12.2
+		return
 	if row_house and id%3==0:
 		# Simple residential entrances alternate with shopfronts. Two
 		# shared visual meshes only, never new collision geometry.
@@ -1140,12 +1146,29 @@ func _append_shop_lettering(style:int,vertices:PackedVector3Array,normals:Packed
 					for index in [0,2,1,0,3,2]:indices.append(offset+index)
 
 
+func _freight_shell(item:Dictionary)->Node3D:
+	var root:=Node3D.new();root.position=item.position;root.rotation.y=item.yaw;add_child(root)
+	var w:float=item.width;var h:float=item.height;var d:float=item.depth
+	var wall:=_surface(Color(item.color),.22,29)
+	_uv_box(root,Vector3(0,h*.5,0),Vector3(w,h,d),wall,true,29)
+	_box(root,Vector3(0,h+.12,0),Vector3(w,.24,d),_steel)
+	# A generic pair of industrial loading doors, with horizontal ribs.
+	for x in [-w*.23,w*.23]:
+		for sign in [-1.0,1.0]:
+			var depth:float=sign*(d*.5+.045)
+			_box(root,Vector3(x,2.4,depth),Vector3(minf(5.2,w*.38),4.8,.09),_trim)
+			_box(root,Vector3(x,2.4,depth+sign*.055),Vector3(minf(4.8,w*.34),4.35,.025),_steel)
+			for line in 6:
+				_box(root,Vector3(x,.55+float(line)*.72,depth+sign*.075),Vector3(minf(4.8,w*.34),.035,.025),_trim)
+	return root
+
+
 func _load_sector(cell:Vector2i)->void:
 	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
 	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
 	add_child(holder);_sector_nodes[cell]=holder
 	for item:Dictionary in _sector_specs[cell]:
-		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
+		var block:=_freight_shell(item) if item.get("freight_warehouse",false) else _building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
 		if String(item.name).begins_with("PreviewBuilding_") or String(item.name).begins_with("StreetInfillCorner_"):_add_corner_shop(block,item)
@@ -1655,6 +1678,7 @@ func _build_market_north_population()->void:
 # extension, spread over the original grid rather than concentrated at the hall.
 func _build_market_full_population()->void:
 	var circuits:Array=[[-280.0,116.0],[-1240.0,116.0],[-1720.0,116.0],[-1480.0,596.0],[-1000.0,596.0]]
+	if expand_freight_approach:circuits.append_array([[-280.0,1076.0],[-760.0,1076.0],[-1240.0,1076.0],[-1720.0,1076.0]])
 	var holder:=Node3D.new();holder.name="MarketFullResidents";add_child(holder)
 	for index in circuits.size():
 		var e:float=circuits[index][0];var n:float=circuits[index][1]
@@ -1742,10 +1766,15 @@ func _plan_market_east()->void:
 		_plan_market_frontages(colors,5,10,-20,-10)
 		_plan_market_rows(0,5,-20,-10)
 		_plan_market_rows(5,10,-20,-10)
+	if expand_freight_approach:
+		_plan_freight_base()
+		var industrial:Array[String]=["#888b80","#9b9c93","#8c8275","#758480","#979687"]
+		_plan_market_frontages(industrial,10,15,-20,0)
+		_plan_market_rows(10,15,-20,0)
 
 
 func _plan_market_base(colors:Array[String],first_col:int,last_col:int)->void:
-	for y in range(int(_market_extent()/100.0)):
+	for y in range(mini(10,int(_market_extent()/100.0))):
 		for x in range(first_col,last_col):
 			var cell:=Vector2i(x,y)
 			if cell==Vector2i(-8,3):continue
@@ -1762,6 +1791,29 @@ func _plan_market_base(colors:Array[String],first_col:int,last_col:int)->void:
 						"yaw":0.0 if slot<2 else PI,"color":colors[absi(x+y+slot)%colors.size()],"name":"MarketInfill_%d_%d_%d"%[x,y,slot]})
 					_market_lots+=1;_district_blocks+=1;break
 			if not lots.is_empty():_sector_specs[cell]=lots
+
+# Industrial approach: same four source slot centers, warehouse proportions
+# and muted surfaces. This is provisional OTA infill, not a claim to the
+# original RNG inventory. The actual depot lies north of this increment.
+func _plan_freight_base()->void:
+	var colors:Array[String]=["#888b80","#9b9c93","#8c8275","#758480","#979687"]
+	for y in range(10,15):
+		for x in range(-20,0):
+			var cell:=Vector2i(x,y)
+			var min_e:=500000.0+100*x;var min_n:=7400000.0+100*y
+			var lots:Array=[]
+			for slot in 4:
+				var w:=24.0+float(absi(x*17+y*13+slot)%7);var d:=24.0+float(absi(x*7+y*11+slot)%7)
+				var e:=min_e+float([26,74,26,74][slot]);var n:=min_n+float([26,26,74,74][slot])
+				for shrink in [1.,.8,.6]:
+					var bounds:Array=[e-w*shrink*.5,n-d*shrink*.5,e+w*shrink*.5,n+d*shrink*.5]
+					if _roads.any(func(road):return Layout.overlaps(bounds,road.bounds,4.0)):continue
+					var h:=8.0+float(absi(x*11+y*5+slot*3)%8)
+					lots.append({"position":Layout.to_local(e,n,99.72),"width":w*shrink,"height":h,"depth":d*shrink,
+						"yaw":0.0 if slot<2 else PI,"color":colors[absi(x+y+slot)%colors.size()],"name":"FreightWarehouse_%d_%d_%d"%[x,y,slot],"freight_warehouse":true})
+					_district_blocks+=1;break
+			if not lots.is_empty():_sector_specs[cell]=lots
+
 
 # Put smaller buildings at the street-facing edge in the broad western
 # blocks, without touching the existing lot inventory or landmark reserve.
@@ -1818,6 +1870,7 @@ func _plan_market_rows(first_row:int,last_row:int,first_col:int=-10,last_col:int
 			var at:=Layout.to_enu(lot.position)
 			occupied.append([at[0]-float(lot.width)*.5,at[1]-float(lot.depth)*.5,at[0]+float(lot.width)*.5,at[1]+float(lot.depth)*.5])
 	var colors:Array[String]=["#b3a18b","#a98d78","#b9b5a0","#939e8f","#c4aa87","#959a9c"]
+	if first_row>=10:colors=["#888b80","#9b9c93","#8c8275","#758480","#979687","#858d8d"]
 	var lower:=7399976.0 if first_row==0 else 7400000.0+first_row*100.0
 	var upper:=7400000.0+last_row*100.0
 	for road in Layout.clipped_roads([500000.0+100.0*first_col,lower,500000.0+100.0*last_col,upper]):
@@ -1900,6 +1953,7 @@ func _build_preview_edges()->void:
 	if expand_market_east:
 		var extent:=_market_extent()
 		boundary[0]=[0.0,-(1500.0+extent)*.5,.6,1500.0-extent]
+		if is_equal_approx(extent,1500.0):boundary.remove_at(0)
 		boundary.append_array([[_market_west()-500000.,-(extent-24)*.5,.6,extent+24],[(_market_west()-500000.)*.5,24.,500000.-_market_west(),.6],[(_market_west()-500000.)*.5,-extent,500000.-_market_west(),.6],[0.,12.,.6,24.]])
 	for b in boundary:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"

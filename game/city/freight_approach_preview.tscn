@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="PackedScene" path="res://city/old_center_preview.tscn" id="1"]
+
+[node name="FreightApproachPreview" instance=ExtResource("1")]
+expand_waterfront = true
+expand_waterfront_east = true
+expand_waterfront_pier = true
+expand_port_approach = true
+expand_connected_east = true
+preview_vivid_streets = true
+preview_street_infill = true
+preview_commerce_block = true
+expand_market_east = true
+expand_market_north = true
+expand_market_full = true
+expand_freight_approach = true
