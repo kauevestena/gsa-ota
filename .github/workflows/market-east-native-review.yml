@@ -43,6 +43,7 @@ jobs:
             rm -rf "$d"
           done
           grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 142 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_STREETSCAPE_PASS 6 3' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_HALL_WALK_PASS' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_POPULATION_PASS 8 12' evidence/city_market_east_smoke.log

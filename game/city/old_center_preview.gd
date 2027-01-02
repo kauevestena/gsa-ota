@@ -170,7 +170,9 @@ func _ready() -> void:
 		port_ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=_connected_roads()
 	_build_avenues()
-	if expand_market_east:_build_market_east()
+	if expand_market_east:
+		_build_market_east()
+		_build_market_curbside()
 	if preview_commerce_block:_build_original_commerce_block()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
@@ -426,10 +428,17 @@ func _populate_curbside_cars()->void:
 		[354.45,1140.0,PI,A.Style.HATCHBACK,"#815c50"],
 		[485.55,1243.0,0.0,A.Style.DELIVERY,"#8a9986"],
 		[441.0,1190.45,-PI/2,A.Style.WAGON,"#826f58"]])
+	if expand_market_east:slots.append_array([
+		[-754.45,285.0,0.0,A.Style.SEDAN,"#6d7b86"],
+		[-765.55,299.0,PI,A.Style.HATCHBACK,"#815c50"],
+		[-690.0,350.45,-PI/2,A.Style.WAGON,"#826f58"],
+		[-660.0,361.55,PI/2,A.Style.DELIVERY,"#8a9986"],
+		[-514.45,250.0,0.0,A.Style.SEDAN,"#5c6858"],
+		[-525.55,225.0,PI,A.Style.WAGON,"#8a8774"]])
 	for slot in slots:
 		var vehicle:=StaticBody3D.new()
 		vehicle.name="CityParked_%02d"%holder.get_child_count()
-		vehicle.position=Layout.to_local(500000.0+slot[0],7400000.0+slot[1])+Vector3.UP*.67
+		vehicle.position=Layout.to_local(500000.0+slot[0],7400000.0+slot[1])+Vector3.UP*(.75 if slot[0]<0 else .67)
 		vehicle.rotation.y=slot[2]
 		var art:=A.make_fleet_car(slot[3],Color(slot[4]),slot[3]==A.Style.WAGON)
 		art.name="ParkedShell"
@@ -1387,6 +1396,51 @@ func _build_market_east()->void:
 	var label:=Label3D.new();label.text="MERCADO MUNICIPAL";label.position=Vector3(0,5,-11)
 	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.visibility_range_end=90
 	label.font_size=36;label.pixel_size=.018;hall.add_child(label)
+	var trim:=_surface(Color("#b87542"));var glass:=_surface(Color("#455a54"))
+	for z in [-4.8,4.8]:
+		_box(hall,Vector3(-16.035,2.45,z),Vector3(.075,2.5,3.9),trim).name="WestWindowFrame"
+		_box(hall,Vector3(-16.09,2.43,z),Vector3(.045,2.18,3.55),glass).name="WestWindow"
+	_box(hall,Vector3(-16.09,1.30,0),Vector3(.16,2.55,2.4),_surface(Color("#665d45"))).name="WestMarketDoor"
+	var sign:=Label3D.new();sign.text="MERCADO";sign.position=Vector3(-16.22,4.60,0)
+	sign.rotation.y=-PI/2;sign.font_size=48;sign.pixel_size=.025;sign.outline_size=4
+	sign.modulate=Color("#fff0bc");hall.add_child(sign)
+
+
+func _build_market_curbside()->void:
+	var holder:=Node3D.new();holder.name="MarketCurbsideParking";add_child(holder)
+	var pads:=ParkingPaintMesh.new();var buffers:=ParkingPaintMesh.new();var lines:=ParkingPaintMesh.new()
+	for road in _market_roads:
+		var b:Array=road.bounds;var east:bool=road.axis=="east"
+		var axis:int=0 if east else 1;var cross_axis:=1-axis
+		var center:float=(b[cross_axis]+b[cross_axis+2])*.5
+		# Use the original, not clipped, street center for the lane bands.
+		for original in Layout.road_strips():
+			if original.id==road.id:center=(original.bounds[cross_axis]+original.bounds[cross_axis+2])*.5;break
+		var spans:Array=[[b[axis]+5,b[axis+2]-5]]
+		for cross in _market_roads:
+			if cross.axis==road.axis or not Layout.overlaps(b,cross.bounds):continue
+			var split:Array=[];var middle:float=(cross.bounds[axis]+cross.bounds[axis+2])*.5
+			for span in spans:
+				if span[0]<middle-12:split.append([span[0],minf(span[1],middle-12)])
+				if span[1]>middle+12:split.append([maxf(span[0],middle+12),span[1]])
+			spans=split
+		var paint_y:=.201 if east else .221
+		for span in spans:
+			if span[1]-span[0]<8:continue
+			for side in [-1.0,1.0]:
+				var inner:float=center+side*3.25;var bay:float=center+side*4.35;var outer:float=center+side*6.75
+				var lo:=maxf(b[cross_axis],minf(bay,outer));var hi:=minf(b[cross_axis+2],maxf(bay,outer))
+				if hi-lo<2.39:continue
+				_parking_rect(pads,east,span[0],span[1],lo,hi,paint_y,42)
+				_parking_rect(buffers,east,span[0],span[1],minf(inner,bay),maxf(inner,bay),paint_y,42)
+				for mark in range(ceili((span[1]-span[0])/6)):
+					var at:float=span[0]+mark*6.0
+					_parking_rect(lines,east,at,minf(at+2.7,span[1]),inner-.055,inner+.055,paint_y+.006,25)
+					if mark>0:_parking_rect(lines,east,at-.055,at+.055,lo+.22,hi-.22,paint_y+.006,25)
+				_curbside_count+=1
+	for pair in [[pads,_parking_pad],[buffers,_parking_buffer],[lines,_parking_line]]:
+		var mesh:=MeshInstance3D.new();mesh.mesh=pair[0].commit();mesh.material_override=pair[1]
+		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;holder.add_child(mesh)
 
 # A connected, low-density west loop on the original 240 m streets,
 # and ordinary pedestrians on the actual sidewalk bands.

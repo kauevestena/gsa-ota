@@ -49,6 +49,17 @@ func _run()->void:
 			count+=1
 	if count!=city._market_lots or cells<45 or count<140:fail("Insufficient Market buildings "+str([count,cells]));return
 	print("GSA_OTA_MARKET_INVENTORY_PASS ",count," ",cells," ",city._market_roads.size())
+	var parking:=city.get_node_or_null("MarketCurbsideParking")
+	if parking==null or parking.get_child_count()!=3:fail("Missing Market curbside paint");return
+	for mesh in parking.get_children():
+		if mesh.mesh==null or mesh.mesh.get_surface_count()!=1 or mesh.mesh.surface_get_array_len(0)<12:fail("Empty Market parking band");return
+	var parked:=0
+	for body in city.get_node("CityParkedFleet").get_children():
+		if body.position.x>=0:continue
+		if absf(body.position.y-.75)>.001 or body.get_node_or_null("ParkedCollider")==null:fail("Market parking ground/solid mismatch");return
+		parked+=1
+	if parked!=6 or hall.get_node_or_null("WestMarketDoor")==null:fail("Missing Market streetscape detail");return
+	print("GSA_OTA_MARKET_STREETSCAPE_PASS ",parked," ",parking.get_child_count())
 	var traffic:Array=[]
 	for child in city.get_children():
 		if String(child.name).begins_with("MarketTraffic_"):traffic.append(child)
