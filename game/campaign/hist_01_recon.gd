@@ -13,6 +13,7 @@ const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
 const ScoutGimbalina := preload("res://campaign/hist_01_scout_gimbalina.gd")
 const SpotterHazard := preload("res://campaign/hist_01_spotter_hazard.gd")
 const FlyerShader := preload("res://campaign/hist_01_flyer.gdshader")
+const PigeonShader := preload("res://campaign/pigeon_lens.gdshader")
 const MudShader := preload("res://campaign/mud_lens.gdshader")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
@@ -220,6 +221,14 @@ func _toggle_alley_dog()->void:
 	_mark_shutter_dirty()
 
 
+func _toggle_pigeons()->void:
+	_ensure_scout_hazards()
+	_spotter_hazard.toggle_pigeons(_cart.global_position)
+	_hazard_status.text=_spotter_hazard.status_text()
+	_hazard_status.show()
+	_mark_shutter_dirty()
+
+
 func _step_spotters(delta: float, speed_mps: float) -> void:
 	# The original source uses physical seconds, not the game calendar.
 	# Actual clamped cart displacement (not requested velocity) governs cleaning.
@@ -309,6 +318,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_open_photo(next)
 		return
 	match event.physical_keycode:
+		KEY_J:
+			get_viewport().set_input_as_handled()
+			_toggle_pigeons()
 		KEY_G:
 			get_viewport().set_input_as_handled()
 			_toggle_alley_dog()
@@ -717,11 +729,12 @@ func _attach_lens_obstruction(sensor: SubViewport, fraction: float) -> void:
 	paper.name = "Flyer"
 	paper.size = Vector2(width, RawImage.IMAGE_SIZE.y)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if _spotter_hazard!=null and _spotter_hazard.last_splatter_kind=="mud":
-		paper.name="Mud"
+	if _spotter_hazard!=null and _spotter_hazard.last_splatter_kind in ["mud","pigeon"]:
+		var pigeon:bool=_spotter_hazard.last_splatter_kind=="pigeon"
+		paper.name="PigeonSplatter" if pigeon else "Mud"
 		paper.size=Vector2(RawImage.IMAGE_SIZE)
 		var mud_material:=ShaderMaterial.new()
-		mud_material.shader=MudShader
+		mud_material.shader=PigeonShader if pigeon else MudShader
 		mud_material.set_shader_parameter("obstruction_width",width)
 		paper.material=mud_material
 	else:

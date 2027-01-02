@@ -1,6 +1,8 @@
 extends Node3D
 ## Opt-in ordinary Scout rehearsal only. The camera has a physical lens,
 ## but neither turning this on nor acting here accepts a campaign contract.
+const Pigeon := preload("res://science/original_pigeon_proximity.gd")
+const PigeonArt := preload("res://campaign/hist_01_scout_pigeons.gd")
 const Dog := preload("res://science/original_early_alley_dogs.gd")
 const DogArt := preload("res://campaign/hist_01_scout_dog.gd")
 const Mud := preload("res://science/original_mud_puddles.gd")
@@ -31,6 +33,10 @@ var _dog:=Dog.new()
 var _dog_actor:Node3D
 var _dog_label:Label3D
 var _dog_query:=PhysicsShapeQueryParameters3D.new()
+var pigeon_remaining:=0.0
+var pigeon_count:=0
+var _pigeon:=Pigeon.new()
+var _flock:Node3D
 
 
 func setup() -> void:
@@ -72,7 +78,7 @@ func setup() -> void:
 
 func toggle() -> void:
 	enabled = not enabled
-	visible = enabled or mud_enabled or dog_enabled
+	visible = enabled or mud_enabled or dog_enabled or pigeon_remaining>0.0
 	for actor in _actors:actor.visible=enabled
 	if not enabled:
 		_warning = false
@@ -94,7 +100,7 @@ func toggle_mud()->void:
 			puddle.material_override=mat;puddle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(puddle);_puddles.append(puddle)
 	mud_enabled=not mud_enabled
-	visible=enabled or mud_enabled or dog_enabled
+	visible=enabled or mud_enabled or dog_enabled or pigeon_remaining>0.0
 	for actor in _actors:actor.visible=enabled
 	for puddle in _puddles:puddle.visible=mud_enabled
 	_last_notice="Dry puddles: hold Shift to slow below 1.25 m/s." if mud_enabled else "Mud rehearsal paused; lens unchanged."
@@ -113,10 +119,43 @@ func toggle_dog()->void:
 		_dog_label.font_size=32;_dog_label.pixel_size=.006;_dog_actor.add_child(_dog_label)
 		var radius:=SphereShape3D.new();radius.radius=.35;_dog_query.shape=radius
 	dog_enabled=not dog_enabled
-	visible=enabled or mud_enabled or dog_enabled
+	visible=enabled or mud_enabled or dog_enabled or pigeon_remaining>0.0
 	for actor in _actors:actor.visible=enabled
 	_dog_actor.visible=dog_enabled
 	_last_notice="Avoid the alley dog or move away during its warning." if dog_enabled else "Dog rehearsal paused."
+
+func toggle_pigeons(cart:Vector3)->void:
+	if _flock==null:
+		_flock=PigeonArt.new();_flock.name="PigeonFlock";add_child(_flock)
+	if pigeon_remaining>0.0:
+		pigeon_remaining=0.0;_pigeon.dwell_s=0.0;_flock.hide()
+		_last_notice="Pigeon rehearsal stopped; lens unchanged."
+	else:
+		pigeon_remaining=35.0;_pigeon.dwell_s=0.0
+		var p:=Pigeon.flock_position(Route.ORIGIN_ENU[0]+cart.x,Route.ORIGIN_ENU[1]-cart.z)
+		_flock.position=Vector3(p[0]-Route.ORIGIN_ENU[0],p[2]-Route.ORIGIN_ENU[2],Route.ORIGIN_ENU[1]-p[1])
+		_flock.show();_last_notice="Pigeon flock overhead. Move away before lens splatter."
+	visible=enabled or mud_enabled or dog_enabled or pigeon_remaining>0.0
+
+
+func _step_pigeons(delta:float,cart:Vector3)->bool:
+	if _flock==null:return false
+	pigeon_remaining=maxf(0.0,pigeon_remaining-delta)
+	var active:=pigeon_remaining>0.0
+	var event:=_pigeon.advance(delta,Route.ORIGIN_ENU[0]+cart.x,Route.ORIGIN_ENU[1]-cart.z,
+		"pigeon" if active else "",active,not active)
+	if _flock!=null:
+		_flock.visible=active
+		if active:
+			var p:Array=event.flock
+			_flock.position=Vector3(p[0]-Route.ORIGIN_ENU[0],p[2]-Route.ORIGIN_ENU[2],Route.ORIGIN_ENU[1]-p[1])
+			_flock.advance(delta)
+	if event.splash:
+		pigeon_count+=1;last_splatter_kind="pigeon";obstruction=minf(1.0,obstruction+.16)
+		cleaning_s=0.0;_last_notice="Pigeons splattered the lens! Review photos and clean."
+	visible=enabled or mud_enabled or dog_enabled or active
+	return event.splash
+
 
 func dog_stumble_s()->float:return _dog.stumble
 
@@ -158,6 +197,7 @@ func _step_alley_dog(delta:float,cart:Vector3)->void:
 # as safe-to-clean physical time. Disabled (Calm) rehearsal only decays.
 func step(delta: float, cart: Vector3, speed_mps: float, cleaning_held: bool) -> bool:
 	var was := status_text()
+	var pigeon_splash:=_step_pigeons(delta,cart)
 	var events := _model.advance(delta, Route.ORIGIN_ENU[0] + cart.x,
 		Route.ORIGIN_ENU[1] - cart.z, enabled, not enabled)
 	_warning = enabled and events.get("warning", false)
@@ -181,6 +221,7 @@ func step(delta: float, cart: Vector3, speed_mps: float, cleaning_held: bool) ->
 		obstruction = minf(1.0, obstruction + 0.35)
 		cleaning_s = 0.0
 		_last_notice = "Flyer on the lens! Retake after cleaning."
+	splatter=splatter or pigeon_splash
 	var mud_event:=_mud.advance(delta,Route.ORIGIN_ENU[0]+cart.x,Route.ORIGIN_ENU[1]-cart.z,
 		"Handcart" if mud_enabled else "OnFoot",speed_mps,false)
 	if mud_event.get("splash",false):
@@ -210,6 +251,7 @@ func status_text() -> String:
 	var mode := "Ordinary Scout rehearsal · H: pause" if enabled else "Scout rehearsal paused · H: resume"
 	if not _puddles.is_empty():mode+=" · N: mud %s"%("on" if mud_enabled else "off")
 	if _dog_actor!=null:mode+=" · G: dog %s"%("on" if dog_enabled else "off")
+	if _flock!=null:mode+=" · J: pigeons %s"%("on" if pigeon_remaining>0.0 else "off")
 	var cleaning := " · cleaning %.1f / 3 s" % cleaning_s if cleaning_s > 0.0 else ""
 	return "%s · lens %.0f%% · L: hold stopped, 3 s%s\n%s" % [
 		mode, 100.0 * obstruction, cleaning, _last_notice]
