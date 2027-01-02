@@ -33,7 +33,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_aligned_shop_smoke city_infill_inventory_exact_smoke city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
+          for test in city_market_east_inventory_smoke city_market_visit_smoke city_market_east_smoke city_market_density_walk_smoke city_aligned_shop_smoke city_infill_inventory_exact_smoke city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -49,6 +49,23 @@ jobs:
           grep -Fxq 'GSA_OTA_FRONTAGE_ALIGNMENT_PASS candidate 622.0 11.75 11.75' evidence/city_aligned_shop_smoke.log
           test -s evidence/shops-drive-candidate.png
           test -s evidence/shops-walk-candidate.png
+          grep -Fxq 'GSA_OTA_MARKET_EAST_INVENTORY_EXACT_PASS 1306' evidence/city_market_east_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_VISIT_PASS 6.75 240 1.25' evidence/city_market_visit_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_TITLE_PASS' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_FRONTAGE_PASS 142 102' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_ROW_PASS 369' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_ROAD_FRONTAGE_PASS 1921.4 6042.5' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_MIDBLOCK_POPULATION_PASS 8 16' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_DENSITY_WALK_PASS 785.9 -367.77' evidence/city_market_density_walk_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 613 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_STREETSCAPE_PASS 12 3' evidence/city_market_east_smoke.log
+          grep -Eq '^GSA_OTA_MARKET_SHOPS_PASS ([1-9][0-9]+)$' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_HALL_WALK_PASS' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_POPULATION_PASS 8 12' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_SAVE_SCOPE_PASS' evidence/city_market_east_smoke.log
+          awk '$1 == "GSA_OTA_MARKET_CONNECTED_PASS" {count++; if (NF!=3 || $2<2200 || $2>2300 || $3<10) bad=1} END {exit(count!=1 || bad)}' evidence/city_market_east_smoke.log
+          for shot in market-density-walk market-frontage-drive market-hall-arrival market-hall-walk market-east-return; do test -s "evidence/$shot.png"; done
           grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 554 60 46 1306' evidence/city_street_infill_smoke.log
           grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' evidence/city_commerce_block_smoke.log
           grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' evidence/city_commerce_block_smoke.log

@@ -28,6 +28,7 @@ var _turn_lit := 0.0
 
 # Opt-in ordinary city preview traffic. Depot retains the existing
 # route speed and collision behaviour until independently validated.
+var city_ground_offset:=0.0
 var city_walker:CharacterBody3D
 var city_survey_car:CharacterBody3D
 var city_route_peers:Array[Node3D]=[]
@@ -188,5 +189,5 @@ func _face(distance: float) -> void:
 
 func _sample(distance: float) -> Vector3:
 	var point := route.sample_baked(fposmod(distance, _route_length), true)
-	point.y = CAR_HEIGHT
+	point.y = CAR_HEIGHT + city_ground_offset
 	return point

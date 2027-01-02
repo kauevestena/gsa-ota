@@ -38,6 +38,8 @@ var finish: Vector3
 var waypoints := PackedVector3Array()
 var pace := 1.3
 var phase := 0.0
+# Authored visit stop at the final itinerary endpoint (zero for existing residents).
+var endpoint_pause := 0.0
 var jacket := Color("#8a684e")
 var trousers := Color("#3e4948")
 var skin := Color("#a97e61")
@@ -75,6 +77,7 @@ class WalkLeg:
 	var travel_time: float
 	var ease_time: float
 	var turn_time: float
+	var arrival_pause: float = 0.0
 	var corner_center: Vector3
 	var corner_start_offset: Vector3
 	var corner_exit: Vector3
@@ -139,6 +142,7 @@ func _build_route() -> void:
 		var to := points[next] - direction * trims[next]
 		var leg := WalkLeg.new(from, to, _walk_speed, _cycle)
 		leg.turn_angle = angles[next]
+		if endpoint_pause>0.0 and points[next].is_equal_approx(finish):leg.arrival_pause=endpoint_pause
 		leg.corner_radius = radii[next]
 		leg.turn_time = pivot_duration * (0.75 + 0.25 * absf(leg.turn_angle) / PI)
 		# The arc's peak pace cannot exceed this resident's straight walk.
@@ -155,7 +159,7 @@ func _build_route() -> void:
 		for sample in 12:
 			leg.corner_samples.append(_turn_path(leg, sample / 12.0))
 		_legs.append(leg)
-		_cycle += leg.travel_time + leg.turn_time
+		_cycle += leg.travel_time + leg.turn_time + leg.arrival_pause
 		itinerary_length += leg.length
 	# Authored phases are distances along the itinerary, excluding turn time.
 	var distance := fposmod(phase, 1.0) * itinerary_length
@@ -262,7 +266,7 @@ func _display_curved_walk_arm() -> void:
 	var slot := _active_leg(_elapsed)
 	var leg := _legs[slot]
 	var on_leg := _elapsed - leg.starts_at
-	var until := leg.travel_time - on_leg
+	var until := leg.travel_time + leg.arrival_pause - on_leg
 	var balance := 0.0
 	var body_bank := 0.0
 	var turn_angle := leg.turn_angle
@@ -465,7 +469,7 @@ func _track_return_look() -> Vector2:
 		return Vector2.ZERO
 	# The eyes sight the exit first. The head follows the first change
 	# of support rather than trying to complete the turn before the feet.
-	var pivot := clampf((_elapsed - leg.starts_at - leg.travel_time) / leg.turn_time, 0.0, 1.0)
+	var pivot := clampf((_elapsed - leg.starts_at - leg.travel_time - leg.arrival_pause) / leg.turn_time, 0.0, 1.0)
 	var eyes := smoothstep(0.015, 0.22, pivot) * (1.0 - smoothstep(0.29, 0.53, pivot))
 	var head := smoothstep(0.09, 0.32, pivot) * (1.0 - smoothstep(0.36, 0.61, pivot))
 	return Vector2(deg_to_rad(18.0) * head, deg_to_rad(32.0) * eyes) * signf(leg.turn_angle)
@@ -480,7 +484,7 @@ func _corner_look() -> Vector2:
 		return Vector2.ZERO
 	var leg := _legs[_active_leg(_elapsed)]
 	var angle := absf(leg.turn_angle)
-	var until := leg.starts_at + leg.travel_time - _elapsed
+	var until := leg.starts_at + leg.travel_time + leg.arrival_pause - _elapsed
 	if variant == 0 and leg.corner_radius <= 0.0 and angle > deg_to_rad(165.0):
 		# The older resident locates the return path just before stepping,
 		# then lets their torso and feet finish the turn. Visitor gaze
@@ -574,14 +578,16 @@ func _sample_pose(elapsed: float, travel_rate := 1.0, render_pose := true) -> vo
 	var index := _active_leg(time)
 	var leg := _legs[index]
 	var leg_time := time - leg.starts_at
-	if leg_time >= leg.travel_time:
-		var pivot := clampf((leg_time - leg.travel_time) / leg.turn_time, 0.0, 1.0)
+	if leg_time >= leg.travel_time + leg.arrival_pause:
+		var pivot := clampf((leg_time - leg.travel_time - leg.arrival_pause) / leg.turn_time, 0.0, 1.0)
 		var progress := _turn_progress(leg, pivot)
 		position = _turn_path(leg, progress)
 		rotation.y = leg.heading + leg.turn_angle * progress
 		if not render_pose:return
 		_turn_feet(pivot, leg, index)
 		return
+	# Hold the normal two-foot endpoint pose during an authored arrival pause.
+	leg_time=minf(leg_time,leg.travel_time)
 	var edge_time := minf(leg_time, leg.travel_time - leg_time)
 	var speed_ratio := clampf(edge_time / leg.ease_time, 0.0, 1.0) * travel_rate
 	var walked := _distance_at_time(leg, leg_time)

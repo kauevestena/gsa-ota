@@ -191,7 +191,23 @@ offset_top = 354.0
 offset_right = -18.0
 offset_bottom = 387.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../MarketEastPreview")
 focus_previous = NodePath("../ConnectedEastPreview")
 text = "Eastern City · Quiet tour"
 tooltip_text = "Previous connected geometry review without live traffic. No campaign credit."
+
+
+[node name="MarketEastPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 396.0
+offset_right = -18.0
+offset_bottom = 429.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../QuietEastPreview")
+text = "Explore São Datum · Market Quarter"
+tooltip_text = "3 km² connected preview including the first western Market streets. No campaign credit."
