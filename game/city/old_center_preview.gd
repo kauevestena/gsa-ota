@@ -766,6 +766,9 @@ func _plan_street_infill()->void:
 		# road that cannot overlap that superset with the original 4 m
 		# margin cannot overlap any candidate rectangle in this cell.
 		var envelope:Array=[min_e+2,min_n+2,min_e+98,min_n+98]
+		var sector_reserves:Array=[]
+		for reserve in INFILL_FIXED_RESERVES:
+			if Layout.overlaps(envelope,reserve[1],3):sector_reserves.append(reserve)
 		var sector_roads:Array[Dictionary]=[]
 		for road in _roads:
 			if Layout.overlaps(envelope,road.bounds,4):sector_roads.append(road)
@@ -790,7 +793,7 @@ func _plan_street_infill()->void:
 					var e:=e0+shift.x;var n:=n0+shift.y
 					var b:Array=[e-w*.5,n-d*.5,e+w*.5,n+d*.5]
 					if b[0]<min_e+2 or b[1]<min_n+2 or b[2]>min_e+98 or b[3]>min_n+98:continue
-					if not _available_provisional_lot(b,reserved,sector_roads):continue
+					if not _available_provisional_lot(b,reserved,sector_roads,sector_reserves):continue
 					if Layout.overlaps(b,[500890.0,7400122.75,500910.0,7400134.0],.5):continue
 					if occupied.any(func(other):return Layout.overlaps(b,other,2.0)):continue
 					var name:="StreetInfill_%d_%d_%d"%[cell.x,cell.y,slot]
@@ -830,41 +833,43 @@ func _plan_street_infill()->void:
 
 # The original lot acceptance rules apply to both the existing position
 # and the candidate. Do not move or newly fill source-reserved lots.
-func _available_provisional_lot(b:Array,reserved:Array,sector_roads:Variant=null)->bool:
+const INFILL_FIXED_RESERVES:Array=[
+	[0,[500435.0, 7400482.0, 500489.0, 7400528.0]],
+	[0,[500604.0, 7400468.0, 500756.0, 7400491.0]],
+	[1,[500285.0, 7400985.0, 500315.0, 7401015.0]],
+	[1,[500891.0, 7400900.0, 500909.0, 7401139.0]],
+	[1,[500146.0, 7401171.0, 500174.0, 7401189.0]],
+	[1,[500307.0, 7401272.0, 500333.0, 7401288.0]],
+	[1,[500608.0, 7401189.0, 500752.0, 7401211.0]],
+	[1,[500679.6, 7401319.9, 500680.4, 7401320.1]],
+	[1,[500469.25, 7401308.0, 500490.75, 7401332.0]],
+	[1,[500202.0, 7401346.0, 500338.0, 7401474.0]],
+	[2,[500985.0, 7400435.0, 501015.0, 7400465.0]],
+	[2,[501160.0, 7400218.5, 501200.0, 7400221.5]],
+	[2,[501319.6, 7400309.6, 501320.4, 7400310.4]],
+	[3,[501609.6, 7400519.6, 501610.4, 7400520.4]],
+	[3,[501668.0, 7400350.0, 501692.0, 7400370.0]],
+	[3,[501808.0, 7400630.0, 501832.0, 7400650.0]],
+	[3,[501730.0, 7400476.0, 501754.0, 7400500.0]],
+	[3,[501730.0, 7400396.0, 501754.0, 7400420.0]],
+	[3,[501674.0, 7400438.0, 501890.0, 7400458.0]],
+	[3,[501784.0, 7400030.0, 501796.0, 7400950.0]],
+	[3,[501882.5, 7400439.0, 501977.5, 7400457.0]],
+]
+
+# Every fixed reserve has the same original 3 m margin. The exact
+# activation tests (including border-straddling lots) remain per lot.
+func _available_provisional_lot(b:Array,reserved:Array,sector_roads:Variant=null,sector_reserves:Variant=null)->bool:
 	if Layout.overlaps(b,reserved,3):return false
-	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
-	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
-	# New northern preview lots respect original survey corridors and
-	# landmark envelopes. Existing Old Center lots are kept unchanged;
-	# blocked source areas are reserved rather than assigned new targets.
-	if expand_port_approach and b[1]>7400956.0 and (not expand_connected_east or b[0]<501000.0):
-		for reserve in [
-			[500285.0,7400985.0,500315.0,7401015.0],
-			[500891.0,7400900.0,500909.0,7401139.0],
-			[500146.0,7401171.0,500174.0,7401189.0],
-			[500307.0,7401272.0,500333.0,7401288.0],
-			[500608.0,7401189.0,500752.0,7401211.0],
-			[500679.6,7401319.9,500680.4,7401320.1],
-			[500469.25,7401308.0,500490.75,7401332.0],
-			[500202.0,7401346.0,500338.0,7401474.0]]:
-			if Layout.overlaps(b,reserve,3.0):return false
-	# Source Waterfront region portal, promenade curb and pier control
-	# remain reserved for their actual authored geometry/mission gates.
-	if expand_waterfront and b[2]>501000.0:
-		for reserve in [[500985.0,7400435.0,501015.0,7400465.0],
-			[501160.0,7400218.5,501200.0,7400221.5],
-			[501319.6,7400309.6,501320.4,7400310.4]]:
-			if Layout.overlaps(b,reserve,3):return false
-	if expand_waterfront_east and b[2]>501500.0:
-		for reserve in [[501609.6,7400519.6,501610.4,7400520.4],
-			[501668.0,7400350.0,501692.0,7400370.0],
-			[501808.0,7400630.0,501832.0,7400650.0],
-			[501730.0,7400476.0,501754.0,7400500.0],
-			[501730.0,7400396.0,501754.0,7400420.0],
-			[501674.0,7400438.0,501890.0,7400458.0],
-			[501784.0,7400030.0,501796.0,7400950.0],
-			[501882.5,7400439.0,501977.5,7400457.0]]:
-			if Layout.overlaps(b,reserve,3):return false
+	for entry in (INFILL_FIXED_RESERVES if sector_reserves==null else sector_reserves):
+		match entry[0]:
+			1:
+				if not (expand_port_approach and b[1]>7400956.0 and (not expand_connected_east or b[0]<501000.0)):continue
+			2:
+				if not (expand_waterfront and b[2]>501000.0):continue
+			3:
+				if not (expand_waterfront_east and b[2]>501500.0):continue
+		if Layout.overlaps(b,entry[1],3):return false
 	var n:float=(b[1]+b[3])*.5
 	var half_depth:float=(b[3]-b[1])*.5
 	if b[0]<500420.0 and (absf(n-7400140.0)<half_depth+9.0 or absf(n-7400310.0)<half_depth+9.0 or absf(n-7400362.4)<half_depth+9.0):return false
