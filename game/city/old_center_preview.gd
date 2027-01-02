@@ -857,6 +857,7 @@ func _align_infill_frontages()->void:
 					if other!=name and Layout.overlaps(proposal,occupied[other],2.0):collision=true;break
 				if collision:continue
 				lot.position=Layout.to_local((proposal[0]+proposal[2])*.5,(proposal[1]+proposal[3])*.5)
+				lot.frontage_direction=Vector3(move.x,0,-move.y).normalized().rotated(Vector3.UP,-float(lot.yaw))
 				occupied[name]=proposal;_infill_bounds[name]=proposal;_infill_frontage_moves+=1
 				break
 
@@ -928,9 +929,23 @@ func _add_corner_shop(block:Node3D,item:Dictionary)->void:
 	# generic loading/storefront treatments rather than identical cafes.
 	if expand_port_approach and int(parts[2])>=7:
 		style=3+(int(parts[1])+int(parts[2])+int(parts[3]))%2
-	var shop:=Node3D.new();shop.name="CornerShopFront"
-	shop.position=Vector3(flank*float(item.width)*.5,0,0)
-	shop.rotation.y=flank*PI*.5
+	_add_shop_front(block,style,Vector3(flank*float(item.width)*.5,0,0),flank*PI*.5,"CornerShopFront")
+
+func _add_aligned_shop(block:Node3D,item:Dictionary)->void:
+	var facing:Vector3=item.frontage_direction
+	var extent:float=float(item.depth) if absf(facing.x)>.5 else float(item.width)
+	# Keep the existing, pedestrian-scale storefront completely on its
+	# own facade; narrow infill houses retain their original shell.
+	if extent<12.2:return
+	var parts:=String(item.name).split("_")
+	var style:int=(int(parts[1])+2*int(parts[2])+int(parts[3]))%3
+	var anchor:=Vector3(facing.x*float(item.width)*.5,0,facing.z*float(item.depth)*.5)
+	_add_shop_front(block,style,anchor,atan2(facing.x,facing.z),"AlignedShopFront")
+
+func _add_shop_front(block:Node3D,style:int,origin:Vector3,angle:float,node_name:String)->void:
+	var shop:=Node3D.new();shop.name=node_name
+	shop.position=origin
+	shop.rotation.y=angle
 	block.add_child(shop)
 	if _corner_shop_meshes.has(style):
 		for record:Dictionary in _corner_shop_meshes[style]:
@@ -1054,6 +1069,7 @@ func _load_sector(cell:Vector2i)->void:
 		block.name=item.name
 		block.reparent(holder,true)
 		if String(item.name).begins_with("PreviewBuilding_") or String(item.name).begins_with("StreetInfillCorner_"):_add_corner_shop(block,item)
+		elif item.has("frontage_direction"):_add_aligned_shop(block,item)
 
 # The northern half is a separate rectangle, not Serra. Match the
 # source radius and stable row-major ordering across the owned union.
