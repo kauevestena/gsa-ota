@@ -6862,7 +6862,7 @@ jobs:
           grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' evidence/waterfront-west-native.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/waterfront-west-native.log
           for angle in drive edge return; do test -s "$GSA_OTA_CITY_CAPTURE/waterfront-west-$angle.png"; done
-          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke city_port_approach_inventory_smoke; do
+          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke city_port_approach_inventory_smoke city_corner_shop_color_exact_smoke city_corner_shop_letter_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
           done
@@ -6872,6 +6872,12 @@ jobs:
           grep -Fxq 'GSA_OTA_CITY_BENCH_PASS 8 48 16 3.5' evidence/city_bench_smoke.log
           grep -Fxq 'GSA_OTA_CITY_DISTRICT_FURNITURE_PASS 32 8 56 16 80 24' evidence/city_district_furniture_smoke.log
           grep -Fxq 'GSA_OTA_CITY_PIER_FURNITURE_PASS 80 24' evidence/city_district_furniture_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS old_center_preview 203 e6eae4771c405bbb223ce4f935af2ea1ba14ab12d3f3659c826044be942f9d47 203 3' evidence/city_corner_shop_color_exact_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_preview 314 e4bf0b890c171370f06ca8dec71c577308330c437512cf7fb2e7d7b1591c4a61 314 3' evidence/city_corner_shop_color_exact_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_east_preview 383 65e443f134a68e5abb43a4d244bb4925c8212d9c12f1f7b5d23d530ac65c8b75 383 3' evidence/city_corner_shop_color_exact_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS port_approach_preview 323 f55b9335b382c515b454f45520ce4649820cb77f33186727de444c11353fc8e7 323 5' evidence/city_corner_shop_color_exact_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_LETTER_PASS old_center_preview 203 [444, 452, 552]' evidence/city_corner_shop_letter_smoke.log
+          grep -Fxq 'GSA_OTA_CITY_SHOP_LETTER_PASS port_approach_preview 323 [444, 452, 508, 552, 568]' evidence/city_corner_shop_letter_smoke.log
           export GSA_OTA_SCALE_CAPTURE="$GSA_OTA_CITY_CAPTURE"
           timeout 120s xvfb-run -a -s '-screen 0 1440x900x24' "$GODOT" \
             --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 \
@@ -6879,6 +6885,18 @@ jobs:
           grep -Fq GSA_OTA_CITY_SCALE_RENDER_PASS evidence/city-district-furniture-scale.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' evidence/city-district-furniture-scale.log
           for image in gameplay human-and-car street-eye-level overhead frontage sidewalk lamp-avenue bench; do test -s "$GSA_OTA_SCALE_CAPTURE/$image.png"; done
+          export GSA_OTA_SCALE_CAPTURE="$GSA_OTA_CITY_CAPTURE/storefront"
+          mkdir -p "$GSA_OTA_SCALE_CAPTURE"
+          for test in city_corner_shop_render city_port_industrial_render; do
+            timeout 120s xvfb-run -a -s '-screen 0 1440x900x24' "$GODOT" \
+              --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 1280x720 \
+              --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+          done
+          grep -Fq GSA_OTA_CITY_CORNER_SHOP_RENDER_PASS evidence/city_corner_shop_render.log
+          grep -Fxq 'GSA_OTA_PORT_INDUSTRIAL_RENDER_PASS PreviewBuilding_3_8_1_2 PreviewBuilding_4_8_1_0' evidence/city_port_industrial_render.log
+          for image in gameplay human-and-car street-eye-level overhead frontage sidewalk lamp-avenue bench corner-shop-eye-level corner-shop-oblique port-industrial-0 port-industrial-1; do test -s "$GSA_OTA_SCALE_CAPTURE/$image.png"; done
+          export GSA_OTA_SCALE_CAPTURE="$GSA_OTA_CITY_CAPTURE"
           for test in city_waterfront_east_smoke city_waterfront_bridge_drive_smoke city_waterfront_seam_smoke city_waterfront_pier_title_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_connected_smoke city_port_approach_smoke; do
             timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" \
               --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \

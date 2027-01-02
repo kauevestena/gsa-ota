@@ -596,7 +596,7 @@ jobs:
           assert port_inventory.startswith('extends "res://tests/city_district_furniture_smoke.gd"\n')
           (Path(sys.argv[1]) / "city_port_approach_inventory_smoke.gd").write_text(furniture.split("func _run()->void:")[0] + port_inventory.split("\n", 1)[1])
           PYTHON
-          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke; do
+          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke city_corner_shop_color_exact_smoke city_corner_shop_letter_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
@@ -612,6 +612,12 @@ jobs:
           grep -Fxq 'GSA_OTA_CITY_BENCH_PASS 8 48 16 3.5' "$RUNNER_TEMP/ota-playtest/city_bench_smoke-package.log"
           grep -Fxq 'GSA_OTA_CITY_DISTRICT_FURNITURE_PASS 32 8 56 16 80 24' "$RUNNER_TEMP/ota-playtest/city_district_furniture_smoke-package.log"
           grep -Fxq 'GSA_OTA_CITY_PIER_FURNITURE_PASS 80 24' "$RUNNER_TEMP/ota-playtest/city_district_furniture_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS old_center_preview 203 e6eae4771c405bbb223ce4f935af2ea1ba14ab12d3f3659c826044be942f9d47 203 3' "$RUNNER_TEMP/ota-playtest/city_corner_shop_color_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_preview 314 e4bf0b890c171370f06ca8dec71c577308330c437512cf7fb2e7d7b1591c4a61 314 3' "$RUNNER_TEMP/ota-playtest/city_corner_shop_color_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS waterfront_east_preview 383 65e443f134a68e5abb43a4d244bb4925c8212d9c12f1f7b5d23d530ac65c8b75 383 3' "$RUNNER_TEMP/ota-playtest/city_corner_shop_color_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_COLOR_EXACT_PASS port_approach_preview 323 f55b9335b382c515b454f45520ce4649820cb77f33186727de444c11353fc8e7 323 5' "$RUNNER_TEMP/ota-playtest/city_corner_shop_color_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_LETTER_PASS old_center_preview 203 [444, 452, 552]' "$RUNNER_TEMP/ota-playtest/city_corner_shop_letter_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_SHOP_LETTER_PASS port_approach_preview 323 [444, 452, 508, 552, 568]' "$RUNNER_TEMP/ota-playtest/city_corner_shop_letter_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_LAYOUT_PASS 24 303 166 107 5280 535' "$RUNNER_TEMP/ota-playtest/city_waterfront_east_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS 4023.9' "$RUNNER_TEMP/ota-playtest/city_waterfront_east_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_DRIVE_PASS 209.0 6.18' "$RUNNER_TEMP/ota-playtest/city_waterfront_bridge_drive_smoke-package.log"

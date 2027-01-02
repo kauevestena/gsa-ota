@@ -642,6 +642,140 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 func _observer_enu()->PackedFloat64Array:
 	return Layout.to_enu(_car.global_position if _car.occupied else _walker.global_position)
 
+# Corner shops dress only the otherwise blank street-facing flank of
+# a provisional outer-bay building. The shallow visual layer stays
+# within the existing frontage strip and is not a survey feature.
+# Three retail and two industrial original-art styles share local meshes.
+var _corner_shop_meshes:Dictionary={}
+var _corner_shop_color_material:StandardMaterial3D
+
+func _add_corner_shop(block:Node3D,item:Dictionary)->void:
+	var parts:=String(item.name).split("_")
+	var bay:=int(parts[4])
+	if bay==1:return
+	var flank:float=(-1.0 if bay==0 else 1.0)*(1.0 if item.yaw==0.0 else -1.0)
+	var style: int=(int(parts[1])+2*int(parts[2])+int(parts[3]))%3
+	# The newly opened northern Port retains industrial identity: two
+	# generic loading/storefront treatments rather than identical cafes.
+	if expand_port_approach and int(parts[2])>=7:
+		style=3+(int(parts[1])+int(parts[2])+int(parts[3]))%2
+	var shop:=Node3D.new();shop.name="CornerShopFront"
+	shop.position=Vector3(flank*float(item.width)*.5,0,0)
+	shop.rotation.y=flank*PI*.5
+	block.add_child(shop)
+	if _corner_shop_meshes.has(style):
+		for record:Dictionary in _corner_shop_meshes[style]:
+			var geometry:=MeshInstance3D.new()
+			geometry.mesh=record.mesh;geometry.material_override=record.material
+			geometry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shop.add_child(geometry)
+		return
+	var painted:=_surface(Color(["#696e59","#865f4d","#597077","#7b735c","#5b7373"][style]))
+	var border:=_surface(Color("#c3b79c"))
+	var industrial_panel:StandardMaterial3D
+	if style>=3:industrial_panel=_surface(Color("#525b5a"))
+	_begin_building_batch()
+	for x in [-4.0,4.0]:
+		# 1.8 m show windows and a 2.35 m entry at pedestrian scale.
+		_box_batched(shop,Vector3(x,1.47,.045),Vector3(3.8,1.85,.10),border,false,false)
+		_box_batched(shop,Vector3(x,1.47,.106),Vector3(3.46,1.52,.045),industrial_panel if style>=3 else _glass,false,false)
+		if style>=3:
+			for y in [1.05,1.47,1.89]:
+				_box_batched(shop,Vector3(x,y,.138),Vector3(3.46,.065,.04),_trim,false,false)
+		else:
+			_box_batched(shop,Vector3(x,1.47,.138),Vector3(.09,1.52,.04),_trim,false,false)
+		_box_batched(shop,Vector3(x,.48,.10),Vector3(3.8,.16,.16),_trim,false,false)
+		_box_batched(shop,Vector3(x,2.78,.075),Vector3(3.8,.48,.15),painted,false,false)
+	_box_batched(shop,Vector3(0,1.20,.105),Vector3(1.34,2.35,.17),_steel,false,false)
+	_box_batched(shop,Vector3(0,1.64,.202),Vector3(.86,1.20,.025),_glass,false,false)
+	_box_batched(shop,Vector3(.45,1.06,.21),Vector3(.12,.065,.035),border,false,false)
+	_flush_building_batch(shop)
+	# All five source materials share untextured roughness and UV
+	# settings; only their exact 8-bit palette colors differ. Keep
+	# every indexed vertex/normal/UV and triangle, combining colors
+	# into one immutable surface per shop style instead of five draws.
+	var vertices:=PackedVector3Array()
+	var normals:=PackedVector3Array()
+	var uvs:=PackedVector2Array()
+	var indices:=PackedInt32Array()
+	var colors:=PackedColorArray()
+	for geometry:MeshInstance3D in shop.get_children():
+		var mat:=geometry.material_override as StandardMaterial3D
+		assert(mat.albedo_texture==null and is_equal_approx(mat.roughness,.94))
+		for surface in geometry.mesh.get_surface_count():
+			var arrays:=geometry.mesh.surface_get_arrays(surface)
+			var offset:=vertices.size()
+			vertices.append_array(arrays[Mesh.ARRAY_VERTEX])
+			normals.append_array(arrays[Mesh.ARRAY_NORMAL])
+			uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+			for i in arrays[Mesh.ARRAY_VERTEX].size():colors.append(mat.albedo_color)
+			for index in arrays[Mesh.ARRAY_INDEX]:indices.append(offset+index)
+		geometry.free()
+	_append_shop_lettering(style,vertices,normals,uvs,colors,indices)
+	var arrays:Array=[];arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TEX_UV]=uvs
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var merged:=ArrayMesh.new()
+	merged.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	if _corner_shop_color_material==null:
+		_corner_shop_color_material=_surface(Color.WHITE)
+		_corner_shop_color_material.vertex_color_use_as_albedo=true
+		_corner_shop_color_material.vertex_color_is_srgb=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	var detail:=MeshInstance3D.new()
+	detail.mesh=merged;detail.material_override=_corner_shop_color_material
+	detail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shop.add_child(detail)
+	_corner_shop_meshes[style]=[{"mesh":merged,"material":_corner_shop_color_material}]
+
+
+
+# Original, generic Portuguese storefront labels. The deliberately
+# coarse 5x7 lettering is clipped to the two decorative fascia faces.
+# It shares the shop's one mesh/material, with no label node, collider,
+# survey target, dynamic text rasterization or additional draw call.
+const SHOP_LETTERS := {
+	"A":[14,17,17,31,17,17,17], "C":[14,17,16,16,16,17,14],
+	"D":[30,17,17,17,17,17,30], "E":[31,16,16,30,16,16,31],
+	"É":[2,4,31,16,30,16,31], "F":[31,16,16,30,16,16,16],
+	"I":[31,4,4,4,4,4,31], "M":[17,27,21,21,17,17,17],
+	"N":[17,25,21,19,17,17,17], "O":[14,17,17,17,17,17,14],
+	"P":[30,17,17,30,16,16,16], "R":[30,17,17,30,20,18,17],
+	"S":[15,16,16,14,1,1,30], "T":[31,4,4,4,4,4,4],
+	"U":[17,17,17,17,17,17,14], "Ç":[14,17,16,16,17,14,4],
+	"G":[14,17,16,23,17,17,14], "X":[17,17,10,4,10,17,17],
+	"Z":[31,1,2,4,8,16,31], "Ó":[2,4,14,17,17,17,14],
+}
+const SHOP_WORDS := [["CAFÉ","PADARIA"],["MERCADO","FRUTAS"],["OFICINA","PEÇAS"],
+	["DEPÓSITO","CARGA"],["ARMAZÉM","CAIXAS"]]
+
+func _append_shop_lettering(style:int,vertices:PackedVector3Array,normals:PackedVector3Array,
+		uvs:PackedVector2Array,colors:PackedColorArray,indices:PackedInt32Array)->void:
+	var pixel:=.048
+	var ink:=Color("#eadfbc")
+	for side in 2:
+		var word:String=SHOP_WORDS[style][side]
+		var start_x:=(-4.0 if side==0 else 4.0)-float(word.length()*6-1)*pixel*.5
+		for i in word.length():
+			var rows:Array=SHOP_LETTERS[word[i]]
+			for row in 7:
+				var column:=0
+				while column<5:
+					if (int(rows[row]) & (1 << (4-column)))==0:column+=1;continue
+					var first:=column
+					column+=1
+					while column<5 and (int(rows[row]) & (1 << (4-column)))!=0:column+=1
+					var x:=start_x+float(i*6+first)*pixel
+					var right:=start_x+float(i*6+column)*pixel
+					var y:=2.78+3.5*pixel-float(row+1)*pixel
+					var offset:=vertices.size()
+					for p in [Vector3(x,y,.152),Vector3(right,y,.152),Vector3(right,y+pixel,.152),Vector3(x,y+pixel,.152)]:
+						vertices.append(p);normals.append(Vector3.BACK);uvs.append(Vector2(p.x,p.y));colors.append(ink)
+					for index in [0,2,1,0,3,2]:indices.append(offset+index)
+
+
 func _load_sector(cell:Vector2i)->void:
 	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
 	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
@@ -650,6 +784,7 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
+		_add_corner_shop(block,item)
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
