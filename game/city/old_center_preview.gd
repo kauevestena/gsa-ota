@@ -179,7 +179,9 @@ func _ready() -> void:
 	_populate_city_sidewalks()
 	if preview_vivid_streets:_build_vivid_traffic()
 	elif preview_moving_traffic:_build_city_moving_traffic()
-	if expand_market_east:_build_market_population()
+	if expand_market_east:
+		_build_market_population()
+		_build_market_midblock_population()
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
@@ -437,7 +439,13 @@ func _populate_curbside_cars()->void:
 		[-690.0,350.45,-PI/2,A.Style.WAGON,"#826f58"],
 		[-660.0,361.55,PI/2,A.Style.DELIVERY,"#8a9986"],
 		[-514.45,250.0,0.0,A.Style.SEDAN,"#5c6858"],
-		[-525.55,225.0,PI,A.Style.WAGON,"#8a8774"]])
+		[-525.55,225.0,PI,A.Style.WAGON,"#8a8774"],
+		[-470.0,350.45,-PI/2,A.Style.HATCHBACK,"#8b5c4c"],
+		[-426.0,361.55,PI/2,A.Style.WAGON,"#819284"],
+		[-390.0,350.45,-PI/2,A.Style.SEDAN,"#637180"],
+		[-330.0,361.55,PI/2,A.Style.DELIVERY,"#998975"],
+		[-455.0,110.45,-PI/2,A.Style.SEDAN,"#706b79"],
+		[-370.0,121.55,PI/2,A.Style.HATCHBACK,"#a18e6d"]])
 	for slot in slots:
 		var vehicle:=StaticBody3D.new()
 		vehicle.name="CityParked_%02d"%holder.get_child_count()
@@ -1587,6 +1595,43 @@ func _build_market_population()->void:
 			actor.waypoints=PackedVector3Array([Vector3(-728.0,.152,-347.75)])
 			actor.finish=Vector3(-728.0,.152,-341.0)
 			actor.pace=1.25;actor.phase=0.0;actor.endpoint_pause=4.0
+		holder.add_child(actor)
+
+
+# Fill the previously quiet midblock between the old Market loop and
+# the next original vertical street. The two circuits share a junction
+# but have opposite travel lanes on their common vertical avenue.
+func _build_market_midblock_population()->void:
+	var route:=Curve3D.new()
+	var e:=-520.0;var n:=116.0
+	for row in [[Vector3(e+1.625,0,-n-4),Vector3.FORWARD],[Vector3(e+1.625,0,-n-230),Vector3.FORWARD],
+		[Vector3(e+10,0,-n-238.375),Vector3.RIGHT],[Vector3(e+230,0,-n-238.375),Vector3.RIGHT],
+		[Vector3(e+238.375,0,-n-230),Vector3.BACK],[Vector3(e+238.375,0,-n-10),Vector3.BACK],
+		[Vector3(e+230,0,-n-1.625),Vector3.LEFT],[Vector3(e+10,0,-n-1.625),Vector3.LEFT],
+		[Vector3(e+1.625,0,-n-4),Vector3.FORWARD]]:
+		_traffic_corner(route,row[0],row[1])
+	var peers:Array[Node3D]=[]
+	for i in 8:
+		var car:=AmbientCar.new();car.name="MarketMidblockTraffic_%02d"%i
+		car.route=route;car.start_fraction=.065+float(i)*.125
+		car.body_paint=["#6b7d86","#9d775b","#6b7770","#99806e"][i%4]
+		car.body_style=(i%4) as AmbientCar.VehicleArt.Style
+		car.show_survey_mount=false;car.city_ground_offset=.08
+		car.city_walker=_walker;car.city_survey_car=_car;car.city_route_peers=peers
+		peers.append(car);add_child(car)
+	var holder:=Node3D.new();holder.name="MarketMidblockResidents";add_child(holder)
+	for i in 16:
+		var actor:=Pedestrian.new();actor.name="MarketMidblockResident_%02d"%i
+		var north:float=116.0 if i<8 else 356.0
+		var side:float=-8.5 if i%2==0 else 8.5
+		var slot:=int(i%8/2)
+		var start:float=-505.0+float(slot)*50.0
+		actor.start=Vector3(start,.152,-north-side);actor.finish=Vector3(start+40.0,.152,-north-side)
+		actor.phase=float(i%5)*.17;actor.pace=1.13+float(i%4)*.09
+		actor.jacket=Color(["#9e735f","#4f6974","#81715a","#6e7b69","#a38d72"][i%5])
+		actor.trousers=Color(["#4d555a","#797061","#55524e"][i%3])
+		actor.skin=Color(["#ac7d5d","#805342","#c0987d","#986b50"][i%4])
+		actor.variant=i%5;actor.attention_target=_walker;actor.city_pose_camera=$Camera
 		holder.add_child(actor)
 
 

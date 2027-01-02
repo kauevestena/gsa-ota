@@ -13,7 +13,7 @@ func drive_market(car:SurveyCar,target:Vector2,city:Node)->bool:
 		# Slow behind ordinary traffic; oncoming cars in the other
 		# lane do not affect this lane's commanded speed.
 		for other in city.get_children():
-			if not String(other.name).begins_with("MarketTraffic_"):continue
+			if not (String(other.name).begins_with("MarketTraffic_") or String(other.name).begins_with("MarketMidblockTraffic_")):continue
 			var offset:Vector3=other.position-car.position
 			var ahead:=offset.dot(-car.global_basis.z)
 			var lateral:=absf(offset.dot(car.global_basis.x))
@@ -115,13 +115,15 @@ func _run()->void:
 		if body.position.x>=0:continue
 		if absf(body.position.y-.75)>.001 or body.get_node_or_null("ParkedCollider")==null:fail("Market parking ground/solid mismatch");return
 		parked+=1
-	if parked!=6 or hall.get_node_or_null("WestMarketDoor")==null:fail("Missing Market streetscape detail");return
+	if parked!=12 or hall.get_node_or_null("WestMarketDoor")==null:fail("Missing Market streetscape detail");return
 	print("GSA_OTA_MARKET_STREETSCAPE_PASS ",parked," ",parking.get_child_count())
-	var traffic:Array=[]
+	var traffic:Array=[];var midtraffic:Array=[]
 	for child in city.get_children():
 		if String(child.name).begins_with("MarketTraffic_"):traffic.append(child)
+		if String(child.name).begins_with("MarketMidblockTraffic_"):midtraffic.append(child)
 	var residents:=city.get_node("MarketResidents")
-	if traffic.size()!=8 or residents.get_child_count()!=12:fail("Market population missing");return
+	var midresidents:=city.get_node("MarketMidblockResidents")
+	if traffic.size()!=8 or residents.get_child_count()!=12 or midtraffic.size()!=8 or midresidents.get_child_count()!=16:fail("Market population missing");return
 	# Actual terrain must connect the source 8 cm western floor
 	# without a blocking vertical edge in the local seam approach.
 	for i in 3:await physics_frame
@@ -130,9 +132,11 @@ func _run()->void:
 		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(sample[0],1,-357.625),Vector3(sample[0],-1,-357.625)))
 		if hit.is_empty() or absf(hit.position.y-sample[1])>.006:fail("Physical western seam height "+str([sample,hit]));return
 	print("GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5")
-	var traffic_start:Array=[];var resident_start:Array=[]
+	var traffic_start:Array=[];var resident_start:Array=[];var midtraffic_start:Array=[];var midresident_start:Array=[]
 	for actor in traffic:traffic_start.append(actor.position)
 	for actor in residents.get_children():resident_start.append(actor.position)
+	for actor in midtraffic:midtraffic_start.append(actor.position)
+	for actor in midresidents.get_children():midresident_start.append(actor.position)
 	var car:=city.get_node("SurveyCar") as SurveyCar
 	var walker:=city.get_node("Walker") as CharacterBody3D
 	RenderingServer.render_loop_enabled=false
@@ -193,6 +197,13 @@ func _run()->void:
 		if residents.get_child(i).position.distance_to(resident_start[i])>1:moved_people+=1
 	if moved_cars<7 or moved_people<10:fail("West population did not move");return
 	print("GSA_OTA_MARKET_POPULATION_PASS ",moved_cars," ",moved_people)
+	var midcars:=0;var midpeople:=0
+	for i in midtraffic.size():
+		if midtraffic[i].position.distance_to(midtraffic_start[i])>1:midcars+=1
+	for i in midresidents.get_child_count():
+		if midresidents.get_child(i).position.distance_to(midresident_start[i])>1:midpeople+=1
+	if midcars<7 or midpeople<14:fail("Midblock population did not move");return
+	print("GSA_OTA_MARKET_MIDBLOCK_POPULATION_PASS ",midcars," ",midpeople)
 	print("GSA_OTA_MARKET_CONNECTED_PASS ",snappedf(_distance,.1)," ",streamed)
 	if not await capture("market-east-return"):fail("Return image missing");return
 	RenderingServer.render_loop_enabled=true
