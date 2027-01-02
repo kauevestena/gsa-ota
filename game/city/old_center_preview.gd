@@ -12,13 +12,32 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
 @export var expand_port_approach := false
+@export var expand_connected_east := false
 func _active_bounds()->Array:
+	if expand_connected_east:return WATERFRONT_EAST_BOUNDS
 	if expand_port_approach:return PORT_APPROACH_BOUNDS
 	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
 func _block_cols()->int:
 	return 15 if expand_waterfront_east else (12 if expand_waterfront else 8)
 func _block_rows()->int:
 	return 11 if expand_port_approach else 7
+
+# The L-shaped union is not the full bounding rectangle. Merge only
+# contiguous original road strips by source ID, and never cover Serra.
+func _connected_roads()->Array[Dictionary]:
+	var roads:=Layout.clipped_roads(_active_bounds())
+	if not expand_connected_east:return roads
+	for extra in Layout.clipped_roads([500000.0,7401000.0,501000.0,7401500.0]):
+		var joined:=false
+		for i in roads.size():
+			if roads[i].id!=extra.id:continue
+			var original:Array=roads[i].bounds
+			var next:Array=extra.bounds
+			assert(roads[i].axis=="north" and original[3]==next[1] and original[0]==next[0] and original[2]==next[2])
+			roads[i].bounds=[original[0],original[1],original[2],next[3]]
+			joined=true;break
+		if not joined:roads.append(extra)
+	return roads
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
@@ -105,6 +124,7 @@ func _building(origin:Vector3,width:float,height:float,depth:float,
 	return building
 
 func _district_label() -> String:
+	if expand_connected_east:return "São Datum  /  Connected eastern city preview"
 	if expand_port_approach:return "São Datum  /  Port approach preview"
 	if expand_waterfront_pier:return "São Datum  /  Waterfront pier preview"
 	return "São Datum  /  Old Center + Waterfront grid preview" if expand_waterfront_east else ("São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview")
@@ -131,11 +151,15 @@ func _ready() -> void:
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var span:=1880.0 if expand_waterfront_pier else (2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0))
-	var length:=1500.0 if expand_port_approach else 1000.0
+	var length:=1500.0 if expand_port_approach and not expand_connected_east else 1000.0
 	var ground=_uv_box(self,Vector3(span*.5,-0.15,-length*.5),Vector3(span,.3,length),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_roads=Layout.clipped_roads(_active_bounds())
+	if expand_connected_east:
+		var port_ground:=_uv_box(self,Vector3(500,-.15,-1250),Vector3(1000,.3,500),_concrete,true,33)
+		port_ground.name="PortExtensionGround"
+		port_ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_roads=_connected_roads()
 	_build_avenues()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
@@ -175,6 +199,7 @@ func _physics_process(delta:float)->void:
 	_stream_step()
 	var text:=("Old Center + Waterfront grid preview · Drive %.0f m · No campaign credit" if expand_waterfront_east else ("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit")) % _meters
 	if expand_port_approach:text="Old Center + Port approach preview · Drive %.0f m · No campaign credit"%_meters
+	if expand_connected_east:text="Old Center + Waterfront + Port · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -204,6 +229,7 @@ func _build_avenues()->void:
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
 	for row in _block_rows():
 		for col in _block_cols():
+			if expand_connected_east and row>=7 and col>=8:continue
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
 			var edges:Array=[
@@ -234,6 +260,7 @@ func _build_crossings()->void:
 	_begin_building_batch()
 	for e in range(120,1801 if expand_waterfront_east else (1441 if expand_waterfront else 961),120):
 		for n in range(116,1437 if expand_port_approach else 957,120):
+			if expand_connected_east and n>956 and e>960:continue
 			for side in [-1.0,1.0]:
 				for lane in range(-5,6):
 					var x:float=e+float(lane)*1.14
@@ -559,6 +586,7 @@ func _plan_blocks()->void:
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
 	for row in _block_rows():
 		for col in _block_cols():
+			if expand_connected_east and row>=7 and col>=8:continue
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
 			for face in 2:
@@ -601,7 +629,7 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 	# New northern preview lots respect original survey corridors and
 	# landmark envelopes. Existing Old Center lots are kept unchanged;
 	# blocked source areas are reserved rather than assigned new targets.
-	if expand_port_approach and b[1]>7400956.0:
+	if expand_port_approach and b[1]>7400956.0 and (not expand_connected_east or b[0]<501000.0):
 		for reserve in [
 			[500285.0,7400985.0,500315.0,7401015.0],
 			[500891.0,7400900.0,500909.0,7401139.0],
@@ -786,10 +814,18 @@ func _load_sector(cell:Vector2i)->void:
 		block.reparent(holder,true)
 		_add_corner_shop(block,item)
 
+# The northern half is a separate rectangle, not Serra. Match the
+# source radius and stable row-major ordering across the owned union.
+func _wanted_cells(e:float,n:float)->Array[Vector2i]:
+	var wanted:=Stream.wanted(e,n,_active_bounds())
+	if expand_connected_east:
+		wanted.append_array(Stream.wanted(e,n,[500000.0,7401000.0,501000.0,7401500.0]))
+	return wanted
+
 func _stream_initial()->void:
 	var p:=_observer_enu()
 	_last_stream_cell=Layout.sector_at(p[0],p[1])
-	_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+	_wanted=_wanted_cells(p[0],p[1])
 	for cell in _wanted:_load_sector(cell)
 	_pending_sectors=Stream.missing(_wanted,_sector_specs,_sector_nodes)
 
@@ -801,7 +837,7 @@ func _stream_step()->void:
 	# motion within a cell can also bring a sector across the radius.
 	if cell!=_last_stream_cell or _stream_counter>=30:
 		_stream_counter=0;_last_stream_cell=cell
-		_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+		_wanted=_wanted_cells(p[0],p[1])
 		for active in _sector_nodes.keys():
 			if Stream.sector_distance_squared(p[0],p[1],active)>Stream.UNLOAD_M*Stream.UNLOAD_M:
 				var holder:Node3D=_sector_nodes[active]
@@ -911,6 +947,21 @@ func _build_waterfront_bridge()->void:
 	deck.mesh=builder.commit();deck.material_override=mat;parent.add_child(deck)
 	var body:=StaticBody3D.new();body.name="SourceHeightDeckCollider";parent.add_child(body)
 	var shape:=deck.mesh.create_trimesh_shape();shape.backface_collision=true
+	if expand_connected_east:
+		# Extend the first slope plane under the existing flat ground.
+		# The visual deck and all source elevations remain unchanged;
+		# the collision mesh no longer has an exposed triangle edge at
+		# E=1734 that can catch the box-shaped car at shallow approach angles.
+		var solid_points:=points.duplicate()
+		solid_points[0]=Vector2(1728,Layout.ORIGIN[2]-.36)
+		var faces:=PackedVector3Array()
+		for i in range(solid_points.size()-1):
+			var a:Vector2=solid_points[i];var b:Vector2=solid_points[i+1]
+			var v:=[Layout.to_local(500000+a.x,7400440,a.y),Layout.to_local(500000+b.x,7400440,b.y),
+				Layout.to_local(500000+b.x,7400456,b.y),Layout.to_local(500000+a.x,7400456,a.y)]
+			for index in [0,2,1,0,3,2]:faces.append(v[index])
+		shape=ConcavePolygonShape3D.new()
+		shape.set_faces(faces);shape.backface_collision=true
 	var coll:=CollisionShape3D.new();coll.shape=shape;body.add_child(coll)
 	# Painted center line and slender rails follow the same slope; no
 	# invented survey target or mission transfer is added.
@@ -988,5 +1039,10 @@ func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
 	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
 	var length:=1500.0 if expand_port_approach else 1000.0
-	for b in [[0.0,-length*.5,0.6,length],[span,-length*.5,0.6,length],[span*.5,0.0,span,0.6],[span*.5,-length,span,0.6]]:
+	var boundary:Array=[[0.0,-length*.5,0.6,length],[span,-length*.5,0.6,length],[span*.5,0.0,span,0.6],[span*.5,-length,span,0.6]]
+	if expand_connected_east:
+		boundary=[[0.0,-750.0,.6,1500.0],[2000.0,-500.0,.6,1000.0],
+			[1000.0,0.0,2000.0,.6],[1500.0,-1000.0,1000.0,.6],
+			[1000.0,-1250.0,.6,500.0],[500.0,-1500.0,1000.0,.6]]
+	for b in boundary:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"

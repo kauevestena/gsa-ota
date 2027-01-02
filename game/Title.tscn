@@ -159,7 +159,23 @@ offset_top = 270.0
 offset_right = -18.0
 offset_bottom = 303.0
 grow_horizontal = 0
-focus_next = NodePath("../Center/Content/Street")
+focus_next = NodePath("../ConnectedEastPreview")
 focus_previous = NodePath("../WaterfrontPierPreview")
 text = "Explore São Datum · Port Approach"
 tooltip_text = "Connected northward source grid approach. No campaign credit."
+
+
+[node name="ConnectedEastPreview" type="Button" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -242.0
+offset_top = 312.0
+offset_right = -18.0
+offset_bottom = 345.0
+grow_horizontal = 0
+focus_next = NodePath("../Center/Content/Street")
+focus_previous = NodePath("../PortApproachPreview")
+text = "Explore São Datum · Eastern City"
+tooltip_text = "Connected Old Center, Port approach and Waterfront pier. No campaign credit."
