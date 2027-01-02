@@ -88,6 +88,11 @@ static func valid_photo_environment(environment: Variant) -> bool:
 		and environment.lens_obstruction_fraction >= 0.0 and environment.lens_obstruction_fraction <= 1.0
 
 
+static func lens_fraction(metadata: Dictionary) -> float:
+	var environment: Variant = metadata.get("photo_environment")
+	return float(environment.lens_obstruction_fraction) if valid_photo_environment(environment) else 0.0
+
+
 static func from_render(image: Image, captured_pose: Transform3D,
 		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int, recent: RecentEncoding = null, environment: Dictionary = {}) -> RefCounted:
 	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE \
