@@ -29,6 +29,12 @@ func _run()->void:
 		if hit.is_empty() or absf(Layout.to_enu(hit.position)[2]-99.64)>.01:fail("Combined ground contact "+str(enu));return
 	var missing:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Layout.to_local(501100,7401100,100.2),Layout.to_local(501100,7401100,99)))
 	if not missing.is_empty():fail("Serra region incorrectly covered");return
+	# The buried planar collision approach joins the unchanged visual
+	# ramp at E1734 and preserves all original bridge height samples.
+	for row in [[1728.0,99.64],[1732.0,99.64],[1734.0,99.64],[1737.0,99.82],[1740.0,100.0],[1780.0,102.9714286],[1810.0,105.2],[1880.0,100.0]]:
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Layout.to_local(500000+row[0],7400448,111),Layout.to_local(500000+row[0],7400448,98)))
+		if hit.is_empty() or absf(Layout.to_enu(hit.position)[2]-row[1])>.003:fail("Combined bridge approach height differs "+str(row));return
+	print("GSA_OTA_CONNECTED_EAST_APPROACH_HEIGHT_PASS 8")
 	var seam:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Layout.to_local(500360,7400956,100.3),Layout.to_local(500360,7401076,100.3)))
 	var outer:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Layout.to_local(501100,7400990,100.3),Layout.to_local(501100,7401010,100.3)))
 	if not seam.is_empty() or outer.is_empty():fail("Combined seam/Serra boundary incorrect");return

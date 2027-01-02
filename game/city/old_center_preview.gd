@@ -804,6 +804,21 @@ func _build_waterfront_bridge()->void:
 	deck.mesh=builder.commit();deck.material_override=mat;parent.add_child(deck)
 	var body:=StaticBody3D.new();body.name="SourceHeightDeckCollider";parent.add_child(body)
 	var shape:=deck.mesh.create_trimesh_shape();shape.backface_collision=true
+	if expand_connected_east:
+		# Extend the first slope plane under the existing flat ground.
+		# The visual deck and all source elevations remain unchanged;
+		# the collision mesh no longer has an exposed triangle edge at
+		# E=1734 that can catch the box-shaped car at shallow approach angles.
+		var solid_points:=points.duplicate()
+		solid_points[0]=Vector2(1728,Layout.ORIGIN[2]-.36)
+		var faces:=PackedVector3Array()
+		for i in range(solid_points.size()-1):
+			var a:Vector2=solid_points[i];var b:Vector2=solid_points[i+1]
+			var v:=[Layout.to_local(500000+a.x,7400440,a.y),Layout.to_local(500000+b.x,7400440,b.y),
+				Layout.to_local(500000+b.x,7400456,b.y),Layout.to_local(500000+a.x,7400456,a.y)]
+			for index in [0,2,1,0,3,2]:faces.append(v[index])
+		shape=ConcavePolygonShape3D.new()
+		shape.set_faces(faces);shape.backface_collision=true
 	var coll:=CollisionShape3D.new();coll.shape=shape;body.add_child(coll)
 	# Painted center line and slender rails follow the same slope; no
 	# invented survey target or mission transfer is added.
