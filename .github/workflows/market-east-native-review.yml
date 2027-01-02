@@ -32,7 +32,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_market_east_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
+          for test in city_market_visit_smoke city_market_east_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -42,7 +42,9 @@ jobs:
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
             rm -rf "$d"
           done
-          grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 142 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 244 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_FRONTAGE_PASS 142 102' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_VISIT_PASS 6.75 240 1.25' evidence/city_market_visit_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_STREETSCAPE_PASS 6 3' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_HALL_WALK_PASS' evidence/city_market_east_smoke.log

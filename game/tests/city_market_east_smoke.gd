@@ -36,7 +36,7 @@ func _run()->void:
 	if hall==null or not hall.position.is_equal_approx(Layout.to_local(499272,7400329,100)):fail("Original Market anchor missing");return
 	if not hall.get_node("Hall").mesh.get_aabb().size.is_equal_approx(Vector3(32,6,16)) or not hall.get_node("Tower").mesh.get_aabb().size.is_equal_approx(Vector3(5.5,8,5.5)):fail("Source market dimensions changed");return
 	if city._sector_specs.has(Vector2i(-8,3)):fail("Original Market reserve filled");return
-	var count:=0;var cells:=0
+	var count:=0;var cells:=0;var old:=0;var frontage:Array=[];var all_lots:Array=[]
 	for cell in city._sector_specs:
 		if cell.x>=0:continue
 		if cell.x< -10 or cell.y<0 or cell.y>=5:fail("Outside first Market rectangle");return
@@ -46,8 +46,17 @@ func _run()->void:
 			var b:Array=[pos[0]-lot.width*.5,pos[1]-lot.depth*.5,pos[0]+lot.width*.5,pos[1]+lot.depth*.5]
 			for road in city._market_roads:
 				if Layout.overlaps(b,road.bounds,4.0):fail("Market lot crosses source road clearance");return
+			var record:Dictionary={"name":lot.name,"bounds":b}
+			all_lots.append(record)
+			if String(lot.name).begins_with("MarketFrontage_"):frontage.append(record)
+			else:old+=1
 			count+=1
 	if count!=city._market_lots or cells<45 or count<140:fail("Insufficient Market buildings "+str([count,cells]));return
+	if old!=142 or frontage.size()!=city._market_frontage_lots or frontage.size()<50:fail("Market frontage density missing "+str([old,frontage.size()]));return
+	for row in frontage:
+		for other in all_lots:
+			if other.name!=row.name and Layout.overlaps(row.bounds,other.bounds,2.0):fail("Frontage overlaps "+str([row.name,other.name]));return
+	print("GSA_OTA_MARKET_FRONTAGE_PASS ",old," ",frontage.size())
 	print("GSA_OTA_MARKET_INVENTORY_PASS ",count," ",cells," ",city._market_roads.size())
 	var parking:=city.get_node_or_null("MarketCurbsideParking")
 	if parking==null or parking.get_child_count()!=3:fail("Missing Market curbside paint");return

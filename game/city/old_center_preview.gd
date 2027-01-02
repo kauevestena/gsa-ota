@@ -1321,6 +1321,7 @@ func _build_port_approach_warehouses()->void:
 # roads have 240 m grid spacing, not the eastern 120 m spacing.
 var _market_roads:Array[Dictionary]=[]
 var _market_lots:=0
+var _market_frontage_lots:=0
 func _build_market_east()->void:
 	# Preserve the actual south access strip outside the nominal mapped
 	# city, and the source west ground top of 99.72 m.
@@ -1384,6 +1385,8 @@ func _build_market_east()->void:
 					if span[1]-span[0]<.01:continue
 					var part:Array=walk.duplicate();part[axis]=span[0];part[axis+2]=span[1]
 					_rect_box("MarketSidewalk",part,.12,.06,_sidewalk_surface).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Original western traffic network visit spur: E499272, N7400347.75 to N7400341.
+	_rect_box("MarketEntranceSpur",[499271.0,7400341.0,499273.0,7400347.75],.12,.06,_sidewalk_surface).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Authored original Market Hall: 32×6×16 m solid main hall, 5.5×8×5.5
 	# m solid tower, original roof and seven alternating awnings.
 	var hall:=Node3D.new();hall.name="OriginalMarketHall"
@@ -1474,6 +1477,13 @@ func _build_market_population()->void:
 		actor.jacket=Color(["#796653","#596b66","#897362","#6d6254"][i%4])
 		actor.trousers=Color("#4b504d");actor.skin=Color(["#b38c70","#875e4d","#b88b72"][i%3])
 		actor.variant=i%5;actor.attention_target=_walker;actor.city_pose_camera=$Camera
+		if i==11:
+			# Original visit and return: keep all approach points within the
+			# protected Market cell; pause at the published entrance endpoint.
+			actor.start=Vector3(-748.0,.152,-347.75)
+			actor.waypoints=PackedVector3Array([Vector3(-728.0,.152,-347.75)])
+			actor.finish=Vector3(-728.0,.152,-341.0)
+			actor.pace=1.25;actor.phase=0.0;actor.endpoint_pause=4.0
 		holder.add_child(actor)
 
 
@@ -1499,6 +1509,47 @@ func _plan_market_east()->void:
 						"yaw":0.0 if slot<2 else PI,"color":colors[absi(x+y+slot)%colors.size()],"name":"MarketInfill_%d_%d_%d"%[x,y,slot]})
 					_market_lots+=1;_district_blocks+=1;break
 			if not lots.is_empty():_sector_specs[cell]=lots
+	_plan_market_frontages(colors)
+
+# Put smaller buildings at the street-facing edge in the broad western
+# blocks, without touching the existing lot inventory or landmark reserve.
+func _plan_market_frontages(colors:Array[String])->void:
+	for road in _market_roads:
+		var r:Array=road.bounds
+		var east:bool=road.axis=="east"
+		var axis:int=0 if east else 1
+		var cross:int=1-axis
+		for side in [-1,1]:
+			var edge:float=r[cross] if side<0 else r[cross+2]
+			var cross_center:float=edge+float(side)*11.0
+			var along_start:float=ceilf((r[axis]+13.0)/20.0)*20.0
+			for step in ceili((r[axis+2]-along_start-13.0)/20.0):
+				var along:float=along_start+20.0*step
+				var e:float=along if east else cross_center
+				var n:float=cross_center if east else along
+				var cell:=Vector2i(floori((e-500000)/100.0),floori((n-7400000)/100.0))
+				if cell.x< -10 or cell.x>=0 or cell.y<0 or cell.y>=5 or cell==Vector2i(-8,3):continue
+				var w:=14.0 if east else 12.0
+				var d:=12.0 if east else 14.0
+				var b:Array=[e-w*.5,n-d*.5,e+w*.5,n+d*.5]
+				var min_e:float=500000+cell.x*100.0;var min_n:float=7400000+cell.y*100.0
+				if b[0]<min_e+2 or b[1]<min_n+2 or b[2]>min_e+98 or b[3]>min_n+98:continue
+				if _roads.any(func(r0):return Layout.overlaps(b,r0.bounds,4.0)):continue
+				var occupied:=false
+				for dx in [-1,0,1]:
+					for dy in [-1,0,1]:
+						for lot in _sector_specs.get(cell+Vector2i(dx,dy),[]):
+							var at:=Layout.to_enu(lot.position)
+							var other:Array=[at[0]-float(lot.width)*.5,at[1]-float(lot.depth)*.5,at[0]+float(lot.width)*.5,at[1]+float(lot.depth)*.5]
+							if Layout.overlaps(b,other,2.0):occupied=true;break
+						if occupied:break
+					if occupied:break
+				if occupied:continue
+				if not _sector_specs.has(cell):_sector_specs[cell]=[]
+				var style:=absi(cell.x*17+cell.y*7+step+side)
+				_sector_specs[cell].append({"position":Layout.to_local(e,n,99.72),"width":w,"height":6.0+float(style%6),"depth":d,
+					"yaw":0.0,"color":colors[style%colors.size()],"name":"MarketFrontage_%d"%_market_frontage_lots})
+				_market_frontage_lots+=1;_market_lots+=1;_district_blocks+=1
 
 
 func _build_preview_edges()->void:
