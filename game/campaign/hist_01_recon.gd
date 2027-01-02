@@ -13,6 +13,7 @@ const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
 const ScoutGimbalina := preload("res://campaign/hist_01_scout_gimbalina.gd")
 const SpotterHazard := preload("res://campaign/hist_01_spotter_hazard.gd")
 const FlyerShader := preload("res://campaign/hist_01_flyer.gdshader")
+const MudShader := preload("res://campaign/mud_lens.gdshader")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const WORLD_IDLE_DELAY_S := 0.25
@@ -699,7 +700,12 @@ func _attach_lens_obstruction(sensor: SubViewport, fraction: float) -> void:
 	paper.size = Vector2(width, RawImage.IMAGE_SIZE.y)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _spotter_hazard!=null and _spotter_hazard.last_splatter_kind=="mud":
-		paper.color=Color("#60462d")
+		paper.name="Mud"
+		paper.size=Vector2(RawImage.IMAGE_SIZE)
+		var mud_material:=ShaderMaterial.new()
+		mud_material.shader=MudShader
+		mud_material.set_shader_parameter("obstruction_width",width)
+		paper.material=mud_material
 	else:
 		var material := ShaderMaterial.new()
 		material.shader = FlyerShader

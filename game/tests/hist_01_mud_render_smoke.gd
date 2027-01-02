@@ -39,7 +39,11 @@ func _run()->void:
 	for y in Sensor.IMAGE_SIZE.y:
 		for x in Sensor.IMAGE_SIZE.x:
 			if a.get_pixel(x,y)!=b.get_pixel(x,y):
-				if x<179:affected+=1
+				var row:=y%180
+				var phase:=row%90
+				var shift:=(phase-22 if phase<45 else 67-phase)+(row*13)%17-8
+				if y>=180:shift=-shift
+				if x<179+shift:affected+=1
 				else:outside+=1
 	if affected!=64440 or outside!=0:return _fail("Raw mud pixels differ "+str([affected,outside]))
 	var dir:=OS.get_environment("GSA_OTA_SPOTTER_EVIDENCE")
