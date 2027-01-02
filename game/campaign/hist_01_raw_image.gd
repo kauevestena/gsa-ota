@@ -8,6 +8,9 @@ const IMAGE_SIZE := Vector2i(640, 360)
 const FOV_Y_DEG := 57.0
 const MOUNT_HEIGHT_M := 1.45
 const PROFILE := "ota-hist01-pinhole-v1"
+const PHOTO_SUPPORT := preload("res://campaign/hist_01_photo_support.gd")
+const STATIC_SCHEMA := "gsa-ota-hist01-raw-image/2"
+const ENVIRONMENT_SCHEMA := "gsa-ota-hist01-raw-image/3"
 
 # At most three RGB8/RGBA8 encodings per live roll. Every capture still
 # supplies its rendered pixels, own metadata and full logical byte charge.
@@ -77,9 +80,23 @@ static func pose_in_enu(transform: Transform3D) -> Dictionary:
 	}
 
 
+static func valid_photo_environment(environment: Variant) -> bool:
+	return environment is Dictionary and environment.size() == 2 \
+		and PHOTO_SUPPORT.valid_dynamic_blockers(environment.get("dynamic_blockers")) \
+		and (environment.get("lens_obstruction_fraction") is float or environment.get("lens_obstruction_fraction") is int) \
+		and is_finite(float(environment.lens_obstruction_fraction)) \
+		and environment.lens_obstruction_fraction >= 0.0 and environment.lens_obstruction_fraction <= 1.0
+
+
+static func lens_fraction(metadata: Dictionary) -> float:
+	var environment: Variant = metadata.get("photo_environment")
+	return float(environment.lens_obstruction_fraction) if valid_photo_environment(environment) else 0.0
+
+
 static func from_render(image: Image, captured_pose: Transform3D,
-		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int, recent: RecentEncoding = null) -> RefCounted:
-	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE:
+		intended_frontage: String, trigger_usec: int, capture_id: String, session_usec: int, recent: RecentEncoding = null, environment: Dictionary = {}) -> RefCounted:
+	if image == null or image.is_empty() or image.get_size() != IMAGE_SIZE \
+			or (not environment.is_empty() and not valid_photo_environment(environment)):
 		return null
 	var format := image.get_format()
 	var can_reuse := recent != null and not image.has_mipmaps() and format in [Image.FORMAT_RGB8, Image.FORMAT_RGBA8]
@@ -123,7 +140,7 @@ static func from_render(image: Image, captured_pose: Transform3D,
 	var record := new()
 	record._png = bytes
 	record._metadata = {
-		"schema": "gsa-ota-hist01-raw-image/2",
+		"schema": STATIC_SCHEMA if environment.is_empty() else ENVIRONMENT_SCHEMA,
 		"capture_id": capture_id,
 		"session_started_monotonic_usec": session_usec,
 		"png_sha256": hex,
@@ -139,6 +156,7 @@ static func from_render(image: Image, captured_pose: Transform3D,
 		"qc_status": "not_evaluated",
 		"privacy_status": "not_evaluated",
 	}
+	if not environment.is_empty():record._metadata["photo_environment"] = environment.duplicate(true)
 	return record
 
 

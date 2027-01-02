@@ -76,6 +76,7 @@ text = "Loading Commerce Street Scout…"
 layout_mode = 2
 size_flags_horizontal = 0
 text = "Scout Commerce Street"
+tooltip_text = "Optional ordinary spotter rehearsal: H enables or pauses; hold L while stopped to clean. No campaign credit."
 
 [node name="ControlLesson" type="Button" parent="Center/Content"]
 layout_mode = 2

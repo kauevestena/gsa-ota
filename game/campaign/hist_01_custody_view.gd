@@ -495,6 +495,12 @@ func _refresh_review_status() -> void:
 	scope.text = "Selected photos: %d of %d" % [selected.size(), _records.size()]
 	if selected.is_empty():
 		scope.text += " · No photos selected"
+	var obstructed := 0
+	for entry: Dictionary in _records:
+		if entry.metadata.capture_id in selected and Sensor.lens_fraction(entry.metadata) > 0.2:
+			obstructed += 1
+	if obstructed > 0:
+		scope.text += " · %d lens >20%% (retake)" % obstructed
 	if _from_office and geometry_preview.is_valid():
 		var metadata: Array[Dictionary] = []
 		for entry: Dictionary in _records:
@@ -551,6 +557,9 @@ func _show_photo(index: int, verified_pixels: Image = null) -> void:
 	# Keep one source image for RGB and temporary masking in either view.
 	_visible_pixels = image.pixels
 	var metadata: Dictionary = entry.metadata
+	var lens := Sensor.lens_fraction(metadata)
+	if lens > 0.2:
+		$Title.text = "Protected raw photos · Lens %.0f%% (>20%%: retake)" % (100.0 * lens)
 	$Batch.text = "Copy %02d · %s · photo %d / %d" % [_slots[_batch], _digest.left(10), index + 1, _records.size()]
 	var pitch := roundi(rad_to_deg(asin(clampf(metadata.pose.forward_enu[2], -1.0, 1.0))))
 	var yaw := roundi(Sensor.enu_yaw_degrees(metadata.pose.forward_enu))
