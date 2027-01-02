@@ -55,9 +55,15 @@ func _run()->void:
 	# Reenter the real Office after the car is gone. Select only the
 	# dirty shutter; the review must retain captured geometry, not
 	# the now-clear street or the warmed same-pose receipt.
-	await _drive(300);await _tap(KEY_SPACE)
+	Engine.time_scale=12.0
+	RenderingServer.render_loop_enabled=false
+	await _drive(300)
+	Engine.time_scale=1.0
+	RenderingServer.render_loop_enabled=true
+	await physics_frame
+	await _tap(KEY_SPACE)
 	var desk:Control=scene.get_node("HUD/CustodyView")
-	if not desk.visible:return _fail("Real Office review not reached")
+	if not desk.visible:return _fail("Real Office review not reached "+str(cart.position)+" "+scene.get_node("HUD/Status").text)
 	await _tap(KEY_S);await _tap(KEY_RIGHT);await _tap(KEY_S);await _tap(KEY_RIGHT);await _tap(KEY_RIGHT);await _tap(KEY_S)
 	if desk.selected_photo_ids()!=[records[2].metadata.capture_id]:return _fail("Dirty exposure selection failed "+str(desk.selected_photo_ids()))
 	await _tap(KEY_J)
