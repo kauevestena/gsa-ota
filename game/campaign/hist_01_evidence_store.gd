@@ -305,7 +305,9 @@ static func _valid_records(records: Array, first: Array[Image] = [],
 				image_digest = _sha256(png)
 				if not image_digest.is_empty() and claimed == image_digest:
 					hashed_pngs[image_digest] = png
-		if m.get("schema") != "gsa-ota-hist01-raw-image/2" or m.get("contract_id") != "contract_hist_01" \
+		var static_schema: bool = m.get("schema") == Sensor.STATIC_SCHEMA and not m.has("photo_environment")
+		var dynamic_schema: bool = m.get("schema") == Sensor.ENVIRONMENT_SCHEMA and Sensor.valid_photo_environment(m.get("photo_environment"))
+		if not (static_schema or dynamic_schema) or m.get("contract_id") != "contract_hist_01" \
 				or m.get("camera_profile") != Sensor.PROFILE or m.get("intrinsics_px") != Sensor.optics() \
 				or not _valid_pose(m.get("pose")) or m.get("png_sha256") != image_digest \
 				or m.get("capture_id") != ("hist01-capture-%04d" % (i + 1)) \

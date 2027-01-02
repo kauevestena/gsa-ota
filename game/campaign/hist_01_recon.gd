@@ -11,6 +11,8 @@ const EvidenceStore := preload("res://campaign/hist_01_evidence_store.gd")
 const PhotoSupport := preload("res://campaign/hist_01_photo_support.gd")
 const ScoutMap := preload("res://campaign/hist_01_scout_map.gd")
 const ScoutGimbalina := preload("res://campaign/hist_01_scout_gimbalina.gd")
+const SpotterHazard := preload("res://campaign/hist_01_spotter_hazard.gd")
+const FlyerShader := preload("res://campaign/hist_01_flyer.gdshader")
 const RECON_DISPLAY_LAYER := 2
 const CART_SPEED := 4.0
 const WORLD_IDLE_DELAY_S := 0.25
@@ -78,6 +80,8 @@ var _yaw_deg := 0.0
 var _revisit_index := -1
 var _revisit_source := ""
 var _office_approach := Route.local_position(OFFICE_APPROACH)
+var _spotter_hazard: Node3D
+var _hazard_status: Label
 
 
 func _ready() -> void:
@@ -144,6 +148,9 @@ func _physics_process(delta: float) -> void:
 	if _map_drive_release and not _map_drive_key_held():
 		_map_drive_release = false
 	if _scout_map.visible or _shot_pending or _photo_preview.visible or _custody_view.visible or _roll_summary.visible or _commission.visible:
+		if _spotter_hazard != null:
+			_spotter_hazard.interrupt_cleaning()
+			_hazard_status.hide()
 		if _static_live_photo() or _static_scout_map() or _static_roll_summary() or _static_commission():
 			_tick_world_idle(delta, true)
 		else:
@@ -151,17 +158,58 @@ func _physics_process(delta: float) -> void:
 		return
 	var direction := _drive_intent()
 	if direction == Vector2.ZERO:
-		_tick_world_idle(delta)
+		if _spotter_hazard == null:
+			_tick_world_idle(delta)
+		else:
+			_step_spotters(delta, 0.0)
 		return
 	_reset_world_idle()
 	var move := direction.normalized() * CART_SPEED * delta
 	var limits := _route_x_limits()
 	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
 	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
+	var distance := Vector2(next_x - _cart.position.x, next_z - _cart.position.z).length() if _spotter_hazard != null else 0.0
 	if next_x != _cart.position.x or next_z != _cart.position.z:
 		_mark_shutter_dirty()
 		_cart.position = Vector3(next_x, _cart.position.y, next_z)
 		_follow_cart()
+	if _spotter_hazard != null:
+		_step_spotters(delta, distance / delta if delta > 0.0 else 0.0)
+
+
+func _toggle_spotters() -> void:
+	if _spotter_hazard == null:
+		_spotter_hazard = SpotterHazard.new()
+		add_child(_spotter_hazard)
+		_spotter_hazard.setup()
+		_hazard_status = Label.new()
+		_hazard_status.name = "SpotterStatus"
+		_hazard_status.position = Vector2(16, 486)
+		_hazard_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_hazard_status.add_theme_font_size_override("font_size", 17)
+		_hazard_status.add_theme_constant_override("outline_size", 7)
+		_hazard_status.add_theme_color_override("font_color", Color("#ffe0a1"))
+		$HUD.add_child(_hazard_status)
+		$HUD.move_child(_hazard_status, _photo_preview.get_index())
+	_spotter_hazard.toggle()
+	_hazard_status.text = _spotter_hazard.status_text()
+	_hazard_status.show()
+	_mark_shutter_dirty()
+
+
+func _step_spotters(delta: float, speed_mps: float) -> void:
+	# The original source uses physical seconds, not the game calendar.
+	# Actual clamped cart displacement (not requested velocity) governs cleaning.
+	var previous: String = _hazard_status.text
+	var changed: bool = _spotter_hazard.step(delta, _cart.global_position, speed_mps,
+		Input.is_physical_key_pressed(KEY_L))
+	_hazard_status.text = _spotter_hazard.status_text()
+	_hazard_status.show()
+	if changed or previous != _hazard_status.text:
+		_mark_shutter_dirty()
+	# Visible actors blink and turn; the stationary world-idle lease must
+	# not freeze their display while this opt-in rehearsal is active.
+	_reset_world_idle()
 
 
 func _input(event: InputEvent) -> void:
@@ -238,6 +286,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_open_photo(next)
 		return
 	match event.physical_keycode:
+		KEY_H:
+			get_viewport().set_input_as_handled()
+			_toggle_spotters()
 		KEY_M:
 			get_viewport().set_input_as_handled()
 			if _drive_intent() == Vector2.ZERO:
@@ -335,7 +386,9 @@ func _project_review_selection(verified_digest: String, metadata: Array[Dictiona
 			# At a stationary retake, only the validated lens and pose drive
 			# the geometry. Keep their facts in this batch; a photo retains
 			# its own ID, custody, mask, and quality result.
-			var key := var_to_bytes([item.pose, item.intrinsics_px])
+			var context := [item.pose, item.intrinsics_px]
+			if item.has("photo_environment"):context.append(item.photo_environment)
+			var key := var_to_bytes(context)
 			var matched: Dictionary = _review_geometry_by_lens_pose.get(key, {})
 			if matched.is_empty():
 				geometry = _project_review_photo(item)
@@ -390,10 +443,18 @@ func _project_review_photo(item: Dictionary) -> Dictionary:
 		return {}
 	var position := Frame.to_local(PackedFloat64Array(pose.origin_enu_m), PackedFloat64Array(Route.ORIGIN_ENU))
 	var optic := Transform3D(basis, position)
-	return {
+	var previous := _photo_support.dynamic_blocker_snapshot()
+	var captured: Array = []
+	if item.has("photo_environment"):
+		if not RawImage.valid_photo_environment(item.photo_environment):return {}
+		captured = item.photo_environment.dynamic_blockers
+	if not _photo_support.set_dynamic_blockers(captured):return {}
+	var geometry := {
 		"receipt": _photo_support.receipt(item.capture_id, optic, item.intrinsics_px),
 		"visible": _photo_support.visible_facades(optic, item.intrinsics_px),
 	}
+	_photo_support.set_dynamic_blockers(previous)
+	return geometry
 
 static func _local_view_axis(enu: Array) -> Vector3:
 	return Vector3(enu[0], enu[2], -enu[1])
@@ -568,6 +629,65 @@ func _restore_shutter_window() -> void:
 	_shutter_root = RID()
 
 
+# Live traffic integration registers opaque acquisition-layer meshes.
+# Build this detached world-bound snapshot only at the shutter; static
+# building bands and previous photo receipts are never rebuilt or edited.
+func _dynamic_shutter_bounds() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var actors := get_tree().get_nodes_in_group("hist01_dynamic_photo_blocker")
+	actors.sort_custom(func(a: Node, b: Node):return String(a.get_path()) < String(b.get_path()))
+	for actor: Node in actors:
+		if not is_ancestor_of(actor) or not actor is Node3D or not actor.is_visible_in_tree():
+			continue
+		if actor is MeshInstance3D:
+			var visual := actor as MeshInstance3D
+			if visual.mesh != null and (visual.layers & 1) != 0:
+				result.append({"id":String(visual.get_path()),"bounds":visual.global_transform * visual.mesh.get_aabb()})
+			continue
+		# A rig can contain many opaque meshes. One conservative union per
+		# actor avoids pretending its label or every separate limb is a
+		# different moving obstacle; dynamic geometry is still a preview.
+		var found := false
+		var bounds := AABB()
+		for child in actor.find_children("*", "MeshInstance3D", true, false):
+			var mesh := child as MeshInstance3D
+			if mesh.mesh == null or not mesh.is_visible_in_tree() or (mesh.layers & 1) == 0:
+				continue
+			var opaque := false
+			for surface in mesh.mesh.get_surface_count():
+				var material := mesh.get_active_material(surface)
+				if material == null or not material is BaseMaterial3D or material.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+					opaque = true
+					break
+			if not opaque:
+				continue
+			var piece := mesh.global_transform * mesh.mesh.get_aabb()
+			bounds = bounds.merge(piece) if found else piece
+			found = true
+		if found:
+			result.append({"id":String(actor.get_path()), "bounds":bounds})
+	return result
+
+
+# Draw an opaque flyer into the sensor viewport itself. The visible raw
+# PNG, its checksum and acquisition metadata all have the same fraction.
+func _attach_lens_obstruction(sensor: SubViewport, fraction: float) -> void:
+	var width := roundi(RawImage.IMAGE_SIZE.x * fraction)
+	if width <= 0:
+		return
+	var overlay := CanvasLayer.new()
+	overlay.name = "LensObstruction"
+	sensor.add_child(overlay)
+	var paper := ColorRect.new()
+	paper.name = "Flyer"
+	paper.size = Vector2(width, RawImage.IMAGE_SIZE.y)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var material := ShaderMaterial.new()
+	material.shader = FlyerShader
+	paper.material = material
+	overlay.add_child(paper)
+
+
 func _take_photo() -> void:
 	_reset_world_idle()
 	var i := _closest_frontage()
@@ -601,13 +721,34 @@ func _take_photo() -> void:
 	sensor.add_child(optic)
 	optic.global_transform = pose
 	optic.make_current()
+	# Spotter clock is frozen while this shutter is pending, so the
+	# rendered mask and immutable metadata use the same physical state.
+	var lens_fraction: float = _spotter_hazard.obstruction if _spotter_hazard != null else 0.0
+	_attach_lens_obstruction(sensor, lens_fraction)
 	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Dynamic actors can move after the key press. Sample on the actual
+	# pre-draw signal, before the viewport presents the recorded frame.
+	var live := get_tree().has_group("hist01_dynamic_photo_blocker") or _spotter_hazard != null
+	var geometry_ok := true
+	if live:
+		await RenderingServer.frame_pre_draw
+		geometry_ok = _photo_support.set_dynamic_blockers(_dynamic_shutter_bounds())
+	else:
+		geometry_ok = _photo_support.set_dynamic_blockers([])
 	await RenderingServer.frame_post_draw
 	_restore_shutter_window()
+	if not geometry_ok:
+		sensor.queue_free()
+		_shot_pending = false
+		_status.text = "Moving obstacle geometry unavailable. Recollect this photograph."
+		return
 
 	var pixels := sensor.get_texture().get_image()
-	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
+	var environment := {}
+	if live:
+		environment = {"dynamic_blockers":_photo_support.dynamic_blocker_snapshot(),"lens_obstruction_fraction":lens_fraction}
+	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger, environment)
 	sensor.queue_free()
 	_shot_pending = false
 	if outcome == "full":
@@ -621,7 +762,8 @@ func _take_photo() -> void:
 		_support_receipts[id] = _photo_support.live_capture_geometry(id, pose, metadata.intrinsics_px)
 		$HUD/CaptureCount.text = "Raw photos: %d" % _roll.capture_count()
 		_open_photo(index, pixels)
-		_status.text = "Raw photo added. Visits, quality and delivery are unchanged."
+		_status.text = ("Raw photo added; lens exceeds 20%. Retake after cleaning."
+			if lens_fraction > 0.2 else "Raw photo added. Visits, quality and delivery are unchanged.")
 
 
 func _report_full_roll() -> void:
@@ -817,7 +959,12 @@ func _update_photo_footer() -> void:
 	if _pair_reference >= 0:
 		var id: String = _roll.metadata_at(_pair_reference).capture_id
 		action = ("P: clear reference" if _pair_reference == _viewing else "P: compare with #" + id.right(4))
-	$HUD/PhotoPreview/Footer.text = ("Raw preview only. QC and privacy not evaluated.\n"
+	var metadata := _roll.metadata_at(_viewing)
+	var lens: float = RawImage.lens_fraction(metadata)
+	var lead := "Raw preview only. QC and privacy not evaluated."
+	if lens > 0.2:
+		lead = "Lens %.0f%% > 20%%: retake. Other QC/privacy unassessed." % (lens * 100.0)
+	$HUD/PhotoPreview/Footer.text = (lead + "\n"
 		+ "Left/Right: browse    %s    C/R/Esc: cart" % action)
 
 

@@ -1,0 +1,117 @@
+extends Node3D
+## Opt-in ordinary Scout rehearsal only. The camera has a physical lens,
+## but neither turning this on nor acting here accepts a campaign contract.
+const Spotter := preload("res://science/original_early_spotter.gd")
+const Route := preload("res://campaign/hist_01_frontages.gd")
+const Human := preload("res://street/street_human.gd")
+
+var enabled := false
+var obstruction := 0.0
+var cleaning_s := 0.0
+var _model := Spotter.new()
+var _actors: Array[Node3D] = []
+var _labels: Array[Label3D] = []
+var _last_notice := ""
+var _warning := false
+var warning_count := 0
+var flyer_count := 0
+var cleaned_count := 0
+
+
+func setup() -> void:
+	name = "ScoutSpotters"
+	for i in 2:
+		var source: Array = Spotter.SOURCE[i]
+		var actor := Node3D.new()
+		actor.name = source[0]
+		actor.position = Route.local_position(source)
+		add_child(actor)
+		actor.add_to_group("hist01_dynamic_photo_blocker")
+		var human := Human.new()
+		human.name = "StreetHuman"
+		human.variant = 0 if i == 0 else 2
+		human.jacket = Color("#3e435c") if i == 0 else Color("#77644d")
+		human.trousers = Color("#444957") if i == 0 else Color("#534d42")
+		human.skin = Color("#a47b65") if i == 0 else Color("#c19b76")
+		# The source landmark Up remains 100 m; the character stands on
+		# the authored 0.12 m Scout sidewalk rather than clipping through it.
+		human.position.y = 0.12
+		actor.add_child(human)
+		human.rotation.y = PI
+		human.walk(0.0, 0.0)
+		var placard := Label3D.new()
+		placard.name = "FictionalFaction"
+		placard.text = source[4]
+		placard.position = Vector3(0, 2.05, 0)
+		placard.layers = 2  # World HUD only, not a photograph's opaque surface.
+		placard.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		placard.font_size = 36
+		placard.pixel_size = 0.006
+		placard.outline_size = 10
+		placard.modulate = Color("#ffe0a1")
+		actor.add_child(placard)
+		_actors.append(actor)
+		_labels.append(placard)
+	hide()
+
+
+func toggle() -> void:
+	enabled = not enabled
+	visible = enabled
+	if not enabled:
+		_warning = false
+		_last_notice = "Rehearsal paused; lens unchanged."
+	else:
+		_last_notice = "Avoid the fictional spotters near the Commerce facades."
+
+
+# The source's warning and flyer are a shared physical-time accumulator.
+# A modal Scout view freezes movement and cleaning; it is not collected
+# as safe-to-clean physical time. Disabled (Calm) rehearsal only decays.
+func step(delta: float, cart: Vector3, speed_mps: float, cleaning_held: bool) -> bool:
+	var was := status_text()
+	var events := _model.advance(delta, Route.ORIGIN_ENU[0] + cart.x,
+		Route.ORIGIN_ENU[1] - cart.z, enabled, not enabled)
+	_warning = enabled and events.get("warning", false)
+	for i in _actors.size():
+		var source: Array = Spotter.SOURCE[i]
+		var warned: bool = _warning and events.get("active") == source[0]
+		_labels[i].text = ("!  " if warned else "") + source[4]
+		_labels[i].modulate = Color("#ff936d") if warned else Color("#ffe0a1")
+		if warned:
+			var human: Node3D = _actors[i].get_node("StreetHuman")
+			var toward := cart - _actors[i].position
+			if Vector2(toward.x,toward.z).length_squared() > 0.01:
+				human.rotation.y = atan2(-toward.x, -toward.z)
+	if events.get("warning_event", false):
+		warning_count += 1
+		_last_notice = "Spotter warning! Move away before the lens is obstructed."
+	var splatter: bool = events.get("flyer_event", false)
+	if splatter:
+		flyer_count += 1
+		obstruction = minf(1.0, obstruction + 0.35)
+		cleaning_s = 0.0
+		_last_notice = "Flyer on the lens! Retake after cleaning."
+	# Original early flyer warning is NOT the later F16 bomb-warning block.
+	# Never count the same pre-splatter interval toward cleaning.
+	if not cleaning_held or speed_mps >= 0.1 or obstruction <= 0.0:
+		cleaning_s = 0.0
+	elif not splatter:
+		cleaning_s += delta
+		if cleaning_s + 1e-9 >= 3.0:
+			obstruction = 0.0
+			cleaning_s = 0.0
+			cleaned_count += 1
+			_last_notice = "Lens cleaned. Recorded photos are unchanged."
+	return status_text() != was or _warning
+
+
+func interrupt_cleaning() -> void:
+	cleaning_s = 0.0
+
+
+func status_text() -> String:
+	var mode := "Ordinary Scout rehearsal · H: pause" if enabled else "Scout rehearsal paused · H: resume"
+	var cleaning := " · cleaning %.1f / 3 s" % cleaning_s if cleaning_s > 0.0 else ""
+	return "%s · lens %.0f%% · L: hold stopped, 3 s%s\n%s" % [
+		mode, 100.0 * obstruction, cleaning, _last_notice]

@@ -24,11 +24,11 @@ func capture_count() -> int:
 	return _records.size()
 
 
-func append_render(image: Image, pose: Transform3D, frontage: String, trigger: int) -> String:
+func append_render(image: Image, pose: Transform3D, frontage: String, trigger: int, environment: Dictionary = {}) -> String:
 	if not can_begin_capture():
 		return "full"
 	var id := "hist01-capture-%04d" % (_records.size() + 1)
-	var observation := RawImage.from_render(image, pose, frontage, trigger, id, _started_usec, _recent_encoding)
+	var observation := RawImage.from_render(image, pose, frontage, trigger, id, _started_usec, _recent_encoding, environment)
 	if observation == null:
 		return "unavailable"
 	var added: int = observation.png_size()

@@ -27,6 +27,49 @@ var _retake_pose := Transform3D.IDENTITY
 var _retake_lens: Dictionary = {}
 var _retake_seen := false
 var _retake_facts: Dictionary = {}
+# Dynamic opaque render bounds are an exposure-time snapshot, separate
+# from the static broad-phase bands and wall ownership exemptions.
+var _dynamic_bounds: Array[AABB] = []
+var _dynamic_names: Array[String] = []
+
+
+static func valid_dynamic_blockers(snapshot: Variant) -> bool:
+	if not snapshot is Array or snapshot.size() > 64:
+		return false
+	var names: Array[String] = []
+	for row in snapshot:
+		if not row is Dictionary or row.size() != 2 or not row.get("bounds") is AABB or not row.get("id") is String:
+			return false
+		var b: AABB = row.bounds
+		var id: String = row.id
+		if id.is_empty() or id.length() > 256 or id in names or not b.position.is_finite() or not b.size.is_finite() \
+				or b.size.x <= 0.0 or b.size.y <= 0.0 or b.size.z <= 0.0:
+			return false
+		names.append(id)
+	return true
+
+
+func dynamic_blocker_snapshot() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for i in _dynamic_bounds.size():
+		result.append({"id":_dynamic_names[i],"bounds":_dynamic_bounds[i]})
+	return result
+
+
+func set_dynamic_blockers(snapshot: Array) -> bool:
+	if not valid_dynamic_blockers(snapshot):
+		return false
+	var bounds: Array[AABB] = []
+	var names: Array[String] = []
+	for row: Dictionary in snapshot:
+		bounds.append(row.bounds)
+		names.append(row.id)
+	if bounds != _dynamic_bounds or names != _dynamic_names:
+		_dynamic_bounds = bounds
+		_dynamic_names = names
+		_clear_live_retake()
+	return true
+
 
 
 func add_rendered_wall(frontage: String, wall: AABB, sidewalk_top_y: float) -> void:
@@ -177,13 +220,17 @@ func _cell_occluders(from: Vector3, center: Vector3, inset: PackedVector3Array, 
 	for index in _boxes_for_ray(broad):
 		if _box_bounds[index].intersects(broad) and _boxes[index].owner != target:
 			possible.append(index)
+	# Negative indexes refer only to the detached dynamic snapshot.
+	for i in _dynamic_bounds.size():
+		if _dynamic_bounds[i].intersects(broad):
+			possible.append(-i - 1)
 	return possible
 
 
 func _cell_blocked(from: Vector3, to: Vector3, possible: PackedInt32Array) -> bool:
 	var individual := AABB(from, Vector3.ZERO).expand(to).grow(0.001)
 	for index in possible:
-		var box := _box_bounds[index]
+		var box := _dynamic_bounds[-index - 1] if index < 0 else _box_bounds[index]
 		if box.intersects(individual) and box.intersects_segment(from, to) != null:
 			return true
 	return false
@@ -242,6 +289,9 @@ func _visible_geometry(from: Vector3, inverse: Transform3D, k: Dictionary,
 		for index in _boxes_for_ray(broad):
 			if _box_bounds[index].intersects(broad) and _boxes[index].semantic_owner != face.id:
 				possible.append(index)
+		for i in _dynamic_bounds.size():
+			if _dynamic_bounds[i].intersects(broad):
+				possible.append(-i - 1)
 		var clear := 0
 		for target in targets:
 			if not _cell_blocked(from, target, possible):
@@ -261,6 +311,10 @@ func first_blocker(from: Vector3, to: Vector3, target: String, semantic: bool = 
 		var box := _boxes[index]
 		if box[owner_key] != target and bounds.intersects_segment(from, to) != null:
 			return box.name
+	for i in _dynamic_bounds.size():
+		var bounds := _dynamic_bounds[i]
+		if bounds.intersects(ray_bounds) and bounds.intersects_segment(from, to) != null:
+			return _dynamic_names[i]
 	return ""
 
 
