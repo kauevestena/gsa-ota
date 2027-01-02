@@ -511,6 +511,49 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 func _observer_enu()->PackedFloat64Array:
 	return Layout.to_enu(_car.global_position if _car.occupied else _walker.global_position)
 
+# Corner shops dress only the otherwise blank street-facing flank of
+# a provisional outer-bay building. The shallow visual layer stays
+# within the existing frontage strip and is not a survey feature.
+# Three immutable original-art styles share a small local mesh bundle.
+var _corner_shop_meshes:Dictionary={}
+
+func _add_corner_shop(block:Node3D,item:Dictionary)->void:
+	var parts:=String(item.name).split("_")
+	var bay:=int(parts[4])
+	if bay==1:return
+	var flank:float=(-1.0 if bay==0 else 1.0)*(1.0 if item.yaw==0.0 else -1.0)
+	var style: int=(int(parts[1])+2*int(parts[2])+int(parts[3]))%3
+	var shop:=Node3D.new();shop.name="CornerShopFront"
+	shop.position=Vector3(flank*float(item.width)*.5,0,0)
+	shop.rotation.y=flank*PI*.5
+	block.add_child(shop)
+	if _corner_shop_meshes.has(style):
+		for record:Dictionary in _corner_shop_meshes[style]:
+			var geometry:=MeshInstance3D.new()
+			geometry.mesh=record.mesh;geometry.material_override=record.material
+			geometry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shop.add_child(geometry)
+		return
+	var painted:=_surface(Color(["#696e59","#865f4d","#597077"][style]))
+	var border:=_surface(Color("#c3b79c"))
+	_begin_building_batch()
+	for x in [-4.0,4.0]:
+		# 1.8 m show windows and a 2.35 m entry at pedestrian scale.
+		_box_batched(shop,Vector3(x,1.47,.045),Vector3(3.8,1.85,.10),border,false,false)
+		_box_batched(shop,Vector3(x,1.47,.106),Vector3(3.46,1.52,.045),_glass,false,false)
+		_box_batched(shop,Vector3(x,1.47,.138),Vector3(.09,1.52,.04),_trim,false,false)
+		_box_batched(shop,Vector3(x,.48,.10),Vector3(3.8,.16,.16),_trim,false,false)
+		_box_batched(shop,Vector3(x,2.78,.075),Vector3(3.8,.48,.15),painted,false,false)
+	_box_batched(shop,Vector3(0,1.20,.105),Vector3(1.34,2.35,.17),_steel,false,false)
+	_box_batched(shop,Vector3(0,1.64,.202),Vector3(.86,1.20,.025),_glass,false,false)
+	_box_batched(shop,Vector3(.45,1.06,.21),Vector3(.12,.065,.035),border,false,false)
+	_flush_building_batch(shop)
+	var records:Array=[]
+	for geometry:MeshInstance3D in shop.get_children():
+		records.append({"mesh":geometry.mesh,"material":geometry.material_override})
+	_corner_shop_meshes[style]=records
+
+
 func _load_sector(cell:Vector2i)->void:
 	if _sector_nodes.has(cell) or not _sector_specs.has(cell):return
 	var holder:=Node3D.new();holder.name="Sector_%d_%d"%[cell.x,cell.y]
@@ -519,6 +562,7 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
+		_add_corner_shop(block,item)
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
