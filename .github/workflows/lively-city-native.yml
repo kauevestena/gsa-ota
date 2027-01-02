@@ -33,7 +33,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_market_east_inventory_smoke city_market_visit_smoke city_market_east_smoke city_market_density_walk_smoke city_aligned_shop_smoke city_infill_inventory_exact_smoke city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
+          for test in city_market_row_inventory_exact_smoke city_market_east_inventory_smoke city_market_visit_smoke city_market_east_smoke city_market_density_walk_smoke city_aligned_shop_smoke city_infill_inventory_exact_smoke city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -49,6 +49,7 @@ jobs:
           grep -Fxq 'GSA_OTA_FRONTAGE_ALIGNMENT_PASS candidate 622.0 11.75 11.75' evidence/city_aligned_shop_smoke.log
           test -s evidence/shops-drive-candidate.png
           test -s evidence/shops-walk-candidate.png
+          grep -Fxq 'GSA_OTA_MARKET_GEOMETRY_EXACT_PASS 613 8 0faa15be93c535d03e621b81fb6eaeee2ede1ca55c598faf1aa125f257e80638' evidence/city_market_row_inventory_exact_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_EAST_INVENTORY_EXACT_PASS 1306' evidence/city_market_east_inventory_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_VISIT_PASS 6.75 240 1.25' evidence/city_market_visit_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_TITLE_PASS' evidence/city_market_east_smoke.log
