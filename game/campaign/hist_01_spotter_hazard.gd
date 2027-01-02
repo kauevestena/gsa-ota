@@ -120,6 +120,15 @@ func toggle_dog()->void:
 
 func dog_stumble_s()->float:return _dog.stumble
 
+func pacify_dog()->bool:
+	if not dog_enabled or _dog_actor==null or not _dog.pacify():return false
+	var state:Dictionary=_dog.dogs[0]
+	_dog_actor.position=Vector3(state.position[0]-Route.ORIGIN_ENU[0],.12,Route.ORIGIN_ENU[1]-state.position[1])
+	_dog_label.text="Street dog"
+	_last_notice="Dog calmed. Previous captures and existing stumble are unchanged."
+	return true
+
+
 # The portable Scout uses a conservative sphere check with a planar
 # fallback, not a claim of source obstacle-pushout equivalence.
 func _resolve_dog_move(previous:Array,proposal:Array)->Array:
@@ -139,9 +148,9 @@ func _step_alley_dog(delta:float,cart:Vector3)->void:
 	_dog_actor.position=next
 	_dog_label.text="! Street dog" if state.active else "Street dog"
 	if events.get("warning",false):
-		dog_warning_count+=1;_last_notice="Street dog warning! Move away."
+		dog_warning_count+=1;_last_notice="Street dog warning! Move away or press E to calm it."
 	if events.get("contact",false):
-		dog_contact_count+=1;_last_notice="Dog startled the surveyor! Cart slowed briefly."
+		dog_contact_count+=1;_last_notice="Dog startled the surveyor! Cart slowed briefly. E: calm dog."
 
 
 # The source's warning and flyer are a shared physical-time accumulator.

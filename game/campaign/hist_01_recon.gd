@@ -358,6 +358,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_update_aim_label()
 		KEY_Q, KEY_E:
 			get_viewport().set_input_as_handled()
+			# Original E early-dog interaction precedes other uses of E.
+			# A Scout with no active dog retains the exact camera yaw control.
+			if event.physical_keycode==KEY_E and _spotter_hazard!=null and _spotter_hazard.pacify_dog():
+				_hazard_status.text=_spotter_hazard.status_text()
+				_mark_shutter_dirty()
+				return
 			if _drive_intent() != Vector2.ZERO:
 				_status.text = "Stop the cart before turning the camera."
 				return

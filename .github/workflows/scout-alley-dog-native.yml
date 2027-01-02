@@ -34,7 +34,8 @@ jobs:
           echo "bda4750ced2ecddfe157c24217a999dcbf18cd625ba62e3e21250a4d576fcda8  game/science/original_early_spotter.json" | sha256sum --check
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in original_early_alley_dogs_smoke hist_01_alley_dog_keyboard_smoke original_mud_puddles_smoke hist_01_mud_keyboard_smoke original_early_spotter_smoke hist_01_spotter_keyboard_smoke hist_01_dynamic_blocker_smoke hist_01_live_retake_smoke; do
+          echo "f208df46a9ff98737f84c426517d3bc0c3707eb2fd0cd7fc0459ec08747f1083  game/science/original_early_dog_pacification.json" | sha256sum --check
+          for test in original_early_dog_pacification_smoke hist_01_dog_pacify_keyboard_smoke original_early_alley_dogs_smoke hist_01_alley_dog_keyboard_smoke original_mud_puddles_smoke hist_01_mud_keyboard_smoke original_early_spotter_smoke hist_01_spotter_keyboard_smoke hist_01_dynamic_blocker_smoke hist_01_live_retake_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
             mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
@@ -42,7 +43,7 @@ jobs:
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
             rm -rf "$d"
           done
-          for test in hist_01_alley_dog_render_smoke hist_01_mud_render_smoke hist_01_spotter_render_smoke hist_01_dynamic_blocker_render_smoke hist_01_photo_support_smoke; do
+          for test in hist_01_dog_pacify_render_smoke hist_01_alley_dog_render_smoke hist_01_mud_render_smoke hist_01_spotter_render_smoke hist_01_dynamic_blocker_render_smoke hist_01_photo_support_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
             mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
@@ -50,6 +51,11 @@ jobs:
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
             rm -rf "$d"
           done
+          grep -Fxq 'GSA_OTA_EARLY_DOG_PACIFICATION_PASS 4' evidence/original_early_dog_pacification_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_DOG_PACIFICATION_KEYBOARD_PASS 2 1 2' evidence/hist_01_dog_pacify_keyboard_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_DOG_PACIFICATION_NATIVE_PASS 1 0 1' evidence/hist_01_dog_pacify_render_smoke.log
+          test -s evidence/dog-pacify-warning.png
+          test -s evidence/dog-pacify-recovered.png
           grep -Fxq 'GSA_OTA_ORIGINAL_EARLY_ALLEY_DOGS_PASS 18' evidence/original_early_alley_dogs_smoke.log
           grep -Fxq 'GSA_OTA_SCOUT_ALLEY_DOG_KEYBOARD_PASS 1 1 0.5 2.0' evidence/hist_01_alley_dog_keyboard_smoke.log
           grep -Fxq 'GSA_OTA_SCOUT_ALLEY_DOG_NATIVE_PASS 1 1 2' evidence/hist_01_alley_dog_render_smoke.log

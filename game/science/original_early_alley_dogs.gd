@@ -46,3 +46,15 @@ func advance(dt:float,east:float,north:float,mode:String,protected_now:bool,fled
 			if not dog.contact and distance<1.65:
 				dog.contact=true;stumble=1.2;jolt=maxf(jolt,.9);events.contact=true
 	return events
+
+
+# Original E direct interaction only while an early street dog is active.
+# Preserve already-applied stumble/jolt and every other encounter field.
+func pacify()->bool:
+	for dog in dogs:
+		if not dog.active:continue
+		dog.active=false
+		dog.cooldown=35.0
+		dog.position=dog.home.duplicate()
+		return true
+	return false
