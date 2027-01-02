@@ -680,7 +680,7 @@ jobs:
           assert child.startswith('extends "res://tests/city_waterfront_pier_connected_smoke.gd"\n')
           (Path(sys.argv[1]) / "city_lively_east_traversal_smoke.gd").write_text(base.split("func _run()->void:")[0] + middle.split("func _run()->void:")[0].split("\n", 1)[1] + child.split("\n", 1)[1])
           PYTHON
-          for test in city_street_infill_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
+          for test in city_infill_inventory_exact_smoke city_street_infill_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
@@ -690,6 +690,7 @@ jobs:
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$runtime/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
           done
+          grep -Fxq 'GSA_OTA_CITY_INFILL_INVENTORY_EXACT_PASS 752 1306 7c9e3c16a4e573f0517c8fbf66891eae29b38d2b7de51dfb01064abc7a70a52d' "$RUNNER_TEMP/ota-playtest/city_infill_inventory_exact_smoke-package.log"
           grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 554 60 46 1306' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
           grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
           grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"

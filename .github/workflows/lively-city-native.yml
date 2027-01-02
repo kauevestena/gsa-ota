@@ -33,7 +33,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
+          for test in city_infill_inventory_exact_smoke city_lively_east_traversal_smoke city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -43,6 +43,7 @@ jobs:
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
             rm -rf "$d"
           done
+          grep -Fxq 'GSA_OTA_CITY_INFILL_INVENTORY_EXACT_PASS 752 1306 7c9e3c16a4e573f0517c8fbf66891eae29b38d2b7de51dfb01064abc7a70a52d' evidence/city_infill_inventory_exact_smoke.log
           grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 554 60 46 1306' evidence/city_street_infill_smoke.log
           grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' evidence/city_commerce_block_smoke.log
           grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' evidence/city_commerce_block_smoke.log

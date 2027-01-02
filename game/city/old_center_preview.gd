@@ -762,9 +762,20 @@ func _plan_street_infill()->void:
 	for cell in candidates:
 		if _infill_source_excluded(cell.x,cell.y):continue
 		var min_e:=500000.0+cell.x*100.0;var min_n:=7400000.0+cell.y*100.0
+		# Every accepted rectangle is wholly inside this inner cell. A
+		# road that cannot overlap that superset with the original 4 m
+		# margin cannot overlap any candidate rectangle in this cell.
+		var envelope:Array=[min_e+2,min_n+2,min_e+98,min_n+98]
+		var sector_roads:Array[Dictionary]=[]
+		for road in _roads:
+			if Layout.overlaps(envelope,road.bounds,4):sector_roads.append(road)
 		var occupied:Array[Array]=[]
 		for dx in [-1,0,1]:
-			for dy in [-1,0,1]:occupied.append_array(occupied_cells.get(cell+Vector2i(dx,dy),[]))
+			for dy in [-1,0,1]:
+				for other in occupied_cells.get(cell+Vector2i(dx,dy),[]):
+					# Candidate bounds are subsets of envelope. Preserve the
+					# original strict 2 m overlap test and candidate order.
+					if Layout.overlaps(envelope,other,2.0):occupied.append(other)
 		if not occupied_cells.has(cell):occupied_cells[cell]=[]
 		for slot in 4:
 			var e0:=min_e+float([26,74,26,74][slot]);var n0:=min_n+float([26,26,74,74][slot])
@@ -779,7 +790,7 @@ func _plan_street_infill()->void:
 					var e:=e0+shift.x;var n:=n0+shift.y
 					var b:Array=[e-w*.5,n-d*.5,e+w*.5,n+d*.5]
 					if b[0]<min_e+2 or b[1]<min_n+2 or b[2]>min_e+98 or b[3]>min_n+98:continue
-					if not _available_provisional_lot(b,reserved):continue
+					if not _available_provisional_lot(b,reserved,sector_roads):continue
 					if Layout.overlaps(b,[500890.0,7400122.75,500910.0,7400134.0],.5):continue
 					if occupied.any(func(other):return Layout.overlaps(b,other,2.0)):continue
 					var name:="StreetInfill_%d_%d_%d"%[cell.x,cell.y,slot]
@@ -819,7 +830,7 @@ func _plan_street_infill()->void:
 
 # The original lot acceptance rules apply to both the existing position
 # and the candidate. Do not move or newly fill source-reserved lots.
-func _available_provisional_lot(b:Array,reserved:Array)->bool:
+func _available_provisional_lot(b:Array,reserved:Array,sector_roads:Variant=null)->bool:
 	if Layout.overlaps(b,reserved,3):return false
 	if Layout.overlaps(b,[500435.0,7400482.0,500489.0,7400528.0],3):return false
 	if Layout.overlaps(b,[500604.0,7400468.0,500756.0,7400491.0],3):return false
@@ -857,7 +868,7 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 	var n:float=(b[1]+b[3])*.5
 	var half_depth:float=(b[3]-b[1])*.5
 	if b[0]<500420.0 and (absf(n-7400140.0)<half_depth+9.0 or absf(n-7400310.0)<half_depth+9.0 or absf(n-7400362.4)<half_depth+9.0):return false
-	for road in _roads:
+	for road in (_roads if sector_roads==null else sector_roads):
 		if Layout.overlaps(b,road.bounds,4):return false
 	return true
 
