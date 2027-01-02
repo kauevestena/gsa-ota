@@ -12,6 +12,7 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
 @export var expand_port_approach := false
+@export var preview_moving_traffic:=false
 func _active_bounds()->Array:
 	if expand_port_approach:return PORT_APPROACH_BOUNDS
 	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
@@ -139,6 +140,7 @@ func _ready() -> void:
 	_build_avenues()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
+	if preview_moving_traffic:_build_city_moving_traffic()
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
@@ -394,6 +396,30 @@ func _populate_curbside_cars()->void:
 		collider.shape=shape;collider.position=envelope.get_center()
 		vehicle.add_child(collider)
 		holder.add_child(vehicle)
+
+# An opt-in original-art local loop on existing through lanes; no
+# imported GTA traffic or campaign hazard. Lane centers offset 1.625 m
+# from original road centerlines, clear of curb parking and source Hall.
+func _build_city_moving_traffic()->void:
+	var route:=Curve3D.new()
+	# North on E480, east on N596, south on E600, west on N476.
+	# Bezier corners remain within the original junction intersections.
+	_traffic_corner(route,Vector3(481.625,0,-480),Vector3.FORWARD)
+	_traffic_corner(route,Vector3(481.625,0,-586),Vector3.FORWARD)
+	_traffic_corner(route,Vector3(490,0,-594.375),Vector3.RIGHT)
+	_traffic_corner(route,Vector3(590,0,-594.375),Vector3.RIGHT)
+	_traffic_corner(route,Vector3(598.375,0,-586),Vector3.BACK)
+	_traffic_corner(route,Vector3(598.375,0,-486),Vector3.BACK)
+	_traffic_corner(route,Vector3(590,0,-477.625),Vector3.LEFT)
+	_traffic_corner(route,Vector3(490,0,-477.625),Vector3.LEFT)
+	_traffic_corner(route,Vector3(481.625,0,-480),Vector3.FORWARD)
+	var traffic_index:=0
+	for row in [[0.08,"#a58a4d",AmbientCar.VehicleArt.Style.SEDAN],[0.58,"#6d7b86",AmbientCar.VehicleArt.Style.HATCHBACK]]:
+		var vehicle:=AmbientCar.new()
+		vehicle.name="CityTraffic_%02d"%traffic_index;traffic_index+=1
+		vehicle.route=route;vehicle.start_fraction=row[0];vehicle.body_paint=row[1];vehicle.body_style=row[2] as AmbientCar.VehicleArt.Style;vehicle.show_survey_mount=false
+		vehicle.city_walker=_walker;vehicle.city_survey_car=_car
+		add_child(vehicle)
 
 func _populate_city_sidewalks()->void:
 	# Reuse the refined resident rigs on physical sidewalks only, not

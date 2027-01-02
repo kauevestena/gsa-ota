@@ -1,0 +1,57 @@
+name: Review ordinary moving city traffic and native driving
+on:
+  push:
+    branches: [dot/city-live-traffic-native-jan2]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Verify local traffic yield, actual player drive and neutral Depot
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
+          for test in traffic_neutral_exact_smoke yield_target_exact_smoke city_moving_traffic_smoke city_traffic_play_smoke old_center_preview_smoke city_port_approach_smoke; do
+            runtime=$(mktemp -d)
+            export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+            export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            if [ "$test" = city_traffic_play_smoke ] || [ "$test" = city_port_approach_smoke ] || [ "$test" = old_center_preview_smoke ]; then export GSA_OTA_CITY_CAPTURE="$PWD/evidence"; else unset GSA_OTA_CITY_CAPTURE; fi
+            timeout 240s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$runtime"
+          done
+          grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' evidence/traffic_neutral_exact_smoke.log
+          grep -Fq GSA_OTA_CITY_MOVING_TRAFFIC_YIELD_PASS evidence/city_moving_traffic_smoke.log
+          awk '$1=="GSA_OTA_CITY_LIVE_TRAFFIC_PLAY_PASS" {n++;if(NF!=2 || $2 !~ /^[0-9]+\.[0-9]+$/ || $2<1149.2 || $2>1150.4) bad=1} END{exit(n!=1||bad)}' evidence/city_traffic_play_smoke.log
+          grep -Fxq 'GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS 2193.8' evidence/old_center_preview_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_TRAVERSAL_PASS 4003.3' evidence/city_port_approach_smoke.log
+          for name in city-live-traffic-drive city-live-traffic-loop city-live-traffic-walk; do test -s "evidence/$name.png"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: city-live-traffic-native-review
+          path: evidence
+          if-no-files-found: error
