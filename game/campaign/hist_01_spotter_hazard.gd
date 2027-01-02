@@ -1,6 +1,8 @@
 extends Node3D
 ## Opt-in ordinary Scout rehearsal only. The camera has a physical lens,
 ## but neither turning this on nor acting here accepts a campaign contract.
+const Dog := preload("res://science/original_early_alley_dogs.gd")
+const DogArt := preload("res://campaign/hist_01_scout_dog.gd")
 const Mud := preload("res://science/original_mud_puddles.gd")
 const Spotter := preload("res://science/original_early_spotter.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
@@ -22,6 +24,13 @@ var mud_count:=0
 var last_splatter_kind:="flyer"
 var _mud:=Mud.new()
 var _puddles:Array[Node3D]=[]
+var dog_enabled:=false
+var dog_contact_count:=0
+var dog_warning_count:=0
+var _dog:=Dog.new()
+var _dog_actor:Node3D
+var _dog_label:Label3D
+var _dog_query:=PhysicsShapeQueryParameters3D.new()
 
 
 func setup() -> void:
@@ -63,7 +72,7 @@ func setup() -> void:
 
 func toggle() -> void:
 	enabled = not enabled
-	visible = enabled or mud_enabled
+	visible = enabled or mud_enabled or dog_enabled
 	for actor in _actors:actor.visible=enabled
 	if not enabled:
 		_warning = false
@@ -85,10 +94,54 @@ func toggle_mud()->void:
 			puddle.material_override=mat;puddle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(puddle);_puddles.append(puddle)
 	mud_enabled=not mud_enabled
-	visible=enabled or mud_enabled
+	visible=enabled or mud_enabled or dog_enabled
 	for actor in _actors:actor.visible=enabled
 	for puddle in _puddles:puddle.visible=mud_enabled
 	_last_notice="Dry puddles: hold Shift to slow below 1.25 m/s." if mud_enabled else "Mud rehearsal paused; lens unchanged."
+
+
+func toggle_dog()->void:
+	if _dog_actor==null:
+		_dog_actor=Node3D.new();_dog_actor.name="CommerceAlleyDog"
+		add_child(_dog_actor)
+		_dog_actor.add_to_group("hist01_dynamic_photo_blocker")
+		_dog_actor.add_child(DogArt.new())
+		_dog_actor.position=Route.local_position(Dog.HOMES[0])+Vector3.UP*.12
+		_dog_label=Label3D.new();_dog_label.text="Street dog"
+		_dog_label.position=Vector3(0,.92,0);_dog_label.layers=2
+		_dog_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+		_dog_label.font_size=32;_dog_label.pixel_size=.006;_dog_actor.add_child(_dog_label)
+		var radius:=SphereShape3D.new();radius.radius=.35;_dog_query.shape=radius
+	dog_enabled=not dog_enabled
+	visible=enabled or mud_enabled or dog_enabled
+	for actor in _actors:actor.visible=enabled
+	_dog_actor.visible=dog_enabled
+	_last_notice="Avoid the alley dog or move away during its warning." if dog_enabled else "Dog rehearsal paused."
+
+func dog_stumble_s()->float:return _dog.stumble
+
+# The portable Scout uses a conservative sphere check with a planar
+# fallback, not a claim of source obstacle-pushout equivalence.
+func _resolve_dog_move(previous:Array,proposal:Array)->Array:
+	var space:=get_world_3d().direct_space_state
+	for p in [proposal,[proposal[0],previous[1]],[previous[0],proposal[1]]]:
+		_dog_query.transform=Transform3D(Basis.IDENTITY,Vector3(p[0]-Route.ORIGIN_ENU[0],.50,Route.ORIGIN_ENU[1]-p[1]))
+		if space.intersect_shape(_dog_query,1).is_empty():return p
+	return previous
+
+func _step_alley_dog(delta:float,cart:Vector3)->void:
+	var events:=_dog.advance(delta,Route.ORIGIN_ENU[0]+cart.x,Route.ORIGIN_ENU[1]-cart.z,
+		"Handcart",not dog_enabled,false,_resolve_dog_move)
+	var state:Dictionary=_dog.dogs[0]
+	var next:=Vector3(state.position[0]-Route.ORIGIN_ENU[0],.12,Route.ORIGIN_ENU[1]-state.position[1])
+	var offset:=next-_dog_actor.position
+	if offset.length_squared()>.000001:_dog_actor.rotation.y=atan2(-offset.x,-offset.z)
+	_dog_actor.position=next
+	_dog_label.text="! Street dog" if state.active else "Street dog"
+	if events.get("warning",false):
+		dog_warning_count+=1;_last_notice="Street dog warning! Move away."
+	if events.get("contact",false):
+		dog_contact_count+=1;_last_notice="Dog startled the surveyor! Cart slowed briefly."
 
 
 # The source's warning and flyer are a shared physical-time accumulator.
@@ -136,6 +189,7 @@ func step(delta: float, cart: Vector3, speed_mps: float, cleaning_held: bool) ->
 			cleaning_s = 0.0
 			cleaned_count += 1
 			_last_notice = "Lens cleaned. Recorded photos are unchanged."
+	if _dog_actor!=null:_step_alley_dog(delta,cart)
 	return status_text() != was or _warning
 
 
@@ -146,6 +200,7 @@ func interrupt_cleaning() -> void:
 func status_text() -> String:
 	var mode := "Ordinary Scout rehearsal · H: pause" if enabled else "Scout rehearsal paused · H: resume"
 	if not _puddles.is_empty():mode+=" · N: mud %s"%("on" if mud_enabled else "off")
+	if _dog_actor!=null:mode+=" · G: dog %s"%("on" if dog_enabled else "off")
 	var cleaning := " · cleaning %.1f / 3 s" % cleaning_s if cleaning_s > 0.0 else ""
 	return "%s · lens %.0f%% · L: hold stopped, 3 s%s\n%s" % [
 		mode, 100.0 * obstruction, cleaning, _last_notice]

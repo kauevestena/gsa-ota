@@ -166,6 +166,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_reset_world_idle()
 	var speed:=1.0 if _spotter_hazard!=null and _spotter_hazard.mud_enabled and Input.is_physical_key_pressed(KEY_SHIFT) else CART_SPEED
+	if _spotter_hazard!=null and _spotter_hazard.dog_stumble_s()>0.0:speed=minf(speed,1.0)
 	var move := direction.normalized() * speed * delta
 	var limits := _route_x_limits()
 	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
@@ -206,6 +207,14 @@ func _toggle_spotters()->void:
 func _toggle_mud()->void:
 	_ensure_scout_hazards()
 	_spotter_hazard.toggle_mud()
+	_hazard_status.text=_spotter_hazard.status_text()
+	_hazard_status.show()
+	_mark_shutter_dirty()
+
+
+func _toggle_alley_dog()->void:
+	_ensure_scout_hazards()
+	_spotter_hazard.toggle_dog()
 	_hazard_status.text=_spotter_hazard.status_text()
 	_hazard_status.show()
 	_mark_shutter_dirty()
@@ -300,6 +309,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_open_photo(next)
 		return
 	match event.physical_keycode:
+		KEY_G:
+			get_viewport().set_input_as_handled()
+			_toggle_alley_dog()
 		KEY_N:
 			get_viewport().set_input_as_handled()
 			_toggle_mud()
