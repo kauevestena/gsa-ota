@@ -1,0 +1,89 @@
+name: Review built-up connected city with denser pedestrians and cars
+on:
+  push:
+    branches: [dot/vivid-infill-native-jan2]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Verify Port approach, old roads, and actual cross-street clearance
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
+          for test in city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke city_connected_east_inventory_smoke city_connected_east_smoke city_port_approach_inventory_smoke city_port_approach_smoke old_center_preview_smoke old_center_pedestrians_smoke city_waterfront_west_smoke city_waterfront_pier_geometry_smoke city_waterfront_bridge_smoke city_waterfront_east_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_title_smoke city_waterfront_pier_connected_smoke city_waterfront_seam_smoke; do
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
+            export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            timeout 300s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$d"
+          done
+          grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 106 60 33 858' evidence/city_street_infill_smoke.log
+          grep -Fxq 'GSA_OTA_STREET_INFILL_COLLISION_PASS 13' evidence/city_street_infill_smoke.log
+          grep -Eq '^GSA_OTA_VIVID_MOVEMENT_PASS 48 72 [0-9.]+ [0-9.]+$' evidence/city_vivid_movement_smoke.log
+          grep -Eq '^GSA_OTA_VIVID_DRIVE_PASS 32[0-1]\.[0-9]$' evidence/city_vivid_movement_smoke.log
+          grep -Eq '^GSA_OTA_VIVID_QUEUE_PASS 5\.5 [0-9.]+ [0-9.]+$' evidence/city_vivid_queue_smoke.log
+          grep -Fq GSA_OTA_CITY_MOVING_TRAFFIC_YIELD_PASS evidence/city_moving_traffic_smoke.log
+          grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' evidence/traffic_neutral_exact_smoke.log
+          grep -Fxq 'GSA_OTA_CONNECTED_EAST_SHOPS_PASS 503 120 5' evidence/city_connected_east_inventory_smoke.log
+          for shot in vivid-normal-walk vivid-normal-drive vivid-normal-exit; do test -s "evidence/$shot.png"; done
+          grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_HEIGHT_PASS 8 5.2' evidence/city_waterfront_bridge_smoke.log
+          grep -Fxq 'GSA_OTA_WATERFRONT_EAST_LAYOUT_PASS 24 303 166 107 5280 535' evidence/city_waterfront_east_smoke.log
+          grep -Fq GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS evidence/city_waterfront_east_smoke.log
+          grep -Fxq "GSA_OTA_WATERFRONT_PIER_GEOMETRY_PASS 5 3" evidence/city_waterfront_pier_geometry_smoke.log
+          grep -Fq GSA_OTA_WATERFRONT_PIER_DRIVE_PASS evidence/city_waterfront_pier_drive_smoke.log
+          grep -Fxq 'GSA_OTA_WATERFRONT_PIER_TITLE_PASS 53.0' evidence/city_waterfront_pier_title_smoke.log
+          # The actual keyboard drive differs by 0.1 m across native backends.
+          # Retain the strict physical route checks in the test and require
+          # one well-formed numeric witness within the observed rounding band.
+          awk '$1 == "GSA_OTA_WATERFRONT_PIER_CONNECTED_DRIVE_PASS" {
+            count++
+            if (NF != 4 || $2 !~ /^[0-9]+\.[0-9]+$/ || $3 !~ /^[0-9]+\.[0-9]+$/ || $4 !~ /^[0-9]+\.[0-9]+$/ ||
+                $2 < 2145.8 || $2 > 2146.2 || $3 < 1869.9 || $3 > 1870.1 || $4 < 6.17 || $4 > 6.19) bad=1
+          } END {exit (count != 1 || bad)}' evidence/city_waterfront_pier_connected_smoke.log
+          grep -Fq GSA_OTA_WATERFRONT_NEAR_PORTAL_SEAM_PASS evidence/city_waterfront_seam_smoke.log
+          grep -Fxq 'GSA_OTA_CONNECTED_EAST_WANTED_UNION_PASS 3' evidence/city_connected_east_inventory_smoke.log
+          grep -Eq '^GSA_OTA_CONNECTED_EAST_PORT_STREAM_PASS ([8-9]|[1-9][0-9]+)$' evidence/city_connected_east_smoke.log
+          grep -Fxq GSA_OTA_CONNECTED_EAST_PORT_EVICTION_PASS evidence/city_connected_east_smoke.log
+          grep -Fxq 'GSA_OTA_CONNECTED_EAST_APPROACH_HEIGHT_PASS 8' evidence/city_connected_east_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_CONNECTED_EAST_INVENTORY_PASS 28 752 6644 667 21 24 112 32' evidence/city_connected_east_inventory_smoke.log
+          awk '$1 == "GSA_OTA_CONNECTED_EAST_DRIVE_PASS" { count++; if (NF != 4 || $2 !~ /^[0-9]+\.[0-9]+$/ || $3 !~ /^[0-9]+\.[0-9]+$/ || $4 !~ /^[0-9]+\.[0-9]+$/ || $2 < 4052.8 || $2 > 4053.8 || $3 < 3776.9 || $3 > 3777.9 || $4 < 6.17 || $4 > 6.19) bad=1 } END {exit (count != 1 || bad)}' evidence/city_connected_east_smoke.log
+          for shot in connected-east-port connected-east-return connected-east-pier-drive connected-east-pier-overview; do test -s "evidence/$shot.png"; done
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_POPULATION_PASS 12 14' evidence/city_port_approach_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_INVENTORY_WITNESS 21 303 176 4180 429 80994 cf64ffe553774e083f84ad140ae4fb144d3a08ff43fc566e5b66e74b9e610bda' evidence/city_port_approach_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_CROSS_STREET_CLEARANCE_PASS 240 108' evidence/city_port_approach_smoke.log
+          grep -Fxq 'GSA_OTA_PORT_APPROACH_LAYOUT_WITNESS 303 176 21' evidence/city_port_approach_smoke.log
+          awk '$1 == "GSA_OTA_PORT_APPROACH_TRAVERSAL_PASS" { count++; if (NF != 2 || $2 !~ /^[0-9]+\.[0-9]+$/ || $2 < 4002.8 || $2 > 4003.8) bad=1 } END {exit (count != 1 || bad)}' evidence/city_port_approach_smoke.log
+          grep -Fxq 'GSA_OTA_OLD_CENTER_EAST_TRAVERSAL_PASS 2193.8' evidence/old_center_preview_smoke.log
+          grep -Fxq 'GSA_OTA_WATERFRONT_WEST_TRAVERSAL_PASS 3314.5' evidence/city_waterfront_west_smoke.log
+          for name in port-approach-drive port-approach-arrival port-approach-walk port-cross-street-clearance city-resident-normal-distance old-center-on-foot old-center-intersection old-center-north old-center-return old-center-east old-center-arrival old-center-walked waterfront-west-drive waterfront-west-edge waterfront-west-return waterfront-east-approach waterfront-east-grid waterfront-east-return waterfront-pier-drive waterfront-pier-overview waterfront-pier-connected-drive waterfront-pier-connected-overview waterfront-near-portal-east; do test -s "evidence/$name.png"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: vivid-infill-native-review
+          path: evidence
+          if-no-files-found: error

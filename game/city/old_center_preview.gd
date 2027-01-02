@@ -12,13 +12,37 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
 @export var expand_port_approach := false
+@export var expand_connected_east := false
+@export var preview_moving_traffic:=false
+@export var preview_vivid_streets:=false
+@export var preview_street_infill:=false
+var _infill_count:=0
+var _infill_bounds:Dictionary={}
 func _active_bounds()->Array:
+	if expand_connected_east:return WATERFRONT_EAST_BOUNDS
 	if expand_port_approach:return PORT_APPROACH_BOUNDS
 	return WATERFRONT_EAST_BOUNDS if expand_waterfront_east else (WATERFRONT_BOUNDS if expand_waterfront else ACTIVE_BOUNDS)
 func _block_cols()->int:
 	return 15 if expand_waterfront_east else (12 if expand_waterfront else 8)
 func _block_rows()->int:
 	return 11 if expand_port_approach else 7
+
+# The L-shaped union is not the full bounding rectangle. Merge only
+# contiguous original road strips by source ID, and never cover Serra.
+func _connected_roads()->Array[Dictionary]:
+	var roads:=Layout.clipped_roads(_active_bounds())
+	if not expand_connected_east:return roads
+	for extra in Layout.clipped_roads([500000.0,7401000.0,501000.0,7401500.0]):
+		var joined:=false
+		for i in roads.size():
+			if roads[i].id!=extra.id:continue
+			var original:Array=roads[i].bounds
+			var next:Array=extra.bounds
+			assert(roads[i].axis=="north" and original[3]==next[1] and original[0]==next[0] and original[2]==next[2])
+			roads[i].bounds=[original[0],original[1],original[2],next[3]]
+			joined=true;break
+		if not joined:roads.append(extra)
+	return roads
 var _sector_specs:Dictionary={}
 var _sector_nodes:Dictionary={}
 var _wanted:Array[Vector2i]=[]
@@ -105,6 +129,7 @@ func _building(origin:Vector3,width:float,height:float,depth:float,
 	return building
 
 func _district_label() -> String:
+	if expand_connected_east:return "São Datum  /  Connected eastern city preview"
 	if expand_port_approach:return "São Datum  /  Port approach preview"
 	if expand_waterfront_pier:return "São Datum  /  Waterfront pier preview"
 	return "São Datum  /  Old Center + Waterfront grid preview" if expand_waterfront_east else ("São Datum  /  Old Center + western Waterfront preview" if expand_waterfront else "São Datum  /  Old Center preview")
@@ -131,17 +156,24 @@ func _ready() -> void:
 	_parking_buffer=_surface(Color("#807d72"),.22,42)
 	_parking_line=_surface(Color("#cbc5b0"),.04,25)
 	var span:=1880.0 if expand_waterfront_pier else (2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0))
-	var length:=1500.0 if expand_port_approach else 1000.0
+	var length:=1500.0 if expand_port_approach and not expand_connected_east else 1000.0
 	var ground=_uv_box(self,Vector3(span*.5,-0.15,-length*.5),Vector3(span,.3,length),_concrete,true,33)
 	ground.name="OldCenterGround"
 	ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_roads=Layout.clipped_roads(_active_bounds())
+	if expand_connected_east:
+		var port_ground:=_uv_box(self,Vector3(500,-.15,-1250),Vector3(1000,.3,500),_concrete,true,33)
+		port_ground.name="PortExtensionGround"
+		port_ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_roads=_connected_roads()
 	_build_avenues()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
+	if preview_vivid_streets:_build_vivid_traffic()
+	elif preview_moving_traffic:_build_city_moving_traffic()
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
+	if preview_street_infill:_plan_street_infill()
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
@@ -175,6 +207,7 @@ func _physics_process(delta:float)->void:
 	_stream_step()
 	var text:=("Old Center + Waterfront grid preview · Drive %.0f m · No campaign credit" if expand_waterfront_east else ("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit")) % _meters
 	if expand_port_approach:text="Old Center + Port approach preview · Drive %.0f m · No campaign credit"%_meters
+	if expand_connected_east:text="Old Center + Waterfront + Port · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 
 
@@ -204,6 +237,7 @@ func _build_avenues()->void:
 	# crossings never acquire a collision seam. Keep sidewalks distinct.
 	for row in _block_rows():
 		for col in _block_cols():
+			if expand_connected_east and row>=7 and col>=8:continue
 			var e:=500000.0+col*120.0
 			var n:=7400116.0+row*120.0
 			var edges:Array=[
@@ -234,6 +268,7 @@ func _build_crossings()->void:
 	_begin_building_batch()
 	for e in range(120,1801 if expand_waterfront_east else (1441 if expand_waterfront else 961),120):
 		for n in range(116,1437 if expand_port_approach else 957,120):
+			if expand_connected_east and n>956 and e>960:continue
 			for side in [-1.0,1.0]:
 				for lane in range(-5,6):
 					var x:float=e+float(lane)*1.14
@@ -395,6 +430,64 @@ func _populate_curbside_cars()->void:
 		vehicle.add_child(collider)
 		holder.add_child(vehicle)
 
+# An opt-in original-art local loop on existing through lanes; no
+# imported GTA traffic or campaign hazard. Lane centers offset 1.625 m
+# from original road centerlines, clear of curb parking and source Hall.
+func _build_city_moving_traffic()->void:
+	var route:=Curve3D.new()
+	# North on E480, east on N596, south on E600, west on N476.
+	# Bezier corners remain within the original junction intersections.
+	_traffic_corner(route,Vector3(481.625,0,-480),Vector3.FORWARD)
+	_traffic_corner(route,Vector3(481.625,0,-586),Vector3.FORWARD)
+	_traffic_corner(route,Vector3(490,0,-594.375),Vector3.RIGHT)
+	_traffic_corner(route,Vector3(590,0,-594.375),Vector3.RIGHT)
+	_traffic_corner(route,Vector3(598.375,0,-586),Vector3.BACK)
+	_traffic_corner(route,Vector3(598.375,0,-486),Vector3.BACK)
+	_traffic_corner(route,Vector3(590,0,-477.625),Vector3.LEFT)
+	_traffic_corner(route,Vector3(490,0,-477.625),Vector3.LEFT)
+	_traffic_corner(route,Vector3(481.625,0,-480),Vector3.FORWARD)
+	var traffic_index:=0
+	for row in [[0.08,"#a58a4d",AmbientCar.VehicleArt.Style.SEDAN],[0.58,"#6d7b86",AmbientCar.VehicleArt.Style.HATCHBACK]]:
+		var vehicle:=AmbientCar.new()
+		vehicle.name="CityTraffic_%02d"%traffic_index;traffic_index+=1
+		vehicle.route=route;vehicle.start_fraction=row[0];vehicle.body_paint=row[1];vehicle.body_style=row[2] as AmbientCar.VehicleArt.Style;vehicle.show_survey_mount=false
+		vehicle.city_walker=_walker;vehicle.city_survey_car=_car
+		add_child(vehicle)
+
+# Independent one-way local circuits on separate junctions. This keeps
+# this first density trial free of crossing-traffic priority ambiguities.
+# Each group shares a route and keeps a safe following gap; no teleporting
+# through the player, parked cars or adjacent routes.
+func _build_vivid_traffic()->void:
+	var circuits:Array=[[120,116],[360,356],[600,716],[1200,236],[1560,596],[360,1076]]
+	var colors:Array=["#a58a4d","#6d7b86","#9b6657","#78917f","#c2b9a8","#5d676b","#8b8c7f","#567083","#754f44","#c7a260"]
+	var traffic_count:=0
+	for circuit in circuits:
+		var e:float=circuit[0];var n:float=circuit[1]
+		var route:=Curve3D.new()
+		_traffic_corner(route,Vector3(e+1.625,0,-n-4),Vector3.FORWARD)
+		_traffic_corner(route,Vector3(e+1.625,0,-n-110),Vector3.FORWARD)
+		_traffic_corner(route,Vector3(e+10,0,-n-118.375),Vector3.RIGHT)
+		_traffic_corner(route,Vector3(e+110,0,-n-118.375),Vector3.RIGHT)
+		_traffic_corner(route,Vector3(e+118.375,0,-n-110),Vector3.BACK)
+		_traffic_corner(route,Vector3(e+118.375,0,-n-10),Vector3.BACK)
+		_traffic_corner(route,Vector3(e+110,0,-n-1.625),Vector3.LEFT)
+		_traffic_corner(route,Vector3(e+10,0,-n-1.625),Vector3.LEFT)
+		_traffic_corner(route,Vector3(e+1.625,0,-n-4),Vector3.FORWARD)
+		var peers:Array[Node3D]=[]
+		for i in 8:
+			var vehicle:=AmbientCar.new()
+			var index:=traffic_count;traffic_count+=1
+			vehicle.name="CityTraffic_%02d"%index
+			vehicle.route=route;vehicle.start_fraction=fposmod(.05+float(i)*.125+float(circuit[0]%7)*.003,1.0)
+			vehicle.body_paint=colors[index%colors.size()]
+			vehicle.body_style=((index+int(circuit[0]/120))%4) as AmbientCar.VehicleArt.Style
+			vehicle.taxi_finish=index%11==3 and vehicle.body_style==AmbientCar.VehicleArt.Style.SEDAN
+			vehicle.show_survey_mount=false;vehicle.city_walker=_walker;vehicle.city_survey_car=_car
+			vehicle.city_route_peers=peers
+			peers.append(vehicle)
+			add_child(vehicle)
+
 func _populate_city_sidewalks()->void:
 	# Reuse the refined resident rigs on physical sidewalks only, not
 	# provisional road crossings. These are local citizens, not a
@@ -428,6 +521,27 @@ func _populate_city_sidewalks()->void:
 		[351.5,1090.0,351.5,1182.0,.28,1.36,"#735049","#424950","#b28465"],
 		[488.5,1210.0,488.5,1302.0,.12,1.22,"#3a625d","#343d3f","#855942"],
 		[471.5,1210.0,471.5,1302.0,.52,1.36,"#5d694e","#4b4341","#c18c68"]])
+	if preview_vivid_streets:
+		# Extra horizontal sidewalk circuits are distinct from earlier
+		# north/south resident routes and do not cross intersections.
+		for area in [[120,116],[360,356],[600,716],[1200,236],[1560,596],[360,1076]]:
+			var e:float=area[0];var n:float=area[1]
+			for sidewalk in [n-8.5,n+111.5]:
+				for segment in [0,1]:
+					var lower:float=e+12.0+float(segment)*48.0
+					var upper:float=lower+38.0
+					routes.append([lower,sidewalk,upper,sidewalk,.18 if sidewalk<n else .62,1.17+float(segment)*.17,
+						"#786c53" if sidewalk<n else "#516a68","#444c51","#b38c70" if segment==0 else "#875e4d"])
+		# Add separate parallel walking lanes near the circuits, not in
+		# the 6.5 m driving corridor or in the marked parking bays.
+		for area in [[120,116],[360,356],[600,716],[1200,236],[1560,596],[360,1076]]:
+			var e:float=area[0];var n:float=area[1]
+			for sidewalk in [e+9.2,e+110.8]:
+				for segment in [0,1]:
+					var lower:float=n+12.0+float(segment)*48.0
+					var upper:float=lower+38.0
+					routes.append([sidewalk,lower,sidewalk,upper,.35 if sidewalk<e+60 else .73,1.12+float(segment)*.17,
+						"#806653" if sidewalk<e+60 else "#68788b","#4c504d","#b88b72" if segment==0 else "#956b57"])
 	for row in routes:
 		var actor:=Pedestrian.new()
 		actor.name="CityResident_%02d"%parent.get_child_count()
@@ -559,6 +673,7 @@ func _plan_blocks()->void:
 	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
 	for row in _block_rows():
 		for col in _block_cols():
+			if expand_connected_east and row>=7 and col>=8:continue
 			var e0:=500000.0+col*120.0
 			var n0:=7400116.0+row*120.0
 			for face in 2:
@@ -592,6 +707,72 @@ func _plan_blocks()->void:
 					_district_blocks+=1
 
 
+# Original sector eligibility, as pinned in shared #304, is applied to
+# new provisional infill only. Authored tutorial/landmark areas remain
+# protected even where they look empty. Existing preview lots are not moved.
+static func _infill_source_excluded(x:int,y:int)->bool:
+	return x<=2 and y==0 or x>=2 and x<=4 and y>=2 and y<=4 \
+		or x>=4 and x<=7 and y>=4 and y<=5 or x>=17 and y in [4,5] \
+		or y>=17 and x<10 or x>=10 and y>=10 or x>=18
+
+
+func _plan_street_infill()->void:
+	var occupied_cells:Dictionary={}
+	for cell in _sector_specs:
+		var bounds:Array[Array]=[]
+		for lot:Dictionary in _sector_specs[cell]:
+			var at:=Layout.to_enu(lot.position)
+			bounds.append([at[0]-float(lot.width)*.5,at[1]-float(lot.depth)*.5,
+				at[0]+float(lot.width)*.5,at[1]+float(lot.depth)*.5])
+		occupied_cells[cell]=bounds
+	var shifts:Array[Vector2i]=[]
+	for e in range(-20,21,4):
+		for n in range(-20,21,4):shifts.append(Vector2i(e,n))
+	shifts.sort_custom(func(a:Vector2i,b:Vector2i):
+		if a.length_squared()!=b.length_squared():return a.length_squared()<b.length_squared()
+		if a.x!=b.x:return a.x<b.x
+		return a.y<b.y)
+	var colors:Array[String]=["#8e7b68","#9a9083","#78816d","#786c62","#a08a6d","#7f8584"]
+	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
+	var candidates:Array[Vector2i]=[]
+	# Start with the empty southern rim, all four sides of the spawn
+	# blocks and the empty terminal Port band. Other eligible sectors
+	# can be filled progressively after native clearance checks.
+	for y in 15:
+		for x in 18:
+			if y==0 or (x<6 and y<4) or (x<10 and y==14):candidates.append(Vector2i(x,y))
+	for cell in candidates:
+		if _infill_source_excluded(cell.x,cell.y):continue
+		var min_e:=500000.0+cell.x*100.0;var min_n:=7400000.0+cell.y*100.0
+		var occupied:Array[Array]=[]
+		for dx in [-1,0,1]:
+			for dy in [-1,0,1]:occupied.append_array(occupied_cells.get(cell+Vector2i(dx,dy),[]))
+		if not occupied_cells.has(cell):occupied_cells[cell]=[]
+		for slot in 4:
+			var e0:=min_e+float([26,74,26,74][slot]);var n0:=min_n+float([26,26,74,74][slot])
+			var seed:=absi(31*cell.x+17*cell.y+13*slot)
+			var width:=15.0+float(seed%5);var depth:=15.0+float(int(seed/5)%5)
+			var height:=6.0+float(seed%6) if cell.x<10 else 12.0+float(seed%7)
+			if cell.y>=10:height=6.0+float(seed%4)
+			var done:=false
+			for factor in [1.,.85,.70,.55]:
+				var w:float=width*factor;var d:float=depth*factor
+				for shift in shifts:
+					var e:=e0+shift.x;var n:=n0+shift.y
+					var b:Array=[e-w*.5,n-d*.5,e+w*.5,n+d*.5]
+					if b[0]<min_e+2 or b[1]<min_n+2 or b[2]>min_e+98 or b[3]>min_n+98:continue
+					if not _available_provisional_lot(b,reserved):continue
+					if Layout.overlaps(b,[500890.0,7400122.75,500910.0,7400134.0],.5):continue
+					if occupied.any(func(other):return Layout.overlaps(b,other,2.0)):continue
+					var name:="StreetInfill_%d_%d_%d"%[cell.x,cell.y,slot]
+					if not _sector_specs.has(cell):_sector_specs[cell]=[]
+					_sector_specs[cell].append({"position":Layout.to_local(e,n),"width":w,"height":height,
+						"depth":d,"yaw":0.0 if slot<2 else PI,"color":colors[seed%colors.size()],"name":name})
+					occupied.append(b);occupied_cells[cell].append(b);_infill_bounds[name]=b;_infill_count+=1;_district_blocks+=1
+					done=true;break
+				if done:break
+
+
 # The original lot acceptance rules apply to both the existing position
 # and the candidate. Do not move or newly fill source-reserved lots.
 func _available_provisional_lot(b:Array,reserved:Array)->bool:
@@ -601,7 +782,7 @@ func _available_provisional_lot(b:Array,reserved:Array)->bool:
 	# New northern preview lots respect original survey corridors and
 	# landmark envelopes. Existing Old Center lots are kept unchanged;
 	# blocked source areas are reserved rather than assigned new targets.
-	if expand_port_approach and b[1]>7400956.0:
+	if expand_port_approach and b[1]>7400956.0 and (not expand_connected_east or b[0]<501000.0):
 		for reserve in [
 			[500285.0,7400985.0,500315.0,7401015.0],
 			[500891.0,7400900.0,500909.0,7401139.0],
@@ -784,12 +965,20 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
-		_add_corner_shop(block,item)
+		if String(item.name).begins_with("PreviewBuilding_"):_add_corner_shop(block,item)
+
+# The northern half is a separate rectangle, not Serra. Match the
+# source radius and stable row-major ordering across the owned union.
+func _wanted_cells(e:float,n:float)->Array[Vector2i]:
+	var wanted:=Stream.wanted(e,n,_active_bounds())
+	if expand_connected_east:
+		wanted.append_array(Stream.wanted(e,n,[500000.0,7401000.0,501000.0,7401500.0]))
+	return wanted
 
 func _stream_initial()->void:
 	var p:=_observer_enu()
 	_last_stream_cell=Layout.sector_at(p[0],p[1])
-	_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+	_wanted=_wanted_cells(p[0],p[1])
 	for cell in _wanted:_load_sector(cell)
 	_pending_sectors=Stream.missing(_wanted,_sector_specs,_sector_nodes)
 
@@ -801,7 +990,7 @@ func _stream_step()->void:
 	# motion within a cell can also bring a sector across the radius.
 	if cell!=_last_stream_cell or _stream_counter>=30:
 		_stream_counter=0;_last_stream_cell=cell
-		_wanted=Stream.wanted(p[0],p[1],_active_bounds())
+		_wanted=_wanted_cells(p[0],p[1])
 		for active in _sector_nodes.keys():
 			if Stream.sector_distance_squared(p[0],p[1],active)>Stream.UNLOAD_M*Stream.UNLOAD_M:
 				var holder:Node3D=_sector_nodes[active]
@@ -911,6 +1100,21 @@ func _build_waterfront_bridge()->void:
 	deck.mesh=builder.commit();deck.material_override=mat;parent.add_child(deck)
 	var body:=StaticBody3D.new();body.name="SourceHeightDeckCollider";parent.add_child(body)
 	var shape:=deck.mesh.create_trimesh_shape();shape.backface_collision=true
+	if expand_connected_east:
+		# Extend the first slope plane under the existing flat ground.
+		# The visual deck and all source elevations remain unchanged;
+		# the collision mesh no longer has an exposed triangle edge at
+		# E=1734 that can catch the box-shaped car at shallow approach angles.
+		var solid_points:=points.duplicate()
+		solid_points[0]=Vector2(1728,Layout.ORIGIN[2]-.36)
+		var faces:=PackedVector3Array()
+		for i in range(solid_points.size()-1):
+			var a:Vector2=solid_points[i];var b:Vector2=solid_points[i+1]
+			var v:=[Layout.to_local(500000+a.x,7400440,a.y),Layout.to_local(500000+b.x,7400440,b.y),
+				Layout.to_local(500000+b.x,7400456,b.y),Layout.to_local(500000+a.x,7400456,a.y)]
+			for index in [0,2,1,0,3,2]:faces.append(v[index])
+		shape=ConcavePolygonShape3D.new()
+		shape.set_faces(faces);shape.backface_collision=true
 	var coll:=CollisionShape3D.new();coll.shape=shape;body.add_child(coll)
 	# Painted center line and slender rails follow the same slope; no
 	# invented survey target or mission transfer is added.
@@ -988,5 +1192,10 @@ func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
 	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
 	var length:=1500.0 if expand_port_approach else 1000.0
-	for b in [[0.0,-length*.5,0.6,length],[span,-length*.5,0.6,length],[span*.5,0.0,span,0.6],[span*.5,-length,span,0.6]]:
+	var boundary:Array=[[0.0,-length*.5,0.6,length],[span,-length*.5,0.6,length],[span*.5,0.0,span,0.6],[span*.5,-length,span,0.6]]
+	if expand_connected_east:
+		boundary=[[0.0,-750.0,.6,1500.0],[2000.0,-500.0,.6,1000.0],
+			[1000.0,0.0,2000.0,.6],[1500.0,-1000.0,1000.0,.6],
+			[1000.0,-1250.0,.6,500.0],[500.0,-1500.0,1000.0,.6]]
+	for b in boundary:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
