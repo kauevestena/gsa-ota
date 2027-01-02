@@ -18,6 +18,7 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var preview_street_infill:=false
 @export var preview_commerce_block:=false
 var _infill_count:=0
+var _infill_frontage_moves:=0
 var _infill_bounds:Dictionary={}
 func _active_bounds()->Array:
 	if expand_connected_east:return WATERFRONT_EAST_BOUNDS
@@ -176,7 +177,9 @@ func _ready() -> void:
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
-	if preview_street_infill:_plan_street_infill()
+	if preview_street_infill:
+		_plan_street_infill()
+		_align_infill_frontages()
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
@@ -815,6 +818,47 @@ func _plan_street_infill()->void:
 				"depth":12.0,"yaw":0.0,"color":colors[int(avenue/120+side+5)%colors.size()],"name":name})
 			if not occupied_cells.has(cell):occupied_cells[cell]=[]
 			occupied_cells[cell].append(b);_infill_bounds[name]=b;_infill_count+=1;_district_blocks+=1
+
+
+# Bring already planned small infill closer to the pedestrian-facing
+# street edge without adding new occupied land. This first round concerns
+# only the ordinary Old Center grid; do not fill Port yards or reserves.
+func _align_infill_frontages()->void:
+	var occupied:Dictionary={}
+	for cell in _sector_specs:
+		for lot:Dictionary in _sector_specs[cell]:
+			var at:=Layout.to_enu(lot.position)
+			occupied[lot.name]=[at[0]-float(lot.width)*.5,at[1]-float(lot.depth)*.5,at[0]+float(lot.width)*.5,at[1]+float(lot.depth)*.5]
+	var reserved:Array=[500281.0,7400358.0,500419.0,7400450.0]
+	for cell in _sector_specs:
+		if cell.x>9 or cell.y>9 or _infill_source_excluded(cell.x,cell.y):continue
+		for lot:Dictionary in _sector_specs[cell]:
+			var name:=String(lot.name)
+			if not name.begins_with("StreetInfill_"):continue
+			var b:Array=occupied[name]
+			var moves:Array[Vector2]=[]
+			for road in _roads:
+				var r:Array=road.bounds
+				if road.axis=="north" and b[1]>=r[1]+7 and b[3]<=r[3]-7:
+					if b[0]>r[2]+9.25 and b[0]<=r[2]+13:moves.append(Vector2(r[2]+5-b[0],0))
+					if b[2]<r[0]-9.25 and b[2]>=r[0]-13:moves.append(Vector2(r[0]-5-b[2],0))
+				elif road.axis=="east" and b[0]>=r[0]+7 and b[2]<=r[2]-7:
+					if b[1]>r[3]+9.25 and b[1]<=r[3]+13:moves.append(Vector2(0,r[3]+5-b[1]))
+					if b[3]<r[1]-9.25 and b[3]>=r[1]-13:moves.append(Vector2(0,r[1]-5-b[3]))
+			moves.sort_custom(func(a:Vector2,z:Vector2):return a.length_squared()<z.length_squared())
+			for move in moves:
+				var proposal:Array=[b[0]+move.x,b[1]+move.y,b[2]+move.x,b[3]+move.y]
+				var min_e:float=500000.0+cell.x*100.0;var min_n:float=7400000.0+cell.y*100.0
+				if proposal[0]<min_e+2 or proposal[1]<min_n+2 or proposal[2]>min_e+98 or proposal[3]>min_n+98:continue
+				if not _available_provisional_lot(proposal,reserved):continue
+				if Layout.overlaps(proposal,[500890.0,7400122.75,500910.0,7400134.0],.5):continue
+				var collision:=false
+				for other in occupied:
+					if other!=name and Layout.overlaps(proposal,occupied[other],2.0):collision=true;break
+				if collision:continue
+				lot.position=Layout.to_local((proposal[0]+proposal[2])*.5,(proposal[1]+proposal[3])*.5)
+				occupied[name]=proposal;_infill_bounds[name]=proposal;_infill_frontage_moves+=1
+				break
 
 
 # The original lot acceptance rules apply to both the existing position

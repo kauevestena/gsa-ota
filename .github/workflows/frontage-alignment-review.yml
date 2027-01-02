@@ -1,0 +1,77 @@
+name: Review closer street-facing infill with matched normal routes
+on:
+  push:
+    branches: [dot/close-frontage-native-jan2]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b8fa3270e4e3eca09fa5204ba18f733f943a0455
+          path: reference
+          persist-credentials: false
+      - name: Install verified Godot
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Match actual player and vehicle paths on both sides of the change
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          cp game/tests/city_frontage_alignment_smoke.gd reference/game/tests/
+          for project in game reference/game; do
+            "$GODOT" --headless --path "$project" --editor --import 2>&1 | tee "evidence/import-${project//\//-}.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "evidence/import-${project//\//-}.log"
+          done
+          for mode in base candidate; do
+            project=game
+            if [ "$mode" = base ]; then project=reference/game; fi
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data" GSA_FRONTAGE_MODE="$mode" GSA_OTA_CITY_CAPTURE="$PWD/evidence"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            timeout 180s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$project" --script res://tests/city_frontage_alignment_smoke.gd 2>&1 | tee "evidence/frontage-$mode.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/frontage-$mode.log"
+            rm -rf "$d"
+          done
+          grep -Fxq 'GSA_OTA_FRONTAGE_ALIGNMENT_PASS base 622.0 18.0 18.775' evidence/frontage-base.log
+          grep -Fxq 'GSA_OTA_FRONTAGE_ALIGNMENT_PASS candidate 622.0 11.75 11.75' evidence/frontage-candidate.log
+          for mode in base candidate; do
+            test -s "evidence/frontage-drive-$mode.png"
+            test -s "evidence/frontage-walk-$mode.png"
+          done
+          for test in city_street_infill_smoke city_lively_east_traversal_smoke; do
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            touch "$XDG_DATA_HOME/.ota-city-test-marker"
+            timeout 300s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$d"
+          done
+          grep -Fxq 'GSA_OTA_STREET_OWNED_OCCUPANCY_PASS 209 209' evidence/city_street_infill_smoke.log
+          grep -Fxq 'GSA_OTA_STREET_INFILL_COLLISION_PASS 17' evidence/city_street_infill_smoke.log
+          grep -Fxq 'GSA_OTA_LIVELY_EAST_DRIVE_PASS 4055.5 3779.6 6.18' evidence/city_lively_east_traversal_smoke.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: close-frontage-native
+          path: evidence
+          if-no-files-found: error
