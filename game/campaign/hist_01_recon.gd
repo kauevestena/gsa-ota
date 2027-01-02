@@ -568,6 +568,22 @@ func _restore_shutter_window() -> void:
 	_shutter_root = RID()
 
 
+# Live traffic integration registers opaque acquisition-layer meshes.
+# Build this detached world-bound snapshot only at the shutter; static
+# building bands and previous photo receipts are never rebuilt or edited.
+func _dynamic_shutter_bounds() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var actors := get_tree().get_nodes_in_group("hist01_dynamic_photo_blocker")
+	actors.sort_custom(func(a: Node, b: Node):return String(a.get_path()) < String(b.get_path()))
+	for actor: Node in actors:
+		if not is_ancestor_of(actor) or not actor is MeshInstance3D:
+			continue
+		var visual := actor as MeshInstance3D
+		if visual.mesh != null and visual.is_visible_in_tree() and (visual.layers & 1) != 0:
+			result.append({"id":String(visual.get_path()),"bounds":visual.global_transform * visual.mesh.get_aabb()})
+	return result
+
+
 func _take_photo() -> void:
 	_reset_world_idle()
 	var i := _closest_frontage()
@@ -603,8 +619,22 @@ func _take_photo() -> void:
 	optic.make_current()
 	_hold_presented_shutter_window()
 	sensor.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Dynamic actors can move after the key press. Sample on the actual
+	# pre-draw signal, before the viewport presents the recorded frame.
+	var live := get_tree().has_group("hist01_dynamic_photo_blocker")
+	var geometry_ok := true
+	if live:
+		await RenderingServer.frame_pre_draw
+		geometry_ok = _photo_support.set_dynamic_blockers(_dynamic_shutter_bounds())
+	else:
+		geometry_ok = _photo_support.set_dynamic_blockers([])
 	await RenderingServer.frame_post_draw
 	_restore_shutter_window()
+	if not geometry_ok:
+		sensor.queue_free()
+		_shot_pending = false
+		_status.text = "Moving obstacle geometry unavailable. Recollect this photograph."
+		return
 
 	var pixels := sensor.get_texture().get_image()
 	var outcome := _roll.append_render(pixels, pose, Route.FRONTAGES[i][0], trigger)
