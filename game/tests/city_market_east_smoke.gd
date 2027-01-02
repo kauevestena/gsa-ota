@@ -30,7 +30,19 @@ func drive_market(car:SurveyCar,target:Vector2,city:Node)->bool:
 	return false
 
 func _run()->void:
-	change_scene_to_file("res://city/market_east_preview.tscn");await scene_changed
+	var sandbox:=OS.get_environment("GSA_OTA_CITY_TEST_DATA")
+	if sandbox.is_empty() or sandbox!=OS.get_environment("XDG_DATA_HOME") or not FileAccess.file_exists(sandbox.path_join(".ota-city-test-marker")):
+		fail("Verifier requires isolated user data");return
+	var sentinel:="user://market-menu-save-witness.json"
+	var file:=FileAccess.open(sentinel,FileAccess.WRITE);file.store_string('{"prior":"unchanged"}');file.close()
+	var digest:=FileAccess.get_sha256(sentinel)
+	change_scene_to_file(Title);await scene_changed
+	for i in 12:await tap(KEY_TAB)
+	if root.gui_get_focus_owner()==null or root.gui_get_focus_owner().name!="MarketEastPreview":fail("Market title keyboard focus");return
+	await tap(KEY_ENTER)
+	if current_scene==null or current_scene.scene_file_path!="res://city/market_east_preview.tscn":await scene_changed
+	if current_scene.scene_file_path!="res://city/market_east_preview.tscn":fail("Market title route unavailable");return
+	print("GSA_OTA_MARKET_TITLE_PASS")
 	var city:=current_scene
 	var hall:=city.get_node_or_null("OriginalMarketHall") as Node3D
 	if hall==null or not hall.position.is_equal_approx(Layout.to_local(499272,7400329,100)):fail("Original Market anchor missing");return
@@ -96,6 +108,18 @@ func _run()->void:
 	if not car.occupied:fail("Normal boarding failed");return
 	for target in [Vector2(122.4,-180),Vector2(122.4,-236),Vector2(122.4,-344),Vector2(118,-350),Vector2(110,-357.625),Vector2(40,-357.625),Vector2(-40,-357.625),Vector2(-120,-357.625),Vector2(-200,-357.625),Vector2(-280,-357.625),Vector2(-360,-357.625),Vector2(-440,-357.625),Vector2(-520,-357.625),Vector2(-560,-357.625),Vector2(-600,-357.625),Vector2(-640,-357.625),Vector2(-680,-357.625),Vector2(-720,-357.625),Vector2(-730,-357.625),Vector2(-750,-357.625),Vector2(-756,-353),Vector2(-761.625,-340)]:
 		if not await drive_market(car,target,city):fail("Westbound original street route failed "+str(car.position));return
+		if target==Vector2(-440,-357.625):
+			var storefronts:=0
+			for cell in city._sector_nodes:
+				if cell.x>=0:continue
+				for block in city._sector_nodes[cell].get_children():
+					var shop:=block.get_node_or_null("MarketShopFront") as Node3D
+					if shop==null:continue
+					if shop.get_child_count()!=1 or not shop.get_child(0) is MeshInstance3D:fail("Unexpected Market visual shop");return
+					storefronts+=1
+			if storefronts<10:fail("No streamed Market shopfronts");return
+			print("GSA_OTA_MARKET_SHOPS_PASS ",storefronts)
+			if not await capture("market-frontage-drive"):fail("Market normal frontage view missing");return
 	await stop()
 	if not await capture("market-hall-arrival"):fail("Market native capture missing");return
 	# The normal third-person walking camera faces the original hall,
@@ -136,6 +160,9 @@ func _run()->void:
 	print("GSA_OTA_MARKET_CONNECTED_PASS ",snappedf(_distance,.1)," ",streamed)
 	if not await capture("market-east-return"):fail("Return image missing");return
 	RenderingServer.render_loop_enabled=true
+	var id:=city.get_instance_id();city=null;walker=null;car=null
 	change_scene_to_file(Title);await scene_changed
 	for i in 4:await process_frame
+	if is_instance_id_valid(id) or FileAccess.get_sha256(sentinel)!=digest:fail("Market scene retirement or save witness changed");return
+	print("GSA_OTA_MARKET_SAVE_SCOPE_PASS")
 	quit.call_deferred()

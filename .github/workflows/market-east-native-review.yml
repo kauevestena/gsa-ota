@@ -32,7 +32,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_market_visit_smoke city_market_east_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
+          for test in city_market_east_inventory_smoke city_market_visit_smoke city_market_east_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -43,6 +43,10 @@ jobs:
             rm -rf "$d"
           done
           grep -Fxq 'GSA_OTA_MARKET_INVENTORY_PASS 244 49 8' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_EAST_INVENTORY_EXACT_PASS 1306' evidence/city_market_east_inventory_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_TITLE_PASS' evidence/city_market_east_smoke.log
+          grep -Fxq 'GSA_OTA_MARKET_SAVE_SCOPE_PASS' evidence/city_market_east_smoke.log
+          grep -Eq '^GSA_OTA_MARKET_SHOPS_PASS ([1-9][0-9]+)$' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_FRONTAGE_PASS 142 102' evidence/city_market_east_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_VISIT_PASS 6.75 240 1.25' evidence/city_market_visit_smoke.log
           grep -Fxq 'GSA_OTA_MARKET_STREETSCAPE_PASS 6 3' evidence/city_market_east_smoke.log
@@ -52,7 +56,7 @@ jobs:
           awk '$1 == "GSA_OTA_MARKET_CONNECTED_PASS" {count++; if (NF!=3 || $2<2200 || $2>2300 || $3<10) bad=1} END {exit(count!=1 || bad)}' evidence/city_market_east_smoke.log
           grep -Eq '^GSA_OTA_VIVID_MOVEMENT_PASS 48 72 ' evidence/city_vivid_movement_smoke.log
           grep -Fxq 'GSA_OTA_LIVELY_EAST_DRIVE_PASS 4055.5 3779.6 6.18' evidence/city_lively_east_traversal_smoke.log
-          for shot in market-hall-arrival market-hall-walk market-east-return; do test -s "evidence/$shot.png"; done
+          for shot in market-frontage-drive market-hall-arrival market-hall-walk market-east-return; do test -s "evidence/$shot.png"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
