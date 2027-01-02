@@ -1,0 +1,76 @@
+name: Compare native visible draw work for city corner storefronts
+on:
+  push:
+    branches: [dot/corner-shop-color-perf-jan2]
+permissions:
+  contents: read
+jobs:
+  profile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d464c29fce94d2ecc0daa37d19af356f831798db
+          path: base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: c0c34a4d1d3352c707e102dbd18f5adaa3b4294e
+          path: art
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 5cacd15eae474a51b61e6e4b32e45677e4ba9959
+          path: color
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Interleave three source variants with normal camera and real inputs
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          for variant in base art color; do
+            "$GODOT" --headless --path "$variant/game" --editor --import 2>&1 | tee "evidence/$variant-import.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' "evidence/$variant-import.log"
+          done
+          for pair in 1 2 3; do
+            case "$pair" in
+              1) order="base art color";;
+              2) order="art color base";;
+              3) order="color base art";;
+            esac
+            for variant in $order; do
+              runtime=$(mktemp -d)
+              export XDG_DATA_HOME="$runtime/data" XDG_CONFIG_HOME="$runtime/config" XDG_CACHE_HOME="$runtime/cache"
+              export GSA_OTA_CITY_TEST_DATA="$XDG_DATA_HOME"
+              export GSA_OTA_CITY_CAPTURE="$PWD/evidence/$pair-$variant"
+              mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$GSA_OTA_CITY_CAPTURE"
+              touch "$XDG_DATA_HOME/.ota-city-test-marker"
+              timeout 180s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path "$variant/game" --script "$PWD/game/tests/city_corner_shop_native_perf.gd" 2>&1 | tee "evidence/$pair-$variant.log"
+              test "$(grep -c '^GSA_OTA_SHOP_NATIVE_PROFILE ' "evidence/$pair-$variant.log")" -eq 3
+              grep -Eq '^GSA_OTA_SHOP_NATIVE_ROUTE_PASS [0-9]+(\.[0-9]+)?$' "evidence/$pair-$variant.log"
+              ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$pair-$variant.log"
+              for n in dense-origin dense-east dense-north; do test -s "$GSA_OTA_CITY_CAPTURE/$n.png"; done
+              rm -rf "$runtime"
+            done
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: gsa-corner-shop-color-native-performance
+          path: evidence
+          if-no-files-found: error
