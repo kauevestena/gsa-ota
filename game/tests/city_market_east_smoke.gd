@@ -1,0 +1,121 @@
+extends "res://tests/old_center_preview_smoke.gd"
+
+# Ordinary keyboard route following within the nominated 3.25 m lane,
+# using lower cruise speed and more frequent targets through active traffic.
+func drive_market(car:SurveyCar,target:Vector2,city:Node)->bool:
+	for tick in 3800:
+		var delta:=target-Vector2(car.position.x,car.position.z)
+		if delta.length_squared()<.36:return true
+		var heading:=atan2(-delta.x,-delta.y)
+		var error:=angle_difference(car.rotation.y,heading)
+		key(KEY_A,error>.025);key(KEY_D,error<-.025)
+		var speed:=minf(clampf(delta.length()*1.1,1.5,6.0),2.8 if absf(error)>.14 else 6.0)
+		# Slow behind ordinary traffic; oncoming cars in the other
+		# lane do not affect this lane's commanded speed.
+		for other in city.get_children():
+			if not String(other.name).begins_with("MarketTraffic_"):continue
+			var offset:Vector3=other.position-car.position
+			var ahead:=offset.dot(-car.global_basis.z)
+			var lateral:=absf(offset.dot(car.global_basis.x))
+			if ahead>0 and ahead<18 and lateral<1.65:
+				speed=minf(speed,maxf(0.0,(ahead-5.5)*.5))
+		key(KEY_W,car.speed<speed);key(KEY_SPACE,car.speed>speed+.35)
+		var previous:=car.position
+		await physics_frame
+		var step:=car.position-previous
+		_distance+=Vector2(step.x,step.z).length()
+		if not on_road(car.position) or absf(car.position.y-.62)>.16 or not car.occupied:
+			print("Market road or pose failed ",car.position);return false
+	print("Market could not reach ",target," from ",car.position)
+	return false
+
+func _run()->void:
+	change_scene_to_file("res://city/market_east_preview.tscn");await scene_changed
+	var city:=current_scene
+	var hall:=city.get_node_or_null("OriginalMarketHall") as Node3D
+	if hall==null or not hall.position.is_equal_approx(Layout.to_local(499272,7400329,100)):fail("Original Market anchor missing");return
+	if not hall.get_node("Hall").mesh.get_aabb().size.is_equal_approx(Vector3(32,6,16)) or not hall.get_node("Tower").mesh.get_aabb().size.is_equal_approx(Vector3(5.5,8,5.5)):fail("Source market dimensions changed");return
+	if city._sector_specs.has(Vector2i(-8,3)):fail("Original Market reserve filled");return
+	var count:=0;var cells:=0
+	for cell in city._sector_specs:
+		if cell.x>=0:continue
+		if cell.x< -10 or cell.y<0 or cell.y>=5:fail("Outside first Market rectangle");return
+		cells+=1
+		for lot in city._sector_specs[cell]:
+			var pos:=Layout.to_enu(lot.position)
+			var b:Array=[pos[0]-lot.width*.5,pos[1]-lot.depth*.5,pos[0]+lot.width*.5,pos[1]+lot.depth*.5]
+			for road in city._market_roads:
+				if Layout.overlaps(b,road.bounds,4.0):fail("Market lot crosses source road clearance");return
+			count+=1
+	if count!=city._market_lots or cells<45 or count<140:fail("Insufficient Market buildings "+str([count,cells]));return
+	print("GSA_OTA_MARKET_INVENTORY_PASS ",count," ",cells," ",city._market_roads.size())
+	var traffic:Array=[]
+	for child in city.get_children():
+		if String(child.name).begins_with("MarketTraffic_"):traffic.append(child)
+	var residents:=city.get_node("MarketResidents")
+	if traffic.size()!=8 or residents.get_child_count()!=12:fail("Market population missing");return
+	# Actual terrain must connect the source 8 cm western floor
+	# without a blocking vertical edge in the local seam approach.
+	for i in 3:await physics_frame
+	var space:PhysicsDirectSpaceState3D=city.get_world_3d().direct_space_state
+	for sample in [[-12.0,.08],[-6.0,.08],[-3.0,.04],[0.0,0.0],[3.0,0.0]]:
+		var hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(sample[0],1,-357.625),Vector3(sample[0],-1,-357.625)))
+		if hit.is_empty() or absf(hit.position.y-sample[1])>.006:fail("Physical western seam height "+str([sample,hit]));return
+	print("GSA_OTA_MARKET_SEAM_HEIGHT_PASS 5")
+	var traffic_start:Array=[];var resident_start:Array=[]
+	for actor in traffic:traffic_start.append(actor.position)
+	for actor in residents.get_children():resident_start.append(actor.position)
+	var car:=city.get_node("SurveyCar") as SurveyCar
+	var walker:=city.get_node("Walker") as CharacterBody3D
+	RenderingServer.render_loop_enabled=false
+	for i in 35:await physics_frame
+	await tap(KEY_E)
+	for i in 240:
+		if car.occupied:break
+		await physics_frame
+	if not car.occupied:fail("Normal boarding failed");return
+	for target in [Vector2(122.4,-180),Vector2(122.4,-236),Vector2(122.4,-344),Vector2(118,-350),Vector2(110,-357.625),Vector2(40,-357.625),Vector2(-40,-357.625),Vector2(-120,-357.625),Vector2(-200,-357.625),Vector2(-280,-357.625),Vector2(-360,-357.625),Vector2(-440,-357.625),Vector2(-520,-357.625),Vector2(-560,-357.625),Vector2(-600,-357.625),Vector2(-640,-357.625),Vector2(-680,-357.625),Vector2(-720,-357.625),Vector2(-730,-357.625),Vector2(-750,-357.625),Vector2(-756,-353),Vector2(-761.625,-340)]:
+		if not await drive_market(car,target,city):fail("Westbound original street route failed "+str(car.position));return
+	await stop()
+	if not await capture("market-hall-arrival"):fail("Market native capture missing");return
+	# The normal third-person walking camera faces the original hall,
+	# reached by keyboard driving and exiting instead of a detached view.
+	await tap(KEY_E)
+	for i in 110:await physics_frame
+	if car.occupied or not walker.is_on_floor():fail("Market normal exit");return
+	var foot:=walker.global_position
+	key(KEY_R,true)
+	for i in 52:await physics_frame
+	key(KEY_R,false)
+	for i in 45:await physics_frame
+	if walker.global_position.distance_to(foot)>.06 or absf(angle_difference(walker._city_orbit_yaw,-PI*.5))>.18:fail("Market normal orbit");return
+	if not await capture("market-hall-walk"):fail("Market walking view missing");return
+	await tap(KEY_E)
+	for i in 240:
+		if car.occupied:break
+		await physics_frame
+	if not car.occupied:fail("Market normal reboarding");return
+	print("GSA_OTA_MARKET_HALL_WALK_PASS")
+	var streamed:=0
+	for cell in city._sector_nodes.keys():
+		if cell.x<0 and city._sector_nodes[cell].get_child_count()>0:streamed+=1
+	if streamed<10:fail("No streamed Market buildings");return
+	for target in [Vector2(-761.625,-260),Vector2(-761.625,-132),Vector2(-756,-122),Vector2(-748,-114.375),Vector2(-680,-114.375),Vector2(-640,-114.375),Vector2(-600,-114.375),Vector2(-560,-114.375),Vector2(-520,-114.375),Vector2(-440,-114.375),Vector2(-360,-114.375),Vector2(-280,-114.375),Vector2(-200,-114.375),Vector2(-120,-114.375),Vector2(-40,-114.375),Vector2(40,-114.375),Vector2(112,-114.375),Vector2(118,-120),Vector2(122.4,-140)]:
+		if not await drive_market(car,target,city):fail("Eastbound return failed "+str(car.position));return
+	await stop()
+	if _distance<1500:fail("Incomplete connected Market route");return
+	for cell in city._sector_nodes.keys():
+		if cell.x<=-6:fail("Far west sector not evicted");return
+	var moved_cars:=0;var moved_people:=0
+	for i in traffic.size():
+		if traffic[i].position.distance_to(traffic_start[i])>1:moved_cars+=1
+	for i in residents.get_child_count():
+		if residents.get_child(i).position.distance_to(resident_start[i])>1:moved_people+=1
+	if moved_cars<7 or moved_people<10:fail("West population did not move");return
+	print("GSA_OTA_MARKET_POPULATION_PASS ",moved_cars," ",moved_people)
+	print("GSA_OTA_MARKET_CONNECTED_PASS ",snappedf(_distance,.1)," ",streamed)
+	if not await capture("market-east-return"):fail("Return image missing");return
+	RenderingServer.render_loop_enabled=true
+	change_scene_to_file(Title);await scene_changed
+	for i in 4:await process_frame
+	quit.call_deferred()

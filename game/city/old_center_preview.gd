@@ -8,6 +8,8 @@ const ACTIVE_BOUNDS := [500000.0,7400000.0,501000.0,7401000.0]
 const WATERFRONT_BOUNDS := [500000.0,7400000.0,501500.0,7401000.0]
 const WATERFRONT_EAST_BOUNDS := [500000.0,7400000.0,502000.0,7401000.0]
 const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
+const MARKET_EAST_BOUNDS := [499000.0,7400000.0,500000.0,7400500.0]
+@export var expand_market_east:=false
 @export var expand_waterfront := false
 @export var expand_waterfront_east := false
 @export var expand_waterfront_pier := false
@@ -168,15 +170,18 @@ func _ready() -> void:
 		port_ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=_connected_roads()
 	_build_avenues()
+	if expand_market_east:_build_market_east()
 	if preview_commerce_block:_build_original_commerce_block()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
 	if preview_vivid_streets:_build_vivid_traffic()
 	elif preview_moving_traffic:_build_city_moving_traffic()
+	if expand_market_east:_build_market_population()
 	_build_city_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
 	if preview_street_infill:_plan_street_infill()
+	if expand_market_east:_plan_market_east()
 	_stream_initial()
 	_build_park()
 	_build_city_hall()
@@ -216,6 +221,7 @@ func _physics_process(delta:float)->void:
 	var text:=("Old Center + Waterfront grid preview · Drive %.0f m · No campaign credit" if expand_waterfront_east else ("1,500 × 1,000 m district preview · Drive %.0f m · No campaign credit" if expand_waterfront else "1,000 × 1,000 m district preview · Drive %.0f m · No campaign credit")) % _meters
 	if expand_port_approach:text="Old Center + Port approach preview · Drive %.0f m · No campaign credit"%_meters
 	if expand_connected_east:text="Old Center + Waterfront + Port · Drive %.0f m · No campaign credit"%_meters
+	if expand_market_east:text="Eastern City + Market Quarter · Drive %.0f m · No campaign credit"%_meters
 	if _meter_label.text!=text:_meter_label.text=text
 	var hint:Label=$HUD.get_node_or_null("OrbitHint")
 	if hint!=null:hint.visible=not _car.occupied
@@ -1017,6 +1023,7 @@ func _wanted_cells(e:float,n:float)->Array[Vector2i]:
 	var wanted:=Stream.wanted(e,n,_active_bounds())
 	if expand_connected_east:
 		wanted.append_array(Stream.wanted(e,n,[500000.0,7401000.0,501000.0,7401500.0]))
+	if expand_market_east:wanted.append_array(Stream.wanted(e,n,MARKET_EAST_BOUNDS))
 	return wanted
 
 func _stream_initial()->void:
@@ -1301,6 +1308,145 @@ func _build_port_approach_warehouses()->void:
 	# U=99.64 m. Fill the gap without shifting the authored box.
 	_box(self,Layout.to_local(500320,7401280,99.82),Vector3(26,.36,16),concrete,true).name="PortWarehouse02Support"
 
+# First 0.5 km² western Market Quarter increment. The source western
+# roads have 240 m grid spacing, not the eastern 120 m spacing.
+var _market_roads:Array[Dictionary]=[]
+var _market_lots:=0
+func _build_market_east()->void:
+	# Preserve the actual south access strip outside the nominal mapped
+	# city, and the source west ground top of 99.72 m.
+	var ground:=_uv_box(self,Layout.to_local(499497,7400238,99.62),Vector3(994,.2,524),_concrete,false,33)
+	ground.name="MarketGround";ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# The original west ground is 8 cm above the current east plane.
+	# This preview connects the two by a 6 m, 1.33% seam approach.
+	# Build a continuous surface collider with no exposed vertical lip.
+	var seam:=SurfaceTool.new();seam.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var faces:=PackedVector3Array()
+	for pair in [[-1000.0,.08,-6.0,.08],[-6.0,.08,0.0,0.0],[0.0,0.0,6.0,-.08]]:
+		var v:Array=[Vector3(pair[0],pair[1],24),Vector3(pair[2],pair[3],24),
+			Vector3(pair[2],pair[3],-500),Vector3(pair[0],pair[1],-500)]
+		var normal:=Vector3(-(pair[3]-pair[1])/(pair[2]-pair[0]),1,0).normalized()
+		for i in [0,2,1,0,3,2]:
+			var point:Vector3=v[i];faces.append(point)
+			if pair[0]==-6.0:
+				seam.set_normal(normal);seam.set_uv(Vector2(point.x,point.z)*.14);seam.add_vertex(point)
+	var surface:=MeshInstance3D.new();surface.name="MarketSeamApproach";surface.mesh=seam.commit();surface.material_override=_concrete
+	surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(surface)
+	var body:=StaticBody3D.new();body.name="MarketContinuousGround";add_child(body)
+	var coll:=CollisionShape3D.new();var shape:=ConcavePolygonShape3D.new()
+	shape.set_faces(faces);shape.backface_collision=true;coll.shape=shape;body.add_child(coll)
+	for row in Layout.clipped_roads([499000.0,7399976.0,500000.0,7400500.0]):
+		if not String(row.id).begins_with("west_"):continue
+		_market_roads.append(row)
+		_roads.append(row)
+	for row in _market_roads:
+		var b:Array=row.bounds
+		var y:=.18 if row.axis=="east" else .20
+		_rect_box(row.id,b,y,.03,_asphalt).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var stripe:Array=b.duplicate()
+		if row.axis=="east":
+			var n:float=(b[1]+b[3])*.5
+			stripe[1]=n-.12;stripe[3]=n+.12
+		else:
+			var e:float=(b[0]+b[2])*.5
+			stripe[0]=e-.12;stripe[2]=e+.12
+		_rect_box(row.id+"_marking",stripe,y+.06,.03,_paint).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# West sidewalks run along the source corridors, not new roads.
+		for side in [-1,1]:
+			var walk:Array=b.duplicate()
+			if row.axis=="east":
+				var edge:float=b[1] if side<0 else b[3]
+				walk[1]=edge-3.5 if side<0 else edge;walk[3]=edge if side<0 else edge+3.5
+			else:
+				var edge:float=b[0] if side<0 else b[2]
+				walk[0]=edge-3.5 if side<0 else edge;walk[2]=edge if side<0 else edge+3.5
+			if walk[0]>=499000 and walk[2]<=500000 and walk[1]>=7399976 and walk[3]<=7400500:
+				var axis:int=0 if row.axis=="east" else 1
+				var spans:Array=[[walk[axis],walk[axis+2]]]
+				for cross in _market_roads:
+					if cross.axis==row.axis or not Layout.overlaps(walk,cross.bounds):continue
+					var split:Array=[]
+					for span in spans:
+						var lo:float=cross.bounds[axis];var hi:float=cross.bounds[axis+2]
+						if span[0]<lo:split.append([span[0],minf(span[1],lo)])
+						if span[1]>hi:split.append([maxf(span[0],hi),span[1]])
+					spans=split
+				for span in spans:
+					if span[1]-span[0]<.01:continue
+					var part:Array=walk.duplicate();part[axis]=span[0];part[axis+2]=span[1]
+					_rect_box("MarketSidewalk",part,.12,.06,_sidewalk_surface).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Authored original Market Hall: 32×6×16 m solid main hall, 5.5×8×5.5
+	# m solid tower, original roof and seven alternating awnings.
+	var hall:=Node3D.new();hall.name="OriginalMarketHall"
+	hall.position=Layout.to_local(Layout.MARKET[0],Layout.MARKET[1],Layout.MARKET[2]);add_child(hall)
+	_box(hall,Vector3(0,3,0),Vector3(32,6,16),_surface(Color("#e3bd86")),true).name="Hall"
+	_box(hall,Vector3(0,6.4,0),Vector3(35,.9,18.5),_surface(Color("#ad5038"))).name="Roof"
+	_box(hall,Vector3(11,10,0),Vector3(5.5,8,5.5),_surface(Color("#f1d298")),true).name="Tower"
+	for i in range(-3,4):
+		_box(hall,Vector3(i*4.4,3.8,-9),Vector3(4.4,.5,3.5),_surface(Color("#c2523c" if i%2==0 else "#efdaa9"))).name="Awning_%d"%(i+3)
+	var label:=Label3D.new();label.text="MERCADO MUNICIPAL";label.position=Vector3(0,5,-11)
+	label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.visibility_range_end=90
+	label.font_size=36;label.pixel_size=.018;hall.add_child(label)
+
+# A connected, low-density west loop on the original 240 m streets,
+# and ordinary pedestrians on the actual sidewalk bands.
+func _build_market_population()->void:
+	var route:=Curve3D.new()
+	var e:=-760.0;var n:=116.0
+	for row in [[Vector3(e+1.625,0,-n-4),Vector3.FORWARD],[Vector3(e+1.625,0,-n-230),Vector3.FORWARD],
+		[Vector3(e+10,0,-n-238.375),Vector3.RIGHT],[Vector3(e+230,0,-n-238.375),Vector3.RIGHT],
+		[Vector3(e+238.375,0,-n-230),Vector3.BACK],[Vector3(e+238.375,0,-n-10),Vector3.BACK],
+		[Vector3(e+230,0,-n-1.625),Vector3.LEFT],[Vector3(e+10,0,-n-1.625),Vector3.LEFT],
+		[Vector3(e+1.625,0,-n-4),Vector3.FORWARD]]:
+		_traffic_corner(route,row[0],row[1])
+	var peers:Array[Node3D]=[]
+	for i in 8:
+		var car:=AmbientCar.new();car.name="MarketTraffic_%02d"%i
+		car.route=route;car.start_fraction=.025+float(i)*.125
+		car.body_paint=["#827a64","#587884","#a47b5f","#6b7770"][i%4]
+		car.body_style=(i%4) as AmbientCar.VehicleArt.Style
+		car.show_survey_mount=false;car.city_ground_offset=.08
+		car.city_walker=_walker;car.city_survey_car=_car;car.city_route_peers=peers
+		peers.append(car);add_child(car)
+	var holder:=Node3D.new();holder.name="MarketResidents";add_child(holder)
+	for i in 12:
+		var actor:=Pedestrian.new();actor.name="MarketResident_%02d"%i
+		var alley:float=-760.0 if i<6 else -520.0
+		var side:float=-8.5 if i%2==0 else 8.5
+		var slot:=int(i%6/2)
+		var n0:float=130.0+float(slot)*70.0
+		actor.start=Vector3(alley+side,.152,-n0);actor.finish=Vector3(alley+side,.152,-n0-48.0)
+		actor.phase=float(i%4)*.21;actor.pace=1.15+float(i%3)*.10
+		actor.jacket=Color(["#796653","#596b66","#897362","#6d6254"][i%4])
+		actor.trousers=Color("#4b504d");actor.skin=Color(["#b38c70","#875e4d","#b88b72"][i%3])
+		actor.variant=i%5;actor.attention_target=_walker;actor.city_pose_camera=$Camera
+		holder.add_child(actor)
+
+
+func _plan_market_east()->void:
+	# Western source clearance is 2.5 m; use the established 4 m local
+	# preview margin for a usable sidewalk. Reserve the entire canonical
+	# Market sector (-8,3), not simply the hall footprint.
+	var colors:Array[String]=["#ae9878","#8b7867","#a58c73","#87918a","#9b7b69"]
+	for y in range(5):
+		for x in range(-10,0):
+			var cell:=Vector2i(x,y)
+			if cell==Vector2i(-8,3):continue
+			var min_e:=500000.0+100*x;var min_n:=7400000.0+100*y
+			var lots:Array=[]
+			for slot in 4:
+				var w:=18.0+float(absi(x*17+y*13+slot)%5);var d:=18.0+float(absi(x*7+y*11+slot)%5)
+				var e:=min_e+float([26,74,26,74][slot]);var n:=min_n+float([26,26,74,74][slot])
+				for shrink in [1.,.8,.6]:
+					var b:Array=[e-w*shrink*.5,n-d*shrink*.5,e+w*shrink*.5,n+d*shrink*.5]
+					if _roads.any(func(road):return Layout.overlaps(b,road.bounds,4.0)):continue
+					var h:=7.0+float(absi(x*11+y*5+slot*3)%5)
+					lots.append({"position":Layout.to_local(e,n,99.72),"width":w*shrink,"height":h,"depth":d*shrink,
+						"yaw":0.0 if slot<2 else PI,"color":colors[absi(x+y+slot)%colors.size()],"name":"MarketInfill_%d_%d_%d"%[x,y,slot]})
+					_market_lots+=1;_district_blocks+=1;break
+			if not lots.is_empty():_sector_specs[cell]=lots
+
+
 func _build_preview_edges()->void:
 	var edge:=_surface(Color("#857354"))
 	var span:=2000.0 if expand_waterfront_east else (1500.0 if expand_waterfront else 1000.0)
@@ -1310,5 +1456,8 @@ func _build_preview_edges()->void:
 		boundary=[[0.0,-750.0,.6,1500.0],[2000.0,-500.0,.6,1000.0],
 			[1000.0,0.0,2000.0,.6],[1500.0,-1000.0,1000.0,.6],
 			[1000.0,-1250.0,.6,500.0],[500.0,-1500.0,1000.0,.6]]
+	if expand_market_east:
+		boundary[0]=[0.0,-1000.0,.6,1000.0]
+		boundary.append_array([[-1000.,-238.,.6,524.],[-500.,24.,1000.,.6],[-500.,-500.,1000.,.6],[0.,12.,.6,24.]])
 	for b in boundary:
 		_box(self,Vector3(b[0],.65,b[1]),Vector3(b[2],1.3,b[3]),edge,true).name="PreviewBoundary"
