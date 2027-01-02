@@ -670,7 +670,7 @@ jobs:
           test = Path("game/tests")
           base = (test / "old_center_preview_smoke.gd").read_text()
           assert base.count("func _run()->void:") == 1
-          for name in ("city_commerce_block_smoke", "city_vivid_movement_smoke"):
+          for name in ("city_commerce_block_smoke", "city_vivid_movement_smoke", "city_aligned_shop_smoke"):
               child = (test / (name + ".gd")).read_text()
               assert child.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
               (Path(sys.argv[1]) / (name + ".gd")).write_text(base.split("func _run()->void:")[0] + child.split("\n", 1)[1])
@@ -685,12 +685,15 @@ jobs:
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
           done
-          for test in city_commerce_block_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke; do
+          for test in city_commerce_block_smoke city_vivid_movement_smoke city_lively_east_traversal_smoke city_aligned_shop_smoke; do
             timeout 240s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --resolution 960x540 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$runtime/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
           done
-          grep -Fxq 'GSA_OTA_CITY_INFILL_INVENTORY_EXACT_PASS 752 1306 7c9e3c16a4e573f0517c8fbf66891eae29b38d2b7de51dfb01064abc7a70a52d' "$RUNNER_TEMP/ota-playtest/city_infill_inventory_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_INFILL_INVENTORY_EXACT_PASS 752 1306 32566851d9294cd1ecd53bfd39919966df2bb5b99b9eb17e0fea03fe8f78ea42' "$RUNNER_TEMP/ota-playtest/city_infill_inventory_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_FRONTAGE_DELTA_PASS 29 7c9e3c16a4e573f0517c8fbf66891eae29b38d2b7de51dfb01064abc7a70a52d' "$RUNNER_TEMP/ota-playtest/city_infill_inventory_exact_smoke-package.log"
+          grep -Fxq 'GSA_OTA_ALIGNED_SHOP_SCOPE_PASS candidate 2' "$RUNNER_TEMP/ota-playtest/city_aligned_shop_smoke-package.log"
+          grep -Fxq 'GSA_OTA_FRONTAGE_ALIGNMENT_PASS candidate 622.0 11.75 11.75' "$RUNNER_TEMP/ota-playtest/city_aligned_shop_smoke-package.log"
           grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 554 60 46 1306' "$RUNNER_TEMP/ota-playtest/city_street_infill_smoke-package.log"
           grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
           grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' "$RUNNER_TEMP/ota-playtest/city_commerce_block_smoke-package.log"
