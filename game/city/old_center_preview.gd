@@ -183,6 +183,7 @@ func _ready() -> void:
 		_build_market_population()
 		_build_market_midblock_population()
 	_build_city_streetlamps()
+	if expand_market_east:_build_market_streetlamps()
 	_build_city_benches()
 	_plan_blocks()
 	if preview_street_infill:
@@ -638,6 +639,57 @@ func _build_city_streetlamps()->void:
 	_road_batch("CityLampArms",arm_mesh,pole_material,arms)
 	_road_batch("CityLampHeads",head_mesh,bulb_material,heads)
 
+# Use the existing city lamp silhouette on physical Market sidewalk edges,
+# away from intersections and the reserved original Market Hall cell.
+# These are provisional visual streetscape fixtures, not survey controls.
+func _build_market_streetlamps()->void:
+	var holder:=Node3D.new();holder.name="MarketStreetlamps";add_child(holder)
+	var poles:Array[Transform3D]=[]
+	var arms:Array[Transform3D]=[]
+	var heads:Array[Transform3D]=[]
+	var pole_material:=_surface(Color("#474846"))
+	var bulb_material:=_surface(Color("#c7bd98"))
+	var pole_mesh:=CylinderMesh.new();pole_mesh.top_radius=.065;pole_mesh.bottom_radius=.09
+	pole_mesh.height=5.2;pole_mesh.radial_segments=8;pole_mesh.rings=0
+	var arm_mesh:=BoxMesh.new();arm_mesh.size=Vector3(1.10,.10,.10)
+	var head_mesh:=BoxMesh.new();head_mesh.size=Vector3(.34,.10,.22)
+	var canonical:Dictionary={}
+	for row in Layout.road_strips():canonical[row.id]=row.bounds
+	for road in _market_roads:
+		var box:Array=road.bounds
+		var along:int=0 if road.axis=="east" else 1
+		var cross:int=1-along
+		var source:Array=canonical[road.id]
+		var center:float=(source[cross]+source[cross+2])*.5
+		# Every 80 m, staggered along each original road. Never place a
+		# pole on an intersection or on a clipped-away sidewalk.
+		var start:=ceilf((box[along]+20.0)/80.0)*80.0
+		for at in range(ceili((box[along+2]-20.0-start)/80.0)):
+			var longitudinal:=start+float(at)*80.0
+			for side in [-1.0,1.0]:
+				var lateral:float=center+float(side)*7.05
+				var e:float=longitudinal if along==0 else lateral
+				var n:float=lateral if along==0 else longitudinal
+				if e<499000.25 or e>499999.75 or n<7400000.25 or n>7400499.75:continue
+				if Layout.sector_at(e,n)==Vector2i(-8,3):continue
+				var margin:Array=[e-.10,n-.10,e+.10,n+.10]
+				if _roads.any(func(r):return r.id!=road.id and Layout.overlaps(margin,r.bounds,7.5)):continue
+				var point:=Layout.to_local(e,n,99.79)
+				var inward:=Vector3(0,0,side) if along==0 else Vector3(-side,0,0)
+				var basis:=Basis(Vector3.UP,-PI*.5) if along==0 else Basis.IDENTITY
+				poles.append(Transform3D(Basis.IDENTITY,point+Vector3.UP*2.6))
+				arms.append(Transform3D(basis,point+inward*.50+Vector3.UP*5.15))
+				heads.append(Transform3D(basis,point+inward*.98+Vector3.UP*5.06))
+				var body:=StaticBody3D.new();body.name="MarketLamp_%03d"%holder.get_child_count()
+				body.position=point+Vector3.UP*2.6
+				var collider:=CollisionShape3D.new()
+				var shape:=CylinderShape3D.new();shape.radius=.09;shape.height=5.2
+				collider.shape=shape;body.add_child(collider);holder.add_child(body)
+	_road_batch("MarketLampPoles",pole_mesh,pole_material,poles)
+	_road_batch("MarketLampArms",arm_mesh,pole_material,arms)
+	_road_batch("MarketLampHeads",head_mesh,bulb_material,heads)
+
+
 # Provisional seats in the 1.5 m building-side frontage strip, not
 # in the 3.5 m clear sidewalk or the canonical paved road. No survey
 # feature or mission credit. Eight benches share two art batches.
@@ -1005,6 +1057,44 @@ func _add_market_shop(block:Node3D,item:Dictionary)->void:
 		# Narrow small businesses still have a clear, readable door;
 		# the entire cached frontage stays within the physical facade.
 		block.get_node("MarketShopFront").scale.x=extent/12.2
+	if id%2==0:_market_awning(block,int(id/3.0)%4,anchor,angle,extent)
+
+# Original-art shop canopies break the repeated flat fronts without
+# obstructing the 3.5 m pedestrian strip or creating survey geometry.
+# One immutable colored mesh per market palette; only the local scale
+# changes for a narrow row shop. No collision, text or extra draw surfaces.
+var _market_awning_meshes:Dictionary={}
+var _market_awning_material:StandardMaterial3D
+func _market_awning(block:Node3D,style:int,anchor:Vector3,angle:float,extent:float)->void:
+	if not _market_awning_meshes.has(style):
+		var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var shades:Array[Color]=[Color("#9c614c"),Color("#d2b78a"),Color("#788c82"),Color("#807b62")]
+		var accent:=shades[style%shades.size()]
+		var light:=Color("#dbc9a9")
+		# Wall attachment at 3.48 m, outer lip at 3.14 m, projection 0.95 m.
+		# Alternating broad canvas stripes are real geometry on the sheet.
+		for i in 12:
+			var x0:float=-3.0+float(i)*.5;var x1:float=x0+.5
+			var color:Color=accent if (i+style)%3!=1 else light
+			var rear0:=Vector3(x0,3.48,.12);var rear1:=Vector3(x1,3.48,.12)
+			var front0:=Vector3(x0,3.14,1.07);var front1:=Vector3(x1,3.14,1.07)
+			var normal:Vector3=(front0-rear0).cross(rear1-rear0).normalized()
+			for pt in [rear0,rear1,front1,rear0,front1,front0]:
+				st.set_color(color);st.set_normal(normal);st.add_vertex(pt)
+			for pt in [front0,front1,front1-Vector3.UP*.12,front0,front1-Vector3.UP*.12,front0-Vector3.UP*.12]:
+				st.set_color(color.darkened(.10));st.set_normal(Vector3.BACK);st.add_vertex(pt)
+		if _market_awning_material==null:
+			_market_awning_material=_surface(Color.WHITE)
+			_market_awning_material.vertex_color_use_as_albedo=true
+			_market_awning_material.vertex_color_is_srgb=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+			_market_awning_material.cull_mode=BaseMaterial3D.CULL_DISABLED
+		st.index();_market_awning_meshes[style]=st.commit()
+	var awning:=MeshInstance3D.new();awning.name="MarketCanopy";awning.mesh=_market_awning_meshes[style]
+	awning.material_override=_market_awning_material
+	awning.position=anchor;awning.rotation.y=angle;awning.scale.x=minf(1.0,(extent-.3)/6.0)
+	awning.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	block.add_child(awning)
+
 
 func _add_shop_front(block:Node3D,style:int,origin:Vector3,angle:float,node_name:String)->void:
 	var shop:=Node3D.new();shop.name=node_name
