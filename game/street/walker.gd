@@ -13,6 +13,8 @@ const WALK_SPEED := 4.5
 const RELAXED_SPEED := 1.55
 const RELAXED_CYCLE := 0.90
 const CAMERA_OFFSET := Vector3(0, 1.45, 4.0)
+var city_orbit_enabled:=false
+var _city_orbit_yaw:=0.0
 const BLOCKED_HEAD_LIMIT := deg_to_rad(22.0)
 const DOOR_APPROACH_SPEED := 2.15
 const STOP_STEP := 0.19
@@ -288,6 +290,10 @@ func _physics_process(delta: float) -> void:
 		0.0,
 		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))
 	).normalized()
+	if city_orbit_enabled:
+		var orbit:=float(Input.is_physical_key_pressed(KEY_Q))-float(Input.is_physical_key_pressed(KEY_R))
+		_city_orbit_yaw=wrapf(_city_orbit_yaw+orbit*1.8*delta,-PI,PI)
+		movement=movement.rotated(Vector3.UP,_city_orbit_yaw)
 	var before_cycle := _player_cycle()
 	var target_mix := float(Input.is_physical_key_pressed(KEY_SHIFT))
 	if not is_equal_approx(target_mix, _relaxed_mix):
@@ -1352,7 +1358,7 @@ func ease_exit_camera(delta: float) -> void:
 
 func _update_camera(delta: float, max_camera_speed := INF) -> void:
 	var focus := global_position + Vector3.UP * 0.50
-	var ideal := global_position + CAMERA_OFFSET
+	var ideal := global_position + (CAMERA_OFFSET.rotated(Vector3.UP,_city_orbit_yaw) if city_orbit_enabled else CAMERA_OFFSET)
 	var eased := _camera.global_position.lerp(ideal, minf(1.0, delta * 8.0))
 	if is_finite(max_camera_speed):
 		eased = _camera.global_position.move_toward(eased, max_camera_speed * delta)

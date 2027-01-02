@@ -43,6 +43,9 @@ var trousers := Color("#3e4948")
 var skin := Color("#a97e61")
 var variant := 0
 var attention_target: CharacterBody3D
+# Opt-in city-only render pose budget. Route, yielding, awareness
+# and physical state still advance every step outside the view.
+var city_pose_camera: Camera3D
 
 var _glance_ray: PhysicsRayQueryParameters3D
 var _glance_target_rid := RID()
@@ -184,10 +187,42 @@ func _ready() -> void:
 	_sample_pose(_elapsed)
 
 
+func _city_pose_visible() -> bool:
+	if not is_instance_valid(city_pose_camera) or not city_pose_camera.current:
+		return true
+	var camera := city_pose_camera
+	var rel := global_position - camera.global_position
+	# The 120 m near budget exceeds the existing directional shadow
+	# reach, preserving every nearby pose and close interaction even
+	# when a character happens to be just beyond the screen edge.
+	if rel.length_squared() <= 120.0 * 120.0:
+		return true
+	var basis := camera.global_basis
+	var depth := rel.dot(-basis.z)
+	if depth < -4.0 or depth > camera.far + 4.0:
+		return false
+	# Conservative screen margin for every rig extremity. For a non-
+	# perspective review camera, skip this optimization entirely.
+	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return true
+	var rect := camera.get_viewport().get_visible_rect().size
+	if rect.x <= 0.0 or rect.y <= 0.0:
+		return true
+	var tan_fov := tan(deg_to_rad(camera.fov * 0.5))
+	var horizontal := tan_fov * rect.x / rect.y
+	var vertical := tan_fov
+	if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		horizontal = tan_fov
+		vertical = tan_fov * rect.y / rect.x
+	return absf(rel.dot(basis.x)) <= maxf(0.0,depth) * horizontal + 4.0 \
+		and absf(rel.dot(basis.y)) <= maxf(0.0,depth) * vertical + 4.0
+
+
 func _process(delta: float) -> void:
 	_rest_clock += delta
+	var pose_visible := _city_pose_visible()
 	if _legs.is_empty():
-		_sample_pose(0.0)
+		_sample_pose(0.0,1.0,pose_visible)
 		return
 	_update_yield_mark(_legs[_active_leg(_elapsed)])
 	if _yield_mark >= 0.0:
@@ -212,10 +247,10 @@ func _process(delta: float) -> void:
 		# Choose once per wait. Never switch supporting sides mid-release.
 		_wait_side = _avatar.trailing_foot_side()
 	_wait_shift = move_toward(_wait_shift, wait_load, delta * (2.6 if wait_load > _wait_shift else 5.0))
-	if variant == 3:
+	if pose_visible and variant == 3:
 		_avatar.clear_curved_walk_arm()
-	_sample_pose(_elapsed, _yield_rate)
-	if variant == 3:
+	_sample_pose(_elapsed, _yield_rate, pose_visible)
+	if pose_visible and variant == 3:
 		var waiting := 1.0 - smoothstep(0.02, 0.34, _yield_rate)
 		if _ack_smile * waiting > 0.04:
 			_avatar.acknowledge_track_wait(_ack_smile * waiting)
@@ -396,8 +431,9 @@ func _physics_process(delta: float) -> void:
 		_turn_head_yaw = move_toward(_turn_head_yaw, returning.x, delta * head_rate)
 		var residual := returning.y - _turn_head_yaw if returning.y != 0.0 else 0.0
 		_turn_eye_yaw = move_toward(_turn_eye_yaw, residual, delta * 12.0)
-	_avatar.look_sideways(_display_gaze_yaw() - _avatar.applied_glance_chest,
-		clampf(_eye_yaw + _turn_eye_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT), _notice_expression)
+	if _city_pose_visible():
+		_avatar.look_sideways(_display_gaze_yaw() - _avatar.applied_glance_chest,
+			clampf(_eye_yaw + _turn_eye_yaw, -StreetHuman.EYE_YAW_LIMIT, StreetHuman.EYE_YAW_LIMIT), _notice_expression)
 	_glance_time = maxf(0.0, _glance_time - delta)
 
 
@@ -526,9 +562,10 @@ func _update_wait_ack(delta: float, held: bool, visible: bool) -> void:
 	_avatar.set_wait_smile(_ack_smile)
 
 
-func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
+func _sample_pose(elapsed: float, travel_rate := 1.0, render_pose := true) -> void:
 	if _legs.is_empty():
 		position = start
+		if not render_pose:return
 		_avatar.stride(0.0, 0.0, 0.0)
 		_avatar.rest(_rest_clock, 1.0)
 		_avatar.turn_chest_for_glance(_glance_chest, _display_gaze_yaw())
@@ -542,6 +579,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 		var progress := _turn_progress(leg, pivot)
 		position = _turn_path(leg, progress)
 		rotation.y = leg.heading + leg.turn_angle * progress
+		if not render_pose:return
 		_turn_feet(pivot, leg, index)
 		return
 	var edge_time := minf(leg_time, leg.travel_time - leg_time)
@@ -549,6 +587,7 @@ func _sample_pose(elapsed: float, travel_rate := 1.0) -> void:
 	var walked := _distance_at_time(leg, leg_time)
 	position = leg.start.lerp(leg.finish, walked / leg.length)
 	rotation.y = leg.heading
+	if not render_pose:return
 	# A commuter can steady the strap while yielding. Ordinary endpoint
 	# stops have travel rate 1 and keep their own pose and handoff.
 	var strap_pause := 1.0 - smoothstep(0.12, 0.94, travel_rate) if variant == 1 else 0.0
