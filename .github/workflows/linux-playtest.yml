@@ -591,7 +591,7 @@ jobs:
               assert child.startswith('extends "res://tests/old_center_preview_smoke.gd"\n')
               (Path(sys.argv[1]) / (name + ".gd")).write_text(base.split("func _run()->void:")[0] + child.split("\n", 1)[1])
           PYTHON
-          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke; do
+          for test in city_waterfront_east_inventory_smoke city_waterfront_bridge_smoke city_waterfront_pier_geometry_smoke city_streetlamp_smoke city_bench_smoke city_district_furniture_smoke; do
             timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 \
               --main-pack "$runtime/gsa-ota-linux-x86_64/gsa-ota.x86_64" --script "$PWD/game/tests/$test.gd" 2>&1 | tee "$RUNNER_TEMP/ota-playtest/$test-package.log"
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "$RUNNER_TEMP/ota-playtest/$test-package.log"
@@ -603,6 +603,10 @@ jobs:
           done
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_INVENTORY_PASS 24 303 166 107 5280 535 526 15529 20 17' "$RUNNER_TEMP/ota-playtest/city_waterfront_east_inventory_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_HEIGHT_PASS 8 5.2' "$RUNNER_TEMP/ota-playtest/city_waterfront_bridge_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_STREETLAMP_PASS 32 3' "$RUNNER_TEMP/ota-playtest/city_streetlamp_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_BENCH_PASS 8 48 16 3.5' "$RUNNER_TEMP/ota-playtest/city_bench_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_DISTRICT_FURNITURE_PASS 32 8 56 16 80 24' "$RUNNER_TEMP/ota-playtest/city_district_furniture_smoke-package.log"
+          grep -Fxq 'GSA_OTA_CITY_PIER_FURNITURE_PASS 80 24' "$RUNNER_TEMP/ota-playtest/city_district_furniture_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_LAYOUT_PASS 24 303 166 107 5280 535' "$RUNNER_TEMP/ota-playtest/city_waterfront_east_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS 4023.9' "$RUNNER_TEMP/ota-playtest/city_waterfront_east_smoke-package.log"
           grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_DRIVE_PASS 209.0 6.18' "$RUNNER_TEMP/ota-playtest/city_waterfront_bridge_drive_smoke-package.log"
