@@ -16,6 +16,7 @@ const PORT_APPROACH_BOUNDS := [500000.0,7400000.0,501000.0,7401500.0]
 @export var preview_moving_traffic:=false
 @export var preview_vivid_streets:=false
 @export var preview_street_infill:=false
+@export var preview_commerce_block:=false
 var _infill_count:=0
 var _infill_bounds:Dictionary={}
 func _active_bounds()->Array:
@@ -166,6 +167,7 @@ func _ready() -> void:
 		port_ground.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_roads=_connected_roads()
 	_build_avenues()
+	if preview_commerce_block:_build_original_commerce_block()
 	_populate_curbside_cars()
 	_populate_city_sidewalks()
 	if preview_vivid_streets:_build_vivid_traffic()
@@ -772,6 +774,32 @@ func _plan_street_infill()->void:
 					done=true;break
 				if done:break
 
+	# The wide first avenue has an original protected N=140 corridor.
+	# Add small corner-front buildings just beyond its protected edge,
+	# where the initial street-level camera previously saw a blank lot.
+	# Their windows/signs are shallow visual detail, and the physical
+	# footprints still pass the same source-sector and margin checks.
+	for avenue in [120,240,360,480]:
+		for side in [-1,1]:
+			var e:float=500000.0+avenue+side*21.0
+			var n:=7400155.5
+			var b:Array=[e-9.0,n-6.0,e+9.0,n+6.0]
+			var cell:=Layout.sector_at(e,n)
+			if _infill_source_excluded(cell.x,cell.y) or not _available_provisional_lot(b,reserved):continue
+			var min_e:=500000.0+cell.x*100.0;var min_n:=7400000.0+cell.y*100.0
+			if b[0]<min_e+2 or b[1]<min_n+2 or b[2]>min_e+98 or b[3]>min_n+98:continue
+			var occupied:Array[Array]=[]
+			for dx in [-1,0,1]:
+				for dy in [-1,0,1]:occupied.append_array(occupied_cells.get(cell+Vector2i(dx,dy),[]))
+			if occupied.any(func(other):return Layout.overlaps(b,other,2.0)):continue
+			var name:="StreetInfillCorner_%d_%d_0_%d"%[cell.x,cell.y,2 if side<0 else 0]
+			var height:=7.0+float((avenue/120+side+4)%3)
+			if not _sector_specs.has(cell):_sector_specs[cell]=[]
+			_sector_specs[cell].append({"position":Layout.to_local(e,n),"width":18.0,"height":height,
+				"depth":12.0,"yaw":0.0,"color":colors[int(avenue/120+side+5)%colors.size()],"name":name})
+			if not occupied_cells.has(cell):occupied_cells[cell]=[]
+			occupied_cells[cell].append(b);_infill_bounds[name]=b;_infill_count+=1;_district_blocks+=1
+
 
 # The original lot acceptance rules apply to both the existing position
 # and the candidate. Do not move or newly fill source-reserved lots.
@@ -965,7 +993,7 @@ func _load_sector(cell:Vector2i)->void:
 		var block:=_building(item.position,item.width,item.height,item.depth,item.yaw,item.color,"")
 		block.name=item.name
 		block.reparent(holder,true)
-		if String(item.name).begins_with("PreviewBuilding_"):_add_corner_shop(block,item)
+		if String(item.name).begins_with("PreviewBuilding_") or String(item.name).begins_with("StreetInfillCorner_"):_add_corner_shop(block,item)
 
 # The northern half is a separate rectangle, not Serra. Match the
 # source radius and stable row-major ordering across the owned union.
@@ -1074,6 +1102,75 @@ func _park_cylinder(label:String,at:Vector3,top:float,bottom:float,height:float,
 	visual.mesh=cylinder;visual.material_override=mat
 	visual.position=at;visual.name=label
 	add_child(visual)
+
+
+# The full neutral tutorial block is copied from the source manifest.
+# No story mission credit, geographic scaling or guessed feature IDs.
+func _build_original_commerce_block()->void:
+	var manifest:Variant=JSON.parse_string(FileAccess.get_file_as_string("res://city/original_commerce_block.json"))
+	assert(manifest is Dictionary and manifest.objects.size()==48)
+	var holder:=Node3D.new();holder.name="OriginalCommerceBlock";add_child(holder)
+	var materials:Dictionary={"asphalt":_asphalt,"concrete":_concrete,"glass":_glass,
+		"water":_surface(Color("#607d86"),.3,22),"metal":_steel}
+	var shells:Array[Color]=[Color("#9b8577"),Color("#8b9383"),Color("#a39a86"),Color("#78867f"),Color("#a58675")]
+	for row in manifest.objects:
+		var obj:=Node3D.new();obj.name=row.id;holder.add_child(obj)
+		var at:Array=row.position_enu;var size:Array=row.size_enu
+		obj.position=Layout.to_local(at[0],at[1],at[2])
+		obj.set_meta("source_surface_ids",row.surface_ids)
+		obj.set_meta("source_tags",row.tags)
+		obj.set_meta("source_id",row.id)
+		var mat:StandardMaterial3D=materials.get(row.material,_concrete)
+		if row["class"]=="building_shell":mat=_surface(shells[int(String(row.id).right(2))%shells.size()],.32,29)
+		var mesh:=_uv_box(obj,Vector3.ZERO,Vector3(size[0],size[2],size[1]),mat,row.collision,28.0)
+		mesh.name="SourceGeometry"
+		if row.collision:obj.get_child(1).name="SourceCollision"
+		if row["class"]=="ground":mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if row["class"]=="building_shell":
+			# Above the 2 m survey panel, dress the exact 8×10×8 m
+			# building shell without adding a collision or target.
+			var detail:=Node3D.new();detail.name="CommerceUpperWindows";obj.add_child(detail)
+			_begin_building_batch()
+			for level in [-1.2,1.45]:
+				for side in [-1.,1.]:
+					for x in [-2.0,2.0]:
+						_box_batched(detail,Vector3(x,level,side*5.04),Vector3(1.48,1.64,.1),_trim,false,false)
+						_box_batched(detail,Vector3(x,level,side*5.11),Vector3(1.25,1.38,.045),_glass,false,false)
+					for z in [-2.5,2.5]:
+						_box_batched(detail,Vector3(side*4.04,level,z),Vector3(.10,1.64,1.48),_trim,false,false)
+						_box_batched(detail,Vector3(side*4.11,level,z),Vector3(.045,1.38,1.25),_glass,false,false)
+			_box_batched(detail,Vector3(0,3.86,0),Vector3(8.14,.17,10.14),_trim,false,false)
+			_flush_building_batch(detail)
+	# The tutorial ground is U=100.0, 0.36 m above the preview avenue.
+	# Explicit shallow non-source approaches preserve both original
+	# heights; their collision continues below the flat ground to
+	# remove the exposed triangle-edge snag at the low end.
+	var approach:=Node3D.new();approach.name="CommerceApproach";holder.add_child(approach)
+	var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var collision:=PackedVector3Array()
+	for axis in [0,1]:
+		for run in [6.0,12.0]:
+			var end_u:float=100.0-.06*run
+			var v:Array=[]
+			if axis==0:
+				v=[Layout.to_local(500000,7400060,100),Layout.to_local(500240,7400060,100),
+					Layout.to_local(500240,7400060+run,end_u),Layout.to_local(500000,7400060+run,end_u)]
+			else:
+				v=[Layout.to_local(500240,7400000,100),Layout.to_local(500240,7400060,100),
+					Layout.to_local(500240+run,7400060,end_u),Layout.to_local(500240+run,7400000,end_u)]
+			for i in ([0,2,1,0,3,2] if axis==0 else [0,1,2,0,2,3]):
+				if run==6.0:
+					surface.set_normal(Vector3(0,1,-.06).normalized() if axis==0 else Vector3(.06,1,0).normalized())
+					surface.set_uv(Vector2(v[i].x,v[i].z)*.2);surface.add_vertex(v[i])
+				else:collision.append(v[i])
+	var corner:=[Layout.to_local(500240,7400060,100),Layout.to_local(500246,7400060,99.64),
+		Layout.to_local(500246,7400066,99.64),Layout.to_local(500240,7400066,99.64)]
+	for i in [0,2,1,0,3,2]:
+		surface.set_normal(Vector3.UP);surface.set_uv(Vector2(corner[i].x,corner[i].z)*.2);surface.add_vertex(corner[i]);collision.append(corner[i])
+	var view:=MeshInstance3D.new();view.name="ApproachSurface";view.mesh=surface.commit();view.material_override=_asphalt;approach.add_child(view)
+	var body:=StaticBody3D.new();body.name="ApproachCollision";approach.add_child(body)
+	var shape:=ConcavePolygonShape3D.new();shape.set_faces(collision);shape.backface_collision=true
+	var collider:=CollisionShape3D.new();collider.shape=shape;body.add_child(collider)
 
 
 # Collision surface follows the source SampleDriveableElevationEnu

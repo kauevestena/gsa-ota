@@ -9,7 +9,7 @@ func _run()->void:
 		for lot:Dictionary in current_scene._sector_specs[cell]:expected[lot.name]=lot.duplicate(true)
 	change_scene_to_file("res://city/city_vivid_preview.tscn");await scene_changed
 	var city:=current_scene
-	var all:Dictionary={};var added:Dictionary={};var southern:=0;var initial:=0
+	var all:Dictionary={};var added:Dictionary={};var southern:=0;var initial:=0;var corners:=0
 	for cell in city._sector_specs:
 		for lot:Dictionary in city._sector_specs[cell]:
 			var at:=Layout.to_enu(lot.position)
@@ -18,10 +18,11 @@ func _run()->void:
 			if expected.has(lot.name):
 				if expected[lot.name]!=lot:fail("Prior building changed");return
 			else:
-				if not lot.name.begins_with("StreetInfill_") or city._infill_source_excluded(cell.x,cell.y):fail("Protected sector populated");return
+				if not lot.name.begins_with("StreetInfill") or city._infill_source_excluded(cell.x,cell.y):fail("Protected sector populated");return
 				var e0:float=500000.0+cell.x*100.0;var n0:float=7400000.0+cell.y*100.0
 				if b[0]<e0+2-.001 or b[1]<n0+2-.001 or b[2]>e0+98+.001 or b[3]>n0+98+.001:fail("Infill crossed sector boundary");return
 				if cell.y==0:southern+=1
+				if lot.name.begins_with("StreetInfillCorner_"):corners+=1
 				if city._sector_nodes.has(cell) and city._sector_nodes[cell].has_node(lot.name):initial+=1
 				added[lot.name]=b
 	if expected.size()!=752 or added.size()!=city._infill_count or all.size()!=expected.size()+added.size() or southern<25 or initial<15:
@@ -35,6 +36,8 @@ func _run()->void:
 		for other in all:
 			if key!=other and Layout.overlaps(b,all[other],1.99):fail("New lot overlaps existing "+key+" "+other);return
 	print("GSA_OTA_STREET_INFILL_PASS ",added.size()," ",southern," ",initial," ",all.size())
+	if corners<4:fail("Too few legal street corners "+str(corners));return
+	print("GSA_OTA_STREET_CORNER_INFILL_PASS ",corners)
 	# Witness one present actual collision per initial infill sector.
 	for i in 4:await physics_frame
 	var checks:=0;var seen:Dictionary={}

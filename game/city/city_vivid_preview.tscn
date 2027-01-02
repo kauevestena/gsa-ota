@@ -10,3 +10,4 @@ expand_port_approach = true
 expand_connected_east = true
 preview_vivid_streets = true
 preview_street_infill = true
+preview_commerce_block = true

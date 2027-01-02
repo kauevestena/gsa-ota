@@ -32,7 +32,7 @@ jobs:
           mkdir -p evidence
           "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
           ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
-          for test in city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke city_connected_east_inventory_smoke city_connected_east_smoke city_port_approach_inventory_smoke city_port_approach_smoke old_center_preview_smoke old_center_pedestrians_smoke city_waterfront_west_smoke city_waterfront_pier_geometry_smoke city_waterfront_bridge_smoke city_waterfront_east_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_title_smoke city_waterfront_pier_connected_smoke city_waterfront_seam_smoke; do
+          for test in city_commerce_block_smoke city_street_infill_smoke city_vivid_movement_smoke city_vivid_queue_smoke city_moving_traffic_smoke traffic_neutral_exact_smoke city_connected_east_inventory_smoke city_connected_east_smoke city_port_approach_inventory_smoke city_port_approach_smoke old_center_preview_smoke old_center_pedestrians_smoke city_waterfront_west_smoke city_waterfront_pier_geometry_smoke city_waterfront_bridge_smoke city_waterfront_east_smoke city_waterfront_pier_drive_smoke city_waterfront_pier_title_smoke city_waterfront_pier_connected_smoke city_waterfront_seam_smoke; do
             d=$(mktemp -d)
             export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache" GSA_OTA_CITY_TEST_DATA="$d/data"
             export GSA_OTA_CITY_CAPTURE="$PWD/evidence"
@@ -42,7 +42,10 @@ jobs:
             ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
             rm -rf "$d"
           done
-          grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 106 60 33 858' evidence/city_street_infill_smoke.log
+          grep -Fxq 'GSA_OTA_STREET_INFILL_PASS 111 60 38 863' evidence/city_street_infill_smoke.log
+          grep -Fxq 'GSA_OTA_COMMERCE_SOURCE_GEOMETRY_PASS 48 47 5' evidence/city_commerce_block_smoke.log
+          grep -Eq '^GSA_OTA_COMMERCE_CONNECTED_WALK_PASS 96\.[0-9] 0\.36$' evidence/city_commerce_block_smoke.log
+          grep -Fxq 'GSA_OTA_STREET_CORNER_INFILL_PASS 5' evidence/city_street_infill_smoke.log
           grep -Fxq 'GSA_OTA_STREET_INFILL_COLLISION_PASS 13' evidence/city_street_infill_smoke.log
           grep -Eq '^GSA_OTA_VIVID_MOVEMENT_PASS 48 72 [0-9.]+ [0-9.]+$' evidence/city_vivid_movement_smoke.log
           grep -Eq '^GSA_OTA_VIVID_DRIVE_PASS 32[0-1]\.[0-9]$' evidence/city_vivid_movement_smoke.log
@@ -50,7 +53,7 @@ jobs:
           grep -Fq GSA_OTA_CITY_MOVING_TRAFFIC_YIELD_PASS evidence/city_moving_traffic_smoke.log
           grep -Fxq 'GSA_OTA_TRAFFIC_NEUTRAL_EXACT_PASS 4320' evidence/traffic_neutral_exact_smoke.log
           grep -Fxq 'GSA_OTA_CONNECTED_EAST_SHOPS_PASS 503 120 5' evidence/city_connected_east_inventory_smoke.log
-          for shot in vivid-normal-walk vivid-normal-drive vivid-normal-exit; do test -s "evidence/$shot.png"; done
+          for shot in vivid-normal-walk vivid-normal-drive vivid-normal-exit commerce-street-arrival commerce-street-walk; do test -s "evidence/$shot.png"; done
           grep -Fxq 'GSA_OTA_WATERFRONT_BRIDGE_HEIGHT_PASS 8 5.2' evidence/city_waterfront_bridge_smoke.log
           grep -Fxq 'GSA_OTA_WATERFRONT_EAST_LAYOUT_PASS 24 303 166 107 5280 535' evidence/city_waterfront_east_smoke.log
           grep -Fq GSA_OTA_WATERFRONT_EAST_TRAVERSAL_PASS evidence/city_waterfront_east_smoke.log
