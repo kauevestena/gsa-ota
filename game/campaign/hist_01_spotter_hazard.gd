@@ -1,6 +1,7 @@
 extends Node3D
 ## Opt-in ordinary Scout rehearsal only. The camera has a physical lens,
 ## but neither turning this on nor acting here accepts a campaign contract.
+const Mud := preload("res://science/original_mud_puddles.gd")
 const Spotter := preload("res://science/original_early_spotter.gd")
 const Route := preload("res://campaign/hist_01_frontages.gd")
 const Human := preload("res://street/street_human.gd")
@@ -16,6 +17,11 @@ var _warning := false
 var warning_count := 0
 var flyer_count := 0
 var cleaned_count := 0
+var mud_enabled:=false
+var mud_count:=0
+var last_splatter_kind:="flyer"
+var _mud:=Mud.new()
+var _puddles:Array[Node3D]=[]
 
 
 func setup() -> void:
@@ -57,12 +63,32 @@ func setup() -> void:
 
 func toggle() -> void:
 	enabled = not enabled
-	visible = enabled
+	visible = enabled or mud_enabled
+	for actor in _actors:actor.visible=enabled
 	if not enabled:
 		_warning = false
 		_last_notice = "Rehearsal paused; lens unchanged."
 	else:
 		_last_notice = "Avoid the fictional spotters near the Commerce facades."
+
+
+func toggle_mud()->void:
+	if _puddles.is_empty():
+		for i in 2:
+			var source:Array=Mud.SOURCE[i]
+			var puddle:=MeshInstance3D.new()
+			puddle.name="MudPuddle_%d"%i
+			puddle.position=Vector3(source[0]-Route.ORIGIN_ENU[0],.022,Route.ORIGIN_ENU[1]-source[1])
+			var mesh:=CylinderMesh.new();mesh.top_radius=1.5;mesh.bottom_radius=1.5;mesh.height=.022
+			puddle.mesh=mesh
+			var mat:=StandardMaterial3D.new();mat.albedo_color=Color("#60462d");mat.roughness=.55
+			puddle.material_override=mat;puddle.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(puddle);_puddles.append(puddle)
+	mud_enabled=not mud_enabled
+	visible=enabled or mud_enabled
+	for actor in _actors:actor.visible=enabled
+	for puddle in _puddles:puddle.visible=mud_enabled
+	_last_notice="Dry puddles: hold Shift to slow below 1.25 m/s." if mud_enabled else "Mud rehearsal paused; lens unchanged."
 
 
 # The source's warning and flyer are a shared physical-time accumulator.
@@ -89,9 +115,16 @@ func step(delta: float, cart: Vector3, speed_mps: float, cleaning_held: bool) ->
 	var splatter: bool = events.get("flyer_event", false)
 	if splatter:
 		flyer_count += 1
+		last_splatter_kind="flyer"
 		obstruction = minf(1.0, obstruction + 0.35)
 		cleaning_s = 0.0
 		_last_notice = "Flyer on the lens! Retake after cleaning."
+	var mud_event:=_mud.advance(delta,Route.ORIGIN_ENU[0]+cart.x,Route.ORIGIN_ENU[1]-cart.z,
+		"Handcart" if mud_enabled else "OnFoot",speed_mps,false)
+	if mud_event.get("splash",false):
+		mud_count+=1;last_splatter_kind="mud";obstruction=minf(1.0,obstruction+.28)
+		cleaning_s=0.0;splatter=true
+		_last_notice="Mud splashed the lens! Retake after cleaning."
 	# Original early flyer warning is NOT the later F16 bomb-warning block.
 	# Never count the same pre-splatter interval toward cleaning.
 	if not cleaning_held or speed_mps >= 0.1 or obstruction <= 0.0:
@@ -112,6 +145,7 @@ func interrupt_cleaning() -> void:
 
 func status_text() -> String:
 	var mode := "Ordinary Scout rehearsal · H: pause" if enabled else "Scout rehearsal paused · H: resume"
+	if not _puddles.is_empty():mode+=" · N: mud %s"%("on" if mud_enabled else "off")
 	var cleaning := " · cleaning %.1f / 3 s" % cleaning_s if cleaning_s > 0.0 else ""
 	return "%s · lens %.0f%% · L: hold stopped, 3 s%s\n%s" % [
 		mode, 100.0 * obstruction, cleaning, _last_notice]

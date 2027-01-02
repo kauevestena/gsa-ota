@@ -1,0 +1,74 @@
+name: Review physical Scout mud interruption and existing spotter custody
+on:
+  push:
+    branches: [dot/scout-mud-native-jan2]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install pinned Godot and X11 dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=Godot_v4.7.2-stable_linux.x86_64.zip
+          curl --fail --silent --show-error --location --retry 3 --output "$RUNNER_TEMP/$archive" "https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/$archive"
+          echo "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4  $RUNNER_TEMP/$archive" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/$archive" -d "$RUNNER_TEMP/ota-godot"
+          echo "GODOT=$RUNNER_TEMP/ota-godot/${archive%.zip}" >> "$GITHUB_ENV"
+          bash tools/install_replay_dependencies.sh
+      - name: Test original state, keyboard physics and actual captured pixels
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          LP_NUM_THREADS: "2"
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          export GSA_OTA_SPOTTER_EVIDENCE="$PWD/evidence"
+          echo "bda4750ced2ecddfe157c24217a999dcbf18cd625ba62e3e21250a4d576fcda8  game/science/original_early_spotter.json" | sha256sum --check
+          "$GODOT" --headless --path game --editor --import 2>&1 | tee evidence/import.log
+          ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:' evidence/import.log
+          for test in original_mud_puddles_smoke hist_01_mud_keyboard_smoke original_early_spotter_smoke hist_01_spotter_keyboard_smoke hist_01_dynamic_blocker_smoke hist_01_live_retake_smoke; do
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            timeout 120s "$GODOT" --headless --audio-driver Dummy --fixed-fps 60 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$d"
+          done
+          for test in hist_01_mud_render_smoke hist_01_spotter_render_smoke hist_01_dynamic_blocker_render_smoke hist_01_photo_support_smoke; do
+            d=$(mktemp -d)
+            export XDG_DATA_HOME="$d/data" XDG_CONFIG_HOME="$d/config" XDG_CACHE_HOME="$d/cache"
+            mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+            timeout 300s xvfb-run -a -s '-screen 0 1280x720x24' "$GODOT" --display-driver x11 --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 60 --resolution 960x540 --path game --script "res://tests/$test.gd" 2>&1 | tee "evidence/$test.log"
+            ! grep -Eq '(^|[[:space:]])(SCRIPT |Parse )?ERROR:|ObjectDB instance(s were| was) leaked at exit|RID.*leak' "evidence/$test.log"
+            rm -rf "$d"
+          done
+          grep -Fxq 'GSA_OTA_ORIGINAL_MUD_PUDDLES_PASS 11' evidence/original_mud_puddles_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_MUD_KEYBOARD_PASS 2 1 1' evidence/hist_01_mud_keyboard_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_MUD_NATIVE_PIXELS_PASS 64440 0' evidence/hist_01_mud_render_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_MUD_CUSTODY_PASS 3' evidence/hist_01_mud_render_smoke.log
+          for f in mud-puddle-before mud-splash-warning mud-dirty-shutter mud-clean-shutter mud-dirty-raw mud-clear-raw; do test -s "evidence/$f.png"; done
+          grep -Fxq 'GSA_OTA_ORIGINAL_EARLY_SPOTTER_PASS 16' evidence/original_early_spotter_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_SPOTTER_KEYBOARD_PASS 2 1 1 1' evidence/hist_01_spotter_keyboard_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_SPOTTER_NATIVE_PIXELS_PASS 80640 0' evidence/hist_01_spotter_render_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_SPOTTER_CUSTODY_PASS 5 1 1 1' evidence/hist_01_spotter_render_smoke.log
+          grep -Fxq 'GSA_OTA_HIST01_DYNAMIC_BLOCKER_RETAKE_PASS 4 0 4' evidence/hist_01_dynamic_blocker_smoke.log
+          grep -Fxq 'GSA_OTA_HIST01_LIVE_RETAKE_GEOMETRY_PASS 256' evidence/hist_01_live_retake_smoke.log
+          grep -Fxq 'GSA_OTA_SCOUT_RAW_RETAKE_ENCODING_PASS 6' evidence/hist_01_live_retake_smoke.log
+          grep -Fxq 'GSA_OTA_HIST01_DYNAMIC_NATIVE_SHUTTERS_PASS 4 0 4' evidence/hist_01_dynamic_blocker_render_smoke.log
+          grep -Fxq 'GSA_OTA_HIST01_DYNAMIC_CUSTODY_REVIEW_PASS 4 0' evidence/hist_01_dynamic_blocker_render_smoke.log
+          grep -Fq GSA_OTA_SCOUT_RAW_RETAKE_TEXTURE_PASS evidence/hist_01_photo_support_smoke.log
+          for f in spotter-warning spotter-dirty-shutter spotter-cleaned-shutter spotter-archived-review spotter-dirty-raw spotter-clear-raw; do test -s "evidence/$f.png"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: scout-mud-native
+          path: evidence
+          if-no-files-found: error

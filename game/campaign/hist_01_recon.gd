@@ -164,7 +164,8 @@ func _physics_process(delta: float) -> void:
 			_step_spotters(delta, 0.0)
 		return
 	_reset_world_idle()
-	var move := direction.normalized() * CART_SPEED * delta
+	var speed:=1.0 if _spotter_hazard!=null and _spotter_hazard.mud_enabled and Input.is_physical_key_pressed(KEY_SHIFT) else CART_SPEED
+	var move := direction.normalized() * speed * delta
 	var limits := _route_x_limits()
 	var next_x := clampf(_cart.position.x + move.x, limits.x, limits.y)
 	var next_z := clampf(_cart.position.z + move.y, 0.0, MAX_SETBACK_M)
@@ -177,7 +178,7 @@ func _physics_process(delta: float) -> void:
 		_step_spotters(delta, distance / delta if delta > 0.0 else 0.0)
 
 
-func _toggle_spotters() -> void:
+func _ensure_scout_hazards() -> void:
 	if _spotter_hazard == null:
 		_spotter_hazard = SpotterHazard.new()
 		add_child(_spotter_hazard)
@@ -191,8 +192,20 @@ func _toggle_spotters() -> void:
 		_hazard_status.add_theme_color_override("font_color", Color("#ffe0a1"))
 		$HUD.add_child(_hazard_status)
 		$HUD.move_child(_hazard_status, _photo_preview.get_index())
+
+
+func _toggle_spotters()->void:
+	_ensure_scout_hazards()
 	_spotter_hazard.toggle()
 	_hazard_status.text = _spotter_hazard.status_text()
+	_hazard_status.show()
+	_mark_shutter_dirty()
+
+
+func _toggle_mud()->void:
+	_ensure_scout_hazards()
+	_spotter_hazard.toggle_mud()
+	_hazard_status.text=_spotter_hazard.status_text()
 	_hazard_status.show()
 	_mark_shutter_dirty()
 
@@ -286,6 +299,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					_open_photo(next)
 		return
 	match event.physical_keycode:
+		KEY_N:
+			get_viewport().set_input_as_handled()
+			_toggle_mud()
 		KEY_H:
 			get_viewport().set_input_as_handled()
 			_toggle_spotters()
@@ -682,9 +698,12 @@ func _attach_lens_obstruction(sensor: SubViewport, fraction: float) -> void:
 	paper.name = "Flyer"
 	paper.size = Vector2(width, RawImage.IMAGE_SIZE.y)
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var material := ShaderMaterial.new()
-	material.shader = FlyerShader
-	paper.material = material
+	if _spotter_hazard!=null and _spotter_hazard.last_splatter_kind=="mud":
+		paper.color=Color("#60462d")
+	else:
+		var material := ShaderMaterial.new()
+		material.shader = FlyerShader
+		paper.material = material
 	overlay.add_child(paper)
 
 

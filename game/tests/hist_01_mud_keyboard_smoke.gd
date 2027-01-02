@@ -1,0 +1,32 @@
+extends "res://tests/hist_01_photo_support_smoke.gd"
+
+func _run()->void:
+	if change_scene_to_file(TITLE)!=OK or not await _wait_for(TITLE):return _fail("Title missing")
+	for i in 3:await _tap(KEY_TAB)
+	await _tap(KEY_ENTER)
+	if not await _wait_for(BRIEFING):return _fail("Briefing missing")
+	await _tap(KEY_TAB);await _tap(KEY_ENTER)
+	if not await _wait_for(RECON):return _fail("Scout missing")
+	var scene:=current_scene
+	if scene.has_node("ScoutSpotters"):return _fail("Default scene changed")
+	await _tap(KEY_N)
+	var hazard:Node3D=scene.get_node("ScoutSpotters")
+	if hazard.enabled or not hazard.mud_enabled or not hazard.visible:return _fail("Mud-only keyboard mode")
+	var cart:Node3D=scene.get_node("Cart")
+	await _drive(60,KEY_S)
+	await _drive(420,KEY_D)
+	if absf(cart.position.x-43)>0.5 or absf(cart.position.z-4)>0.5:return _fail("Approach wrong "+str(cart.position))
+	_key(KEY_SHIFT,true)
+	await _drive(420,KEY_D)
+	_key(KEY_SHIFT,false)
+	if hazard.mud_count!=0 or not is_zero_approx(hazard.obstruction) or cart.position.x<49.7:return _fail("Slow passage splashed")
+	await _drive(30,KEY_A)
+	if hazard.mud_count!=1 or absf(hazard.obstruction-.28)>1e-8 or hazard.last_splatter_kind!="mud":return _fail("Fast return did not splash")
+	await _tap(KEY_N)
+	if hazard.mud_enabled or absf(hazard.obstruction-.28)>1e-8:return _fail("Pausing silently cleaned lens")
+	_key(KEY_L,true)
+	for i in 190:await physics_frame
+	_key(KEY_L,false)
+	if hazard.cleaned_count!=1 or not is_zero_approx(hazard.obstruction):return _fail("Mud cleaning failed")
+	print("GSA_OTA_SCOUT_MUD_KEYBOARD_PASS 2 1 1")
+	quit.call_deferred()
